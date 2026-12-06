@@ -57,4 +57,30 @@ describe('AssistantThreadList', () => {
     });
     await expectNoA11yViolations(container);
   });
+
+  it('displays contextual scope label and status metadata cleanly and stays axe-clean', async () => {
+    const scopedThreads: AssistantThreadSummary[] = [
+      {
+        id: 't1',
+        title: 'Acme Onboarding',
+        isResolved: false,
+        messageCount: 2,
+        status: 'Active',
+        contextScope: {
+          sectionId: 'projects',
+          label: 'Alpha Site',
+          href: '/app/projects/p1',
+        },
+      },
+    ];
+    const { container } = render(AssistantThreadList, {
+      props: {
+        threads: scopedThreads,
+        activeThreadId: 't1',
+        onselect: vi.fn(),
+      },
+    });
+    expect(screen.getByText('Alpha Site · Active')).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
 });

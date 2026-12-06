@@ -6,7 +6,8 @@ import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTestDatabase } from '@happyvertical/smrt-core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AgentSession } from '../models/AgentSession.js';
 import { ChatService, sendAgentReply } from '../services/ChatService.js';
 import {
   getRawChatCollections,
@@ -620,6 +621,228 @@ describe('ChatService', () => {
 
       expect(session.maxTokens).toBe(10000);
       expect(session.maxMessages).toBe(20);
+    });
+
+    it('creates distinct sessions when createNew is true and stores room title + sessionContext safely', async () => {
+      const first = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'lead:lead-1',
+        title: 'Lead review #1',
+        sessionContext: { sectionId: 'sales', parentId: 'lead-1' },
+      });
+      const second = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'lead:lead-1',
+        createNew: true,
+        title: 'Lead follow-up #2',
+        sessionContext: { sectionId: 'sales', parentId: 'lead-1' },
+      });
+
+      expect(second.session.id).not.toBe(first.session.id);
+      expect(second.room.id).not.toBe(first.room.id);
+      expect(first.room.name).toBe('Lead review #1');
+      expect(second.room.name).toBe('Lead follow-up #2');
+      expect(second.session.getSessionKey()).toBe('lead:lead-1');
+      expect(second.session.getSessionContext()).toMatchObject({
+        sectionId: 'sales',
+        parentId: 'lead-1',
+      });
+    });
+
+    it('strips caller-supplied __sessionKey from sessionContext across omitted, null, and conflicting sessionKey values', async () => {
+      const omitted = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        createNew: true,
+        sessionContext: {
+          __sessionKey: 'spoofed-omitted',
+          sectionId: 'sales',
+        },
+      });
+      expect(omitted.session.getSessionKey()).toBeNull();
+      expect(omitted.session.getSessionContext()).toEqual({
+        sectionId: 'sales',
+      });
+
+      const nulled = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: null,
+        createNew: true,
+        sessionContext: {
+          __sessionKey: 'spoofed-null',
+          sectionId: 'support',
+        },
+      });
+      expect(nulled.session.getSessionKey()).toBeNull();
+      expect(nulled.session.getSessionContext()).toEqual({
+        sectionId: 'support',
+      });
+
+      const conflicting = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'authoritative-key',
+        createNew: true,
+        sessionContext: {
+          __sessionKey: 'spoofed-conflict',
+          parentId: 'rec-42',
+        },
+      });
+      expect(conflicting.session.getSessionKey()).toBe('authoritative-key');
+      expect(conflicting.session.getSessionContext()).toEqual({
+        __sessionKey: 'authoritative-key',
+        parentId: 'rec-42',
+      });
+    });
+
+    it('isolates transaction-local collections during startScopedAgentThread, reloads post-commit models, and protects __sessionKey', async () => {
+      const { session: baseSession } = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'fixed-session-key',
+      });
+      const roomId = baseSession.chatRoomId;
+      if (!roomId) throw new Error('Expected chatRoomId on baseSession');
+
+      // 1) Protected __sessionKey + live-db models can save post-commit with zero post-commit DB reads.
+      const origUpdate = AgentSession.prototype.updateSessionContext;
+      let afterScopeSave = false;
+      const postCommitGetSpy = vi
+        .spyOn(Object.getPrototypeOf(raw.threads), 'get')
+        .mockImplementation(async function (this: unknown, ...args: unknown[]) {
+          if (afterScopeSave) {
+            throw new Error('Post-commit read outage');
+          }
+          const baseGet = Object.getPrototypeOf(
+            Object.getPrototypeOf(raw.threads),
+          ).get;
+          return await baseGet.apply(this, args);
+        });
+      const scopeSpy = vi
+        .spyOn(AgentSession.prototype, 'updateSessionContext')
+        .mockImplementation(async function (
+          this: AgentSession,
+          updates: Record<string, unknown>,
+        ) {
+          const res = await origUpdate.call(this, updates);
+          afterScopeSave = true;
+          return res;
+        });
+      let committedSession: Awaited<
+        ReturnType<typeof chat.startScopedAgentThread>
+      >['session'];
+      let committedThread: Awaited<
+        ReturnType<typeof chat.startScopedAgentThread>
+      >['thread'];
+      try {
+        const result = await chat.startScopedAgentThread({
+          tenantId: 'tenant-1',
+          agentId: 'content_editor',
+          actorProfileId: 'profile-1',
+          sessionKey: 'fixed-session-key',
+          title: 'Scoped Atomic Thread',
+          contextUpdater: () => ({
+            [AgentSession.SESSION_KEY_CONTEXT_FIELD]: 'hijacked-key',
+            scopeMarker: 'v1',
+          }),
+        });
+        committedSession = result.session;
+        committedThread = result.thread;
+      } finally {
+        scopeSpy.mockRestore();
+        postCommitGetSpy.mockRestore();
+      }
+      expect(committedSession.getSessionKey()).toBe('fixed-session-key');
+      expect(committedSession.getSessionContext()).toMatchObject({
+        [AgentSession.SESSION_KEY_CONTEXT_FIELD]: 'fixed-session-key',
+        scopeMarker: 'v1',
+      });
+      const lookedUp = await chat.findActiveAgentSessions({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        participantProfileId: 'profile-1',
+      });
+      expect(
+        lookedUp.some((s) => s.getSessionKey() === 'fixed-session-key'),
+      ).toBe(true);
+
+      // Verify returned models are bound to live root DB (not ended tx).
+      await committedSession.updateSessionContext({ postCommitWrite: true });
+      committedThread.title = 'Scoped Atomic Thread Updated';
+      await committedThread.save();
+      const reloadedThread = await chat.getThread({
+        threadId: String(committedThread.id),
+        tenantId: 'tenant-1',
+      });
+      expect(reloadedThread?.title).toBe('Scoped Atomic Thread Updated');
+
+      // 2) Concurrent startThread on the same ChatService overlapping a failing scoped rollback stays committed.
+      let releaseScopedFail!: () => void;
+      let signalInTx!: () => void;
+      const enteredTx = new Promise<void>((resolve) => {
+        signalInTx = resolve;
+      });
+      const gateScopedFail = new Promise<void>((resolve) => {
+        releaseScopedFail = resolve;
+      });
+      const failSpy = vi
+        .spyOn(AgentSession.prototype, 'updateSessionContext')
+        .mockImplementationOnce(async () => {
+          signalInTx();
+          await gateScopedFail;
+          throw new Error('Abort scoped tx');
+        });
+      let failingResult: unknown;
+      try {
+        const failingScopedPromise = chat
+          .startScopedAgentThread({
+            tenantId: 'tenant-1',
+            agentId: 'content_editor',
+            actorProfileId: 'profile-1',
+            sessionKey: 'fixed-session-key',
+            title: 'Will Roll Back',
+            contextUpdater: () => ({ triggerRollback: true }),
+          })
+          .catch(() => 'rolled-back');
+
+        await enteredTx;
+        const independentStartPromise = chat.startThread({
+          tenantId: 'tenant-1',
+          roomId,
+          actorProfileId: 'profile-1',
+          title: 'Independent Concurrent Thread',
+        });
+        // Give concurrent startThread a tick to run while scoped tx is open, then fail/rollback scoped tx.
+        await new Promise((r) => setTimeout(r, 20));
+        releaseScopedFail();
+        const [indepThread, rolledBack] = await Promise.all([
+          independentStartPromise,
+          failingScopedPromise,
+        ]);
+        failingResult = rolledBack;
+        expect(failingResult).toBe('rolled-back');
+
+        const roomThreads = await chat.listRoomThreads({
+          roomId,
+          actorProfileId: 'profile-1',
+          tenantId: 'tenant-1',
+        });
+        expect(roomThreads.some((t) => t.id === indepThread.id)).toBe(true);
+        expect(roomThreads.some((t) => t.title === 'Will Roll Back')).toBe(
+          false,
+        );
+      } finally {
+        failSpy.mockRestore();
+      }
     });
   });
 });

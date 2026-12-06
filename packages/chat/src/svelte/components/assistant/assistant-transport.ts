@@ -1,4 +1,8 @@
-import { isAssistantContentKey } from '../../../interface-messages.js';
+import {
+  type AssistantThreadContextScope,
+  isAssistantContentKey,
+  sanitizeAssistantThreadContextScope,
+} from '../../../interface-messages.js';
 /**
  * AssistantDock transport contract (#2904).
  *
@@ -49,12 +53,23 @@ import {
  */
 import type { AssistantAnswerQuestionInput } from './assistant-question.js';
 
+export type { AssistantThreadContextScope };
+
+/** Optional metadata when creating a contextual assistant thread. */
+export interface AssistantCreateThreadOptions {
+  contextScope?: AssistantThreadContextScope | null;
+  sessionKey?: string;
+}
+
 export interface AssistantThreadSummary {
   id: string;
   title: string;
   isResolved: boolean;
   messageCount: number;
   lastMessageAt?: string | Date | null;
+  status?: string;
+  contextScope?: AssistantThreadContextScope | null;
+  isCurrentContext?: boolean;
 }
 
 export interface AssistantMessage {
@@ -263,7 +278,10 @@ export interface AssistantTransport {
   listThreads(): Promise<AssistantThreadSummary[]>;
   /** Creates another conversation when the backend supports multiple threads.
    * Omit this method for a fixed, single-session assistant. */
-  createThread?(title: string): Promise<AssistantThreadSummary>;
+  createThread?(
+    title: string,
+    options?: AssistantCreateThreadOptions,
+  ): Promise<AssistantThreadSummary>;
   loadMessages(threadId: string): Promise<AssistantMessage[]>;
   sendMessage(
     input: AssistantSendMessageInput,
@@ -367,7 +385,10 @@ export function createInMemoryAssistantTransport(
       ? { listModels: async () => options.models as ModelOption[] }
       : {}),
 
-    async createThread(title: string) {
+    async createThread(
+      title: string,
+      createOptions?: AssistantCreateThreadOptions,
+    ) {
       const id = createId();
       const thread: AssistantThreadSummary = {
         id,
@@ -375,6 +396,9 @@ export function createInMemoryAssistantTransport(
         isResolved: false,
         messageCount: 0,
         lastMessageAt: new Date(now()),
+        ...(createOptions?.contextScope
+          ? { contextScope: createOptions.contextScope }
+          : {}),
       };
       threads.set(id, thread);
       messages.set(id, []);
@@ -532,10 +556,14 @@ export interface AssistantThreadSummaryWire {
   isResolved?: boolean;
   messageCount?: number;
   lastMessageAt?: string | Date | null;
+  contextScope?: AssistantThreadContextScope | null;
+  isCurrentContext?: boolean;
   // Defensive snake_case fallbacks a raw generated-model JSON response uses.
   is_resolved?: boolean;
   message_count?: number;
   last_message_at?: string | Date | null;
+  context_scope?: AssistantThreadContextScope | null;
+  is_current_context?: boolean;
 }
 
 export interface AssistantMessageWire {
@@ -616,12 +644,18 @@ function normalizeAssistantAttachments(
 export function normalizeAssistantThreadSummary(
   raw: AssistantThreadSummaryWire,
 ): AssistantThreadSummary {
+  const contextScope = sanitizeAssistantThreadContextScope(
+    raw.contextScope ?? raw.context_scope,
+  );
+  const isCurrentContext = raw.isCurrentContext ?? raw.is_current_context;
   return {
     id: raw.id,
     title: raw.title,
     isResolved: raw.isResolved ?? raw.is_resolved ?? false,
     messageCount: raw.messageCount ?? raw.message_count ?? 0,
     lastMessageAt: raw.lastMessageAt ?? raw.last_message_at ?? null,
+    ...(contextScope ? { contextScope } : {}),
+    ...(typeof isCurrentContext === 'boolean' ? { isCurrentContext } : {}),
   };
 }
 
@@ -682,7 +716,10 @@ export interface SmrtAssistantTransportOptions {
    * attachment upload are optional capabilities; omitting either callback
    * omits its corresponding dock control. */
   writeEndpoint?: {
-    createThread?: (title: string) => Promise<AssistantThreadSummary>;
+    createThread?: (
+      title: string,
+      options?: AssistantCreateThreadOptions,
+    ) => Promise<AssistantThreadSummary>;
     sendMessage: (
       input: AssistantSendMessageInput,
     ) => Promise<AssistantSendMessageResult>;

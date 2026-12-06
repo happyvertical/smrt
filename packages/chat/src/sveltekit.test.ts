@@ -61,6 +61,7 @@ import {
   type AssistantTurnEvent,
   readAssistantTurnStream,
 } from './assistant-turn-events.js';
+import { AgentSession } from './models/AgentSession.js';
 import { sendAgentReply } from './services/ChatService.js';
 import {
   ChatClientRequestConflictError,
@@ -72,6 +73,7 @@ import {
   type AssistantMessageWire,
   type AssistantRouteEvent,
   type AssistantRoutes,
+  DEFAULT_ASSISTANT_AGENT_ID,
   type MountAssistantRoutesOptions,
   mountAssistantRoutes,
 } from './sveltekit.js';
@@ -5575,5 +5577,303 @@ describe('mountAssistantRoutes', () => {
     expect(response.status).toBe(200);
     expect((await response.json()).approval.status).toBe('failed');
     expect(ran).not.toHaveBeenCalled();
+  });
+
+  it('persists and lists validated contextScope through HTTP assistant transport while keeping server sessionKey authoritative', async () => {
+    const routes = await mount({
+      allowedTools: [],
+      sessionKey: 'server-dock-key',
+    });
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(
+        typeof input === 'string' ? input : String(input),
+        ORIGIN,
+      );
+      const prefix = '/api/assistant/';
+      const path = url.pathname.startsWith(prefix)
+        ? url.pathname.slice(prefix.length)
+        : url.pathname;
+      const headers = new Headers(init?.headers);
+      headers.set('origin', ORIGIN);
+      const request = new Request(url, { ...init, headers });
+      return routes.handle({
+        request,
+        url,
+        params: { path },
+        locals: locals(ownerA),
+      });
+    }) as typeof fetch;
+
+    const transport = createAssistantHttpTransport({
+      endpoint: '/api/assistant/',
+      fetchImpl,
+    });
+    const scope = {
+      sectionId: 'projects',
+      parentType: 'project',
+      parentId: 'proj-9',
+      surfaceId: 'overview',
+      label: 'Alpha Project',
+      href: '/app/projects/proj-9',
+    };
+    const created = await transport.createThread('Review Alpha', {
+      contextScope: scope,
+      sessionKey: 'client-spoofed-key',
+    });
+    expect(created.contextScope).toEqual(scope);
+
+    const listed = await transport.listThreads();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.id).toBe(created.id);
+    expect(listed[0]?.contextScope).toEqual(scope);
+
+    // Server-owned sessionKey stays intact; malformed contextScope fails closed (400).
+    const chat = await ChatService.create({ tenantId, db });
+    await chat.initialize();
+    const sessions = await chat.findActiveAgentSessions({
+      tenantId,
+      agentId: DEFAULT_ASSISTANT_AGENT_ID,
+      participantProfileId: ownerA.user.profileId,
+    });
+    expect(sessions.some((s) => s.getSessionKey() === 'server-dock-key')).toBe(
+      true,
+    );
+    expect(
+      sessions.some((s) => s.getSessionKey() === 'client-spoofed-key'),
+    ).toBe(false);
+
+    const badScope = await call(routes, 'POST', 'threads', {
+      body: { title: 'Bad scope', contextScope: ['not-an-object'] },
+    });
+    expect(badScope.status).toBe(400);
+
+    // Parallel scoped creates for the same existing session keep every thread's scope.
+    const scopeA = { sectionId: 'sales', parentId: 'deal-1', label: 'Deal 1' };
+    const scopeB = {
+      sectionId: 'support',
+      parentId: 'case-2',
+      label: 'Case 2',
+    };
+    const [parallelA, parallelB] = await Promise.all([
+      transport.createThread('Parallel A', { contextScope: scopeA }),
+      transport.createThread('Parallel B', { contextScope: scopeB }),
+    ]);
+    expect(parallelA.contextScope).toEqual(scopeA);
+    expect(parallelB.contextScope).toEqual(scopeB);
+
+    const listedAfterParallel = await transport.listThreads();
+    const byId = new Map(listedAfterParallel.map((t) => [t.id, t]));
+    expect(byId.get(parallelA.id)?.contextScope).toEqual(scopeA);
+    expect(byId.get(parallelB.id)?.contextScope).toEqual(scopeB);
+
+    // Competing write / RUNTIME_REVISION_CONFLICT retries cleanly inside an atomic
+    // transaction without creating duplicate threads, concurrent listing never sees
+    // uncommitted threads mid-transaction, and scope-save failure rolls back in SQL
+    // without calling thread.delete().
+    const raceScope = {
+      sectionId: 'projects',
+      parentId: 'proj-race',
+      label: 'Race Project',
+    };
+    const origUpdate = AgentSession.prototype.updateSessionContext;
+    let conflictOnce = true;
+    let releasePause!: () => void;
+    let signalPaused!: () => void;
+    const pausedPromise = new Promise<void>((resolve) => {
+      signalPaused = resolve;
+    });
+    const gatePromise = new Promise<void>((resolve) => {
+      releasePause = resolve;
+    });
+    const updateSpy = vi
+      .spyOn(AgentSession.prototype, 'updateSessionContext')
+      .mockImplementation(async function (
+        this: AgentSession,
+        updates: Record<string, unknown>,
+      ) {
+        if (conflictOnce) {
+          conflictOnce = false;
+          throw Object.assign(new Error('Simulated revision conflict'), {
+            code: 'RUNTIME_REVISION_CONFLICT',
+          });
+        }
+        signalPaused();
+        await gatePromise;
+        return await origUpdate.call(this, updates);
+      });
+    try {
+      const pendingCreate = transport.createThread('Conflict Recovery', {
+        contextScope: raceScope,
+      });
+      await pausedPromise;
+
+      // While tx is paused before commit, a concurrent GET /threads must NOT observe an unscoped thread;
+      // it settles only after the transaction commits and returns the thread WITH its scope.
+      let midTxResolved = false;
+      const concurrentListPromise = call(routes, 'GET', 'threads').then(
+        async (res) => {
+          midTxResolved = true;
+          return (await res.json()) as {
+            items: Array<{ title: string; contextScope?: unknown }>;
+          };
+        },
+      );
+      await new Promise((r) => setTimeout(r, 20));
+      expect(midTxResolved).toBe(false);
+
+      releasePause();
+      const [recovered, midBody] = await Promise.all([
+        pendingCreate,
+        concurrentListPromise,
+      ]);
+      expect(recovered.contextScope).toEqual(raceScope);
+      expect(
+        midBody.items.find((t) => t.title === 'Conflict Recovery')
+          ?.contextScope,
+      ).toEqual(raceScope);
+
+      const listedAfterRace = await transport.listThreads();
+      const recoveryMatches = listedAfterRace.filter(
+        (t) => t.title === 'Conflict Recovery',
+      );
+      expect(recoveryMatches).toHaveLength(1);
+      expect(recoveryMatches[0]?.contextScope).toEqual(raceScope);
+    } finally {
+      updateSpy.mockRestore();
+    }
+
+    // Two independent route instances sharing the same db preserve all scopes.
+    const secondWorkerRoutes = mount({
+      allowedTools: [],
+      sessionKey: 'server-dock-key',
+    });
+    const workerResA = call(routes, 'POST', 'threads', {
+      body: {
+        title: 'Worker A Thread',
+        contextScope: { sectionId: 'sales', label: 'Worker A' },
+      },
+    });
+    const workerResB = call(secondWorkerRoutes, 'POST', 'threads', {
+      body: {
+        title: 'Worker B Thread',
+        contextScope: { sectionId: 'support', label: 'Worker B' },
+      },
+    });
+    const [resA, resB] = await Promise.all([workerResA, workerResB]);
+    expect(resA.status).toBe(201);
+    expect(resB.status).toBe(201);
+    const afterWorkers = await transport.listThreads();
+    expect(
+      afterWorkers.find((t) => t.title === 'Worker A Thread')?.contextScope,
+    ).toEqual({ sectionId: 'sales', label: 'Worker A' });
+    expect(
+      afterWorkers.find((t) => t.title === 'Worker B Thread')?.contextScope,
+    ).toEqual({ sectionId: 'support', label: 'Worker B' });
+
+    // Scope persistence failure rolls back thread creation in SQL (even if delete would fail).
+    const persistentFailSpy = vi
+      .spyOn(AgentSession.prototype, 'updateSessionContext')
+      .mockRejectedValue(new Error('Scope write failure'));
+    try {
+      const failedRes = await call(routes, 'POST', 'threads', {
+        body: {
+          title: 'Must Roll Back Thread',
+          contextScope: { sectionId: 'projects', label: 'Rollback' },
+        },
+      });
+      expect(failedRes.status).toBe(500);
+      const afterRollback = await transport.listThreads();
+      expect(
+        afterRollback.some((t) => t.title === 'Must Roll Back Thread'),
+      ).toBe(false);
+    } finally {
+      persistentFailSpy.mockRestore();
+    }
+
+    // A thread committed between initial session read and listRoomThreads still pairs with its scope.
+    const origListRoomThreads = ChatService.prototype.listRoomThreads;
+    let committedMidList = false;
+    const listRaceSpy = vi
+      .spyOn(ChatService.prototype, 'listRoomThreads')
+      .mockImplementation(async function (this: ChatService, params) {
+        if (!committedMidList) {
+          committedMidList = true;
+          await this.startScopedAgentThread({
+            tenantId,
+            agentId: DEFAULT_ASSISTANT_AGENT_ID,
+            actorProfileId: ownerA.user.profileId,
+            allowedTools: [],
+            sessionKey: 'server-dock-key',
+            title: 'Committed Mid List',
+            contextUpdater: (s, t) => ({
+              __threadContextScopes: {
+                ...((s.getSessionContext().__threadContextScopes as Record<
+                  string,
+                  unknown
+                >) ?? {}),
+                [String(t.id)]: {
+                  sectionId: 'projects',
+                  label: 'Mid List Scope',
+                },
+              },
+            }),
+          });
+        }
+        return await origListRoomThreads.call(this, params);
+      });
+    try {
+      const listedMidCommit = await transport.listThreads();
+      const midCommitThread = listedMidCommit.find(
+        (t) => t.title === 'Committed Mid List',
+      );
+      expect(midCommitThread?.contextScope).toEqual({
+        sectionId: 'projects',
+        label: 'Mid List Scope',
+      });
+    } finally {
+      listRaceSpy.mockRestore();
+    }
+
+    // Session rollover (expire original + create replacement under same key) between
+    // initial session lookup and post-list refresh still preserves original room scopes.
+    let rolloverTriggered = false;
+    const rolloverSpy = vi
+      .spyOn(ChatService.prototype, 'listRoomThreads')
+      .mockImplementation(async function (this: ChatService, params) {
+        if (!rolloverTriggered) {
+          rolloverTriggered = true;
+          const active = await this.findActiveAgentSessions({
+            tenantId,
+            agentId: DEFAULT_ASSISTANT_AGENT_ID,
+            participantProfileId: ownerA.user.profileId,
+          });
+          const current = active.find(
+            (s) => s.getSessionKey() === 'server-dock-key',
+          );
+          if (current) {
+            await current.expire();
+            await this.createAgentSession({
+              tenantId,
+              agentId: DEFAULT_ASSISTANT_AGENT_ID,
+              actorProfileId: ownerA.user.profileId,
+              allowedTools: [],
+              sessionKey: 'server-dock-key',
+            });
+          }
+        }
+        return await origListRoomThreads.call(this, params);
+      });
+    try {
+      const listedDuringRollover = await transport.listThreads();
+      expect(
+        listedDuringRollover.find((t) => t.title === 'Committed Mid List')
+          ?.contextScope,
+      ).toEqual({
+        sectionId: 'projects',
+        label: 'Mid List Scope',
+      });
+    } finally {
+      rolloverSpy.mockRestore();
+    }
   });
 });

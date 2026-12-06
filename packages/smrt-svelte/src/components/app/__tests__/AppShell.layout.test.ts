@@ -614,4 +614,50 @@ describe('layout API', () => {
       'People',
     ]);
   });
+
+  it('switches sidebar presentation via ShellLayoutEditor while preserving customized sections and passing axe', async () => {
+    const user = userEvent.setup();
+    const { changes, api } = mountShell({
+      initial: {
+        version: 1,
+        sectionOrder: ['People', 'Content'],
+        sections: { Content: { label: 'Library' } },
+      },
+    });
+    const navEl = () =>
+      document.querySelector('nav[aria-label="Application navigation"]');
+    await vi.waitFor(() =>
+      expect(navEl()?.getAttribute('data-nav-presentation')).toBe(
+        'contextual-tree',
+      ),
+    );
+
+    const paletteBtn = screen.getByRole('button', { name: 'Palette' });
+    await user.click(paletteBtn);
+    expect(changes.at(-1)?.navPresentation).toBe('palette');
+    await vi.waitFor(() =>
+      expect(navEl()?.getAttribute('data-nav-presentation')).toBe('palette'),
+    );
+    expect(api().navPresentation).toBe('palette');
+    // Customized section order & label survive the presentation switch.
+    const layers = [
+      ...document.querySelectorAll(
+        'nav[aria-label="Application navigation"] .smrt-tenant-nav__layer',
+      ),
+    ].map((el) => el.getAttribute('aria-label'));
+    expect(layers).toEqual(['People', 'Library']);
+
+    await expectNoA11yViolations(
+      document.querySelector('.smrt-admin-shell') as HTMLElement,
+    );
+
+    // Switching back clears the override back to default.
+    await user.click(screen.getByRole('button', { name: 'Tree' }));
+    expect(changes.at(-1)?.navPresentation).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(navEl()?.getAttribute('data-nav-presentation')).toBe(
+        'contextual-tree',
+      ),
+    );
+  });
 });

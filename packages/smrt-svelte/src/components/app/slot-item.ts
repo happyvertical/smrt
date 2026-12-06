@@ -33,12 +33,18 @@ export interface ShellSlotItem {
 /**
  * `AppShell` `accountMenu`: `false` opts out of the built-in `item:account`;
  * `{ slot }` sets its default slot (default `leftSidebar.footer`, the end of
- * the header band on phones).
+ * the header band on phones); `compact: true` forces icon/avatar-only rendering
+ * even inside an expanded sidebar.
  */
 export type AppShellAccountMenu =
   | boolean
   | {
       slot?: ShellSlot;
+      /**
+       * Render only the user icon / avatar button even inside an expanded
+       * sidebar (default `false`).
+       */
+      compact?: boolean;
       /**
        * Host destinations or actions (caller-owned, e.g. Approvals and
        * History) shown before Settings; positive badges also show on the

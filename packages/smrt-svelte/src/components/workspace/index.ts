@@ -22,6 +22,7 @@ export { default as ActivityTicker } from './admin-shell/ActivityTicker.svelte';
 export { default as ActivityToasts } from './admin-shell/ActivityToasts.svelte';
 export { default as AdminShell } from './admin-shell/AdminShell.svelte';
 export { default as AppScopePanel } from './admin-shell/AppScopePanel.svelte';
+export { type BurnOutParams, burnOut } from './admin-shell/burn-out.js';
 export {
   ADMIN_SHELL_CONTEXT,
   setAdminShell,
@@ -194,6 +195,7 @@ export type {
   ShellSectionMenuEntry,
   ShellSettingsAdapter,
   ShellSettingsDelta,
+  ShellSidebarPresentation,
   ShellSizeKey,
   ShellStateSnapshot,
   ShellStatusChip,

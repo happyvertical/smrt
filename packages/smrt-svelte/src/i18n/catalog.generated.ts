@@ -4089,6 +4089,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Search...',
     },
     {
+      key: 'ui.section_bar.breadcrumbs',
+      locale: 'en',
+      template: 'Breadcrumbs',
+    },
+    {
+      key: 'ui.section_bar.navigation',
+      locale: 'en',
+      template: 'Section navigation',
+    },
+    {
       key: 'ui.section_menu.empty',
       locale: 'en',
       template: 'No entries in this section.',
@@ -4375,6 +4385,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Show title of {label}',
     },
     {
+      key: 'ui.shell_layout_editor.sidebar_style',
+      locale: 'en',
+      template: 'Sidebar presentation',
+    },
+    {
       key: 'ui.shell_layout_editor.sortable_label',
       locale: 'en',
       template: 'Navigation sections and items',
@@ -4383,6 +4398,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.shell_layout_editor.start_expanded',
       locale: 'en',
       template: 'Start {panel} panel expanded',
+    },
+    {
+      key: 'ui.shell_layout_editor.style_contextual_tree',
+      locale: 'en',
+      template: 'Tree',
+    },
+    {
+      key: 'ui.shell_layout_editor.style_palette',
+      locale: 'en',
+      template: 'Palette',
     },
     {
       key: 'ui.shell_layout_editor.top_level',
@@ -4964,6 +4989,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'System status',
     },
     {
+      key: 'ui.tenant_nav.collapse_layer',
+      locale: 'en',
+      template: 'Collapse {label}',
+    },
+    {
+      key: 'ui.tenant_nav.expand_layer',
+      locale: 'en',
+      template: 'Expand {label}',
+    },
+    {
+      key: 'ui.tenant_nav.layers_label',
+      locale: 'en',
+      template: 'Context layers',
+    },
+    {
       key: 'ui.tenant_nav.needs_attention',
       locale: 'en',
       template: 'Needs attention',
@@ -4972,6 +5012,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tenant_nav.tenant_navigation',
       locale: 'en',
       template: 'Tenant navigation',
+    },
+    {
+      key: 'ui.tenant_nav.tools_label',
+      locale: 'en',
+      template: 'Primary tools',
     },
     {
       key: 'ui.text_input.downloading_model',

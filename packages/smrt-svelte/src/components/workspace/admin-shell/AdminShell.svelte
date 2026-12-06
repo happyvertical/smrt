@@ -172,8 +172,10 @@ import { resolveShellPanelLabel } from "./settings.js";
      * A full-width header row above every edge (`#smrt-admin-shell-header`,
      * 3.5rem; override `--smrt-admin-shell-header-size`). Shown at every
      * width except on phones when `phoneTopBar` is given.
+     * Passing `false` suppresses both `#smrt-admin-shell-header` and the top
+     * band on tablet/desktop viewports (`#smrt-admin-shell-main` starts flush at `y = 0`).
      */
-    header?: Snippet<[{ viewport: ShellViewport }]>;
+    header?: boolean | Snippet<[{ viewport: ShellViewport }]>;
     /**
      * Phone-only context bar over the top of the main region. Hides while
      * scrolling down and returns on the first scroll up (see
@@ -249,6 +251,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     showTenantToggle,
     edgeToggles = false,
     sidebarFooterDivider = true,
+    compactLeftFooter = false,
     hotkeys,
     brandInSlot = false,
     logoSrc,
@@ -282,7 +285,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     bottomLeftCorner,
     bottomRightCorner,
     shortcutsOverlay,
-    header,
+    header = true,
     phoneTopBar,
     phoneBottomBar,
     overlays,
@@ -382,8 +385,12 @@ import { resolveShellPanelLabel } from "./settings.js";
       shell.isEdgeShown('left') &&
       shell.phonePresentation('left') !== 'hidden',
   );
+  const headerEnabled = $derived(header !== false);
+  const headerSnippet = $derived(
+    typeof header === 'function' ? header : undefined,
+  );
   const showHeader = $derived(
-    Boolean(header) && !(isPhone && Boolean(phoneTopBar)),
+    Boolean(headerSnippet) && !(isPhone && Boolean(phoneTopBar)),
   );
   const bottomBar = $derived<BottomBarMode>(
     isPhone && phoneBottomBar
@@ -930,9 +937,11 @@ import { resolveShellPanelLabel } from "./settings.js";
   );
 
   function regionVisible(region: ShellRegion): boolean {
+    if (region === 'header' && !headerEnabled) return false;
     return shell.isRegionVisible(region);
   }
   function slotRegionAvailable(region: ShellRegion): boolean {
+    if (region === 'header' && !headerEnabled) return false;
     // A closed phone drawer still owns its slots; the drawer itself is inert.
     if (isPhone && region === 'leftSidebar') return shell.isEdgeShown('left');
     if (isPhone && region === 'rightSidebar') return shell.isEdgeShown('right');
@@ -945,6 +954,7 @@ import { resolveShellPanelLabel } from "./settings.js";
    * back, but the region itself is still there to hide).
    */
   function regionControllable(region: ShellRegion): boolean {
+    if (region === 'header' && !headerEnabled) return false;
     if (region === 'leftSidebar') return shell.isEdgeShown('left');
     if (region === 'rightSidebar') return shell.isEdgeShown('right');
     return regionVisible(region);
@@ -988,7 +998,8 @@ import { resolveShellPanelLabel } from "./settings.js";
   // A band or edge with nothing to show is not rendered and its grid track
   // collapses to 0 (the five-row grid itself never changes).
   const topRendered = $derived(
-    panelState('top') !== 'hidden' &&
+    headerEnabled &&
+      panelState('top') !== 'hidden' &&
       (layoutEditing ||
         Boolean(appBar) ||
         !brandInSlot ||
@@ -1447,12 +1458,16 @@ import { resolveShellPanelLabel } from "./settings.js";
         {@render layoutEdit.zone(name)}
       </div>
     {/if}
-  {:else if slotContent[name]?.length}
+  {:else if slotContent[name]?.length || (name === 'leftSidebar.footer' && compactLeftFooter && !isPhone && shownOpen('left') && showToggle('left'))}
     <div
       class="smrt-admin-shell__slot smrt-admin-shell__slot--{name.replace('.', '-')}"
+      class:smrt-admin-shell__slot--compact-row={name === 'leftSidebar.footer' && compactLeftFooter}
       data-slot={name} data-smrt-part={name.endsWith(".header") ? "header" : name.endsWith(".footer") ? "footer" : name.endsWith(".start") ? "left" : name.endsWith(".center") ? "middle" : "right"}
     >
       {#each slotContent[name] ?? [] as content}{@render content()}{/each}
+      {#if name === 'leftSidebar.footer' && compactLeftFooter && !isPhone && shownOpen('left') && showToggle('left')}
+        {@render edgeToggle('left')}
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -1498,7 +1513,7 @@ import { resolveShellPanelLabel } from "./settings.js";
       class="smrt-admin-shell__header"
       data-testid="admin-shell-header" data-smrt-part="header"
     >
-      {@render header?.({ viewport })}
+      {@render headerSnippet?.({ viewport })}
     </div>
   {/if}
 
@@ -1607,7 +1622,7 @@ import { resolveShellPanelLabel } from "./settings.js";
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d={SHELL_ICON_PATHS.close} /></svg>
             </button>
           </div>
-        {:else if !topRendered && (homeHref || logoSrc || brand)}{@render shellBrand(!edgeExpanded('left'))}{/if}
+        {:else if !topRendered && (homeHref || logoSrc || brand) && (!brandInSlot || !edgeExpanded('left'))}{@render shellBrand(!edgeExpanded('left'))}{/if}
         {#if shownOpen('left') || (tenantPanel && keepsContent('left')) || (isPhone && slotHas('leftSidebar.header', 'leftSidebar.footer'))}
           <div
             class="smrt-admin-shell__tenant-stack"
@@ -1621,7 +1636,7 @@ import { resolveShellPanelLabel } from "./settings.js";
                 {@render tenantRail()}
               {/if}
             </div>
-            {#if shownOpen('left') && !isPhone && (tenantUtilities || showToggle('left'))}{@render tenantUtilityRow()}{/if}
+            {#if shownOpen('left') && !isPhone && (!compactLeftFooter || Boolean(tenantUtilities)) && (tenantUtilities || (showToggle('left') && !compactLeftFooter))}{@render tenantUtilityRow()}{/if}
             {#if tenantFooter && !footerInHeader}
               <div class="smrt-admin-shell__tenant-footer" data-smrt-part="footer">
                 {@render tenantFooter()}
@@ -2074,6 +2089,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    isolation: isolate;
     padding-block-start: var(--smrt-shell-floating-reserve-main);
   }
   .smrt-admin-shell__band {
@@ -3333,6 +3349,19 @@ import { resolveShellPanelLabel } from "./settings.js";
   }
   .smrt-admin-shell__slot--leftSidebar-footer {
     flex-wrap: wrap;
+  }
+  .smrt-admin-shell__slot--leftSidebar-footer.smrt-admin-shell__slot--compact-row {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-1);
+  }
+  .smrt-admin-shell__slot--leftSidebar-footer.smrt-admin-shell__slot--compact-row > :global(.smrt-admin-shell__edge-toggle--left) {
+    margin-block-start: 0;
+    margin-inline-start: auto;
+    align-self: center;
+  }
+  .smrt-admin-shell__slot--leftSidebar-footer.smrt-admin-shell__slot--compact-row > :global(.smrt-workspace-account-menu:not([data-compact])) {
+    flex: 1 0 100%;
   }
   .smrt-admin-shell__body {
     grid-column: 2;

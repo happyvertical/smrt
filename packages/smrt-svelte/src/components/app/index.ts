@@ -14,6 +14,7 @@ export {
   ShellLayoutEditor,
   type ShellSectionActionsContext,
   type ShellSettingsSection,
+  type ShellSidebarPresentation,
   tryUseShellLayout,
   useShellLayout,
 } from '../workspace/index.js';
@@ -33,7 +34,18 @@ export {
   type RuntimeDiagnosticsWebMcpOwner,
   registerRuntimeDiagnosticsWebMcp,
 } from './runtime-diagnostics-webmcp.js';
+export { default as SectionBar } from './SectionBar.svelte';
+export { default as SectionPage } from './SectionPage.svelte';
 export { default as ShellSettingsPage } from './ShellSettingsPage.svelte';
+export {
+  isSectionBarItemCurrent,
+  resolveSectionBarActiveHref,
+  type SectionBarBreadcrumb,
+  type SectionBarItem,
+  type SectionBarStatus,
+  type SectionBarTone,
+  type SectionPageMaxWidth,
+} from './section-bar.js';
 export type { ShellSettingsMenuItem } from './settings-menu-item.js';
 export type { ShellUser } from './shell-user.js';
 export type {

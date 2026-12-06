@@ -257,6 +257,15 @@ const compact = (layout: CookbookLayout): CookbookLayout | undefined => {
     if (out[key] && Object.keys(out[key] as object).length === 0)
       delete out[key];
   }
+  if (
+    out.navPresentation !== 'contextual-tree' &&
+    out.navPresentation !== 'palette'
+  ) {
+    delete out.navPresentation;
+  }
+  if (out.header !== false) {
+    delete out.header;
+  }
   return Object.keys(out).length > 1 ? out : undefined;
 };
 

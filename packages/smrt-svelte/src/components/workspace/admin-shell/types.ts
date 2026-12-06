@@ -158,6 +158,19 @@ export interface ShellFocusToolSubject {
   label?: string;
 }
 
+/**
+ * Visual presentation strategy for the left sidebar navigation (`TenantNav`),
+ * layered over `applyShellLayout()` so user layout customizations carry
+ * across presentations.
+ *
+ * - `'contextual-tree'`: Section-grouped sidebar where child contexts,
+ *   contextual sessions, and actions nest under their parent section.
+ * - `'palette'`: Tools + Layers style. Primary navigation tools form a
+ *   responsive multi-column icon grid when widened (collapsing to one column
+ *   in the narrow rail), with parent context "Layers" stacked underneath.
+ */
+export type ShellSidebarPresentation = 'contextual-tree' | 'palette';
+
 /** Labelled, collapsible group of tenant navigation links. */
 export interface ShellNavGroup {
   /**
@@ -173,34 +186,64 @@ export interface ShellNavGroup {
   showTitle?: boolean;
   /**
    * The section's icon: a shell icon name (`SHELL_SECTION_ICONS`) or a name
-   * the host's `iconComponent` renders. Shown by `navMode: 'sections'`; the
-   * user can override it in the layout (`sections[id].icon`).
+   * the host's `iconComponent` renders. Shown by `navMode: 'sections'` and
+   * `'palette'`; the user can override it in the layout (`sections[id].icon`).
    */
   icon?: string;
   /**
-   * Where the section's own page (overview) lives. `navMode: 'sections'`
-   * links the section here and treats it as current on this page; without it
-   * the first visible item's href is used.
+   * Where the section's or layer's own page (overview) lives. Clicking the
+   * section/layer heading navigates here; without it `sectionHref(id)` or the
+   * first visible item's href is used where clickable headings apply.
    */
   href?: string;
+  /** Optional trailing action or badge control on the group/layer header (sibling to heading link). */
+  action?: ShellNavItemAction;
+  /** Optional summary badge count/text rendered beside the group heading. */
+  badge?: number | string | null;
+  /** Accessible description of `badge` when set. */
+  badgeLabel?: string;
+  /** Optional status label shown on layer/context headers (e.g. "Operating"). */
+  status?: string;
+  /** Optional tone for status/badge accents (`neutral | info | warning | error | success`). */
+  tone?: ShellStatusTone;
+  /** Optional secondary metadata line on layer headers. */
+  meta?: string;
+  /**
+   * Structural hint for hosts and presentations (e.g. `'section'` or
+   * `'layer'`): a `'layer'` group renders in the Layers stack without adding
+   * a duplicate top-tool icon in `'palette'` mode.
+   */
+  kind?: string;
+  /** Suggested expanded state for collapsible layers in `'palette'` mode (default `true`). */
+  expanded?: boolean;
+  /** Explicit active state override for section/palette tool highlighting across aliased routes. */
+  current?: boolean;
   items: ShellNavItem[];
 }
 
 /**
- * Optional trailing icon-only link on a {@link ShellNavItem}, for example a
- * settings gear that opens the item's section settings. Not rendered when the
- * nav is collapsed; the target page stays reachable through its own route.
+ * Optional trailing action link or button on a {@link ShellNavItem} or
+ * {@link ShellNavGroup}, for example a settings gear link or an unanswered-
+ * question badge button. Rendered as a sibling of the row's primary link (never
+ * nested inside it). Not rendered when the nav is collapsed.
  */
 export interface ShellNavItemAction {
-  href: string;
-  /** Accessible name and tooltip, e.g. "Sales options". Required: icon-only. */
+  /** Destination URL when this action navigates; omit for button-only actions. */
+  href?: string;
+  /** Accessible name and tooltip, e.g. "Sales options" or "3 unanswered questions". */
   label: string;
-  /** Icon name from the set `ShellNavItem.icon` uses. Defaults to a settings gear. */
+  /** Icon name from the set `ShellNavItem.icon` uses. Defaults to `'settings'` when `badge` is absent. */
   icon?: string;
+  /** Optional count/text badge rendered on the action control (e.g. unanswered question count). */
+  badge?: number | string | null;
+  /** Optional visual tone for badge/action styling. */
+  tone?: ShellStatusTone;
+  /** Optional click handler; when paired with `href`, call `event.preventDefault()` to handle in-place. */
+  onclick?: (event: MouseEvent) => void;
   /**
-   * `'always'` renders the link whenever the nav is expanded; `'active'`
-   * renders it only while the item's section is current (the link is absent
-   * otherwise, not merely hidden). Default `'always'`.
+   * `'always'` renders the action whenever the nav is expanded; `'active'`
+   * renders it only while the item's section is current (absent otherwise).
+   * Default `'always'`.
    */
   visibility?: 'always' | 'active';
 }
@@ -221,6 +264,20 @@ export interface ShellNavItem {
   icon?: string;
   description?: string;
   badge?: number | string | null;
+  /** Accessible description of `badge` when set. */
+  badgeLabel?: string;
+  /** Optional concise status pill (e.g. "Active", "Intake", "Operating"). */
+  status?: string;
+  /** Optional tone for status/badge accents. */
+  tone?: ShellStatusTone;
+  /** Optional semantic kind (e.g. `'project'`, `'session'`, `'planning'`, `'discussion'`). */
+  kind?: string;
+  /** Optional parent section/context id metadata for host/session correlation. */
+  parentContext?: string;
+  /** Restrict active highlight to exact `currentHref === href` matches. */
+  exact?: boolean;
+  /** Optional click handler for opening a contextual thread/panel without full navigation. */
+  onclick?: (event: MouseEvent) => void;
   /**
    * Show a "needs attention" dot on the item (also over its icon when the
    * nav is collapsed). `true` announces the default label ("Needs
@@ -235,7 +292,7 @@ export interface ShellNavItem {
    */
   current?: boolean;
   /**
-   * Trailing action link. "Section current" means: for an item in a
+   * Trailing action link or button. "Section current" means: for an item in a
    * {@link ShellNavGroup}, any item of the group, their children, or any
    * action href is the current page; for a top-level item, the item, its
    * children, or its action href is current.
@@ -438,6 +495,12 @@ export interface AdminShellProps {
    * off so the two do not clash.
    */
   sidebarFooterDivider?: boolean;
+  /**
+   * Keep the expanded left sidebar footer controls (compact account, utility
+   * icons, and collapse chevron) in one horizontal flex-wrap icon row at the
+   * bottom of the sidebar instead of splitting a separate utility row above it.
+   */
+  compactLeftFooter?: boolean;
   /**
    * Keyboard shortcuts (WASD, `?`). Default: active only for edges that have
    * toggles. `true` enables them for every edge (the panels then behave as

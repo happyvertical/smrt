@@ -16,6 +16,7 @@ import {
   SHELL_NAV_ROOT_SECTION_ID,
   type ShellLayout,
   setShellLayoutPanel,
+  setShellNavPresentation,
   setShellSectionTitleVisible,
   showShellEntry,
 } from '../admin-shell/layout.js';
@@ -774,6 +775,67 @@ describe('app-owned sections', () => {
     const applied = applyShellLayout(nav, groups, undefined, l);
     expect(headings(applied.groups)).toEqual(['People', 'Content']);
     expect(applied.groups[0].showTitle).toBeUndefined();
+  });
+
+  it('sets, normalizes, and compacts navPresentation overrides', () => {
+    const palette = setShellNavPresentation(
+      undefined,
+      'palette',
+      'contextual-tree',
+    );
+    expect(palette).toEqual(layout({ navPresentation: 'palette' }));
+    expect(isShellLayoutEmpty(palette)).toBe(false);
+
+    // Selecting the host default compacts the override away cleanly.
+    expect(
+      setShellNavPresentation(palette, 'contextual-tree', 'contextual-tree'),
+    ).toEqual(layout({}));
+    expect(setShellNavPresentation(palette, null, 'contextual-tree')).toEqual(
+      layout({}),
+    );
+
+    // When host default is palette, storing 'contextual-tree' is preserved.
+    const overrideTree = setShellNavPresentation(
+      undefined,
+      'contextual-tree',
+      'palette',
+    );
+    expect(overrideTree).toEqual(
+      layout({ navPresentation: 'contextual-tree' }),
+    );
+    expect(setShellNavPresentation(overrideTree, 'palette', 'palette')).toEqual(
+      layout({}),
+    );
+
+    // Invalid presentation values are stripped during normalization.
+    expect(
+      normalizeShellLayout({ version: 1, navPresentation: 'bogus' }),
+    ).toEqual(layout({}));
+
+    // Reorders, renames, custom sections, and hidden entries still apply cleanly.
+    const edited = renameShellSection(
+      nav,
+      groups,
+      moveShellSection(nav, groups, palette, 'People', 0),
+      'People',
+      'Members',
+    );
+    const applied = applyShellLayout(nav, groups, undefined, edited);
+    expect(headings(applied.groups)).toEqual([
+      'Members',
+      'Content',
+      'Operations',
+    ]);
+  });
+
+  it('normalizes header: false overrides cleanly', () => {
+    expect(normalizeShellLayout({ version: 1, header: false })).toEqual(
+      layout({ header: false }),
+    );
+    expect(isShellLayoutEmpty({ version: 1, header: false })).toBe(false);
+    expect(normalizeShellLayout({ version: 1, header: true })).toEqual(
+      layout({}),
+    );
   });
 });
 

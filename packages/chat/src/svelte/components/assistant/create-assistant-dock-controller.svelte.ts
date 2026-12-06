@@ -76,6 +76,7 @@ import {
 } from './assistant-status.js';
 import type {
   AssistantAttachmentRef,
+  AssistantCreateThreadOptions,
   AssistantMessage,
   AssistantSendMessageResult,
   AssistantThreadSummary,
@@ -474,7 +475,10 @@ export interface AssistantDockController {
   loadModels(): Promise<void>;
   setSelectedModel(modelId: string | undefined): void;
   openThread(threadId: string): Promise<void>;
-  createThread(title: string): Promise<AssistantThreadSummary>;
+  createThread(
+    title: string,
+    options?: AssistantCreateThreadOptions,
+  ): Promise<AssistantThreadSummary>;
   send(content: string, attachments?: AssistantAttachmentRef[]): Promise<void>;
   retry(clientRequestId: string): Promise<void>;
   /** Answers recorded for structured questions, by `<messageId>:<questionId>`. */
@@ -1411,7 +1415,10 @@ export function createAssistantDockControllerView(
   // chains `openThread(thread.id)` on it), so it keeps throwing; the
   // rethrow is what AssistantDock's `handleCreateThread` catches to stop the
   // un-awaited onclick from producing an unhandled rejection.
-  async function createThread(title: string) {
+  async function createThread(
+    title: string,
+    createOptions?: AssistantCreateThreadOptions,
+  ) {
     const create = options.transport.createThread;
     if (!create) {
       throw new Error('AssistantDock: thread creation is not supported');
@@ -1421,7 +1428,10 @@ export function createAssistantDockControllerView(
     // array — the return value stays load-bearing regardless (see below).
     const epoch = contextEpoch;
     try {
-      const thread = await create.call(options.transport, title);
+      const thread =
+        createOptions !== undefined
+          ? await create.call(options.transport, title, createOptions)
+          : await create.call(options.transport, title);
       // Cycle-3 first final sweep: dispose() can run while this await is in
       // flight. The return value stays load-bearing for the caller (see the
       // comment above) even on a disposed controller, so this only skips

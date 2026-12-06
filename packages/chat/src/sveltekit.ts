@@ -6,7 +6,10 @@ import type {
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
 import {
   ASSISTANT_INTERFACE_MESSAGE_METADATA,
+  type AssistantThreadContextScope,
   ownedAssistantContentKey,
+  parseAssistantThreadContextScope,
+  sanitizeAssistantThreadContextScope,
 } from './interface-messages.js';
 import type {
   AssistantModelSelection,
@@ -591,6 +594,7 @@ export interface AssistantThreadWire {
   isResolved: boolean;
   messageCount: number;
   lastMessageAt: string | null;
+  contextScope?: AssistantThreadContextScope | null;
 }
 
 /** Message as the routes send it (chronological in lists). */
@@ -951,14 +955,68 @@ function parseArray(value: unknown): unknown[] {
   }
 }
 
+const SESSION_THREAD_SCOPES_FIELD = '__threadContextScopes';
+
+function readThreadContextScopes(
+  session: AgentSession | null,
+): Record<string, AssistantThreadContextScope> {
+  if (!session) return {};
+  const raw = session.getSessionContext()[SESSION_THREAD_SCOPES_FIELD];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, AssistantThreadContextScope> = {};
+  for (const [threadId, value] of Object.entries(
+    raw as Record<string, unknown>,
+  )) {
+    const scope = sanitizeAssistantThreadContextScope(value);
+    if (scope) out[threadId] = scope;
+  }
+  return out;
+}
+
+const sessionScopeLocks = new Map<string, Promise<void>>();
+
+async function withSessionScopeLock<T>(
+  key: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const prev = sessionScopeLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current);
+  sessionScopeLocks.set(key, chained);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (sessionScopeLocks.get(key) === chained) {
+      sessionScopeLocks.delete(key);
+    }
+  }
+}
+
+async function waitForPendingScopeWrites(key: string): Promise<void> {
+  while (true) {
+    const pending = sessionScopeLocks.get(key);
+    if (!pending) return;
+    await pending;
+  }
+}
+
 /** Map a persisted thread to the wire. */
-export function toAssistantThreadWire(thread: ChatThread): AssistantThreadWire {
+export function toAssistantThreadWire(
+  thread: ChatThread,
+  contextScope?: AssistantThreadContextScope | null,
+): AssistantThreadWire {
   return {
     id: String(thread.id),
     title: thread.title ?? '',
     isResolved: Boolean(thread.isResolved),
     messageCount: Number(thread.messageCount) || 0,
     lastMessageAt: toIso(thread.lastMessageAt),
+    ...(contextScope ? { contextScope } : {}),
   };
 }
 
@@ -2120,15 +2178,36 @@ export function mountAssistantRoutes(
   // ---- route bodies ------------------------------------------------------
 
   const listThreads = async (context: AssistantRequestContext) => {
+    const { principal } = context;
+    const scopeLockKey = `${principal.tenantId}:${agentId}:${principal.profileId}:${dockSessionKey ?? ''}`;
+    await waitForPendingScopeWrites(scopeLockKey);
     const chat = await chatFor(context);
-    const session = await findSession(chat, context.principal);
+    const session = await findSession(chat, principal);
     if (!session?.chatRoomId) return json({ items: [] });
     const threads = await chat.listRoomThreads({
       roomId: session.chatRoomId,
-      actorProfileId: context.principal.profileId,
-      tenantId: context.principal.tenantId,
+      actorProfileId: principal.profileId,
+      tenantId: principal.tenantId,
     });
-    return json({ items: threads.map(toAssistantThreadWire) });
+    // Refresh by the same session ID (not findSession, which could return a
+    // replacement session after expiry/rollover) so scopes match `session.chatRoomId`.
+    const refreshedSession = session.id
+      ? await chat.getAgentSession({
+          agentSessionId: String(session.id),
+          tenantId: principal.tenantId,
+        })
+      : null;
+    const scopes = readThreadContextScopes(
+      refreshedSession &&
+        refreshedSession.participantProfileId === principal.profileId
+        ? refreshedSession
+        : session,
+    );
+    return json({
+      items: threads.map((thread) =>
+        toAssistantThreadWire(thread, scopes[String(thread.id)] ?? null),
+      ),
+    });
   };
 
   const createThread = async (context: AssistantRequestContext) => {
@@ -2139,24 +2218,39 @@ export function mountAssistantRoutes(
         `A title of 1 to ${MAX_TITLE_LENGTH} characters is required.`,
       );
     }
+    const parsedScope = parseAssistantThreadContextScope(body.contextScope);
+    if (parsedScope.error) {
+      throw badRequest(parsedScope.error);
+    }
     const { principal } = context;
     const chat = await chatFor(context);
     const allowedTools = await allowedToolsFor(context);
-    const { session } = await chat.createAgentSession({
-      tenantId: principal.tenantId,
-      agentId,
-      actorProfileId: principal.profileId,
-      allowedTools,
-      sessionKey: dockSessionKey,
-    });
-    if (!session.chatRoomId) throw new Error('Assistant session has no room');
-    const thread = await chat.startThread({
-      tenantId: principal.tenantId,
-      roomId: session.chatRoomId,
-      actorProfileId: principal.profileId,
-      title,
-    });
-    return json({ thread: toAssistantThreadWire(thread) }, 201);
+    const scopeLockKey = `${principal.tenantId}:${agentId}:${principal.profileId}:${dockSessionKey ?? ''}`;
+    const { thread, scope } = await withSessionScopeLock(
+      scopeLockKey,
+      async () => {
+        const { thread: createdThread } = await chat.startScopedAgentThread({
+          tenantId: principal.tenantId,
+          agentId,
+          actorProfileId: principal.profileId,
+          allowedTools,
+          sessionKey: dockSessionKey,
+          title,
+          ...(parsedScope.scope
+            ? {
+                contextUpdater: (session, t) => ({
+                  [SESSION_THREAD_SCOPES_FIELD]: {
+                    ...readThreadContextScopes(session),
+                    [String(t.id)]: parsedScope.scope,
+                  },
+                }),
+              }
+            : {}),
+        });
+        return { thread: createdThread, scope: parsedScope.scope };
+      },
+    );
+    return json({ thread: toAssistantThreadWire(thread, scope) }, 201);
   };
 
   const loadMessages = async (

@@ -46,8 +46,15 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
           onclick={() => onselect(thread.id)}
           aria-current={thread.id === activeThreadId ? 'true' : undefined}
         >
-          <span class="smrt-assistant-thread-list__title" data-smrt-part="title">
-            {thread.title || t(M['chat.assistant_thread_list.untitled'])}
+          <span class="smrt-assistant-thread-list__main">
+            <span class="smrt-assistant-thread-list__title" data-smrt-part="title">
+              {thread.title || t(M['chat.assistant_thread_list.untitled'])}
+            </span>
+            {#if thread.contextScope?.label || thread.status}
+              <span class="smrt-assistant-thread-list__meta" data-smrt-part="meta">
+                {[thread.contextScope?.label, thread.status].filter(Boolean).join(' · ')}
+              </span>
+            {/if}
           </span>
           {#if thread.messageCount > 0}
             <span class="smrt-assistant-thread-list__count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(thread.messageCount)}</span>
@@ -99,7 +106,19 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
     justify-content: space-between;
     gap: var(--smrt-spacing-2);
   }
+  .smrt-assistant-thread-list__main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--smrt-spacing-0_5);
+  }
   .smrt-assistant-thread-list__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .smrt-assistant-thread-list__meta {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -141,6 +160,10 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
     background: var(--smrt-color-secondary-container);
     color: var(--smrt-color-on-secondary-container);
     font-weight: var(--smrt-typography-weight-semibold, 600);
+  }
+  .smrt-assistant-thread-list__meta {
+    font: var(--smrt-typography-label-small-font);
+    color: var(--smrt-color-on-surface-variant);
   }
   .smrt-assistant-thread-list__count {
     font: var(--smrt-typography-label-small-font, 500 0.6875rem/1 sans-serif);

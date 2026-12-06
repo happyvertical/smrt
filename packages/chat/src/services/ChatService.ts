@@ -16,7 +16,7 @@ import { ChatReactionCollection } from '../collections/ChatReactionCollection.js
 import { ChatRoomCollection } from '../collections/ChatRoomCollection.js';
 import { ChatThreadCollection } from '../collections/ChatThreadCollection.js';
 import { VoiceSessionCollection } from '../collections/VoiceSessionCollection.js';
-import type { AgentSession } from '../models/AgentSession.js';
+import { AgentSession } from '../models/AgentSession.js';
 import type { ChatMessage } from '../models/ChatMessage.js';
 import type { ChatThread } from '../models/ChatThread.js';
 import type {
@@ -641,6 +641,120 @@ export class ChatService {
   }
 
   /**
+   * Ensure an active agent session and create a new thread (plus an optional
+   * atomic `AgentSession.sessionContext` update such as thread scope metadata)
+   * in one database transaction, retrying `RUNTIME_REVISION_CONFLICT`.
+   */
+  async startScopedAgentThread(params: {
+    tenantId: string;
+    agentId: string;
+    actorProfileId: string;
+    allowedTools?: string[];
+    sessionKey?: string | null;
+    title?: string;
+    contextUpdater?: (
+      session: AgentSession,
+      thread: ChatThread,
+    ) => Record<string, unknown> | null;
+  }): Promise<{ session: AgentSession; thread: ChatThread }> {
+    const { session } = await this.createAgentSession({
+      tenantId: params.tenantId,
+      agentId: params.agentId,
+      actorProfileId: params.actorProfileId,
+      allowedTools: params.allowedTools,
+      sessionKey: params.sessionKey,
+    });
+    if (!session.chatRoomId) {
+      throw new Error('Assistant session has no room');
+    }
+    const roomId = session.chatRoomId;
+    if (!params.contextUpdater) {
+      const thread = await this.startThread({
+        tenantId: params.tenantId,
+        roomId,
+        actorProfileId: params.actorProfileId,
+        title: params.title,
+      });
+      return { session, thread };
+    }
+
+    const MAX_ATTEMPTS = 8;
+    let lastError: unknown;
+    let committed: { session: AgentSession; thread: ChatThread } | undefined;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      try {
+        committed = await session.withTransaction(async (boundSession) => {
+          const tx = boundSession.db;
+          const [participants, threads, agentSessions] = await Promise.all([
+            ChatParticipantCollection.create({
+              db: tx,
+              _reuseInitializedDb: true,
+            }),
+            ChatThreadCollection.create({
+              db: tx,
+              _reuseInitializedDb: true,
+            }),
+            AgentSessionCollection.create({
+              db: tx,
+              _reuseInitializedDb: true,
+            }),
+          ]);
+          const isMember = await participants.isActiveMember(
+            roomId,
+            params.actorProfileId,
+            params.tenantId,
+          );
+          if (!isMember) {
+            throw new Error(
+              'Caller is not an active member of the room (authorization denied)',
+            );
+          }
+          const reloaded = await agentSessions.get({
+            id: boundSession.id,
+            tenantId: boundSession.tenantId,
+          });
+          const activeSession = reloaded ?? boundSession;
+          const thread = await threads.create({
+            tenantId: params.tenantId,
+            roomId,
+            rootMessageId: null,
+            title: params.title ?? '',
+            messageCount: 0,
+          });
+          const rawUpdates = params.contextUpdater?.(activeSession, thread);
+          if (rawUpdates) {
+            const {
+              [AgentSession.SESSION_KEY_CONTEXT_FIELD]: _ignoredSessionKey,
+              ...safeUpdates
+            } = rawUpdates;
+            if (Object.keys(safeUpdates).length > 0) {
+              await activeSession.withDatabase(tx, () =>
+                activeSession.updateSessionContext(safeUpdates),
+              );
+            }
+          }
+          return { session: activeSession, thread };
+        });
+        break;
+      } catch (error) {
+        lastError = error;
+        if (
+          (error as { code?: unknown })?.code !== 'RUNTIME_REVISION_CONFLICT'
+        ) {
+          throw error;
+        }
+      }
+    }
+    if (!committed) throw lastError;
+    // Rebind the models created/loaded inside tx back to the live root
+    // database so callers never touch an ended transaction and no post-commit
+    // read can fail.
+    committed.session.rebindDatabase(this.#agentSessions.db);
+    committed.thread.rebindDatabase(this.#threads.db);
+    return committed;
+  }
+
+  /**
    * Add a participant to a room (S5 #1392).
    *
    * Authorization: the acting identity is the server-supplied `actorProfileId`,
@@ -934,6 +1048,16 @@ export class ChatService {
     maxTokens?: number;
     maxMessages?: number;
     sessionKey?: string | null;
+    /** Force creating a fresh session & room rather than reusing an active session. */
+    createNew?: boolean;
+    /** Optional title stored on the session's backing agent ChatRoom. */
+    title?: string;
+    /**
+     * Optional structured metadata stored on `AgentSession.sessionContext`
+     * (e.g. contextual form/record scope). `sessionKey` remains authoritative
+     * for `__sessionKey`.
+     */
+    sessionContext?: Record<string, unknown>;
     /**
      * Profile the agent authors as (#2995). Optional: when omitted the agent's
      * `bot` Profile is resolved (created on first use) from `agentId`. Supply
@@ -965,12 +1089,14 @@ export class ChatService {
     // Check for existing active session first to avoid orphaned rooms. When a
     // sessionKey is supplied the reuse lookup is narrowed to a matching key so a
     // session opened for a different subject is never reused/rewritten here.
-    const existingSession = await this.#agentSessions.findActiveSession(
-      params.agentId,
-      participantProfileId,
-      params.tenantId,
-      sessionKey,
-    );
+    const existingSession = params.createNew
+      ? null
+      : await this.#agentSessions.findActiveSession(
+          params.agentId,
+          participantProfileId,
+          params.tenantId,
+          sessionKey,
+        );
     if (existingSession && existingSession.tenantId === params.tenantId) {
       if (existingSession.chatRoomId) {
         // Tenant-bind the room lookup (S5 #1392): the session's chatRoomId must
@@ -1030,7 +1156,7 @@ export class ChatService {
     // Create an agent-type room for this session
     const room = await this.#rooms.create({
       tenantId: params.tenantId,
-      name: '',
+      name: params.title ?? '',
       roomType: 'agent',
       createdByProfileId: participantProfileId,
       status: 'active',
@@ -1065,6 +1191,8 @@ export class ChatService {
       chatRoomId: room.id as string,
       systemPrompt: params.systemPrompt,
       sessionKey,
+      createNew: params.createNew,
+      sessionContext: params.sessionContext,
     });
 
     if (params.maxTokens) session.maxTokens = params.maxTokens;

@@ -132,11 +132,13 @@ export {
 } from './components/assistant/assistant-question.js';
 export {
   type AssistantAttachmentRef,
+  type AssistantCreateThreadOptions,
   type AssistantMessage,
   type AssistantPresentationVariables,
   type AssistantResumeTurnInput,
   type AssistantSendMessageInput,
   type AssistantSendMessageResult,
+  type AssistantThreadContextScope,
   type AssistantThreadSummary,
   type AssistantTransport,
   type AssistantTransportEvent,

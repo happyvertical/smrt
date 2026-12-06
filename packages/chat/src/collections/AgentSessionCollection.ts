@@ -67,20 +67,37 @@ export class AgentSessionCollection extends SmrtCollection<AgentSession> {
      * session records the key so future lookups stay subject-scoped.
      */
     sessionKey?: string | null;
+    /**
+     * When `true`, skip reusing an existing active session and create a fresh
+     * session + context entry even if one already exists for the same key.
+     */
+    createNew?: boolean;
+    /**
+     * Optional structured session metadata merged into `sessionContext`.
+     * `SESSION_KEY_CONTEXT_FIELD` remains reserved and always reflects `sessionKey`.
+     */
+    sessionContext?: Record<string, unknown>;
   }): Promise<AgentSession> {
-    const existing = await this.findActiveSession(
-      params.agentId,
-      params.participantProfileId,
-      params.tenantId,
-      params.sessionKey,
-    );
-    if (existing) return existing;
+    if (!params.createNew) {
+      const existing = await this.findActiveSession(
+        params.agentId,
+        params.participantProfileId,
+        params.tenantId,
+        params.sessionKey,
+      );
+      if (existing) return existing;
+    }
 
+    const mergedContext: Record<string, unknown> = {
+      ...(params.sessionContext ?? {}),
+    };
+    delete mergedContext[AgentSession.SESSION_KEY_CONTEXT_FIELD];
+    if (params.sessionKey != null) {
+      mergedContext[AgentSession.SESSION_KEY_CONTEXT_FIELD] = params.sessionKey;
+    }
     const sessionContext =
-      params.sessionKey != null
-        ? JSON.stringify({
-            [AgentSession.SESSION_KEY_CONTEXT_FIELD]: params.sessionKey,
-          })
+      Object.keys(mergedContext).length > 0
+        ? JSON.stringify(mergedContext)
         : undefined;
 
     const session = await this.create({

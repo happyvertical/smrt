@@ -321,9 +321,33 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
   class="smrt-nav-editor"
   data-layout-editing=""
   data-nav-mode={navMode}
+  data-nav-presentation={layout.navPresentation}
   aria-label={ariaLabel || t(M['ui.shell_layout_editor.sortable_label'])}
   bind:this={rootEl} data-smrt-component="ShellNavEditor"
 >
+  <div
+    class="smrt-nav-editor__presentation"
+    role="group"
+    aria-label={t(M['ui.shell_layout_editor.sidebar_style'])}
+    data-smrt-part="controls"
+  >
+    <Button
+      variant={layout.navPresentation === 'contextual-tree' ? 'primary' : 'secondary'}
+      size="sm"
+      aria-pressed={layout.navPresentation === 'contextual-tree'}
+      onclick={() => layout.setNavPresentation('contextual-tree')}
+    >
+      {t(M['ui.shell_layout_editor.style_contextual_tree'])}
+    </Button>
+    <Button
+      variant={layout.navPresentation === 'palette' ? 'primary' : 'secondary'}
+      size="sm"
+      aria-pressed={layout.navPresentation === 'palette'}
+      onclick={() => layout.setNavPresentation('palette')}
+    >
+      {t(M['ui.shell_layout_editor.style_palette'])}
+    </Button>
+  </div>
   <Sortable
     {containers}
     {items}
@@ -505,6 +529,12 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
   .smrt-nav-editor {
     display: grid;
     gap: var(--smrt-spacing-2);
+    min-inline-size: 0;
+  }
+  .smrt-nav-editor__presentation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-1);
     min-inline-size: 0;
   }
   /* Make the generic Sortable read as the real navigation. */

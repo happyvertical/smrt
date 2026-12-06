@@ -213,6 +213,9 @@ export const M = defineMessages({
   'ui.shell_layout_editor.preview': 'Preview',
   'ui.shell_layout_editor.preview_label': 'Navigation preview',
   'ui.shell_layout_editor.sortable_label': 'Navigation sections and items',
+  'ui.shell_layout_editor.sidebar_style': 'Sidebar presentation',
+  'ui.shell_layout_editor.style_contextual_tree': 'Tree',
+  'ui.shell_layout_editor.style_palette': 'Palette',
   'ui.layout_edit.toggle': 'Edit layout',
   'ui.layout_edit.announce_on':
     'Layout editing on. Drag items between zones, or focus a grip, press Space, and use the arrow keys.',
@@ -240,6 +243,10 @@ export const M = defineMessages({
   'ui.system_status_chips.system_status': 'System status',
   'ui.tenant_nav.tenant_navigation': 'Tenant navigation',
   'ui.tenant_nav.needs_attention': 'Needs attention',
+  'ui.tenant_nav.tools_label': 'Primary tools',
+  'ui.tenant_nav.layers_label': 'Context layers',
+  'ui.tenant_nav.expand_layer': 'Expand {label}',
+  'ui.tenant_nav.collapse_layer': 'Collapse {label}',
   'ui.workspace_account_menu.open': 'Open account menu',
   'ui.workspace_account_menu.current_tenant': '{tenant} — current',
   'ui.workspace_account_menu.sign_out': 'Sign out',
@@ -296,6 +303,11 @@ export const M = defineMessages({
 
   // components/app/DockToggles not-ready state (issue #3860)
   'ui.dock_toggles.set_up': 'Set up {label}',
+
+  // components/app/SectionBar (RFC happyvertical/smrt#6000)
+  'ui.section_bar.navigation': 'Section navigation',
+  'ui.section_bar.breadcrumbs': 'Breadcrumbs',
+
   'ui.shell_icon.folder': 'folder',
   'ui.shell_icon.home': 'home',
   'ui.shell_icon.calendar': 'calendar',

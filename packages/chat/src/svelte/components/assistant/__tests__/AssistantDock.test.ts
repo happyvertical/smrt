@@ -1377,4 +1377,526 @@ describe('AssistantDock (mounted component)', () => {
       expect(container.querySelector('img')).toBeNull();
     });
   });
+
+  describe('requestedThreadId & createThreadOptions contextual selection', () => {
+    it('opens requestedThreadId automatically on mount and when changed, and forwards createThreadOptions', async () => {
+      const transport = createInMemoryAssistantTransport();
+      const first = await transport.createThread('Workspace general');
+      const second = await transport.createThread('Lead: Acme Co', {
+        contextScope: {
+          sectionId: 'sales',
+          parentType: 'lead',
+          parentId: 'lead-1',
+          label: 'Acme Co',
+        },
+      });
+      await transport.sendMessage({
+        threadId: second.id,
+        content: 'Qualify Acme Co',
+        clientRequestId: 'req-1',
+      });
+      const createSpy = vi.spyOn(transport, 'createThread');
+      const onthreadopen = vi.fn();
+
+      const view = render(AssistantDock, {
+        props: {
+          transport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          requestedThreadId: second.id,
+          onthreadopen,
+          createThreadOptions: {
+            contextScope: {
+              sectionId: 'support',
+              label: 'New Case',
+            },
+          },
+        },
+      });
+
+      expect(await screen.findByText('Qualify Acme Co')).toBeInTheDocument();
+      expect(onthreadopen).toHaveBeenCalledWith(second.id);
+
+      await view.rerender({
+        transport,
+        registry: createDataSurfaceRegistry(),
+        contextMode: 'server',
+        requestedThreadId: first.id,
+        onthreadopen,
+      });
+
+      await vi.waitFor(() => {
+        expect(onthreadopen).toHaveBeenCalledWith(first.id);
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /New conversation/i }),
+      );
+      expect(createSpy).toHaveBeenCalledWith('New Case', {
+        contextScope: {
+          sectionId: 'support',
+          label: 'New Case',
+        },
+      });
+    });
+
+    it('handles an unavailable requestedThreadId once without re-triggering loadThreads/openThread loops', async () => {
+      const transport = createInMemoryAssistantTransport();
+      const existing = await transport.createThread('Existing thread');
+      const registry = createDataSurfaceRegistry();
+      const listSpy = vi.spyOn(transport, 'listThreads');
+      const openSpy = vi.spyOn(transport, 'loadMessages');
+      const onthreadopen = vi.fn();
+
+      const view = render(AssistantDock, {
+        props: {
+          transport,
+          registry,
+          contextMode: 'server',
+          requestedThreadId: 'missing-thread-id',
+          onthreadopen,
+        },
+      });
+
+      await vi.waitFor(() => {
+        expect(openSpy).toHaveBeenCalledWith('missing-thread-id');
+      });
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      // Mount loads threads once, missing-id fallback reloads once, openThread runs once.
+      expect(listSpy).toHaveBeenCalledTimes(2);
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(onthreadopen).not.toHaveBeenCalled();
+
+      // Explicit new request after settling opens cleanly with delayed loadMessages.
+      let resolveMessages!: (messages: []) => void;
+      openSpy.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveMessages = resolve;
+          }),
+      );
+      await view.rerender({
+        transport,
+        registry,
+        contextMode: 'server',
+        requestedThreadId: existing.id,
+        onthreadopen,
+      });
+
+      await vi.waitFor(() => {
+        expect(openSpy).toHaveBeenCalledWith(existing.id);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(openSpy).toHaveBeenCalledTimes(2);
+      resolveMessages([]);
+      await vi.waitFor(() => {
+        expect(onthreadopen).toHaveBeenCalledWith(existing.id);
+      });
+    });
+
+    it('keeps requestedThreadId active in single mode over automatic startup and bounds long scope-derived titles', async () => {
+      const transport = createInMemoryAssistantTransport();
+      const older = await transport.createThread('Older thread');
+      await transport.sendMessage({
+        threadId: older.id,
+        content: 'Older thread reply',
+        clientRequestId: 'old-1',
+      });
+      const newer = await transport.createThread('Newer thread');
+      await transport.sendMessage({
+        threadId: newer.id,
+        content: 'Newer thread reply',
+        clientRequestId: 'new-1',
+      });
+      const onthreadopen = vi.fn();
+
+      render(AssistantDock, {
+        props: {
+          transport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: older.id,
+          onthreadopen,
+        },
+      });
+
+      expect(await screen.findByText('Older thread reply')).toBeInTheDocument();
+      expect(screen.queryByText('Newer thread reply')).not.toBeInTheDocument();
+      expect(onthreadopen).toHaveBeenCalledWith(older.id);
+
+      // Long valid contextScope.label (>200 chars) derives a <=200-char title while keeping full scope label.
+      const multiTransport = createInMemoryAssistantTransport();
+      const createSpy = vi.spyOn(multiTransport, 'createThread');
+      const longLabel = `Case ${'x'.repeat(245)}`;
+      const controllerRef: { current?: AssistantDockController } = {};
+      render(AssistantDock, {
+        props: {
+          transport: multiTransport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          oncontroller: (ctrl) => {
+            controllerRef.current = ctrl;
+          },
+          createThreadOptions: {
+            contextScope: {
+              sectionId: 'support',
+              label: longLabel,
+            },
+          },
+        },
+      });
+
+      const newButtons = await screen.findAllByRole('button', {
+        name: /New conversation/i,
+      });
+      await userEvent.click(newButtons[newButtons.length - 1]);
+      expect(createSpy).toHaveBeenCalledWith(longLabel.slice(0, 200), {
+        contextScope: {
+          sectionId: 'support',
+          label: longLabel,
+        },
+      });
+    });
+
+    it('recovers via Retry after transient load failure on single-mode requestedThreadId and ignores startup finishing after requestedThreadId arrives', async () => {
+      // 1) Transient openThread failure on requestedThreadId recovers on Retry instead of stalling.
+      const retryTransport = createInMemoryAssistantTransport();
+      const target = await retryTransport.createThread('Target Thread');
+      await retryTransport.sendMessage({
+        threadId: target.id,
+        content: 'Recovered single-mode reply',
+        clientRequestId: 'retry-1',
+      });
+      const origLoadMessages = retryTransport.loadMessages.bind(retryTransport);
+      let failOnce = true;
+      vi.spyOn(retryTransport, 'loadMessages').mockImplementation(
+        async (threadId) => {
+          if (failOnce) {
+            failOnce = false;
+            throw new Error('Transient load failure');
+          }
+          return await origLoadMessages(threadId);
+        },
+      );
+      const onthreadopen = vi.fn();
+
+      const retryView = render(AssistantDock, {
+        props: {
+          transport: retryTransport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: target.id,
+          onthreadopen,
+        },
+      });
+
+      const retryBtn = await screen.findByRole('button', {
+        name: /Try again/i,
+      });
+      await userEvent.click(retryBtn);
+
+      expect(
+        await screen.findByText('Recovered single-mode reply'),
+      ).toBeInTheDocument();
+      expect(onthreadopen).toHaveBeenCalledWith(target.id);
+      retryView.unmount();
+
+      // 2) A requestedThreadId supplied while automatic single-mode createThread is in flight is not overridden.
+      const deferredTransport = createInMemoryAssistantTransport();
+      const requested =
+        await deferredTransport.createThread('Requested Thread');
+      await deferredTransport.sendMessage({
+        threadId: requested.id,
+        content: 'Requested thread wins over deferred startup',
+        clientRequestId: 'req-wins-1',
+      });
+      let firstList = true;
+      const origList = deferredTransport.listThreads.bind(deferredTransport);
+      vi.spyOn(deferredTransport, 'listThreads').mockImplementation(
+        async () => {
+          if (firstList) {
+            firstList = false;
+            return [];
+          }
+          return await origList();
+        },
+      );
+      const origCreate =
+        deferredTransport.createThread?.bind(deferredTransport);
+      if (!origCreate) {
+        throw new Error('Expected createThread on in-memory transport');
+      }
+      let resolveCreate!: (
+        thread: Awaited<ReturnType<typeof origCreate>>,
+      ) => void;
+      vi.spyOn(deferredTransport, 'createThread').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveCreate = resolve;
+          }),
+      );
+
+      const deferredRegistry = createDataSurfaceRegistry();
+      const deferredOnOpen = vi.fn();
+      let deferredCtrl: AssistantDockController | undefined;
+      const deferredView = render(AssistantDock, {
+        props: {
+          transport: deferredTransport,
+          registry: deferredRegistry,
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: null,
+          onthreadopen: deferredOnOpen,
+          oncontroller: (ctrl) => {
+            deferredCtrl = ctrl;
+          },
+        },
+      });
+
+      await vi.waitFor(() => {
+        expect(resolveCreate).toBeDefined();
+      });
+
+      await deferredView.rerender({
+        transport: deferredTransport,
+        registry: deferredRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: requested.id,
+        onthreadopen: deferredOnOpen,
+        oncontroller: (ctrl) => {
+          deferredCtrl = ctrl;
+        },
+      });
+
+      const createdStartupThread = await origCreate('Conversation');
+      resolveCreate(createdStartupThread);
+
+      expect(
+        await screen.findByText('Requested thread wins over deferred startup'),
+      ).toBeInTheDocument();
+      expect(deferredCtrl?.activeThreadId).toBe(requested.id);
+      expect(deferredOnOpen).toHaveBeenCalledWith(requested.id);
+      deferredView.unmount();
+
+      // 3) In single mode, deferred startup resolving after requestedThreadId fails must NOT erase Retry.
+      const raceFailTransport = createInMemoryAssistantTransport();
+      const raceTarget = await raceFailTransport.createThread('Race Target');
+      await raceFailTransport.sendMessage({
+        threadId: raceTarget.id,
+        content: 'Recovered after superseded startup',
+        clientRequestId: 'race-retry-1',
+      });
+      let raceFirstList = true;
+      const origRaceList =
+        raceFailTransport.listThreads.bind(raceFailTransport);
+      vi.spyOn(raceFailTransport, 'listThreads').mockImplementation(
+        async () => {
+          if (raceFirstList) {
+            raceFirstList = false;
+            return [];
+          }
+          return await origRaceList();
+        },
+      );
+      const origRaceCreate =
+        raceFailTransport.createThread?.bind(raceFailTransport);
+      if (!origRaceCreate) {
+        throw new Error('Expected createThread on raceFailTransport');
+      }
+      let resolveRaceCreate!: (
+        thread: Awaited<ReturnType<typeof origRaceCreate>>,
+      ) => void;
+      vi.spyOn(raceFailTransport, 'createThread').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveRaceCreate = resolve;
+          }),
+      );
+      const origRaceMessages =
+        raceFailTransport.loadMessages.bind(raceFailTransport);
+      let failRaceMessagesOnce = true;
+      vi.spyOn(raceFailTransport, 'loadMessages').mockImplementation(
+        async (threadId) => {
+          if (threadId === raceTarget.id && failRaceMessagesOnce) {
+            failRaceMessagesOnce = false;
+            throw new Error('Requested thread transient load error');
+          }
+          return await origRaceMessages(threadId);
+        },
+      );
+
+      const raceRegistry = createDataSurfaceRegistry();
+      const raceOnOpen = vi.fn();
+      const raceView = render(AssistantDock, {
+        props: {
+          transport: raceFailTransport,
+          registry: raceRegistry,
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: null,
+          onthreadopen: raceOnOpen,
+        },
+      });
+      await vi.waitFor(() => {
+        expect(resolveRaceCreate).toBeDefined();
+      });
+
+      await raceView.rerender({
+        transport: raceFailTransport,
+        registry: raceRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: raceTarget.id,
+        onthreadopen: raceOnOpen,
+      });
+      const raceRetryBtnBeforeResolve = await screen.findByRole('button', {
+        name: /Try again/i,
+      });
+      expect(raceRetryBtnBeforeResolve).toBeInTheDocument();
+
+      // Superseded startup thread resolves AFTER the requested thread open failed.
+      resolveRaceCreate(await origRaceCreate('Conversation'));
+      await new Promise((r) => setTimeout(r, 20));
+
+      const raceRetryBtnAfterResolve = await screen.findByRole('button', {
+        name: /Try again/i,
+      });
+      await userEvent.click(raceRetryBtnAfterResolve);
+      expect(
+        await screen.findByText('Recovered after superseded startup'),
+      ).toBeInTheDocument();
+      expect(raceOnOpen).toHaveBeenCalledWith(raceTarget.id);
+      raceView.unmount();
+
+      // 4) Failed list refresh in multiple mode still directly opens a valid requestedThreadId.
+      const listFailTransport = createInMemoryAssistantTransport();
+      const directThread =
+        await listFailTransport.createThread('Direct Thread');
+      await listFailTransport.sendMessage({
+        threadId: directThread.id,
+        content: 'Direct open survives failed list refresh',
+        clientRequestId: 'direct-1',
+      });
+      vi.spyOn(listFailTransport, 'listThreads').mockRejectedValue(
+        new Error('List refresh failed'),
+      );
+      const listFailOnOpen = vi.fn();
+      const listFailView = render(AssistantDock, {
+        props: {
+          transport: listFailTransport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          conversations: 'multiple',
+          requestedThreadId: directThread.id,
+          onthreadopen: listFailOnOpen,
+        },
+      });
+      expect(
+        await screen.findByText('Direct open survives failed list refresh'),
+      ).toBeInTheDocument();
+      expect(listFailOnOpen).toHaveBeenCalledWith(directThread.id);
+      listFailView.unmount();
+
+      // 5) With an active thread A while deferred startup is pending, a failed switch to B keeps its alert visible after startup resolves.
+      const switchTransport = createInMemoryAssistantTransport();
+      const threadA = await switchTransport.createThread('Thread A');
+      await switchTransport.sendMessage({
+        threadId: threadA.id,
+        content: 'Active Thread A transcript',
+        clientRequestId: 'switch-a-1',
+      });
+      const threadB = await switchTransport.createThread('Thread B');
+      let switchFirstList = true;
+      const origSwitchList = switchTransport.listThreads.bind(switchTransport);
+      vi.spyOn(switchTransport, 'listThreads').mockImplementation(async () => {
+        if (switchFirstList) {
+          switchFirstList = false;
+          return [];
+        }
+        return await origSwitchList();
+      });
+      const origSwitchCreate =
+        switchTransport.createThread?.bind(switchTransport);
+      if (!origSwitchCreate) {
+        throw new Error('Expected createThread on switchTransport');
+      }
+      let resolveSwitchCreate!: (
+        thread: Awaited<ReturnType<typeof origSwitchCreate>>,
+      ) => void;
+      vi.spyOn(switchTransport, 'createThread').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveSwitchCreate = resolve;
+          }),
+      );
+      const origSwitchMessages =
+        switchTransport.loadMessages.bind(switchTransport);
+      vi.spyOn(switchTransport, 'loadMessages').mockImplementation(
+        async (threadId) => {
+          if (threadId === threadB.id) {
+            throw new Error('Switch to B failed');
+          }
+          return await origSwitchMessages(threadId);
+        },
+      );
+
+      const switchRegistry = createDataSurfaceRegistry();
+      let switchCtrl: AssistantDockController | undefined;
+      const switchView = render(AssistantDock, {
+        props: {
+          transport: switchTransport,
+          registry: switchRegistry,
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: null,
+          oncontroller: (ctrl) => {
+            switchCtrl = ctrl;
+          },
+        },
+      });
+      await vi.waitFor(() => {
+        expect(resolveSwitchCreate).toBeDefined();
+      });
+
+      await switchView.rerender({
+        transport: switchTransport,
+        registry: switchRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: threadA.id,
+        oncontroller: (ctrl) => {
+          switchCtrl = ctrl;
+        },
+      });
+      expect(
+        await screen.findByText('Active Thread A transcript'),
+      ).toBeInTheDocument();
+
+      await switchView.rerender({
+        transport: switchTransport,
+        registry: switchRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: threadB.id,
+        oncontroller: (ctrl) => {
+          switchCtrl = ctrl;
+        },
+      });
+      const alertBeforeResolve = await screen.findByRole('alert');
+      expect(alertBeforeResolve).toHaveTextContent(/Switch to B failed/i);
+
+      resolveSwitchCreate(await origSwitchCreate('Conversation'));
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Switch to B failed/i,
+      );
+      expect(switchCtrl?.activeThreadId).toBe(threadA.id);
+      switchView.unmount();
+    });
+  });
 });

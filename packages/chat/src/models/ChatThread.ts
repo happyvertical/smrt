@@ -89,4 +89,13 @@ export class ChatThread extends SmrtObject {
     this.isResolved = false;
     await this.save();
   }
+
+  /**
+   * Rebind this thread handle to a live database adapter (for example after
+   * creating it inside a transaction that has since committed).
+   */
+  rebindDatabase(db: ChatThread['db']): void {
+    this._db = db;
+    this.options.db = db;
+  }
 }

@@ -371,6 +371,11 @@
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/shellSlot" }
         },
+        "navPresentation": {
+          "type": "string",
+          "enum": ["contextual-tree", "palette"]
+        },
+        "header": { "type": "boolean" },
         "sections": {
           "type": "object",
           "additionalProperties": {

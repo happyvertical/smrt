@@ -81,6 +81,10 @@ export interface CookbookLayout {
   >;
   /** Shell item id to the slot it was moved to. */
   placements?: Record<string, RecipeShellSlot>;
+  /** Sidebar presentation override (`'contextual-tree'` vs `'palette'`). */
+  navPresentation?: 'contextual-tree' | 'palette';
+  /** Render the top header band (`true` by default; `false` removes it on tablet/desktop). */
+  header?: boolean;
 }
 
 /** A widget on an overview page (structural copy of smrt-svelte's `OverviewWidget`). */

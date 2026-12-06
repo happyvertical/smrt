@@ -69,6 +69,7 @@ import {
   type ShellPanelDefaults,
   type ShellPanelResize,
   type ShellSectionActionsContext,
+  type ShellSidebarPresentation,
   type ShellViewport,
 } from '../workspace/admin-shell/types.js';
 import DockSlot from './DockSlot.svelte';
@@ -285,7 +286,9 @@ interface Props {
    * grip), so hidden regions never displace it. The header and right sidebar
    * reserve room for it so it covers none of their controls.
    */
-  layoutEditing?: boolean | { slot?: ShellSlot; floating?: boolean };
+  layoutEditing?:
+    | boolean
+    | { slot?: ShellSlot; floating?: boolean; trigger?: 'button' | 'none' };
   /**
    * Host icon buttons for each navigation section while the layout is edited
    * (e.g. an Options gear or Help), rendered in the section's overlay icons
@@ -302,6 +305,12 @@ interface Props {
    * edited on the section page.
    */
   navMode?: 'items' | 'sections' | 'sections-with-items';
+  /**
+   * Default sidebar visual presentation (`'contextual-tree'` section tree vs
+   * `'palette'` Photoshop-style tool grid + stacked context layers). Users can
+   * override this in layout preferences (`ShellLayout.navPresentation`). Default `'contextual-tree'`.
+   */
+  navPresentation?: ShellSidebarPresentation;
   /** Section page for groups without an `href` (e.g. user-created ones). */
   sectionHref?: (sectionId: string) => string | undefined;
   /** Renders host icon names for sections and entries. */
@@ -314,6 +323,12 @@ interface Props {
   edgeToggles?: AdminShellProps['edgeToggles'];
   /** Hairline above the sidebar footer (default true); see `AdminShell`. */
   sidebarFooterDivider?: AdminShellProps['sidebarFooterDivider'];
+  /**
+   * Show the top header band (`true` by default). When `false`, tablet and
+   * desktop skip the top bar so sidebars and main start flush at `y = 0`;
+   * phone keeps the compact drawer opener bar when `phoneTabBar` is off.
+   */
+  header?: boolean;
   /** Keyboard shortcuts; default follows `edgeToggles` (see `AdminShell`). */
   hotkeys?: boolean;
   /**
@@ -394,10 +409,12 @@ let {
   layoutEditing = false,
   sectionActions,
   navMode = 'items',
+  navPresentation = 'contextual-tree',
   sectionHref,
   iconComponent,
   edgeToggles = false,
   sidebarFooterDivider = true,
+  header = true,
   hotkeys,
   phoneTabBar = false,
   phoneDock,
@@ -418,6 +435,10 @@ const target = shellTargetAction(provideShellTargets());
 const layoutFloating = $derived(
   typeof layoutEditing === 'object' && layoutEditing.floating === true,
 );
+const layoutTriggerHidden = $derived(
+  typeof layoutEditing === 'object' && layoutEditing.trigger === 'none',
+);
+const floatingTriggerShown = $derived(layoutFloating && !layoutTriggerHidden);
 const SHELL_LAYOUT_EDIT_ITEM_ID = 'item:layout-edit';
 // The shell itself sits above its Provider: seed its own request-local reader
 // synchronously as well, so shell labels translate on the first SSR render.
@@ -490,9 +511,10 @@ const entries = $derived.by(() => {
       label: toggle.label,
       slot: toggle.slot ?? 'header.end',
       toggle,
+      rail: true,
     });
   }
-  if (layoutEditing && !layoutFloating) {
+  if (layoutEditing && !layoutFloating && !layoutTriggerHidden) {
     add({
       id: SHELL_LAYOUT_EDIT_ITEM_ID,
       label: t(M['ui.layout_edit.toggle']),
@@ -502,6 +524,7 @@ const entries = $derived.by(() => {
           : 'header.end',
       render: layoutToggle,
       fixed: true,
+      rail: true,
     });
   }
   if (colorSchemeToggle !== false) {
@@ -512,7 +535,9 @@ const entries = $derived.by(() => {
         (typeof colorSchemeToggle === 'object'
           ? colorSchemeToggle.slot
           : undefined) ??
-        (shell.viewport === 'phone' ? 'header.end' : 'leftSidebar.footer'),
+        (headerEnabled && shell.viewport === 'phone'
+          ? 'header.end'
+          : 'leftSidebar.footer'),
       render: colorSchemeItem,
     });
   }
@@ -531,27 +556,30 @@ const entries = $derived.by(() => {
       label: t(M['ui.app_shell.account_item']),
       slot:
         (typeof accountMenu === 'object' ? accountMenu.slot : undefined) ??
-        (shell.viewport === 'phone' ? 'header.end' : 'leftSidebar.footer'),
+        (headerEnabled && shell.viewport === 'phone'
+          ? 'header.end'
+          : 'leftSidebar.footer'),
       render: accountItem,
     });
   }
   return out;
 });
 /** The right edge's phone presentation from `phoneDock` / `phoneTabBar`. */
-function withPhoneDock(base: ShellPanelDefaults | undefined) {
+function withEffectiveConfig(base: ShellPanelDefaults | undefined) {
   const mode =
     phoneDock ?? (resolvePhoneTabBar(phoneTabBar) ? 'sheet' : undefined);
   const right = base?.right;
-  if (!mode || right === false) return base;
-  if (!phoneDock && right?.phone !== undefined) return base;
-  return { ...base, right: { ...right, phone: mode } };
+  return !mode || right === false || (!phoneDock && right?.phone !== undefined)
+    ? base
+    : { ...base, right: { ...right, phone: mode } };
 }
 // The shell state lives here (not inside AdminShell) so the layout can reach
 // it: panel overrides apply to it, and the user's layout is stored in it when
-// the host does not own persistence.
+// the host does not own persistence. Keep `top` configurable so clearing a
+// headerless override or resetting layout restores the header without remounting.
 const shell = untrack(() =>
   createShellState({
-    config: withPhoneDock(config),
+    config: withEffectiveConfig(config),
     phoneNavigation: true,
     storageKey,
     layoutPanels: normalizeShellLayout(layout).panels,
@@ -568,6 +596,12 @@ const effectiveLayout = $derived(
   normalizeShellLayout(
     controlled ? layout : onlayoutchange ? localLayout : shell.settings.layout,
   ),
+);
+const headerEnabled = $derived(
+  header !== false && effectiveLayout.header !== false,
+);
+const panelConfigForLayout = $derived<ShellPanelDefaults | undefined>(
+  headerEnabled ? config : { ...config, top: false },
 );
 const applied = $derived(
   applyShellLayout(nav, navGroups, config, effectiveLayout),
@@ -636,8 +670,9 @@ const layoutApi = new ShellLayoutController({
   editable: () => !!layoutEditing,
   nav: () => nav,
   groups: () => navGroups,
-  panels: () => config,
+  panels: () => panelConfigForLayout,
   layout: () => effectiveLayout,
+  defaultNavPresentation: () => navPresentation,
   items: () => entries.map(({ id, label, slot }) => ({ id, label, slot })),
   commit(next) {
     // A changed starting state is an explicit edit: show it now. It waits
@@ -712,20 +747,35 @@ $effect(() => {
   lastHref = currentHref;
   phonePanelOpen = false;
 });
+const accountCompactProp = $derived(
+  typeof accountMenu === 'object' && accountMenu.compact === true,
+);
+const compactLeftFooter = $derived(
+  !editing &&
+    shell.viewport !== 'phone' &&
+    shell.isEdgeShown('left') &&
+    shell.panels.left === 'expanded' &&
+    (!headerEnabled || accountCompactProp),
+);
 // ---- Color scheme ------------------------------------------------------
 // Placed in the left sidebar footer (the default) on desktop, the toggle
 // renders in the sidebar's utility row beside the chevron, expanded or as
-// the rail, rather than in the footer slot or a fallback region. While the
+// the rail, rather than in the footer slot or a fallback region — except
+// when the sidebar footer renders in compact single-row mode, where the toggle
+// stays directly in the horizontal utility icon row while expanded. While the
 // layout is edited it stays a movable item in the footer drop zone.
 const colorSchemeInSidebar = $derived(
   slotIds['leftSidebar.footer'].includes(SHELL_COLOR_SCHEME_ITEM_ID) &&
     !editing &&
     shell.viewport !== 'phone' &&
-    shell.isEdgeShown('left'),
+    shell.isEdgeShown('left') &&
+    !compactLeftFooter,
 );
-// Full identity only inside an expanded sidebar; everywhere else the avatar.
+// Full identity only inside an expanded sidebar unless compact is requested.
 const accountCompact = $derived.by(() => {
-  if (shell.viewport === 'phone' || !accountSlot) return true;
+  if (accountCompactProp || shell.viewport === 'phone' || !accountSlot) {
+    return true;
+  }
   const region = slotRegion(accountSlot);
   return !(
     (region === 'leftSidebar' || region === 'rightSidebar') &&
@@ -746,6 +796,7 @@ function accountPlacement(
   // the viewport on a phone.
   const rendered =
     resolveSlot(slot, (region) => {
+      if (region === 'header' && !headerEnabled) return false;
       // Match AdminShell: closed phone drawers still own their slots.
       if (shell.viewport === 'phone' && region === 'leftSidebar')
         return shell.isEdgeShown('left');
@@ -781,9 +832,9 @@ const providerUser = $derived(user as unknown as User | null);
 // the right sidebar (header hidden) or the top of main (neither); reserve that room so it covers no
 // control. AdminShell reads these custom properties.
 const floatingReserve = $derived.by(() => {
-  if (!layoutFloating) return undefined;
+  if (!floatingTriggerShown) return undefined;
   const size = 'calc(2.75rem + var(--smrt-spacing-3))';
-  const headerShown = shell.isRegionVisible('header');
+  const headerShown = headerEnabled && shell.isRegionVisible('header');
   // Header hidden: the button sits over whichever region is topmost at the
   // right edge: the right sidebar when shown, otherwise the main content.
   const sidebarShown = shell.isEdgeShown('right');
@@ -818,7 +869,7 @@ const ZONE_ORDER: readonly ShellSlot[] = [
   'footer.end',
 ];
 const regionVisible = (region: ShellRegion): boolean =>
-  shell.isRegionVisible(region);
+  (region !== 'header' || headerEnabled) && shell.isRegionVisible(region);
 const zones = $derived(
   ZONE_ORDER.filter((slot) => regionVisible(slotRegion(slot))),
 );
@@ -1219,6 +1270,8 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
       layoutEdit={editSurface}
       {edgeToggles}
       {sidebarFooterDivider}
+      {compactLeftFooter}
+      header={headerEnabled ? undefined : false}
       {hotkeys}
       brandInSlot
       phoneDockOpener={dockToggles.length === 0 && !tabBarOn}
@@ -1258,6 +1311,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
             groups={applied.groups}
             {currentHref}
             {navMode}
+            navPresentation={layoutApi.navPresentation}
             {sectionHref}
             {iconComponent}
             aria-label={t(M['ui.app_shell.navigation'])}
@@ -1279,6 +1333,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
             groups={applied.groups}
             {currentHref}
             {navMode}
+            navPresentation={layoutApi.navPresentation}
             {sectionHref}
             {iconComponent}
             aria-label={t(M['ui.app_shell.navigation'])}
@@ -1290,7 +1345,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
       {#if editing}
         <div class="smrt-layout-live" aria-live="assertive" aria-atomic="true" data-smrt-part="status">{slotSortable.announcement}</div>
       {/if}
-      {#if layoutFloating}
+      {#if floatingTriggerShown}
         {@render layoutToggle()}
       {/if}
       {#if dock}

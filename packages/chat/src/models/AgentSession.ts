@@ -229,4 +229,13 @@ export class AgentSession extends SmrtObject {
     this.lastMessageAt = new Date();
     await this.save();
   }
+
+  /**
+   * Rebind this session handle to a live database adapter (for example after
+   * loading inside a transaction that has since committed).
+   */
+  rebindDatabase(db: AgentSession['db']): void {
+    this._db = db;
+    this.options.db = db;
+  }
 }

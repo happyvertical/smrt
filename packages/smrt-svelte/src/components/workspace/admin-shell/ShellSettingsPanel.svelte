@@ -5,6 +5,7 @@ import {
   ThemeSwitcher,
 } from '@happyvertical/smrt-ui/themes';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { untrack } from 'svelte';
 import { useAuth } from '../../../hooks/useAuth.svelte.js';
 import { M } from '../../../i18n/strings.workspace.js';
 import { useAdminShell } from './context.js';
@@ -50,10 +51,12 @@ const layout = tryUseShellLayout();
 const showAppearance = $derived(
   section ? section === 'appearance' : appearance,
 );
-const showAccount = section ? section === 'account' : account;
+const showAccount = $derived(section ? section === 'account' : account);
 const showLayout = $derived(!section || section === 'layout');
 const showShortcuts = $derived(!section || section === 'shortcuts');
-const auth = showAccount ? useAuth() : null;
+const auth = untrack(() => (section ? section === 'account' : account))
+  ? useAuth()
+  : null;
 const edges: PanelEdge[] = ['top', 'left', 'bottom', 'right'];
 /** The identity `User` carries no display name; hosts may attach one (e.g. from the profile). */
 const accountName = $derived.by(() => {
@@ -227,6 +230,33 @@ function conflictFor(edge: PanelEdge): string | null {
         </Button>
       </div>
     {/if}
+    {#if layout}
+      <div class="smrt-shell-settings-panel__controls" data-smrt-part="controls">
+        <span>{t(M['ui.shell_layout_editor.sidebar_style'])}</span>
+        <div
+          class="smrt-shell-settings-panel__style-group"
+          role="group"
+          aria-label={t(M['ui.shell_layout_editor.sidebar_style'])}
+        >
+          <Button
+            variant={layout.navPresentation === 'contextual-tree' ? 'primary' : 'secondary'}
+            size="sm"
+            aria-pressed={layout.navPresentation === 'contextual-tree'}
+            onclick={() => layout.setNavPresentation('contextual-tree')}
+          >
+            {t(M['ui.shell_layout_editor.style_contextual_tree'])}
+          </Button>
+          <Button
+            variant={layout.navPresentation === 'palette' ? 'primary' : 'secondary'}
+            size="sm"
+            aria-pressed={layout.navPresentation === 'palette'}
+            onclick={() => layout.setNavPresentation('palette')}
+          >
+            {t(M['ui.shell_layout_editor.style_palette'])}
+          </Button>
+        </div>
+      </div>
+    {/if}
     <div class="smrt-shell-settings-panel__grid" data-smrt-part="list">
       {#each rows as row (row.edge)}
         {@const label = regionLabel(row.edge)}
@@ -354,6 +384,12 @@ function conflictFor(edge: PanelEdge): string | null {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--smrt-spacing-3);
+  }
+  .smrt-shell-settings-panel__style-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-2);
   }
   .smrt-shell-settings-panel dl {
     display: grid;
