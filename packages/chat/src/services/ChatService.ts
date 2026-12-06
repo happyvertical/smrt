@@ -641,6 +641,87 @@ export class ChatService {
   }
 
   /**
+   * Ensure an active agent session and create a new thread (plus an optional
+   * atomic `AgentSession.sessionContext` update such as thread scope metadata)
+   * in one database transaction, retrying `RUNTIME_REVISION_CONFLICT`.
+   */
+  async startScopedAgentThread(params: {
+    tenantId: string;
+    agentId: string;
+    actorProfileId: string;
+    allowedTools?: string[];
+    sessionKey?: string | null;
+    title?: string;
+    contextUpdater?: (
+      session: AgentSession,
+      thread: ChatThread,
+    ) => Record<string, unknown> | null;
+  }): Promise<{ session: AgentSession; thread: ChatThread }> {
+    const { session } = await this.createAgentSession({
+      tenantId: params.tenantId,
+      agentId: params.agentId,
+      actorProfileId: params.actorProfileId,
+      allowedTools: params.allowedTools,
+      sessionKey: params.sessionKey,
+    });
+    if (!session.chatRoomId) {
+      throw new Error('Assistant session has no room');
+    }
+    const roomId = session.chatRoomId;
+    if (!params.contextUpdater) {
+      const thread = await this.startThread({
+        tenantId: params.tenantId,
+        roomId,
+        actorProfileId: params.actorProfileId,
+        title: params.title,
+      });
+      return { session, thread };
+    }
+
+    const MAX_ATTEMPTS = 8;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      try {
+        return await session.withTransaction(async (boundSession) => {
+          const tx = boundSession.db;
+          return await this.#participants.withDatabase(tx, async () => {
+            return await this.#threads.withDatabase(tx, async () => {
+              return await this.#agentSessions.withDatabase(tx, async () => {
+                const reloaded = await this.#agentSessions.get({
+                  id: boundSession.id,
+                  tenantId: boundSession.tenantId,
+                });
+                const activeSession = reloaded ?? boundSession;
+                const thread = await this.startThread({
+                  tenantId: params.tenantId,
+                  roomId,
+                  actorProfileId: params.actorProfileId,
+                  title: params.title,
+                });
+                const updates = params.contextUpdater?.(activeSession, thread);
+                if (updates) {
+                  await activeSession.withDatabase(tx, () =>
+                    activeSession.updateSessionContext(updates),
+                  );
+                }
+                return { session: activeSession, thread };
+              });
+            });
+          });
+        });
+      } catch (error) {
+        lastError = error;
+        if (
+          (error as { code?: unknown })?.code !== 'RUNTIME_REVISION_CONFLICT'
+        ) {
+          throw error;
+        }
+      }
+    }
+    throw lastError;
+  }
+
+  /**
    * Add a participant to a room (S5 #1392).
    *
    * Authorization: the acting identity is the server-supplied `actorProfileId`,

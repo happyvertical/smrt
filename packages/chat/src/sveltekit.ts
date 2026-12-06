@@ -956,53 +956,6 @@ function parseArray(value: unknown): unknown[] {
 }
 
 const SESSION_THREAD_SCOPES_FIELD = '__threadContextScopes';
-const MAX_SESSION_SCOPE_SAVE_ATTEMPTS = 8;
-
-async function persistThreadScopeWithRetry(
-  reloadSession: () => Promise<AgentSession | null>,
-  fallbackSession: AgentSession,
-  createdThread: ChatThread,
-  scope: AssistantThreadContextScope,
-): Promise<void> {
-  let lastError: unknown;
-  try {
-    for (
-      let attempt = 0;
-      attempt < MAX_SESSION_SCOPE_SAVE_ATTEMPTS;
-      attempt++
-    ) {
-      const freshSession = (await reloadSession()) ?? fallbackSession;
-      const existingScopes = readThreadContextScopes(freshSession);
-      try {
-        await freshSession.updateSessionContext({
-          [SESSION_THREAD_SCOPES_FIELD]: {
-            ...existingScopes,
-            [String(createdThread.id)]: scope,
-          },
-        });
-        return;
-      } catch (error) {
-        lastError = error;
-        if (
-          (error as { code?: unknown })?.code !== 'RUNTIME_REVISION_CONFLICT'
-        ) {
-          break;
-        }
-      }
-    }
-  } catch (error) {
-    lastError = error;
-  }
-  try {
-    await createdThread.delete();
-  } catch (cleanupError) {
-    throw new Error(
-      'Failed to persist thread contextScope and clean up uncommitted thread.',
-      { cause: { error: lastError, cleanupError } },
-    );
-  }
-  throw lastError;
-}
 
 function readThreadContextScopes(
   session: AgentSession | null,
@@ -1041,6 +994,14 @@ async function withSessionScopeLock<T>(
     if (sessionScopeLocks.get(key) === chained) {
       sessionScopeLocks.delete(key);
     }
+  }
+}
+
+async function waitForPendingScopeWrites(key: string): Promise<void> {
+  while (true) {
+    const pending = sessionScopeLocks.get(key);
+    if (!pending) return;
+    await pending;
   }
 }
 
@@ -2217,13 +2178,16 @@ export function mountAssistantRoutes(
   // ---- route bodies ------------------------------------------------------
 
   const listThreads = async (context: AssistantRequestContext) => {
+    const { principal } = context;
+    const scopeLockKey = `${principal.tenantId}:${agentId}:${principal.profileId}:${dockSessionKey ?? ''}`;
+    await waitForPendingScopeWrites(scopeLockKey);
     const chat = await chatFor(context);
-    const session = await findSession(chat, context.principal);
+    const session = await findSession(chat, principal);
     if (!session?.chatRoomId) return json({ items: [] });
     const threads = await chat.listRoomThreads({
       roomId: session.chatRoomId,
-      actorProfileId: context.principal.profileId,
-      tenantId: context.principal.tenantId,
+      actorProfileId: principal.profileId,
+      tenantId: principal.tenantId,
     });
     const scopes = readThreadContextScopes(session);
     return json({
@@ -2252,30 +2216,24 @@ export function mountAssistantRoutes(
     const { thread, scope } = await withSessionScopeLock(
       scopeLockKey,
       async () => {
-        const { session } = await chat.createAgentSession({
+        const { thread: createdThread } = await chat.startScopedAgentThread({
           tenantId: principal.tenantId,
           agentId,
           actorProfileId: principal.profileId,
           allowedTools,
           sessionKey: dockSessionKey,
-        });
-        if (!session.chatRoomId) {
-          throw new Error('Assistant session has no room');
-        }
-        const createdThread = await chat.startThread({
-          tenantId: principal.tenantId,
-          roomId: session.chatRoomId,
-          actorProfileId: principal.profileId,
           title,
+          ...(parsedScope.scope
+            ? {
+                contextUpdater: (session, t) => ({
+                  [SESSION_THREAD_SCOPES_FIELD]: {
+                    ...readThreadContextScopes(session),
+                    [String(t.id)]: parsedScope.scope,
+                  },
+                }),
+              }
+            : {}),
         });
-        if (parsedScope.scope) {
-          await persistThreadScopeWithRetry(
-            () => findSession(chat, principal),
-            session,
-            createdThread,
-            parsedScope.scope,
-          );
-        }
         return { thread: createdThread, scope: parsedScope.scope };
       },
     );

@@ -1800,6 +1800,103 @@ describe('AssistantDock (mounted component)', () => {
       ).toBeInTheDocument();
       expect(listFailOnOpen).toHaveBeenCalledWith(directThread.id);
       listFailView.unmount();
+
+      // 5) With an active thread A while deferred startup is pending, a failed switch to B keeps its alert visible after startup resolves.
+      const switchTransport = createInMemoryAssistantTransport();
+      const threadA = await switchTransport.createThread('Thread A');
+      await switchTransport.sendMessage({
+        threadId: threadA.id,
+        content: 'Active Thread A transcript',
+        clientRequestId: 'switch-a-1',
+      });
+      const threadB = await switchTransport.createThread('Thread B');
+      let switchFirstList = true;
+      const origSwitchList = switchTransport.listThreads.bind(switchTransport);
+      vi.spyOn(switchTransport, 'listThreads').mockImplementation(async () => {
+        if (switchFirstList) {
+          switchFirstList = false;
+          return [];
+        }
+        return await origSwitchList();
+      });
+      const origSwitchCreate =
+        switchTransport.createThread?.bind(switchTransport);
+      if (!origSwitchCreate) {
+        throw new Error('Expected createThread on switchTransport');
+      }
+      let resolveSwitchCreate!: (
+        thread: Awaited<ReturnType<typeof origSwitchCreate>>,
+      ) => void;
+      vi.spyOn(switchTransport, 'createThread').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveSwitchCreate = resolve;
+          }),
+      );
+      const origSwitchMessages =
+        switchTransport.loadMessages.bind(switchTransport);
+      vi.spyOn(switchTransport, 'loadMessages').mockImplementation(
+        async (threadId) => {
+          if (threadId === threadB.id) {
+            throw new Error('Switch to B failed');
+          }
+          return await origSwitchMessages(threadId);
+        },
+      );
+
+      const switchRegistry = createDataSurfaceRegistry();
+      let switchCtrl: AssistantDockController | undefined;
+      const switchView = render(AssistantDock, {
+        props: {
+          transport: switchTransport,
+          registry: switchRegistry,
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: null,
+          oncontroller: (ctrl) => {
+            switchCtrl = ctrl;
+          },
+        },
+      });
+      await vi.waitFor(() => {
+        expect(resolveSwitchCreate).toBeDefined();
+      });
+
+      await switchView.rerender({
+        transport: switchTransport,
+        registry: switchRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: threadA.id,
+        oncontroller: (ctrl) => {
+          switchCtrl = ctrl;
+        },
+      });
+      expect(
+        await screen.findByText('Active Thread A transcript'),
+      ).toBeInTheDocument();
+
+      await switchView.rerender({
+        transport: switchTransport,
+        registry: switchRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: threadB.id,
+        oncontroller: (ctrl) => {
+          switchCtrl = ctrl;
+        },
+      });
+      const alertBeforeResolve = await screen.findByRole('alert');
+      expect(alertBeforeResolve).toHaveTextContent(/Switch to B failed/i);
+
+      resolveSwitchCreate(await origSwitchCreate('Conversation'));
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Switch to B failed/i,
+      );
+      expect(switchCtrl?.activeThreadId).toBe(threadA.id);
+      switchView.unmount();
     });
   });
 });

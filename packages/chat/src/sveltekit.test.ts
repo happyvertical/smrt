@@ -5666,75 +5666,114 @@ describe('mountAssistantRoutes', () => {
     expect(byId.get(parallelA.id)?.contextScope).toEqual(scopeA);
     expect(byId.get(parallelB.id)?.contextScope).toEqual(scopeB);
 
-    // Competing session write (e.g. another worker / recordMessage) causing a real
-    // RUNTIME_REVISION_CONFLICT retries cleanly, keeps both competing context and scope,
-    // and rolls back an uncommitted thread if scope persistence fails permanently.
+    // Competing write / RUNTIME_REVISION_CONFLICT retries cleanly inside an atomic
+    // transaction without creating duplicate threads, concurrent listing never sees
+    // uncommitted threads mid-transaction, and scope-save failure rolls back in SQL
+    // without calling thread.delete().
     const raceScope = {
       sectionId: 'projects',
       parentId: 'proj-race',
       label: 'Race Project',
     };
     const origUpdate = AgentSession.prototype.updateSessionContext;
-    let injectedConflict = false;
+    let conflictOnce = true;
+    let releasePause!: () => void;
+    let signalPaused!: () => void;
+    const pausedPromise = new Promise<void>((resolve) => {
+      signalPaused = resolve;
+    });
+    const gatePromise = new Promise<void>((resolve) => {
+      releasePause = resolve;
+    });
     const updateSpy = vi
       .spyOn(AgentSession.prototype, 'updateSessionContext')
       .mockImplementation(async function (
         this: AgentSession,
         updates: Record<string, unknown>,
       ) {
-        if (!injectedConflict) {
-          injectedConflict = true;
-          await new Promise((r) => setTimeout(r, 5));
-          const otherSessions = await chat.findActiveAgentSessions({
-            tenantId,
-            agentId: DEFAULT_ASSISTANT_AGENT_ID,
-            participantProfileId: ownerA.user.profileId,
+        if (conflictOnce) {
+          conflictOnce = false;
+          throw Object.assign(new Error('Simulated revision conflict'), {
+            code: 'RUNTIME_REVISION_CONFLICT',
           });
-          const other = otherSessions.find(
-            (s) => s.getSessionKey() === 'server-dock-key',
-          );
-          if (other) {
-            await origUpdate.call(other, {
-              competingWrite: 'saved-by-other-worker',
-            });
-          }
-          await new Promise((r) => setTimeout(r, 5));
         }
+        signalPaused();
+        await gatePromise;
         return await origUpdate.call(this, updates);
       });
     try {
-      const recovered = await transport.createThread('Conflict Recovery', {
+      const pendingCreate = transport.createThread('Conflict Recovery', {
         contextScope: raceScope,
       });
-      expect(recovered.contextScope).toEqual(raceScope);
+      await pausedPromise;
 
-      const listedAfterRace = await transport.listThreads();
+      // While tx is paused before commit, a concurrent GET /threads must NOT observe an unscoped thread;
+      // it settles only after the transaction commits and returns the thread WITH its scope.
+      let midTxResolved = false;
+      const concurrentListPromise = call(routes, 'GET', 'threads').then(
+        async (res) => {
+          midTxResolved = true;
+          return (await res.json()) as {
+            items: Array<{ title: string; contextScope?: unknown }>;
+          };
+        },
+      );
+      await new Promise((r) => setTimeout(r, 20));
+      expect(midTxResolved).toBe(false);
+
+      releasePause();
+      const [recovered, midBody] = await Promise.all([
+        pendingCreate,
+        concurrentListPromise,
+      ]);
+      expect(recovered.contextScope).toEqual(raceScope);
       expect(
-        listedAfterRace.find((t) => t.id === recovered.id)?.contextScope,
+        midBody.items.find((t) => t.title === 'Conflict Recovery')
+          ?.contextScope,
       ).toEqual(raceScope);
 
-      const sessionsAfterRace = await chat.findActiveAgentSessions({
-        tenantId,
-        agentId: DEFAULT_ASSISTANT_AGENT_ID,
-        participantProfileId: ownerA.user.profileId,
-      });
-      const updatedSession = sessionsAfterRace.find(
-        (s) => s.getSessionKey() === 'server-dock-key',
+      const listedAfterRace = await transport.listThreads();
+      const recoveryMatches = listedAfterRace.filter(
+        (t) => t.title === 'Conflict Recovery',
       );
-      expect(updatedSession?.getSessionContext()).toMatchObject({
-        competingWrite: 'saved-by-other-worker',
-      });
+      expect(recoveryMatches).toHaveLength(1);
+      expect(recoveryMatches[0]?.contextScope).toEqual(raceScope);
     } finally {
       updateSpy.mockRestore();
     }
 
-    const persistentConflictSpy = vi
+    // Two independent route instances sharing the same db preserve all scopes.
+    const secondWorkerRoutes = mount({
+      allowedTools: [],
+      sessionKey: 'server-dock-key',
+    });
+    const workerResA = call(routes, 'POST', 'threads', {
+      body: {
+        title: 'Worker A Thread',
+        contextScope: { sectionId: 'sales', label: 'Worker A' },
+      },
+    });
+    const workerResB = call(secondWorkerRoutes, 'POST', 'threads', {
+      body: {
+        title: 'Worker B Thread',
+        contextScope: { sectionId: 'support', label: 'Worker B' },
+      },
+    });
+    const [resA, resB] = await Promise.all([workerResA, workerResB]);
+    expect(resA.status).toBe(201);
+    expect(resB.status).toBe(201);
+    const afterWorkers = await transport.listThreads();
+    expect(
+      afterWorkers.find((t) => t.title === 'Worker A Thread')?.contextScope,
+    ).toEqual({ sectionId: 'sales', label: 'Worker A' });
+    expect(
+      afterWorkers.find((t) => t.title === 'Worker B Thread')?.contextScope,
+    ).toEqual({ sectionId: 'support', label: 'Worker B' });
+
+    // Scope persistence failure rolls back thread creation in SQL (even if delete would fail).
+    const persistentFailSpy = vi
       .spyOn(AgentSession.prototype, 'updateSessionContext')
-      .mockRejectedValue(
-        Object.assign(new Error('Persistent conflict'), {
-          code: 'RUNTIME_REVISION_CONFLICT',
-        }),
-      );
+      .mockRejectedValue(new Error('Scope write failure'));
     try {
       const failedRes = await call(routes, 'POST', 'threads', {
         body: {
@@ -5748,37 +5787,7 @@ describe('mountAssistantRoutes', () => {
         afterRollback.some((t) => t.title === 'Must Roll Back Thread'),
       ).toBe(false);
     } finally {
-      persistentConflictSpy.mockRestore();
+      persistentFailSpy.mockRestore();
     }
-
-    // Session reload failure after startThread still cleans up the thread and leaves no unscoped thread.
-    const origFindSessions = ChatService.prototype.findActiveAgentSessions;
-    let findCallCount = 0;
-    const reloadFailSpy = vi
-      .spyOn(ChatService.prototype, 'findActiveAgentSessions')
-      .mockImplementation(async function (this: ChatService, params) {
-        findCallCount += 1;
-        if (findCallCount === 1) {
-          throw new Error('Transient reload outage');
-        }
-        return await origFindSessions.call(this, params);
-      });
-    try {
-      const reloadFailedRes = await call(routes, 'POST', 'threads', {
-        body: {
-          title: 'Reload Failure Rollback Thread',
-          contextScope: { sectionId: 'projects', label: 'Reload Rollback' },
-        },
-      });
-      expect(reloadFailedRes.status).toBe(500);
-    } finally {
-      reloadFailSpy.mockRestore();
-    }
-    const afterReloadRollback = await transport.listThreads();
-    expect(
-      afterReloadRollback.some(
-        (t) => t.title === 'Reload Failure Rollback Thread',
-      ),
-    ).toBe(false);
   });
 });

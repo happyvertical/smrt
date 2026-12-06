@@ -640,12 +640,9 @@ function reconcileSupersededStartupError(
   fresh: boolean,
 ) {
   if (transport !== current || fresh || !requestedThreadId) return;
-  if (requestedThreadError && !controller.activeThreadId) {
+  if (requestedThreadError) {
     controller.setError(requestedThreadError);
-  } else if (
-    controller.activeThreadId === requestedThreadId &&
-    !requestedThreadError
-  ) {
+  } else if (controller.error) {
     controller.setError(null);
   }
 }
