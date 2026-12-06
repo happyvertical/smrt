@@ -112,22 +112,18 @@ final class BrowserReturnTests: XCTestCase {
         var other = BrowserReturnFlow(configuration: config, store: MemoryStore(), now: now)
         XCTAssertEqual(other.accept(returned(), now: now), .ignored)
 
-        var clockRollback = BrowserReturnFlow(configuration: config, store: store, now: now.addingTimeInterval(-1))
-        XCTAssertEqual(clockRollback.status, .restartRequired)
-        XCTAssertEqual(clockRollback.accept(returned(), now: now), .restartRequired)
-
         let shortened = try configuration(lifetime: 15)
-        let differentConfiguration = BrowserReturnFlow(configuration: shortened, store: store, now: now)
+        let differentConfiguration = BrowserReturnFlow(configuration: shortened, store: MemoryStore(value: store.value), now: now)
         XCTAssertEqual(differentConfiguration.status, .restartRequired)
         flow.expire(now: now.addingTimeInterval(30))
         XCTAssertEqual(flow.status, .restartRequired)
         XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
-        XCTAssertNil(store.value)
+        XCTAssertNil(store.value?.stateDigest)
 
         XCTAssertTrue(flow.start(now: now))
         let attempt = try XCTUnwrap(flow.prepareHandoff(authorization(), now: now))
         XCTAssertEqual(flow.accept(returned("state=valid-state&error=access_denied"), now: now), .restartRequired)
-        XCTAssertNil(store.value)
+        XCTAssertNil(store.value?.stateDigest)
         XCTAssertTrue(flow.start(now: now))
         XCTAssertNotNil(flow.prepareHandoff(authorization(state: "different"), now: now))
         flow.browserFailed(attempt: attempt)
@@ -135,6 +131,73 @@ final class BrowserReturnTests: XCTestCase {
         flow.fail()
         XCTAssertEqual(flow.status, .restartRequired)
         XCTAssertNotEqual(flow.accept(returned("state=different&code=x"), now: now), .load(returned()))
+    }
+
+    func testColdCancellationWithDeletionDenied() throws {
+        let config = try configuration()
+        let store = MemoryStore()
+        var flow = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+
+        store.deniedDeletes = true
+        flow.fail()
+        XCTAssertEqual(flow.status, .restartRequired)
+        XCTAssertNil(store.value?.stateDigest)
+
+        var cold = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(cold.status, .restartRequired)
+        XCTAssertEqual(cold.accept(returned(), now: now), .restartRequired)
+    }
+
+    func testColdClockRollbackRemainsDisarmedAfterClockRestoration() throws {
+        let config = try configuration()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("pending.json")
+        var flow = BrowserReturnFlow(configuration: config, store: FileBrowserReturnStore(file: file), now: now)
+        XCTAssertTrue(flow.start(now: now))
+        let handoff = now.addingTimeInterval(4)
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: handoff))
+
+        let rolledBack = BrowserReturnFlow(
+            configuration: config, store: FileBrowserReturnStore(file: file), now: handoff.addingTimeInterval(-1)
+        )
+        XCTAssertEqual(rolledBack.status, .restartRequired)
+        XCTAssertNil(try FileBrowserReturnStore(file: file).read()?.stateDigest)
+
+        var restored = BrowserReturnFlow(
+            configuration: config, store: FileBrowserReturnStore(file: file), now: handoff
+        )
+        XCTAssertEqual(restored.status, .restartRequired)
+        XCTAssertEqual(restored.accept(returned(), now: handoff), .restartRequired)
+    }
+
+    func testCancellationRequiresAtLeastOneDurableMutation() throws {
+        let config = try configuration()
+        let store = MemoryStore()
+        var flow = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+
+        store.denied = true
+        store.deniedDeletes = true
+        flow.fail()
+        XCTAssertEqual(flow.status, .storageUnavailable)
+        XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
+        XCTAssertEqual(store.value?.phase, .awaitingReturn)
+
+        store.denied = false
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+        store.denied = true
+        store.deniedDeletes = false
+        flow.fail()
+        XCTAssertEqual(flow.status, .restartRequired)
+        XCTAssertNil(store.value)
+        var recovered = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(recovered.accept(returned(), now: now), .ignored)
     }
 
     func testAtomicFileAndStorageFailureGateSideEffects() throws {
@@ -169,9 +232,15 @@ final class BrowserReturnTests: XCTestCase {
 private final class MemoryStore: BrowserReturnStore {
     var value: PendingBrowserReturn?
     var denied = false
+    var deniedDeletes = false
+
+    init(value: PendingBrowserReturn? = nil) {
+        self.value = value
+    }
+
     func read() throws -> PendingBrowserReturn? { value }
     func write(_ record: PendingBrowserReturn?) throws {
-        if denied { throw CocoaError(.fileWriteNoPermission) }
+        if record == nil ? deniedDeletes : denied { throw CocoaError(.fileWriteNoPermission) }
         value = record
     }
 }

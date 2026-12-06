@@ -14,6 +14,7 @@ struct PendingBrowserReturn: Codable {
         case starting
         case awaitingReturn
         case returning
+        case restartRequired
     }
 
     let attempt: UUID
@@ -21,11 +22,13 @@ struct PendingBrowserReturn: Codable {
     let issuedAt: Date
     let expiresAt: Date
     var phase: Phase
+    var handoffAt: Date?
     var stateDigest: Data?
 
     func isLive(configuration: CloudBrowserConfiguration, now: Date) -> Bool {
-        self.configuration == configuration.fingerprint
-            && issuedAt <= now && now < expiresAt
+        let earliest = handoffAt ?? issuedAt
+        return self.configuration == configuration.fingerprint
+            && issuedAt <= earliest && earliest <= now && now < expiresAt
             && expiresAt.timeIntervalSince(issuedAt) <= configuration.lifetime
     }
 }
@@ -104,10 +107,14 @@ struct BrowserReturnFlow {
             switch saved {
             case nil: status = .idle
             case let saved? where saved.phase == .awaitingReturn
-                && saved.stateDigest?.count == 32
+                && saved.handoffAt != nil && saved.stateDigest?.count == 32
                 && saved.isLive(configuration: configuration, now: now):
                 status = .awaitingReturn
-            default: status = .restartRequired
+            default:
+                status = .restartRequired
+                if saved?.phase == .awaitingReturn {
+                    fail()
+                }
             }
         } catch {
             status = .storageUnavailable
@@ -128,6 +135,7 @@ struct BrowserReturnFlow {
               current.isLive(configuration: configuration, now: now),
               let state = configuration.authorizationState(url) else { return nil }
         current.phase = .awaitingReturn
+        current.handoffAt = now
         current.stateDigest = digest(state)
         return persist(current, then: .awaitingReturn) ? current.attempt : nil
     }
@@ -175,6 +183,13 @@ struct BrowserReturnFlow {
     }
 
     mutating func fail() {
+        // Commit a non-admissible record before reporting cancellation or
+        // expiry. Its protection survives process death and clock restoration.
+        if var invalidated = record {
+            invalidated.phase = .restartRequired
+            invalidated.stateDigest = nil
+            if persist(invalidated, then: .restartRequired) { return }
+        }
         _ = persist(nil, then: .restartRequired)
     }
 

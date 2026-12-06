@@ -157,7 +157,14 @@ class Fixture:
         self.open("cancel")
         self.status("restartRequired")
         self.deliver(self.callback(cancelled), accepted=False)
+        self.sim("terminate", BUNDLE)
+        (self.documents / "return").unlink(missing_ok=True)
+        self.launch(initial=self.callback(cancelled))
+        self.status("restartRequired")
+        eventually("Late cancellation return was admitted after relaunch",
+                   lambda: (self.documents / "return").read_text() == "false")
         assert self.observations()["callbacks"] == [True, True, False]
+        print("Cold return after persistent cancellation stayed outside the original WebView", flush=True)
         for case in ["wrong-endpoint", "duplicate-state", "html"]:
             self.get("/case?name=" + quote(case))
             previous = self.observations()["state"]
