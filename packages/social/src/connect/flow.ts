@@ -313,6 +313,11 @@ export async function completeSocialConnect(
             `@${profile.username}`,
           ),
         platform: provider.platform,
+        // Pass platformUserId/username/url at creation time so SocialAccount.getSlug()
+        // keys the initial save by platformUserId instead of falling back to name.
+        platformUserId: profile.id,
+        platformUsername: profile.username,
+        platformUrl: profile.url ?? null,
         publishMode: 'dry_run',
         tenantId,
       }));

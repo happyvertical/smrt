@@ -689,6 +689,52 @@ describe('smrt-social connect flow (YouTube)', () => {
       expect(idOnly.account.platformUrl).toBe(
         'https://www.youtube.com/channel/UC-id-only',
       );
+
+      // Two distinct channels without customUrl sharing the same snippet.title
+      // (and even identical accountName) must not collide on name-derived slugs.
+      const dup1 = await completeSocialConnect({
+        db,
+        platform: 'youtube',
+        tenantId: 'tenant-a',
+        redirectUri: YT_REDIRECT,
+        accountName: 'Shared Team YouTube',
+        env: ytEnv,
+        fetch: ytFetch({
+          channelId: 'UC-dup-1',
+          title: 'Shared Title',
+          customUrl: null,
+          refreshToken: 'refresh-dup-1',
+        }) as unknown as typeof fetch,
+        query: { code: 'c3', state: await start() },
+      });
+      const dup2 = await completeSocialConnect({
+        db,
+        platform: 'youtube',
+        tenantId: 'tenant-a',
+        redirectUri: YT_REDIRECT,
+        accountName: 'Shared Team YouTube',
+        env: ytEnv,
+        fetch: ytFetch({
+          channelId: 'UC-dup-2',
+          title: 'Shared Title',
+          customUrl: null,
+          refreshToken: 'refresh-dup-2',
+        }) as unknown as typeof fetch,
+        query: { code: 'c4', state: await start() },
+      });
+      expect(dup1.created).toBe(true);
+      expect(dup2.created).toBe(true);
+      expect(dup2.account.id).not.toBe(dup1.account.id);
+      expect(
+        await withTenant({ tenantId: 'tenant-a' }, () =>
+          dup1.account.getCredentials(),
+        ),
+      ).toMatchObject({ refreshToken: 'refresh-dup-1', channelId: 'UC-dup-1' });
+      expect(
+        await withTenant({ tenantId: 'tenant-a' }, () =>
+          dup2.account.getCredentials(),
+        ),
+      ).toMatchObject({ refreshToken: 'refresh-dup-2', channelId: 'UC-dup-2' });
     });
   });
 
