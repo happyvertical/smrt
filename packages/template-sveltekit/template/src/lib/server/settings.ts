@@ -83,9 +83,14 @@ export function promptSettingsService(
 }
 
 /** A `{ error }` body for a failed write: the message names no key or secret. */
-export function settingsFailure(cause: unknown): { status: number; error: string } {
+export function settingsFailure(cause: unknown, presentation?: { denied: string; refused: string }): { status: number; error: string } {
   if ((cause as { name?: string })?.name === 'PromptOverrideAuthorizationError') {
-    return { status: 403, error: 'You are not allowed to change this setting.' };
+    return { status: 403, error: presentation?.denied ?? 'You are not allowed to change this setting.' };
+  }
+  if (presentation && (cause as { name?: string })?.name === 'InferenceOverrideAuthorizationError') return { status: 403, error: presentation.denied };
+  if (presentation && !(cause instanceof Error)) {
+    const status = (cause as { status?: unknown } | null)?.status;
+    return { status: typeof status === 'number' ? status : 400, error: presentation.refused };
   }
   return inferenceSettingsFailure(cause);
 }

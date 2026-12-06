@@ -55,6 +55,10 @@ export type CatalogFieldWidget =
   | 'phone';
 
 export interface CatalogField {
+  labelKey?: string | null;
+  descriptionKey?: string | null;
+  /** Set only while extracting an original code-owned package manifest description. */
+  descriptionSource?: 'code';
   name: string;
   type: CatalogFieldType;
   required: boolean;
@@ -64,6 +68,10 @@ export interface CatalogField {
   related?: string;
   /** Allowed values, when the manifest declares an enumeration. */
   enum?: string[];
+  /** Display-only keys attached by the qualified package-manifest extractor; never inferred for host fields. */
+  enumLabelKeys?: Readonly<Record<string, string>>;
+  /** Explicit literal captions take precedence over keyed package defaults. */
+  enumLabels?: Readonly<Record<string, string>>;
   /** `@field({ ui })` hints: `basic`, `group`, `order`, `locked`. */
   ui?: CatalogFieldUI;
   /**
@@ -102,6 +110,10 @@ export interface CatalogMethod {
 }
 
 export interface CatalogModel {
+  /** Creation-only presentation hints from the qualified package manifest. */
+  labelKey?: string;
+  pluralLabelKey?: string;
+  descriptionKey?: string;
   /** `@scope/pkg:Class` qualified name. */
   id: string;
   /** Class name, e.g. `Product`. */
@@ -137,6 +149,9 @@ export interface CatalogModel {
 }
 
 export interface CatalogPackage {
+  /** Presentation hints from original npm package metadata, never display-text matching. */
+  labelKey?: string;
+  descriptionKey?: string;
   /** Short name used in URLs and the selection, e.g. `products`. */
   id: string;
   /** Full npm name, e.g. `@happyvertical/smrt-products`. */

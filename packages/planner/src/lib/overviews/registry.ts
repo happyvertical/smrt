@@ -50,6 +50,13 @@ import { EPOCH, isMoneyField } from '../data/fakes.ts';
 import { humanize, labelKey } from '../data/format.ts';
 import { recordLabel, relationLabels } from '../data/labels.ts';
 import type { DataSource, ModelRecord } from '../data/source.ts';
+import {
+  type PlannerFieldTranslator,
+  presentFieldLabel,
+  presentViewField,
+} from '../i18n/fields.js';
+import { M } from '../i18n/strings.js';
+import { english } from '../i18n/translate.js';
 import { filteredListPath, modelPath, recordPath } from '../planner/routes.ts';
 import { recipes } from '../recipes/index.ts';
 import { isPlumbing } from '../recipes/plumbing.ts';
@@ -66,6 +73,8 @@ import type { SectionEntry } from '../sections/entries.ts';
 
 /** The capabilities a section page hands its widgets' loaders. */
 export interface PlannerWidgetContext {
+  locale?: string;
+  presentation?: PlannerFieldTranslator;
   /** The in-browser sample data. */
   source: DataSource;
   /** The shell's resolved sections (renames and hides applied). */
@@ -270,8 +279,9 @@ function recordColumns(
   roles: ScreenFieldRoles,
   option: unknown,
   parentField: string | undefined,
+  presentation?: PlannerFieldTranslator,
 ): RecordListColumn[] {
-  const definition = screenDefinition(model);
+  const definition = screenDefinition(model, presentation);
   const exclude = parentField ? [parentField] : [];
   const explicit = parseColumnsOption(option);
   const defaults = explicit.length
@@ -283,6 +293,11 @@ function recordColumns(
             (field) =>
               !exclude.includes(field.name) &&
               !isDiscriminatorField(model, field),
+          )
+          .map((field) =>
+            presentation
+              ? presentViewField(field, model.id, presentation)
+              : field,
           ),
       )
         // The widget cells carry catalog fields, not model-list calculations.
@@ -307,9 +322,11 @@ function recordColumns(
       key,
       label:
         label ??
-        (REF_TYPES.has(field.type)
-          ? humanize(key.replace(/Id$/, ''))
-          : humanize(key)),
+        (presentation
+          ? presentFieldLabel(field, model.id, presentation)
+          : REF_TYPES.has(field.type)
+            ? humanize(key.replace(/Id$/, ''))
+            : humanize(key)),
       ...(role ? { role } : {}),
     };
   });
@@ -387,13 +404,19 @@ async function loadRecords(
     }
   }
   const roles = deriveFieldRoles(screenDefinition(model));
-  const columns = recordColumns(model, roles, options.columns, parent?.field);
+  const columns = recordColumns(
+    model,
+    roles,
+    options.columns,
+    parent?.field,
+    (ctx as WidgetLoadContext & Partial<PlannerWidgetContext>).presentation,
+  );
   const limit = numeric(options.limit) ? options.limit : 5;
   const shown = rows.slice(0, limit);
   const refFields = model.fields.filter(
     (f) => REF_TYPES.has(f.type) && columns.some((c) => c.key === f.name),
   );
-  const labels = await relationLabels(source, refFields, shown);
+  const labels = await relationLabels(source, refFields, shown, ctx.locale);
   const cellsOf = (row: ModelRecord): Record<string, unknown> =>
     Object.fromEntries(
       columns.map((column) => {
@@ -414,7 +437,14 @@ async function loadRecords(
       shown.map(async (row) => ({
         id: String(row.id),
         // On a record's page the parent is the page: leave its name out.
-        title: await recordLabel(source, model, row, 0, parent?.field),
+        title: await recordLabel(
+          source,
+          model,
+          row,
+          0,
+          parent?.field,
+          ctx.locale,
+        ),
         ...(linked
           ? {
               href: href(
@@ -569,20 +599,20 @@ async function loadChart(
     });
   }
 
-  // Group: each bucket keeps the count and the sum, so `avg` is sum / count.
-  const groups = new Map<
-    string,
-    { key: number | string; sum: number; n: number }
-  >();
-  const add = (label: string, key: number | string, row: ModelRecord) => {
-    const group = groups.get(label) ?? { key, sum: 0, n: 0 };
+  // A missing field and a category whose own label is the same are distinct.
+  const missing = Symbol('missing chart category');
+  type GroupId = string | typeof missing;
+  // Each bucket keeps the count and the sum, so `avg` is sum / count.
+  const groups = new Map<GroupId, { time: number; sum: number; n: number }>();
+  const add = (id: GroupId, row: ModelRecord, time = 0) => {
+    const group = groups.get(id) ?? { time, sum: 0, n: 0 };
     if (valueField) {
       const value = row[valueField.name];
       if (!numeric(value)) return;
       group.sum += value;
     }
     group.n += 1;
-    groups.set(label, group);
+    groups.set(id, group);
   };
   const bucket = bucketOf(period);
   if (byDate) {
@@ -599,22 +629,22 @@ async function loadChart(
       at <= EPOCH;
       at = nextBucket(at, bucket)
     ) {
-      groups.set(bucketLabel(at, bucket), { key: at, sum: 0, n: 0 });
+      groups.set(bucketLabel(at, bucket), { time: at, sum: 0, n: 0 });
     }
     for (const row of rows) {
       const at = dateOf(row[groupField.name]);
       if (at === undefined) continue;
       const startOfBucket = bucketStart(at, bucket);
-      add(bucketLabel(startOfBucket, bucket), startOfBucket, row);
+      add(bucketLabel(startOfBucket, bucket), row, startOfBucket);
     }
   } else {
     for (const row of rows) {
       const value = row[groupField.name];
-      const label =
+      const id =
         value === null || value === undefined || value === ''
-          ? '(none)'
+          ? missing
           : String(value);
-      add(label, label, row);
+      add(id, row);
     }
   }
 
@@ -625,18 +655,28 @@ async function loadChart(
       measure === 'avg' && group.n ? group.sum / group.n : group.sum;
     return money ? Math.round(value) : value;
   };
-  let points = [...groups.entries()].map(([label, group]) => ({
-    label,
+  const missingKey = M['planner.copy.none_552e42'];
+  const defaultMissing = english(missingKey);
+  const points = [...groups.entries()].map(([id, group]) => ({
+    id,
+    label: id === missing ? defaultMissing : id,
     value: measureOf(group),
-    key: group.key,
+    time: group.time,
   }));
-  points = byDate
-    ? points.sort((a, b) => Number(a.key) - Number(b.key))
-    : points.sort(
-        (a, b) => b.value - a.value || a.label.localeCompare(b.label),
-      );
+  points.sort(
+    byDate
+      ? (a, b) => a.time - b.time
+      : (a, b) => b.value - a.value || a.label.localeCompare(b.label),
+  );
+  const { presentation } = ctx as Partial<PlannerWidgetContext>;
+  const missingLabel = presentation?.hasMessage(missingKey)
+    ? presentation.t(missingKey)
+    : defaultMissing;
   return {
-    points: points.map(({ label, value }) => ({ label, value })),
+    points: points.map(({ id, label, value }) => ({
+      label: id === missing ? missingLabel : label,
+      value,
+    })),
     format: !valueField
       ? 'integer'
       : money

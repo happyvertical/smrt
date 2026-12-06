@@ -154,7 +154,10 @@ export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
         ? {
             tool: {
               ...tool,
-              summary: shownSummary(tool.name, tool.summary, tool.ok),
+              summary:
+                tool.cliReportFailure === true
+                  ? tool.summary
+                  : shownSummary(tool.name, tool.summary, tool.ok),
             },
           }
         : {}),

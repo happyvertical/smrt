@@ -93,8 +93,10 @@ export type ContentRouteModule = Omit<SmrtRouteModule, 'routes'> & {
 export const CONTENT_ROUTE_MODULE: ContentRouteModule = {
   packageName: '@happyvertical/smrt-content',
   displayName: 'Content',
+  displayNameKey: 'content.metadata.module_displayName_7',
   description:
     'Package-owned route surfaces for authoring, facts, governance, contributions, and published article rendering.',
+  descriptionKey: 'content.route_metadata.module_description',
   routes: {
     workspace: {
       ...CONTENT_ROUTE_META.workspace,

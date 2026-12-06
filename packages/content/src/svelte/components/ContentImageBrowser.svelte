@@ -1,12 +1,17 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import {
   type ImageLike,
   ImageUploader,
 } from '@happyvertical/smrt-images/svelte';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentEditorAsset } from '../content-editor-form';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -37,14 +42,21 @@ let {
   apiBaseUrl = '/api/v1',
   assets = [],
   thumbnailAssetId = null,
-  addButtonLabel = 'Add Image',
-  selectActionLabel = 'Use',
+  addButtonLabel: addButtonLabelProp,
+  selectActionLabel: selectActionLabelProp,
   showUploaderInitially = false,
   onSelectImage = undefined,
   onUseAsset = undefined,
   onRemoveAsset = undefined,
   onUseAsThumbnail = undefined,
 }: Props = $props();
+
+const addButtonLabel = $derived(
+  addButtonLabelProp ?? uiText(L['content.content_image_browser.dynamic_1']),
+);
+const selectActionLabel = $derived(
+  selectActionLabelProp ?? uiText(L['content.content_image_browser.dynamic_2']),
+);
 
 let showUploader = $state(false);
 
@@ -66,7 +78,11 @@ function getAssetImageSource(asset: ContentEditorAsset): string {
 
 function getAssetLabel(asset: ContentEditorAsset): string {
   return String(
-    asset?.name || asset?.title || asset?.filename || asset?.id || 'Image',
+    asset?.name ||
+      asset?.title ||
+      asset?.filename ||
+      asset?.id ||
+      uiText(L['content.content_image_browser.dynamic_3']),
   );
 }
 
@@ -93,7 +109,7 @@ function handleSelect(selected: ImageLike | File | string) {
           <div class="smrt-content-image-browser__asset-meta" data-smrt-part="meta">
             <strong>{getAssetLabel(asset)}</strong>
             {#if thumbnailAssetId === assetId}
-              <span>Thumbnail</span>
+              <span>{uiText(L["content.content_image_browser.copy_1"])}</span>
             {/if}
           </div>
           <div class="smrt-content-image-browser__asset-actions" data-smrt-part="actions">
@@ -101,10 +117,10 @@ function handleSelect(selected: ImageLike | File | string) {
               <Button variant="ghost" type="button" class="asset-action-btn" onclick={() => onUseAsset?.(asset)}>{selectActionLabel}</Button>
             {/if}
             {#if onUseAsThumbnail && assetId && thumbnailAssetId !== assetId}
-              <Button variant="ghost" type="button" class="asset-action-btn" onclick={() => onUseAsThumbnail?.(assetId)}>Thumbnail</Button>
+              <Button variant="ghost" type="button" class="asset-action-btn" onclick={() => onUseAsThumbnail?.(assetId)}>{uiText(L["content.content_image_browser.copy_2"])}</Button>
             {/if}
             {#if onRemoveAsset && assetId}
-              <Button variant="ghost" type="button" class="asset-action-btn asset-action-btn--danger" onclick={() => onRemoveAsset?.(assetId)}>Remove</Button>
+              <Button variant="ghost" type="button" class="asset-action-btn asset-action-btn--danger" onclick={() => onRemoveAsset?.(assetId)}>{uiText(L["content.content_image_browser.copy_3"])}</Button>
             {/if}
           </div>
         </article>

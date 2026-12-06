@@ -102,6 +102,7 @@ describe('R4: a failed start never orphans a live writer', () => {
        import { writeFileSync } from 'node:fs';
        process.on('SIGTERM', () => {});
        writeFileSync('pid.txt', String(process.pid));
+       writeFileSync('identity.json', JSON.stringify({ pid: process.pid, instance: process.env.SMRT_PROCESS_INSTANCE }));
        createServer((_q, r) => r.end(JSON.stringify({ status: 'ready', application: 'r4-app', instance: 'wrong' })))
          .listen(Number(process.env.PORT), '127.0.0.1');`,
     );
@@ -140,13 +141,22 @@ describe('R4: a failed start never orphans a live writer', () => {
     } catch {
       alive = false;
     }
-    if (alive) {
-      // Still serving: it must remain recorded so `smrt app stop` can act.
-      expect(existsSync(join(stateRoot, 'app.pid'))).toBe(true);
-      expect(stderr.join('')).toContain(String(pid));
+    const failure = JSON.parse(stderr.join(''));
+    expect(failure.status).toBe('error');
+    expect(failure.code).toBe('operation-failed');
+    if (existsSync(join(stateRoot, 'app.pid'))) {
+      // Exit may become observable after start safely retained its record.
+      expect(
+        JSON.parse(readFileSync(join(stateRoot, 'app.pid'), 'utf8')),
+      ).toEqual(JSON.parse(readFileSync(join(app, 'identity.json'), 'utf8')));
+      expect(failure.message).toContain(
+        `Application process ${pid} did not exit after SIGTERM and SIGKILL and remains recorded; run pnpm app:stop.`,
+      );
+      expect(failure.logFile).toBeUndefined();
+    } else {
+      expect(alive, stderr.join('\n')).toBe(false);
+      expect(failure.logFile).toBeTypeOf('string');
     }
-    expect(alive, stderr.join('\n')).toBe(false);
-    expect(existsSync(join(stateRoot, 'app.pid'))).toBe(false);
   }, 60_000);
 });
 
@@ -160,6 +170,7 @@ describe('R4: an unkillable failed start stays recorded', () => {
       join(app, 'build', 'index.js'),
       `import { writeFileSync } from 'node:fs';
        writeFileSync('pid.txt', String(process.pid));
+       writeFileSync('identity.json', JSON.stringify({ pid: process.pid, instance: process.env.SMRT_PROCESS_INSTANCE }));
        setInterval(() => {}, 1000);`,
     );
     process.env.SMRT_DATA_DIR = join(root, 'data');
@@ -192,10 +203,15 @@ describe('R4: an unkillable failed start stays recorded', () => {
       dataDirectory: join(root, 'data'),
       sourceRoot: app,
     });
+    expect(() => process.kill(pid, 0)).not.toThrow();
     expect(
-      JSON.parse(readFileSync(join(stateRoot, 'app.pid'), 'utf8')).pid,
-    ).toBe(pid);
-    const message = JSON.parse(stderr.join('')).message as string;
+      JSON.parse(readFileSync(join(stateRoot, 'app.pid'), 'utf8')),
+    ).toEqual(JSON.parse(readFileSync(join(app, 'identity.json'), 'utf8')));
+    const failure = JSON.parse(stderr.join(''));
+    expect(failure.status).toBe('error');
+    expect(failure.code).toBe('operation-failed');
+    expect(failure.logFile).toBeUndefined();
+    const message = failure.message as string;
     expect(message).toContain(`Application process ${pid} did not exit`);
     expect(message).toContain('pnpm app:stop');
   }, 60_000);

@@ -23,11 +23,12 @@ export function applyCookbookTheme(theme: ResolvedCookbookTheme): ThemePreset {
   if (brand) {
     if (!registered.has(theme.preset)) {
       const font = brand.fontFamily ? THEME_FONTS[brand.fontFamily] : undefined;
-      registerTheme(
-        createThemeFromColor(brand.primary, theme.preset, 'Brand colour', {
+      registerTheme({
+        ...createThemeFromColor(brand.primary, theme.preset, 'Brand colour', {
           ...(font ? { fontFamily: font } : {}),
         }),
-      );
+        nameKey: 'ui.cookbook.brand_colour',
+      });
       registered.add(theme.preset);
     }
     return theme.preset as ThemePreset;

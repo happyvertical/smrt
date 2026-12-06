@@ -169,6 +169,14 @@ export function warnIfSharedCacheNeutralized(
   );
 }
 
+const DISPLAY_LABEL_PRESENTATION = 'display-label-v1';
+const DISPLAY_LABEL_PRESENTATION_HEADERS = {
+  'SMRT-Presentation': DISPLAY_LABEL_PRESENTATION,
+  'Access-Control-Expose-Headers': 'SMRT-Presentation',
+};
+// A custom serializer can return identical JSON bytes without this capability.
+const DISPLAY_LABEL_ETAG_PREFIX = `smrt-presentation:${DISPLAY_LABEL_PRESENTATION}\u0000`;
+
 /**
  * Build the JSON response for a generated read, honoring `If-None-Match`.
  *
@@ -182,27 +190,28 @@ export function conditionalJsonResponse(
   payload: unknown,
   cacheControl: string,
   discriminator?: string,
+  displayLabelPresentation = false,
 ): Response {
   const body = JSON.stringify(payload);
-  const etag = computeBodyEtag(body, discriminator);
+  const etag = computeBodyEtag(
+    body,
+    displayLabelPresentation
+      ? DISPLAY_LABEL_ETAG_PREFIX + (discriminator ?? '')
+      : discriminator,
+  );
+  const headers = {
+    'Cache-Control': cacheControl,
+    ETag: etag,
+    ...(displayLabelPresentation ? DISPLAY_LABEL_PRESENTATION_HEADERS : {}),
+  };
 
   if (ifNoneMatchSatisfied(request.headers.get('if-none-match'), etag)) {
-    return new Response(null, {
-      status: 304,
-      headers: {
-        'Cache-Control': cacheControl,
-        ETag: etag,
-      },
-    });
+    return new Response(null, { status: 304, headers });
   }
 
   return new Response(body, {
     status: 200,
-    headers: {
-      'Cache-Control': cacheControl,
-      'Content-Type': 'application/json',
-      ETag: etag,
-    },
+    headers: { ...headers, 'Content-Type': 'application/json' },
   });
 }
 
@@ -435,6 +444,8 @@ export interface ConditionalGetRouteHelperOptions
    * pure function of the base table, so it uses v2.
    */
   useBodyHash?: boolean;
+  /** This default read route can emit the opt-in display-label projection envelope. */
+  displayLabelPresentation?: boolean;
   /**
    * The build's web-collection SHAPE digest (#1764), baked into the emitted v2
    * helper as a `MANIFEST_HASH` constant and folded into every read ETag via
@@ -532,6 +543,18 @@ const TENANT_READ_CACHE_CONTROL = '${tenantCacheControl}';
     ? `runtimeExposureGateActive() ? 'private, no-store' : ${baseCacheControl}`
     : baseCacheControl;
   if (useBodyHash) {
+    const tenantDiscriminator = liveModel
+      ? 'tenancyEtagDiscriminator()'
+      : 'undefined';
+    const presentationParameter = options.displayLabelPresentation
+      ? ', displayLabelPresentation = false'
+      : '';
+    const discriminator = options.displayLabelPresentation
+      ? `displayLabelPresentation ? ${JSON.stringify(DISPLAY_LABEL_ETAG_PREFIX)} + (${tenantDiscriminator} ?? '') : ${tenantDiscriminator}`
+      : tenantDiscriminator;
+    const presentationHeaders = options.displayLabelPresentation
+      ? `...(displayLabelPresentation ? ${JSON.stringify(DISPLAY_LABEL_PRESENTATION_HEADERS)} : {}), `
+      : '';
     return `
 // Conditional GET (#1757 v1): a strong body-hash ETag over the serialized
 // response — used where a custom serializer can render data from related tables
@@ -560,19 +583,19 @@ function ifNoneMatchSatisfied(header: string | null, etag: string): boolean {
   });
 }
 
-function conditionalJson(request: Request, payload: unknown): Response {
+function conditionalJson(request: Request, payload: unknown${presentationParameter}): Response {
   const body = JSON.stringify(payload);
-  const etag = bodyEtag(body, ${liveModel ? 'tenancyEtagDiscriminator()' : 'undefined'});
+  const etag = bodyEtag(body, ${discriminator});
   if (ifNoneMatchSatisfied(request.headers.get('if-none-match'), etag)) {
     return new Response(null, {
       status: 304,
-      headers: { 'cache-control': ${cacheControlExpression}, etag },
+      headers: { ${presentationHeaders}'cache-control': ${cacheControlExpression}, etag },
     });
   }
   return new Response(body, {
     status: 200,
     headers: {
-      'cache-control': ${cacheControlExpression},
+      ${presentationHeaders}'cache-control': ${cacheControlExpression},
       'content-type': 'application/json',
       etag,
     },

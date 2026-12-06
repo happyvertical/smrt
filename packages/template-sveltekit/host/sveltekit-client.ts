@@ -26,6 +26,42 @@ export interface SettingOutcome {
   data?: Record<string, unknown>;
   /** A message safe to show: server failures name no key or secret. */
   error?: string;
+  /** Optional UI provenance from the owning action, never inferred from text. */
+  errorPresentation?: SettingErrorPresentation;
+}
+
+export interface SettingErrorPresentation {
+  key: string;
+  variables: Record<string, string | number>;
+}
+
+/** Keep explicit locale candidates in their existing precedence order. */
+export function settingsActionUrl(action: string, url: URL): string {
+  const query = new URLSearchParams();
+  for (const locale of url.searchParams.getAll('lang'))
+    query.append('lang', locale);
+  return `?/${action}${query.size ? `&${query}` : ''}`;
+}
+
+function errorPresentation(
+  value: unknown,
+): SettingErrorPresentation | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const hint = value as Partial<SettingErrorPresentation>;
+  if (
+    typeof hint.key !== 'string' ||
+    !hint.variables ||
+    typeof hint.variables !== 'object' ||
+    Array.isArray(hint.variables)
+  )
+    return undefined;
+  if (
+    !Object.values(hint.variables).every(
+      (value) => typeof value === 'string' || typeof value === 'number',
+    )
+  )
+    return undefined;
+  return { key: hint.key, variables: hint.variables };
 }
 
 /**
@@ -40,23 +76,28 @@ export async function postSetting(
 ): Promise<SettingOutcome> {
   const body = new FormData();
   body.set('payload', JSON.stringify(payload));
-  const response = await fetch(`?/${action}`, {
-    method: 'POST',
-    body,
-    headers: { 'x-sveltekit-action': 'true' },
-  });
+  const response = await fetch(
+    settingsActionUrl(action, new URL(window.location.href)),
+    {
+      method: 'POST',
+      body,
+      headers: { 'x-sveltekit-action': 'true' },
+    },
+  );
   const result = deserialize(await response.text());
   if (result.type === 'success') {
     if (options.reload !== false) await invalidateAll();
     return { ok: true, data: result.data as Record<string, unknown> };
   }
   if (result.type === 'failure') {
+    const data = result.data as
+      | { error?: unknown; errorPresentation?: unknown }
+      | undefined;
+    const presentation = errorPresentation(data?.errorPresentation);
     return {
       ok: false,
-      error: String(
-        (result.data as { error?: unknown } | undefined)?.error ??
-          'The change was refused.',
-      ),
+      error: String(data?.error ?? 'The change was refused.'),
+      ...(presentation ? { errorPresentation: presentation } : {}),
     };
   }
   return {

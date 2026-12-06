@@ -216,3 +216,12 @@ Use `getJobClaim`, `assertJobClaim`, `assertJobClaimForRelease`,
 recovery and application lease release. Read [claim and recovery contracts](agents/job-claims.md)
 for opt-in fencing, transaction affinity, liveness, exact outcome lookup and
 PGlite validation. Never infer settlement from cancellation alone.
+
+
+## Interface localization
+
+`./i18n/catalog` is a server-safe English/Spanish inventory, including lazy
+components, module slots, and playground metadata. Regenerate English defaults with
+`node scripts/generate-message-catalogs.mjs jobs`; author exact Spanish in
+`src/i18n/catalog.es.ts`. Components use request-local i18n context; preserve
+host labels, identifiers, and user-authored content.

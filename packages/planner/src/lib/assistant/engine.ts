@@ -4,7 +4,9 @@ import type {
 } from '@happyvertical/ai/local';
 import { browserHost } from './engine-host.ts';
 
-export type LoadProgress = Pick<WebLLMLoadProgress, 'progress' | 'text'>;
+export type LoadProgress = Pick<WebLLMLoadProgress, 'progress' | 'text'> & {
+  messageKey?: string;
+};
 
 /** A model held in a Web Worker, with a way to stop and free it. */
 export interface LoadedModel {

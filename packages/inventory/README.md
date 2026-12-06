@@ -299,3 +299,24 @@ rather than deleting history. Both forms accept `disabled`, prevent duplicate
 submissions while awaiting callbacks, and display callback failures. Reorder
 policy editing uses the service method above; stock quantities and movements
 remain read-only outside the adjustment workflow.
+
+## Localization
+
+The server-safe `@happyvertical/smrt-inventory/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.
+
+
+### Localization regression checks
+
+Run `pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.

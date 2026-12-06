@@ -26,9 +26,28 @@ describe('ActionBar', () => {
       props: { selectedAssets: selected, onClearSelection, onDelete: vi.fn() },
     });
 
-    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    expect(screen.getByText('2 assets selected')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(onClearSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the singular default for one selected asset and preserves the selected payload', async () => {
+    const onDelete = vi.fn();
+    render(ActionBar, {
+      props: {
+        selectedAssets: selected.slice(0, 1),
+        onClearSelection: vi.fn(),
+        onDelete,
+      },
+    });
+    expect(screen.getByText('1 asset selected')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    expect(onDelete).toHaveBeenCalledWith(selected.slice(0, 1));
   });
 
   it('renders nothing when no assets are selected', () => {

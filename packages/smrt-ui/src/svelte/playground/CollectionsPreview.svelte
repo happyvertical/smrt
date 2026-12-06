@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import CollectionList from '../../components/data/CollectionList.svelte';
 import CollectionToolbar from '../../components/data/CollectionToolbar.svelte';
 import Button from '../../components/ui/Button.svelte';
@@ -40,14 +45,14 @@ const filtered = $derived(
 </script>
 
 <div class="smrt-collections-preview__root" data-smrt-component="CollectionsPreview">
-  <header><p class="smrt-collections-preview__eyebrow" data-smrt-part="label">Reusable content pattern</p><h4>Collection list and toolbar</h4><p>Search, switch between list and grid views, select items, and use item actions across empty and loading states.</p></header>
+  <header><p class="smrt-collections-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.reusable_content_pattern'])}</p><h4>{t(P['ui.playground.collection_list_and_toolbar'])}</h4><p>{t(P['ui.playground.search_switch_between_list_and_grid_views_select_items_and_use_item_actions_across_empty_and_loading'])}</p></header>
   <CollectionToolbar bind:search bind:view resultCount={filtered.length} selectedCount={selected.size} onsearchchange={(value) => search = value}>
-    {#snippet actions()}<Button size="sm">New article</Button>{/snippet}
-    {#snippet bulkActions()}<Button size="sm" variant="ghost" onclick={() => selected = new Set()}>Clear</Button>{/snippet}
+    {#snippet actions()}<Button size="sm">{t(P['ui.playground.new_article'])}</Button>{/snippet}
+    {#snippet bulkActions()}<Button size="sm" variant="ghost" onclick={() => selected = new Set()}>{t(P['ui.playground.clear'])}</Button>{/snippet}
   </CollectionToolbar>
-  <CollectionList items={filtered} itemKey="id" title="title" description="description" layout={view === 'grid' ? 'grid' : 'list'} selectable bind:selected>
-    {#snippet actions({ item })}<span class="smrt-collections-preview__status" data-smrt-part="status">{item.status}</span><Button size="sm" variant="ghost">Open</Button>{/snippet}
-    {#snippet empty()}<div><strong>No matching content</strong><p>Try a broader search.</p></div>{/snippet}
+  <CollectionList items={filtered} itemKey="id" title={(article) => article.title} description={(article) => article.description} layout={view === 'grid' ? 'grid' : 'list'} selectable bind:selected>
+    {#snippet actions({ item })}<span class="smrt-collections-preview__status" data-smrt-part="status">{item.status}</span><Button size="sm" variant="ghost">{t(P['ui.playground.open'])}</Button>{/snippet}
+    {#snippet empty()}<div><strong>{t(P['ui.playground.no_matching_content'])}</strong><p>{t(P['ui.playground.try_a_broader_search'])}</p></div>{/snippet}
   </CollectionList>
 </div>
 

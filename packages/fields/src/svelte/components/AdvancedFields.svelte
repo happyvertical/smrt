@@ -15,8 +15,9 @@
  *
  * Must be used inside a FieldPolicyProvider.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
 import { pluralMessageKey } from '@happyvertical/smrt-ui/i18n/catalog';
+import { useI18n } from '../i18n-context.js';
 import '../i18n.js';
 import { Disclosure } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';

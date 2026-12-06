@@ -43,6 +43,8 @@ function buildLayoutStyle(shell: ModuleShellState): string {
 </script>
 
 <script lang="ts">
+import { L } from "../../../i18n/strings.localization.js";
+import { resolveShellPanelLabel } from "./settings.js";
   import {
     ASSISTANT_REQUEST_EVENT,
     type AssistantRequestDetail,
@@ -1110,7 +1112,7 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   const panelName = $derived(panelLabel ?? t(M['ui.admin_shell.panel']));
 
   function labelFor(edge: PanelEdge): string {
-    return shell.config.panels[edge].label;
+    return resolveShellPanelLabel(shell.config.panels[edge], t);
   }
 
   /**
@@ -1121,7 +1123,7 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   function leftEdgeToggleName(): string {
     const label = labelFor('left');
     const expanded = edgeExpanded('left');
-    if (label && label !== DEFAULT_PANEL_CONFIG.left.label) {
+    if (label && shell.config.panels.left.labelKey !== DEFAULT_PANEL_CONFIG.left.labelKey) {
       return t(
         M[expanded ? 'ui.admin_shell.collapse_panel' : 'ui.admin_shell.expand_panel'],
         { panel: label },
@@ -1149,6 +1151,7 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   function hotkeyFor(edge: PanelEdge): string {
     return formatHotkeyBinding(
       resolveHotkey(edge, shell.config.panels[edge], shell.settings),
+      t(L['ui.hotkey_input.off']),
     );
   }
 

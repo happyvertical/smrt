@@ -45,11 +45,11 @@ describe('TargetList', () => {
         ],
       },
     });
-    expect(screen.getByText('acknowledgement')).toBeInTheDocument();
-    expect(screen.getByText('resolution')).toBeInTheDocument();
-    expect(screen.getAllByText(/due /)).toHaveLength(2);
-    expect(screen.getByText('pending')).toBeInTheDocument();
-    expect(screen.getByText('satisfied')).toBeInTheDocument();
+    expect(screen.getByText('Acknowledgement')).toBeInTheDocument();
+    expect(screen.getByText('Resolution')).toBeInTheDocument();
+    expect(screen.getAllByText(/Due /)).toHaveLength(2);
+    expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(screen.getByText('Satisfied')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
@@ -70,7 +70,7 @@ describe('TargetList', () => {
     expect(
       screen.getByText('paused', { selector: '.smrt-target-list__paused' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('cycle 2')).toBeInTheDocument();
+    expect(screen.getByText('Cycle 2')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
@@ -86,7 +86,7 @@ describe('TargetList', () => {
         ],
       },
     });
-    expect(screen.getByText('breached')).toBeInTheDocument();
+    expect(screen.getByText('Breached')).toBeInTheDocument();
   });
 
   it('shows the empty message when there are no targets', () => {

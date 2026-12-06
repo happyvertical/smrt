@@ -25,7 +25,7 @@ const products = await ProductCollection.create();
 const assets = await AssetCollection.create();
 const product = await products.create({
   name: 'Demo Product',
-  price: 29.99,
+  price: 2999, // USD 29.99 in integer minor units
 });
 const hero = await assets.create({
   name: 'demo-product-hero.jpg',
@@ -58,9 +58,9 @@ await products.addAsset(product.id!, hero, 'gallery', 1);
 
 | Export | Description |
 |--------|------------|
-| `Product` | STI-enabled product with specs and tags |
+| `Product` | STI-enabled product with specs, tags, and optional tenant scope |
 | `Category` | Hierarchical category (parentId, level, productCount), STI enabled |
-| `ProductAsset` | Dedicated owned-asset join stored in `product_assets` with `relationship` and `sortOrder`; intentionally not tenant-scoped because `Product` is not tenant-scoped |
+| `ProductAsset` | Dedicated owned-asset join stored in `product_assets` with `relationship`, `sortOrder`, and optional tenant scope. Links added in an active tenant context belong to that tenant, including links to shared products. |
 
 ### Collections (from `lib/collections`)
 
@@ -113,3 +113,19 @@ Owned asset helpers are available on both `Product` and `ProductCollection` via
 | `@happyvertical/smrt-assets` | Shared Asset / AssetCollection types used by product-owned asset helpers |
 | `@happyvertical/sql` | Database operations |
 | `@happyvertical/ai` | AI integration |
+
+## Localization
+
+The server-safe `@happyvertical/smrt-products/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.

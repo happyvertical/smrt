@@ -1,4 +1,5 @@
 import { availablePresets } from '@happyvertical/smrt-ui/themes/presets';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 
 /**
  * The app's look, kept in the app document (smrt#3604): a built-in smrt-ui
@@ -103,10 +104,16 @@ export type ThemeParse =
  * Check a `theme` value from a file. Strict: a bad preset, colour, font or
  * scheme is an error, not silently dropped. An empty object reads as absent.
  */
-export function parseTheme(value: unknown): ThemeParse {
+export function parseTheme(
+  value: unknown,
+  t: PlannerTranslate = english,
+): ThemeParse {
   if (value === undefined) return { ok: true, theme: undefined };
   if (!isObject(value)) {
-    return { ok: false, error: 'The cookbook "theme" must be an object.' };
+    return {
+      ok: false,
+      error: t('planner.copy.the_cookbook_theme_must_be_an_object_c682c6'),
+    };
   }
   const theme: ThemeSetting = {};
   if (value.preset !== undefined) {
@@ -116,7 +123,9 @@ export function parseTheme(value: unknown): ThemeParse {
     ) {
       return {
         ok: false,
-        error: `The theme preset must be one of ${THEME_PRESETS.join(', ')}.`,
+        error: t('planner.copy.the_theme_preset_must_be_one_of_value1_35f184', {
+          value1: THEME_PRESETS.join(', '),
+        }),
       };
     }
     theme.preset = value.preset;
@@ -125,7 +134,9 @@ export function parseTheme(value: unknown): ThemeParse {
     if (!COLOR_SCHEMES.includes(value.colorScheme as ColorSchemeSetting)) {
       return {
         ok: false,
-        error: 'The theme colorScheme must be light, dark or system.',
+        error: t(
+          'planner.copy.the_theme_colorscheme_must_be_light_dark_or_system_76ef5f',
+        ),
       };
     }
     theme.colorScheme = value.colorScheme as ColorSchemeSetting;
@@ -140,7 +151,10 @@ export function parseTheme(value: unknown): ThemeParse {
     if (!(allowed as readonly unknown[]).includes(given)) {
       return {
         ok: false,
-        error: `The theme ${key} must be one of ${allowed.join(', ')}.`,
+        error: t('planner.copy.the_theme_value1_must_be_one_of_value2_4f00bb', {
+          value1: key,
+          value2: allowed.join(', '),
+        }),
       };
     }
     (theme as Record<string, unknown>)[key] = given;
@@ -152,20 +166,27 @@ export function parseTheme(value: unknown): ThemeParse {
     ) {
       return {
         ok: false,
-        error: `The theme font must be one of ${Object.keys(THEME_FONTS).join(', ')}.`,
+        error: t('planner.copy.the_theme_font_must_be_one_of_value1_42ba5e', {
+          value1: Object.keys(THEME_FONTS).join(', '),
+        }),
       };
     }
     theme.fontFamily = value.fontFamily;
   }
   if (value.custom !== undefined) {
     if (!isObject(value.custom)) {
-      return { ok: false, error: 'The theme "custom" must be an object.' };
+      return {
+        ok: false,
+        error: t('planner.copy.the_theme_custom_must_be_an_object_c6fd09'),
+      };
     }
     const primary = normalizeHex(value.custom.primary);
     if (!primary) {
       return {
         ok: false,
-        error: 'The theme custom primary must be a hex colour like #c2410c.',
+        error: t(
+          'planner.copy.the_theme_custom_primary_must_be_a_hex_colour_like_c241_edcd07',
+        ),
       };
     }
     const custom: CustomTheme = { primary };
@@ -174,7 +195,9 @@ export function parseTheme(value: unknown): ThemeParse {
       if (typeof font !== 'string' || !Object.hasOwn(THEME_FONTS, font)) {
         return {
           ok: false,
-          error: `The theme font must be one of ${Object.keys(THEME_FONTS).join(', ')}.`,
+          error: t('planner.copy.the_theme_font_must_be_one_of_value1_42ba5e', {
+            value1: Object.keys(THEME_FONTS).join(', '),
+          }),
         };
       }
       custom.fontFamily = font;
@@ -183,12 +206,17 @@ export function parseTheme(value: unknown): ThemeParse {
   }
   if (value.customCss !== undefined) {
     if (typeof value.customCss !== 'string') {
-      return { ok: false, error: 'The theme customCss must be a string.' };
+      return {
+        ok: false,
+        error: t('planner.copy.the_theme_customcss_must_be_a_string_c48d94'),
+      };
     }
     if (Array.from(value.customCss).length > 65536) {
       return {
         ok: false,
-        error: 'The theme customCss is too long (65,536 characters maximum).',
+        error: t(
+          'planner.copy.the_theme_customcss_is_too_long_65_536_characters_maxim_f2e4b7',
+        ),
       };
     }
     if (value.customCss) theme.customCss = value.customCss;

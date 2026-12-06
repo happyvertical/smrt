@@ -1,6 +1,7 @@
 import {
   applyShellLayout,
   createShellSection,
+  createStockShellSection,
   deleteShellSection,
   hideShellEntry,
   isShellLayoutEmpty,
@@ -63,6 +64,7 @@ export interface ShellLayoutControllerOptions {
 export interface ShellLayoutPanelView {
   edge: PanelEdge;
   label: string;
+  labelKey?: string;
   /** `false` when the host removed the panel; a layout cannot restore it. */
   available: boolean;
   visible: boolean;
@@ -95,6 +97,8 @@ const REGION_EDGE: Record<ShellRegion, PanelEdge> = {
  * it changed the layout and `false` when it was a no-op (unknown id, already
  * in that state), so a caller can report accurately.
  */
+export const createStockSection = Symbol('create-stock-section');
+
 export class ShellLayoutController {
   private editingState = $state(false);
 
@@ -158,6 +162,7 @@ export class ShellLayoutController {
       return {
         edge,
         label: config.label,
+        ...(config.labelKey ? { labelKey: config.labelKey } : {}),
         available: config.initial !== 'hidden',
         visible: config.initial !== 'hidden' && override?.visible !== false,
         initial:
@@ -352,8 +357,19 @@ export class ShellLayoutController {
 
   /** Create an empty custom section; returns its id, or `null` when blank. */
   createSection(label: string): string | null {
+    return this.#createSection(label, createShellSection);
+  }
+
+  [createStockSection](label: string): string | null {
+    return this.#createSection(label, createStockShellSection);
+  }
+
+  #createSection(
+    label: string,
+    create: typeof createShellSection,
+  ): string | null {
     const before = this.layout.customSections?.length ?? 0;
-    const next = createShellSection(
+    const next = create(
       this.options.nav(),
       this.options.groups(),
       this.layout,

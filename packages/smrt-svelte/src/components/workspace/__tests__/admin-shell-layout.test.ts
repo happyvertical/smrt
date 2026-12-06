@@ -3,6 +3,7 @@ import {
   applyShellLayout,
   createShellLayout,
   createShellSection,
+  createStockShellSection,
   deleteShellSection,
   hideShellEntry,
   isShellLayoutEmpty,
@@ -774,4 +775,33 @@ describe('app-owned sections', () => {
     expect(headings(applied.groups)).toEqual(['People', 'Content']);
     expect(applied.groups[0].showTitle).toBeUndefined();
   });
+});
+
+it('seeds stock section identity independently of the captured caption', () => {
+  const english = createStockShellSection(nav, groups, null, 'New section');
+  const spanish = createStockShellSection(nav, groups, null, 'Nueva sección');
+  expect(english.customSections).toEqual([
+    { id: 'custom:new-section', label: 'New section' },
+  ]);
+  expect(spanish.customSections).toEqual([
+    { id: 'custom:new-section', label: 'Nueva sección' },
+  ]);
+  const repeated = createStockShellSection(nav, groups, spanish, 'New section');
+  expect(repeated.customSections?.at(-1)).toEqual({
+    id: 'custom:new-section-2',
+    label: 'New section',
+  });
+  expect(
+    renameShellSection(
+      nav,
+      groups,
+      repeated,
+      'custom:new-section',
+      'Nombre propio',
+    ).customSections?.[0],
+  ).toEqual({ id: 'custom:new-section', label: 'Nombre propio' });
+  expect(
+    createShellSection(nav, groups, null, 'Nombre propio').customSections?.[0]
+      ?.id,
+  ).toBe('custom:nombre-propio');
 });

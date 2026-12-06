@@ -2,6 +2,10 @@
 import type { MessageData, RecipientEntry } from '../types.js';
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Message to forward to recipients. */
   originalMessage: MessageData;
   /** Called when user sends the forward. */
@@ -12,39 +16,35 @@ export interface Props {
 </script>
 
 <script lang="ts">
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
+import { L } from '../strings.js';
+
+  import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
   import { Textarea } from '@happyvertical/smrt-ui/forms';
   import { Button } from '@happyvertical/smrt-ui/ui';
   import { M } from '../i18n.js';
   import RecipientInput from './RecipientInput.svelte';
 
-  const { t } = useI18n();
+  const i18n = useI18n();
+const { t } = i18n;
 
-  let { originalMessage, onsend, oncancel }: Props = $props();
+  let { formatLocale, timeZone,  originalMessage, onsend, oncancel }: Props = $props();
 
   let to: RecipientEntry[] = $state([]);
   let body = $state('');
   let isSending = $state(false);
-  let sendError = $state<string | null>(null);
+  let sendError = $state<Error | string | null>(null);
 
   const forwardedBlock = $derived.by(() => {
     const dateStr = originalMessage.date
-      ? new Date(originalMessage.date).toLocaleString()
-      : 'unknown date';
+      ? formatLocalizedDate(new Date(originalMessage.date), { locale: i18n.locale, formatLocale, timeZone, options: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', ...{ timeZone } } })
+      : t(L['messages.forwardform.unknown_date']);
     const from = originalMessage.senderName || originalMessage.senderAddress;
     const toStr = originalMessage.recipientAddresses
       ?.map((r) => (r.name ? `${r.name} <${r.address}>` : r.address))
       .join(', ') || '';
 
-    return [
-      '---------- Forwarded message ----------',
-      `From: ${from}`,
-      `Date: ${dateStr}`,
-      `Subject: ${originalMessage.subject}`,
-      `To: ${toStr}`,
-      '',
-      originalMessage.body || '',
-    ].join('\n');
+    return t(L['messages.forward_form.forwarded_message_from_date_subject_to'], { from: from, date: dateStr, subject: originalMessage.subject ?? '', to: toStr, body: originalMessage.body ?? '' });
   });
 
   async function handleSend() {
@@ -56,7 +56,7 @@ export interface Props {
       // latches in the "Sending…" state on failure.
       await onsend?.(to, body);
     } catch (e) {
-      sendError = e instanceof Error ? e.message : String(e);
+      sendError = captureMessagingFeedback(e);
     } finally {
       isSending = false;
     }
@@ -67,7 +67,7 @@ export interface Props {
   <div class="smrt-forward-form__header" data-smrt-part="header">{t(M['messages.forward_form.header'])}</div>
 
   <RecipientInput
-    label="To"
+    label={t(L['messages.forwardform.to'])}
     recipients={to}
     onchange={(r) => { to = r; }}
   />
@@ -84,7 +84,7 @@ export interface Props {
 
   {#if sendError}
     <div class="smrt-forward-form__message" role="alert" aria-live="assertive" data-smrt-part="message">
-      {sendError}
+      {t(L['messages.forwardform.could_not_forward_message'], { message: messagingFeedback(sendError, t, i18n.hasMessage) })}
     </div>
   {/if}
 
@@ -94,10 +94,10 @@ export interface Props {
       disabled={isSending || to.length === 0}
       onclick={handleSend}
     >
-      {isSending ? 'Sending...' : 'Forward'}
+      {isSending ? t(L['messages.forwardform.sending']) : t(L['messages.forwardform.forward'])}
     </Button>
     <Button variant="ghost" class="btn-text" onclick={() => oncancel?.()}>
-      Cancel
+      {t(L['messages.forwardform.cancel'])}
     </Button>
   </div>
 </div>

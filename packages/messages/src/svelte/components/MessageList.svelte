@@ -5,10 +5,12 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import { M } from '../i18n.messages.js';
+import { L } from '../strings.js';
 import type { AccountData, MessageData } from '../types.js';
 import MessageCard from './MessageCard.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Array of messages to render in the list. */
@@ -45,7 +47,7 @@ const {
   activeMessageId,
   accounts = [],
   loading = false,
-  emptyMessage = 'No messages found.',
+  emptyMessage,
   onmessageclick,
   onselect,
   onflag,
@@ -67,7 +69,7 @@ function getAccount(accountId: string): AccountData | undefined {
     </div>
   {:else if messages.length === 0}
     <div class="smrt-message-list__empty" data-smrt-part="empty" role="status" aria-live="polite">
-      <p>{emptyMessage}</p>
+      <p>{emptyMessage ?? t(L['messages.messagelist.no_messages_found'])}</p>
     </div>
   {:else}
     {#each messages as message (message.id)}

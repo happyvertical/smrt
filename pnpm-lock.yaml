@@ -1179,6 +1179,9 @@ importers:
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
     devDependencies:
       '@happyvertical/smrt-messages':
         specifier: workspace:*
@@ -1580,6 +1583,9 @@ importers:
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
       '@happyvertical/smrt-users':
         specifier: workspace:*
         version: link:../users
@@ -3425,6 +3431,9 @@ importers:
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
       '@happyvertical/sql':
         specifier: ^0.123.0
         version: 0.123.0(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
@@ -3885,6 +3894,9 @@ importers:
       '@happyvertical/smrt-support-contract':
         specifier: workspace:*
         version: link:../smrt-support-contract
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
     devDependencies:
       '@happyvertical/smrt-core':
         specifier: workspace:*
@@ -4456,12 +4468,18 @@ importers:
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
 
   packages/template-sveltekit:
     dependencies:
       '@happyvertical/smrt-app-cli':
         specifier: workspace:*
         version: link:../app-cli
+      '@happyvertical/smrt-chat':
+        specifier: workspace:*
+        version: link:../chat
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -4484,9 +4502,6 @@ importers:
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
-      '@happyvertical/smrt-chat':
-        specifier: workspace:*
-        version: link:../chat
       '@happyvertical/smrt-cli':
         specifier: workspace:*
         version: link:../cli
@@ -4848,6 +4863,9 @@ importers:
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
       '@happyvertical/smrt-voice':
         specifier: workspace:*
         version: link:../voice

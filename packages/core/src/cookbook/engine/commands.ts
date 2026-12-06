@@ -1,6 +1,7 @@
 import type { Cookbook, CookbookPolicyRow } from '@happyvertical/smrt-types';
 import { cookbookModelCatalog } from '../models.js';
 import { validateCookbook } from '../validate.js';
+import { DEFAULT_PRESET } from './defaults.js';
 import {
   type AppSettings,
   canonical,
@@ -35,6 +36,7 @@ import type {
   CommandName,
   EngineCatalog,
   ExportData,
+  ReceiptPresentationPart,
   RecipeChanges,
   ValidateData,
 } from './types.js';
@@ -51,6 +53,7 @@ export type Outcome =
       ok: true;
       state: PlanState;
       summary: string;
+      summaryPresentation?: { parts: ReceiptPresentationPart[] };
       changes?: RecipeChanges;
       data?: unknown;
       warnings?: string[];
@@ -68,6 +71,22 @@ const done = (
   summary = '',
   extra: Partial<Extract<Outcome, { ok: true }>> = {},
 ): Outcome => ({ ok: true, state, summary, ...extra });
+
+const presentation = (
+  key: string,
+  fallback: string,
+  variables?: Record<string, string | number>,
+) => ({
+  summaryPresentation: {
+    parts: [
+      {
+        key: `cookbook.receipts.${key}`,
+        fallback,
+        ...(variables ? { variables } : {}),
+      },
+    ],
+  },
+});
 
 const REPLACE_NEEDED =
   'This replaces the recipes, options, menu and look. Send replace: true to confirm.';
@@ -284,10 +303,18 @@ const handlers: { [N in CommandName]?: Handler<N> } = {
       return fail('confirmation_required', REPLACE_NEEDED);
     }
     const n = checked.cookbook.recipes.length;
+    const summary = `Imported ${n} ${n === 1 ? 'recipe' : 'recipes'}.`;
     return done(
       { doc: adopt(catalog, checked.cookbook), applied: null },
-      `Imported ${n} ${n === 1 ? 'recipe' : 'recipes'}.`,
-      checked.warnings.length ? { warnings: checked.warnings } : {},
+      summary,
+      {
+        ...(checked.warnings.length ? { warnings: checked.warnings } : {}),
+        ...presentation(
+          n === 1 ? 'import_recipe' : 'import_cookbook',
+          summary,
+          { count: n },
+        ),
+      },
     );
   },
   set_settings(catalog, state, input) {
@@ -421,9 +448,15 @@ const handlers: { [N in CommandName]?: Handler<N> } = {
     if (JSON.stringify(row) === before || (empty && !existing))
       return done(state);
     const rest = rows.filter((r) => r !== existing);
+    const modelName = humanize(model.name);
+    const summary = `Updated ${modelName} ${input.field}.`;
     return done(
       withDoc(state, { ...state.doc, policies: empty ? rest : [...rest, row] }),
-      `Updated ${humanize(model.name)} ${input.field}.`,
+      summary,
+      presentation('set_policy', summary, {
+        model: modelName,
+        field: input.field,
+      }),
     );
   },
   set_theme(_catalog, state, input) {
@@ -562,5 +595,119 @@ export function execute<N extends CommandName>(
 ): Outcome {
   const handler = handlers[name] as Handler<N> | undefined;
   if (!handler) return fail('unknown_command', `No command "${name}".`);
-  return handler(catalog, state, input);
+  const outcome = handler(catalog, state, input);
+  if (!outcome.ok || !outcome.summary) return outcome;
+  const values = input as Record<string, unknown>;
+  const one = (key: string, variables?: Record<string, string | number>) =>
+    Object.assign(outcome, presentation(key, outcome.summary, variables));
+  switch (name) {
+    case 'add_recipes':
+    case 'remove_recipes':
+    case 'add_features':
+    case 'remove_features':
+    case 'remove_cookbook': {
+      const changes = outcome.changes;
+      if (!changes) break;
+      const recipeLabel = (id: string) =>
+        catalog.recipes.find((r) => r.id === id)?.label ??
+        modelLabel(catalog, id);
+      const parts: ReceiptPresentationPart[] = [];
+      for (const action of ['added', 'removed', 'kept'] as const) {
+        const ids = changes[action];
+        if (!ids.length) continue;
+        const names = list(ids.map(recipeLabel));
+        parts.push({
+          key: `cookbook.receipts.${action}`,
+          fallback:
+            action === 'kept'
+              ? `Kept ${names} (needed).`
+              : `${action === 'added' ? 'Added' : 'Removed'} ${names}.`,
+          variables: { names },
+        });
+      }
+      if (parts.length) outcome.summaryPresentation = { parts };
+      break;
+    }
+    case 'apply_cookbook':
+    case 'add_cookbook':
+      one(name, {
+        name:
+          catalog.cookbooks?.find((book) => book.id === values.id)?.name ??
+          String(values.id),
+      });
+      break;
+    case 'import_cookbook':
+      // The handler owns the validated-input count, before requirements are adopted.
+      break;
+    case 'set_name':
+      one(
+        values.name
+          ? 'named'
+          : values.specs !== undefined && values.description === undefined
+            ? 'specs'
+            : 'details',
+        values.name ? { name: String(values.name).trim() } : undefined,
+      );
+      break;
+    case 'set_theme': {
+      const theme = canonical(outcome.state.doc).theme;
+      const parts: ReceiptPresentationPart[] = [
+        theme?.custom
+          ? {
+              key: 'cookbook.receipts.theme.brand',
+              fallback: outcome.summary,
+              variables: { color: theme.custom.primary },
+            }
+          : {
+              key: 'cookbook.receipts.theme.preset',
+              fallback: outcome.summary,
+              variables: { name: theme?.preset ?? DEFAULT_PRESET },
+            },
+      ];
+      if (theme?.colorScheme && theme.colorScheme !== 'system')
+        parts.push({
+          key: `cookbook.receipts.theme.scheme.${theme.colorScheme}`,
+          fallback: theme.colorScheme,
+        });
+      outcome.summaryPresentation = { parts };
+      break;
+    }
+    case 'set_settings': {
+      const before = readSettings(catalog, state.doc);
+      const after = readSettings(catalog, outcome.state.doc);
+      const parts: ReceiptPresentationPart[] = [];
+      for (const field of [
+        'currency',
+        'taxRate',
+        'paymentTerms',
+        'pricesIncludeTax',
+        'taxRounding',
+      ] as const) {
+        if (before[field] === after[field]) continue;
+        const value = after[field];
+        parts.push({
+          key: `cookbook.receipts.settings.${field}${field === 'taxRounding' ? `.${value}` : typeof value === 'boolean' ? (value ? '.included' : '.excluded') : ''}`,
+          fallback: outcome.summary,
+          variables: {
+            value:
+              field === 'taxRate' ? percent(value as number) : String(value),
+          },
+        });
+      }
+      if (parts.length) outcome.summaryPresentation = { parts };
+      break;
+    }
+    case 'rename_section':
+    case 'rename_item':
+      one(name === 'rename_item' && !values.label ? 'entry_restored' : name, {
+        label: String(values.label ?? '').trim(),
+      });
+      break;
+    case 'hide':
+    case 'show':
+    case 'reset_theme':
+      one(name);
+      break;
+  }
+  return outcome;
 }

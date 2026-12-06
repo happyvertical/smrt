@@ -335,3 +335,27 @@ it('uses declared list columns ahead of internal implementation fields', () => {
     ['number', 'status', 'total', 'dueDate'],
   );
 });
+
+it('suppresses explicitly hidden system timestamps without removing omitted metadata', () => {
+  const policy = {
+    ...taskPolicy,
+    fields: {
+      ...taskPolicy.fields,
+      createdAt: { visibility: 'hidden' as const },
+    },
+  };
+  expect
+    .soft(names(deriveScreenFields(taskDefinition, policy, { mode: 'view' })))
+    .not.toContain('createdAt');
+  expect(
+    names(deriveScreenFields(taskDefinition, policy, { mode: 'view' })),
+  ).toContain('updatedAt');
+  expect(
+    names(
+      deriveScreenFields(taskDefinition, policy, {
+        mode: 'list',
+        include: ['createdAt', 'updatedAt'],
+      }),
+    ),
+  ).toEqual(['updatedAt']);
+});

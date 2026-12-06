@@ -239,3 +239,52 @@ it('does not revive an old approval when the selection changes away and back', a
   );
   expect(panel.onEnqueue).not.toHaveBeenCalled();
 });
+
+it('retranslates a visible failure after an interface switch without repeating the request', async () => {
+  const panel = props();
+  panel.onPreview.mockRejectedValueOnce(new Error('private diagnostic'));
+  const harness = mount(Harness, {
+    target: document.body,
+    props: { snapshot, panel },
+  });
+  component = harness;
+  await tick();
+  await click('Ver cadenas disponibles');
+  expect(document.querySelector('[role=alert]')?.textContent).toBe(
+    'No se pudo solicitar la traducción. Inténtalo de nuevo.',
+  );
+  harness.updateSnapshot({ locale: 'en', messages: languageFillEnglish });
+  await tick();
+  expect(document.querySelector('[role=alert]')?.textContent).toBe(
+    'Translation request failed. Try again.',
+  );
+  expect(panel.onPreview).toHaveBeenCalledOnce();
+});
+
+it('retranslates skipped and failed enqueue notices after switching interface language', async () => {
+  const panel = props();
+  panel.onEnqueue.mockResolvedValueOnce({
+    jobs: [{ id: 'skip', key: 'sample.skip', status: 'skipped' }],
+    errors: [{ key: 'sample.error', error: 'private diagnostic' }],
+  } as any);
+  const harness = mount(Harness, {
+    target: document.body,
+    props: { snapshot, panel },
+  });
+  component = harness;
+  await tick();
+  await click('Ver cadenas disponibles');
+  await click('Traducir cadenas seleccionadas');
+  expect(document.body.textContent).toContain(
+    'sample.error: No se pudo solicitar la traducción.',
+  );
+  harness.updateSnapshot({ locale: 'en', messages: languageFillEnglish });
+  await tick();
+  expect(document.body.textContent).toContain(
+    'sample.error: Translation request failed.',
+  );
+  expect(document.body.textContent).toContain(
+    'sample.skip: Translation was skipped.',
+  );
+  expect(document.body.textContent).not.toContain('private diagnostic');
+});

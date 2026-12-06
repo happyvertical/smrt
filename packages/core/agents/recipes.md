@@ -384,3 +384,21 @@ so authored markup stays inert text and nothing needs sanitizing. Only
 understood. `helpToMarkdown(rendered)` flattens it for hosts with their own
 renderer; render that with raw HTML disabled. `validateHelp(help, models)`
 returns the build-failure problems for hand-built entries.
+
+
+## Interface presentation keys
+
+Recipe authors may preserve plain fallback text alongside optional `labelKey` /
+`summaryKey` statics. Group entries accept `labelKey` / `summaryKey`; sections
+accept `labelKey` / `descriptionKey`; nav entries accept `labelKey`,
+`descriptionKey` and `nounKey`; field hints accept `labelKey` / `helpKey`;
+non-model surfaces accept `labelKey`. These are static namespaced message keys,
+never recipe IDs, model names, filter values or stored defaults. Ship exact
+locale entries in the owning package's pure interface catalog.
+
+Browser hosts call `localizeRecipeDefinition(recipe, t)` from
+`@happyvertical/smrt-core/cookbook/engine` reactively before projecting labels or
+field policy. The helper copies presentation fields and preserves defaults,
+filters and identity. Missing keys keep authored fallback text. Persist the
+original cookbook and user-provided custom labels, never the localized recipe
+projection. The scanner retains the optional keys in manifests and knowledge.

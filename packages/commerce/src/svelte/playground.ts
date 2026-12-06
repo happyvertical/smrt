@@ -118,14 +118,19 @@ const loadVendorDetail = () => import('./components/VendorDetail.svelte');
 export default {
   packageName: '@happyvertical/smrt-commerce',
   displayName: COMMERCE_MODULE_META.displayName,
+  displayNameKey: COMMERCE_MODULE_META.displayNameKey,
   description: COMMERCE_MODULE_META.description,
+  descriptionKey: COMMERCE_MODULE_META.descriptionKey,
   moduleMeta: COMMERCE_MODULE_META,
   entries: [
     {
       id: 'purchase-order-header-form',
       title: 'Purchase order header',
+      titleKey: 'commerce.metadata.purchase_order_header',
       description:
         'Retained delivery header with caller-owned validation and native transport.',
+      descriptionKey:
+        'commerce.metadata.retained_delivery_header_with_caller_owned_validation_and_native_transport',
       loadComponent: () =>
         import('./components/PurchaseOrderHeaderForm.svelte'),
       order: 32,
@@ -141,65 +146,108 @@ export default {
           notes: 'Call before delivery',
         },
       },
-      modes: { mock: { label: 'Header preview' } },
+      modes: {
+        mock: {
+          label: 'Header preview',
+          labelKey: 'commerce.metadata.header_preview',
+        },
+      },
     },
     {
       id: 'purchase-order-editor',
       title: 'Purchase and award preparation',
+      titleKey: 'commerce.metadata.purchase_and_award_preparation',
       description:
         'Native allocation entry, review and retained uncertain-response recovery.',
+      descriptionKey:
+        'commerce.metadata.native_allocation_entry_review_and_retained_uncertain_response_recovery',
       loadComponent: () => import('./components/PurchasingPlayground.svelte'),
       order: 30,
       props: { reduction: false },
-      modes: { mock: { label: 'Interactive demo' } },
+      modes: {
+        mock: {
+          label: 'Interactive demo',
+          labelKey: 'commerce.metadata.interactive_demo',
+        },
+      },
     },
     {
       id: 'purchase-reduction',
       title: 'Explicit allocation reduction',
+      titleKey: 'commerce.metadata.explicit_allocation_reduction',
       description:
         'Every retained allocation remains present; zero is explicit, never inferred from blank.',
+      descriptionKey:
+        'commerce.metadata.every_retained_allocation_remains_present_zero_is_explicit_never_inferred_from_blank',
       loadComponent: () => import('./components/PurchasingPlayground.svelte'),
       order: 31,
       props: { reduction: true },
-      modes: { mock: { label: 'Interactive demo' } },
+      modes: {
+        mock: {
+          label: 'Interactive demo',
+          labelKey: 'commerce.metadata.interactive_demo',
+        },
+      },
     },
 
     {
       id: 'quote-editor',
       title: 'Vendor quotation editor',
+      titleKey: 'commerce.metadata.vendor_quotation_editor',
       description:
         'Edit, add/remove rows and recover a simulated rejected native submission.',
+      descriptionKey:
+        'commerce.metadata.edit_add_remove_rows_and_recover_a_simulated_rejected_native_submission',
       loadComponent: () => import('./components/QuotePlayground.svelte'),
       order: 20,
       props: { kind: 'vendor-quotation' },
-      modes: { mock: { label: 'Interactive demo' } },
+      modes: {
+        mock: {
+          label: 'Interactive demo',
+          labelKey: 'commerce.metadata.interactive_demo',
+        },
+      },
     },
     {
       id: 'customer-estimate-editor',
       title: 'Customer estimate editor',
+      titleKey: 'commerce.metadata.customer_estimate_editor',
       description:
         'Customer estimate draft and retained revision comparison, without acceptance or budget writes.',
+      descriptionKey:
+        'commerce.metadata.customer_estimate_draft_and_retained_revision_comparison_without_acceptance_or_budget_writes',
       loadComponent: () => import('./components/QuotePlayground.svelte'),
       order: 21,
       props: { kind: 'customer-estimate' },
-      modes: { mock: { label: 'Interactive demo' } },
+      modes: {
+        mock: {
+          label: 'Interactive demo',
+          labelKey: 'commerce.metadata.interactive_demo',
+        },
+      },
     },
 
     {
       id: 'pricing-version-decision',
       title: 'Pricing version decisions',
+      titleKey: 'commerce.metadata.pricing_version_decisions',
       description:
         'Compare retained estimates and rehearse a rejected decision without losing input.',
+      descriptionKey:
+        'commerce.metadata.compare_retained_estimates_and_rehearse_a_rejected_decision_without_losing_input',
       loadComponent: () => import('./playground/PricingVersionPreview.svelte'),
       order: 30,
       props: {},
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'customer-directory',
       title: 'Customer Directory',
+      titleKey: 'commerce.metadata.customer_directory',
       description:
         'Search, paging, responsive cards, and consumer-owned links.',
+      descriptionKey:
+        'commerce.metadata.search_paging_responsive_cards_and_consumer_owned_links',
       loadComponent: loadCustomerDirectory,
       order: 1,
       props: {
@@ -211,13 +259,16 @@ export default {
         addHref: '#add-customer',
         canCreate: true,
       },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'customer-detail',
       title: 'Customer Detail',
+      titleKey: 'commerce.metadata.customer_detail',
       description:
         'Profile identity, commercial terms, addresses, and contacts.',
+      descriptionKey:
+        'commerce.metadata.profile_identity_commercial_terms_addresses_and_contacts',
       loadComponent: loadCustomerDetail,
       order: 2,
       props: {
@@ -227,23 +278,29 @@ export default {
         editHref: '#edit-customer',
         canEdit: true,
       },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'customer-form',
       title: 'Customer Form',
+      titleKey: 'commerce.metadata.customer_form',
       description:
         'Native create/edit submission with retained values and contacts.',
+      descriptionKey:
+        'commerce.metadata.native_create_edit_submission_with_retained_values_and_contacts',
       loadComponent: loadPartyFormPreview,
       order: 3,
       props: { kind: 'customer' },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'vendor-directory',
       title: 'Vendor Directory',
+      titleKey: 'commerce.metadata.vendor_directory',
       description:
         'Search, paging, empty/error states, and consumer-owned links.',
+      descriptionKey:
+        'commerce.metadata.search_paging_empty_error_states_and_consumer_owned_links',
       loadComponent: loadVendorDirectory,
       order: 4,
       props: {
@@ -252,13 +309,16 @@ export default {
         addHref: '#add-vendor',
         canCreate: true,
       },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'vendor-detail',
       title: 'Vendor Detail',
+      titleKey: 'commerce.metadata.vendor_detail',
       description:
         'Profile identity, purchasing terms, and contact composition.',
+      descriptionKey:
+        'commerce.metadata.profile_identity_purchasing_terms_and_contact_composition',
       loadComponent: loadVendorDetail,
       order: 5,
       props: {
@@ -267,54 +327,69 @@ export default {
         editHref: '#edit-vendor',
         canEdit: true,
       },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'vendor-form',
       title: 'Vendor Form',
+      titleKey: 'commerce.metadata.vendor_form',
       description:
         'Native create/edit submission with retained currency text and contacts.',
+      descriptionKey:
+        'commerce.metadata.native_create_edit_submission_with_retained_currency_text_and_contacts',
       loadComponent: loadPartyFormPreview,
       order: 6,
       props: { kind: 'vendor' },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'customer-select',
       title: 'Customer Select',
+      titleKey: 'commerce.metadata.customer_select',
       description:
         'Searchable customer picker with status and type, resolving the current value and offering a new-customer action.',
+      descriptionKey:
+        'commerce.metadata.searchable_customer_picker_with_status_and_type_resolving_the_current_value_and_offering_a_new_',
       loadComponent: loadPartySelectPreview,
       order: 10,
       props: { kind: 'customer' },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'vendor-select',
       title: 'Vendor Select',
+      titleKey: 'commerce.metadata.vendor_select',
       description:
         'Searchable vendor picker with status; the caller supplies the lookup.',
+      descriptionKey:
+        'commerce.metadata.searchable_vendor_picker_with_status_the_caller_supplies_the_lookup',
       loadComponent: loadPartySelectPreview,
       order: 11,
       props: { kind: 'vendor' },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'invoice-preparation',
       title: 'Invoice Preparation',
+      titleKey: 'commerce.metadata.invoice_preparation',
       description:
         'Edit invoice lines, prices and discounts with tax codes; issued invoices show their frozen stored totals.',
+      descriptionKey:
+        'commerce.metadata.edit_invoice_lines_prices_and_discounts_with_tax_codes_issued_invoices_show_their_frozen_stored',
       loadComponent: () =>
         import('./playground/InvoicePreparationPreview.svelte'),
       order: 7,
       props: {},
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'commerce.metadata.mock' } },
     },
     {
       id: 'invoice-card',
       title: 'Invoice Card',
+      titleKey: 'commerce.metadata.invoice_card',
       description:
         'Compact invoice summary card used in billing and receivables views.',
+      descriptionKey:
+        'commerce.metadata.compact_invoice_summary_card_used_in_billing_and_receivables_views',
       loadComponent: loadInvoiceCard,
       order: 20,
       props: {
@@ -325,14 +400,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'commerce.metadata.mock',
         },
       },
     },
     {
       id: 'invoice-actions',
       title: 'Invoice Actions',
+      titleKey: 'commerce.metadata.invoice_actions',
       description:
         'Status-aware billing actions for sending, printing, exporting, and payment confirmation.',
+      descriptionKey:
+        'commerce.metadata.status_aware_billing_actions_for_sending_printing_exporting_and_payment_confirmation',
       loadComponent: loadInvoiceActions,
       order: 21,
       props: {
@@ -344,14 +423,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'commerce.metadata.mock',
         },
       },
     },
     {
       id: 'unbilled-items',
       title: 'Unbilled Items',
+      titleKey: 'commerce.metadata.unbilled_items',
       description:
         'Selectable unbilled work list for creating a new invoice from accumulated items.',
+      descriptionKey:
+        'commerce.metadata.selectable_unbilled_work_list_for_creating_a_new_invoice_from_accumulated_items',
       loadComponent: loadUnbilledItems,
       order: 22,
       props: {
@@ -363,6 +446,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'commerce.metadata.mock',
         },
       },
     },

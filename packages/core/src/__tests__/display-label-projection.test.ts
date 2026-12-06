@@ -6,11 +6,22 @@ import { crossPackageRef, field } from '../decorators';
 import { APIGenerator } from '../generators/rest';
 import { GlobalInterceptors } from '../interceptors';
 import { SmrtObject } from '../object';
+import { toPublicJSONProjection } from '../public-json';
 import { ObjectRegistry, smrt } from '../registry';
 import { setRuntimeExposureGate } from '../runtime-exposure';
 import { getTestDatabase } from '../testing/database';
+import {
+  fieldDescriptionMessageKey,
+  fieldLabelMessageKey,
+  resolveDisplayLabelProjection,
+} from '../ui-metadata';
 
-const databaseType = process.env.SMRT_TEST_PGLITE === '1' ? 'pglite' : 'sqlite';
+const databaseType =
+  process.env.SMRT_TEST_PGLITE === '1'
+    ? 'pglite'
+    : process.env.SMRT_TEST_DUCKDB === '1'
+      ? 'duckdb'
+      : 'sqlite';
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
 const TENANT_B = '22222222-2222-4222-8222-222222222222';
 
@@ -36,6 +47,7 @@ class DisplayProfile extends SmrtObject {
   },
 })
 class DisplayCustomer extends SmrtObject {
+  @field() presentation = 'default';
   @crossPackageRef('@happyvertical/smrt-core:DisplayProfile')
   profileId = '';
   @field()
@@ -139,6 +151,287 @@ function scopeTargets() {
 }
 
 describe('display label projection', () => {
+  it('keeps explicit fallback provenance separate from equal user values and legacy JSON', async () => {
+    const real = await seed('Unnamed customer');
+    const absent = await seed('   ');
+    const read = async (id: string) => {
+      const item = await customers.get(id, { displayLabel: true });
+      if (!item) throw new Error('missing fixture');
+      return { item, projection: toPublicJSONProjection(item) };
+    };
+    const actual = await read(real.customer.id!);
+    const fallback = await read(absent.customer.id!);
+    expect(actual.item.toJSON().displayLabel).toBe('Unnamed customer');
+    expect(fallback.item.toJSON().displayLabel).toBe('Unnamed customer');
+    expect(actual.projection.presentation?.displayLabel.isFallback).toBe(false);
+    expect(fallback.projection.presentation?.displayLabel.isFallback).toBe(
+      true,
+    );
+    expect(actual.projection.data).toEqual(actual.item.toPublicJSON());
+    expect(actual.item.toJSON().presentation).toBe('default');
+    expect(actual.item.toJSON()).not.toHaveProperty(
+      '_smrt_display_label_is_fallback',
+    );
+    const plain = {
+      displayLabel: 'Unnamed customer',
+      presentation: { displayLabel: { isFallback: true } },
+      _smrtPresentation: 'real domain value',
+    };
+    expect(toPublicJSONProjection(plain)).toEqual({ data: plain });
+    expect(
+      toPublicJSONProjection(await customers.get(real.customer.id!))
+        .presentation,
+    ).toBeUndefined();
+    const missing = await customers.create({
+      profileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      tenantId: TENANT_A,
+    });
+    expect(
+      (await read(missing.id!)).projection.presentation?.displayLabel
+        .isFallback,
+    ).toBe(true);
+  });
+  it('recomputes fallback provenance after saving a projected row', async () => {
+    const actual = await seed('Unnamed customer');
+    const absent = await seed(' ');
+    const customerId = absent.customer.id;
+    const actualProfileId = actual.profile.id;
+    if (!customerId || !actualProfileId) throw new Error('missing fixture IDs');
+    const loaded = await customers.get(customerId, {
+      displayLabel: true,
+    });
+    if (!loaded) throw new Error('missing projected fixture');
+    expect(toPublicJSONProjection(loaded).presentation).toEqual({
+      displayLabel: { isFallback: true },
+    });
+
+    loaded.profileId = actualProfileId;
+    loaded.presentation = 'updated domain presentation';
+    await loaded.save();
+
+    const ordinary = await customers.get(customerId);
+    expect(ordinary?.toJSON()).toMatchObject({
+      profileId: actual.profile.id,
+      presentation: 'updated domain presentation',
+    });
+    expect(ordinary?.toJSON()).not.toHaveProperty('displayLabel');
+    expect(toPublicJSONProjection(ordinary)).not.toHaveProperty('presentation');
+
+    const projected = await customers.get(customerId, {
+      displayLabel: true,
+    });
+    expect(toPublicJSONProjection(projected)).toEqual({
+      data: expect.objectContaining({
+        displayLabel: 'Unnamed customer',
+        presentation: 'updated domain presentation',
+      }),
+      presentation: { displayLabel: { isFallback: false } },
+    });
+  });
+
+  it('rejects a field whose SQL column collides with the fallback alias', async () => {
+    class ReservedProjectionAlias extends SmrtObject {
+      @crossPackageRef('@happyvertical/smrt-core:DisplayProfile')
+      profileId = '';
+
+      // The schema normalizer strips a single leading underscore.
+      @field()
+      __smrt_display_label_is_fallback = '';
+    }
+    const name = 'ReservedProjectionAlias';
+    smrt({
+      idType: 'uuid',
+      display: {
+        label: { via: 'profileId', field: 'name', fallback: 'Unavailable' },
+      },
+    })(ReservedProjectionAlias);
+    await getTestDatabase({ db, classes: [name] });
+    const collection = await ObjectRegistry.getCollection(name, { db });
+    expect(await collection.list()).toEqual([]);
+    await expect(collection.list({ displayLabel: true })).rejects.toThrow(
+      '_smrt_display_label_is_fallback is reserved for display projection provenance',
+    );
+  });
+
+  it('REST opts in to a sidecar without changing legacy or unknown-mode responses', async () => {
+    const real = await seed('Unnamed customer', null);
+    const absent = await seed(' ', null);
+    const handler = new APIGenerator(
+      { basePath: '/api' },
+      { db },
+    ).generateHandler();
+    for (const [row, expected] of [
+      [real.customer, false],
+      [absent.customer, true],
+    ] as const) {
+      const url = `http://fixture/api/displaycustomers/${row.id}`;
+      const legacy = await (await handler(new Request(url))).json();
+      const projected = await (
+        await handler(new Request(`${url}?smrt[presentation]=displayLabel`))
+      ).json();
+      expect(projected).toEqual({
+        data: legacy,
+        presentation: { displayLabel: { isFallback: expected } },
+      });
+      expect(
+        await (
+          await handler(new Request(`${url}?smrt[presentation]=future`))
+        ).json(),
+      ).toEqual(legacy);
+    }
+    for (const mode of ['', 'future', '[malformed]']) {
+      const legacy = await (
+        await handler(
+          new Request(
+            `http://fixture/api/displaycustomers/${real.customer.id}`,
+          ),
+        )
+      ).json();
+      expect(
+        await (
+          await handler(
+            new Request(
+              `http://fixture/api/displaycustomers/${real.customer.id}?smrt[presentation]=${encodeURIComponent(mode)}`,
+            ),
+          )
+        ).json(),
+      ).toEqual(legacy);
+    }
+    expect(
+      (
+        await handler(
+          new Request(
+            'http://fixture/api/displaycustomers?smrt[presentation]=displayLabel&smrt[presentation]=future',
+          ),
+        )
+      ).status,
+    ).toBe(400);
+    const filtered = await handler(
+      new Request('http://fixture/api/displaycustomers?presentation=default'),
+    );
+    expect(filtered.status).toBe(200);
+    expect((await filtered.json())[0]).not.toHaveProperty('data');
+    expect(
+      await (
+        await handler(
+          new Request(
+            'http://fixture/api/displaycustomers?presentation=absent',
+          ),
+        )
+      ).json(),
+    ).toEqual([]);
+    const list = await (
+      await handler(
+        new Request(
+          'http://fixture/api/displaycustomers?smrt[presentation]=displayLabel',
+        ),
+      )
+    ).json();
+    expect(list).toHaveLength(2);
+    expect(
+      list
+        .map(
+          (entry: {
+            presentation: { displayLabel: { isFallback: boolean } };
+          }) => entry.presentation.displayLabel.isFallback,
+        )
+        .sort(),
+    ).toEqual([false, true]);
+  });
+  it('marks runtime projection responses and their validators without changing ordinary reads', async () => {
+    const { customer } = await seed(' ', null);
+    const handler = new APIGenerator(
+      { basePath: '/api' },
+      { db },
+    ).generateHandler();
+    const collection = 'http://fixture/api/displaycustomers';
+    const request = (url: string, etag?: string) =>
+      handler(
+        new Request(url, { headers: etag ? { 'if-none-match': etag } : {} }),
+      );
+
+    for (const url of [collection, `${collection}/${customer.id}`]) {
+      const projectedUrl = `${url}?smrt[presentation]=displayLabel`;
+      const legacy = await request(url);
+      const projected = await request(projectedUrl);
+      const legacyTag = legacy.headers.get('etag');
+      const projectedTag = projected.headers.get('etag');
+      if (!legacyTag || !projectedTag) throw new Error('Missing validators');
+      expect(projectedTag).not.toBe(legacyTag);
+      expect(legacy.headers.get('SMRT-Presentation')).toBeNull();
+      expect(projected.headers.get('SMRT-Presentation')).toBe(
+        'display-label-v1',
+      );
+      const unknown = await request(`${url}?smrt[presentation]=future`);
+      expect(unknown.headers.get('SMRT-Presentation')).toBeNull();
+      expect(await unknown.text()).toBe(await legacy.text());
+      const crossed = await request(projectedUrl, legacyTag);
+      expect(crossed.status).toBe(200);
+      expect(await crossed.text()).toBe(await projected.text());
+
+      for (const [path, tag, presentation] of [
+        [url, legacyTag, null],
+        [projectedUrl, projectedTag, 'display-label-v1'],
+        [projectedUrl, '*', 'display-label-v1'],
+      ] as const) {
+        const cached = await request(path, tag);
+        expect(cached.status).toBe(304);
+        expect(cached.headers.get('SMRT-Presentation')).toBe(presentation);
+        expect(await cached.text()).toBe('');
+      }
+    }
+    const missing = await request(
+      `${collection}/missing?smrt[presentation]=displayLabel`,
+      '*',
+    );
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('SMRT-Presentation')).toBeNull();
+  });
+
+  it('infers only shipped field label keys without adopting app copy', () => {
+    expect(
+      fieldLabelMessageKey(
+        '@happyvertical/smrt-commerce:Customer',
+        'displayLabel',
+      ),
+    ).toBe('commerce.fields.Customer.displayLabel.label');
+    expect(
+      fieldDescriptionMessageKey(
+        '@happyvertical/smrt-commerce:Customer',
+        'name',
+      ),
+    ).toBe('commerce.fields.Customer.name.description');
+    expect(
+      fieldDescriptionMessageKey('@app/store:Customer', 'name'),
+    ).toBeUndefined();
+    expect(fieldLabelMessageKey('@app/store:Customer', 'name')).toBeUndefined();
+    expect(
+      fieldLabelMessageKey('@happyvertical/smrt-commerce:Customer', 'name.bad'),
+    ).toBeUndefined();
+  });
+  it('validates optional public fallback keys without accepting malformed or unknown metadata', () => {
+    const base = {
+      via: 'profileId',
+      field: 'name',
+      fallback: 'Unnamed customer',
+    };
+    expect(resolveDisplayLabelProjection(base)).toEqual(base);
+    expect(
+      resolveDisplayLabelProjection({
+        ...base,
+        fallbackKey: 'inventory.unknown_item',
+      })?.fallbackKey,
+    ).toBe('inventory.unknown_item');
+    for (const extra of [
+      { fallbackKey: false },
+      { fallbackKey: '' },
+      { future: true },
+    ])
+      expect(() =>
+        resolveDisplayLabelProjection({ ...base, ...extra }),
+      ).toThrow();
+  });
+
   it('composes a public projection without fetching, retaining row scopes and refusing gated fields', async () => {
     await seed('Visible a');
     await seed('Hidden a', TENANT_A, false);
@@ -383,7 +676,7 @@ describe('display label projection', () => {
     await seed('Zulu', TENANT_A);
     const where = { 'displayLabel like': '%maya%' };
     // LIKE is intentionally not a portable ILIKE operator (sdk#1192).
-    const matches = databaseType === 'pglite' ? 0 : 1;
+    const matches = databaseType === 'sqlite' ? 1 : 0;
     expect(await customers.count({ where })).toBe(matches);
     expect(await customers.list({ where })).toHaveLength(matches);
     expect(
@@ -557,22 +850,34 @@ describe('display label projection', () => {
     ).generateHandler();
     let enabled = true;
     setRuntimeExposureGate({ isEnabled: () => enabled });
-    const url = 'http://localhost/api/displaycustomers?orderBy=displayLabel';
-    const first = await handler(new Request(url));
+    const url = 'http://localhost/api/displaycustomers';
+    const mode = 'smrt[presentation]=displayLabel';
+    const list = `${url}?orderBy=displayLabel&${mode}`;
+    const first = await handler(new Request(list));
     expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject([
+      {
+        data: { displayLabel: 'Visible' },
+        presentation: { displayLabel: { isFallback: false } },
+      },
+    ]);
     const sql = vi.spyOn(db, 'query');
     enabled = false;
-    for (const path of [url, `${url.split('?')[0]}/missing`]) {
+    for (const [path, etag] of [
+      [list, first.headers.get('etag')],
+      [`${url}/missing?${mode}`, '*'],
+    ] as const) {
+      if (!etag) throw new Error('missing opt-in validator');
       const response = await handler(
         new Request(path, {
-          headers: { 'if-none-match': first.headers.get('etag') ?? '' },
+          headers: { 'if-none-match': etag },
         }),
       );
       expect(response.status).toBe(404);
     }
     expect(sql).not.toHaveBeenCalled();
     enabled = true;
-    expect((await handler(new Request(url))).status).toBe(200);
+    expect((await handler(new Request(list))).status).toBe(200);
     expect(
       sql.mock.calls.some(([query]) => /LEFT JOIN/.test(String(query))),
     ).toBe(true);

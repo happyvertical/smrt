@@ -20,8 +20,10 @@ import { onDestroy } from 'svelte';
 import { createCaptionChannel } from '../../svelte/components/assistant/captions/caption-state.svelte.js';
 import HeardCaptions from '../../svelte/components/assistant/captions/HeardCaptions.svelte';
 import { M } from '../../svelte/i18n.js';
+import { L } from '../../svelte/strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Receives a completed spoken or typed turn. */
@@ -60,7 +62,11 @@ async function deliver(text: string) {
   try {
     await onfinal(final);
   } catch {
-    deliveryError = 'Your message could not be sent. Try typing it again.';
+    deliveryError = t(
+      L[
+        'chat.characterconversationvoice.your_message_could_not_be_sent_try_typing_it_again'
+      ],
+    );
   } finally {
     sending = false;
   }
@@ -97,7 +103,7 @@ onDestroy(() => {
       {dictation}
       disabled={(sending || disabled) && dictation.state !== 'listening'}
       label={t(M['chat.character_conversation.speak'])}
-      stopLabel="Stop listening"
+      stopLabel={t(L['chat.characterconversationvoice.stop_listening'])}
       title={t(M['chat.character_conversation.speak'])}
     />
     <DictationStatus {dictation} />

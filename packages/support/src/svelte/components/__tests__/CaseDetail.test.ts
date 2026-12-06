@@ -74,8 +74,8 @@ describe('CaseDetail', () => {
 
     expect(screen.getByText('SUP-9')).toBeInTheDocument();
     expect(screen.getByText('Checkout errors under load')).toBeInTheDocument();
-    expect(screen.getByText('escalated')).toBeInTheDocument();
-    expect(screen.getByText('reopened ×1')).toBeInTheDocument();
+    expect(screen.getByText('Escalated')).toBeInTheDocument();
+    expect(screen.getByText('Reopened 1 time')).toBeInTheDocument();
     expect(screen.getByText('Grace')).toBeInTheDocument();
     expect(screen.getByText('shop-rebuild')).toBeInTheDocument();
 

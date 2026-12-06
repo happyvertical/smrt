@@ -36,6 +36,11 @@ interface HandlerBase {
    * input, catalog digests or bindings, so adding one does not stale work.
    */
   label?: string;
+  /** Reviewer-only presentation keys; excluded from generation input and digests. */
+  labelKey?: string;
+  descriptionKey?: string;
+  /** Static code-owned caption for this handler's candidates, reviewer projection only. */
+  candidateLabelKey?: string;
   argsSchema: IntakeValues;
   resultSchema: IntakeValues;
   /** Schema-allowlisted record-ID fields, never arbitrary expression values. */

@@ -72,8 +72,9 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 
 export function formatHotkeyBinding(
   binding: ShellHotkeyBinding | null | undefined,
+  offLabel = 'Off',
 ): string {
-  if (!binding) return 'Off';
+  if (!binding) return offLabel;
   const parts = [
     binding.ctrlKey ? 'Ctrl' : '',
     binding.altKey ? 'Alt' : '',

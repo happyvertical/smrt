@@ -91,6 +91,9 @@ export interface FieldPolicyDelta {
   readOnly?: boolean;
   default?: { value: unknown };
   visibility?: FieldPolicyVisibility;
+  /** Nonpersisted code-origin message identity; cleared by literal policy overrides. */
+  helpKey?: string;
+  labelKey?: string;
   help?: string;
   label?: string;
   order?: number;
@@ -117,6 +120,9 @@ export interface ResolvedFieldPolicy {
   /** Parsed default value; `undefined` when {@link hasDefault} is false. */
   defaultValue: unknown;
   visibility: FieldPolicyVisibility;
+  /** Surviving code-origin presentation hints, never policy-row columns. */
+  helpKey?: string;
+  labelKey?: string;
   help: string | null;
   label: string | null;
   order: number | null;

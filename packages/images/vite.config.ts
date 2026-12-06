@@ -33,7 +33,7 @@ export default defineConfig(async ({ mode }) => {
     // Delegate to the shared package config which handles entry points,
     // externals, dts generation, and svelte-package exclusion.
     const config = createPackageConfig('images', {
-      entries: ['playground', 'ui', 'workbench', 'photo-cutout-setup'],
+      entries: ['i18n/catalog', 'playground', 'ui', 'workbench', 'photo-cutout-setup', 'i18n/catalogs'],
       svelte: 'svelte',
       dtsExclude: ['src/lib/server/**/*', 'src/routes/**/*'],
     });

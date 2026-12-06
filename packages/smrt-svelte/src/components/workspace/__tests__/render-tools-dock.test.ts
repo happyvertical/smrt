@@ -9,6 +9,7 @@
 
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
+import { messageCatalog } from '../../../i18n/catalog.js';
 import type { ToolsDockInstance } from '../tools-dock/define-tools-dock.svelte.js';
 import ContextForwardingHarness from './context-forwarding-harness.svelte';
 import RenderHarness from './render-harness.svelte';
@@ -341,4 +342,38 @@ describe('<ToolsDock> rail layout', () => {
       target.querySelector('.smrt-tools-dock__panel-header h3')?.textContent,
     ).toBe('Chat');
   });
+});
+
+it.each([
+  'rail',
+  'topbar',
+] as const)('localizes the stock %s tool-button accessible name and keeps the tool active', async (layout) => {
+  const target = render({
+    tools: [
+      { id: 'sales', label: 'Ventas SKU' },
+      { id: 'confirm', label: 'Other' },
+    ],
+    layout,
+    snapshot: {
+      locale: 'es',
+      messages: Object.fromEntries(
+        messageCatalog.messages
+          .filter(({ locale }) => locale === 'es')
+          .map(({ key, template }) => [key, template]),
+      ),
+    },
+  });
+  const trigger = target.querySelector<HTMLButtonElement>(
+    'button[aria-label="Herramienta Ventas SKU"]',
+  );
+  if (!trigger) throw new Error('Missing stock localized trigger for sales');
+  trigger.click();
+  await tick();
+  expect(trigger.getAttribute('aria-pressed')).toBe('true');
+  expect(
+    target
+      .querySelector('button[aria-label="Herramienta Other"]')
+      ?.getAttribute('aria-pressed'),
+  ).toBe('false');
+  expect(trigger.title).toBe('Ventas SKU');
 });

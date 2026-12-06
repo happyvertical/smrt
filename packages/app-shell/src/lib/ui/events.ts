@@ -1,3 +1,7 @@
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
 // Live updates: which load dependencies an `/api/events` event invalidates,
 // parsing, and the reconnect schedule. The browser store is `live.svelte.ts`.
 import { isApplySummary, plural } from './changes.ts';
@@ -126,23 +130,43 @@ export function reduceKeys(
 }
 
 /** A short line for screen readers, or null when nothing needs saying. */
-export function announcement(event: ShellEvent): string | null {
+export function announcement(
+  event: ShellEvent,
+  t: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+): string | null {
   if (event.type === 'changed')
-    return event.summary ? `App changed: ${event.summary}` : 'App changed';
+    return event.summary
+      ? t('app_shell.events.changed_summary', { summary: event.summary })
+      : t('app_shell.events.changed');
   // The private working copy is never owner-facing.
   if (event.type === 'draft') return null;
   if (event.type === 'changes') {
-    if (event.status === 'applied') return 'Applied. Your app is live.';
-    if (event.status === 'undone') return 'Undone. Your app is as it was.';
-    if (event.status === 'discarded') return 'Changes discarded.';
-    return event.count > 0 ? `${plural(event.count, 'change')} waiting` : null;
+    if (event.status === 'applied') return t('app_shell.events.applied');
+    if (event.status === 'undone') return t('app_shell.events.undone');
+    if (event.status === 'discarded') return t('app_shell.events.discarded');
+    return event.count > 0
+      ? t(
+          event.count === 1
+            ? 'app_shell.count.waiting_one'
+            : 'app_shell.count.waiting_other',
+          { count: new Intl.NumberFormat(locale).format(event.count) },
+        )
+      : null;
   }
   if (event.type === 'limit') return event.message;
   if (event.type === 'approval') {
     // The owner's own Apply says "Applied" already.
     if (isApplySummary(event.summary)) return null;
-    if (event.status === 'pending') return `Needs approval: ${event.summary}`;
-    return `Approval ${event.status}: ${event.summary}`;
+    if (event.status === 'pending')
+      return t('app_shell.events.approval_pending', { summary: event.summary });
+    return t(
+      'app_shell.events.approval_' +
+        (['approved', 'denied', 'failed', 'unknown'].includes(event.status)
+          ? event.status
+          : 'unknown'),
+      { summary: event.summary },
+    );
   }
   return null;
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 /**
  * Calendar Component
  * Month view calendar with event indicators and day navigation
@@ -13,7 +14,8 @@ import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 import type { DayEventDetail, DayEventsData } from '../../types-generic';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Events data to display on calendar dates, or null to show no events. */
@@ -73,22 +75,23 @@ $effect(() => {
   currentMonth = initialMonth;
 });
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+const MONTHS = $derived(
+  Array.from({ length: 12 }, (_, month) =>
+    new Intl.DateTimeFormat(i18n.locale, {
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(2024, month, 1))),
+  ),
+);
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS = $derived(
+  Array.from({ length: 7 }, (_, day) =>
+    new Intl.DateTimeFormat(i18n.locale, {
+      weekday: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(2024, 0, 7 + day))),
+  ),
+);
 
 // Get first day of month (0 = Sunday)
 function getFirstDayOfMonth(year: number, month: number): number {
@@ -258,7 +261,7 @@ const yearOptions = $derived(() => {
         {/each}
       </select>
 
-      <button class="smrt-calendar__today-button" data-smrt-part="today" onclick={goToToday}>Today</button>
+      <button class="smrt-calendar__today-button" data-smrt-part="today" onclick={goToToday}>{t('ui.calendar.today')}</button>
     </div>
   </header>
 
@@ -331,6 +334,7 @@ const yearOptions = $derived(() => {
   }
   .smrt-calendar__selectors {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--smrt-spacing-2, 0.5rem);
   }
@@ -340,6 +344,7 @@ const yearOptions = $derived(() => {
     cursor: pointer;
   }
   .smrt-calendar__today-button {
+    white-space: nowrap;
     padding: var(--smrt-spacing-1, 0.25rem) var(--smrt-spacing-4, 1rem);
   }
   .smrt-calendar__grid {

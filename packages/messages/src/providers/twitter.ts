@@ -31,26 +31,36 @@ export function ensureTwitterMessagingProvider(): void {
   registerMessagingProvider({
     id: 'twitter',
     label: 'Twitter / X',
+    labelKey: 'messages.provider.twitter_x',
     channel: 'twitter',
     available: true,
     configurationFields: [],
     credentialFields: [
-      { id: 'apiKey', label: 'API key', type: 'password', required: true },
+      {
+        id: 'apiKey',
+        label: 'API key',
+        labelKey: 'messages.provider.api_key',
+        type: 'password',
+        required: true,
+      },
       {
         id: 'apiSecret',
         label: 'API secret',
+        labelKey: 'messages.provider.api_secret',
         type: 'password',
         required: true,
       },
       {
         id: 'accessToken',
         label: 'Access token',
+        labelKey: 'messages.provider.access_token',
         type: 'password',
         required: true,
       },
       {
         id: 'accessSecret',
         label: 'Access token secret',
+        labelKey: 'messages.provider.access_token_secret',
         type: 'password',
         required: true,
       },

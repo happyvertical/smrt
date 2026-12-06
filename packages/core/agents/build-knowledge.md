@@ -738,3 +738,25 @@ the browser template as source; a nonexistent `.js` path must not silently selec
 the fallback. Native compiler loading remains inside this build/dev operation,
 not at public-root import time. The load-hook test requires the real dashboard,
 rejects the fallback text and parses the result as JavaScript.
+
+## Stock enum caption conventions (#5896)
+
+The browser-safe `enumValueLabelMessageKey(objectRef, fieldName, canonicalValue)`
+export from `@happyvertical/smrt-core/ui-metadata` defines
+`npm_suffix.fields.Class.field.values.EXACT_VALUE.label`. Factories pass the
+actual qualified owning manifest identity and preserve canonical string values
+verbatim, including casing, underscores and hyphens. Bare/foreign identities,
+invalid fields/tokens, numeric enum values and blank sentinels have no inferred
+key. No value is trimmed, lowercased, stringified or slugged.
+
+The helper establishes neither enum membership nor catalog availability.
+Consumers attach optional creation-only enum label keys from code-owned
+manifest metadata, check the active catalog, and retain existing literal or
+humanized captions for absent keys or user/custom fields. Translated labels
+never replace enum values in models, defaults, forms, tables, JSON or schemas.
+The current exposed packet has 379 fields / 1475 string values; 10 blank
+sentinels intentionally have no key. Source enum metadata also permits numbers,
+which this helper deliberately leaves literal. Unit tests cover exact casing,
+case/punctuation collisions, future keys, foreign identities and malformed or
+blank/nonstring values. This pure convention changes no database, authority,
+transaction, command schema or canonical enum data.

@@ -1,12 +1,17 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   ContentGovernanceProfileData,
   ContentReviewPolicyData,
 } from '../../mock-smrt-client';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -93,26 +98,26 @@ function handleSubmit() {
     handleSubmit();
   }}>
     <label>
-      Key
+      {uiText(L["content.content_governance_profile_editor.copy_1"])}
       <Input type="text" bind:value={draft.key} required />
     </label>
     <label>
-      Label
+      {uiText(L["content.content_governance_profile_editor.copy_2"])}
       <Input type="text" bind:value={draft.label} />
     </label>
     <label>
-      Description
+      {uiText(L["content.content_governance_profile_editor.copy_3"])}
       <Textarea rows={2} bind:value={draft.description}></Textarea>
     </label>
     <label class="smrt-content-governance-profile-editor__checkbox" data-smrt-part="field">
       <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
       <input type="checkbox" bind:checked={draft.enabled} />
-      Enabled
+      {uiText(L["content.content_governance_profile_editor.copy_4"])}
     </label>
 
     <div class="smrt-content-governance-profile-editor__requirements" data-smrt-part="list">
       <div class="smrt-content-governance-profile-editor__requirements-header" data-smrt-part="header">
-        <strong>Requirements</strong>
+        <strong>{uiText(L["content.content_governance_profile_editor.copy_5"])}</strong>
         <Button variant="secondary" type="button" onclick={addRequirement}>
           {t(M['content.governance_profile_editor.add_requirement'])}
         </Button>
@@ -121,7 +126,7 @@ function handleSubmit() {
       {#each draft.requirements as requirement, index (`${requirement.policyKey}-${index}`)}
         <div class="smrt-content-governance-profile-editor__requirement-row" data-smrt-part="row">
           <label>
-            Policy
+            {uiText(L["content.content_governance_profile_editor.copy_6"])}
             <Select bind:value={requirement.policyKey}>
               {#each policies as policy (policy.key)}
                 <option value={policy.key}>{policy.label}</option>
@@ -129,16 +134,16 @@ function handleSubmit() {
             </Select>
           </label>
           <label>
-            Label
+            {uiText(L["content.content_governance_profile_editor.copy_7"])}
             <Input type="text" bind:value={requirement.label} />
           </label>
           <label class="smrt-content-governance-profile-editor__checkbox" data-smrt-part="field">
             <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
             <input type="checkbox" bind:checked={requirement.blocking} />
-            Blocking
+            {uiText(L["content.content_governance_profile_editor.copy_8"])}
           </label>
           <Button variant="danger" type="button" onclick={() => removeRequirement(index)}>
-            Remove
+            {uiText(L["content.content_governance_profile_editor.copy_9"])}
           </Button>
         </div>
       {/each}
@@ -148,7 +153,7 @@ function handleSubmit() {
       <Button variant="primary" type="submit">{t(M['content.governance_profile_editor.save_profile'])}</Button>
       {#if onCancel}
         <Button variant="secondary" type="button" onclick={() => onCancel?.()}>
-          Cancel
+          {uiText(L["content.content_governance_profile_editor.copy_10"])}
         </Button>
       {/if}
     </div>

@@ -31,8 +31,10 @@ export default defineConfig(async () => {
   return {
     build: {
       lib: {
-        entry: {
+        entry: {'i18n/catalogs': 'src/i18n/catalogs.ts',
           index: resolve(packageDir, 'src/index.ts'),
+          'i18n/catalog': resolve(packageDir, 'src/i18n/catalog.ts'),
+'i18n/catalogs': resolve(packageDir, 'src/i18n/catalogs.ts'),
           'models/index': resolve(packageDir, 'src/models/index.ts'),
           'connect/index': resolve(packageDir, 'src/connect/index.ts'),
           'services/SecretService': resolve(

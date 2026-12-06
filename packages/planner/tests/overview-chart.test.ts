@@ -3,6 +3,7 @@
  * grouping by a field, bucketing a date field over the widget's period, and
  * money sums that stay integer minor units.
  */
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { describe, expect, it } from 'vitest';
 import { getModelByQualifiedName } from '../src/lib/catalog/index.ts';
 import { CookbookStore } from '../src/lib/cookbook/store.svelte.ts';
@@ -10,12 +11,16 @@ import { COOKBOOK_SCHEMA } from '../src/lib/cookbook/types.ts';
 import { parseCookbook } from '../src/lib/cookbook/validate.ts';
 import { EPOCH } from '../src/lib/data/fakes.ts';
 import type { DataSource, ModelRecord } from '../src/lib/data/source.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import { sectionOverview } from '../src/lib/overviews/definitions.ts';
 import {
   createSectionOverview,
   loadSectionWidget,
 } from '../src/lib/overviews/page.ts';
-import { plannerLoaders } from '../src/lib/overviews/registry.ts';
+import {
+  type PlannerWidgetContext,
+  plannerLoaders,
+} from '../src/lib/overviews/registry.ts';
 import { recipesById } from '../src/lib/recipes/index.ts';
 import { navSectionOf } from '../src/lib/recipes/sections.ts';
 
@@ -46,11 +51,16 @@ function chart(options: Record<string, unknown>) {
   };
 }
 
-async function load(rows: ModelRecord[], options: Record<string, unknown>) {
+async function load(
+  rows: ModelRecord[],
+  options: Record<string, unknown>,
+  presentation?: PlannerWidgetContext['presentation'],
+) {
   return (await loadSectionWidget(
     def,
     {
       source: sourceOf(rows),
+      presentation,
       sections: [],
       entryIndex: new Map(),
       href: (p) => p,
@@ -105,6 +115,40 @@ describe('chart loader', () => {
       { label: 'accepted', value: 1 },
       { label: 'sent', value: 1 },
     ]);
+  });
+
+  it('separates missing values from literal captions without coercing other categories', async () => {
+    const rows: ModelRecord[] = [
+      { id: 'absent' },
+      { id: 'null', reference: null },
+      { id: 'empty', reference: '' },
+      { id: 'english', reference: '(none)' },
+      { id: 'spanish', reference: '(ninguno)' },
+      { id: 'zero', reference: 0 },
+      { id: 'false', reference: false },
+      { id: 'space', reference: ' ' },
+    ];
+    const original = JSON.stringify(rows);
+    const options = { groupBy: 'reference', period: 'all' };
+    const en = await load(rows, options);
+    const spanish = createI18nContext(resolvePlannerSnapshot('es'));
+    const es = await load(rows, options, spanish);
+    expect(en.points[0]).toEqual({ label: '(none)', value: 3 });
+    expect(es.points[0]).toEqual({ label: '(ninguno)', value: 3 });
+    const authored = en.points.slice(1);
+    expect(authored).toHaveLength(5);
+    expect(authored).toEqual(
+      expect.arrayContaining([
+        { label: '(none)', value: 1 },
+        { label: '(ninguno)', value: 1 },
+        { label: '0', value: 1 },
+        { label: 'false', value: 1 },
+        { label: ' ', value: 1 },
+      ]),
+    );
+    expect(es.points.slice(1)).toEqual(authored);
+    expect(es.href).toBe(en.href);
+    expect(JSON.stringify(rows)).toBe(original);
   });
 
   it('buckets a date field by the period, keeping empty buckets in order', async () => {

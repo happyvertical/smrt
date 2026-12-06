@@ -1,11 +1,41 @@
 <script lang="ts">
+import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
+import { resolvePlannerSnapshot } from '#lib/i18n/snapshot.js';
+
+// The standalone app owns its request context. Embedded Planner inherits its host.
+const initialSnapshot = resolvePlannerSnapshot('en');
+let standaloneSnapshot = $state.raw(initialSnapshot);
+const standaloneI18n = createI18nContext(initialSnapshot);
+setI18nContext(standaloneI18n);
+onMount(() => {
+  const preferred = navigator.language;
+  if (preferred) standaloneSnapshot = resolvePlannerSnapshot(preferred);
+  standaloneI18n.snapshot = standaloneSnapshot;
+  document.documentElement.lang = standaloneSnapshot.locale;
+  return aiState.bindSpeechPresentation(i18n);
+});
+
+import { presentModelLabel } from '#lib/i18n/models.js';
+import { presentPackageLabel } from '#lib/i18n/packages.js';
+import { localizePlannerRecipe } from '#lib/i18n/recipes.js';
+import { M } from '#lib/i18n/strings.js';
+import { usePlannerI18n } from '#lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const unavailableCookbookNotice = $derived(
+  cookbookStore.presentUnavailableNotice(i18n.t, i18n.locale),
+);
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+
 import { AppShell } from '@happyvertical/smrt-svelte/app';
 import {
   ShellDockTool,
   type ShellNavGroup,
   type ShellNavItem,
 } from '@happyvertical/smrt-svelte/workspace';
-import { setContext } from 'svelte';
+import { onMount, setContext } from 'svelte';
 import { aiState } from '#lib/ai/instance.ts';
 import smrtMark from '#lib/assets/smrt-mark.svg';
 import { exposedModels, getModel, getPackage } from '#lib/catalog/index.ts';
@@ -22,7 +52,6 @@ import {
   SHELL_STORAGE_KEY,
 } from '#lib/cookbook/store.svelte.ts';
 import { provideDataSource } from '#lib/data/context.ts';
-import { humanize } from '#lib/data/format.ts';
 import { createPlannerDataSource } from '#lib/data/planner-source.ts';
 import { loadInferenceConfig } from '#lib/inference/config.ts';
 import {
@@ -61,11 +90,11 @@ import {
 } from '#lib/planner/workspace.svelte.ts';
 import { FEATURE_SECTION, featureNavItems } from '#lib/recipes/features.ts';
 import {
+  recipes as authoredRecipes,
   buildNavSections,
   navItemId,
   navPath,
   recipeNav,
-  recipes,
   sectionId,
 } from '#lib/recipes/index.ts';
 import { recipeState } from '#lib/recipes/state.svelte.ts';
@@ -87,7 +116,9 @@ let { children }: LayoutProps = $props();
 libraryState.load();
 
 // The app's name: the shell brand and the home page title follow it.
-const title = $derived(currentPlannerTitle());
+const title = $derived(
+  currentPlannerTitle(i18n.t(M['planner.copy.planner_38581d'])),
+);
 
 // The seam for live objects: swap createPlannerDataSource for a collection-backed DataSource.
 const dataSource = provideDataSource(createPlannerDataSource());
@@ -137,7 +168,7 @@ function onPopState() {
 
 // No Planner entry: the shell's Edit layout toggle goes to the Planner page.
 const nav: ShellNavItem[] = [];
-const shellProps = plannerShellProps();
+const shellProps = plannerShellProps(i18n.t);
 
 // The sidebar lists these sections with their entries beneath them when
 // expanded and icons only in the collapsed rail (`navMode="sections-with-items"`,
@@ -161,9 +192,11 @@ const recipeGroups: ShellNavGroup[] = $derived.by(() => {
     const items: ShellNavItem[] = [];
     for (const recipe of section.recipes) {
       const optionsHref = appHref(`/recipes/${sectionId(recipe)}/`);
-      const optionsLabel = `${recipe.group?.label ?? recipe.label} options`;
+      const optionsLabel = i18n.t(M['planner.copy.value1_options_1b7ef3'], {
+        value1: recipe.group?.label ?? recipe.label,
+      });
       let main = true;
-      for (const entry of recipeNav(recipe)) {
+      for (const entry of recipeNav(recipe, i18n.t, i18n.hasMessage)) {
         const id = navItemId(entry.packageId, entry.model.name, entry.key);
         if (seen.has(id)) continue;
         seen.add(id);
@@ -226,7 +259,7 @@ const sectionOptionGroups = $derived.by(() => {
 // Added feature models share one suggested section after the recipes'; the
 // layout overrides it like any other. They have no per-recipe options page.
 const featureGroups: ShellNavGroup[] = $derived.by(() => {
-  const items = featureNavItems(recipeState.features).map((item) => ({
+  const items = featureNavItems(recipeState.features, i18n).map((item) => ({
     id: item.id,
     href: appHref(`/m/${item.packageId}/${item.modelName}/`),
     label: item.label,
@@ -237,7 +270,7 @@ const featureGroups: ShellNavGroup[] = $derived.by(() => {
     ? [
         {
           id: `section:${FEATURE_SECTION.id}`,
-          heading: FEATURE_SECTION.label,
+          heading: i18n.t(M['planner.copy.more_d47d7c']),
           icon: FEATURE_SECTION.icon,
           href: appHref(sectionPath(`section:${FEATURE_SECTION.id}`)),
           items,
@@ -253,19 +286,19 @@ const packageGroups: ShellNavGroup[] = $derived(
     return [
       {
         id: `package:${pkg.id}`,
-        heading: humanize(pkg.id),
+        heading: presentPackageLabel(pkg.id, i18n),
         icon: 'layers',
         href: appHref(`/packages/${pkg.id}/`),
         items: [
           {
             id: `package:${pkg.id}:overview`,
             href: appHref(`/packages/${pkg.id}/`),
-            label: 'Overview',
+            label: i18n.t(M['planner.copy.overview_d4b1ea']),
           },
           ...exposedModels(pkg).map((model) => ({
             id: `package:${pkg.id}:${model.name}`,
             href: appHref(`/m/${pkg.id}/${model.name}/`),
-            label: model.name,
+            label: presentModelLabel(model, i18n),
           })),
         ],
       },
@@ -335,7 +368,7 @@ afterNavigate((navigation) => {
     if (liveBinding) {
       cookbookStore.hostManaged = true;
       cookbookStore.loaded = true;
-    } else cookbookStore.hydrate(location.search);
+    } else cookbookStore.hydrate(location.search, undefined, i18n.t);
     // The AI state reads its saved choices and decides whether this is a first
     // visit (nothing set up, nothing built, "no AI" not chosen).
     // Where the model runs comes from `planner.config.json` next to the app;
@@ -451,7 +484,7 @@ function flushOnHide() {
 {#snippet plan()}
   <HeaderIconLink
     href={appHref('/')}
-    label="Plan the app"
+    label={i18n.t(M["planner.copy.plan_the_app_98e27a"])}
     path={CHEF_HAT_ICON}
     current={page.route.id === '/' && plannerTab.active !== 'export'}
     transitionName="planner-customize"
@@ -463,7 +496,7 @@ function flushOnHide() {
 {#snippet exportLink()}
   <HeaderIconLink
     href={appHref('/?tab=export')}
-    label="Export the app"
+    label={i18n.t(M["planner.copy.export_the_app_c995b9"])}
     icon={EXPORT_ICON}
     current={page.route.id === '/' && plannerTab.active === 'export'}
     transitionName="planner-export"
@@ -472,6 +505,7 @@ function flushOnHide() {
 
 <div class="smrt-planner-layout__root" inert={liveLocked} data-smrt-component="PlannerLayout">
 <AppShell
+  i18n={standaloneSnapshot}
   storageKey={SHELL_STORAGE_KEY}
   {title}
   logoSrc={smrtMark}
@@ -479,36 +513,36 @@ function flushOnHide() {
   {nav}
   {navGroups}
   currentHref={page.url.pathname + appQuery()}
-  environment="static demo"
+  environment={i18n.t(M["planner.shell.static_demo"])}
   layout={cookbookStore.layout ?? null}
   onlayoutchange={(next) => cookbookStore.setLayout(next)}
   slotItems={[
     {
       id: 'ai-status',
-      label: 'AI status',
+      label: i18n.t(M["planner.shell.ai_status"]),
       slot: 'leftSidebar.footer',
       render: aiStatus,
     },
     {
       id: 'palette',
-      label: 'Search',
+      label: i18n.t(M["planner.copy.search_49c266"]),
       slot: 'header.center',
       render: palette,
     },
     {
       id: 'planner-customize',
-      label: 'Plan the app',
+      label: i18n.t(M["planner.copy.plan_the_app_98e27a"]),
       slot: 'header.end',
       render: plan,
     },
     {
       id: 'planner-export',
-      label: 'Export the app',
+      label: i18n.t(M["planner.copy.export_the_app_c995b9"]),
       slot: 'header.end',
       render: exportLink,
     },
   ]}
-  dockToggles={[plannerAssistantToggle(appHref('/ai/'), aiState.assistantReady)]}
+  dockToggles={[plannerAssistantToggle(appHref('/ai/'), aiState.assistantReady, i18n.t)]}
   borderRadius={cookbookStore.theme?.borderRadius}
   density={cookbookStore.theme?.density}
   contrast={cookbookStore.theme?.contrast}
@@ -521,7 +555,7 @@ function flushOnHide() {
     <SectionActions {label} groups={sectionOptionGroups.get(navSectionId) ?? []} />
   {/snippet}
   {#snippet dock(registry)}
-    <ShellDockTool id="assistant" label="Assistant">
+    <ShellDockTool id="assistant" label={i18n.t(M["planner.copy.assistant_391e40"])}>
       {#snippet render()}
         <BrowserAssistant {registry} />
       {/snippet}
@@ -529,17 +563,17 @@ function flushOnHide() {
   {/snippet}
   {#if cookbookStore.persist === 'memory'}
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">
-      This browser is not saving your cookbook, so it is kept in memory only. Export it from the Planner's Export tab to keep a copy.
+      {i18n.t(M["planner.copy.this_browser_is_not_saving_your_cookbook_so_it_is_kept__cda8ed"])}
     </p>
   {/if}
   {#if cookbookStore.loadNotice}
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">{cookbookStore.loadNotice}</p>
   {/if}
-  {#if cookbookStore.unavailableNotice}
+  {#if unavailableCookbookNotice}
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">
-      {cookbookStore.unavailableNotice}
+      {unavailableCookbookNotice}
       <button type="button" onclick={() => cookbookStore.removeUnavailable()}>
-        Remove them
+        {i18n.t(M["planner.copy.remove_them_c4152f"])}
       </button>
     </p>
   {/if}

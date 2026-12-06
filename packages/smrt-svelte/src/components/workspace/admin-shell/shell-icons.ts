@@ -104,6 +104,32 @@ export const SHELL_SECTION_ICONS: readonly ShellIconName[] = [
   'settings',
 ];
 
+/** Presentation keys for the finite built-in picker; icon IDs/artwork stay canonical. */
+export const SHELL_SECTION_ICON_LABEL_KEYS: Readonly<
+  Partial<Record<ShellIconName, string>>
+> = {
+  folder: 'ui.shell_icon.folder',
+  home: 'ui.shell_icon.home',
+  calendar: 'ui.shell_icon.calendar',
+  users: 'ui.shell_icon.users',
+  school: 'ui.shell_icon.school',
+  shoppingBag: 'ui.shell_icon.shopping_bag',
+  truck: 'ui.shell_icon.truck',
+  package: 'ui.shell_icon.package',
+  receipt: 'ui.shell_icon.receipt',
+  creditCard: 'ui.shell_icon.credit_card',
+  bank: 'ui.shell_icon.bank',
+  book: 'ui.shell_icon.book',
+  fileText: 'ui.shell_icon.file_text',
+  briefcase: 'ui.shell_icon.briefcase',
+  wrench: 'ui.shell_icon.wrench',
+  layers: 'ui.shell_icon.layers',
+  repeat: 'ui.shell_icon.repeat',
+  tag: 'ui.shell_icon.tag',
+  archive: 'ui.shell_icon.archive',
+  settings: 'ui.shell_icon.settings',
+};
+
 /** True when `name` is one of the shell's built-in icon names. */
 export function isShellIconName(name: string): name is ShellIconName {
   return Object.hasOwn(SHELL_ICON_PATHS, name);

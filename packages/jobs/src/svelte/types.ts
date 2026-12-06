@@ -216,9 +216,26 @@ export function getStatusVariant(
 }
 
 /**
- * Helper function to format duration
+ * Helper function to format duration. An explicit locale uses localized units;
+ * omitting it preserves the legacy compact format.
  */
-export function formatDuration(ms: number | null): string {
+export function formatDuration(ms: number | null, locale?: string): string {
+  if (locale && ms != null) {
+    const [value, unit] =
+      ms < 1000
+        ? [ms, 'millisecond']
+        : ms < 60000
+          ? [ms / 1000, 'second']
+          : ms < 3600000
+            ? [ms / 60000, 'minute']
+            : [ms / 3600000, 'hour'];
+    return new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: String(unit),
+      unitDisplay: 'narrow',
+      maximumFractionDigits: 1,
+    }).format(Number(value));
+  }
   if (ms === null || ms === undefined) return '-';
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
@@ -227,9 +244,32 @@ export function formatDuration(ms: number | null): string {
 }
 
 /**
- * Helper function to format relative time
+ * Helper function to format relative time. An explicit locale uses Intl;
+ * omitting it preserves the legacy compact English format.
  */
-export function formatRelativeTime(date: Date | string | null): string {
+export function formatRelativeTime(
+  date: Date | string | null,
+  locale?: string,
+): string {
+  if (locale && date) {
+    const delta = new Date(date).getTime() - Date.now();
+    if (!Number.isFinite(delta)) return '–';
+    const unit =
+      Math.abs(delta) < 60000
+        ? 'second'
+        : Math.abs(delta) < 3600000
+          ? 'minute'
+          : Math.abs(delta) < 86400000
+            ? 'hour'
+            : 'day';
+    const scale = { second: 1000, minute: 60000, hour: 3600000, day: 86400000 }[
+      unit
+    ];
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
+      Math.round(delta / scale),
+      unit,
+    );
+  }
   if (!date) return '-';
   const d = typeof date === 'string' ? new Date(date) : date;
   const now = new Date();

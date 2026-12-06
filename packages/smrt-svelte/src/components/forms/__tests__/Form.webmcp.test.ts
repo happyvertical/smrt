@@ -1856,7 +1856,7 @@ describe('Form WebMCP staged-edit intent', () => {
         budget: {
           type: 'integer',
           description:
-            'A monetary amount in dollars (between $1.00 and $50.00). WebMCP values use integer minor units (cents).',
+            'A monetary amount in dollars (between CA$1.00 and CA$50.00). WebMCP values use integer minor units (cents).',
           minimum: 100,
           maximum: 5000,
         },

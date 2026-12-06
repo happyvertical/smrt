@@ -142,6 +142,7 @@ describe('analytics recipes (#3719)', () => {
           path: '/analytics/summary',
           export: `${PACKAGE}/svelte#AnalyticsSummary`,
           label: 'Traffic summary',
+          labelKey: 'analytics.recipe.traffic_summary',
         },
       ]);
       expect(recipe).not.toHaveProperty('providers');

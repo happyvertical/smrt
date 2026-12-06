@@ -88,6 +88,27 @@ describe('retained invoice display', () => {
     expect(body).not.toContain('<button');
   });
 
+  it.each([
+    undefined,
+    '/invoices/legacy',
+  ])('renders the stock overdue badge when a legacy invoice has no due date (%s)', (href) => {
+    const body = render(InvoiceCard, {
+      props: {
+        href,
+        invoice: {
+          id: 'legacy',
+          invoiceNumber: 'INV-legacy',
+          status: 'overdue',
+          issueDate: '2026-10-05T12:00:00Z',
+          dueDate: null,
+          totalAmount: 12.34,
+        },
+      },
+    }).body;
+    expect(body).toMatch(/data-smrt-part="status">\s*Overdue\s*</u);
+    expect(body).toContain('$12.34');
+  });
+
   it('preserves legacy decimal-major display defaults', () => {
     const header = render(InvoiceHeader, {
       props: {

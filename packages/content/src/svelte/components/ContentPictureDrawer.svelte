@@ -21,7 +21,8 @@ export {
  * resolves an inserted picture into its stored asset.
  */
 import { Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { contentInterfaceMessage, renderContentInterfaceMessage, type ContentInterfaceMessage } from '../interface-text.js';
+import { useI18n } from '../i18n-context.js';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentMainPictureMode } from '../../body-format';
 import {
@@ -32,7 +33,7 @@ import {
 } from '../content-editor-media.js';
 import { M } from '../i18n.editor.js';
 
-const { t } = useI18n();
+const { t, number } = useI18n();
 
 export interface Props {
   /** The library's pictures (loaded by the host). */
@@ -103,7 +104,7 @@ let brokenPreviews = $state<Record<string, true>>({});
 let gridElement = $state<HTMLElement | null>(null);
 let moreSentinel = $state<HTMLElement | null>(null);
 /** Screen-reader news about loading more ("12 more pictures"). */
-let moreStatus = $state('');
+let moreStatus = $state<string | ContentInterfaceMessage>('');
 let countBeforeMore: number | null = null;
 let moreRequestedAt = 0;
 /** A host that never answered a request may be asked again after this long. */
@@ -123,7 +124,7 @@ function requestMore() {
   }
   countBeforeMore = pictures.length;
   moreRequestedAt = Date.now();
-  moreStatus = t(M['content.content_picture_drawer.loading_more']);
+  moreStatus = M['content.content_picture_drawer.loading_more'];
   onLoadMore();
 }
 
@@ -165,7 +166,7 @@ $effect(() => {
     countBeforeMore = null;
     moreStatus =
       added > 0
-        ? t(M['content.content_picture_drawer.more_loaded'], { count: added })
+        ? contentInterfaceMessage(M['content.content_picture_drawer.more_loaded'], { count: added })
         : '';
   }
   if (hasMore && sentinelNearView()) queueMicrotask(requestMore);
@@ -346,7 +347,7 @@ function handleFiles(event: Event & { currentTarget: HTMLInputElement }) {
             {/if}
             {#if isSelected}
               <span class="smrt-content-picture-drawer__picture-check" data-smrt-part="badge" aria-hidden="true">
-                {selectedIds.indexOf(picture.id) + 1}
+                {number(selectedIds.indexOf(picture.id) + 1)}
               </span>
             {/if}
           </button>
@@ -374,7 +375,7 @@ function handleFiles(event: Event & { currentTarget: HTMLInputElement }) {
     <p class="smrt-content-picture-drawer__hint" data-smrt-part="description">{t(M['content.content_picture_drawer.empty'])}</p>
   {/if}
 
-  <p class="smrt-content-picture-drawer__status" data-smrt-part="status" role="status" aria-live="polite">{moreStatus}</p>
+  <p class="smrt-content-picture-drawer__status" data-smrt-part="status" role="status" aria-live="polite">{renderContentInterfaceMessage(moreStatus, t)}</p>
 
   {#if selected.length > 0 && (onInsert || onUseAsMain)}
     <div class="smrt-content-picture-drawer__actions" data-smrt-part="actions">

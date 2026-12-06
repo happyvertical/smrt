@@ -68,13 +68,25 @@ export function initBrowserErrorReporting(
   };
 }
 
+const interfaceEnglishMessages = {
+  'product_kit.browser_error.not_found': 'Not found',
+  'product_kit.browser_error.unexpected': 'An unexpected error occurred',
+} as const;
+
 /**
- * A `handleError` for the client hooks. 404s are not reported; anything else
- * is, and the error id is returned so a page can quote it.
+ * A client error hook that reports non-404 errors and returns their event ID.
+ * The optional translator resolves stock captions for the current locale.
+ * It can return undefined to use the English default. Supplied non-404
+ * display messages are returned verbatim, while 404s always use stock copy.
  */
 export function createHandleClientError(
   reporter: Pick<ReturnType<typeof initBrowserErrorReporting>, 'captureWithId'>,
+  translate?: (
+    key: keyof typeof interfaceEnglishMessages,
+  ) => string | undefined,
 ) {
+  const stockMessage = (key: keyof typeof interfaceEnglishMessages) =>
+    translate?.(key) ?? interfaceEnglishMessages[key];
   return ({
     error,
     status,
@@ -84,8 +96,12 @@ export function createHandleClientError(
     status: number;
     message: string;
   }) => {
-    if (status === 404) return { message: 'Not found' };
+    if (status === 404)
+      return { message: stockMessage('product_kit.browser_error.not_found') };
     const errorId = reporter.captureWithId(error);
-    return { message: message || 'An unexpected error occurred', errorId };
+    return {
+      message: message || stockMessage('product_kit.browser_error.unexpected'),
+      errorId,
+    };
   };
 }

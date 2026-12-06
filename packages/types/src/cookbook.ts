@@ -85,6 +85,9 @@ export interface CookbookLayout {
 
 /** A widget on an overview page (structural copy of smrt-svelte's `OverviewWidget`). */
 export interface CookbookOverviewWidget {
+  /** Shipped generated title; explicit title overrides clear these hints. */
+  titleKey?: string;
+  titleVariables?: Record<string, string | number>;
   id: string;
   type: string;
   span: number;
@@ -102,6 +105,8 @@ export interface CookbookOverviewOverride {
     string,
     {
       span?: number;
+      titleKey?: string | null;
+      titleVariables?: Record<string, string | number> | null;
       options?: Record<string, string | number | boolean | null>;
       version?: number;
     }

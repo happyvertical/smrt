@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import type { Snippet } from 'svelte';
 
 export interface Props {
@@ -40,7 +45,7 @@ const role = $derived(
   </div>
   {#if action}<div class="smrt-alert__action" data-smrt-part="actions">{@render action()}</div>{/if}
   {#if dismissible}
-    <button type="button" class="smrt-alert__dismiss" data-smrt-part="close" aria-label="Dismiss" onclick={ondismiss}>×</button>
+    <button type="button" class="smrt-alert__dismiss" data-smrt-part="close" aria-label={t('ui.alert.dismiss')} onclick={ondismiss}>×</button>
   {/if}
 </div>
 

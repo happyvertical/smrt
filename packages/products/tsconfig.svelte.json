@@ -15,6 +15,7 @@
     "src/lib/types.ts",
     "src/lib/mock-smrt-client.ts",
     "src/lib/i18n.ts",
+    "src/lib/component-messages.ts",
     "src/lib/components/**/*",
     "src/lib/features/**/*",
     "src/lib/stores/**/*"

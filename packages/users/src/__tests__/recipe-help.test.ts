@@ -7,10 +7,12 @@ import {
   renderHelp,
   validateHelp,
 } from '@happyvertical/smrt-core';
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 import { ManifestGenerator } from '@happyvertical/smrt-core/manifest';
 import { ManifestAdapter, OxcScanner } from '@happyvertical/smrt-scanner';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { messageCatalog } from '../i18n/catalog.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const packageName = '@happyvertical/smrt-users';
@@ -196,4 +198,125 @@ describe('visitor recipe help (#3769)', () => {
       );
     }
   });
+});
+
+const spanish = new Map(
+  messageCatalog.messages
+    .filter((entry) => entry.locale === 'es')
+    .map((entry) => [entry.key, entry.template]),
+);
+const translate = (key: string) => spanish.get(key) ?? key;
+
+const expected = {
+  'users.sign-in': {
+    prefix: 'users.recipes.sign_in',
+    label: 'Iniciar sesión',
+    summary:
+      'Accede a una cuenta mediante un inicio de sesión autorizado por la aplicación.',
+    section: {
+      label: 'Seguridad de la cuenta',
+      description: 'Revisa el acceso a la cuenta y las sesiones activas.',
+    },
+    nav: [
+      {
+        label: 'Sesiones de seguridad',
+        description:
+          'Revisa las sesiones activas y cierra las de dispositivos desconocidos.',
+        noun: 'sesión de seguridad',
+      },
+    ],
+    surfaces: [{ label: 'Seguridad de la cuenta' }],
+  },
+  'users.roles-and-permissions': {
+    prefix: 'users.recipes.roles_permissions',
+    label: 'Roles y permisos',
+    summary:
+      'Gestiona los roles, las membresías, los permisos y el uso compartido controlado de la organización.',
+    section: {
+      label: 'Control de acceso',
+      description:
+        'Gestiona los roles, los permisos y el uso compartido revisado de la organización.',
+    },
+    nav: [
+      {
+        label: 'Roles',
+        description: 'Define conjuntos de permisos de la organización.',
+        noun: 'rol',
+      },
+      {
+        label: 'Permisos',
+        description: 'Revisa las operaciones disponibles para los roles.',
+        noun: 'permiso',
+      },
+    ],
+    surfaces: [],
+  },
+};
+
+it('retains authored recipe keys through scanning and changes presentation without changing wire values', () => {
+  expect(recipes.map(({ id }) => id).sort()).toEqual(
+    Object.keys(expected).sort(),
+  );
+  function assertCaptions(
+    source: object | undefined,
+    localized: object | undefined,
+    namespace: string,
+    captions: Record<string, string>,
+  ) {
+    for (const [field, text] of Object.entries(captions)) {
+      expect(source).toHaveProperty(`${field}Key`, `${namespace}.${field}`);
+      expect(localized).toHaveProperty(field, text);
+    }
+  }
+  for (const recipe of recipes) {
+    const before = JSON.stringify(recipe);
+    const copy = expected[recipe.id as keyof typeof expected];
+    const translated = localizeRecipeDefinition(recipe, translate);
+    const { prefix } = copy;
+    assertCaptions(recipe, translated, prefix, {
+      label: copy.label,
+      summary: copy.summary,
+    });
+    assertCaptions(recipe.group, translated.group, `${prefix}.group`, {
+      label: 'Acceso a la cuenta',
+      summary: 'Inicia sesión y gestiona las sesiones de la cuenta.',
+    });
+    assertCaptions(
+      recipe.section,
+      translated.section,
+      `${prefix}.section`,
+      copy.section,
+    );
+    expect(translated.id).toBe(recipe.id);
+    expect(translated.models).toEqual(recipe.models);
+    expect(translated.providers).toEqual(recipe.providers);
+    expect(translated.options).toEqual(recipe.options);
+    expect(translated.group?.id).toBe(recipe.group?.id);
+    expect(translated.section?.id).toBe(recipe.section?.id);
+    expect(recipe.nav).toHaveLength(copy.nav.length);
+    expect(translated.nav).toHaveLength(copy.nav.length);
+    for (const [index, item] of recipe.nav.entries()) {
+      assertCaptions(
+        item,
+        translated.nav[index],
+        `${prefix}.nav.${index}`,
+        copy.nav[index],
+      );
+      for (const field of ['model', 'key', 'filter', 'icon'] as const) {
+        expect(translated.nav[index][field]).toEqual(item[field]);
+      }
+    }
+    expect(recipe.surfaces ?? []).toHaveLength(copy.surfaces.length);
+    for (const [index, surface] of (recipe.surfaces ?? []).entries()) {
+      assertCaptions(
+        surface,
+        translated.surfaces?.[index],
+        `${prefix}.surfaces.${index}`,
+        copy.surfaces[index],
+      );
+      expect(translated.surfaces?.[index].kind).toBe(surface.kind);
+      expect(translated.surfaces?.[index].export).toBe(surface.export);
+    }
+    expect(JSON.stringify(recipe)).toBe(before);
+  }
 });

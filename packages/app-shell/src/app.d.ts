@@ -8,7 +8,10 @@ declare global {
     // interface Error {}
     // Session user, permissions, the authorized `tenantId`/`tenantContext`,
     // and the URL-selected tenant candidate (never authorization).
-    interface Locals extends SmrtRuntimeLocals {}
+    interface Locals extends SmrtRuntimeLocals {
+ i18n?: {locale: string; messages: Record<string,string>};
+ direction?: 'ltr' | 'rtl';
+ }
     // interface PageData {}
     // interface PageState {}
     // interface Platform {}

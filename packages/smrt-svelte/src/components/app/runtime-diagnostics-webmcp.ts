@@ -28,6 +28,7 @@ export interface RuntimeDiagnosticsWebMcpOwner {
 export const RUNTIME_DIAGNOSTICS_ENDPOINT = '/api/_runtime/diagnostics';
 
 export interface RegisterRuntimeDiagnosticsWebMcpOptions {
+  /** Trusted host fetch implementation. May return a constructed Response. */
   readonly fetchFn?: typeof fetch;
   /** Same-origin diagnostics endpoint. Defaults to `/api/_runtime/diagnostics`. */
   readonly endpoint?: string;
@@ -50,10 +51,7 @@ export function registerRuntimeDiagnosticsWebMcp(
   }
 
   const controller = new AbortController();
-  const tool = createRuntimeDiagnosticsWebMcpTool(
-    options.fetchFn ?? fetch,
-    options.endpoint,
-  );
+  const tool = createRuntimeDiagnosticsTool(options.fetchFn, options.endpoint);
   try {
     const registration = modelContext.registerTool(tool, {
       signal: controller.signal,
@@ -67,8 +65,16 @@ export function registerRuntimeDiagnosticsWebMcp(
 
 export function createRuntimeDiagnosticsWebMcpTool(
   fetchFn: typeof fetch,
+  endpoint?: string,
+): RuntimeDiagnosticsTool {
+  return createRuntimeDiagnosticsTool(fetchFn, endpoint);
+}
+
+function createRuntimeDiagnosticsTool(
+  fetchFn?: typeof fetch,
   endpoint: string = RUNTIME_DIAGNOSTICS_ENDPOINT,
 ): RuntimeDiagnosticsTool {
+  const hasInjectedFetch = typeof fetchFn === 'function';
   return Object.freeze({
     name: RUNTIME_DIAGNOSTICS_WEBMCP_TOOL_NAME,
     description:
@@ -85,32 +91,91 @@ export function createRuntimeDiagnosticsWebMcpTool(
       openWorldHint: false as const,
     }),
     async execute() {
-      let response: Response;
       try {
-        response = await fetchFn(endpoint, {
+        const target = resolveEndpoint(endpoint, hasInjectedFetch);
+        if (!target) return stableToolError('diagnostics_unavailable');
+
+        const response = await (fetchFn ?? fetch)(target.input, {
           method: 'GET',
+          mode: 'same-origin',
           credentials: 'same-origin',
           headers: { accept: 'application/json' },
         });
-      } catch {
-        return stableToolError('diagnostics_unavailable');
-      }
-      if (!response.ok) {
-        return stableToolError(
-          response.status === 401
-            ? 'authentication_required'
-            : response.status === 403
-              ? 'authorization_denied'
-              : 'diagnostics_unavailable',
-        );
-      }
-      try {
+        if (!hasTrustedResponse(response, target.origin, hasInjectedFetch)) {
+          return stableToolError('diagnostics_unavailable');
+        }
+        if (!response.ok) {
+          return stableToolError(
+            response.status === 401
+              ? 'authentication_required'
+              : response.status === 403
+                ? 'authorization_denied'
+                : 'diagnostics_unavailable',
+          );
+        }
         return JSON.stringify(await response.json());
       } catch {
         return stableToolError('diagnostics_unavailable');
       }
     },
   });
+}
+
+function resolveEndpoint(
+  endpoint: string,
+  hasInjectedFetch: boolean,
+): { input: string; origin: string | undefined } | undefined {
+  const location = globalThis.location;
+  if (!location) {
+    // Without a browser origin only host-injected relative endpoints can be
+    // used. Two parser bases distinguish them from absolute or network paths.
+    const origins = ['https://first.invalid', 'https://second.invalid'];
+    if (
+      hasInjectedFetch &&
+      origins.every((origin) =>
+        isSameOriginHttp(new URL(endpoint, origin), origin),
+      )
+    ) {
+      return { input: endpoint, origin: undefined };
+    }
+    return undefined;
+  }
+
+  const origin = globalThis.origin ?? location.origin;
+  const url = new URL(endpoint, globalThis.document?.baseURI ?? location.href);
+  if (isSameOriginHttp(url, origin)) {
+    // Preserve injected fetch inputs while pinning the actual browser request
+    // to the URL already checked against the document's security origin.
+    return { input: hasInjectedFetch ? endpoint : url.href, origin };
+  }
+  return undefined;
+}
+
+function hasTrustedResponse(
+  response: Response,
+  origin: string | undefined,
+  hasInjectedFetch: boolean,
+): boolean {
+  if (
+    response.type === 'opaque' ||
+    response.type === 'opaqueredirect' ||
+    response.type === 'error'
+  ) {
+    return false;
+  }
+  if (response.url === '') return hasInjectedFetch && !response.redirected;
+  return (
+    origin !== undefined && isSameOriginHttp(new URL(response.url), origin)
+  );
+}
+
+function isSameOriginHttp(url: URL, origin: string): boolean {
+  return (
+    (url.protocol === 'https:' || url.protocol === 'http:') &&
+    url.origin === origin &&
+    !url.username &&
+    !url.password
+  );
 }
 
 function stableToolError(code: string): string {

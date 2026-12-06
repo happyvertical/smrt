@@ -82,23 +82,38 @@ export class Lead extends SmrtObject {
   tenantId: string | null = null;
 
   /** Short descriptive name of the prospect/deal-to-be. */
-  @field({ description: 'What you call this lead.' })
+  @field({
+    description: 'What you call this lead.',
+    descriptionKey: 'sales.fields.lead.name.description',
+  })
   name: string = '';
 
   /** Primary human contact name. */
-  @field({ description: 'The person to talk to.' })
+  @field({
+    description: 'The person to talk to.',
+    descriptionKey: 'sales.fields.lead.contactname.description',
+  })
   contactName: string = '';
 
   /** Primary contact email. */
-  @field({ description: 'Their email address.' })
+  @field({
+    description: 'Their email address.',
+    descriptionKey: 'sales.fields.lead.email.description',
+  })
   email: string = '';
 
   /** Primary contact phone. */
-  @field({ description: 'Their phone number.' })
+  @field({
+    description: 'Their phone number.',
+    descriptionKey: 'sales.fields.lead.phone.description',
+  })
   phone: string = '';
 
   /** Prospect organization/company name. */
-  @field({ description: 'The company they are with.' })
+  @field({
+    description: 'The company they are with.',
+    descriptionKey: 'sales.fields.lead.organizationname.description',
+  })
   organizationName: string = '';
 
   /**
@@ -109,13 +124,17 @@ export class Lead extends SmrtObject {
   profileId: string = '';
 
   /** Owning sales rep (assignment). Empty while unassigned. */
-  @field({ description: 'The sales representative who owns this lead.' })
+  @field({
+    description: 'The sales representative who owns this lead.',
+    descriptionKey: 'sales.fields.lead.ownerrepid.description',
+  })
   @foreignKey('SalesRepresentative')
   ownerRepId: string = '';
 
   /** Lifecycle status; transitions are save-guarded (see module map). */
   @field({
     description: 'Where the lead stands, for example new or qualified.',
+    descriptionKey: 'sales.fields.lead.status.description',
   })
   status: LeadStatus = 'new';
 

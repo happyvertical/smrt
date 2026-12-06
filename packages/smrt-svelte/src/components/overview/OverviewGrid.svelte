@@ -30,7 +30,13 @@ import { flipRow } from '../workspace/admin-shell/motion.js';
 import ShellIconButton from '../workspace/admin-shell/ShellIconButton.svelte';
 import ShellSectionIcon from '../workspace/admin-shell/ShellSectionIcon.svelte';
 import type { OverviewOpResult } from './controller.svelte.js';
+import { overviewTitleEdited } from './controller.svelte.js';
 import type { OverviewGridProps } from './grid-types.js';
+import {
+  overviewTitleVariables,
+  resolveOverviewWidgetTitle,
+  widgetText,
+} from './presentation.js';
 import { spanFromKey, spanFromPointer } from './resize.js';
 import { defaultWidgetOptions } from './schema.js';
 import type {
@@ -53,7 +59,9 @@ let {
   iconComponent,
 }: OverviewGridProps = $props();
 
-const { t, locale } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(i18n.locale);
 const uid = $props.id();
 const LIST = '__smrt-overview__';
 const shellLayout = tryUseShellLayout();
@@ -77,15 +85,11 @@ interface Row {
 const rows = $derived<Row[]>(
   controller.document.widgets.map((widget) => {
     const def = registry.get(widget.type);
-    const custom =
-      typeof widget.options.title === 'string'
-        ? widget.options.title.trim()
-        : '';
     const entry = controller.entry(widget);
     return {
       widget,
       def,
-      title: custom || (def ? t(def.title) : widget.type),
+      title: resolveOverviewWidgetTitle(widget, def, t),
       status: entry.status,
       data: entry.data,
       loadedAt: entry.loadedAt,
@@ -288,7 +292,7 @@ function startConfigure(row: Row): void {
 
 function titleFor(type: string): string {
   const def = registry.get(type);
-  return def ? t(def.title) : type;
+  return def ? widgetText(t, def.title, def.titleKey) : type;
 }
 
 function chooseType(type: string): void {
@@ -308,13 +312,20 @@ function chooseType(type: string): void {
   }
 }
 
-function saveOptions(options: OverviewOptions): WidgetOptionIssue[] | null {
+function saveOptions(
+  options: OverviewOptions,
+  edit?: { changedKeys: readonly string[] },
+): WidgetOptionIssue[] | null {
   const current = configure;
   if (!current) return null;
   const result: OverviewOpResult =
     current.id === null
       ? controller.add(current.type, options)
-      : controller.setOptions(current.id, options);
+      : controller.setOptions(current.id, options, {
+          preserveTitlePresentation:
+            !!edit && !edit.changedKeys.includes('title'),
+          [overviewTitleEdited]: edit?.changedKeys.includes('title'),
+        });
   if (result.ok) {
     say(
       t(
@@ -335,6 +346,19 @@ function saveOptions(options: OverviewOptions): WidgetOptionIssue[] | null {
   return null;
 }
 
+const configureWidget = $derived(
+  configure?.id
+    ? controller.document.widgets.find((widget) => widget.id === configure?.id)
+    : undefined,
+);
+const configureTitlePresentation = $derived(
+  configureWidget?.titleKey
+    ? {
+        key: configureWidget.titleKey,
+        variables: overviewTitleVariables(configureWidget, t),
+      }
+    : undefined,
+);
 const configureDef = $derived(
   configure ? registry.get(configure.type) : undefined,
 );
@@ -521,8 +545,8 @@ const headingTag = $derived(`h${headingLevel}`);
               <span class="smrt-overview__choice" data-smrt-part="trigger">
                 {#if def.icon}<ShellSectionIcon name={def.icon} {iconComponent} />{/if}
                 <span class="smrt-overview__choice-text" data-smrt-part="label">
-                  <strong>{t(def.title)}</strong>
-                  {#if def.description}<small>{t(def.description)}</small>{/if}
+                  <strong>{widgetText(t, def.title, def.titleKey)}</strong>
+                  {#if def.description}<small>{widgetText(t, def.description, def.descriptionKey)}</small>{/if}
                 </span>
               </span>
             </Button>
@@ -542,6 +566,7 @@ const headingTag = $derived(`h${headingLevel}`);
         <WidgetOptionsForm
           definition={configureDef}
           initial={configure.initial}
+          titlePresentation={configureTitlePresentation}
           {models}
           optionsEditor={optionEditors?.get(configure.type) ?? configureDef.optionsEditor}
           onsave={saveOptions}

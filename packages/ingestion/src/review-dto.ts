@@ -94,6 +94,8 @@ export interface Assignment {
 export interface InboxEntry {
   item: IntakeItemDTO;
   label: string;
+  /** Present when the framework supplied the default label. */
+  labelFallback?: { kind: 'intake'; shortId: string };
   state: InboxState;
   assignment: Assignment;
   /**

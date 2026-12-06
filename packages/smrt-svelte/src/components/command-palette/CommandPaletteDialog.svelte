@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * CommandPaletteDialog - the palette itself: a modal with a search box and a
  * grouped result list, driven by a {@link CommandPaletteController}.
@@ -26,7 +31,7 @@ import { palettePicker } from './context.js';
 import type { CommandPaletteController } from './controller.svelte.js';
 import {
   DEFAULT_PALETTE_HOTKEYS,
-  formatPaletteHotkey,
+  formatLocalizedPaletteHotkey,
   isApplePlatform,
   isPaletteHotkeyEvent,
   type PaletteHotkey,
@@ -56,7 +61,6 @@ let {
   placeholder,
 }: Props = $props();
 
-const { t } = useI18n();
 const pick = palettePicker(() => paletteProp);
 const palette = $derived(pick());
 const uid = $props.id();
@@ -200,7 +204,7 @@ const inputLabel = $derived(label ?? t(M['ui.command_palette.input_label']));
           <div class="smrt-command-palette-dialog__heading" id={`${listId}-g${sectionIndex}`} data-smrt-part="label">{section.label}</div>
           {#each section.results as result (result.key)}
             {@const path = iconPath(result.item.icon)}
-            {@const shortcut = result.item.shortcut ? formatPaletteHotkey(result.item.shortcut, apple) : ''}
+            {@const shortcut = result.item.shortcut ? formatLocalizedPaletteHotkey(result.item.shortcut, apple, t) : ''}
             <!-- The combobox input owns the keyboard (aria-activedescendant); rows are pointer targets. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
@@ -250,7 +254,7 @@ const inputLabel = $derived(label ?? t(M['ui.command_palette.input_label']));
     <div class="smrt-command-palette-dialog__hints" aria-hidden="true" data-smrt-part="description">
       <span><kbd>↑</kbd><kbd>↓</kbd> {t(M['ui.command_palette.hint_move'])}</span>
       <span><kbd>↵</kbd> {t(M['ui.command_palette.hint_select'])}</span>
-      <span><kbd>Esc</kbd> {t(M['ui.command_palette.hint_close'])}</span>
+      <span><kbd>{t(L["ui.localized.command_palette_dialog.esc"])}</kbd> {t(M['ui.command_palette.hint_close'])}</span>
     </div>
 
     <div class="smrt-command-palette-dialog__live" role="status" aria-live="polite" data-smrt-part="status">{statusText}</div>

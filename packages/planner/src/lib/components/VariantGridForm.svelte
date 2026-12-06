@@ -1,4 +1,13 @@
 <script lang="ts">
+import {
+  type PlannerDisplayMessage,
+  plannerErrorMessage,
+} from '../i18n/stock.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { TagsInput } from '@happyvertical/smrt-ui/forms';
 import { useDataSource } from '../data/context.ts';
 import type { ActiveForm } from '../forms/active.ts';
@@ -17,6 +26,7 @@ import {
   planGridSave,
   skuCode,
 } from '../forms/variantGrid.ts';
+import { plannerCount } from '../i18n/count.js';
 import type { VariantGridForm } from '../recipes/types.ts';
 import '../styles/planner-forms.css';
 import FieldInput from './FieldInput.svelte';
@@ -40,7 +50,7 @@ let grid = $state<GridState>(blankGrid(active, catalogModels));
 let existing = $state<ExistingGrid | undefined>(undefined);
 // svelte-ignore state_referenced_locally
 let loaded = $state(id === undefined);
-let error = $state('');
+let error = $state<PlannerDisplayMessage>('');
 
 async function load(productId: string) {
   const found = await loadGrid(source, active, catalogModels, productId);
@@ -93,14 +103,20 @@ async function save(event: SubmitEvent) {
   event.preventDefault();
   error = '';
   if (combos.length === 0) {
-    error = 'Add at least one value to sell, such as a size or a color.';
+    error = {
+      key: M[
+        'planner.copy.add_at_least_one_value_to_sell_such_as_a_size_or_a_colo_830997'
+      ],
+    };
     return;
   }
   try {
     await source.apply(planGridSave(active, catalogModels, grid, existing));
     onsaved();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : 'Could not save.';
+    error = plannerErrorMessage(cause, {
+      key: M['planner.copy.could_not_save_4ff8fa'],
+    });
   }
 }
 </script>
@@ -123,10 +139,10 @@ async function save(event: SubmitEvent) {
 {/snippet}
 
 {#if !loaded}
-  <p data-smrt-component="VariantGridForm">Loading...</p>
+  <p data-smrt-component="VariantGridForm">{i18n.t(M["planner.copy.loading_47d2a5"])}</p>
 {:else}
   <form class="smrt-planner-form__root" onsubmit={save} data-smrt-component="VariantGridForm">
-    <h3>{id === undefined ? `New ${active.form.label.toLowerCase()}` : `Edit ${active.form.label.toLowerCase()}`}</h3>
+    <h3>{id === undefined ? i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: active.form.label.toLowerCase() }) : i18n.t(M["planner.copy.edit_value1_b3cfc6"], { value1: active.form.label.toLowerCase() })}</h3>
     {#each productInputs as { field, catalogField } (field.id)}
       <FieldInput
         field={{ ...catalogField, required: field.required ?? catalogField.required }}
@@ -141,7 +157,7 @@ async function save(event: SubmitEvent) {
     {#each active.form.axes as axis (axis.name)}
       <TagsInput
         label={axis.label}
-        placeholder={`Add a ${axis.label.replace(/s$/i, '').toLowerCase()}`}
+        placeholder={i18n.t(M["planner.copy.add_a_value1_1c8975"], { value1: axis.label.replace(/s$/i, '').toLowerCase() })}
         values={grid.axes[axis.name] ?? []}
         onvalueschange={(values) => (grid.axes[axis.name] = cleanValues(values))}
       />
@@ -149,19 +165,18 @@ async function save(event: SubmitEvent) {
 
     <div class="smrt-planner-form__grid" role="group" aria-labelledby={`${active.form.id}-grid`}>
       <h4 id={`${active.form.id}-grid`}>
-        {usedAxes.map((a, i) => (i === 0 ? a.label : a.label.toLowerCase())).join(' by ') || 'Combinations'}
+        {usedAxes.map((a, i) => (i === 0 ? a.label : a.label.toLowerCase())).join(` ${i18n.t(M['planner.copy.by_a7e2d2'])} `) || i18n.t(M["planner.copy.combinations_fcf218"])}
         <small>
-          {combos.length} {combos.length === 1 ? 'combination' : 'combinations'}, one
-          SKU each{cellInputs.length ? `, with ${cellInputs.map((c) => c.field.label.toLowerCase()).join(' and ')} for each` : ''}
+          {plannerCount(combos.length, 'combinations', i18n.locale, i18n.t)}{i18n.t(M["planner.copy.one_sku_each_d052e7"])}{cellInputs.length ? i18n.t(M["planner.copy.with_value1_for_each_f22c20"], { value1: new Intl.ListFormat(i18n.locale, { type: 'conjunction' }).format(cellInputs.map((c) => c.field.label.toLowerCase())) }) : ''}
         </small>
       </h4>
       {#if combos.length === 0}
-        <p class="smrt-variant-grid-form__meta" data-smrt-part="meta">Add sizes or colors above to build the grid.</p>
+        <p class="smrt-variant-grid-form__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.add_sizes_or_colors_above_to_build_the_grid_173af7"])}</p>
       {:else if matrix && rowAxis && colAxis}
         <div class="smrt-variant-grid-form__scroll" data-smrt-part="panel">
           <table>
             <caption class="smrt-variant-grid-form__visually-hidden" data-smrt-part="caption">
-              {rowAxis.label} by {colAxis.label.toLowerCase()}
+              {rowAxis.label} {i18n.t(M["planner.copy.by_a7e2d2"])} {colAxis.label.toLowerCase()}
             </caption>
             <thead>
               <tr>
@@ -187,7 +202,7 @@ async function save(event: SubmitEvent) {
       {:else}
         <div class="smrt-variant-grid-form__scroll" data-smrt-part="panel">
           <table>
-            <caption class="smrt-variant-grid-form__visually-hidden" data-smrt-part="caption">Combinations</caption>
+            <caption class="smrt-variant-grid-form__visually-hidden" data-smrt-part="caption">{i18n.t(M["planner.copy.combinations_fcf218"])}</caption>
             <thead>
               <tr>
                 {#each usedAxes as axis (axis.name)}
@@ -211,10 +226,10 @@ async function save(event: SubmitEvent) {
       {/if}
     </div>
 
-    {#if error}<p class="smrt-planner-form__error" role="alert">{error}</p>{/if}
+    {#if error}<p class="smrt-planner-form__error" role="alert">{i18n.message(error)}</p>{/if}
     <div class="smrt-planner-form__actions">
-      <button type="submit">Save</button>
-      <button type="button" class="smrt-variant-grid-form__secondary" onclick={oncancel} data-smrt-part="action">Cancel</button>
+      <button type="submit">{i18n.t(M["planner.copy.save_1509f5"])}</button>
+      <button type="button" class="smrt-variant-grid-form__secondary" onclick={oncancel} data-smrt-part="action">{i18n.t(M["planner.copy.cancel_19766e"])}</button>
     </div>
   </form>
 {/if}

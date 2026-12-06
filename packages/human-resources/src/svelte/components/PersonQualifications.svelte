@@ -8,6 +8,7 @@
 
 import { Button, StatusBadge } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import {
   DEFAULT_EXPIRING_SOON_DAYS,
@@ -19,7 +20,8 @@ import {
   qualificationStateLabelKey,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface PersonQualificationsProps {
   /** The person's qualifications, in the host's order. */
@@ -43,6 +45,13 @@ function distance(daysUntilExpiry: number): string {
   const { key, days } = expiryDistance(daysUntilExpiry);
   return t(key, { days });
 }
+function calendarDate(value: string): string {
+  return formatLocalizedDate(value, {
+    locale: i18n.locale,
+    timeZone: 'UTC',
+    options: { year: 'numeric', month: 'short', day: 'numeric' },
+  });
+}
 </script>
 
 {#if qualifications.length === 0}
@@ -53,6 +62,9 @@ function distance(daysUntilExpiry: number): string {
   <ul class="smrt-person-qualifications__root" data-smrt-component="PersonQualifications">
     {#each qualifications as qualification (qualification.id)}
       {@const state = qualificationExpiryState(qualification, expiringSoonDays)}
+      <!-- Expiring soon is derived from valid, never read as a stored status. -->
+      {@const stateLabelKey = state === 'expiring-soon' && qualification.status !== 'valid' ? undefined : qualificationStateLabelKey(state)}
+      {@const kindLabelKey = qualificationKindLabelKey(qualification.kind)}
       <li class="smrt-person-qualifications__row" data-state={state} data-smrt-part="row">
         <div class="smrt-person-qualifications__main" data-smrt-part="body">
           {#if onselect}
@@ -68,7 +80,7 @@ function distance(daysUntilExpiry: number): string {
             <span class="smrt-person-qualifications__name" data-smrt-part="title">{qualification.name}</span>
           {/if}
           <span class="smrt-person-qualifications__detail" data-smrt-part="description">
-            <span>{t(qualificationKindLabelKey(qualification.kind))}</span>
+            <span>{kindLabelKey ? t(kindLabelKey) : (qualification.kind ?? '')}</span>
             {#if qualification.issuingBody}
               <span>{qualification.issuingBody}</span>
             {/if}
@@ -80,19 +92,20 @@ function distance(daysUntilExpiry: number): string {
           </span>
         </div>
         <div class="smrt-person-qualifications__dates" data-smrt-part="meta">
-          <span>{t(M['human_resources.person_qualifications.issued_on'], { date: qualification.issuedOn })}</span>
+          <span>{t(M['human_resources.person_qualifications.issued_on'], { date: calendarDate(qualification.issuedOn) })}</span>
           {#if qualification.expiresOn === null}
             <span>{t(M['human_resources.person_qualifications.no_expiry'])}</span>
           {:else}
-            <span>{t(M['human_resources.person_qualifications.expires_on'], { date: qualification.expiresOn })}</span>
-            {#if qualification.daysUntilExpiry !== null && (state === 'valid' || state === 'expiring-soon' || state === 'expired')}
+            <span>{t(M['human_resources.person_qualifications.expires_on'], { date: calendarDate(qualification.expiresOn) })}</span>
+            {#if stateLabelKey && qualification.daysUntilExpiry !== null && (state === 'valid' || state === 'expiring-soon' || state === 'expired')}
               <span class="smrt-person-qualifications__distance" data-smrt-part="meta">{distance(qualification.daysUntilExpiry)}</span>
             {/if}
           {/if}
         </div>
         <StatusBadge
-          status={qualificationStateBadgeKey(state)}
-          label={t(qualificationStateLabelKey(state))}
+          status={stateLabelKey ? qualificationStateBadgeKey(state) : 'inactive'}
+          label={stateLabelKey ? t(stateLabelKey) : (qualification.status ?? '')}
+          case={stateLabelKey ? 'capitalize' : 'as-is'}
           size="sm"
         />
       </li>

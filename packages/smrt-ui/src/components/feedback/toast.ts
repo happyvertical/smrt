@@ -2,12 +2,18 @@ export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
 
 export interface ToastAction {
   label: string;
+  labelKey?: string;
+  labelVariables?: Record<string, unknown>;
   run(): void | Promise<void>;
 }
 
 export interface Toast {
   id: string;
   title?: string;
+  titleKey?: string;
+  titleVariables?: Record<string, unknown>;
+  messageKey?: string;
+  messageVariables?: Record<string, unknown>;
   message: string;
   variant: ToastVariant;
   duration: number;
@@ -81,6 +87,18 @@ export function createToaster(options: ToasterOptions = {}): Toaster {
       id,
       message: normalized.message,
       title: normalized.title,
+      ...(normalized.titleKey !== undefined
+        ? { titleKey: normalized.titleKey }
+        : {}),
+      ...(normalized.titleVariables !== undefined
+        ? { titleVariables: normalized.titleVariables }
+        : {}),
+      ...(normalized.messageKey !== undefined
+        ? { messageKey: normalized.messageKey }
+        : {}),
+      ...(normalized.messageVariables !== undefined
+        ? { messageVariables: normalized.messageVariables }
+        : {}),
       variant: normalized.variant ?? 'info',
       duration:
         normalized.duration ??

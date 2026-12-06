@@ -10,6 +10,7 @@ export default defineConfig({
     rolldownOptions: {
       input: [
         'index',
+        'localization',
         'notifications',
         'tools-dock',
         'mcp-apps-binding',
@@ -19,6 +20,7 @@ export default defineConfig({
         'file-upload',
         'activity-ticker',
         'phone-heading',
+        'r63-forms/index',
         'forced-colors',
         'styleless',
       ].map((entry) =>

@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { DropdownPlacement } from '@happyvertical/smrt-ui';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Avatar, Button } from '@happyvertical/smrt-ui/ui';
 import { tick } from 'svelte';
 import { M } from '../../../i18n/strings.workspace.js';
@@ -101,9 +101,11 @@ const badgeCount = (value: number | null | undefined): number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
     ? Math.floor(value)
     : 0;
-const badgeText = (count: number): string => (count > 99 ? '99+' : `${count}`);
+const badgeText = (count: number): string =>
+  `${formatLocalizedNumber(Math.min(99, count), { locale: i18n.locale })}${count > 99 ? '+' : ''}`;
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const menuId = `smrt-account-menu-${instanceId}`;
 const identityLabel = $derived(userLabel || userName);

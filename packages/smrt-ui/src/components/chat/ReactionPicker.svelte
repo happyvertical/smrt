@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 /**
  * ReactionPicker — a labelled group of emoji reaction buttons.
  *
@@ -31,12 +32,12 @@ export interface Props {
 
 const DEFAULT_EMOJIS = ['👍', '❤️', '😂', '🎉', '😮', '😢'];
 const EMOJI_LABELS: Record<string, string> = {
-  '👍': 'Thumbs up',
-  '❤️': 'Heart',
-  '😂': 'Laugh',
-  '🎉': 'Celebrate',
-  '😮': 'Surprised',
-  '😢': 'Sad',
+  '👍': 'ui.reaction_picker.thumbs_up',
+  '❤️': 'ui.reaction_picker.heart',
+  '😂': 'ui.reaction_picker.laugh',
+  '🎉': 'ui.reaction_picker.celebrate',
+  '😮': 'ui.reaction_picker.surprised',
+  '😢': 'ui.reaction_picker.sad',
 };
 
 const {
@@ -54,7 +55,7 @@ const groupLabel = $derived(label ?? t(M['ui.reaction_picker.label']));
 function nameFor(emoji: string): string {
   return (
     emojiLabel?.(emoji) ??
-    EMOJI_LABELS[emoji] ??
+    (EMOJI_LABELS[emoji] ? t(EMOJI_LABELS[emoji]) : undefined) ??
     t(M['ui.reaction_picker.react_with'], { emoji })
   );
 }

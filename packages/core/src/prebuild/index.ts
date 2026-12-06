@@ -369,6 +369,12 @@ declare module '@smrt/web' {
     default?: unknown;
     /** Developer-authored \`@field({ description })\` (#2046) — end-user help seed. */
     description?: string;
+  descriptionKey?: string | null;
+  label?: string;
+  labelKey?: string | null;
+  /** Presentation only; canonical enum values and control roles are unchanged. */
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
+  enumLabels?: Readonly<Record<string, string>>;
     /** Static \`@field({ ui })\` hints (#2046). */
     ui?: SmrtWebFieldUIHints;
   }
@@ -433,6 +439,9 @@ declare module '@smrt/web' {
     className: string;
     endpoint: string;
     idField: string;
+    displayLabelField?: string;
+    listFields?: string[];
+    displayLabelProjection?: { via: string; field: string; fallback: string; fallbackKey?: string };
     actions: string[];
     fields: Record<string, SmrtWebFieldDefinition>;
     /** Manifest-derived relationship edges to sibling REST collections. */

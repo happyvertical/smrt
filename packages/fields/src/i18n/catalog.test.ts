@@ -43,3 +43,24 @@ it('discovers generated form help labels and empty states in the pure en/es cata
     ).toMatchObject({ key, locale, template });
   }
 });
+
+it('ships an exact Spanish translation for every generated and policy-control key', () => {
+  const english = messageCatalog.messages.filter(
+    (entry) => entry.locale === 'en',
+  );
+  expect(english.length).toBeGreaterThan(100);
+  const spanish = new Map(
+    messageCatalog.messages
+      .filter((entry) => entry.locale === 'es')
+      .map((entry) => [entry.key, entry.template]),
+  );
+  expect([...spanish.keys()].sort()).toEqual(
+    english.map((entry) => entry.key).sort(),
+  );
+  for (const source of english) {
+    expect(
+      getMessagePlaceholders(spanish.get(source.key) ?? ''),
+      source.key,
+    ).toEqual(getMessagePlaceholders(source.template));
+  }
+});

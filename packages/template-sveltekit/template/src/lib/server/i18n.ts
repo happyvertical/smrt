@@ -1,3 +1,4 @@
+import { documentLocaleTransform } from './document-locale.js';
 import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
 import type { ServerLoadEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
@@ -7,9 +8,9 @@ import { languagePreferences } from '#lib/server/languages.js';
 import { runtime } from '#lib/server/smrt.js';
 
 /** Shared page-load contract for ordinary and cookbook hosts; authority stays in locals. */
-export async function loadLanguageState(event: Pick<ServerLoadEvent, 'locals' | 'url' | 'request' | 'cookies' | 'depends'>) {
+export async function loadLanguageState(event: Pick<ServerLoadEvent, 'locals' | 'url' | 'request' | 'cookies'> & Partial<Pick<ServerLoadEvent, 'depends'>>) {
   const explicit = event.url.searchParams.get('lang');
-  event.depends('smrt:i18n');
+  event.depends?.('smrt:i18n');
   const tenantId = event.locals.tenantId ?? null;
   const preferences = await languagePreferences(tenantId);
   const languageConfiguration = await preferences.getPreferences();
@@ -33,16 +34,25 @@ export async function loadLanguageState(event: Pick<ServerLoadEvent, 'locals' | 
 export function withLanguageDocument(handle: Handle): Handle {
   return ({ event, resolve }) => handle({
     event,
-    resolve: async (authorizedEvent, options) => resolve(authorizedEvent, {
-      ...options,
-      transformPageChunk: async (chunk) => {
-        const html = options?.transformPageChunk
-          ? (await options.transformPageChunk(chunk)) ?? chunk.html
-          : chunk.html;
-        return html
-          .replaceAll('%smrt.locale%', authorizedEvent.locals.i18n?.locale ?? 'en')
-          .replaceAll('%smrt.direction%', authorizedEvent.locals.direction ?? 'ltr');
-      },
-    }),
+    resolve: async (authorizedEvent, options) => {
+      const transform = documentLocaleTransform(() => ({
+        locale: authorizedEvent.locals.i18n?.locale ?? 'en',
+        direction: authorizedEvent.locals.direction ?? 'ltr',
+      }));
+      return resolve(authorizedEvent, {
+        ...options,
+        transformPageChunk: async (chunk) => {
+          const html = options?.transformPageChunk
+            ? (await options.transformPageChunk(chunk)) ?? chunk.html
+            : chunk.html;
+          return transform({ ...chunk, html });
+        },
+      });
+    },
   });
+}
+
+/** Native POSTs do not run page loads. Resolve the same verified request policy. */
+export async function nativeLanguageSnapshot(event: Parameters<typeof loadLanguageState>[0]) {
+  return (await loadLanguageState(event)).i18n;
 }

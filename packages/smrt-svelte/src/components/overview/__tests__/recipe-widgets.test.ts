@@ -1,5 +1,7 @@
 import type {
   RecipeDefinition,
+  RecipeWidgetOption,
+  RecipeWidgetOptionChoice,
   RecipeWidgetOptionType,
   RecipeWidgetSurface,
 } from '@happyvertical/smrt-types';
@@ -17,7 +19,12 @@ import {
   resolveWidgetComponents,
   resolveWidgetOptionsEditors,
 } from '../registry.js';
-import type { OverviewDefinition, WidgetOptionType } from '../types.js';
+import type {
+  OverviewDefinition,
+  WidgetOptionChoice,
+  WidgetOptionField,
+  WidgetOptionType,
+} from '../types.js';
 import { w } from './fixtures.js';
 
 type Equal<A, B> =
@@ -27,6 +34,12 @@ type Equal<A, B> =
 
 // Fails typecheck when the recipe option vocabulary and the overview one diverge.
 const sameOptionTypes: Equal<RecipeWidgetOptionType, WidgetOptionType> = true;
+const sameOptionKeys: Equal<keyof RecipeWidgetOption, keyof WidgetOptionField> =
+  true;
+const sameChoiceKeys: Equal<
+  keyof RecipeWidgetOptionChoice,
+  keyof WidgetOptionChoice
+> = true;
 
 const FakeComponent = () => {};
 const FakeEditor = () => {};
@@ -77,8 +90,45 @@ const page = (id: string): OverviewDefinition => ({ id, defaults: [] });
 describe('registerRecipeWidgets (#3727)', () => {
   it('keeps the option vocabularies in step', () => {
     expect(sameOptionTypes).toBe(true);
+    expect(sameOptionKeys).toBe(true);
+    expect(sameChoiceKeys).toBe(true);
   });
 
+  it('retains explicit widget, option and choice presentation keys without changing wire values', async () => {
+    const keyed: RecipeWidgetSurface = {
+      ...surface,
+      labelKey: 'app.sales.title',
+      descriptionKey: 'app.sales.description',
+      options: [
+        {
+          key: 'style',
+          type: 'enum',
+          label: 'Style',
+          labelKey: 'app.sales.style',
+          help: 'Chart style',
+          helpKey: 'app.sales.help',
+          default: 'bar',
+          choices: [{ value: 'bar', label: 'Bar', labelKey: 'app.sales.bar' }],
+        },
+      ],
+    };
+    const registry = createWidgetRegistry();
+    await registerRecipeWidgets(
+      registry,
+      [recipe('shop.sales', keyed)],
+      resolver().resolveExport,
+    );
+    const definition = registry.get('sales-total');
+    expect(definition?.titleKey).toBe('app.sales.title');
+    expect(definition?.descriptionKey).toBe('app.sales.description');
+    expect(definition?.options[0]).toMatchObject({
+      key: 'style',
+      labelKey: 'app.sales.style',
+      helpKey: 'app.sales.help',
+      default: 'bar',
+      choices: [{ value: 'bar', labelKey: 'app.sales.bar' }],
+    });
+  });
   it('registers a widget definition from the manifest without importing anything', async () => {
     const registry = createWidgetRegistry();
     const { resolveExport, calls } = resolver();

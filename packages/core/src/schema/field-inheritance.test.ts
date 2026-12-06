@@ -10,7 +10,7 @@ import {
   resolveInheritedFields,
 } from './field-inheritance.js';
 
-type F = InheritableField & { unique?: boolean };
+type F = InheritableField & { unique?: boolean; label?: string };
 
 const link = (
   name: string,
@@ -334,6 +334,65 @@ describe.each([
       expect(cleared?._meta).not.toHaveProperty(key);
       expect(leaf).not.toHaveProperty(key);
       expect(leaf?._meta).not.toHaveProperty(key);
+    }
+  });
+
+  it.each([
+    'manifest',
+    'registry',
+  ] as const)('preserves nullable caption opt-outs through unlisted and stated declarations (%s)', (representation) => {
+    for (const key of ['labelKey', 'descriptionKey']) {
+      for (const listed of [false, true]) {
+        for (const placement of ['top', 'meta']) {
+          const declared: F = {
+            type: 'text',
+            ...(placement === 'top' ? { [key]: null } : {}),
+            _meta: {
+              ...(placement === 'meta' ? { [key]: null } : {}),
+              ...(listed ? { __statedOptions: [key] } : {}),
+            },
+          };
+          const cleared = resolve(
+            strategy,
+            [],
+            { n: declared },
+            representation,
+          ).get('n');
+          expect(cleared?._meta?.[key]).toBeNull();
+          if (placement === 'top') expect(cleared?.[key]).toBeNull();
+          if (!cleared) throw new Error('missing caption field');
+          const inherited = resolve(
+            strategy,
+            [
+              link('Parent', { n: { type: 'text', [key]: 'parent.key' } }),
+              link('Child', { n: cleared }),
+            ],
+            { n: { type: 'text' } },
+            representation,
+          ).get('n');
+          expect(inherited?._meta?.[key]).toBeNull();
+          expect(inherited?.[key]).toBeNull();
+        }
+      }
+      const omitted = resolve(
+        strategy,
+        [],
+        { n: { type: 'text' } },
+        representation,
+      ).get('n');
+      expect(omitted).not.toHaveProperty(key);
+      expect(omitted?._meta ?? {}).not.toHaveProperty(key);
+      const literal = resolve(
+        strategy,
+        [link('Parent', { n: { type: 'text', [key]: 'parent.key' } })],
+        {
+          n: { type: 'text', [key]: 'child.key', label: '', description: 'N' },
+        },
+        representation,
+      ).get('n');
+      expect(literal?.[key]).toBe('child.key');
+      expect(literal?.label).toBe('');
+      expect(literal?.description).toBe('N');
     }
   });
 

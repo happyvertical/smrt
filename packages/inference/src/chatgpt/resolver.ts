@@ -18,6 +18,7 @@ import type {
   InferenceResolver,
   InferenceResolverContext,
 } from '@happyvertical/smrt-core';
+import { AUTO_TIER } from '../tier-request.js';
 import {
   CHATGPT_PLAN_PROVIDER,
   type ChatGPTPlanConnection,
@@ -50,7 +51,7 @@ export function createChatGPTPlanResolver(
       if (!(await options.appliesTo(request)))
         return fallback?.resolve(request, context);
       const tierResolved =
-        request.tier === 'auto' ? 'good' : (request.tier ?? 'good');
+        request.tier === AUTO_TIER ? 'good' : (request.tier ?? 'good');
       if (!(await options.connection.status()).signedIn)
         return {
           tierResolved,

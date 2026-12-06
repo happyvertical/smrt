@@ -6,6 +6,7 @@ import type {
   ModelRecord,
   WriteValue,
 } from '../data/source.ts';
+import { PlannerPresentationError } from '../i18n/translate.js';
 import type {
   RecipeFormField,
   RecipeFormRecord,
@@ -17,7 +18,14 @@ export type ModelLookup = (qualified: string) => CatalogModel;
 
 export const catalogModels: ModelLookup = (qualified) => {
   const found = getModelByQualifiedName(qualified);
-  if (!found) throw new Error(`The catalog has no model ${qualified}`);
+  if (!found)
+    throw new PlannerPresentationError(
+      `The catalog has no model ${qualified}`,
+      {
+        key: 'planner.copy.the_catalog_has_no_model_model_9d4a19',
+        vars: { model: qualified },
+      },
+    );
   return found.model;
 };
 
@@ -109,7 +117,13 @@ export function mappedValues(
 export function parseTarget(to: string): { alias: string; field: string } {
   const dot = to.indexOf('.');
   if (dot < 1 || dot === to.length - 1) {
-    throw new Error(`A form field maps to "alias.field", got "${to}"`);
+    throw new PlannerPresentationError(
+      `A form field maps to "alias.field", got "${to}"`,
+      {
+        key: 'planner.copy.a_form_field_maps_to_alias_field_got_target_a5a6da',
+        vars: { target: to },
+      },
+    );
   }
   return { alias: to.slice(0, dot), field: to.slice(dot + 1) };
 }
@@ -123,11 +137,21 @@ export function targetField(
   const { alias, field: name } = parseTarget(field.to);
   const record = records.find((r) => r.as === alias);
   if (!record)
-    throw new Error(`Form field ${field.id} maps to unknown ${alias}`);
+    throw new PlannerPresentationError(
+      `Form field ${field.id} maps to unknown ${alias}`,
+      {
+        key: 'planner.copy.form_field_field_maps_to_unknown_alias_e97614',
+        vars: { field: field.id, alias },
+      },
+    );
   const found = models(record.model).fields.find((f) => f.name === name);
   if (!found) {
-    throw new Error(
+    throw new PlannerPresentationError(
       `${record.model} has no field ${name} (form field ${field.id})`,
+      {
+        key: 'planner.copy.model_has_no_field_field_form_field_input_beb29a',
+        vars: { model: record.model, field: name, input: field.id },
+      },
     );
   }
   return found;
@@ -141,7 +165,13 @@ export function targetModelId(
   const { alias } = parseTarget(field.to);
   const record = records.find((r) => r.as === alias);
   if (!record)
-    throw new Error(`Form field ${field.id} maps to unknown ${alias}`);
+    throw new PlannerPresentationError(
+      `Form field ${field.id} maps to unknown ${alias}`,
+      {
+        key: 'planner.copy.form_field_field_maps_to_unknown_alias_e97614',
+        vars: { field: field.id, alias },
+      },
+    );
   return record.model;
 }
 

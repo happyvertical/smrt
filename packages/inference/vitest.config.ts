@@ -17,7 +17,7 @@ export default defineConfig({
     pool: 'forks',
     projects: [
       {
-        plugins: [smrtVitestPlugin()],
+        plugins: [smrtVitestPlugin(), svelte()],
         test: {
           name: 'server',
           globals: true,

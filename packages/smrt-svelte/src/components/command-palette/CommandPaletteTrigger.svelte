@@ -14,7 +14,7 @@ import type { CommandPaletteController } from './controller.svelte.js';
 import {
   ariaKeyShortcuts,
   DEFAULT_PALETTE_HOTKEYS,
-  formatPaletteHotkey,
+  formatLocalizedPaletteHotkey,
   isApplePlatform,
 } from './hotkeys.js';
 
@@ -48,7 +48,9 @@ let apple = $state(false);
 onMount(() => {
   apple = isApplePlatform();
 });
-const hint = $derived(hotkeys[0] ? formatPaletteHotkey(hotkeys[0], apple) : '');
+const hint = $derived(
+  hotkeys[0] ? formatLocalizedPaletteHotkey(hotkeys[0], apple, t) : '',
+);
 </script>
 
 <Button

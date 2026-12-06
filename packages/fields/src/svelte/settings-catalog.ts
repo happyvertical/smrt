@@ -14,6 +14,8 @@ import type {
   ResolvedFieldPolicy,
 } from '../types.js';
 import type { FieldPolicyEditorAdapter } from './field-policy-editor.js';
+import { L } from './i18n.remaining.js';
+import { fieldPolicyHelp, fieldPolicyLabel } from './interface-text.js';
 
 export const MAX_FIELD_POLICY_AUDIT_OBJECT_REFS = 100;
 
@@ -130,32 +132,77 @@ export function fieldPolicyRollup(
 export function decorateCatalogPage(
   page: FieldPolicySettingsCatalogPage,
   audit: FieldPolicyAuditSnapshot,
+  translate?: (
+    key: string,
+    variables?: Record<string, string | number>,
+  ) => string,
+  locale = 'en',
 ): FieldPolicySettingsCatalogPage {
   return {
     ...page,
-    items: page.items.map((item) => decorateCatalogItem(item, audit)),
-    selected: page.selected ? decorateCatalogItem(page.selected, audit) : null,
+    items: page.items.map((item) =>
+      decorateCatalogItem(item, audit, translate, locale),
+    ),
+    selected: page.selected
+      ? decorateCatalogItem(page.selected, audit, translate, locale)
+      : null,
   };
 }
 
 export function decorateCatalogItem<T extends FieldPolicySummaryItem>(
   item: T,
   audit: FieldPolicyAuditSnapshot,
+  translate?: (
+    key: string,
+    variables?: Record<string, string | number>,
+  ) => string,
+  locale = 'en',
 ): Omit<T, 'label' | 'description' | 'status'> & FieldPolicySummaryItem {
   const rollup = fieldPolicyRollup(audit, item.objectRef, item.fieldName);
   const status = [
-    rollup.app.contributed || rollup.appRow ? 'App' : null,
-    rollup.org.contributed || rollup.orgRow ? 'Organization' : null,
+    rollup.app.contributed || rollup.appRow
+      ? (translate?.(L['fields.field_policy_control_panel.copy_4']) ?? 'App')
+      : null,
+    rollup.org.contributed || rollup.orgRow
+      ? (translate?.(L['fields.field_policy_control_panel.copy_5']) ??
+        'Organization')
+      : null,
     rollup.userCount
-      ? `${rollup.userCount} user override${rollup.userCount === 1 ? '' : 's'}`
+      ? translate
+        ? translate(
+            L[
+              rollup.userCount === 1
+                ? 'fields.policy.user_one'
+                : 'fields.policy.user_other'
+            ],
+            { count: new Intl.NumberFormat(locale).format(rollup.userCount) },
+          )
+        : `${rollup.userCount} user override${rollup.userCount === 1 ? '' : 's'}`
       : null,
   ]
     .filter(Boolean)
     .join(' · ');
   return {
     ...item,
-    label: rollup.resolved?.label ?? humanize(item.fieldName),
-    description: rollup.resolved?.help ?? item.description,
+    label:
+      (translate
+        ? fieldPolicyLabel(
+            rollup.resolved ?? { label: null, labelKey: item.labelKey },
+            translate,
+            humanize(item.fieldName),
+          )
+        : rollup.resolved?.label) ?? humanize(item.fieldName),
+    description:
+      (translate
+        ? fieldPolicyHelp(
+            rollup.resolved ?? {
+              help: item.description ?? null,
+              helpKey: item.descriptionKey,
+            },
+            translate,
+            item.description ?? null,
+          )
+        : rollup.resolved?.help) ?? item.description,
     ...(status ? { status } : {}),
   };
 }
@@ -180,6 +227,7 @@ export function fieldPolicyControlPanelNavItem(options: {
   href: string;
   permissions?: readonly string[];
   label?: string;
+  translate?: (key: string) => string;
   icon?: string;
 }): { href: string; label: string; icon?: string } | null {
   if (
@@ -189,7 +237,10 @@ export function fieldPolicyControlPanelNavItem(options: {
     return null;
   return {
     href: options.href,
-    label: options.label ?? 'Field settings',
+    label:
+      options.label ??
+      options.translate?.(L['fields.field_policy_control_panel.dynamic_1']) ??
+      'Field settings',
     ...(options.icon ? { icon: options.icon } : {}),
   };
 }

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Form from '../../components/forms/Form.svelte';
 import FormGroup from '../../components/forms/FormGroup.svelte';
 import Input from '../../components/forms/Input.svelte';
@@ -27,83 +32,81 @@ function handleSubmit() {
 <div class="smrt-base-controls-preview__root" data-smrt-component="BaseControlsPreview">
   <div class="smrt-base-controls-preview__header" data-smrt-part="header">
     <div>
-      <p class="smrt-base-controls-preview__eyebrow" data-smrt-part="label">Provider-free</p>
-      <h4>Form controls</h4>
-      <p class="smrt-base-controls-preview__supporting" data-smrt-part="description">
-        Native semantics, shared focus states, and the active playground theme.
-      </p>
+      <p class="smrt-base-controls-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.provider_free'])}</p>
+      <h4>{t(P['ui.playground.form_controls'])}</h4>
+      <p class="smrt-base-controls-preview__supporting" data-smrt-part="description">{t(P['ui.playground.native_semantics_shared_focus_states_and_the_active_playground_theme'])}</p>
     </div>
-    <Badge variant="success">Ready</Badge>
+    <Badge variant="success">{t(P['ui.playground.ready'])}</Badge>
   </div>
 
   <Form class="controls-form" onsubmit={handleSubmit}>
     <div class="smrt-base-controls-preview__control-grid" data-smrt-part="body">
-      <FormGroup label="Name" hint="Standard text input" required>
+      <FormGroup label={t(P['ui.playground.name'])} hint={t(P['ui.playground.standard_text_input'])} required>
         <Input name="name" bind:value={name} required />
       </FormGroup>
 
-      <FormGroup label="Email" hint="Native email validation">
+      <FormGroup label={t(P['ui.playground.email'])} hint={t(P['ui.playground.native_email_validation'])}>
         <Input name="email" type="email" bind:value={email} />
       </FormGroup>
 
-      <FormGroup label="Seats" hint="Numeric input">
+      <FormGroup label={t(P['ui.playground.seats'])} hint={t(P['ui.playground.numeric_input'])}>
         <Input name="seats" type="number" min="1" bind:value={seats} />
       </FormGroup>
 
-      <FormGroup label="Start date" hint="Native date picker">
+      <FormGroup label={t(P['ui.playground.start_date'])} hint={t(P['ui.playground.native_date_picker'])}>
         <Input name="startDate" type="date" bind:value={startDate} />
       </FormGroup>
 
-      <FormGroup label="Role" hint="Native select with themed chrome">
+      <FormGroup label={t(P['ui.playground.role'])} hint={t(P['ui.playground.native_select_with_themed_chrome'])}>
         <Select name="role" bind:value={role}>
-          <option value="admin">Admin</option>
-          <option value="editor">Editor</option>
-          <option value="viewer">Viewer</option>
+          <option value="admin">{t(P['ui.playground.admin'])}</option>
+          <option value="editor">{t(P['ui.playground.editor'])}</option>
+          <option value="viewer">{t(P['ui.playground.viewer'])}</option>
         </Select>
       </FormGroup>
 
       <FormGroup
-        label="Workspace key"
-        error="That key is already in use"
+        label={t(P['ui.playground.workspace_key'])}
+        error={t(P['ui.playground.that_key_is_already_in_use'])}
       >
         <Input name="workspaceKey" value="western-lab" />
       </FormGroup>
 
       <div class="smrt-base-controls-preview__control-grid-wide" data-smrt-part="cell">
-        <FormGroup label="Notes" hint="Resizable multiline input">
+        <FormGroup label={t(P['ui.playground.notes'])} hint={t(P['ui.playground.resizable_multiline_input'])}>
           <Textarea name="notes" rows={3} bind:value={notes} />
         </FormGroup>
       </div>
 
       <div class="smrt-base-controls-preview__control-grid-wide smrt-base-controls-preview__toggles" data-smrt-part="row">
-        <Toggle label="Workspace enabled" bind:checked={enabled} />
-        <Toggle label="Unavailable setting" disabled />
+        <Toggle label={t(P['ui.playground.workspace_enabled'])} bind:checked={enabled} />
+        <Toggle label={t(P['ui.playground.unavailable_setting'])} disabled />
       </div>
     </div>
 
     <div class="smrt-base-controls-preview__actions" data-smrt-part="actions">
       <div class="smrt-base-controls-preview__actions-buttons" data-smrt-part="row">
-        <Button type="submit">Save changes</Button>
-        <Button variant="secondary">Duplicate</Button>
-        <Button variant="ghost">Cancel</Button>
-        <Button variant="danger">Delete</Button>
-        <Button disabled>Disabled</Button>
+        <Button type="submit">{t(P['ui.playground.save_changes'])}</Button>
+        <Button variant="secondary">{t(P['ui.playground.duplicate'])}</Button>
+        <Button variant="ghost">{t(P['ui.playground.cancel'])}</Button>
+        <Button variant="danger">{t(P['ui.playground.delete'])}</Button>
+        <Button disabled>{t(P['ui.playground.disabled'])}</Button>
       </div>
       <p class="smrt-base-controls-preview__save-status" data-smrt-part="status" aria-live="polite">
         {saveCount === 0
-          ? 'Submit the form to test its event handling.'
-          : `Saved ${saveCount} ${saveCount === 1 ? 'time' : 'times'}.`}
+          ? t(P['ui.playground.submit_the_form_to_test_its_event_handling'])
+          : saveCount === 1 ? t(P['ui.playground.saved_count_time'], { count: saveCount }) : t(P['ui.playground.saved_count_times'], { count: saveCount })}
       </p>
     </div>
   </Form>
 
-  <div class="smrt-base-controls-preview__status-row" data-smrt-part="row" aria-label="Badge variants">
-    <span>Status</span>
-    <Badge>Default</Badge>
-    <Badge variant="primary">Primary</Badge>
-    <Badge variant="success">Success</Badge>
-    <Badge variant="warning">Warning</Badge>
-    <Badge variant="error">Error</Badge>
+  <div class="smrt-base-controls-preview__status-row" data-smrt-part="row" aria-label={t(P['ui.playground.badge_variants'])}>
+    <span>{t(P['ui.playground.status'])}</span>
+    <Badge>{t(P['ui.playground.default'])}</Badge>
+    <Badge variant="primary">{t(P['ui.playground.primary'])}</Badge>
+    <Badge variant="success">{t(P['ui.playground.success'])}</Badge>
+    <Badge variant="warning">{t(P['ui.playground.warning'])}</Badge>
+    <Badge variant="error">{t(P['ui.playground.error'])}</Badge>
   </div>
 </div>
 

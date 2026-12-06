@@ -153,6 +153,7 @@ function ev(
     method?: string;
     body?: unknown;
     params?: Record<string, string>;
+    locale?: string;
   } = {},
 ) {
   const url = new URL(`http://localhost${path}`);
@@ -161,9 +162,45 @@ function ev(
     params: init.params ?? {},
     request: new Request(url, {
       method: init.method ?? 'GET',
-      headers: { origin: url.origin, 'content-type': 'application/json' },
+      headers: {
+        origin: url.origin,
+        'content-type': 'application/json',
+        'accept-language': init.locale ?? 'en',
+      },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     }),
+    cookies: {
+      get: () => undefined,
+      getAll: () => [],
+      set: () => {
+        throw new Error('Unexpected cookie write');
+      },
+      delete: () => {
+        throw new Error('Unexpected cookie delete');
+      },
+      serialize: () => {
+        throw new Error('Unexpected cookie serialization');
+      },
+      parse: () => {
+        throw new Error('Unexpected cookie parsing');
+      },
+    },
+    getClientAddress: () => '127.0.0.1',
+    platform: undefined,
+    route: { id: null },
+    isDataRequest: false,
+    isSubRequest: false,
+    isRemoteRequest: false,
+    setHeaders: () => {},
+    tracing: {
+      enabled: false,
+      get root(): never {
+        throw new Error('Unexpected tracing access');
+      },
+      get current(): never {
+        throw new Error('Unexpected tracing access');
+      },
+    },
     locals: who
       ? { user: { id: who.id }, tenantId: who.tenantId, permissions: [] }
       : { user: null, tenantId: null },
@@ -611,13 +648,18 @@ describe('the staff view of the app', () => {
     expect(d.reports).toEqual({});
   });
 
-  it('the layout hands staff the filtered description and the owner the full one', async () => {
+  it.each([
+    'en',
+    'es',
+    'en',
+  ])('the %s layout hands staff only granted models and the owner the full description', async (locale) => {
     const load = layoutLoad as unknown as (e: unknown) => Promise<{
       description: { models: object; staff?: boolean } | null;
       changes: unknown;
+      i18n: { locale: string };
     }>;
     const base = (who: Principal | null) => ({
-      ...(ev(who, '/') as object),
+      ...(ev(who, '/', { locale }) as object),
       depends: () => {},
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         // the owner's own describe, as the browser would fetch it
@@ -628,40 +670,61 @@ describe('the staff view of the app', () => {
       },
     });
     const asStaff = await load(base(staff));
+    expect(asStaff.i18n.locale).toBe(locale);
     expect(Object.keys(asStaff.description?.models ?? {})).toEqual(['Chore']);
     expect(asStaff.changes).toBeNull();
     const none = await withNoGrants(() => load(base(staff)));
     expect(none.description?.models).toEqual({});
     const asOwner = await load(base(h.owner));
+    expect(asOwner.i18n.locale).toBe(locale);
     expect(Object.keys(asOwner.description?.models ?? {}).sort()).toEqual([
       'Chore',
       'Link',
       'Secret',
     ]);
     const outsider = await load(base(h.stranger));
+    expect(outsider.i18n.locale).toBe(locale);
     expect(outsider.description).toBeNull();
   });
 
-  it('a model page of an ungranted model is not reachable for staff', async () => {
+  it.each([
+    'en',
+    'es',
+    'en',
+  ])('an ungranted model is not reachable for staff and anonymous %s requests stay denied', async (locale) => {
     const load = modelPage as unknown as (e: unknown) => Promise<unknown>;
     const description = await staffDescription(staff);
     const event = (model: string) => ({
-      ...(ev(staff, `/m/${model}`, { params: { model } }) as object),
+      ...(ev(staff, `/m/${model}`, { params: { model }, locale }) as object),
       depends: () => {},
       parent: async () => ({ description }),
-      fetch: async () => new Response('{}', { status: 500 }),
+      fetch: async () => {
+        throw new Error('Denied model fetched record data');
+      },
     });
     await expect(load(event('Secret'))).rejects.toMatchObject({
       status: 303,
       location: '/',
     });
     const anon = {
-      ...(ev(null, '/m/Chore', { params: { model: 'Chore' } }) as object),
+      ...(ev(null, '/m/Chore', {
+        params: { model: 'Chore' },
+        locale,
+      }) as object),
       depends: () => {},
-      parent: async () => ({ description: null }),
-      fetch,
+      parent: async () => {
+        throw new Error('Anonymous load reached parent data');
+      },
+      fetch: async () => {
+        throw new Error('Anonymous load fetched model data');
+      },
     };
-    await expect(load(anon)).rejects.toMatchObject({ status: 401 });
+    await expect(load(anon)).rejects.toMatchObject({
+      status: 401,
+      body: {
+        message: locale === 'es' ? 'inicia sesión primero' : 'sign in first',
+      },
+    });
   });
 });
 

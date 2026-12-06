@@ -1,4 +1,10 @@
 <script lang="ts">
+import { getRegisteredDefault } from '../../i18n/registry.js';
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Alert from '../../components/feedback/Alert.svelte';
 import Drawer from '../../components/feedback/Drawer.svelte';
 import Meter from '../../components/feedback/Meter.svelte';
@@ -14,27 +20,34 @@ import Dropdown from '../../components/ui/Dropdown.svelte';
 import Popover from '../../components/ui/Popover.svelte';
 
 const toaster = createToaster();
+const savedKey = P['ui.playground.settings_saved'];
+function showSavedToast() {
+  toaster.success(getRegisteredDefault(savedKey) ?? savedKey, {
+    duration: 0,
+    messageKey: savedKey,
+  });
+}
 let progress = $state(42);
 let drawerOpen = $state(false);
-const menu = [
-  { id: 'edit', label: 'Edit' },
-  { id: 'duplicate', label: 'Duplicate' },
-  { id: 'archive', label: 'Archive' },
-];
+const menu = $derived([
+  { id: 'edit', label: t(P['ui.playground.edit']) },
+  { id: 'duplicate', label: t(P['ui.playground.duplicate']) },
+  { id: 'archive', label: t(P['ui.playground.archive']) },
+]);
 </script>
 
 <div class="smrt-feedback-preview__root" data-smrt-component="FeedbackPreview">
-  <header><div><p class="smrt-feedback-preview__eyebrow" data-smrt-part="label">Feedback and disclosure</p><h4>Status, progress, overlays, and layered interaction</h4></div><div class="smrt-feedback-preview__actions" data-smrt-part="actions"><Button size="sm" onclick={() => toaster.success('Settings saved', { duration: 0 })}>Show toast</Button><Button size="sm" variant="secondary" onclick={() => drawerOpen = true}>Open drawer</Button></div></header>
+  <header><div><p class="smrt-feedback-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.feedback_and_disclosure'])}</p><h4>{t(P['ui.playground.status_progress_overlays_and_layered_interaction'])}</h4></div><div class="smrt-feedback-preview__actions" data-smrt-part="actions"><Button size="sm" onclick={showSavedToast}>{t(P['ui.playground.show_toast'])}</Button><Button size="sm" variant="secondary" onclick={() => drawerOpen = true}>{t(P['ui.playground.open_drawer'])}</Button></div></header>
 
-  <section><h5>Alerts</h5><div class="smrt-feedback-preview__stack" data-smrt-part="list"><Alert title="Information">The index will refresh in the background.</Alert><Alert variant="success" title="Published">Your changes are live.</Alert><Alert variant="warning" title="Review needed">Two fields use inherited defaults.</Alert><Alert variant="error" title="Connection lost" dismissible>Reconnect before submitting.</Alert></div></section>
+  <section><h5>{t(P['ui.playground.alerts'])}</h5><div class="smrt-feedback-preview__stack" data-smrt-part="list"><Alert title={t(P['ui.playground.information'])}>{t(P['ui.playground.the_index_will_refresh_in_the_background'])}</Alert><Alert variant="success" title={t(P['ui.playground.published'])}>{t(P['ui.playground.your_changes_are_live'])}</Alert><Alert variant="warning" title={t(P['ui.playground.review_needed'])}>{t(P['ui.playground.two_fields_use_inherited_defaults'])}</Alert><Alert variant="error" title={t(P['ui.playground.connection_lost'])} dismissible>{t(P['ui.playground.reconnect_before_submitting'])}</Alert></div></section>
 
-  <section><h5>Progress and measurement</h5><div class="smrt-feedback-preview__progress-grid" data-smrt-part="body"><div><span>Determinate</span><Progress label="Upload progress" value={progress} showValue /></div><div><span>Indeterminate</span><Progress label="Preparing files" /></div><div><span>Circular</span><Progress label="Analysis progress" value={68} variant="circular" showValue /></div><div><span>Meter</span><Meter label="Storage used" value={72} low={45} high={80} optimum={25} showValue /></div><Spinner label="Synchronizing" /></div></section>
+  <section><h5>{t(P['ui.playground.progress_and_measurement'])}</h5><div class="smrt-feedback-preview__progress-grid" data-smrt-part="body"><div><span>{t(P['ui.playground.determinate'])}</span><Progress label={t(P['ui.playground.upload_progress'])} value={progress} showValue /></div><div><span>{t(P['ui.playground.indeterminate'])}</span><Progress label={t(P['ui.playground.preparing_files'])} /></div><div><span>{t(P['ui.playground.circular'])}</span><Progress label={t(P['ui.playground.analysis_progress'])} value={68} variant="circular" showValue /></div><div><span>{t(P['ui.playground.meter'])}</span><Meter label={t(P['ui.playground.storage_used'])} value={72} low={45} high={80} optimum={25} showValue /></div><Spinner label={t(P['ui.playground.synchronizing'])} /></div></section>
 
-  <section><h5>Layered interaction</h5><div class="smrt-feedback-preview__interaction-row" data-smrt-part="row"><Popover label="Filter options"><strong>Quick filters</strong><p>Use a popover for lightweight contextual controls.</p></Popover><Dropdown label="Actions" items={menu} /><Disclosure title="Disclosure details"><p>Native details semantics for independent content.</p></Disclosure></div><Accordion><AccordionItem value="behavior" title="Behavior"><p>Single-open accordion by default.</p></AccordionItem><AccordionItem value="accessibility" title="Accessibility"><p>Keyboard controls, labelled regions, and reduced-motion support.</p></AccordionItem></Accordion></section>
+  <section><h5>{t(P['ui.playground.layered_interaction'])}</h5><div class="smrt-feedback-preview__interaction-row" data-smrt-part="row"><Popover label={t(P['ui.playground.filter_options'])}><strong>{t(P['ui.playground.quick_filters'])}</strong><p>{t(P['ui.playground.use_a_popover_for_lightweight_contextual_controls'])}</p></Popover><Dropdown label={t(P['ui.playground.actions'])} items={menu} /><Disclosure title={t(P['ui.playground.disclosure_details'])}><p>{t(P['ui.playground.native_details_semantics_for_independent_content'])}</p></Disclosure></div><Accordion><AccordionItem value="behavior" title={t(P['ui.playground.behavior'])}><p>{t(P['ui.playground.single_open_accordion_by_default'])}</p></AccordionItem><AccordionItem value="accessibility" title={t(P['ui.playground.accessibility'])}><p>{t(P['ui.playground.keyboard_controls_labelled_regions_and_reduced_motion_support'])}</p></AccordionItem></Accordion></section>
 
-  <div class="smrt-feedback-preview__slider" data-smrt-part="body"><label for="progress-demo">Progress value <output>{progress}%</output></label><input id="progress-demo" type="range" min="0" max="100" bind:value={progress} /></div>
+  <div class="smrt-feedback-preview__slider" data-smrt-part="body"><label for="progress-demo">{t(P['ui.playground.progress_value'])}<output>{progress}%</output></label><input id="progress-demo" type="range" min="0" max="100" bind:value={progress} /></div>
   <ToastViewport {toaster} />
-  <Drawer bind:open={drawerOpen} title="Workspace details"><p>Drawers share the modal focus and dismissal contract.</p>{#snippet footer()}<Button onclick={() => drawerOpen = false}>Done</Button>{/snippet}</Drawer>
+  <Drawer bind:open={drawerOpen} title={t(P['ui.playground.workspace_details'])}><p>{t(P['ui.playground.drawers_share_the_modal_focus_and_dismissal_contract'])}</p>{#snippet footer()}<Button onclick={() => drawerOpen = false}>{t(P['ui.playground.done'])}</Button>{/snippet}</Drawer>
 </div>
 
 <style>

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { E } from '../i18n.examples.js';
+import { useI18n as useExampleI18n } from '../i18n-context.js';
+
+const { t: exampleText } = useExampleI18n();
+
 /** Generated-form showcase for ObjectForm, including a custom field snippet. */
 import { Input } from '@happyvertical/smrt-ui/forms';
 import type { ResolvedObjectFieldPolicy } from '../../types.js';
@@ -29,7 +34,9 @@ const policy: ResolvedObjectFieldPolicy = {
       defaultValue: undefined,
       visibility: 'basic',
       help: 'A customer-facing product name.',
+      helpKey: E['fields.examples.product_generated_name_help'],
       label: 'Product name',
+      labelKey: E['fields.examples.product_name'],
       order: 1,
       group: null,
       locked: false,
@@ -41,7 +48,9 @@ const policy: ResolvedObjectFieldPolicy = {
       defaultValue: 'SKU-0000',
       visibility: 'basic',
       help: 'Uses a custom snippet renderer.',
+      helpKey: E['fields.examples.product_generated_sku_help'],
       label: 'SKU',
+      labelKey: E['fields.examples.product_sku'],
       order: 2,
       group: null,
       locked: false,
@@ -54,6 +63,7 @@ const policy: ResolvedObjectFieldPolicy = {
       visibility: 'advanced',
       help: null,
       label: 'Price',
+      labelKey: E['fields.examples.product_price'],
       order: 3,
       group: 'Pricing',
       locked: false,
@@ -66,6 +76,7 @@ const policy: ResolvedObjectFieldPolicy = {
       visibility: 'advanced',
       help: null,
       label: 'Active',
+      labelKey: E['fields.examples.product_active'],
       order: 4,
       group: 'Publishing',
       locked: false,
@@ -77,7 +88,9 @@ const policy: ResolvedObjectFieldPolicy = {
       defaultValue: undefined,
       visibility: 'advanced',
       help: 'Structured publishing metadata.',
+      helpKey: E['fields.examples.product_metadata_help'],
       label: 'Metadata',
+      labelKey: E['fields.examples.product_metadata'],
       order: 5,
       group: 'Publishing',
       locked: false,
@@ -92,6 +105,10 @@ const source = new ObjectFormSourceRegistry({
 source.register({ objectRef: policy.objectRef, fields });
 
 let record = $state<Record<string, unknown>>({});
+const groupLabels = $derived({
+  Pricing: exampleText(E['fields.examples.product_pricing_group']),
+  Publishing: exampleText(E['fields.examples.product_publishing_group']),
+});
 </script>
 
 {#snippet skuRenderer(props: ObjectFormFieldSnippetProps)}
@@ -100,22 +117,21 @@ let record = $state<Record<string, unknown>>({});
     name="sku"
     value={String(props.value ?? '')}
     disabled={props.disabled}
-    aria-label="Custom SKU"
+    aria-label={exampleText(E["fields.examples.svelte_playground_objectformpreview_svelte_1"])}
     oninput={(event) => props.setValue((event.currentTarget as HTMLInputElement).value.toUpperCase())}
   />
 {/snippet}
 
 <section class="smrt-object-form-preview__root" data-smrt-component="ObjectFormPreview">
-  <h2>Generated ObjectForm</h2>
+  <h2>{exampleText(E["fields.examples.svelte_playground_objectformpreview_svelte_2"])}</h2>
   <p>
-    This single form is driven by browser-safe fields and resolved policy. Basic
-    fields render immediately; advanced grouped fields appear after switching mode.
-    SKU is a per-field custom snippet.
+    {exampleText(E["fields.examples.svelte_playground_objectformpreview_svelte_3"])}
   </p>
   <ObjectFormSourceProvider {source}>
     <ObjectForm
       objectRef={policy.objectRef}
       bind:value={record}
+      {groupLabels}
       renderers={{ sku: skuRenderer }}
     />
   </ObjectFormSourceProvider>

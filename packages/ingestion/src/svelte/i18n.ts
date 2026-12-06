@@ -1,5 +1,33 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'ingestion.intakeFallback': 'Intake {id}',
+  'ingestion.effect.dependencies': 'Dependencies',
+  'ingestion.effect.plan': 'Plan',
+  'ingestion.warning.candidate_set_truncated':
+    'The list of possible destinations was limited.',
+  'ingestion.warning.no_supported_interpretation':
+    'No supported interpretation was found.',
+  'ingestion.warning.generation_completion_unknown':
+    'It is unclear whether the interpretation finished.',
+  'ingestion.warning.human_split_not_respected':
+    'The interpretation did not follow the reviewer’s page grouping.',
+  'ingestion.warning.source_completion_unknown':
+    'It is unclear whether all source material was processed.',
+  'ingestion.warning.source_incomplete': 'The source is incomplete.',
+  'ingestion.warning.output_limit': 'The result exceeded the output limit.',
+  'ingestion.warning.decision_unavailable':
+    'The decision stage was unavailable.',
+  'ingestion.warning.decision_malformed':
+    'The decision stage returned an invalid result.',
+  'ingestion.failure.unsupported_type': 'Unsupported source type',
+  'ingestion.failure.malformed_output': 'The result was invalid',
+  'ingestion.failure.limit': 'The processing limit was reached',
+  'ingestion.failure.timeout': 'The operation timed out',
+  'ingestion.failure.unavailable': 'The service was unavailable',
+  'ingestion.failure.authentication': 'Authentication failed',
+  'ingestion.failure.cancelled': 'The operation was cancelled',
+  'ingestion.failure.integrity': 'The integrity check failed',
+  'ingestion.failure.not_started': 'Reinterpretation did not start',
   'ingestion.planArgs': 'Plan arguments (JSON)',
   'ingestion.editPlan': 'Edit the plan and review its new steps',
   'ingestion.inbox': 'Intake inbox',
@@ -182,10 +210,14 @@ export const M = defineMessages({
 });
 /**
  * The message key for a server value (a review state, a generation outcome),
- * or undefined when none exists; callers then draw the value itself.
+ * or undefined for an unknown server value, which the caller preserves verbatim.
  */
 export function messageKey(
-  prefix: 'ingestion.reviewState.' | 'ingestion.outcome.',
+  prefix:
+    | 'ingestion.reviewState.'
+    | 'ingestion.outcome.'
+    | 'ingestion.warning.'
+    | 'ingestion.failure.',
   value: string,
 ): keyof typeof M | undefined {
   const key = `${prefix}${value}`;

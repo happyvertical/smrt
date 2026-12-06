@@ -26,6 +26,7 @@ import {
 import { ConfigurationError } from '../../errors';
 import { SmrtObject } from '../../object';
 import { ObjectRegistry } from '../../registry';
+import { snapshotObjectRegistryState } from '../../test-utils.js';
 import {
   buildInheritanceChain,
   getAllFields,
@@ -437,6 +438,120 @@ describe('inheritance-resolver: end-to-end constraint merge via getAllFields', (
 // public path and the module path disagreed. These tests go through
 // ObjectRegistry (not the module functions) to lock the delegation in place.
 describe('ObjectRegistry delegates to inheritance-resolver (#1378)', () => {
+  it.each([
+    'base',
+    'own-table',
+    'sti',
+  ] as const)('public fields preserve caption clears and literal metadata (%s)', async (strategy) => {
+    const restore = snapshotObjectRegistryState();
+    try {
+      const pkg = '@test/caption-clears';
+      const baseName = `CaptionClear${strategy.replace('-', '')}`;
+      const fields = {
+        region: { type: 'text' as const, labelKey: null },
+        description: {
+          type: 'text' as const,
+          description: 'Region',
+          descriptionKey: null,
+        },
+        meta: {
+          type: 'text' as const,
+          _meta: { labelKey: null, descriptionKey: null },
+        },
+        absent: { type: 'text' as const },
+        hinted: {
+          type: 'text' as const,
+          labelKey: 'fixture.region',
+          descriptionKey: 'fixture.help',
+        },
+        empty: { type: 'text' as const, label: '', description: '' },
+        literal: {
+          type: 'text' as const,
+          label: 'Region',
+          description: 'Region',
+        },
+        qty: {
+          type: 'integer' as const,
+          default: 0,
+          required: true,
+          readonly: true,
+        },
+      };
+      ObjectRegistry.registerFromManifest(
+        baseName,
+        {
+          className: baseName,
+          name: baseName.toLowerCase(),
+          collection: `${baseName.toLowerCase()}s`,
+          filePath: import.meta.filename,
+          fields,
+          methods: {},
+          decoratorConfig: {
+            tableName: 'caption_clear_base',
+            ...(strategy === 'sti' ? { tableStrategy: 'sti' } : {}),
+          },
+        },
+        pkg,
+      );
+      let requested = `${pkg}:${baseName}`;
+      if (strategy !== 'base') {
+        const childName = `${baseName}Child`;
+        ObjectRegistry.registerFromManifest(
+          childName,
+          {
+            className: childName,
+            name: childName.toLowerCase(),
+            collection: `${childName.toLowerCase()}s`,
+            filePath: import.meta.filename,
+            extends: baseName,
+            extendsQualified: requested,
+            fields: { region: { type: 'text' }, description: { type: 'text' } },
+            methods: {},
+            decoratorConfig:
+              strategy === 'sti' ? {} : { tableName: 'caption_clear_child' },
+          },
+          pkg,
+        );
+        requested = `${pkg}:${childName}`;
+      }
+      const raw = ObjectRegistry.getFields(`${pkg}:${baseName}`);
+      expect(ObjectRegistry.getSTIBase(requested)).toBe(
+        strategy === 'sti' ? `${pkg}:${baseName}` : null,
+      );
+      expect(raw.get('region')?._meta?.labelKey).toBeNull();
+      expect(raw.get('description')?._meta?.descriptionKey).toBeNull();
+      const resolved = await ObjectRegistry.getAllFields(requested);
+      expect(resolved.get('region')?.labelKey).toBeNull();
+      expect(resolved.get('description')?.descriptionKey).toBeNull();
+      expect(resolved.get('meta')).toMatchObject({
+        labelKey: null,
+        descriptionKey: null,
+      });
+      expect(resolved.get('absent')).not.toHaveProperty('labelKey');
+      expect(resolved.get('absent')).not.toHaveProperty('descriptionKey');
+      expect(resolved.get('hinted')).toMatchObject({
+        labelKey: 'fixture.region',
+        descriptionKey: 'fixture.help',
+      });
+      expect(resolved.get('empty')).toMatchObject({
+        description: '',
+        _meta: { label: '' },
+      });
+      expect(resolved.get('literal')).toMatchObject({
+        description: 'Region',
+        _meta: { label: 'Region' },
+      });
+      expect(resolved.get('qty')).toMatchObject({
+        type: 'integer',
+        _meta: { required: true, readonly: true, default: 0 },
+      });
+      expect(resolved.get('qty')?._meta?.default).toBe(0);
+      expect(raw.get('region')?._meta?.labelKey).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
   it('getAllFields normalizes inherited SmrtHierarchical parentId to a nullable self-FK', async () => {
     // Reference the fixture so its import is load-bearing.
     expect(typeof IRTreeNode).toBe('function');

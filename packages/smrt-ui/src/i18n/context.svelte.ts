@@ -26,21 +26,43 @@ export interface I18nSnapshot {
 export class I18nStore {
   #locale = $state('en');
   #messages = $state<Record<string, string>>({});
+  #explicit = $state(false);
+  readonly #inherited: I18nStore | null;
 
-  constructor(snapshot?: Partial<I18nSnapshot>) {
+  constructor(
+    snapshot?: Partial<I18nSnapshot>,
+    inherited: I18nStore | null = null,
+  ) {
+    this.#inherited = inherited;
+    this.#explicit = snapshot !== undefined;
     if (snapshot?.locale) this.#locale = snapshot.locale;
     if (snapshot?.messages) this.#messages = snapshot.messages;
   }
 
   get locale(): string {
-    return this.#locale;
+    return !this.#explicit && this.#inherited
+      ? this.#inherited.locale
+      : this.#locale;
   }
 
-  /** Replace the active snapshot (e.g. on a locale switch). */
-  set snapshot(snapshot: I18nSnapshot) {
-    this.#locale = snapshot.locale;
-    this.#messages = snapshot.messages;
+  /** Replace the active snapshot; undefined resumes the inherited context. */
+  set snapshot(snapshot: I18nSnapshot | undefined) {
+    this.#explicit = snapshot !== undefined;
+    this.#locale = snapshot?.locale ?? 'en';
+    this.#messages = snapshot?.messages ?? {};
   }
+
+  /** Exact available-message membership without resolving user text as a key. */
+  hasMessage = (key: string): boolean => {
+    if (typeof key !== 'string') return false;
+    if (!this.#explicit && this.#inherited)
+      return this.#inherited.hasMessage(key);
+    return (
+      (Object.hasOwn(this.#messages, key) &&
+        typeof this.#messages[key] === 'string') ||
+      getRegisteredDefault(key) !== undefined
+    );
+  };
 
   /**
    * Resolve and interpolate a message. Resolution order: server-snapshot
@@ -49,16 +71,28 @@ export class I18nStore {
    * server uses, so `{var}` placeholders render identically.
    */
   t = (key: string, vars?: LanguageVariables): string => {
-    const template = this.#messages[key] ?? getRegisteredDefault(key) ?? key;
+    if (!this.#explicit && this.#inherited) {
+      return this.#inherited.t(key, vars);
+    }
+    const candidate = Object.hasOwn(this.#messages, key)
+      ? this.#messages[key]
+      : undefined;
+    const template =
+      (typeof candidate === 'string' ? candidate : undefined) ??
+      getRegisteredDefault(key) ??
+      key;
     return renderTemplate(template, vars);
   };
 }
 
 const I18N_KEY = Symbol('smrt-i18n');
 
-/** Create a store from a snapshot (used by `Provider`). */
-export function createI18nContext(snapshot?: Partial<I18nSnapshot>): I18nStore {
-  return new I18nStore(snapshot);
+/** Create a request-local store; omitted snapshots follow the supplied parent. */
+export function createI18nContext(
+  snapshot?: Partial<I18nSnapshot>,
+  inherited: I18nStore | null = null,
+): I18nStore {
+  return new I18nStore(snapshot, inherited);
 }
 
 /** Put an i18n store on context (used by `Provider`). */

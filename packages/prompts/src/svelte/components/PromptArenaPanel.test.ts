@@ -1,5 +1,8 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../i18n/catalog.js';
+import { M } from '../arena.messages.js';
+import Harness from './__tests__/arena-context-harness.svelte';
 import PromptArenaPanel from './PromptArenaPanel.svelte';
 
 const mounted: ReturnType<typeof mount>[] = [];
@@ -205,8 +208,6 @@ it('shows failures without judgement controls and disables unavailable callbacks
 });
 
 it('uses host translations for accessible labels and parameterized arena copy', async () => {
-  const Harness = (await import('./__tests__/arena-context-harness.svelte'))
-    .default;
   const target = document.createElement('div');
   document.body.appendChild(target);
   mounted.push(
@@ -237,9 +238,42 @@ it('uses host translations for accessible labels and parameterized arena copy', 
   expect(target.textContent).not.toMatch(/current|draft/);
 });
 
+it('renders the owned Spanish Arena catalog and preserves blind host outputs', async () => {
+  const messages = Object.fromEntries(
+    messageCatalog.messages
+      .filter(
+        ({ key, locale }) =>
+          locale === 'es' && key.startsWith('prompts.arena.'),
+      )
+      .map(({ key, template }) => [key, template]),
+  );
+  expect(Object.keys(messages).sort()).toEqual(Object.keys(M).sort());
+
+  const target = document.createElement('div');
+  document.body.append(target);
+  mounted.push(
+    mount(Harness, {
+      target,
+      props: {
+        panel: { runners, onExecute: async () => blind },
+        locale: 'es',
+        messages,
+      },
+    }),
+  );
+  flushSync();
+  expect(target.querySelector('section')?.getAttribute('aria-label')).toBe(
+    'Comparador de prompts',
+  );
+  select(target);
+  button(target, 'Ejecutar comparación').click();
+  await settle();
+  expect(target.textContent).toContain('Resultado A');
+  expect(target.textContent).toContain('Prefiero B');
+  expect(target.textContent).toContain('First response');
+});
+
 it('clears tenant drafts/results and ignores stale responses when request context changes', async () => {
-  const Harness = (await import('./__tests__/arena-context-harness.svelte'))
-    .default;
   let finish!: (view: typeof blind) => void;
   const onExecute = vi.fn(
     () =>

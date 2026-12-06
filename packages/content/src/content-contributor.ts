@@ -55,6 +55,7 @@ function parseMetadata(raw: unknown): Record<string, unknown> {
   cli: { skipApiCheck: true },
 })
 export class ContentContributor extends SmrtObject {
+  @field({ labelKey: 'content.schema.ContentContributor.profileId.label' })
   @crossPackageRef('@happyvertical/smrt-profiles:Profile')
   profileId = '';
 
@@ -62,17 +63,26 @@ export class ContentContributor extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The email address the contributor writes in from.',
+    descriptionKey: 'content.schema.ContentContributor.email.description',
+    labelKey: 'content.schema.ContentContributor.email.label',
   })
   email = '';
 
-  @field({ description: 'The name the contributor goes by.' })
+  @field({
+    description: 'The name the contributor goes by.',
+    descriptionKey: 'content.schema.ContentContributor.name.description',
+    labelKey: 'content.schema.ContentContributor.name.label',
+  })
   name = '';
 
   @field({
     description:
       'How far you trust what they send in: standard, trusted or blocked.',
+    descriptionKey: 'content.schema.ContentContributor.trustLevel.description',
+    labelKey: 'content.schema.ContentContributor.trustLevel.label',
   })
   trustLevel: ContentContributorTrustLevel = 'standard';
+  @field({ labelKey: 'content.schema.ContentContributor.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })

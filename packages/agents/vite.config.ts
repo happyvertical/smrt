@@ -3,6 +3,7 @@ import { createPackageConfig } from '../../vite.config.base.js';
 export default createPackageConfig('agents', {
   svelte: 'svelte',
   entries: [
+    { name: 'i18n/catalog', source: 'src/i18n/catalog.ts' },
     'playground',
     'summary-article',
     'ui',
@@ -17,6 +18,5 @@ export default createPackageConfig('agents', {
     {
       name: 'server/action-types',
       source: 'src/server/action-types.ts',
-    },
-  ],
+    }, 'i18n/catalogs'],
 });

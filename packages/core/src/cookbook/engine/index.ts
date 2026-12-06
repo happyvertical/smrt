@@ -13,6 +13,11 @@ export {
   isEmptyCookbook,
 } from './document.js';
 export * from './engine.js';
+export {
+  formatCommandReceipt,
+  type LocalizableRecipe,
+  localizeRecipeDefinition,
+} from './localize.js';
 export { buildNav, navItemId } from './nav.js';
 export * from './schemas.js';
 export * from './types.js';

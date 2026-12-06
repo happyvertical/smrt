@@ -1,9 +1,18 @@
 <script lang="ts">
+import { M as ShellM } from '@happyvertical/smrt-template-sveltekit/host/i18n';
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type { InferenceSettingsPageData } from '@happyvertical/smrt-inference/server';
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
 import type { createCookbookHost } from '@happyvertical/smrt-template-sveltekit/host/server';
-import { postSetting } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import {
+  postSetting,
+  type SettingErrorPresentation,
+} from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
@@ -20,8 +29,26 @@ let {
 } = $props();
 
 let busy = $state(false);
-let message = $state<string | null>(null);
-let error = $state<string | null>(null);
+let saved = $state(false);
+let refused = $state(false);
+let rawError = $state<string | null>(null);
+let errorPresentation = $state<SettingErrorPresentation | undefined>();
+const message = $derived(
+  saved
+    ? shellT(ShellM['template_sveltekit.inference_settings_page.saved'])
+    : null,
+);
+const error = $derived(
+  refused
+    ? shellT(
+        ShellM[
+          'template_sveltekit.inference_settings_page.the_change_was_refused'
+        ],
+      )
+    : errorPresentation && shellI18n.hasMessage(errorPresentation.key)
+      ? shellT(errorPresentation.key, errorPresentation.variables)
+      : rawError,
+);
 let discovered = $state<
   { service: string; baseUrl: string; models: string[] }[]
 >([]);
@@ -29,18 +56,30 @@ let discovered = $state<
 // Run one save: busy while pending, then the outcome as a flash.
 async function save(action: string, payload: unknown): Promise<void> {
   busy = true;
-  message = error = null;
+  saved = refused = false;
+  rawError = null;
+  errorPresentation = undefined;
   const outcome = await postSetting(action, payload);
   busy = false;
-  if (outcome.ok) message = 'Saved.';
-  else error = outcome.error ?? 'The change was refused.';
+  if (outcome.ok) saved = true;
+  else if (outcome.error !== undefined) {
+    rawError = outcome.error;
+    errorPresentation = outcome.errorPresentation;
+  } else refused = true;
 }
 
 // A probe returns a result instead of saving anything.
 async function probe(action: string, payload: unknown) {
   const outcome = await postSetting(action, payload, { reload: false });
   if (!outcome.ok || !outcome.data?.result) {
-    return { reachable: false, detail: outcome.error ?? 'The probe failed.' };
+    return {
+      reachable: false,
+      detail:
+        outcome.error ??
+        shellT(
+          ShellM['template_sveltekit.inference_settings_page.the_probe_failed'],
+        ),
+    };
   }
   return outcome.data.result as {
     reachable: boolean;
@@ -55,10 +94,10 @@ async function discover(): Promise<void> {
 </script>
 
 <svelte:head>
-  <title>Assistant · Settings</title>
+  <title>{shellT(ShellM["template_sveltekit.inference_settings_page.assistant_settings"])}</title>
 </svelte:head>
 
-<ShellSettingsPage basePath="/settings" title="Assistant">
+<ShellSettingsPage basePath="/settings" title={shellT(ShellM["template_sveltekit.inference_settings_page.assistant"])}>
   <!-- The owner edits the whole app (app scope); a member without the
        permission reads it, and the server refuses their writes. -->
   <InferenceSettingsPanel
@@ -70,6 +109,7 @@ async function discover(): Promise<void> {
     aliases={data.aliases}
     fusions={data.fusions}
     usage={data.usage}
+    historyCostBasisCaption={shellT('inference.prompt_history.recorded_cost_basis')}
     onHistory={data.canEdit ? async (request) => {
       const response = await fetch('/api/inference/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
       if (!response.ok) throw new Error('History unavailable');

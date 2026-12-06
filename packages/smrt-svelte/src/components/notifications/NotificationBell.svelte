@@ -118,12 +118,11 @@ function keydown(event: KeyboardEvent) {
     close();
   }
 }
-async function mutate(id?: string) {
+async function mutate(run: (source: NotificationProvider) => Promise<void>) {
   const source = provider;
   const epoch = generation;
   try {
-    if (id) await source.markRead(id);
-    else await source.markAllRead();
+    await run(source);
     await refresh(source, epoch);
   } catch {
     if (active && epoch === generation)
@@ -168,13 +167,13 @@ $effect(() => {
   </Button>
   {#if open}
     <div bind:this={panel} id={`${instanceId}-panel`} role="dialog" aria-label={heading} tabindex="-1" class="smrt-notification-bell__panel" data-smrt-part="panel">
-      <header data-smrt-part="header"><strong>{heading}</strong><Button variant="ghost" size="sm" disabled={unread === 0 || loading} onclick={() => mutate()}>{t(M['ui.notification_bell.mark_all'])}</Button></header>
+      <header data-smrt-part="header"><strong>{heading}</strong><Button variant="ghost" size="sm" disabled={unread === 0 || loading} onclick={() => mutate((source) => source.markAllRead())}>{t(M['ui.notification_bell.mark_all'])}</Button></header>
       {#if error}<p role="alert" data-smrt-part="error">{t(error)}</p>{/if}
       {#if loading}<p role="status" data-smrt-part="status">{t(M['ui.notification_bell.loading'])}</p>{:else if items.length === 0}<p data-smrt-part="empty">{t(M['ui.notification_bell.empty'])}</p>{:else}<ol data-smrt-part="list">
         {#each items as item (item.id)}<li data-read={item.readAt ? 'true' : 'false'} data-smrt-part="row">
           {#if safeHref(item.href)}<a href={safeHref(item.href) ?? undefined} onclick={() => setOpen(false)} data-smrt-part="title">{item.title}</a>{:else}<strong data-smrt-part="title">{item.title}</strong>{/if}
           {#if item.body}<p data-smrt-part="body">{item.body}</p>{/if}
-          {#if !item.readAt}<Button variant="ghost" size="sm" onclick={() => mutate(item.id)}>{t(M['ui.notification_bell.mark_one'])}</Button>{/if}
+          {#if !item.readAt}<Button variant="ghost" size="sm" onclick={() => mutate((source) => source.markRead(item.id))}>{t(M['ui.notification_bell.mark_one'])}</Button>{/if}
         </li>{/each}
       </ol>{/if}
     </div>

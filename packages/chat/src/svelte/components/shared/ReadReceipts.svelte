@@ -3,10 +3,11 @@
  * ReadReceipts - Message read status display
  * Shows checkmarks or small avatars indicating who has read a message.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Users who have read the message */
@@ -25,7 +26,7 @@ function getInitial(name: string): string {
 }
 </script>
 
-<span class="smrt-read-receipts__root" aria-label={t(M['chat.read_receipts.read_status'], { readCount: readBy.length, total: totalParticipants })} data-smrt-component="ReadReceipts">
+<span class="smrt-read-receipts__root" aria-label={t(M['chat.read_receipts.read_status'], { readCount: formatLocalizedNumber(readBy.length, { locale: i18n.locale }), total: formatLocalizedNumber(totalParticipants, { locale: i18n.locale }) })} data-smrt-component="ReadReceipts">
   {#if readBy.length === 0}
     <!-- Single check: sent -->
     <svg class="smrt-read-receipts__icon" data-smrt-part="indicator" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -37,7 +38,7 @@ function getInitial(name: string): string {
       <path d="M15.5 4.5l-7 7L5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
       <path d="M19 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
-    <span class="smrt-read-receipts__count" data-smrt-part="count">{readBy.length}</span>
+    <span class="smrt-read-receipts__count" data-smrt-part="count">{formatLocalizedNumber(readBy.length, { locale: i18n.locale })}</span>
   {:else}
     <!-- Double check with mini avatars -->
     <svg class="smrt-read-receipts__icon" data-smrt-part="indicator" viewBox="0 0 20 16" width="18" height="14" aria-hidden="true"
@@ -59,7 +60,7 @@ function getInitial(name: string): string {
         {/each}
         {#if readBy.length > 3}
           <span class="smrt-read-receipts__mini-avatar smrt-read-receipts__mini-avatar--more" data-smrt-part="icon">
-            +{readBy.length - 3}
+            +{formatLocalizedNumber(readBy.length - 3, { locale: i18n.locale })}
           </span>
         {/if}
       </span>
@@ -85,12 +86,12 @@ function getInitial(name: string): string {
   .smrt-read-receipts__mini-avatar {
     width: 16px;
     height: 16px;
-    margin-left: -4px;
+    margin-inline-start: -4px;
     object-fit: cover;
     flex-shrink: 0;
   }
   .smrt-read-receipts__mini-avatar:first-child {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .smrt-read-receipts__mini-avatar--initials {
     display: inline-flex;

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from './strings.js';
 /**
  * CreateAssetModal - Upload/create new assets
  *
@@ -17,7 +18,8 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from './i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface CreateAssetModalProps {
   /** Whether the modal is open */
@@ -118,7 +120,7 @@ async function handleSubmit() {
     error =
       err instanceof Error
         ? err.message
-        : t(M['assets.create_asset_modal.upload_failed']);
+        : M['assets.create_asset_modal.upload_failed'];
   } finally {
     submitting = false;
   }
@@ -138,9 +140,10 @@ function resetForm() {
 }
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${bytes.toLocaleString(i18n.locale)} B`;
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toLocaleString(i18n.locale, { maximumFractionDigits: 1 })} KB`;
+  return `${(bytes / (1024 * 1024)).toLocaleString(i18n.locale, { maximumFractionDigits: 1 })} MB`;
 }
 
 const isImage = $derived(file?.type?.startsWith('image/') ?? false);
@@ -194,12 +197,12 @@ const isLargeFile = $derived((file?.size ?? 0) > 2 * 1024 * 1024);
 
         <div class="smrt-create-asset-modal__form-fields" data-smrt-part="field">
           <div class="smrt-create-asset-modal__form-field" data-smrt-part="field">
-            <label for="asset-name" class="smrt-create-asset-modal__form-label" data-smrt-part="label">Name</label>
+            <label for="asset-name" class="smrt-create-asset-modal__form-label" data-smrt-part="label">{t(L["assets.ui.name"])}</label>
             <Input id="asset-name" type="text" bind:value={name} placeholder={t(M['assets.create_asset_modal.name_placeholder'])} />
           </div>
 
           <div class="smrt-create-asset-modal__form-field" data-smrt-part="field">
-            <label for="asset-desc" class="smrt-create-asset-modal__form-label" data-smrt-part="label">Description</label>
+            <label for="asset-desc" class="smrt-create-asset-modal__form-label" data-smrt-part="label">{t(L["assets.ui.description"])}</label>
             <Textarea id="asset-desc" bind:value={description} placeholder={t(M['assets.create_asset_modal.description_placeholder'])} rows={2} />
           </div>
 
@@ -218,13 +221,13 @@ const isLargeFile = $derived((file?.size ?? 0) > 2 * 1024 * 1024);
       {/if}
 
   {#if error}
-    <p class="smrt-create-asset-modal__error" data-smrt-part="error" role="alert" aria-live="assertive">{error}</p>
+    <p class="smrt-create-asset-modal__error" data-smrt-part="error" role="alert" aria-live="assertive">{t(error)}</p>
   {/if}
 
   {#snippet footer()}
-    <Button variant="ghost" size="sm" onclick={handleClose} disabled={submitting}>Cancel</Button>
+    <Button variant="ghost" size="sm" onclick={handleClose} disabled={submitting}>{t(L["assets.ui.cancel"])}</Button>
     <Button variant="primary" size="sm" onclick={handleSubmit} disabled={!file || submitting}>
-      {submitting ? 'Uploading…' : 'Upload'}
+      {submitting ? t(L["assets.ui.uploading"]) : t(L["assets.ui.upload"])}
     </Button>
   {/snippet}
 </Modal>
@@ -315,7 +318,7 @@ const isLargeFile = $derived((file?.size ?? 0) > 2 * 1024 * 1024);
     gap: var(--smrt-spacing-1, 0.25rem);
   }
   .smrt-create-asset-modal__form-label-warning {
-    margin-left: var(--smrt-spacing-1);
+    margin-inline-start: var(--smrt-spacing-1);
   }
 }
 

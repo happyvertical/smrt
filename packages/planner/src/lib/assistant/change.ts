@@ -2,6 +2,7 @@ import {
   parseSampleContext,
   type SampleContext,
 } from '../data/sample-context.ts';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { Recipe } from '../recipes/types.ts';
 import {
   parseReportIntent,
@@ -64,6 +65,8 @@ export const FALLBACK_REPLY = 'Sorry, say that again?';
 export interface AssistantChange {
   sampleContext?: SampleContext;
   reply: string;
+  /** Only parser-authored fallback text carries presentation provenance. */
+  replyKey?: string;
   add: string[];
   remove: string[];
   cookbook: string | null;
@@ -293,8 +296,9 @@ export function parseChange(
 ): AssistantChange {
   const known = new Set(recipes.map((recipe) => recipe.id));
   const raw = stripThinking(input);
-  const plain = (reply: string): AssistantChange => ({
+  const plain = (reply: string, replyKey?: string): AssistantChange => ({
     reply,
+    ...(replyKey ? { replyKey } : {}),
     add: [],
     remove: [],
     cookbook: null,
@@ -302,8 +306,12 @@ export function parseChange(
     theme: {},
   });
   const looksLikeJson = /^[\s`]*[{[]/.test(raw) || /"reply"\s*:/.test(raw);
-  const unreadable = () =>
-    plain(looksLikeJson ? (lenientReply(raw) ?? FALLBACK_REPLY) : raw);
+  const unreadable = () => {
+    const recovered = looksLikeJson ? lenientReply(raw) : raw;
+    return looksLikeJson && recovered === null
+      ? plain(FALLBACK_REPLY, 'planner.copy.sorry_say_that_again_43df06')
+      : plain(recovered ?? raw);
+  };
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -375,22 +383,50 @@ function pickCommands(value: unknown): { name: string; input: unknown }[] {
 export function describeChange(
   applied: AppliedChange,
   recipes: readonly (Pick<Recipe, 'id' | 'label'> &
-    Partial<Pick<Recipe, 'nav'>>)[],
+    Partial<Pick<Recipe, 'nav' | 'labelKey'>>)[],
+  t: PlannerTranslate = english,
+  locale?: string,
 ): string {
   const recipe = (id: string) => recipes.find((r) => r.id === id);
-  const label = (id: string) => recipe(id)?.label ?? id;
-  const names = (ids: string[]) => ids.map(label).join(', ');
+  const label = (id: string) => {
+    const found = recipe(id);
+    const translated = found?.labelKey ? t(found.labelKey) : undefined;
+    return translated && translated !== found?.labelKey
+      ? translated
+      : (found?.label ?? id);
+  };
+  const names = (ids: string[]) =>
+    locale
+      ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+          ids.map(label),
+        )
+      : ids.map(label).join(', ');
   const parts: string[] = [];
-  if (applied.added.length) parts.push(`Added ${names(applied.added)}.`);
+  if (applied.added.length)
+    parts.push(
+      t('planner.copy.added_names_71d4d5', { names: names(applied.added) }),
+    );
   const unseen = applied.added.filter((id) => recipe(id)?.nav?.length === 0);
   if (unseen.length) {
     parts.push(
-      `${names(unseen)} ${unseen.length === 1 ? 'adds' : 'add'} nothing to the menu.`,
+      t(
+        unseen.length === 1
+          ? 'planner.copy.names_adds_nothing_to_the_menu_14430d'
+          : 'planner.copy.names_add_nothing_to_the_menu_1d8c76',
+        { names: names(unseen) },
+      ),
     );
   }
-  if (applied.removed.length) parts.push(`Removed ${names(applied.removed)}.`);
+  if (applied.removed.length)
+    parts.push(
+      t('planner.copy.removed_names_03bb02', { names: names(applied.removed) }),
+    );
   if (applied.kept.length) {
-    parts.push(`Kept ${names(applied.kept)} (needed).`);
+    parts.push(
+      t('planner.copy.kept_names_needed_ed09e8', {
+        names: names(applied.kept),
+      }),
+    );
   }
   return parts.join(' ');
 }

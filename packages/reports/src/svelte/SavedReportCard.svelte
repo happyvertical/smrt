@@ -24,6 +24,7 @@ import {
   timeAxis,
 } from './describe.js';
 import { M } from './messages.js';
+import { presentReportCaption } from './presentation.js';
 import { reportCell } from './result.js';
 import type { RuntimeReportResult, SavedRuntimeReport } from './types.js';
 
@@ -42,7 +43,7 @@ export interface Props {
   author?: string;
   /** Heading level of the title, under the surrounding page's heading. */
   headingLevel?: 2 | 3;
-  /** BCP 47 locale for dates, numbers and relative times; default `en`. */
+  /** BCP 47 locale for dates, numbers and relative times; default the active interface locale. */
   locale?: string;
   /** ISO 4217 code that formats currency measures; default `USD`. */
   currency?: string;
@@ -55,21 +56,31 @@ let {
   actions = [],
   author,
   headingLevel = 2,
-  locale = 'en',
+  locale: requestedLocale,
   currency = 'USD',
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(requestedLocale ?? i18n.locale);
 
 const description = $derived(
   describeReport(report.spec, {
     t,
+    hasMessage: i18n.hasMessage,
     locale,
     currency,
     source,
     columns: result?.columns,
   }),
 );
-const measure = $derived(result ? measureColumns(result)[0] : undefined);
+const measure = $derived(
+  result
+    ? measureColumns(result).map((column) => ({
+        ...column,
+        label: presentReportCaption(column, t, i18n.hasMessage),
+      }))[0]
+    : undefined,
+);
 const axis = $derived(result ? timeAxis(result) : undefined);
 const groupLabel = (row: RuntimeReportResult['rows'][number]) => {
   const x = axis ?? result?.columns.find((c) => c.role === 'dimension');
@@ -117,7 +128,8 @@ const extra = $derived.by(() => {
     ? measureColumns(result)
         .slice(1, 3)
         .map((column) => ({
-          label: column.label,
+          id: column.id,
+          label: presentReportCaption(column, t, i18n.hasMessage),
           value: reportCell(row[column.id], column, locale, currency),
         }))
     : [];
@@ -189,10 +201,10 @@ const saved = $derived(
         </div>
       {:else if extra.length}
         <dl class="smrt-saved-report-card__extra" data-smrt-part="list">
-          {#each extra as item (item.label)}<div><dt>{item.label}</dt><dd>{item.value}</dd></div>{/each}
+          {#each extra as item (item.id)}<div><dt>{item.label}</dt><dd>{item.value}</dd></div>{/each}
         </dl>
       {:else if groups > 1}
-        <p class="smrt-saved-report-card__muted" data-smrt-part="empty">{t(M['reports.groups_count'], { count: groups })}</p>
+        <p class="smrt-saved-report-card__muted" data-smrt-part="empty">{t(M['reports.groups_count'], { count: new Intl.NumberFormat(locale).format(groups) })}</p>
       {/if}
     {/if}
   </div>

@@ -20,6 +20,7 @@ const formCapture = vi.hoisted(() => ({
     | {
         setValue: (value: unknown) => void;
         getValue: () => unknown;
+        prepareValue?: (value: unknown) => unknown;
         validate?: () => boolean;
         validateValue?: (value: unknown) => boolean | string;
         webMcpSchema?: Record<string, unknown>;
@@ -178,6 +179,39 @@ describe('AddressInput — behavior', () => {
     expect(onchange).toHaveBeenLastCalledWith({ country: 'FR' });
     field.setValue('FR');
     expect(onchange).toHaveBeenLastCalledWith({ country: 'FR' });
+  });
+
+  it('matches punctuation and Unicode province and country labels literally', async () => {
+    const onchange = vi.fn();
+    render(AddressInput, {
+      props: {
+        name: 'addr',
+        label: 'Address',
+        fields: ['province', 'country'],
+        provinces: [
+          { value: 'OLD', label: 'Fallback' },
+          { value: 'P', label: 'Région (Nord' },
+        ],
+        countries: [
+          { value: 'FR', label: 'France' },
+          { value: 'JP', label: '日本' },
+        ],
+        onchange,
+      },
+    });
+    await tick();
+    const field = formCapture.field;
+    if (!field) throw new Error('AddressInput did not register its field');
+    field.setValue('préRégion (Nord, 東日本');
+    expect(onchange).not.toHaveBeenCalled();
+
+    const input = '«Région (Nord», 日本。';
+    expect(field.prepareValue?.(input)).toEqual({
+      province: 'P',
+      country: 'JP',
+    });
+    field.setValue(input);
+    expect(onchange).toHaveBeenLastCalledWith({ province: 'P', country: 'JP' });
   });
 
   it('retains spoken Canada and United States defaults', async () => {

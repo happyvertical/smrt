@@ -1,4 +1,15 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  translateInferenceText,
+  withInferencePresentation,
+} from '../../i18n/presentation.js';
+import { M } from '../i18n.js';
+import { tierLabel } from '../labels.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * The default view of `InferenceSettingsPanel`: the whole screen for a
  * one-provider app. Mode, provider, base URL, key (set / not set, replace),
@@ -51,10 +62,10 @@ const {
 }: InferenceDefaultViewProps = $props();
 
 const MODE_LABELS: Record<InferenceSettingsMode, string> = {
-  byo: 'Bring your own key',
-  local: 'Local model server',
-  hosted: 'Hosted by this app',
-  off: 'Off',
+  byo: M['inference.interface.bring_your_own_key'],
+  local: M['inference.interface.local_model_server'],
+  hosted: M['inference.interface.hosted_by_this_app'],
+  off: M['inference.interface.off'],
 };
 
 let mode = $state<InferenceSettingsMode>(untrack(() => defaults.mode ?? 'byo'));
@@ -122,7 +133,7 @@ async function saveKey(event: SubmitEvent): Promise<void> {
     await onSaveKey(change);
     keySavedFor = savedFor;
   } catch {
-    keyError = 'The key was not saved.';
+    keyError = M['inference.interface.the_key_was_not_saved'];
   }
 }
 
@@ -133,7 +144,14 @@ async function testConnection(): Promise<void> {
   try {
     testResult = await onTestConnection(connectionRequest());
   } catch {
-    testResult = { reachable: false, detail: 'The test could not run.' };
+    testResult = withInferencePresentation(
+      {
+        reachable: false,
+        detail: M['inference.interface.the_test_could_not_run'],
+      },
+      'detail',
+      (t) => t(M['inference.interface.the_test_could_not_run']),
+    );
   } finally {
     testing = false;
   }
@@ -143,20 +161,20 @@ async function testConnection(): Promise<void> {
 <div class="smrt-inference-default-view__root" data-testid="inference-default-view" data-smrt-component="InferenceDefaultView">
   <form class="smrt-inference-default-view__form" data-smrt-part="field" onsubmit={saveChoices} data-testid="inference-choices-form">
     <fieldset class="smrt-inference-default-view__modes" data-smrt-part="list" disabled={busy}>
-      <legend>Inference</legend>
+      <legend>{t(M["inference.interface.inference"])}</legend>
       {#each INFERENCE_SETTINGS_MODES as option (option)}
         <label class="smrt-inference-default-view__radio" data-smrt-part="control">
           <input type="radio" name="mode" value={option} bind:group={mode} />
-          {MODE_LABELS[option]}
+          {t(MODE_LABELS[option])}
         </label>
       {/each}
     </fieldset>
 
     {#if needsProvider}
       <label class="smrt-inference-default-view__field" data-smrt-part="field">
-        <span>Provider</span>
+        <span>{t(M["inference.interface.provider"])}</span>
         <select name="provider" bind:value={provider} disabled={busy}>
-          <option value="">Choose a provider</option>
+          <option value="">{t(M["inference.interface.choose_a_provider"])}</option>
           {#each visibleProviders as option (option.id)}
             <option value={option.id}>{option.label}</option>
           {/each}
@@ -164,18 +182,18 @@ async function testConnection(): Promise<void> {
       </label>
 
       <label class="smrt-inference-default-view__field" data-smrt-part="field">
-        <span>Base URL</span>
+        <span>{t(M["inference.interface.base_url"])}</span>
         <input
           name="baseUrl"
           type="url"
           bind:value={baseUrl}
-          placeholder={selected?.baseUrl ?? 'Provider default'}
+          placeholder={selected?.baseUrl ?? t(M["inference.interface.provider_default"])}
           disabled={busy}
         />
       </label>
 
       <label class="smrt-inference-default-view__field" data-smrt-part="field">
-        <span>Model</span>
+        <span>{t(M["inference.interface.model"])}</span>
         <input
           name="model"
           bind:value={model}
@@ -190,29 +208,29 @@ async function testConnection(): Promise<void> {
       </label>
       {#if onDiscoverModels}
         <button type="button" class="smrt-inference-default-view__link" data-smrt-part="action" onclick={() => onDiscoverModels?.()} disabled={busy}>
-          Find local models
+          {t(M["inference.interface.find_local_models"])}
         </button>
       {/if}
     {/if}
 
     <label class="smrt-inference-default-view__field" data-smrt-part="field">
-      <span>Default tier</span>
+      <span>{t(M["inference.interface.default_tier"])}</span>
       <select name="defaultTier" bind:value={defaultTier} disabled={busy}>
         {#each INFERENCE_SETTINGS_TIERS as tier (tier)}
-          <option value={tier}>{tier}</option>
+          <option value={tier}>{tierLabel(tier, t)}</option>
         {/each}
       </select>
     </label>
 
     <div class="smrt-inference-default-view__actions" data-smrt-part="actions">
-      <button type="submit" disabled={busy || !onSaveDefaults}>Save</button>
+      <button type="submit" disabled={busy || !onSaveDefaults}>{t(M["inference.interface.save"])}</button>
       {#if needsProvider && onTestConnection}
         <button
           type="button"
           onclick={testConnection}
           disabled={busy || testing || !provider}
         >
-          {testing ? 'Testing…' : 'Test connection'}
+          {testing ? t(M["inference.interface.testing"]) : t(M["inference.interface.test_connection"])}
         </button>
       {/if}
     </div>
@@ -223,8 +241,8 @@ async function testConnection(): Promise<void> {
         role="status"
         data-testid="inference-test-result"
       >
-        {testResult.reachable ? 'Connected' : testResult.skipped ? 'Not tested' : 'Failed'}:
-        {testResult.detail}
+        {testResult.reachable ? t(M["inference.interface.connected"]) : testResult.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.test_failed"])}:
+        {translateInferenceText(testResult.detail, t, testResult, "detail")}
       </p>
     {/if}
   </form>
@@ -235,10 +253,10 @@ async function testConnection(): Promise<void> {
     {#key `${provider}\n${baseUrl.trim()}`}
     <form class="smrt-inference-default-view__key" data-smrt-part="panel" onsubmit={saveKey} autocomplete="off" data-testid="inference-key-form">
       <span class="smrt-inference-default-view__key-status" data-smrt-part="meta" data-testid="inference-key-status">
-        API key: {keySet ? 'set' : 'not set'}
+        {t(M["inference.interface.api_key"])} {keySet ? t(M["inference.interface.set"]) : t(M["inference.interface.not_set"])}
       </span>
       <label class="smrt-inference-default-view__field" data-smrt-part="field">
-        <span>{keySet ? 'Replace key' : 'Add key'}</span>
+        <span>{keySet ? t(M["inference.interface.replace_key"]) : t(M["inference.interface.add_key"])}</span>
         <input
           name="apiKey"
           type="password"
@@ -248,13 +266,13 @@ async function testConnection(): Promise<void> {
         />
       </label>
       <button type="submit" disabled={busy || !onSaveKey}>
-        {keySet ? 'Replace key' : 'Save key'}
+        {keySet ? t(M["inference.interface.replace_key"]) : t(M["inference.interface.save_key"])}
       </button>
       <p class="smrt-inference-default-view__hint" data-smrt-part="description">
-        The key is stored on the server and only ever sent to this provider's endpoint.
+        {t(M["inference.interface.the_key_is_stored_on_the_server_and_only_ever_sent_to_this_provider_s_endpoint"])}
       </p>
       {#if keyError}
-        <p class="smrt-inference-default-view__result" data-smrt-part="message" role="alert">{keyError}</p>
+        <p class="smrt-inference-default-view__result" data-smrt-part="message" role="alert">{t(keyError)}</p>
       {/if}
     </form>
     {/key}
@@ -264,6 +282,10 @@ async function testConnection(): Promise<void> {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-inference-default-view__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-inference-default-view__root :global(input), .smrt-inference-default-view__root :global(select), .smrt-inference-default-view__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-inference-default-view__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-inference-default-view__root {
     display: flex;
     flex-direction: column;

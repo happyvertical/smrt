@@ -141,6 +141,7 @@ export {
 export * from './form-retry/index.js';
 export {
   type FormValidationHandle,
+  type FormValidationOptions,
   validateBeforeSubmit,
 } from './form-validation.js';
 export {

@@ -84,6 +84,8 @@ export const M = defineMessages({
   'content.workspace.stat_published': 'Published right now',
   'content.workspace.loading': 'Loading contents...',
   'content.workspace.try_again': 'Try again',
+  'content.workspace.disabled_chat_notice':
+    'Run the content package dev server to use live editor agent chat from this route.',
   'content.workspace.create_governed': 'Create governed article',
   'content.workspace.review_governance': 'Review governance settings',
 

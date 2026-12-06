@@ -162,6 +162,7 @@ export function recordName(
   record: Readonly<Record<string, unknown>>,
   related: RelatedLabel,
   fields: readonly CatalogField[] = model.fields,
+  locale?: string,
 ): string | undefined {
   const own = displayLabel(model, record);
   if (own) return own;
@@ -180,8 +181,16 @@ export function recordName(
     );
     return unique([
       party,
-      formatMoney(record.amount),
-      dateField ? String(record[dateField.name]).slice(0, 10) : undefined,
+      formatMoney(record.amount, locale),
+      dateField
+        ? locale &&
+          !Number.isNaN(new Date(String(record[dateField.name])).getTime())
+          ? new Intl.DateTimeFormat(locale, {
+              dateStyle: 'medium',
+              timeZone: 'UTC',
+            }).format(new Date(String(record[dateField.name])))
+          : String(record[dateField.name]).slice(0, 10)
+        : undefined,
     ]);
   }
   const description =

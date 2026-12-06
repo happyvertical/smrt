@@ -476,3 +476,23 @@ must also pass the current tenant's cookbook and host preference gate.
 Saved manifest calls recheck runtime exposure when approved. A disabled or
 unreadable model gate records a terminal refused result without running the tool;
 approval lists retain only the original public hold summary.
+
+## Interface localization
+
+Import `messageCatalog` from `@happyvertical/smrt-chat/i18n/catalog` into the host's explicit application inventory, including for lazy routes. The pure-data entry ships exact English and Spanish defaults without importing components or registering language/database state. Pass a request-local snapshot through the UI provider; replacing the snapshot updates mounted labels, accessible names, and local validation notices. User-authored bodies, names, option labels, IDs, and external diagnostic details remain literal.
+
+Date-bearing components accept `formatLocale` and `timeZone` for explicit user formatting preferences; otherwise the active interface locale controls display. Plurals select complete messages with a localized `_other` fallback. Hosts own document `lang` and `dir`.
+
+Validate catalog freshness with `node scripts/generate-message-catalogs.mjs --check chat` from the repository root. Package catalog tests cover Spanish parity and named placeholders; the chat localization fixture exercises all four conversation/participation packages at `/previews/localization?locale=es&dir=rtl`.
+
+Code-authored structured questions may include `promptKey` / `submitLabelKey`, field `labelKey`, and option `labelKey` / `hintKey`, with scalar named `variables` on each node. `localizeAssistantQuestion(question, t)` returns a presentation copy; the parser retains bounded hints, and the bundled form resolves them reactively. Required literal fallback text and all IDs, values, defaults, keywords and answers stay unchanged.
+
+The assistant message wire adds optional `contentKey` for a finite set of explicitly marked package fallback replies (empty answer, turn budget, workflow handoff). The server projects this from the known `_smrtInterfaceMessage` marker and never infers it from body equality or exposes arbitrary metadata. Canonical stored content and ordinary model/user replies remain unchanged. The default dock renders this hint as plain translated text; custom message renderers continue receiving canonical content and can handle the hint themselves.
+
+The catalog also includes stock field-policy captions under `chat.fields.<Class>.<property>.label`, with concrete registry identities. Explicit help keys live on their actual declaring fields and inherit normally; canonical schema descriptions stay English. No property, identifier, policy value, or missing description is invented or rewritten.
+
+Helper offerings and styles may opt into code-authored labels with `labelKey`; offerings additionally accept scalar `labelVariables` and an explicit `labelDate`. The panel resolves these against its current locale and formatting preferences while preserving the required literal fallback, saved names, IDs, and unhinted host labels.
+
+After `pnpm --filter @happyvertical/smrt-chat build`, run `pnpm --filter @happyvertical/smrt-chat verify:pack`. The packed assistant graph check resolves both published Svelte consumers to their root `interface-messages.js` companion, exercises that contract from the extracted archive, and proves a missing companion fails without borrowing workspace source.
+
+Durable workflow progress supports explicit `step.nameKey` / `step.nameVariables` and `noteKey` / `noteVariables` presentation hints. The dock keeps canonical names, notes, status and run IDs intact; its current locale resolves only explicit hints and complete progress messages. Missing or unknown keys preserve host text, even when it equals an English default. `normalizeAssistantWorkflowRun` bounds scalar hint dictionaries; mounted progress reacts to snapshot changes without reloading the run.

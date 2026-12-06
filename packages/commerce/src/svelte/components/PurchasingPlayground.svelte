@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { M as B } from '../../i18n/component-messages.js';
 import { P } from '../purchasing-i18n.js';
 import type {
   PurchaseDraftValues,
@@ -34,8 +35,21 @@ let values = $state<PurchaseDraftValues>({
     },
   ],
 });
-let review = $state<PurchaseReviewSnapshot | undefined>();
-let message = $state('');
+type FeedbackKey =
+  | 'commerce.purchase.demo_added'
+  | 'commerce.purchase.demo_removed'
+  | 'commerce.purchase.demo_invalid'
+  | 'commerce.purchase.demo_review'
+  | 'commerce.purchase.demo_edit'
+  | 'commerce.purchase.demo_uncertain'
+  | 'commerce.purchase.demo_source';
+
+let review = $state<Omit<PurchaseReviewSnapshot, 'notices'>>();
+let messageKey = $state<FeedbackKey>();
+const message = $derived(messageKey ? t(messageKey) : '');
+const presentedReview = $derived(
+  review && { ...review, notices: [t(P['commerce.purchase.demo_authority'])] },
+);
 let sequence = 1;
 let source = $state({
   id: 'source-1',
@@ -76,13 +90,13 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
       },
     ];
     review = undefined;
-    message = t(P['commerce.purchase.demo_added']);
+    messageKey = P['commerce.purchase.demo_added'];
   } else if (intent.startsWith('removeAllocation:')) {
     values.allocations = values.allocations.filter(
       (row) => row.id !== intent.slice('removeAllocation:'.length),
     );
     review = undefined;
-    message = t(P['commerce.purchase.demo_removed']);
+    messageKey = P['commerce.purchase.demo_removed'];
   } else if (intent === 'review') {
     const amounts = values.allocations.map((row) => demoCadMinor(row.amount));
     const taxMinor = demoCadMinor(values.tax);
@@ -97,7 +111,7 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
       BigInt(taxMinor) > sum
     ) {
       review = undefined;
-      message = t(P['commerce.purchase.demo_invalid']);
+      messageKey = P['commerce.purchase.demo_invalid'];
       return;
     }
     review = {
@@ -106,14 +120,13 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
       total: { currency: 'CAD', minorUnitDigits: 2, amountMinor: Number(sum) },
       taxMinor,
       scope: values.scope,
-      notices: [t(P['commerce.purchase.demo_authority'])],
     };
-    message = t(P['commerce.purchase.demo_review']);
+    messageKey = P['commerce.purchase.demo_review'];
   } else if (intent === 'edit') {
     review = undefined;
-    message = t(P['commerce.purchase.demo_edit']);
+    messageKey = P['commerce.purchase.demo_edit'];
   } else {
-    message = t(P['commerce.purchase.demo_uncertain']);
+    messageKey = P['commerce.purchase.demo_uncertain'];
   }
 }
 function selectSource(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -124,10 +137,10 @@ function selectSource(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
       ? { id, label: 'Quotation Q-105', vendor: 'South Studio' }
       : { id: 'source-1', label: 'Quotation Q-104', vendor: 'North Studio' };
   review = undefined;
-  message = t(P['commerce.purchase.demo_source']);
+  messageKey = P['commerce.purchase.demo_source'];
 }
 </script>
 <p>{t(P['commerce.purchase.demo_notice'])}</p>
 <Button variant="secondary" onclick={()=>{reduction=!reduction;review=undefined;}}>{reduction?t(P['commerce.purchase.demo_amendment']):t(P['commerce.purchase.demo_reduction'])}</Button>
 <PurchaseSourceSelector disabled={reduction} action="" value={source.id} sources={[{id:'source-1',label:'Quotation Q-104',vendor:'North Studio'},{id:'source-2',label:'Quotation Q-105',vendor:'South Studio'},{id:'source-old',label:'Quotation Q-099',vendor:'Prior Vendor',disabled:true,notice:t(P['commerce.purchase.demo_unavailable'])}]} onsubmit={selectSource}/>
-<PurchaseOrderEditor operation={reduction?'reduce':'amend'} {source} currency="CAD" minorUnitDigits={2} {values} instruments={[{value:'purchase-order',label:t(P['commerce.purchase.demo_order'])},{value:'agreement',label:t(P['commerce.purchase.demo_agreement'])}]} action="" {review} {message} hiddenFields={[{name:'requestId',value:'demo-purchase-request'},{name:'sourceId',value:source.id},{name:'predecessorId',value:'order-previous'}]} rowActions={{add:'addAllocation',removePrefix:'removeAllocation:'}} onsubmit={submit}/>
+<PurchaseOrderEditor operation={reduction?'reduce':'amend'} {source} currency="CAD" minorUnitDigits={2} {values} instruments={[{value:'purchase-order',label:t(P['commerce.purchase.demo_order'])},{value:'agreement',label:t(P['commerce.purchase.demo_agreement'])}]} action="" review={presentedReview} {message} hiddenFields={[{name:'requestId',value:'demo-purchase-request'},{name:'sourceId',value:source.id},{name:'predecessorId',value:'order-previous'}]} rowActions={{add:'addAllocation',removePrefix:'removeAllocation:'}} onsubmit={submit}/>

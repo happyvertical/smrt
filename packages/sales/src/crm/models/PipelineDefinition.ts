@@ -51,24 +51,32 @@ export class PipelineDefinition extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'A short code for the pipeline.',
+    descriptionKey: 'sales.fields.pipelinedefinition.key.description',
   })
   key: string = '';
 
   /** Human-readable pipeline name shown on CRM surfaces. */
-  @field({ description: 'What the pipeline is called.' })
+  @field({
+    description: 'What the pipeline is called.',
+    descriptionKey: 'sales.fields.pipelinedefinition.name.description',
+  })
   name: string = '';
 
   /**
    * Marks the tenant's default pipeline. Informational for pickers/UI; the
    * seeded default pipeline sets it `true`.
    */
-  @field({ description: 'Whether this is the default pipeline for new deals.' })
+  @field({
+    description: 'Whether this is the default pipeline for new deals.',
+    descriptionKey: 'sales.fields.pipelinedefinition.isdefault.description',
+  })
   isDefault: boolean = false;
 
   /** `active` pipelines accept new opportunities; `archived` are read-only history. */
   @field({
     description:
       'Whether the pipeline is active (accepts new deals) or archived.',
+    descriptionKey: 'sales.fields.pipelinedefinition.status.description',
   })
   status: PipelineStatus = 'active';
 
@@ -76,7 +84,10 @@ export class PipelineDefinition extends SmrtObject {
    * Free-form JSON object stored as a string. Use
    * {@link getMetadata}/{@link setMetadata} instead of parsing manually.
    */
-  @field({ description: 'Extra details kept with the pipeline.' })
+  @field({
+    description: 'Extra details kept with the pipeline.',
+    descriptionKey: 'sales.fields.pipelinedefinition.metadata.description',
+  })
   metadata: string = '{}';
 
   constructor(options: PipelineDefinitionOptions = {}) {

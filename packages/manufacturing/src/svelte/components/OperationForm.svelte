@@ -228,7 +228,7 @@ function handleSubmit() {
   }
   .smrt-operation-form__errors ul {
     margin: 0;
-    padding-left: 1.25rem;
+    padding-inline-start: 1.25rem;
   }
   .smrt-operation-form__actions {
     display: flex;

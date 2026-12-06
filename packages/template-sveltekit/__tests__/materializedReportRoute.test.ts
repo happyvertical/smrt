@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe('materialized report route', () => {
   it('gates page loads by authenticated tenant and read permission', async () => {
-    const args = (permissions = ['taxsummaryreports.read'], tenantId: string | null = 'tenant-a', id = 'tax-summary', search = '') => ({ locals: locals(permissions, tenantId), params: { id }, url: new URL(`https://app.test/${search}`) });
+    const args = (permissions = ['taxsummaryreports.read'], tenantId: string | null = 'tenant-a', id = 'tax-summary', search = '') => ({ locals: locals(permissions, tenantId), params: { id }, url: new URL(`https://app.test/${search}`), parent: async () => ({ i18n: { locale: 'en', messages: {} } }) });
     await expect(load(args([], null) as never)).rejects.toMatchObject({ status: 401 });
     await expect(load(args([]) as never)).rejects.toMatchObject({ status: 403 });
     await expect(load(args() as never)).resolves.toMatchObject({

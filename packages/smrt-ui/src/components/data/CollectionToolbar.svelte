@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import { onDestroy, type Snippet, untrack } from 'svelte';
 import Input from '../forms/Input.svelte';
 import SegmentedControl from '../forms/SegmentedControl.svelte';
@@ -50,8 +55,8 @@ export interface Props {
 
 let {
   search = $bindable(''),
-  searchLabel = 'Search',
-  searchPlaceholder = 'Search…',
+  searchLabel: providedSearchLabel,
+  searchPlaceholder: providedSearchPlaceholder,
   view = $bindable('list'),
   views = ['list', 'grid'],
   resultCount,
@@ -66,6 +71,13 @@ let {
   density,
   class: className = '',
 }: Props = $props();
+
+const searchLabel = $derived(
+  providedSearchLabel ?? t('ui.collection_toolbar.search_label'),
+);
+const searchPlaceholder = $derived(
+  providedSearchPlaceholder ?? t('ui.collection_toolbar.search_placeholder'),
+);
 
 let controllerState = $state<DataTableViewState | undefined>(undefined);
 let toolbarElement = $state<HTMLDivElement>();
@@ -95,7 +107,7 @@ $effect(() => {
 const viewOptions = $derived(
   views.map((value) => ({
     value,
-    label: value[0].toUpperCase() + value.slice(1),
+    label: t(`ui.collection_toolbar.view_${value}`),
   })),
 );
 
@@ -269,12 +281,12 @@ onDestroy(() => surfaceRegistration?.cleanup());
     <Input type="search" name="collection-search" {density} aria-label={searchLabel} placeholder={searchPlaceholder} value={controllerState?.search ?? search} oninput={(event) => changeSearch(event.currentTarget.value)} />
   </div>
   {#if filters}<div class="smrt-collection-toolbar__filters" data-smrt-part="filters">{@render filters()}</div>{/if}
-  {#if resultCount !== undefined}<span class="smrt-collection-toolbar__count" data-smrt-part="count" aria-live="polite">{resultCount} {resultCount === 1 ? 'result' : 'results'}</span>{/if}
+  {#if resultCount !== undefined}<span class="smrt-collection-toolbar__count" data-smrt-part="count" aria-live="polite">{t(resultCount === 1 ? 'ui.collection_toolbar.result_one' : 'ui.collection_toolbar.result_other', {count: resultCount})}</span>{/if}
   <span class="smrt-collection-toolbar__spacer" data-smrt-part="spacer"></span>
-  {#if selectedCount > 0 && bulkActions}<div class="smrt-collection-toolbar__bulk" data-smrt-part="actions"><span>{selectedCount} selected</span>{@render bulkActions()}</div>{/if}
+  {#if selectedCount > 0 && bulkActions}<div class="smrt-collection-toolbar__bulk" data-smrt-part="actions"><span>{t('ui.collection_toolbar.selected', {count: selectedCount})}</span>{@render bulkActions()}</div>{/if}
   {#if actions}<div class="smrt-collection-toolbar__actions" data-smrt-part="actions">{@render actions()}</div>{/if}
   {#if viewOptions.length > 1}
-    <SegmentedControl label="View" {density} options={viewOptions} value={view} interaction={false} onvaluechange={changeView} />
+    <SegmentedControl label={t('ui.collection_toolbar.view')} {density} options={viewOptions} value={view} interaction={false} onvaluechange={changeView} />
   {/if}
 </div>
 

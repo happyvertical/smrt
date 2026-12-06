@@ -26,6 +26,7 @@ import {
   resolveAutoTier,
 } from '@happyvertical/smrt-core';
 import type { InferenceEngineId } from './engine-id.js';
+import { AUTO_TIER } from './tier-request.js';
 
 /** A model an engine offers; only `intelligenceRank` orders strength. */
 export interface RankedModel {
@@ -145,7 +146,7 @@ export function concreteTier(
   tier: InferenceTierRequest,
   defaultTier?: InferenceTier,
 ): InferenceTier {
-  if (tier !== 'auto') return tier;
+  if (tier !== AUTO_TIER) return tier;
   return defaultTier ?? resolveAutoTier(getInferenceConfig());
 }
 

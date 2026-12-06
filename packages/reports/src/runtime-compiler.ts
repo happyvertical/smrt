@@ -1,3 +1,4 @@
+import { registryReportCaption } from './registry-presentation.js';
 /**
  * Runtime report compiler and runner (#3711).
  *
@@ -134,6 +135,9 @@ interface RegistryFieldShape {
   sensitivity?: unknown;
   readPermission?: unknown;
   description?: unknown;
+  descriptionKey?: unknown;
+  label?: unknown;
+  labelKey?: unknown;
   format?: unknown;
   columnName?: string;
   _meta?: Record<string, unknown>;
@@ -145,6 +149,7 @@ interface SourceField {
   type: RuntimeReportColumnType;
   format?: string;
   label: string;
+  labelKey?: string | null;
   enum?: readonly string[];
   businessDate?: boolean;
 }
@@ -316,10 +321,12 @@ async function loadSourceFields(
         ...(type === 'datetime' && format === 'date'
           ? { businessDate: true }
           : {}),
-        label:
-          typeof field.description === 'string' && field.description.length > 0
-            ? field.description
-            : humanizeRuntimeReportName(name),
+        ...registryReportCaption(
+          qualifiedName,
+          registeredName,
+          field,
+          humanizeRuntimeReportName(name),
+        ),
       });
     }
   }

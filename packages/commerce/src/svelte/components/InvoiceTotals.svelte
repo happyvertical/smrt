@@ -1,4 +1,6 @@
 <script lang="ts">
+import { M as B } from '../../i18n/component-messages.js';
+
 /**
  * InvoiceTotals - Totals section for invoices/estimates
  *
@@ -32,13 +34,13 @@ const { retained, details, size = 'md' }: Props = $props();
 </script>
 
 <div class="smrt-invoice-totals__root" class:smrt-invoice-totals__sm={size === 'sm'} class:smrt-invoice-totals__lg={size === 'lg'} data-smrt-component="InvoiceTotals">
-  <div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">Subtotal</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.subtotalMinor, retained.currency)}</span></div>
-  {#if retained.discountMinor !== undefined}<div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">Discount</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.discountMinor, retained.currency)}</span></div>{/if}
+  <div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{t(B["commerce.invoice_totals.subtotal"])}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.subtotalMinor, retained.currency)}</span></div>
+  {#if retained.discountMinor !== undefined}<div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{t(B["commerce.invoice_totals.discount"])}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.discountMinor, retained.currency)}</span></div>{/if}
   {#each retained.taxes ?? [] as tax (tax.id)}<div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{tax.label}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(tax.amountMinor, retained.currency)}</span></div>{/each}
-  {#if retained.holdbackMinor !== undefined}<div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{retained.holdbackLabel ?? 'Holdback'}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.holdbackMinor, retained.currency)}</span></div>{/if}
-  <div class="smrt-invoice-totals__row smrt-invoice-totals__total" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">Total</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.totalMinor, retained.currency)}</span></div>
+  {#if retained.holdbackMinor !== undefined}<div class="smrt-invoice-totals__row" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{retained.holdbackLabel ?? t(B["commerce.invoice_totals.holdback"])}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.holdbackMinor, retained.currency)}</span></div>{/if}
+  <div class="smrt-invoice-totals__row smrt-invoice-totals__total" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{t(B["commerce.invoice_totals.total"])}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.totalMinor, retained.currency)}</span></div>
   {#if retained.paidMinor !== undefined}<div class="smrt-invoice-totals__row smrt-invoice-totals__paid" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{t(M['commerce.invoice_totals.amount_paid'])}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.paidMinor, retained.currency)}</span></div>{/if}
-  {#if retained.payableMinor !== undefined}<div class="smrt-invoice-totals__row smrt-invoice-totals__balance" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">Payable</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.payableMinor, retained.currency)}</span></div>{/if}
+  {#if retained.payableMinor !== undefined}<div class="smrt-invoice-totals__row smrt-invoice-totals__balance" data-smrt-part="row"><span class="smrt-invoice-totals__label" data-smrt-part="label">{t(B["commerce.invoice_totals.payable"])}</span><span class="smrt-invoice-totals__value" data-smrt-part="value">{formatInvoiceMinorUnits(retained.payableMinor, retained.currency)}</span></div>{/if}
   {@render details?.(retained)}
 </div>
 

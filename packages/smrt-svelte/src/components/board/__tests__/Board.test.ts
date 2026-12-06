@@ -165,7 +165,7 @@ describe('Board', () => {
 
     await rerender(props({ cards: updatedCards, onmove }));
 
-    expect(lane('New')).toHaveAccessibleName('New, 1 cards');
+    expect(lane('New')).toHaveAccessibleName('New, 1 card');
     expect(lane('Assigned')).toHaveAccessibleName('Assigned, 2 cards');
     expect(
       within(lane('Assigned')).getByText('Password reset'),
@@ -627,7 +627,7 @@ describe('Board', () => {
       target: host,
     });
     expect(
-      within(host).getByRole('region', { name: 'Lead, 1 cards' }),
+      within(host).getByRole('region', { name: 'Lead, 1 card' }),
     ).toBeInTheDocument();
     expect(
       within(host).getByRole('button', { name: 'Acme' }),

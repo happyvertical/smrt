@@ -3,14 +3,25 @@
  * RoomList - Sidebar room navigation with grouping and unread badges
  * Groups rooms by type: channels, DMs, and agent conversations
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
+import { pluralKey } from '../../localization.js';
+import { L } from '../../strings.js';
 import type { ChatRoomData } from '../../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Available chat rooms */
   rooms: ChatRoomData[];
   /** Currently selected room ID */
@@ -21,7 +32,14 @@ export interface Props {
   oncreateroom?: () => void;
 }
 
-let { rooms, currentRoomId, onselectroom, oncreateroom }: Props = $props();
+let {
+  formatLocale,
+  timeZone,
+  rooms,
+  currentRoomId,
+  onselectroom,
+  oncreateroom,
+}: Props = $props();
 
 let collapsedGroups = $state<Record<string, boolean>>({});
 
@@ -57,15 +75,38 @@ function formatTimestamp(date?: string | Date | null): string {
   const diff = now.getTime() - d.getTime();
   const oneDay = 86400000;
   if (diff < oneDay) {
-    return d.toLocaleTimeString(undefined, {
-      hour: 'numeric',
-      minute: '2-digit',
+    return formatLocalizedDate(d, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+      options: {
+        timeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+      },
     });
   }
   if (diff < 7 * oneDay) {
-    return d.toLocaleDateString(undefined, { weekday: 'short' });
+    return formatLocalizedDate(d, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+      options: {
+        timeZone,
+        weekday: 'short',
+      },
+    });
   }
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      month: 'short',
+      day: 'numeric',
+    },
+  });
 }
 </script>
 
@@ -99,7 +140,7 @@ function formatTimestamp(date?: string | Date | null): string {
 >
           &#9662;
         </span>
-        <span class="smrt-room-list__group-label" data-smrt-part="label">Channels</span>
+        <span class="smrt-room-list__group-label" data-smrt-part="label">{t(L['chat.roomlist.channels'])}</span>
         <span class="smrt-room-list__group-count" data-smrt-part="count">{channels.length}</span>
       </button>
 
@@ -121,8 +162,8 @@ function formatTimestamp(date?: string | Date | null): string {
                 <span class="smrt-room-list__item-icon" data-smrt-part="icon">{getRoomIcon(room)}</span>
                 <span class="smrt-room-list__item-name" data-smrt-part="label">{room.name}</span>
                 {#if room.unreadCount > 0}
-                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(M['chat.room_list.unread_messages'], { count: room.unreadCount })}>
-                    {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: formatLocalizedNumber(room.unreadCount, { locale: i18n.locale, formatLocale }) })}>
+                    {formatLocalizedNumber(Math.min(room.unreadCount, 99), { locale: i18n.locale, formatLocale })}{room.unreadCount > 99 ? '+' : ''}
                   </span>
                 {/if}
               </button>
@@ -185,8 +226,8 @@ function formatTimestamp(date?: string | Date | null): string {
                     <span class="smrt-room-list__item-time" data-smrt-part="time">{formatTimestamp(room.lastMessageAt)}</span>
                   {/if}
                   {#if room.unreadCount > 0}
-                    <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(M['chat.room_list.unread_messages'], { count: room.unreadCount })}>
-                      {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                    <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: formatLocalizedNumber(room.unreadCount, { locale: i18n.locale, formatLocale }) })}>
+                      {formatLocalizedNumber(Math.min(room.unreadCount, 99), { locale: i18n.locale, formatLocale })}{room.unreadCount > 99 ? '+' : ''}
                     </span>
                   {/if}
                 </span>
@@ -213,7 +254,7 @@ function formatTimestamp(date?: string | Date | null): string {
 >
           &#9662;
         </span>
-        <span class="smrt-room-list__group-label" data-smrt-part="label">Agents</span>
+        <span class="smrt-room-list__group-label" data-smrt-part="label">{t(L['chat.roomlist.agents'])}</span>
         <span class="smrt-room-list__group-count" data-smrt-part="count">{agentRooms.length}</span>
       </button>
 
@@ -234,8 +275,8 @@ function formatTimestamp(date?: string | Date | null): string {
                 <span class="smrt-room-list__item-agent-icon" data-smrt-part="icon" aria-hidden="true">&#9881;</span>
                 <span class="smrt-room-list__item-name" data-smrt-part="label">{room.name}</span>
                 {#if room.unreadCount > 0}
-                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(M['chat.room_list.unread_messages'], { count: room.unreadCount })}>
-                    {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: formatLocalizedNumber(room.unreadCount, { locale: i18n.locale, formatLocale }) })}>
+                    {formatLocalizedNumber(Math.min(room.unreadCount, 99), { locale: i18n.locale, formatLocale })}{room.unreadCount > 99 ? '+' : ''}
                   </span>
                 {/if}
               </button>
@@ -402,7 +443,7 @@ function formatTimestamp(date?: string | Date | null): string {
     transition: transform var(--smrt-duration-short2, 150ms);
   }
   .smrt-room-list__group-label {
-    text-align: left;
+    text-align: start;
   }
   .smrt-room-list__group-count {
     color: var(--smrt-color-outline);
@@ -414,7 +455,7 @@ function formatTimestamp(date?: string | Date | null): string {
     font: var(--smrt-typography-body-medium-font, 0.875rem / 1.25 sans-serif);
     color: var(--smrt-color-on-surface);
     border-radius: var(--smrt-radius-small, 0.25rem);
-    text-align: left;
+    text-align: start;
     transition: background var(--smrt-duration-short2, 150ms);
   }
   .smrt-room-list__item:hover {

@@ -8,10 +8,13 @@
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { M } from '../i18n.js';
+import { L } from '../strings.js';
 import type { EmailAccountData } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Array of email accounts to display and manage. */
@@ -41,7 +44,7 @@ let editingId = $state<string | null>(null);
 let saving = $state(false);
 let testingId = $state<string | null>(null);
 let testResult = $state<{ success: boolean; error?: string } | null>(null);
-let actionError = $state<string | null>(null);
+let actionError = $state<Error | string | null>(null);
 
 // Form state
 let maName = $state('');
@@ -123,7 +126,7 @@ async function save() {
     await onsave(data, editingId ?? undefined);
     resetForm();
   } catch (e) {
-    actionError = e instanceof Error ? e.message : String(e);
+    actionError = captureMessagingFeedback(e);
   } finally {
     saving = false;
   }
@@ -136,7 +139,7 @@ async function remove(acct: EmailAccountData) {
     await ondelete(acct);
     if (editingId === acct.id) resetForm();
   } catch (e) {
-    actionError = e instanceof Error ? e.message : String(e);
+    actionError = captureMessagingFeedback(e);
   }
 }
 
@@ -189,7 +192,7 @@ function getProviderLabel(type: string): string {
 
   {#if showForm}
     <div class="smrt-email-account-manager__form" data-smrt-part="field">
-      <div class="smrt-email-account-manager__form-title" data-smrt-part="title">{editingId ? 'Edit' : 'Add'} {t(M['messages.email_account_manager.mail_account'])}</div>
+      <div class="smrt-email-account-manager__form-title" data-smrt-part="title">{t(editingId ? L['messages.email_account_manager.edit_account'] : L['messages.email_account_manager.add_account_title'])}</div>
 
       <div class="smrt-email-account-manager__row" data-smrt-part="row">
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 1;">
@@ -201,12 +204,12 @@ function getProviderLabel(type: string): string {
           <Input id="ea-email" class="form-input" type="email" bind:value={maEmail} placeholder={t(M['messages.email_account_manager.email_placeholder'])} />
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 0 0 130px;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-provider">Provider</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-provider">{t(L['messages.emailaccountmanager.provider'])}</label>
           <Select id="ea-provider" class="form-select" bind:value={maProviderType}>
-            <option value="imap">IMAP</option>
-            <option value="gmail">Gmail</option>
-            <option value="outlook">Outlook</option>
-            <option value="exchange">Exchange</option>
+            <option value="imap">{t(L['messages.emailaccountmanager.imap'])}</option>
+            <option value="gmail">{t(L['messages.emailaccountmanager.gmail'])}</option>
+            <option value="outlook">{t(L['messages.emailaccountmanager.outlook'])}</option>
+            <option value="exchange">{t(L['messages.emailaccountmanager.exchange'])}</option>
           </Select>
         </div>
       </div>
@@ -214,19 +217,19 @@ function getProviderLabel(type: string): string {
       <div class="smrt-email-account-manager__group-title" data-smrt-part="title">{t(M['messages.email_account_manager.incoming_mail'])}</div>
       <div class="smrt-email-account-manager__row" data-smrt-part="row">
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 2;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-imap-host">Host</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-imap-host">{t(L['messages.emailaccountmanager.host'])}</label>
           <Input id="ea-imap-host" class="form-input" type="text" bind:value={maImapHost} placeholder={t(M['messages.email_account_manager.imap_host_placeholder'])} />
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 0 0 90px;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-imap-port">Port</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-imap-port">{t(L['messages.emailaccountmanager.port'])}</label>
           <Input id="ea-imap-port" class="form-input" type="number" bind:value={maImapPort} />
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 0 0 120px;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-imap-sec">Security</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-imap-sec">{t(L['messages.emailaccountmanager.security'])}</label>
           <Select id="ea-imap-sec" class="form-select" bind:value={maImapSecurity}>
-            <option value="ssl">SSL/TLS</option>
-            <option value="starttls">STARTTLS</option>
-            <option value="none">None</option>
+            <option value="ssl">{t(L['messages.emailaccountmanager.ssl_tls'])}</option>
+            <option value="starttls">{t(L['messages.emailaccountmanager.starttls'])}</option>
+            <option value="none">{t(L['messages.emailaccountmanager.none'])}</option>
           </Select>
         </div>
       </div>
@@ -234,46 +237,46 @@ function getProviderLabel(type: string): string {
       <div class="smrt-email-account-manager__group-title" data-smrt-part="title">{t(M['messages.email_account_manager.outgoing_mail'])}</div>
       <div class="smrt-email-account-manager__row" data-smrt-part="row">
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 2;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-smtp-host">Host</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-smtp-host">{t(L['messages.emailaccountmanager.host'])}</label>
           <Input id="ea-smtp-host" class="form-input" type="text" bind:value={maSmtpHost} placeholder={t(M['messages.email_account_manager.smtp_host_placeholder'])} />
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 0 0 90px;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-smtp-port">Port</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-smtp-port">{t(L['messages.emailaccountmanager.port'])}</label>
           <Input id="ea-smtp-port" class="form-input" type="number" bind:value={maSmtpPort} />
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 0 0 120px;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-smtp-sec">Security</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-smtp-sec">{t(L['messages.emailaccountmanager.security'])}</label>
           <Select id="ea-smtp-sec" class="form-select" bind:value={maSmtpSecurity}>
-            <option value="ssl">SSL/TLS</option>
-            <option value="starttls">STARTTLS</option>
-            <option value="none">None</option>
+            <option value="ssl">{t(L['messages.emailaccountmanager.ssl_tls'])}</option>
+            <option value="starttls">{t(L['messages.emailaccountmanager.starttls'])}</option>
+            <option value="none">{t(L['messages.emailaccountmanager.none'])}</option>
           </Select>
         </div>
       </div>
 
-      <div class="smrt-email-account-manager__group-title" data-smrt-part="title">Credentials</div>
+      <div class="smrt-email-account-manager__group-title" data-smrt-part="title">{t(L['messages.emailaccountmanager.credentials'])}</div>
       <div class="smrt-email-account-manager__row" data-smrt-part="row">
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 1;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-username">Username</label>
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-username">{t(L['messages.emailaccountmanager.username'])}</label>
           <Input id="ea-username" class="form-input" type="text" bind:value={maUsername} placeholder={t(M['messages.email_account_manager.username_placeholder'])} />
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 1;">
-          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-password">Password</label>
-          <Input id="ea-password" class="form-input" type="password" bind:value={maPassword} placeholder={editingId ? '(unchanged)' : ''} />
+          <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-password">{t(L['messages.emailaccountmanager.password'])}</label>
+          <Input id="ea-password" class="form-input" type="password" bind:value={maPassword} placeholder={editingId ? t(L['messages.emailaccountmanager.password_unchanged']) : ''} />
         </div>
         <div class="smrt-email-account-manager__field smrt-email-account-manager__checkbox-field" data-smrt-part="field">
           <label class="smrt-email-account-manager__label smrt-email-account-manager__checkbox-label" data-smrt-part="label">
             <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
             <input type="checkbox" bind:checked={maIsActive} />
-            Active
+            {t(L['messages.emailaccountmanager.active'])}
           </label>
         </div>
       </div>
 
       <div class="smrt-email-account-manager__actions" data-smrt-part="actions">
-        <Button variant="secondary" size="sm" class="cancel-btn" onclick={resetForm} disabled={saving}>Cancel</Button>
+        <Button variant="secondary" size="sm" class="cancel-btn" onclick={resetForm} disabled={saving}>{t(L['messages.emailaccountmanager.cancel'])}</Button>
         <Button variant="primary" size="sm" class="save-btn" onclick={save} disabled={saving || !maName.trim() || !maEmail.trim()}>
-          {saving ? 'Saving...' : editingId ? 'Update' : 'Add Account'}
+          {saving ? t(L['messages.emailaccountmanager.saving']) : editingId ? t(L['messages.emailaccountmanager.update']) : t(L['messages.emailaccountmanager.add_account'])}
         </Button>
       </div>
     </div>
@@ -281,14 +284,14 @@ function getProviderLabel(type: string): string {
 
   {#if actionError}
     <div class="smrt-email-account-manager__test-result smrt-email-account-manager__failure" data-smrt-part="message" role="alert" aria-live="assertive">
-      {actionError}
+      {t(L['messages.emailaccountmanager.could_not_update_mail_account'], { message: messagingFeedback(actionError, t, i18n.hasMessage) })}
       <Button
         variant="ghost"
         size="sm"
         class="dismiss-btn"
         aria-label={t(M['messages.email_account_manager.dismiss_error'])}
         onclick={() => actionError = null}
-      >&times;</Button>
+      >×</Button>
     </div>
   {/if}
 
@@ -297,9 +300,9 @@ function getProviderLabel(type: string): string {
       {#if testResult.success}
         {t(M['messages.email_account_manager.connection_successful'])}
       {:else}
-        {t(M['messages.email_account_manager.connection_failed'])} {testResult.error ?? 'Unknown error'}
+        {t(L['messages.email_account_manager.connection_failure_detail'], { message: testResult.error ?? t(L['messages.emailaccountmanager.unknown_error']) })}
       {/if}
-      <Button variant="ghost" size="sm" class="dismiss-btn" onclick={() => testResult = null}>&times;</Button>
+      <Button variant="ghost" size="sm" class="dismiss-btn" aria-label={t(L['messages.email_account_manager.dismiss_connection_result'])} onclick={() => testResult = null}>×</Button>
     </div>
   {/if}
 
@@ -333,7 +336,7 @@ function getProviderLabel(type: string): string {
               <span class="smrt-email-account-manager__host-tag" data-smrt-part="body" title={t(M['messages.email_account_manager.imap_host_title'], { host: acct.imapHost, port: acct.imapPort })}>{acct.imapHost}</span>
             {/if}
             {#if !acct.isActive}
-              <span class="smrt-email-account-manager__inactive-tag" data-smrt-part="badge">inactive</span>
+              <span class="smrt-email-account-manager__inactive-tag" data-smrt-part="badge">{t(L['messages.emailaccountmanager.inactive'])}</span>
             {/if}
           </div>
           {#if !isReadonly}
@@ -347,7 +350,7 @@ function getProviderLabel(type: string): string {
                   disabled={testingId === acct.id}
                   title={t(M['messages.email_account_manager.test_connection'])}
                 >
-                  {testingId === acct.id ? '...' : 'Test'}
+                  {testingId === acct.id ? t(L['messages.email_account_manager.testing']) : t(L['messages.email_account_manager.test'])}
                 </Button>
               {/if}
               {#if ondelete}
@@ -357,7 +360,7 @@ function getProviderLabel(type: string): string {
                   class="delete-btn"
                   onclick={(e) => { e.stopPropagation(); remove(acct); }}
                   title={t(M['messages.email_account_manager.remove'])}
-                >&times;</Button>
+                >×</Button>
               {/if}
             </div>
           {/if}

@@ -85,7 +85,10 @@ export class Commission extends SmrtObject {
   tenantId: string | null = null;
 
   /** The {@link Earner} this commission belongs to. Required. */
-  @field({ description: 'The affiliate who earned this commission.' })
+  @field({
+    description: 'The affiliate who earned this commission.',
+    descriptionKey: 'sales.fields.commission.earnerid.description',
+  })
   @foreignKey('Earner', { required: true, requiredFor: 'identity' })
   earnerId: string = '';
 
@@ -134,11 +137,15 @@ export class Commission extends SmrtObject {
   /** The earned amount in integer cents. */
   @field({
     description: 'How much was earned, in the smallest unit of the currency.',
+    descriptionKey: 'sales.fields.commission.amountcents.description',
   })
   amountCents: number = 0;
 
   /** ISO 4217 currency (copied from the earning event). */
-  @field({ description: 'The currency the commission is paid in.' })
+  @field({
+    description: 'The currency the commission is paid in.',
+    descriptionKey: 'sales.fields.commission.currency.description',
+  })
   currency: string = 'USD';
 
   /**
@@ -146,7 +153,10 @@ export class Commission extends SmrtObject {
    * → paid`. Mutate via the transition methods; the save-time guard rejects
    * illegal edges.
    */
-  @field({ description: 'Where the commission stands, from pending to paid.' })
+  @field({
+    description: 'Where the commission stands, from pending to paid.',
+    descriptionKey: 'sales.fields.commission.status.description',
+  })
   status: CommissionStatus = 'pending';
 
   /**
@@ -198,6 +208,7 @@ export class Commission extends SmrtObject {
     requiredFor: 'idempotency',
     description:
       'A reference that stops the same commission being recorded twice.',
+    descriptionKey: 'sales.fields.commission.dedupekey.description',
   })
   dedupeKey: string = '';
 

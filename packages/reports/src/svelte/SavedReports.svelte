@@ -38,7 +38,7 @@ export interface Props {
   listHref?: string;
   /** Replace "New report" asking the page's assistant. */
   onnewreport?: () => void;
-  /** BCP 47 locale for dates, numbers and relative times; default `en`. */
+  /** BCP 47 locale for dates, numbers and relative times; default the active interface locale. */
   locale?: string;
   /** ISO 4217 code that formats currency measures on the cards; default `USD`. */
   currency?: string;
@@ -52,10 +52,12 @@ let {
   limit = variant === 'section' ? 6 : 48,
   listHref,
   onnewreport,
-  locale = 'en',
+  locale: requestedLocale,
   currency = 'USD',
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(requestedLocale ?? i18n.locale);
 let whose = $state<'all' | 'mine'>('all');
 let includeArchived = $state(false);
 let rows = $state<SavedRuntimeReport[]>([]);

@@ -4,6 +4,10 @@ import type {
   EngineExecution,
 } from '@happyvertical/smrt-inference';
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
+import {
+  ASSISTANT_INTERFACE_MESSAGE_METADATA,
+  ownedAssistantContentKey,
+} from './interface-messages.js';
 import type {
   AssistantModelSelection,
   AssistantRunTypeOptions,
@@ -591,6 +595,8 @@ export interface AssistantThreadWire {
 
 /** Message as the routes send it (chronological in lists). */
 export interface AssistantMessageWire {
+  /** Sanitized package-authored fallback presentation; canonical content stays unchanged. */
+  contentKey?: string;
   /** Explicit host design output only. */
   metadata?: {
     runId?: string;
@@ -978,6 +984,7 @@ export function toAssistantMessageWire(
     })
     .filter((a): a is AssistantAttachmentRecord => a !== null);
   const clientRequestId = nonEmpty(metadata?.clientRequestId);
+  const contentKey = ownedAssistantContentKey(metadata, message.role);
   return {
     id: String(message.id),
     threadId: message.threadId ?? '',
@@ -985,6 +992,7 @@ export function toAssistantMessageWire(
     role: message.role,
     createdAt: toIso(message.created_at) ?? new Date(0).toISOString(),
     ...(attachments.length > 0 ? { attachments } : {}),
+    ...(contentKey ? { contentKey } : {}),
     ...(toolCallData ? { toolCallData } : {}),
     ...(metadata && typeof metadata.runId === 'string'
       ? { metadata: { runId: metadata.runId } }
@@ -2967,7 +2975,11 @@ export function mountAssistantRoutes(
         kind: 'assistant',
         messageType: 'text',
         content: 'The owner denied this tool call. It did not run.',
-        metadata: { approvalId: id, approvalStatus: 'denied' },
+        metadata: {
+          approvalId: id,
+          approvalStatus: 'denied',
+          [ASSISTANT_INTERFACE_MESSAGE_METADATA]: 'approval-denied',
+        },
       });
     } else if (
       decision.status === 'approved' &&

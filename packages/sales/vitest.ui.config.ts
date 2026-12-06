@@ -8,7 +8,7 @@ export default defineConfig({
     globalSetup: ['../vitest/src/test-home.global-setup.ts'],
     globals: true,
     environment: 'jsdom',
-    include: ['src/svelte/__tests__/lead-components.test.ts', 'src/svelte/__tests__/seller-governance-components.test.ts'],
+    include: ['src/i18n/__tests__/helpers.test.ts', 'src/i18n/__tests__/components.test.ts', 'src/svelte/__tests__/lead-components.test.ts', 'src/svelte/__tests__/seller-governance-components.test.ts'],
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,

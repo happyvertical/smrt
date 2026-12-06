@@ -3,9 +3,12 @@ import { CurrencyDisplay } from '@happyvertical/smrt-ui';
 import { Form, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { M as B } from '../../i18n/component-messages.js';
+import { presentationMessages as P } from '../../i18n/presentation-messages.js';
 import { M } from '../i18n.js';
 import {
   calculateMoneyEditorDraft,
+  formatMoneyEditorPercent,
   type MoneyEditorProps,
   moneyEditorFieldNames,
 } from '../invoices/money-editor.js';
@@ -23,10 +26,11 @@ let {
   hiddenFields = [],
   intentField = 'intent',
   saveIntent = 'save',
-  saveLabel = 'Save invoice draft',
+  saveLabel,
   onsubmit,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 const names = $derived({ ...moneyEditorFieldNames, ...money.names });
 // The selector owns a local pending choice until the native form submits.
@@ -44,6 +48,7 @@ const calculation = $derived(
     : calculateMoneyEditorDraft(
         { ...money.draft, lineAmountType, lines },
         money.taxCodes,
+        (key) => t(P[key as keyof typeof P] ?? key),
       ),
 );
 const result = $derived(calculation?.valid ? calculation.result : null);
@@ -87,15 +92,15 @@ function inheritedHint(line: MoneyEditorProps['draft']['lines'][number]) {
   const code = money.taxCodes.find(
     (candidate) => candidate.id === line.inheritedTaxCodeId,
   );
-  if (!code) return 'No tax code';
+  if (!code) return t(B['commerce.money_invoice_editor.no_tax_code']);
   const source =
     line.inheritedTaxCodeSource === 'exempt-customer'
-      ? 'customer is exempt'
+      ? t(B['commerce.money_invoice_editor.tax_source_exempt_customer'])
       : line.inheritedTaxCodeSource === 'customer'
-        ? 'from customer'
+        ? t(B['commerce.money_invoice_editor.tax_source_customer'])
         : line.inheritedTaxCodeSource === 'product'
-          ? 'from product'
-          : 'app default';
+          ? t(B['commerce.money_invoice_editor.tax_source_product'])
+          : t(B['commerce.money_invoice_editor.tax_source_app']);
   return `${code.code} · ${source}`;
 }
 
@@ -160,7 +165,13 @@ function changeMode(event: Event) {
     money.draft.lines.length > 0 &&
     !modeConfirmed &&
     typeof window !== 'undefined' &&
-    !window.confirm('Keep the prices as typed and recompute tax?')
+    !window.confirm(
+      t(
+        B[
+          'commerce.money_invoice_editor.keep_the_prices_as_typed_and_recompute_tax'
+        ],
+      ),
+    )
   ) {
     (event.currentTarget as HTMLSelectElement).value = lineAmountType;
     return;
@@ -172,12 +183,12 @@ function changeMode(event: Event) {
 
 <section class="smrt-money-invoice-editor__root" aria-label={t(M['commerce.invoice_money.aria_label'])} data-smrt-component="MoneyInvoiceEditor" data-money-model="v2">
   {#if frozen}
-    <p role="status">Frozen{money.status ? ` · ${money.status}` : ''}</p>
+    <p role="status">{t(B["commerce.money_invoice_editor.frozen"])}{money.status ? ` · ${money.status}` : ''}</p>
     {#if money.kind !== 'credit_note'}
       <Button
         type="button"
         disabled={!money.onCreateCreditNote}
-        title={money.onCreateCreditNote ? undefined : 'Credit notes are not available yet'}
+        title={money.onCreateCreditNote ? undefined : t(B["commerce.labels.credit_notes_are_not_available_yet"])}
         onclick={money.onCreateCreditNote}
       >{t(M['commerce.invoice_actions.create_credit_note'])}</Button>
     {/if}
@@ -205,15 +216,15 @@ function changeMode(event: Event) {
         <fieldset class="smrt-money-invoice-editor__line" data-smrt-part="group">
           <legend>{t(M['commerce.invoice_money.line'], { number: index + 1 })}</legend>
           <Input type="hidden" name={names.lineId} value={line.id} interaction={false} />
-          <label>Description <Input name={names.lineDescription} value={line.description} oninput={(event) => patchLine(index, { description: (event.currentTarget as HTMLInputElement).value })} /></label>
-          <label>Quantity <Input name={names.lineQuantity} value={line.quantity} inputmode="decimal" oninput={(event) => patchLine(index, { quantity: (event.currentTarget as HTMLInputElement).value })} /></label>
+          <label>{t(B["commerce.money_invoice_editor.description"])} <Input name={names.lineDescription} value={line.description} oninput={(event) => patchLine(index, { description: (event.currentTarget as HTMLInputElement).value })} /></label>
+          <label>{t(B["commerce.money_invoice_editor.quantity"])} <Input name={names.lineQuantity} value={line.quantity} inputmode="decimal" oninput={(event) => patchLine(index, { quantity: (event.currentTarget as HTMLInputElement).value })} /></label>
           <label>{t(M['commerce.invoice_money.unit_price'])} <Input name={names.lineUnitPrice} value={line.unitPrice} inputmode="decimal" oninput={(event) => patchLine(index, { unitPrice: (event.currentTarget as HTMLInputElement).value })} /></label>
           <label>{t(M['commerce.invoice_money.discount_type'])}
             <Select name={names.lineDiscountType} value={line.discountType} onchange={(event) => changeDiscount(index, event)}>
-              <option value="none">None</option><option value="percent">%</option><option value="amount">$</option>
+              <option value="none">{t(B["commerce.money_invoice_editor.none"])}</option><option value="percent">%</option><option value="amount">$</option>
             </Select>
           </label>
-          <label>Discount <Input name={names.lineDiscountValue} value={line.discountValue} inputmode="decimal" oninput={(event) => patchLine(index, { discountValue: (event.currentTarget as HTMLInputElement).value })} /></label>
+          <label>{t(B["commerce.money_invoice_editor.discount"])} <Input name={names.lineDiscountValue} value={line.discountValue} inputmode="decimal" oninput={(event) => patchLine(index, { discountValue: (event.currentTarget as HTMLInputElement).value })} /></label>
           <label>{t(M['commerce.invoice_money.tax_code'])}
             <Select name={names.lineTaxCodeId} value={line.taxMode === 'override' ? line.taxCodeId ?? '' : ''} onchange={(event) => changeTaxCode(index, event)}>
               <option value="">{inheritedHint(line)}</option>
@@ -225,25 +236,25 @@ function changeMode(event: Event) {
         </fieldset>
       {/each}
     </fieldset>
-    {#if editable}<Button type="submit" name={intentField} value={saveIntent} disabled={pending}>{saveLabel}</Button>{/if}
+    {#if editable}<Button type="submit" name={intentField} value={saveIntent} disabled={pending}>{saveLabel ?? t(B["commerce.defaults.save_invoice_draft"])}</Button>{/if}
   </Form>
   {#if !totals}
-    <p role="alert">{calculation?.valid || frozen ? 'Stored totals are required for a frozen document.' : calculation?.message}</p>
+    <p role="alert">{calculation?.valid || frozen ? t(B["commerce.money_invoice_editor.stored_totals_are_required_for_a_frozen_document"]) : calculation?.message}</p>
   {:else}
     <dl class="smrt-money-invoice-editor__summary" data-smrt-part="summary" aria-live="polite">
       {#if totals.lineAmountType !== 'inclusive' || totals.taxMinor === 0}
-        <div><dt>Subtotal</dt><dd><CurrencyDisplay amount={totals.subtotalMinor} currency={money.draft.currency} unit="cents" /></dd></div>
+        <div><dt>{t(B["commerce.money_invoice_editor.subtotal"])}</dt><dd><CurrencyDisplay amount={totals.subtotalMinor} currency={money.draft.currency} unit="cents" /></dd></div>
       {/if}
       {#if totals.discountTotalMinor !== 0}<div class="smrt-money-invoice-editor__muted" data-smrt-part="row"><dt>{t(M['commerce.invoice_money.includes_discounts'])} <CurrencyDisplay amount={Math.abs(totals.discountTotalMinor)} currency={money.draft.currency} unit="cents" /></dt></div>{/if}
       {#each groupedTaxes(totals.taxes).filter((tax) => tax.taxMinor !== 0) as tax (tax.id)}
         <div class:smrt-money-invoice-editor__muted={totals.lineAmountType === 'inclusive'} data-smrt-part="meta">
-          <dt>{totals.lineAmountType === 'inclusive' ? `Includes ${tax.name} ${tax.percent}% of` : `${tax.name} ${tax.percent}% on`} <CurrencyDisplay amount={totals.lineAmountType === 'inclusive' ? tax.taxMinor : tax.taxableMinor} currency={money.draft.currency} unit="cents" /></dt>
+          <dt>{totals.lineAmountType === 'inclusive' ? t(B["commerce.money_invoice_editor.includes_name_percent_of"], {name: tax.name, percent: formatMoneyEditorPercent(tax.percent,i18n.locale)}) : t(B["commerce.money_invoice_editor.name_percent_on"], {name: tax.name, percent: formatMoneyEditorPercent(tax.percent,i18n.locale)})} <CurrencyDisplay amount={totals.lineAmountType === 'inclusive' ? tax.taxMinor : tax.taxableMinor} currency={money.draft.currency} unit="cents" /></dt>
           {#if totals.lineAmountType !== 'inclusive'}<dd><CurrencyDisplay amount={tax.taxMinor} currency={money.draft.currency} unit="cents" /></dd>{/if}
         </div>
       {/each}
       {#if totals.roundingScope === 'document'}<div class="smrt-money-invoice-editor__muted" data-smrt-part="row"><dt>{t(M['commerce.invoice_money.rounded_document'])}</dt></div>{/if}
-      <div class="smrt-money-invoice-editor__total" data-smrt-part="row"><dt>Total</dt><dd><CurrencyDisplay amount={totals.totalMinor} currency={money.draft.currency} unit="cents" /></dd></div>
-      {#if totals.lineAmountType === 'inclusive' && totals.taxMinor !== 0 && money.showNetSubtotal}<div><dt>Subtotal (excl. tax)</dt><dd><CurrencyDisplay amount={totals.subtotalMinor} currency={money.draft.currency} unit="cents" /></dd></div>{/if}
+      <div class="smrt-money-invoice-editor__total" data-smrt-part="row"><dt>{t(B["commerce.money_invoice_editor.total"])}</dt><dd><CurrencyDisplay amount={totals.totalMinor} currency={money.draft.currency} unit="cents" /></dd></div>
+      {#if totals.lineAmountType === 'inclusive' && totals.taxMinor !== 0 && money.showNetSubtotal}<div><dt>{t(B["commerce.money_invoice_editor.subtotal_excl_tax"])}</dt><dd><CurrencyDisplay amount={totals.subtotalMinor} currency={money.draft.currency} unit="cents" /></dd></div>{/if}
     </dl>
   {/if}
 </section>

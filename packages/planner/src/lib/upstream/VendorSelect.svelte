@@ -9,6 +9,11 @@
   published component and delete this file.
 -->
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { RelationInput } from '@happyvertical/smrt-svelte/forms';
 import { vendorOption } from './partySelect.ts';
 import type { VendorDisplayData } from './partyTypes.ts';
@@ -30,14 +35,14 @@ interface VendorSelectProps {
 let {
   value = $bindable(''),
   name,
-  label = 'Vendor',
+  label,
   required = false,
   disabled = false,
   error,
   search,
   resolve,
   onCreate,
-  createLabel = 'New vendor',
+  createLabel,
   onchange,
 }: VendorSelectProps = $props();
 </script>
@@ -45,12 +50,12 @@ let {
 <RelationInput
   bind:value
   {name}
-  {label}
+  label={label ?? i18n.t(M["planner.copy.vendor_f8aa82"])}
   {required}
   {disabled}
-  {error}
+  error={i18n.message(error)}
   {onCreate}
-  {createLabel}
+  createLabel={createLabel ?? i18n.t(M["planner.copy.new_vendor_30043a"])}
   {onchange}
   search={async (query) => (await search(query)).map(vendorOption)}
   resolve={async (id) => {

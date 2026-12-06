@@ -26,8 +26,11 @@ describe('TimeEntryCard', () => {
   it('renders the entry description, status, and worker', () => {
     render(TimeEntryCard, { props: { entry } });
     expect(screen.getByText('Implement feature')).toBeInTheDocument();
-    expect(screen.getByText('DRAFT')).toBeInTheDocument();
+    expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('3.0h')).toBeInTheDocument();
+    expect(screen.getByText('@ CA$100.00/hr')).toBeInTheDocument();
+    expect(screen.getByText('CA$300.00')).toBeInTheDocument();
   });
 
   it('forwards checkbox selection through onselect', async () => {

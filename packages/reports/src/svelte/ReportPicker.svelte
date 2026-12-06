@@ -27,7 +27,8 @@ let {
   sources = [],
   onchange,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 let reports = $state<SavedRuntimeReport[]>([]);
 let loading = $state(false);
 let error = $state<ReturnType<typeof reportError> | null>(null);
@@ -36,7 +37,13 @@ const named = $derived.by(() => {
   if (!selected) return { measures: [], dimensions: [] };
   const source = sources.find((s) => s.id === selected.sourceId);
   const describe = (spec: typeof selected.spec) =>
-    describeReport(spec, { t, locale: 'en', currency: 'USD', source });
+    describeReport(spec, {
+      t,
+      hasMessage: i18n.hasMessage,
+      locale: i18n.locale,
+      currency: 'USD',
+      source,
+    });
   const measures = describe(selected.spec).measures.map((label, i) => ({
     value: selected.spec.measures[i]?.as ?? '',
     label,

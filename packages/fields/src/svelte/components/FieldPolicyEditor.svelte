@@ -1,4 +1,17 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { validationMessages } from '../i18n.validation.js';
+
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type FieldPolicyFeedback,
+  fieldPolicyFeedbackFromCause,
+  fieldPolicyFeedbackText,
+  fieldPolicyLabel,
+} from '../interface-text.js';
+
+const { t: uiText } = useUIText();
+
 /** Accessible, transport-neutral editor for context-derived policy rows. */
 
 import { Modal } from '@happyvertical/smrt-ui/feedback';
@@ -10,7 +23,7 @@ import type {
   FieldPolicyScopeType,
 } from '../../types.js';
 import {
-  defaultValueSerializationError,
+  defaultValueSerializationFeedback,
   draftFromRow,
   type FieldPolicyEditorAdapter,
   type FieldPolicyEditorDraft,
@@ -61,7 +74,10 @@ let tab = $state<FieldPolicyEditorTab>(
 );
 let drafts = $state<Record<string, FieldPolicyEditorDraft>>({});
 let saving = $state<string | null>(null);
-let error = $state<string | null>(null);
+let error = $state<FieldPolicyFeedback | null>(null);
+const errorText = $derived(
+  error ? fieldPolicyFeedbackText(error, uiText) : null,
+);
 let invalidDefaults = $state<Set<string>>(new Set());
 const tabInstanceId = $props.id();
 
@@ -196,14 +212,21 @@ function invalidRequiredDemotion(fieldName: string): boolean {
   );
 }
 
-function defaultSerializationError(fieldName: string): string | null {
+function defaultSerializationError(
+  fieldName: string,
+): FieldPolicyFeedback | null {
   const draft = draftFor(fieldName);
   if (draft.defaultEnabled && invalidDefaults.has(`${scope}:${fieldName}`)) {
-    return 'Enter valid JSON before saving this default.';
+    return { kind: 'message', key: L['fields.field_policy_editor.dynamic_1'] };
   }
   return draft.defaultEnabled
-    ? defaultValueSerializationError(draft.defaultValue)
+    ? defaultValueSerializationFeedback(draft.defaultValue)
     : null;
+}
+
+function draftTextFromInput(event: Event): string | null {
+  const value = (event.currentTarget as HTMLInputElement).value;
+  return value.trim() === '' ? null : value;
 }
 
 function setDefaultValidity(
@@ -263,8 +286,10 @@ async function save(fieldName: string): Promise<void> {
     drafts = {};
     await onmutated();
   } catch (cause) {
-    error =
-      cause instanceof Error ? cause.message : 'Unable to save field settings.';
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_editor.dynamic_2'],
+    );
   } finally {
     saving = null;
   }
@@ -280,21 +305,21 @@ async function reset(fieldName: string): Promise<void> {
     drafts = {};
     await onmutated();
   } catch (cause) {
-    error =
-      cause instanceof Error
-        ? cause.message
-        : 'Unable to reset field settings.';
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_editor.dynamic_3'],
+    );
   } finally {
     saving = null;
   }
 }
 </script>
 
-<Modal open={true} onClose={onclose} title="Field settings" size="xl" ariaDescribedBy="field-policy-editor-description">
+<Modal open={true} onClose={onclose} title={uiText(L["fields.field_policy_editor.copy_1"])} size="xl" ariaDescribedBy="field-policy-editor-description">
 <div class="smrt-field-policy-editor__root" data-smrt-part="body">
-  <p id="field-policy-editor-description">Overrides are sparse. Reset removes this scope’s row and inherits the effective policy.</p>
+  <p id="field-policy-editor-description">{uiText(L["fields.field_policy_editor.copy_2"])}</p>
 
-  <div class="smrt-field-policy-editor__tabs" data-smrt-part="list" role="tablist" aria-label="Field policy scope">
+  <div class="smrt-field-policy-editor__tabs" data-smrt-part="list" role="tablist" aria-label={uiText(L["fields.field_policy_editor.copy_3"])}>
     {#if editorState.capabilities.manage}
       <Button
         type="button"
@@ -306,7 +331,7 @@ async function reset(fieldName: string): Promise<void> {
         onclick={() => selectTab('organization')}
         onkeydown={(event: KeyboardEvent) => handleTabKeydown(event, 'organization')}
       >
-        Organization
+        {uiText(L["fields.field_policy_editor.copy_4"])}
       </Button>
     {/if}
     {#if editorState.capabilities.personalize}
@@ -320,67 +345,68 @@ async function reset(fieldName: string): Promise<void> {
         onclick={() => selectTab('personal')}
         onkeydown={(event: KeyboardEvent) => handleTabKeydown(event, 'personal')}
       >
-        Just me
+        {uiText(L["fields.field_policy_editor.copy_5"])}
       </Button>
     {/if}
   </div>
 
-  {#if error}
-    <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="alert">{error}</p>
+  {#if errorText}
+    <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="alert">{errorText}</p>
   {/if}
 
   <div
     role="tabpanel"
     id={tabPanelId(tab)}
     aria-labelledby={tabId(tab)}
-    aria-label={tab === 'organization' ? 'Organization settings' : 'Personal settings'}
+    aria-label={tab === 'organization' ? uiText(L["fields.policy.organization_settings"]) : uiText(L["fields.policy.personal_settings"])}
   >
     {#each orderedFields as policyField (policyField.fieldName)}
       {@const fieldName = policyField.fieldName}
       {@const defaultScope = scope}
       {@const draft = draftFor(fieldName)}
+      {@const serializationError = defaultSerializationError(fieldName)}
       {@const InputComponent = inputFor(fieldName)}
       <fieldset class="smrt-field-policy-editor__field" data-smrt-part="field" disabled={userLocked(fieldName) || saving === fieldName}>
-        <legend>{policyField.label ?? fieldName}</legend>
+        <legend>{fieldPolicyLabel(policyField, uiText, fieldName)}</legend>
         {#if userLocked(fieldName)}
-          <p class="smrt-field-policy-editor__notice" data-smrt-part="meta">This field is locked by your organization and cannot be personalized.</p>
+          <p class="smrt-field-policy-editor__notice" data-smrt-part="meta">{uiText(L["fields.field_policy_editor.copy_6"])}</p>
         {/if}
         {#if policyField.required}
           <p id={`${fieldName}-required-invariant`} class="smrt-field-policy-editor__notice" data-smrt-part="meta">
-            Required fields without a usable default must remain Basic.
+            {uiText(L["fields.field_policy_editor.copy_7"])}
           </p>
         {/if}
         <label>
-          Visibility
+          {uiText(L["fields.field_policy_editor.copy_8"])}
           <Select
             value={draft.visibility ?? ''}
             aria-describedby={policyField.required ? `${fieldName}-required-invariant` : undefined}
             onchange={(event: Event) => setDraft(fieldName, { visibility: ((event.currentTarget as HTMLSelectElement).value || null) as FieldPolicyEditorDraft['visibility'] })}
           >
-            <option value="">Inherit</option>
-            <option value="basic">Basic</option>
-            <option value="advanced">Advanced</option>
-            <option value="hidden">Hidden</option>
+            <option value="">{uiText(L["fields.field_policy_editor.copy_9"])}</option>
+            <option value="basic">{uiText(L["fields.field_policy_editor.copy_10"])}</option>
+            <option value="advanced">{uiText(L["fields.field_policy_editor.copy_11"])}</option>
+            <option value="hidden">{uiText(L["fields.field_policy_editor.copy_12"])}</option>
           </Select>
         </label>
         {#if invalidRequiredDemotion(fieldName)}
-          <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="status">Add a usable default before making this required field advanced or hidden.</p>
+          <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="status">{uiText(L["fields.field_policy_editor.copy_13"])}</p>
         {/if}
         <Toggle
           checked={draft.defaultEnabled}
-          label="Override default value"
+          label={uiText(L["fields.field_policy_editor.copy_14"])}
           onchange={(value) => {
             setDraft(fieldName, { defaultEnabled: value });
             if (!value) setDefaultValidity(defaultScope, fieldName, true);
           }}
         />
         {#if draft.defaultEnabled}
-          <label for={`${fieldName}-default`}>Default value</label>
+          <label for={`${fieldName}-default`}>{uiText(L["fields.field_policy_editor.copy_15"])}</label>
           {#key `${scope}:${fieldName}`}
             <InputComponent
               id={`${fieldName}-default`}
               name={`${fieldName}-default`}
-              label={`Default ${policyField.label ?? fieldName}`}
+              label={uiText(L["fields.policy.default_label"], {label: fieldPolicyLabel(policyField, uiText, fieldName)})}
               field={editorField(fieldName)}
               value={draft.defaultValue}
               required={false}
@@ -389,23 +415,23 @@ async function reset(fieldName: string): Promise<void> {
               onvaliditychange={(valid) => setDefaultValidity(defaultScope, fieldName, valid)}
             />
           {/key}
-          {#if defaultSerializationError(fieldName)}
+          {#if serializationError}
             <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="status">
-              {defaultSerializationError(fieldName)}
+              {fieldPolicyFeedbackText(serializationError, uiText)}
             </p>
           {/if}
         {/if}
-        <label>Label <Input value={draft.label ?? ''} oninput={(event: Event) => setDraft(fieldName, { label: (event.currentTarget as HTMLInputElement).value })} /></label>
-        <label>Help <Input value={draft.help ?? ''} oninput={(event: Event) => setDraft(fieldName, { help: (event.currentTarget as HTMLInputElement).value })} /></label>
-        <label>Display order <Input type="number" value={draft.displayOrder ?? ''} oninput={(event: Event) => { const value = (event.currentTarget as HTMLInputElement).value; setDraft(fieldName, { displayOrder: value === '' ? null : Number(value) }); }} /></label>
+        <label>{uiText(L["fields.field_policy_editor.copy_16"])} <Input value={draft.label ?? ''} oninput={(event: Event) => setDraft(fieldName, { label: draftTextFromInput(event) })} /></label>
+        <label>{uiText(L["fields.field_policy_editor.copy_17"])} <Input value={draft.help ?? ''} oninput={(event: Event) => setDraft(fieldName, { help: draftTextFromInput(event) })} /></label>
+        <label>{uiText(L["fields.field_policy_editor.copy_18"])} <Input type="number" value={draft.displayOrder ?? ''} oninput={(event: Event) => { const value = (event.currentTarget as HTMLInputElement).value; setDraft(fieldName, { displayOrder: value === '' ? null : Number(value) }); }} /></label>
         {#if scope !== 'user'}
-          <Toggle checked={draft.locked === true} ariaLabel={`Lock ${policyField.label ?? fieldName}`} onchange={(value) => setDraft(fieldName, { locked: value ? true : null })} />
-          <span>Lock personal overrides</span>
+          <Toggle checked={draft.locked === true} ariaLabel={uiText(validationMessages["fields.policy.lock_label"], {label: fieldPolicyLabel(policyField, uiText, fieldName)})} onchange={(value) => setDraft(fieldName, { locked: value ? true : null })} />
+          <span>{uiText(L["fields.field_policy_editor.copy_19"])}</span>
         {/if}
         <div class="smrt-field-policy-editor__actions" data-smrt-part="actions">
-          <Button type="button" onclick={() => save(fieldName)} disabled={invalidRequiredDemotion(fieldName) || !!defaultSerializationError(fieldName)}>{saving === fieldName ? 'Saving…' : 'Save'}</Button>
+          <Button type="button" onclick={() => save(fieldName)} disabled={invalidRequiredDemotion(fieldName) || !!serializationError}>{saving === fieldName ? uiText(L["fields.field_policy_editor.dynamic_4"]) : uiText(L["fields.field_policy_editor.dynamic_5"])}</Button>
           {#if rowForScope(editorState, fieldName, scope)}
-            <Button type="button" variant="ghost" onclick={() => reset(fieldName)}>Reset to inherited</Button>
+            <Button type="button" variant="ghost" onclick={() => reset(fieldName)}>{uiText(L["fields.field_policy_editor.copy_20"])}</Button>
           {/if}
         </div>
       </fieldset>

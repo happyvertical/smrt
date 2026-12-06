@@ -164,7 +164,7 @@ function getFolderIcon(specialUse?: string): string {
     color: var(--smrt-color-on-surface);
     border-radius: var(--smrt-radius-small, 0.25rem);
     transition: background var(--smrt-duration-short2, 150ms);
-    text-align: left;
+    text-align: start;
   }
   .smrt-folder-nav__list :global(.folder-item):hover {
     background: var(--smrt-color-surface-variant);

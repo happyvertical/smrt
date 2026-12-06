@@ -117,14 +117,19 @@ const loadJobStatusBadge = () => import('./components/JobStatusBadge.svelte');
 export default {
   packageName: '@happyvertical/smrt-jobs',
   displayName: JOBS_MODULE_META.displayName,
+  displayNameKey: JOBS_MODULE_META.displayNameKey,
   description: JOBS_MODULE_META.description,
+  descriptionKey: JOBS_MODULE_META.descriptionKey,
   moduleMeta: JOBS_MODULE_META,
   entries: [
     {
       id: 'job-dashboard',
       title: 'Job Dashboard',
+      titleKey: 'jobs.metadata.job_dashboard',
       description:
         'Operational overview for background job queues with recent and failed work.',
+      descriptionKey:
+        'jobs.metadata.operational_overview_for_background_job_queues_with_recent_and_failed_work.',
       loadComponent: loadJobDashboard,
       order: 1,
       props: {
@@ -141,14 +146,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'jobs.metadata.mock',
         },
       },
     },
     {
       id: 'job-detail',
       title: 'Job Detail',
+      titleKey: 'jobs.metadata.job_detail',
       description:
         'Detailed execution view for a single background job with retry and cancellation actions.',
+      descriptionKey:
+        'jobs.metadata.detailed_execution_view_for_a_single_background_job_with_retry_and_cancellation_actions.',
       loadComponent: loadJobDetail,
       order: 2,
       props: {
@@ -159,13 +168,17 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'jobs.metadata.mock',
         },
       },
     },
     {
       id: 'job-status-badge',
       title: 'Job Status Badge',
+      titleKey: 'jobs.metadata.job_status_badge',
       description: 'Compact status treatment used throughout the jobs surface.',
+      descriptionKey:
+        'jobs.metadata.compact_status_treatment_used_throughout_the_jobs_surface.',
       loadComponent: loadJobStatusBadge,
       order: 3,
       props: {
@@ -175,6 +188,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'jobs.metadata.mock',
         },
       },
     },

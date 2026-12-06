@@ -1,0 +1,21 @@
+/** English captions for exact fields selected by stock generated web screens. */
+export const screenFieldEnglishMessages = {
+  'agents.fields.AgentSchedule.agentType.label': 'Agent type',
+  'agents.fields.AgentSchedule.agentId.label': 'Agent id',
+  'agents.fields.AgentSchedule.cron.label': 'Cron',
+  'agents.fields.AgentSchedule.timezone.label': 'Timezone',
+  'agents.fields.AgentSchedule.enabled.label': 'Enabled',
+  'agents.fields.AgentSchedule.status.label': 'Status',
+  'agents.fields.AgentSchedule.lastRun.label': 'Last run',
+  'agents.fields.AgentSchedule.nextRun.label': 'Next run',
+  'agents.fields.AgentSchedule.lastStatus.label': 'Last status',
+  'agents.fields.AgentSchedule.lastError.label': 'Last error',
+  'agents.fields.AgentSchedule.runCount.label': 'Run count',
+  'agents.fields.AgentSchedule.successCount.label': 'Success count',
+  'agents.fields.AgentSchedule.failureCount.label': 'Failure count',
+  'agents.fields.AgentSchedule.maxConcurrent.label': 'Max concurrent',
+  'agents.fields.AgentSchedule.runningCount.label': 'Running count',
+  'agents.fields.AgentSchedule.timeout.label': 'Timeout',
+  'agents.fields.AgentSchedule.method.label': 'Method',
+  'agents.fields.AgentSchedule.methodArgs.label': 'Method args',
+} as const;

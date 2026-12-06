@@ -69,13 +69,18 @@ const loadProjectBoard = () => import('./ProjectBoard.svelte');
 export default {
   packageName: '@happyvertical/smrt-projects',
   displayName: PROJECTS_MODULE_META.displayName,
+  displayNameKey: PROJECTS_MODULE_META.displayNameKey,
   description: PROJECTS_MODULE_META.description,
+  descriptionKey: PROJECTS_MODULE_META.descriptionKey,
   moduleMeta: PROJECTS_MODULE_META,
   entries: [
     {
       id: 'project-board',
       title: 'Project Board',
+      titleKey: 'projects.metadata.project_board',
       description: 'Controlled provider project board with canonical statuses.',
+      descriptionKey:
+        'projects.metadata.controlled_provider_project_board_with_canonical_statuses',
       loadComponent: loadProjectBoard,
       order: 0,
       props: {
@@ -95,12 +100,14 @@ export default {
           },
         ],
       },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'projects.metadata.mock' } },
     },
     {
       id: 'development-board',
       title: 'Development Board',
+      titleKey: 'projects.metadata.development_board',
       description: 'Read-only delivery-status projection.',
+      descriptionKey: 'projects.metadata.read_only_delivery_status_projection',
       loadComponent: loadDevelopmentBoard,
       order: 1,
       props: {
@@ -114,13 +121,16 @@ export default {
           },
         ],
       },
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'projects.metadata.mock' } },
     },
     {
       id: 'time-entry-list',
       title: 'Time Entry List',
+      titleKey: 'projects.metadata.time_entry_list',
       description:
         'Selectable list view for recent time entries with billing context.',
+      descriptionKey:
+        'projects.metadata.selectable_list_view_for_recent_time_entries_with_billing_context',
       loadComponent: loadTimeEntryList,
       order: 2,
       props: {
@@ -134,13 +144,17 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'projects.metadata.mock',
         },
       },
     },
     {
       id: 'time-summary',
       title: 'Time Summary',
+      titleKey: 'projects.metadata.time_summary',
       description: 'Hours and value summary cards for a project review period.',
+      descriptionKey:
+        'projects.metadata.hours_and_value_summary_cards_for_a_project_review_period',
       loadComponent: loadTimeSummary,
       order: 3,
       props: {
@@ -167,14 +181,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'projects.metadata.mock',
         },
       },
     },
     {
       id: 'approval-actions',
       title: 'Approval Actions',
+      titleKey: 'projects.metadata.approval_actions',
       description:
         'Status-sensitive action row for approving or returning submitted work.',
+      descriptionKey:
+        'projects.metadata.status_sensitive_action_row_for_approving_or_returning_submitted_work',
       loadComponent: loadApprovalActions,
       order: 4,
       props: {
@@ -186,6 +204,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'projects.metadata.mock',
         },
       },
     },

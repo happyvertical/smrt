@@ -190,6 +190,10 @@ export function createPlannerAssistant(
       mode === 'byo'
         ? 'Connect your model on the AI page first, then I can help.'
         : 'No model is connected yet, so I cannot help. The planner works without one.',
+    unavailableMessageKey:
+      mode === 'byo'
+        ? 'planner.copy.connect_your_model_on_the_ai_page_first_then_i_can_help_0201cc'
+        : 'planner.copy.no_model_is_connected_yet_so_i_cannot_help_the_planner__c63217',
     store: recipeStoreOf(controller),
     recipes,
     // No cookbook proposals: they need a confirmation card the host renders.

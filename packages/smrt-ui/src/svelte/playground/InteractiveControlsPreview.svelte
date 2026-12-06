@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Checkbox from '../../components/forms/Checkbox.svelte';
 import Combobox from '../../components/forms/Combobox.svelte';
 import {
@@ -23,11 +28,11 @@ import ToggleButton from '../../components/forms/ToggleButton.svelte';
 import Button from '../../components/ui/Button.svelte';
 
 const registry = createControlInteractionRegistry();
-const countries = [
-  { value: 'ca', label: 'Canada' },
-  { value: 'us', label: 'United States' },
-  { value: 'mx', label: 'Mexico' },
-];
+const countries = $derived([
+  { value: 'ca', label: t(P['ui.playground.canada']) },
+  { value: 'us', label: t(P['ui.playground.united_states']) },
+  { value: 'mx', label: t(P['ui.playground.mexico']) },
+]);
 // RelationInput demo: a caller-supplied lookup standing in for a REST search.
 const demoCustomers = [
   { id: 'cus_001', label: 'Acme Corp', detail: 'acme@example.com' },
@@ -59,15 +64,33 @@ let country = $state('ca');
 let channels = $state<Array<string | number>>(['email']);
 let tags = $state(['svelte', 'agents']);
 let region = $state<string | number>('west');
-let status = $state('Controls are ready for direct use or agent guidance.');
+let resultStatus = $state<{
+  action: string;
+  control: string;
+  ok: boolean;
+  reason?: string;
+} | null>(null);
+const status = $derived(
+  resultStatus
+    ? resultStatus.ok
+      ? t(P['ui.playground.command_action_completed_for_control'], {
+          action: resultStatus.action,
+          control: resultStatus.control,
+        })
+      : (resultStatus.reason ?? t(P['ui.playground.command_denied']))
+    : t(P['ui.playground.controls_are_ready_for_direct_use_or_agent_guidance']),
+);
 
 async function command(command: ControlCommand) {
   const result = await registry.execute(command, {
     source: 'agent',
   });
-  status = result.ok
-    ? `${command.action} completed for ${command.identity.controlId}.`
-    : (result.reason ?? 'Command denied.');
+  resultStatus = {
+    action: command.action,
+    control: command.identity.controlId,
+    ok: result.ok,
+    reason: result.reason,
+  };
 }
 
 const identity = (controlId: string) => ({
@@ -78,38 +101,38 @@ const identity = (controlId: string) => ({
 
 <div class="smrt-interactive-controls-preview__root" data-smrt-component="InteractiveControlsPreview">
   <header>
-    <div><p class="smrt-interactive-controls-preview__eyebrow" data-smrt-part="label">Addressable controls</p><h4>Interactive form foundation</h4><p>Every control exposes stable identity, capability, state, and consent-aware mutation hooks.</p></div>
+    <div><p class="smrt-interactive-controls-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.addressable_controls'])}</p><h4>{t(P['ui.playground.interactive_form_foundation'])}</h4><p>{t(P['ui.playground.every_control_exposes_stable_identity_capability_state_and_consent_aware_mutation_hooks'])}</p></div>
     <div class="smrt-interactive-controls-preview__agent-actions" data-smrt-part="actions">
-      <Button size="sm" variant="secondary" onclick={() => command({ action: 'highlight', identity: identity('country') })}>Highlight country</Button>
-      <Button size="sm" variant="secondary" onclick={() => command({ action: 'stage', identity: identity('volume'), value: 72 })}>Stage volume 72</Button>
-      <Button size="sm" onclick={() => command({ action: 'stage', identity: identity('country'), value: 'us' })}>Stage country US</Button>
+      <Button size="sm" variant="secondary" onclick={() => command({ action: 'highlight', identity: identity('country') })}>{t(P['ui.playground.highlight_country'])}</Button>
+      <Button size="sm" variant="secondary" onclick={() => command({ action: 'stage', identity: identity('volume'), value: 72 })}>{t(P['ui.playground.stage_volume_72'])}</Button>
+      <Button size="sm" onclick={() => command({ action: 'stage', identity: identity('country'), value: 'us' })}>{t(P['ui.playground.stage_country_us'])}</Button>
     </div>
   </header>
-  <p class="smrt-interactive-controls-preview__agent-status" data-smrt-part="status" aria-live="polite">Agent: {status} Review staged changes in the form before applying or discarding them.</p>
+  <p class="smrt-interactive-controls-preview__agent-status" data-smrt-part="status" aria-live="polite">{t(P['ui.playground.agent_status_review_staged_changes_in_the_form_before_applying_or_discarding_them'], { status })}</p>
 
-  <Form formId="foundation-demo" interactionRegistry={registry} aria-label="Foundation controls">
-    <section><h5>Choice and state</h5><div class="smrt-interactive-controls-preview__grid smrt-interactive-controls-preview__compact" data-smrt-part="body">
-      <Checkbox name="accepted" label="Accept terms" bind:checked={accepted} />
-      <Switch name="notifications" label="Notifications" bind:checked={notifications} />
-      <ToggleButton name="pinned" bind:pressed={pinned}>Pin workspace</ToggleButton>
-      <RadioGroup name="role" label="Role" bind:value={role}><Radio value="editor" label="Editor" /><Radio value="viewer" label="Viewer" /></RadioGroup>
-      <SegmentedControl name="view" label="View mode" options={[{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }, { value: 'table', label: 'Table' }]} bind:value={view} />
-      <Listbox name="region" label="Region" options={[{ value: 'west', label: 'West' }, { value: 'central', label: 'Central' }, { value: 'east', label: 'East' }]} bind:value={region} />
+  <Form formId="foundation-demo" interactionRegistry={registry} aria-label={t(P['ui.playground.foundation_controls'])}>
+    <section><h5>{t(P['ui.playground.choice_and_state'])}</h5><div class="smrt-interactive-controls-preview__grid smrt-interactive-controls-preview__compact" data-smrt-part="body">
+      <Checkbox name="accepted" label={t(P['ui.playground.accept_terms'])} bind:checked={accepted} />
+      <Switch name="notifications" label={t(P['ui.playground.notifications'])} bind:checked={notifications} />
+      <ToggleButton name="pinned" bind:pressed={pinned}>{t(P['ui.playground.pin_workspace'])}</ToggleButton>
+      <RadioGroup name="role" label={t(P['ui.playground.role'])} bind:value={role}><Radio value="editor" label={t(P['ui.playground.editor'])} /><Radio value="viewer" label={t(P['ui.playground.viewer'])} /></RadioGroup>
+      <SegmentedControl name="view" label={t(P['ui.playground.view_mode'])} options={[{ value: 'grid', label: t(P['ui.playground.grid']) }, { value: 'list', label: t(P['ui.playground.list']) }, { value: 'table', label: t(P['ui.playground.table']) }]} bind:value={view} />
+      <Listbox name="region" label={t(P['ui.playground.region'])} options={[{ value: 'west', label: t(P['ui.playground.west']) }, { value: 'central', label: t(P['ui.playground.central']) }, { value: 'east', label: t(P['ui.playground.east']) }]} bind:value={region} />
     </div></section>
 
-    <section><h5>Ranges</h5><div class="smrt-interactive-controls-preview__grid" data-smrt-part="body">
-      <Slider name="volume" label="Volume" unit="%" bind:value={volume} />
-      <RangeSlider name="budget" label="Budget range" unit="%" bind:value={budget} />
+    <section><h5>{t(P['ui.playground.ranges'])}</h5><div class="smrt-interactive-controls-preview__grid" data-smrt-part="body">
+      <Slider name="volume" label={t(P['ui.playground.volume'])} unit="%" bind:value={volume} />
+      <RangeSlider name="budget" label={t(P['ui.playground.budget_range'])} unit="%" bind:value={budget} />
     </div></section>
 
-    <section><h5>Structured input</h5><div class="smrt-interactive-controls-preview__grid" data-smrt-part="body">
-      <Combobox name="country" label="Country" options={countries} bind:value={country} />
-      <RelationInput name="customerId" label="Customer" description="Search by name or email" search={searchCustomers} resolve={resolveCustomer} bind:value={customerId} />
-      <MultiSelect name="channels" label="Channels" options={[{ value: 'email', label: 'Email' }, { value: 'sms', label: 'SMS' }, { value: 'push', label: 'Push' }]} bind:values={channels} />
-      <TagsInput name="topics" label="Topics" bind:values={tags} />
-      <DatePicker name="date" label="Publish date" />
-      <TimePicker name="time" label="Publish time" />
-      <FilePicker name="assets" label="Assets" accept="image/*" multiple />
+    <section><h5>{t(P['ui.playground.structured_input'])}</h5><div class="smrt-interactive-controls-preview__grid" data-smrt-part="body">
+      <Combobox name="country" label={t(P['ui.playground.country'])} options={countries} bind:value={country} />
+      <RelationInput name="customerId" label={t(P['ui.playground.customer'])} description={t(P['ui.playground.search_by_name_or_email'])} search={searchCustomers} resolve={resolveCustomer} bind:value={customerId} />
+      <MultiSelect name="channels" label={t(P['ui.playground.channels'])} options={[{ value: 'email', label: t(P['ui.playground.email']) }, { value: 'sms', label: t(P['ui.playground.sms']) }, { value: 'push', label: t(P['ui.playground.push']) }]} bind:values={channels} />
+      <TagsInput name="topics" label={t(P['ui.playground.topics'])} bind:values={tags} />
+      <DatePicker name="date" label={t(P['ui.playground.publish_date'])} />
+      <TimePicker name="time" label={t(P['ui.playground.publish_time'])} />
+      <FilePicker name="assets" label={t(P['ui.playground.assets'])} accept="image/*" multiple />
     </div></section>
   </Form>
 </div>

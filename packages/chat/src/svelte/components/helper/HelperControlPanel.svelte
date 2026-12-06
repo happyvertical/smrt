@@ -1,6 +1,10 @@
 <script lang="ts">
 import { Input, Select, Switch } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { tick } from 'svelte';
 import type {
@@ -9,10 +13,19 @@ import type {
   HelperPreferences,
   HelperSnapshot,
 } from '../../../helper-preferences.js';
+import {
+  failureFeedback,
+  type OwnedFeedback,
+  ownedFeedbackText,
+} from '../../feedback.js';
 import { M } from '../../i18n.messages.js';
 import type { HelperRendererHandle, HelperStyleRegistry } from './registry.js';
 
 export interface Props {
+  /** Locale override for formatting offering counts and dates; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Time zone for offering dates; defaults to the runtime’s local time zone when omitted. */
+  timeZone?: string;
   /** Authenticated browser transport; only server snapshots become applied state. */
   client: HelperClient;
   /** Trusted style implementations available to this host. */
@@ -29,9 +42,12 @@ export interface Props {
   /** Notifies the host after an authenticated custom setup creates an offering. */
   oncustomsaved?: (offering: HelperOffering) => void;
 }
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const panelInstanceId = $props.id();
 let {
+  formatLocale,
+  timeZone,
   client,
   registry,
   snapshot = $bindable(),
@@ -41,7 +57,24 @@ let {
 }: Props = $props();
 let loading = $state(!snapshot);
 let saving = $state(false);
-let message = $state<string | null>(null);
+function offeringLabel(offering: HelperOffering): string {
+  if (!offering.labelKey) return offering.label;
+  const variables = { ...offering.labelVariables };
+  if (typeof variables.count === 'number')
+    variables.count = formatLocalizedNumber(variables.count, {
+      locale: i18n.locale,
+      formatLocale,
+    });
+  if (offering.labelDate)
+    variables.date = formatLocalizedDate(offering.labelDate, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+    });
+  const translated = t(offering.labelKey, variables);
+  return translated === offering.labelKey ? offering.label : translated;
+}
+let message = $state<OwnedFeedback | null>(null);
 let messageIsError = $state(false);
 let draft = $state<HelperPreferences | null>(
   snapshot?.preferences
@@ -58,7 +91,7 @@ let pendingSnapshotFingerprint: string | null = null;
 let setupStyleId = $state<string | null>(null);
 let setupTarget = $state<HTMLElement>();
 let previewTarget = $state<HTMLElement>();
-let previewError = $state<string | null>(null);
+let previewError = $state<OwnedFeedback | null>(null);
 
 $effect(() => {
   if (!snapshot) return;
@@ -100,10 +133,7 @@ $effect(() => {
     })
     .catch((error: unknown) => {
       if (active)
-        message =
-          error instanceof Error
-            ? error.message
-            : t(M['chat.helper.load_failed']);
+        message = failureFeedback(error, M['chat.helper.load_failed']);
     })
     .finally(() => {
       if (active) loading = false;
@@ -179,10 +209,7 @@ $effect(() => {
       else handle = mounted;
     } catch (error) {
       if (!disposed)
-        previewError =
-          error instanceof Error
-            ? error.message
-            : t(M['chat.helper.preview_failed']);
+        previewError = failureFeedback(error, M['chat.helper.preview_failed']);
     }
   })();
   return () => {
@@ -262,10 +289,9 @@ async function save() {
   messageIsError = false;
   try {
     apply(await client.save(draft));
-    message = t(M['chat.helper.saved']);
+    message = { key: M['chat.helper.saved'] };
   } catch (error) {
-    message =
-      error instanceof Error ? error.message : t(M['chat.helper.save_failed']);
+    message = failureFeedback(error, M['chat.helper.save_failed']);
     messageIsError = true;
   } finally {
     saving = false;
@@ -278,10 +304,9 @@ async function reset() {
   messageIsError = false;
   try {
     apply(await client.reset());
-    message = t(M['chat.helper.reset']);
+    message = { key: M['chat.helper.reset'] };
   } catch (error) {
-    message =
-      error instanceof Error ? error.message : t(M['chat.helper.reset_failed']);
+    message = failureFeedback(error, M['chat.helper.reset_failed']);
     messageIsError = true;
   } finally {
     saving = false;
@@ -327,12 +352,11 @@ async function customSaved(offering: HelperOffering) {
     draft = pendingDraft ?? (baseline ? { ...baseline } : null);
     onchanged?.(next);
     setupStyleId = null;
-    message = t(M['chat.helper.photo_saved_apply']);
+    message = { key: M['chat.helper.photo_saved_apply'] };
     messageIsError = false;
     if (savedOffering) focusOffering(savedOffering.id);
   } catch (error) {
-    message =
-      error instanceof Error ? error.message : t(M['chat.helper.load_failed']);
+    message = failureFeedback(error, M['chat.helper.load_failed']);
     messageIsError = true;
   }
 }
@@ -340,7 +364,7 @@ async function customSaved(offering: HelperOffering) {
 
 <section class="smrt-helper-control-panel__root" aria-busy={loading || saving} aria-labelledby="helper-panel-title" data-smrt-component="HelperControlPanel">
   <h2 id="helper-panel-title">{t(M['chat.helper.title'])}</h2>
-  {#if message}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role={messageIsError ? 'alert' : 'status'} aria-live={messageIsError ? 'assertive' : 'polite'}>{message}</p>{/if}
+  {#if message}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role={messageIsError ? 'alert' : 'status'} aria-live={messageIsError ? 'assertive' : 'polite'}>{ownedFeedbackText(message, t)}</p>{/if}
   {#if snapshot?.recovery}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role="status">{snapshot.recovery.message}</p>{/if}
   {#if loading}<p>{t(M['chat.helper.loading'])}</p>
   {:else if !snapshot}<p>{t(M['chat.helper.unavailable'])}</p>
@@ -350,17 +374,17 @@ async function customSaved(offering: HelperOffering) {
       <div class="smrt-helper-control-panel__gallery" data-smrt-part="list" role="radiogroup" tabindex="-1" aria-label={t(M['chat.helper.gallery'])} onkeydown={moveGallerySelection}>
         {#each availableOfferings as offering, index (offering.id)}
           <Button id={`${panelInstanceId}-offering-${index}`} tabindex={galleryTabStopIndex === index ? 0 : -1} type="button" variant="secondary"  role="radio" aria-checked={draft?.offeringId === offering.id}
-            disabled={!draft || !editable('offeringId')} onclick={() => update('offeringId', offering.id)}>{offering.label}</Button>
+            disabled={!draft || !editable('offeringId')} onclick={() => update('offeringId', offering.id)}>{offeringLabel(offering)}</Button>
         {/each}
       </div>
       {#if previewOffering}
         <div class="smrt-helper-control-panel__preview" data-smrt-part="panel" aria-label={t(M['chat.helper.preview'])} bind:this={previewTarget}></div>
       {/if}
-      {#if previewError}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role="status">{previewError}</p>{/if}
+      {#if previewError}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role="status">{ownedFeedbackText(previewError, t)}</p>{/if}
       {#if availableSetups.length}
         <div class="smrt-helper-control-panel__setup-actions" data-smrt-part="actions">
           {#each availableSetups as style (style.id)}
-            <Button id={`${panelInstanceId}-setup-${style.id}`} type="button" variant="secondary" disabled={!editable('offeringId')} onclick={() => openSetup(style.id)}>{t(M['chat.helper.add_style'], { style: style.label })}</Button>
+            <Button id={`${panelInstanceId}-setup-${style.id}`} type="button" variant="secondary" disabled={!editable('offeringId')} onclick={() => openSetup(style.id)}>{t(M['chat.helper.add_style'], { style: style.labelKey ? t(style.labelKey) : style.label })}</Button>
           {/each}
         </div>
       {/if}

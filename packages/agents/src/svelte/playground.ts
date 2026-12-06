@@ -84,14 +84,19 @@ const loadAgentScheduleForm = () =>
 export default {
   packageName: '@happyvertical/smrt-agents',
   displayName: AGENTS_MODULE_META.displayName,
+  displayNameKey: AGENTS_MODULE_META.displayNameKey,
   description: AGENTS_MODULE_META.description,
+  descriptionKey: AGENTS_MODULE_META.descriptionKey,
   moduleMeta: AGENTS_MODULE_META,
   entries: [
     {
       id: 'agent-dashboard',
       title: 'Agent Dashboard',
+      titleKey: 'agents.metadata.agent_dashboard',
       description:
         'Overview of active schedules, run health, and recent execution history.',
+      descriptionKey:
+        'agents.metadata.overview_of_active_schedules_run_health_and_recent_execution_history.',
       loadComponent: loadAgentDashboard,
       order: 1,
       props: {
@@ -108,14 +113,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'agents.metadata.mock',
         },
       },
     },
     {
       id: 'agent-schedule-form',
       title: 'Agent Schedule Form',
+      titleKey: 'agents.metadata.agent_schedule_form',
       description:
         'Configuration form for a scheduled agent run, with presets and execution controls.',
+      descriptionKey:
+        'agents.metadata.configuration_form_for_a_scheduled_agent_run_with_presets_and_execution_controls.',
       loadComponent: loadAgentScheduleForm,
       order: 2,
       props: {
@@ -136,14 +145,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'agents.metadata.mock',
         },
       },
     },
     {
       id: 'agent-run-history',
       title: 'Agent Run History',
+      titleKey: 'agents.metadata.agent_run_history',
       description:
         'Execution history table for recent schedule runs and failures.',
+      descriptionKey:
+        'agents.metadata.execution_history_table_for_recent_schedule_runs_and_failures.',
       loadComponent: loadAgentRunHistory,
       order: 3,
       props: {
@@ -153,6 +166,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'agents.metadata.mock',
         },
       },
     },

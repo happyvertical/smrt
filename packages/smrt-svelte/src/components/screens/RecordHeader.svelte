@@ -15,7 +15,7 @@ import type { Snippet } from 'svelte';
 import { M } from '../../i18n/strings.screens.js';
 import type { RecordStatusTone } from '../overview/widgets/data.js';
 import { statusLabel, statusTone } from '../overview/widgets/record-table.js';
-import { screenTitles } from './fields.js';
+import { screenActionName, screenEnumLabel, screenTitles } from './fields.js';
 import type { RecordFact, RecordHeaderModel } from './record-header.js';
 import { useScreenReferenceLabels } from './reference-labels.svelte.js';
 import { screenReferenceTarget } from './references.js';
@@ -66,8 +66,11 @@ let {
   extraActions,
 }: Props = $props();
 
-const { t } = useI18n();
-const titles = $derived(screenTitles(definition));
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const hasMenu = $derived(Boolean(extraActions || ondelete));
 
 const referenceNames = useScreenReferenceLabels(() => ({
@@ -124,7 +127,7 @@ function contactHref(fact: RecordFact, text: string): string | undefined {
 <header class="smrt-record-header__root" data-smrt-component="RecordHeader">
   {#if onback}
     <Button variant="ghost" size="sm" onclick={onback}>
-      {backLabel ?? t(M['ui.screens.back'], { name: titles.plural.toLowerCase() })}
+      {backLabel ?? t(M['ui.screens.back'], { name: screenActionName(definition, titles.plural, 'plural') })}
     </Button>
   {/if}
   <div class="smrt-record-header__row" data-smrt-part="row">
@@ -145,7 +148,7 @@ function contactHref(fact: RecordFact, text: string): string | undefined {
       {/if}
       {#if model.status}
         <Badge variant={statusTone(model.status.value, statusTones)}>
-          <span class="smrt-record-header__sr" data-smrt-part="label">{model.status.field.label}: </span>{statusLabel(model.status.value)}
+          <span class="smrt-record-header__sr" data-smrt-part="label">{model.status.field.label}: </span>{screenEnumLabel(model.status.value, model.status.field.definition, {translate:t,hasMessage:screenI18n.hasMessage}, statusLabel)}
         </Badge>
       {/if}
     </div>
@@ -217,7 +220,7 @@ function contactHref(fact: RecordFact, text: string): string | undefined {
 {#if ondelete}
   <ConfirmDialog
     open={confirmOpen}
-    title={t(M['ui.screens.delete_title'], { name: titles.singular.toLowerCase() })}
+    title={t(M['ui.screens.delete_title'], { name: screenActionName(definition, titles.singular, 'singular') })}
     message={t(M['ui.screens.delete_message'])}
     confirmLabel={t(M['ui.screens.delete'])}
     cancelLabel={t(M['ui.screens.cancel'])}

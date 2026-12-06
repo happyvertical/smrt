@@ -1,9 +1,13 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { aiState } from '../src/lib/ai/instance.ts';
 import { cookbookStore } from '../src/lib/cookbook/store.svelte.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import Planner from '../src/lib/planner/Planner.svelte';
 import type { PlannerHandle } from '../src/lib/planner/types.ts';
+
+import Host from './localization-host.fixture.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
 let target: HTMLElement;
@@ -307,4 +311,251 @@ it('lets the host reset the saved plan, quietly or through its onreset', async (
   // Nothing saved: the reset still completes and still reports through onreset.
   expect(handle?.reset?.()).toBe(true);
   expect(onreset).toHaveBeenCalledTimes(2);
+});
+
+it('resolves keyed More through the mounted current locale and preserves custom equal-English labels across undo/reset', async () => {
+  const { createI18nContext } = await import('@happyvertical/smrt-ui/i18n');
+  const { messageCatalog } = await import('../src/lib/i18n/catalog.ts');
+  const { messageCatalog: shellCatalog } = await import(
+    '@happyvertical/smrt-svelte/i18n/catalog'
+  );
+  const { default: Host } = await import('./localization-host.fixture.svelte');
+  const snapshot = (locale: string) => ({
+    locale,
+    messages: Object.fromEntries(
+      [...messageCatalog.messages, ...shellCatalog.messages]
+        .filter((m) => m.locale === locale)
+        .map((m) => [m.key, m.template]),
+    ),
+  });
+  const store = createI18nContext(snapshot('en'));
+  app = mount(Host, {
+    target,
+    props: {
+      store,
+      onready: (value: PlannerHandle) => {
+        handle = value;
+      },
+    },
+  });
+  await settle();
+  const controller = handle?.controller,
+    guide = handle?.guide;
+  if (!controller || !guide) throw new Error('Mounted guide unavailable');
+  const before = controller.snapshot();
+  const result = controller.batch({
+    id: 'localized-more-add',
+    expectedRevision: before.revision,
+    commands: [
+      {
+        name: 'add_features',
+        input: { ids: ['@happyvertical/smrt-tags:Tag'] },
+      },
+    ],
+  });
+  if (!result.ok) throw new Error(result.error.message);
+  await settle();
+  const generated = result.snapshot.sections.find((s) => s.labelKey);
+  if (!generated) throw new Error('Generated section lost label provenance');
+  expect(generated.label).toBe('More');
+  expect(generated.labelKey).toBe('ui.cookbook.features_label');
+  const canonical = JSON.stringify(controller.snapshot());
+  expect(
+    await guide.highlight({ kind: 'addition', before, result }),
+  ).toMatchObject({ ok: true, label: 'More' });
+  store.snapshot = snapshot('es');
+  await settle();
+  expect(handle?.guide).toBe(guide);
+  const localized = await guide.highlight({ kind: 'addition', before, result });
+  expect(localized).toMatchObject({ ok: true, label: 'Más' });
+  expect(localized.description).toContain('Más');
+  expect(localized.description).not.toContain('More');
+  expect(JSON.stringify(controller.snapshot())).toBe(canonical);
+  store.snapshot = snapshot('en');
+  await settle();
+  expect(
+    await guide.highlight({ kind: 'addition', before, result }),
+  ).toMatchObject({ ok: true, label: 'More' });
+  store.snapshot = snapshot('es');
+  await settle();
+  const renamed = controller.run({
+    name: 'rename_section',
+    input: { id: generated.id, label: 'More' },
+  });
+  if (!renamed.ok || !renamed.receipt.undoId)
+    throw new Error('Missing rename undo');
+  const customSnapshot = controller.snapshot();
+  expect(
+    customSnapshot.sections.find((s) => s.id === generated.id)?.labelKey,
+  ).toBeUndefined();
+  const customized = { ...result, snapshot: customSnapshot };
+  const customCanonical = JSON.stringify(customSnapshot);
+  expect(
+    await guide.highlight({ kind: 'addition', before, result: customized }),
+  ).toMatchObject({
+    ok: true,
+    label: 'More',
+    description: expect.stringContaining('More'),
+  });
+  expect(JSON.stringify(controller.snapshot())).toBe(customCanonical);
+  const unknown = {
+    ...result,
+    snapshot: {
+      ...result.snapshot,
+      sections: result.snapshot.sections.map((s) =>
+        s.id === generated.id
+          ? { ...s, labelKey: 'unknown.future.section' }
+          : s,
+      ),
+    },
+  };
+  expect(
+    await guide.highlight({ kind: 'addition', before, result: unknown }),
+  ).toMatchObject({ ok: true, label: 'More' });
+  expect(
+    controller.run({ name: 'undo', input: { undoId: renamed.receipt.undoId } })
+      .ok,
+  ).toBe(true);
+  expect(
+    controller.snapshot().sections.find((s) => s.id === generated.id)?.labelKey,
+  ).toBe('ui.cookbook.features_label');
+  const customAgain = controller.run({
+    name: 'rename_section',
+    input: { id: generated.id, label: 'More' },
+  });
+  if (!customAgain.ok) throw new Error(customAgain.error.message);
+  // The public layout reset removes custom labels; rename_section requires non-empty input.
+  cookbookStore.setLayout({ version: 1 });
+  const reset = controller.snapshot();
+  expect(reset.sections.find((s) => s.id === generated.id)?.labelKey).toBe(
+    'ui.cookbook.features_label',
+  );
+  expect(
+    await guide.highlight({
+      kind: 'addition',
+      before,
+      result: { ...result, snapshot: reset },
+    }),
+  ).toMatchObject({ ok: true, label: 'Más' });
+  expect(JSON.stringify(controller.snapshot())).toBe(JSON.stringify(reset));
+});
+
+it('uses the actual added Tag key for narration and honors authored and unknown labels', async () => {
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  app = mount(Host, {
+    target,
+    props: {
+      store,
+      onready: (value) => {
+        handle = value;
+      },
+    },
+  });
+  await settle();
+  const controller = handle?.controller;
+  const guide = handle?.guide;
+  if (!controller || !guide) throw new Error('Mounted guide unavailable');
+  const before = controller.snapshot();
+  const result = controller.batch({
+    id: 'guide-stock-tag',
+    expectedRevision: before.revision,
+    commands: [
+      {
+        name: 'add_features',
+        input: { ids: ['@happyvertical/smrt-tags:Tag'] },
+      },
+    ],
+  });
+  if (!result.ok) throw new Error(result.error.message);
+  const targetId = 'section:more';
+  const section = result.snapshot.sections.find(({ id }) => id === targetId);
+  const item = section?.items.find(({ id }) => id === 'item:tags:Tag');
+  expect(item).toMatchObject({
+    label: 'Tag',
+    labelKey: 'tags.models.Tag.label',
+  });
+  if (!item) throw new Error('Added Tag missing from snapshot');
+  const canonical = JSON.stringify(controller.snapshot());
+  const message = (label: string, sectionLabel: string) =>
+    store.t(
+      'planner.copy.find_item_under_section_in_the_planner_s_main_menu_bca17b',
+      { item: label, section: sectionLabel },
+    );
+  for (const [locale, label, title] of [
+    ['en', 'Tag', 'More'],
+    ['es', 'Etiqueta', 'Más'],
+    ['en', 'Tag', 'More'],
+  ]) {
+    store.snapshot = resolvePlannerSnapshot(locale);
+    await settle();
+    expect(
+      await guide.highlight({ kind: 'addition', before, result }),
+    ).toMatchObject({
+      ok: true,
+      targetId,
+      label: title,
+      description: message(label, title),
+    });
+    expect(JSON.stringify(controller.snapshot())).toBe(canonical);
+  }
+
+  store.snapshot = resolvePlannerSnapshot('es');
+  await settle();
+  const rename = controller.run({
+    name: 'rename_item',
+    input: { id: item.id, label: 'Tag' },
+  });
+  if (!rename.ok || !rename.receipt.undoId)
+    throw new Error('Missing rename receipt');
+  const authored = controller.snapshot();
+  const authoredItem = authored.sections
+    .flatMap((group) => group.items)
+    .find(({ id }) => id === item.id);
+  expect(authoredItem).toMatchObject({ id: item.id, label: 'Tag' });
+  expect(authoredItem?.labelKey).toBeUndefined();
+  expect(
+    await guide.highlight({
+      kind: 'addition',
+      before,
+      result: { ...result, snapshot: authored },
+    }),
+  ).toMatchObject({ ok: true, targetId, description: message('Tag', 'Más') });
+
+  expect(
+    controller.run({ name: 'undo', input: { undoId: rename.receipt.undoId } })
+      .ok,
+  ).toBe(true);
+  const restored = controller.snapshot();
+  expect(
+    restored.sections
+      .flatMap((group) => group.items)
+      .find(({ id }) => id === item.id)?.labelKey,
+  ).toBe(item.labelKey);
+  const unknown = {
+    ...restored,
+    sections: restored.sections.map((group) => ({
+      ...group,
+      items: group.items.map((entry) =>
+        entry.id === item.id
+          ? {
+              ...entry,
+              label: 'Unknown {literal}',
+              labelKey: 'unknown.future.item',
+            }
+          : entry,
+      ),
+    })),
+  };
+  expect(
+    await guide.highlight({
+      kind: 'addition',
+      before,
+      result: { ...result, snapshot: unknown },
+    }),
+  ).toMatchObject({
+    ok: true,
+    targetId,
+    description: message('Unknown {literal}', 'Más'),
+  });
+  expect(JSON.stringify(controller.snapshot())).toBe(JSON.stringify(restored));
 });

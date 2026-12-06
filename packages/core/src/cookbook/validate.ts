@@ -439,6 +439,14 @@ const isOptionValue = (value: unknown) =>
   (typeof value === 'number' && Number.isFinite(value)) ||
   typeof value === 'boolean';
 
+const isPresentationVariables = (value: unknown) =>
+  isObject(value) &&
+  Object.values(value).every(
+    (item) =>
+      typeof item === 'string' ||
+      (typeof item === 'number' && Number.isFinite(item)),
+  );
+
 function normalizeOverviewWidget(
   value: unknown,
   at: string,
@@ -449,6 +457,10 @@ function normalizeOverviewWidget(
     return null;
   }
   const valid = [
+    value.titleKey === undefined ||
+      (typeof value.titleKey === 'string' && !!value.titleKey.trim()),
+    value.titleVariables === undefined ||
+      isPresentationVariables(value.titleVariables),
     typeof value.id === 'string' && WIDGET_ID.test(value.id),
     typeof value.type === 'string' && WIDGET_TYPE.test(value.type),
     typeof value.span === 'number' &&
@@ -482,6 +494,12 @@ function normalizeOverviewPatch(
     return null;
   }
   const valid =
+    (value.titleKey === undefined ||
+      value.titleKey === null ||
+      (typeof value.titleKey === 'string' && !!value.titleKey.trim())) &&
+    (value.titleVariables === undefined ||
+      value.titleVariables === null ||
+      isPresentationVariables(value.titleVariables)) &&
     (value.span === undefined ||
       (typeof value.span === 'number' &&
         Number.isInteger(value.span) &&

@@ -70,16 +70,23 @@ describe('FileUpload', () => {
     expect(onchange).toHaveBeenLastCalledWith([]);
   });
 
-  it('rejects an oversized file and shows a max-size error', async () => {
+  it.each([
+    [1, '1 file exceeds the maximum size of 1 B'],
+    [2, '2 files exceed the maximum size of 1 B'],
+  ])('shows the exact max-size error for %i rejected files', async (count, message) => {
     // userEvent.upload honors the `accept` filter, so we exercise rejection via
     // maxSize (which it does not enforce). A 4-byte file exceeds maxSize: 1.
     const onchange = vi.fn();
     const { container } = render(FileUpload, {
-      props: { accept: 'image/png', maxSize: 1, onchange },
+      props: { accept: 'image/png', maxSize: 1, multiple: true, onchange },
     });
-    await userEvent.upload(fileInput(container), png('big.png'));
-    expect(screen.queryByText('big.png')).not.toBeInTheDocument();
-    expect(screen.getByText(/exceed the maximum size/i)).toBeInTheDocument();
+    await userEvent.upload(
+      fileInput(container),
+      Array.from({ length: count }, (_, index) => png(`big-${index}.png`)),
+    );
+    expect(screen.queryByText('big-0.png')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(onchange).toHaveBeenCalledExactlyOnceWith([]);
   });
 
   it('disables the drop zone when disabled', () => {

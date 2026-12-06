@@ -1,5 +1,11 @@
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { createWidgetRegistry } from '../../overview/registry.js';
+import type {
+  OverviewWidget,
+  WidgetLoadContext,
+} from '../../overview/types.js';
+import { registerCoreWidgets } from '../../overview/widgets/core.js';
 import {
   applyShellLayout,
   normalizeShellLayout,
@@ -12,6 +18,7 @@ import {
   pluralize,
 } from '../build.js';
 import { narrowCatalog } from '../catalog.js';
+import { loadSectionWidget } from '../page.js';
 import type { CookbookCatalog } from '../types.js';
 import {
   FIXTURE_NAMES,
@@ -558,7 +565,7 @@ it('the actual cookbook builder preserves explicit legacy count edits without in
   expect(JSON.stringify(cookbook)).toBe(raw);
 });
 
-it('uses the cookbook singular override and vocabulary in field help', () => {
+it('uses cookbook vocabulary for generated captions and leaves caller field copy literal', () => {
   const cookbook = fixture('yoga-studio');
   cookbook.layout = {
     ...cookbook.layout,
@@ -587,7 +594,7 @@ it('uses the cookbook singular override and vocabulary in field help', () => {
   expect(definition.singularLabel).toBe('Guest');
   expect(definition.fields.profileId.label).toBe('Existing guest');
   expect(definition.fields.customerType.label).toBe('Guest type');
-  expect(definition.fields.notesLabel.label).toBe('Guest notes');
+  expect(definition.fields.notesLabel.label).toBe('Customer notes');
   const invoice = cookbookScreenDefinition(shell, {
     name: 'invoices',
     objectRef: '@happyvertical/smrt-commerce:Invoice',
@@ -604,13 +611,48 @@ it('uses the cookbook singular override and vocabulary in field help', () => {
     },
   });
   expect(invoice.fields.customerId.label).toBe('Guest');
-  expect(invoice.fields.customerId.description).toBe('The guest being billed.');
+  expect(invoice.fields.customerId.description).toBe(
+    'The customer being billed.',
+  );
   expect(invoice.fields.customerNotes.label).toBe('Guest notes');
   expect(invoice.fields.customerNotes.description).toBe(
-    'A message for the guest.',
+    'A message for the customer.',
   );
 
   expect(definition.fields.notes.description).toBe(
-    'Notes for this guest and other people.',
+    'Notes for this customer and other customers.',
   );
+});
+
+it('passes an explicit section widget locale and keeps the default on omission', async () => {
+  const registry = createWidgetRegistry();
+  const received: WidgetLoadContext[] = [];
+  registerCoreWidgets(registry, {
+    records: (_options, context) => {
+      received.push(context);
+      return { rows: [] };
+    },
+  });
+  const widget: OverviewWidget = {
+    id: 'records',
+    type: 'records',
+    span: 2,
+    options: { model: '@acme/catalog:Widget' },
+  };
+  const definition = {
+    id: 'section:test',
+    defaults: [widget],
+    allowed: ['records'],
+  };
+  const signal = new AbortController().signal;
+  await loadSectionWidget(
+    definition,
+    registry,
+    { locale: 'es-MX', caller: 'owner' },
+    widget,
+    signal,
+  );
+  await loadSectionWidget(definition, registry, {}, widget);
+  expect(received.map((context) => context.locale)).toEqual(['es-MX', 'en-US']);
+  expect(received[0]).toMatchObject({ signal, caller: 'owner' });
 });

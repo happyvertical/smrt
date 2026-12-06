@@ -15,7 +15,11 @@ export type SmrtWorkbenchPackageManager = 'pnpm' | 'yarn' | 'npm';
 export interface SmrtWorkbenchRouteDefinition {
   id: string;
   title: string;
+  titleKey?: string;
+  titleVariables?: Record<string, string | number>;
   description?: string;
+  descriptionKey?: string;
+  descriptionVariables?: Record<string, string | number>;
   defaultPath?: string;
   component?: WorkbenchComponentType;
   loadComponent?: WorkbenchComponentLoader;
@@ -23,7 +27,9 @@ export interface SmrtWorkbenchRouteDefinition {
   tags?: string[];
   nav?: {
     label?: string;
+    labelKey?: string;
     description?: string;
+    descriptionKey?: string;
     icon?: string;
     order?: number;
     group?: string;
@@ -33,21 +39,30 @@ export interface SmrtWorkbenchRouteDefinition {
 export interface SmrtWorkbenchRouteModule {
   packageName: string;
   displayName?: string;
+  displayNameKey?: string;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
   routes: Record<string, SmrtWorkbenchRouteDefinition>;
 }
 
 export interface SmrtWorkbenchRecommendedCommand {
   id: string;
   label: string;
+  labelKey?: string;
   command: string;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
 }
 
 export interface SmrtWorkbenchModule {
   packageName: string;
   displayName?: string;
+  displayNameKey?: string;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
   routeModule?: SmrtWorkbenchRouteModule;
   routeModules?: SmrtWorkbenchRouteModule[];
   recommendedCommands?: SmrtWorkbenchRecommendedCommand[];
@@ -94,6 +109,8 @@ export interface WorkbenchScopeResolution {
 export interface WorkbenchDocumentSummary {
   kind: 'readme' | 'agents' | 'changelog' | 'generated' | 'docs' | 'other';
   title: string;
+  titleVariables?: Record<string, string | number>;
+  titleKey?: string;
   path: string;
   content?: string;
   truncated?: boolean;
@@ -102,6 +119,8 @@ export interface WorkbenchDocumentSummary {
 export interface WorkbenchExampleSummary {
   id: string;
   title: string;
+  titleVariables?: Record<string, string | number>;
+  titleKey?: string;
   path?: string;
   language?: string;
   code?: string;
@@ -127,6 +146,8 @@ export interface WorkbenchApiObjectFieldSummary {
   required?: boolean;
   related?: string;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
 }
 
 export interface WorkbenchApiObjectSummary {
@@ -137,6 +158,8 @@ export interface WorkbenchApiObjectSummary {
   sourcePath?: string;
   typedocPath?: string;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
   fields: WorkbenchApiObjectFieldSummary[];
 }
 
@@ -154,6 +177,8 @@ export interface WorkbenchApiParameterSummary {
   required?: boolean;
   location: WorkbenchApiParameterLocation;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
   defaultValue?: string;
 }
 
@@ -163,6 +188,8 @@ export interface WorkbenchRestEndpointSummary {
   method: string;
   path: string;
   description: string;
+  descriptionKey?: string;
+  descriptionVariables?: Record<string, string | number>;
   parameters: WorkbenchApiParameterSummary[];
 }
 
@@ -171,6 +198,8 @@ export interface WorkbenchCliCommandSummary {
   action: string;
   command: string;
   description: string;
+  descriptionKey?: string;
+  descriptionVariables?: Record<string, string | number>;
   parameters: WorkbenchApiParameterSummary[];
 }
 
@@ -179,6 +208,8 @@ export interface WorkbenchMcpToolSummary {
   action: string;
   toolName: string;
   description: string;
+  descriptionKey?: string;
+  descriptionVariables?: Record<string, string | number>;
   parameters: WorkbenchApiParameterSummary[];
 }
 
@@ -196,6 +227,8 @@ export interface WorkbenchPackageSummary {
   name: string;
   version?: string;
   description?: string;
+  descriptionVariables?: Record<string, string | number>;
+  descriptionKey?: string;
   source: 'workspace' | 'package' | 'app';
   directory?: string;
   relativeDirectory?: string;

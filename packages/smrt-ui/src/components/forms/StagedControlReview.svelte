@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 import { tick, untrack } from 'svelte';
 import { M, useI18n } from '../../i18n/index.js';
 import type {
@@ -12,7 +13,8 @@ import {
 } from './control-interaction.js';
 import type { StagedControlReviewLabels } from './staged-control-review.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** The control interaction registry tracking staged changes. */
@@ -52,13 +54,30 @@ const text = $derived({
   edit: t(M['ui.staged_control_review.edit']),
   appliedStatus: t(M['ui.staged_control_review.applied_status']),
   discardedStatus: t(M['ui.staged_control_review.discarded_status']),
-  batchStatus: t(M['ui.staged_control_review.batch_status']),
   ...labels,
 });
 let snapshots = $state<ControlSnapshot[]>([]);
 let drafts = $state<Record<string, string>>({});
-let feedback = $state<Record<string, string>>({});
-let status = $state('');
+type FeedbackKind = 'stale' | 'invalid';
+let feedback = $state<Record<string, FeedbackKind>>({});
+let status = $state<{
+  kind: FeedbackKind | 'appliedStatus' | 'discardedStatus' | 'batchStatus';
+  completed?: number;
+  total?: number;
+} | null>(null);
+const statusText = $derived.by(() => {
+  if (!status) return '';
+  if (status.kind !== 'batchStatus') return text[status.kind];
+  const { completed, total } = status;
+  if (typeof labels?.batchStatus === 'string') {
+    return labels.batchStatus.replace(
+      /\{\s*(completed|total)\s*\}/g,
+      (_match, key: string) =>
+        String((key === 'completed' ? completed : total) ?? ''),
+    );
+  }
+  return t(M['ui.staged_control_review.batch_status'], { completed, total });
+});
 let reviewActivated = $state(false);
 let reviewElement = $state<HTMLElement | null>(null);
 
@@ -283,13 +302,13 @@ function editedValue(snapshot: ControlSnapshot): unknown {
   return draft;
 }
 
-function failureStatus(reason?: string): string {
+function failureStatus(reason?: string): FeedbackKind {
   return reason === 'staged_value_stale' || reason === 'stale_revision'
-    ? text.stale
-    : text.invalid;
+    ? 'stale'
+    : 'invalid';
 }
 
-function setFeedback(snapshot: ControlSnapshot, message: string): void {
+function setFeedback(snapshot: ControlSnapshot, message: FeedbackKind): void {
   feedback = { ...feedback, [draftKeyOf(snapshot)]: message };
 }
 
@@ -415,7 +434,9 @@ async function applyOne(
       commandFor(snapshot, 'apply'),
       event,
     );
-    status = result.ok ? text.appliedStatus : failureStatus(result.reason);
+    status = {
+      kind: result.ok ? 'appliedStatus' : failureStatus(result.reason),
+    };
     if (result.ok) {
       clearFeedback(snapshot);
       await restoreReviewFocus(snapshot, removedIndex);
@@ -423,8 +444,8 @@ async function applyOne(
       setFeedback(snapshot, failureStatus(result.reason));
     }
   } catch {
-    status = text.invalid;
-    setFeedback(snapshot, text.invalid);
+    status = { kind: 'invalid' };
+    setFeedback(snapshot, 'invalid');
   }
 }
 
@@ -440,7 +461,9 @@ async function discardOne(
     commandFor(snapshot, 'discard'),
     event,
   );
-  status = result.ok ? text.discardedStatus : failureStatus(result.reason);
+  status = {
+    kind: result.ok ? 'discardedStatus' : failureStatus(result.reason),
+  };
   if (result.ok) {
     clearFeedback(snapshot);
     await restoreReviewFocus(snapshot, removedIndex);
@@ -459,21 +482,18 @@ async function applyAll(event: MouseEvent): Promise<void> {
       snapshot.state.readonly ||
       snapshot.state.staged?.stale
     ) {
-      setFeedback(
-        snapshot,
-        snapshot.state.staged?.stale ? text.stale : text.invalid,
-      );
+      setFeedback(snapshot, snapshot.state.staged?.stale ? 'stale' : 'invalid');
       continue;
     }
     if (snapshot.state.staged?.valid === false) {
-      setFeedback(snapshot, text.invalid);
+      setFeedback(snapshot, 'invalid');
       continue;
     }
     try {
       commands.push(commandFor(snapshot, 'apply'));
       commandSnapshots.push(snapshot);
     } catch {
-      setFeedback(snapshot, text.invalid);
+      setFeedback(snapshot, 'invalid');
     }
   }
   const batch = await executeLocalControlBatch(registry, commands, event);
@@ -489,9 +509,7 @@ async function applyAll(event: MouseEvent): Promise<void> {
     }
   }
   const completed = batch.results.filter((result) => result.ok).length;
-  status = text.batchStatus
-    .replace('{completed}', String(completed))
-    .replace('{total}', String(total));
+  status = { kind: 'batchStatus', completed, total };
   if (completedSnapshots[0]) await restoreReviewFocus(completedSnapshots[0], 0);
 }
 
@@ -500,9 +518,9 @@ async function discardAll(event: MouseEvent): Promise<void> {
   const eligible: ControlSnapshot[] = [];
   for (const snapshot of snapshots) {
     if (snapshot.state.staged?.stale) {
-      setFeedback(snapshot, text.stale);
+      setFeedback(snapshot, 'stale');
     } else if (snapshot.state.staged?.valid === false) {
-      setFeedback(snapshot, text.invalid);
+      setFeedback(snapshot, 'invalid');
     } else {
       eligible.push(snapshot);
     }
@@ -524,9 +542,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
     }
   }
   const completed = batch.results.filter((result) => result.ok).length;
-  status = text.batchStatus
-    .replace('{completed}', String(completed))
-    .replace('{total}', String(total));
+  status = { kind: 'batchStatus', completed, total };
   if (completedSnapshots[0]) await restoreReviewFocus(completedSnapshots[0], 0);
 }
 </script>
@@ -557,7 +573,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
         <li data-staged-review-item class:smrt-staged-control-review__stale={staged?.stale} class:smrt-staged-control-review__invalid={staged?.valid === false} data-smrt-part="item">
           <div class="smrt-staged-control-review__proposal-heading" data-smrt-part="header">
             <div><strong>{label}</strong>{#if snapshot.identity.subject?.label}<span class="smrt-staged-control-review__subject" data-smrt-part="meta">{snapshot.identity.subject.label}</span>{/if}</div>
-            <span>{text.proposedBy} {staged?.provenance.actorId ?? staged?.provenance.source} · {text.stagedAt} {staged ? new Date(staged.stagedAt).toLocaleString() : ''}</span>
+            <span>{t(typeof labels?.proposedBy === 'string' || typeof labels?.stagedAt === 'string' ? 'ui.staged_control_review.custom_provenance' : 'ui.staged_control_review.provenance', {proposedBy: text.proposedBy, stagedAt: text.stagedAt, actor: staged?.provenance.actorId ?? staged?.provenance.source, date: staged ? new Date(staged.stagedAt).toLocaleString(i18n.locale) : ''})}</span>
           </div>
           <dl>
             <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : formatValue(snapshot.state.value)}</dd></div>
@@ -569,7 +585,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
                 {:else if typeof staged?.value === 'boolean'}
                   <input
                     type="checkbox"
-                    aria-label={`${text.edit} ${actionName}`}
+                    aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
                     checked={(drafts[draftKeyOf(snapshot)] ?? 'false') === 'true'}
                     onchange={(event) => {
                       drafts = {
@@ -583,7 +599,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
                   />
                 {:else if typeof staged?.value === 'string' && staged.value.includes('\n')}
                   <textarea
-                    aria-label={`${text.edit} ${actionName}`}
+                    aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
                     value={drafts[draftKeyOf(snapshot)] ?? ''}
                     oninput={(event) => {
                       drafts = { ...drafts, [draftKeyOf(snapshot)]: event.currentTarget.value };
@@ -591,7 +607,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
                   ></textarea>
                 {:else}
                   <input
-                    aria-label={`${text.edit} ${actionName}`}
+                    aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
                     value={drafts[draftKeyOf(snapshot)] ?? ''}
                     oninput={(event) => {
                       drafts = { ...drafts, [draftKeyOf(snapshot)]: event.currentTarget.value };
@@ -606,15 +622,15 @@ async function discardAll(event: MouseEvent): Promise<void> {
           </dl>
           {#if staged?.stale}<p class="smrt-staged-control-review__problem" data-smrt-part="error" role="alert">{text.stale}</p>{/if}
           {#if staged?.valid === false}<p class="smrt-staged-control-review__problem" data-smrt-part="error" role="alert">{text.invalid}</p>{/if}
-          {#if feedback[draftKeyOf(snapshot)]}<p class="smrt-staged-control-review__problem" data-smrt-part="error" role="alert">{feedback[draftKeyOf(snapshot)]}</p>{/if}
+          {#if feedback[draftKeyOf(snapshot)]}<p class="smrt-staged-control-review__problem" data-smrt-part="error" role="alert">{text[feedback[draftKeyOf(snapshot)]]}</p>{/if}
           <div class="smrt-staged-control-review__item-actions" data-smrt-part="actions">
             <button
               type="button"
-              aria-label={`${text.apply} ${actionName}`}
+              aria-label={typeof labels?.apply === 'string' ? t('ui.staged_control_review.custom_action', {action:text.apply, field:actionName}) : t('ui.staged_control_review.apply_field', {field:actionName})}
               disabled={staged?.stale || snapshot.state.disabled || snapshot.state.readonly}
               onclick={(event) => applyOne(snapshot, event)}
             >{text.apply}</button>
-            <button type="button" class="smrt-staged-control-review__secondary" aria-label={`${text.discard} ${actionName}`} onclick={(event) => discardOne(snapshot, event)}>{text.discard}</button>
+            <button type="button" class="smrt-staged-control-review__secondary" aria-label={typeof labels?.discard === 'string' ? t('ui.staged_control_review.custom_action', {action:text.discard, field:actionName}) : t('ui.staged_control_review.discard_field', {field:actionName})} onclick={(event) => discardOne(snapshot, event)}>{text.discard}</button>
           </div>
         </li>
       {/each}
@@ -623,7 +639,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
 {/if}
 
 {#if summary && reviewActivated}
-  <p class="smrt-staged-control-review__status smrt-staged-control-review__visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-smrt-component="StagedControlReview">{status}</p>
+  <p class="smrt-staged-control-review__status smrt-staged-control-review__visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-smrt-component="StagedControlReview">{statusText}</p>
 {/if}
 
 <style>

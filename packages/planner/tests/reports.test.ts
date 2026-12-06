@@ -220,7 +220,14 @@ describe('report intents', () => {
     };
     expect(
       specFromIntent({ source: 'things', groupBy: 'flavour' }, [source], NOW),
-    ).toEqual({ ok: false, question: 'Group Things by what?' });
+    ).toEqual({
+      ok: false,
+      question: 'Group Things by what?',
+      questionMessage: {
+        key: 'planner.copy.group_source_by_what_31aadc',
+        vars: { source: 'Things' },
+      },
+    });
   });
 
   it('records what it could not read instead of dropping it', () => {
@@ -239,6 +246,14 @@ describe('report intents', () => {
       ok: false,
       question:
         'I could not read the status filter and the period for the Invoices report. Can you say that again?',
+      questionMessage: {
+        key: 'planner.copy.i_could_not_read_value1_for_the_value2_report_can_you_s_a95ec2',
+        vars: {
+          value1: 'the status filter and the period',
+          value2: 'Invoices',
+        },
+      },
+      questionPresent: expect.any(Function),
     });
   });
 
@@ -388,9 +403,13 @@ describe('planner reports store', () => {
           source: 'invoices',
           filters: [{ field: 'totalAmount', op: 'gt', value }],
         }),
-      ).toEqual({
+      ).toMatchObject({
         ok: false,
         question: 'What amount should Total amount be compared with?',
+        questionMessage: {
+          key: 'planner.copy.what_amount_should_value1_be_compared_with_bccd5b',
+          vars: { value1: 'Total amount' },
+        },
       });
     }
     const written = await reports.define({

@@ -11,10 +11,13 @@ import type {
   InferenceTranscriptLinkFilters,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface InferencePromptHistoryProps {
   contextKey?: unknown;
+  /** Explicit view-only caption; omitted keeps the caller's literal costBasis. */
+  costBasisCaption?: string;
   busy?: boolean;
   onHistory?: (
     request: InferenceHistoryRequestView,
@@ -28,6 +31,7 @@ export interface InferencePromptHistoryProps {
 }
 const {
   contextKey,
+  costBasisCaption,
   busy = false,
   onHistory,
   onCompare,
@@ -43,17 +47,38 @@ let bValue = $state('');
 let history = $state<InferenceHistoryView | null>(null);
 let comparison = $state<InferenceComparisonView | null>(null);
 let pending = $state(false);
-let error = $state<string | null>(null);
+let error = $state(false);
 let generation = 0;
+const percent = $derived(
+  new Intl.NumberFormat(i18n.locale, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }),
+);
+const currency = $derived(
+  new Intl.NumberFormat(i18n.locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }),
+);
+const decimal = $derived(
+  new Intl.NumberFormat(i18n.locale, {
+    maximumSignificantDigits: 21,
+  }),
+);
 let historyWindow = $state({ since: '', until: '' });
 $effect(() => {
   void contextKey;
   generation += 1;
+  aKind = bKind = 'templateHash';
   promptKey = since = until = aValue = bValue = '';
   history = comparison = null;
   historyWindow = { since: '', until: '' };
   pending = false;
-  error = null;
+  error = false;
 });
 function windowRequest(): InferenceHistoryRequestView {
   return {
@@ -69,8 +94,11 @@ function side(kind: string, value: string): InferenceCompareSelector {
 }
 async function read(compare: boolean) {
   const current = ++generation;
+  const readContext = contextKey;
+  const isCurrent = () =>
+    current === generation && Object.is(readContext, contextKey);
   pending = true;
-  error = null;
+  error = false;
   comparison = null;
   if (!compare) history = null;
   try {
@@ -81,19 +109,18 @@ async function read(compare: boolean) {
         a: side(aKind, aValue),
         b: side(bKind, bValue),
       });
-      if (current === generation) comparison = result;
+      if (isCurrent()) comparison = result;
     } else if (onHistory) {
       const result = await onHistory(request);
-      if (current === generation) {
+      if (isCurrent()) {
         history = result;
         historyWindow = { since, until };
       }
     }
   } catch {
-    if (current === generation)
-      error = t(M['inference.prompt_history.load_error']);
+    if (isCurrent()) error = true;
   } finally {
-    if (current === generation) pending = false;
+    if (isCurrent()) pending = false;
   }
 }
 function metric(side: InferenceCompareSideView, key: string): string {
@@ -102,10 +129,10 @@ function metric(side: InferenceCompareSideView, key: string): string {
     : side[key as keyof InferenceCompareSideView];
   if (value === null || value === undefined) return '–';
   if (typeof value !== 'number') return String(value);
-  if (key.endsWith('Rate')) return `${(value * 100).toFixed(1)}%`;
+  if (key.endsWith('Rate')) return percent.format(value);
   if (key === 'estimatedCost' || key === 'meanCost')
-    return `$${value.toFixed(4)}`;
-  return String(value);
+    return currency.format(value);
+  return decimal.format(value);
 }
 const metrics = [
   [M['inference.prompt_history.metric_calls'], 'calls'],
@@ -151,7 +178,7 @@ function link(callId: string): string | null {
     <button type="submit" disabled={busy || pending || !onHistory}>{t(M['inference.prompt_history.load_history'])}</button>
   </form>
   {#if pending}<p role="status">{t(M['inference.prompt_history.loading'])}</p>{/if}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<p role="alert">{t(M['inference.prompt_history.load_error'])}</p>{/if}
   {#if history}
     <h4>{t(M['inference.prompt_history.history_title'], { promptKey: history.promptKey })}</h4>
     <table data-smrt-part="table">
@@ -175,7 +202,7 @@ function link(callId: string): string | null {
   {/if}
   {#if comparison}
     <h4>{t(M['inference.prompt_history.comparison_title'], { promptKey: comparison.promptKey })}</h4>
-    <p>{t(M['inference.prompt_history.comparison_summary'], { costBasis: comparison.costBasis, rows: comparison.rows, unmatched: comparison.unmatched, inBoth: comparison.inBoth, externalAgent: comparison.excluded.externalAgent })}</p>
+    <p>{t(M['inference.prompt_history.comparison_summary'], { costBasis: costBasisCaption ?? comparison.costBasis, rows: comparison.rows, unmatched: comparison.unmatched, inBoth: comparison.inBoth, externalAgent: comparison.excluded.externalAgent })}</p>
     <table data-smrt-part="table"><thead><tr><th scope="col">{t(M['inference.prompt_history.metric'])}</th><th scope="col">{t(M['inference.prompt_history.selector_a'], { selector: Object.values(comparison.a.selector)[0] })}</th><th scope="col">{t(M['inference.prompt_history.selector_b'], { selector: Object.values(comparison.b.selector)[0] })}</th></tr></thead><tbody>
       {#each metrics as [label, key] (key)}<tr><th scope="row">{t(label)}</th><td>{metric(comparison.a, key)}</td><td>{metric(comparison.b, key)}</td></tr>{/each}
       <tr><th scope="row">{t(M['inference.prompt_history.outcomes'])}</th><td>{JSON.stringify(comparison.a.evaluations)}</td><td>{JSON.stringify(comparison.b.evaluations)}</td></tr>
@@ -195,6 +222,7 @@ function link(callId: string): string | null {
 @layer smrt.structure {
   .smrt-inference-prompt-history__root { display: flex; flex-direction: column; gap: var(--smrt-spacing-md); overflow-x: auto; }
   form { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-md); align-items: end; }
-  label { display: flex; flex-direction: column; gap: var(--smrt-spacing-xs); }
+  label { display: flex; flex-direction: column; gap: var(--smrt-spacing-xs); min-inline-size: 0; max-inline-size: 100%; }
+  input, select { min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
 }
 </style>

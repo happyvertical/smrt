@@ -34,6 +34,8 @@ export interface ObjectFormFieldDefinition {
   required?: boolean;
   default?: unknown;
   description?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   ui?: {
     basic?: boolean;
     group?: string;

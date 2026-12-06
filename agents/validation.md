@@ -8,6 +8,14 @@ watcher, and secure SQLite custody tests.
 Run package checks first, then the root gates:
 
 - `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format-check`.
+- After the final artifact-producing tests and typechecks, run
+  `pnpm knowledge:graph`, then `pnpm knowledge:ship`. Tests can legitimately
+  refresh a runtime aggregate manifest after the build's graph was written;
+  its package knowledge must retain the package's own recipe declarations and
+  hash the actual current manifest. Rebuild the graph from those current
+  artifacts before checking freshness. `knowledge:ship` restores committed
+  knowledge pages into publish outputs that a build or test may have cleared;
+  it copies pages and does not run `knowledge:okf`.
 - `pnpm knowledge:check --strict --format markdown` (freshness of hand-written
   pages and generation inputs; generated pages are regenerated after merge, so
   never run `pnpm knowledge:okf` in a PR; see

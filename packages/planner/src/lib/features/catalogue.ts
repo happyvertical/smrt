@@ -1,5 +1,8 @@
 import type { CatalogPackage } from '../catalog/types.ts';
 import { humanize } from '../data/format.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
+import { presentPackageLabel } from '../i18n/packages.js';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { withRequirements } from '../recipes/resolve.ts';
 import type {
   Recipe,
@@ -117,8 +120,13 @@ export function optionLabel(option: string): string {
 export function optionList(
   options: readonly string[],
   joiner: 'and' | 'or' = 'or',
+  locale?: string,
 ): string {
   const labels = options.map(optionLabel);
+  if (locale)
+    return new Intl.ListFormat(locale, {
+      type: joiner === 'and' ? 'conjunction' : 'disjunction',
+    }).format(labels);
   if (labels.length <= 1) return labels.join('');
   if (labels.length === 2) return `${labels[0]} ${joiner} ${labels[1]}`;
   return `${labels.slice(0, -1).join(', ')} ${joiner} ${labels[labels.length - 1]}`;
@@ -178,7 +186,11 @@ function describeProvider(provider: RecipeProvider): FeatureProvider {
  * What adding the recipe gives: its menu entries (a list and form each), then
  * its surfaces. A recipe with neither stores records only.
  */
-export function featureGets(recipe: Recipe): FeatureGets[] {
+export function featureGets(
+  recipe: Recipe,
+  t: PlannerTranslate = english,
+  locale?: string,
+): FeatureGets[] {
   const menu: FeatureGets[] = recipe.nav.map((entry) => ({
     kind: 'menu',
     kindLabel: 'List and form',
@@ -191,7 +203,17 @@ export function featureGets(recipe: Recipe): FeatureGets[] {
     {
       kind: 'data',
       kindLabel: 'Records only',
-      label: `${recipe.models.length} ${recipe.models.length === 1 ? 'model' : 'models'}, no screens of their own`,
+      label: t(
+        new Intl.PluralRules(locale ?? 'en').select(recipe.models.length) ===
+          'one'
+          ? 'planner.copy.count_model_no_screens_of_their_own_ab1bae'
+          : 'planner.copy.count_models_no_screens_of_their_own_71f9bf',
+        {
+          count: locale
+            ? new Intl.NumberFormat(locale).format(recipe.models.length)
+            : recipe.models.length,
+        },
+      ),
     },
   ];
 }
@@ -200,7 +222,11 @@ export function featureGets(recipe: Recipe): FeatureGets[] {
  * The browse group of a recipe: its declared `group`, else its package (so a
  * feature that declares no group is still found next to its siblings).
  */
-export function groupOf(recipe: Recipe, packageId: string): FeatureGroup {
+export function groupOf(
+  recipe: Recipe,
+  packageId: string,
+  presentation?: PlannerFieldTranslator,
+): FeatureGroup {
   if (recipe.group) {
     return {
       id: `group:${recipe.group.id}`,
@@ -208,7 +234,10 @@ export function groupOf(recipe: Recipe, packageId: string): FeatureGroup {
       ...(recipe.group.summary ? { summary: recipe.group.summary } : {}),
     };
   }
-  return { id: `package:${packageId}`, label: humanize(packageId) };
+  return {
+    id: `package:${packageId}`,
+    label: presentPackageLabel(packageId, presentation),
+  };
 }
 
 /**
@@ -219,6 +248,9 @@ export function groupOf(recipe: Recipe, packageId: string): FeatureGroup {
 export function buildFeatureCards(
   recipes: readonly Recipe[],
   packages: readonly CatalogPackage[],
+  t: PlannerTranslate = english,
+  locale?: string,
+  hasMessage?: (key: string) => boolean,
 ): FeatureCard[] {
   const declaredBy = new Map<string, CatalogPackage>();
   for (const pkg of packages) {
@@ -238,16 +270,20 @@ export function buildFeatureCards(
       id: recipe.id,
       label: recipe.label,
       summary: recipe.summary,
-      group: groupOf(recipe, packageId),
+      group: groupOf(
+        recipe,
+        packageId,
+        hasMessage ? { t, hasMessage } : undefined,
+      ),
       packageId,
       demo: badge,
       ownMode:
         recipe.demo && effective && recipe.demo.mode !== effective.mode
           ? recipe.demo.mode
           : undefined,
-      packageNote: browserNote(pkg?.browser),
+      packageNote: browserNote(pkg?.browser, t),
       providers: (recipe.providers ?? []).map(describeProvider),
-      gets: featureGets(recipe),
+      gets: featureGets(recipe, t, locale),
       requires: recipe.requires,
       runtime: recipe.runtime,
       agentAccess: agentAccessNote(recipe),
@@ -282,6 +318,7 @@ export function filterFeatureCards(
   cards: readonly FeatureCard[],
   query: string,
   groupId?: string | null,
+  presentStock?: (text: string) => string,
 ): FeatureCard[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   return cards.filter((card) => {
@@ -294,9 +331,20 @@ export function filterFeatureCards(
       card.group.label,
       card.packageId,
       ...card.recipe.synonyms,
-      ...card.gets.flatMap((g) => [g.kindLabel, g.label, g.where ?? '']),
-      ...card.providers.flatMap((p) => [p.kindLabel, ...p.options]),
-      card.demo?.label ?? '',
+      ...card.gets.flatMap((g) => [
+        g.kindLabel,
+        presentStock?.(g.kindLabel),
+        g.label,
+        g.where,
+        g.kind === 'shell-widget' && g.where ? presentStock?.(g.where) : '',
+      ]),
+      ...card.providers.flatMap((p) => [
+        p.kindLabel,
+        presentStock?.(p.kindLabel),
+        ...p.options,
+      ]),
+      card.demo?.label,
+      card.demo ? presentStock?.(card.demo.label) : '',
     ]
       .join(' ')
       .toLowerCase();

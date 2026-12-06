@@ -10,6 +10,13 @@
  * `basic` markers anywhere => everything basic; any marker => unmarked fields
  * advanced).
  */
+
+import {
+  fieldLabelMessageKey,
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
+import { M } from '../../i18n/strings.screens.js';
 import { screenReferenceTarget } from './references.js';
 import { deriveFieldRoles, type FieldRole } from './roles.js';
 import type {
@@ -39,6 +46,8 @@ const META_TIMESTAMP_FIELDS: readonly string[] = ['createdAt', 'updatedAt'];
 export const DEFAULT_MAX_LIST_COLUMNS = 6;
 
 export interface DeriveScreenFieldsOptions {
+  translate?: (key: string) => string;
+  hasMessage?: (key: string) => boolean;
   mode: ScreenMode;
   /** Navigable references available in this app; inline prerequisites stay inline. */
   references?: ScreenReferenceSources;
@@ -89,28 +98,103 @@ export function singularScreenLabel(label: string): string {
   return label;
 }
 
-/** Singular and plural display names derived from the class name. */
-export function screenTitles(definition: ScreenCollectionDefinition): {
-  singular: string;
-  plural: string;
-} {
-  if (definition.label) {
-    return {
-      singular:
-        definition.singularLabel ?? singularScreenLabel(definition.label),
-      plural: definition.label,
-    };
-  }
-  const singular = humanizeFieldName(definition.className);
-  const last = singular.slice(-1);
-  const plural = /(s|x|z|ch|sh)$/i.test(singular)
-    ? `${singular}es`
-    : /[^aeiou]y$/i.test(singular)
-      ? `${singular.slice(0, -1)}ies`
+/** Literal captions win; known qualified stock captions use the current translator. */
+export function screenTitles(
+  definition: ScreenCollectionDefinition,
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
+): { singular: string; plural: string } {
+  const fallbackSingular = humanizeFieldName(definition.className);
+  const last = fallbackSingular.slice(-1);
+  const fallbackPlural = /(s|x|z|ch|sh)$/i.test(fallbackSingular)
+    ? `${fallbackSingular}es`
+    : /[^aeiou]y$/i.test(fallbackSingular)
+      ? `${fallbackSingular.slice(0, -1)}ies`
       : last === ''
-        ? singular
-        : `${singular}s`;
-  return { singular, plural };
+        ? fallbackSingular
+        : `${fallbackSingular}s`;
+  const localized = (key: string | undefined, fallback: string) =>
+    key && options.translate && options.hasMessage?.(key)
+      ? options.translate(key)
+      : fallback;
+  const literalPlural =
+    typeof definition.label === 'string' ? definition.label : undefined;
+  return {
+    singular:
+      typeof definition.singularLabel === 'string'
+        ? definition.singularLabel
+        : typeof literalPlural === 'string'
+          ? singularScreenLabel(literalPlural)
+          : localized(
+              modelLabelMessageKey(definition.objectRef),
+              fallbackSingular,
+            ),
+    plural:
+      typeof literalPlural === 'string'
+        ? definition.label!
+        : localized(
+            modelPluralLabelMessageKey(definition.objectRef),
+            fallbackPlural,
+          ),
+  };
+}
+
+const stockActionTitles = new WeakMap<
+  ScreenCollectionDefinition,
+  { singular: boolean; plural: boolean }
+>();
+
+/** Retain server-generated cookbook caption provenance outside the definition. */
+export function registerStockScreenTitles(
+  definition: ScreenCollectionDefinition,
+  stock: { singular: boolean; plural: boolean },
+): ScreenCollectionDefinition {
+  stockActionTitles.set(definition, stock);
+  return definition;
+}
+
+/** Action templates keep caller captions exact and retain the stock noun forms. */
+export function screenActionName(
+  definition: ScreenCollectionDefinition,
+  caption: string,
+  count: 'singular' | 'plural',
+): string {
+  const authored =
+    typeof definition.label === 'string' ||
+    (count === 'singular' && typeof definition.singularLabel === 'string');
+  return authored && !stockActionTitles.get(definition)?.[count]
+    ? caption
+    : caption.toLowerCase();
+}
+
+/** Only an actual owning enum member may use its supplied presentation hint. */
+export function screenEnumLabel(
+  value: string,
+  field: Pick<ScreenFieldDefinition, 'enum' | 'enumLabels' | 'enumLabelKeys'>,
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
+  fallback: (value: string) => string = (value) => value,
+): string {
+  if (!field.enum && !field.enumLabels && !field.enumLabelKeys)
+    return fallback(value);
+  const member = field.enum
+    ? field.enum.includes(value)
+    : (field.enumLabels && Object.hasOwn(field.enumLabels, value)) ||
+      (field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value));
+  if (!member) return value;
+  if (
+    field.enumLabels &&
+    Object.hasOwn(field.enumLabels, value) &&
+    typeof field.enumLabels[value] === 'string'
+  )
+    return field.enumLabels[value];
+  const key =
+    field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value)
+      ? field.enumLabelKeys[value]
+      : undefined;
+  return typeof key === 'string' &&
+    options.translate &&
+    options.hasMessage?.(key)
+    ? options.translate(key)
+    : fallback(value);
 }
 
 /**
@@ -178,6 +262,20 @@ export function screenSourceError(
     return `Field policy is for '${policy.objectRef}', not '${definition.objectRef}'.`;
   }
   return null;
+}
+
+/** Presentation for the existing structural mismatch guard. */
+export function screenPolicyErrorText(
+  definition: ScreenCollectionDefinition,
+  policy: ScreenPolicy | undefined | null,
+  translate: (key: string, variables: Record<string, string>) => string,
+): string | null {
+  return policy && screenSourceError(definition, policy)
+    ? translate(M['ui.screens.policy_mismatch'], {
+        policyObject: policy.objectRef,
+        screenObject: definition.objectRef,
+      })
+    : null;
 }
 
 interface Candidate {
@@ -268,22 +366,47 @@ export function deriveScreenFields(
         : 'advanced';
     if (tier === 'hidden') return null;
     if (mode === 'edit' && c.definition.readonly === true) return null;
-    const label = policyField?.label?.trim();
+    const label =
+      typeof policyField?.label === 'string'
+        ? policyField.label.trim()
+        : undefined;
+    const definitionLabel =
+      typeof c.definition.label === 'string' ? c.definition.label : undefined;
     const help = policyField?.help ?? c.definition.description ?? null;
+    const fallbackLabel =
+      label ??
+      definitionLabel ??
+      (c.name === definition.displayLabelField &&
+      definition.displayLabelProjection
+        ? 'Name'
+        : humanizeLabel(c.name, c.definition));
+    const labelKey =
+      label !== undefined
+        ? policyField?.labelKey
+        : definitionLabel !== undefined
+          ? undefined
+          : Object.hasOwn(c.definition, 'labelKey')
+            ? (c.definition.labelKey ?? undefined)
+            : c.name === definition.displayLabelField &&
+                definition.displayLabelProjection
+              ? 'ui.screens.name'
+              : fieldLabelMessageKey(definition.objectRef, c.name);
+    const helpKey =
+      policyField?.help != null
+        ? policyField.helpKey
+        : (c.definition.descriptionKey ?? undefined);
+    const localized = (key: string | undefined, fallback: string | null) =>
+      key && options.translate && options.hasMessage?.(key)
+        ? options.translate(key)
+        : fallback;
     const fieldRoles = roles[c.name] ?? [];
     const kind = inputKindFor(c.definition, fieldRoles);
     return {
       name: c.name,
       readOnly:
         c.definition.readonly === true || policyField?.readOnly === true,
-      label:
-        label ||
-        c.definition.label ||
-        (c.name === definition.displayLabelField &&
-        definition.displayLabelProjection
-          ? 'Name'
-          : humanizeLabel(c.name, c.definition)),
-      help: help && help.trim() !== '' ? help : null,
+      label: localized(labelKey, fallbackLabel) ?? fallbackLabel,
+      help: help && help.trim() !== '' ? localized(helpKey, help) : null,
       type: c.definition.type,
       kind,
       required: isRequired(c.definition, policyField?.required),
@@ -304,9 +427,33 @@ export function deriveScreenFields(
   const meta = (name: string): ScreenField | null => {
     const fieldDefinition = definition.fields[name];
     if (!fieldDefinition || excluded.has(name)) return null;
+    const policyField = policy?.fields[name];
+    if (policyField?.visibility === 'hidden') return null;
+    const policyLabel =
+      typeof policyField?.label === 'string'
+        ? policyField.label.trim()
+        : undefined;
+    const definitionLabel =
+      typeof fieldDefinition.label === 'string'
+        ? fieldDefinition.label
+        : undefined;
+    const fallbackLabel =
+      policyLabel ?? definitionLabel ?? humanizeFieldName(name);
+    const labelKey =
+      policyLabel !== undefined
+        ? policyField?.labelKey
+        : definitionLabel !== undefined
+          ? undefined
+          : Object.hasOwn(fieldDefinition, 'labelKey') &&
+              typeof fieldDefinition.labelKey === 'string'
+            ? fieldDefinition.labelKey
+            : undefined;
     return {
       name,
-      label: humanizeFieldName(name),
+      label:
+        labelKey && options.translate && options.hasMessage?.(labelKey)
+          ? options.translate(labelKey)
+          : fallbackLabel,
       help: null,
       type: fieldDefinition.type,
       kind: 'datetime',

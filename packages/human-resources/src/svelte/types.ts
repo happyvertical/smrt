@@ -210,32 +210,56 @@ export function isWorkerType(value: string): boolean {
   return WORKER_TYPE.test(value);
 }
 
-/** Message key for an employment status label. */
+const employmentStatusLabels = {
+  active: 'human_resources.employee_list.status_active',
+  'on-leave': 'human_resources.employee_list.status_on_leave',
+  ended: 'human_resources.employee_list.status_ended',
+} as const satisfies Record<EmploymentStatus, string>;
+
+const qualificationStateLabels = {
+  valid: 'human_resources.person_qualifications.state_valid',
+  'expiring-soon': 'human_resources.person_qualifications.state_expiring_soon',
+  expired: 'human_resources.person_qualifications.state_expired',
+  suspended: 'human_resources.person_qualifications.state_suspended',
+  revoked: 'human_resources.person_qualifications.state_revoked',
+  'not-yet-issued':
+    'human_resources.person_qualifications.state_not_yet_issued',
+} as const satisfies Record<QualificationExpiryState, string>;
+
+const qualificationKindLabels = {
+  ticket: 'human_resources.person_qualifications.kind_ticket',
+  certification: 'human_resources.person_qualifications.kind_certification',
+  authorization: 'human_resources.person_qualifications.kind_authorization',
+  training: 'human_resources.person_qualifications.kind_training',
+  restriction: 'human_resources.person_qualifications.kind_restriction',
+} as const satisfies Record<QualificationKind, string>;
+
+function ownLabelKey<T extends Record<string, string>>(
+  labels: T,
+  value: string | null | undefined,
+): T[keyof T] | undefined {
+  if (typeof value === 'string' && Object.hasOwn(labels, value)) {
+    return labels[value as keyof T];
+  }
+}
+
+/** Message key for a canonical employment status label. */
 export function employmentStatusLabelKey(
   status: EmploymentStatus,
-):
-  | 'human_resources.employee_list.status_active'
-  | 'human_resources.employee_list.status_on_leave'
-  | 'human_resources.employee_list.status_ended' {
-  switch (status) {
-    case 'on-leave':
-      return 'human_resources.employee_list.status_on_leave';
-    case 'ended':
-      return 'human_resources.employee_list.status_ended';
-    default:
-      return 'human_resources.employee_list.status_active';
-  }
+): (typeof employmentStatusLabels)[EmploymentStatus];
+export function employmentStatusLabelKey(status: string | null | undefined) {
+  return ownLabelKey(employmentStatusLabels, status);
 }
 
 /** Map an employment status onto `StatusBadge` default color-scheme keys. */
 export function employmentStatusBadgeKey(status: EmploymentStatus): string {
   switch (status) {
+    case 'active':
+      return 'active';
     case 'on-leave':
       return 'pending';
-    case 'ended':
-      return 'inactive';
     default:
-      return 'active';
+      return 'inactive';
   }
 }
 
@@ -254,30 +278,12 @@ export function qualificationExpiryState(
   return view.daysUntilExpiry <= expiringSoonDays ? 'expiring-soon' : 'valid';
 }
 
-/** Message key for a qualification expiry state label. */
+/** Message key for a canonical qualification expiry state label. */
 export function qualificationStateLabelKey(
   state: QualificationExpiryState,
-):
-  | 'human_resources.person_qualifications.state_valid'
-  | 'human_resources.person_qualifications.state_expiring_soon'
-  | 'human_resources.person_qualifications.state_expired'
-  | 'human_resources.person_qualifications.state_suspended'
-  | 'human_resources.person_qualifications.state_revoked'
-  | 'human_resources.person_qualifications.state_not_yet_issued' {
-  switch (state) {
-    case 'expiring-soon':
-      return 'human_resources.person_qualifications.state_expiring_soon';
-    case 'expired':
-      return 'human_resources.person_qualifications.state_expired';
-    case 'suspended':
-      return 'human_resources.person_qualifications.state_suspended';
-    case 'revoked':
-      return 'human_resources.person_qualifications.state_revoked';
-    case 'not-yet-issued':
-      return 'human_resources.person_qualifications.state_not_yet_issued';
-    default:
-      return 'human_resources.person_qualifications.state_valid';
-  }
+): (typeof qualificationStateLabels)[QualificationExpiryState];
+export function qualificationStateLabelKey(state: string | null | undefined) {
+  return ownLabelKey(qualificationStateLabels, state);
 }
 
 /** Map a qualification expiry state onto `StatusBadge` default color-scheme keys. */
@@ -299,27 +305,12 @@ export function qualificationStateBadgeKey(
   }
 }
 
-/** Message key for a qualification kind label. */
+/** Message key for a canonical qualification kind label. */
 export function qualificationKindLabelKey(
   kind: QualificationKind,
-):
-  | 'human_resources.person_qualifications.kind_ticket'
-  | 'human_resources.person_qualifications.kind_certification'
-  | 'human_resources.person_qualifications.kind_authorization'
-  | 'human_resources.person_qualifications.kind_training'
-  | 'human_resources.person_qualifications.kind_restriction' {
-  switch (kind) {
-    case 'ticket':
-      return 'human_resources.person_qualifications.kind_ticket';
-    case 'authorization':
-      return 'human_resources.person_qualifications.kind_authorization';
-    case 'training':
-      return 'human_resources.person_qualifications.kind_training';
-    case 'restriction':
-      return 'human_resources.person_qualifications.kind_restriction';
-    default:
-      return 'human_resources.person_qualifications.kind_certification';
-  }
+): (typeof qualificationKindLabels)[QualificationKind];
+export function qualificationKindLabelKey(kind: string | null | undefined) {
+  return ownLabelKey(qualificationKindLabels, kind);
 }
 
 /**

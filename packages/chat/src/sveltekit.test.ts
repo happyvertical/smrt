@@ -5236,11 +5236,23 @@ describe('mountAssistantRoutes', () => {
       (await call(routes, 'POST', path, { body: { approve: false } })).status,
     ).toBe(200);
     expect(ran).toEqual([]);
+    const history = await listMessages(routes, threadId);
     expect(
-      (await listMessages(routes, threadId)).some((message) =>
-        message.content.includes('owner denied'),
+      history.find(
+        (message) =>
+          message.role === 'assistant' &&
+          message.content.includes('owner denied'),
       ),
-    ).toBe(true);
+    ).toMatchObject({
+      content: 'The owner denied this tool call. It did not run.',
+      contentKey:
+        'chat.route_feedback.the_owner_denied_this_tool_call_it_did_not_run',
+    });
+    expect(
+      history
+        .filter((message) => message.role !== 'assistant')
+        .some((message) => message.contentKey),
+    ).toBe(false);
     expect(
       (await call(routes, 'POST', path, { body: { approve: true } })).status,
     ).toBe(409);

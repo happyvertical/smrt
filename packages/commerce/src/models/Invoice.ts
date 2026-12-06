@@ -234,6 +234,7 @@ export class Invoice extends SmrtObject {
   @field({
     description:
       'Whether amounts were calculated or retained from an original issued invoice.',
+    descriptionKey: 'commerce.fields.invoice.moneyauthority.description',
   })
   moneyAuthority: 'calculated' | 'historical' = 'calculated';
   historicalSalesMoneyJson = '';
@@ -256,7 +257,10 @@ export class Invoice extends SmrtObject {
     return this;
   }
 
-  @field({ description: 'Invoice or customer credit note.' })
+  @field({
+    description: 'Invoice or customer credit note.',
+    descriptionKey: 'commerce.fields.invoice.kind.description',
+  })
   kind: InvoiceKind = 'invoice';
 
   @foreignKey('Invoice', { nullable: true })
@@ -291,7 +295,10 @@ export class Invoice extends SmrtObject {
   /**
    * Customer this invoice is for
    */
-  @field({ description: 'The customer being billed.' })
+  @field({
+    description: 'The customer being billed.',
+    descriptionKey: 'commerce.fields.invoice.customerid.description',
+  })
   @foreignKey('Customer')
   customerId: string = '';
 
@@ -300,6 +307,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'The order or agreement this invoice bills for, if any.',
+    descriptionKey: 'commerce.fields.invoice.contractid.description',
   })
   @foreignKey('SalesContract', { validateSubtype: true })
   contractId: string = '';
@@ -312,7 +320,10 @@ export class Invoice extends SmrtObject {
    * Invoice number (e.g., INV-2025-0001)
    * Generated via InvoiceCollection.generateInvoiceNumber()
    */
-  @field({ description: 'The number printed on the invoice.' })
+  @field({
+    description: 'The number printed on the invoice.',
+    descriptionKey: 'commerce.fields.invoice.invoicenumber.description',
+  })
   invoiceNumber: string = '';
 
   /**
@@ -329,6 +340,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'The date the invoice was issued.',
+    descriptionKey: 'commerce.fields.invoice.issuedate.description',
     // A business date: what "invoices by month" buckets (#4100).
     ui: { format: 'date' },
   })
@@ -342,13 +354,17 @@ export class Invoice extends SmrtObject {
     nullable: true,
     description:
       'The date payment is expected; null when the original source did not establish it.',
+    descriptionKey: 'commerce.fields.invoice.duedate.description',
   })
   dueDate: Date | null = new Date();
 
   /**
    * Date invoice was fully paid
    */
-  @field({ description: 'The date it was paid in full.' })
+  @field({
+    description: 'The date it was paid in full.',
+    descriptionKey: 'commerce.fields.invoice.paiddate.description',
+  })
   paidDate: Date | null = null;
 
   // ============================================================================
@@ -364,14 +380,22 @@ export class Invoice extends SmrtObject {
    * Writing a fractional major-unit value here is the bug; PostgreSQL rejects
    * it with `22P02` while SQLite's affinity silently stores it (#2361).
    */
-  @field({ description: 'The amount before tax.', ui: { format: 'money' } })
+  @field({
+    description: 'The amount before tax.',
+    descriptionKey: 'commerce.fields.invoice.subtotal.description',
+    ui: { format: 'money' },
+  })
   subtotal: number = 0;
 
   /**
    * Tax amount, in integer minor units (#2361). With line items this is the
    * sum of their rate-based tax plus {@link providerTaxAmount}.
    */
-  @field({ description: 'The tax charged.', ui: { format: 'money' } })
+  @field({
+    description: 'The tax charged.',
+    descriptionKey: 'commerce.fields.invoice.taxamount.description',
+    ui: { format: 'money' },
+  })
   taxAmount: number = 0;
 
   /**
@@ -389,6 +413,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'What the customer owes in all, tax included.',
+    descriptionKey: 'commerce.fields.invoice.totalamount.description',
     ui: { format: 'money' },
   })
   totalAmount: number = 0;
@@ -398,6 +423,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'How much of the total has been paid so far.',
+    descriptionKey: 'commerce.fields.invoice.amountpaid.description',
     ui: { format: 'money' },
   })
   amountPaid: number = 0;
@@ -407,6 +433,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'The currency of the invoice.',
+    descriptionKey: 'commerce.fields.invoice.currency.description',
     ui: { widget: 'currency' },
   })
   currency: string = 'CAD';
@@ -462,6 +489,7 @@ export class Invoice extends SmrtObject {
   @field({
     description:
       'Where the invoice stands: draft, sent, viewed, paid, overdue or cancelled.',
+    descriptionKey: 'commerce.fields.invoice.status.description',
   })
   status: InvoiceStatus = InvoiceStatus.DRAFT;
 
@@ -556,6 +584,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'Private notes, not shown to the customer.',
+    descriptionKey: 'commerce.fields.invoice.notes.description',
     ui: { widget: 'textarea' },
   })
   notes: string = '';
@@ -565,6 +594,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'A message shown to the customer on the invoice.',
+    descriptionKey: 'commerce.fields.invoice.customernotes.description',
     ui: { widget: 'textarea' },
   })
   customerNotes: string = '';
@@ -574,6 +604,7 @@ export class Invoice extends SmrtObject {
    */
   @field({
     description: 'The payment conditions, such as Net 30.',
+    descriptionKey: 'commerce.fields.invoice.terms.description',
     ui: { widget: 'textarea' },
   })
   terms: string = '';

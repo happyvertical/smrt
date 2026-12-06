@@ -1,11 +1,25 @@
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceMessage,
+  contentTokenText,
+  renderContentInterfaceMessage,
+} from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentVersionData } from '../../mock-smrt-client';
 import { createClient } from '../../mock-smrt-client';
 import { normalizeApiBaseUrl } from '../api';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -32,7 +46,7 @@ const savedContentId = $derived(
 let versions = $state<ContentVersionData[]>([]);
 let busy = $state(false);
 let error = $state<string | null>(null);
-let notice = $state<string | null>(null);
+let notice = $state<string | ContentInterfaceMessage | null>(null);
 let loadedContentId = $state<string | null>(null);
 
 $effect(() => {
@@ -55,23 +69,29 @@ $effect(() => {
 });
 
 function formatTimestamp(value: string | null | undefined) {
-  if (!value) return 'Not published';
-  return new Date(value).toLocaleString();
+  if (!value) return uiText(L['content.content_versions_tool.dynamic_1']);
+  return localeStore.date(value, {
+    timeZone: 'UTC',
+  });
 }
 
 function getVersionProvenanceCopy(version: ContentVersionData) {
   const metadata = version.metadata || {};
 
   if (metadata.sourceCorrectionVersionNumber) {
-    return `Generated from correction version v${metadata.sourceCorrectionVersionNumber}.`;
+    return uiText(L['content.interface.from_correction'], {
+      version: metadata.sourceCorrectionVersionNumber,
+    });
   }
 
   if (metadata.policyKey) {
-    return `Created from the ${metadata.policyKey} review flow.`;
+    return uiText(L['content.interface.from_review'], {
+      policy: metadata.policyKey,
+    });
   }
 
   if (version.kind === 'publication') {
-    return 'Frozen public transparency snapshot.';
+    return uiText(L['content.content_versions_tool.dynamic_2']);
   }
 
   return null;
@@ -91,7 +111,8 @@ async function refreshVersions(contentIdToLoad = savedContentId) {
   } catch (err) {
     if (savedContentId !== contentIdToLoad) return;
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to load versions';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_versions_tool.dynamic_3'];
   } finally {
     if (savedContentId === contentIdToLoad) {
       busy = false;
@@ -113,13 +134,13 @@ async function createSnapshot() {
       summary: 'Manual editorial snapshot',
     });
     if (savedContentId !== contentIdToSnapshot) return;
-    notice = 'Snapshot created.';
+    notice = L['content.content_versions_tool.dynamic_5'];
     await refreshVersions(contentIdToSnapshot);
   } catch (err) {
     if (savedContentId !== contentIdToSnapshot) return;
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to create version snapshot';
+      L['content.content_versions_tool.dynamic_6'];
   } finally {
     if (savedContentId === contentIdToSnapshot) {
       busy = false;
@@ -157,12 +178,15 @@ async function restoreVersion(versionNumber: number) {
   try {
     await client.contents.restoreVersion(contentIdToRestore, versionNumber);
     if (savedContentId !== contentIdToRestore) return;
-    notice = `Restored version ${versionNumber}.`;
+    notice = contentInterfaceMessage(L['content.interface.version_restored'], {
+      version: versionNumber,
+    });
     await refreshVersions(contentIdToRestore);
   } catch (err) {
     if (savedContentId !== contentIdToRestore) return;
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to restore version';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_versions_tool.dynamic_7'];
   } finally {
     if (savedContentId === contentIdToRestore) {
       busy = false;
@@ -179,16 +203,16 @@ async function restoreVersion(versionNumber: number) {
       disabled={busy || !savedContentId}
       onclick={() => void createSnapshot()}
     >
-      {busy ? 'Working...' : 'Create snapshot'}
+      {busy ? uiText(L["content.content_versions_tool.dynamic_8"]) : uiText(L["content.content_versions_tool.dynamic_9"])}
     </Button>
   </div>
 
   {#if error}
-    <p class="smrt-content-versions-tool__error" role="alert" aria-live="assertive" data-smrt-part="error">{error}</p>
+    <p class="smrt-content-versions-tool__error" role="alert" aria-live="assertive" data-smrt-part="error">{uiText(error)}</p>
   {/if}
 
   {#if notice}
-    <p class="smrt-content-versions-tool__notice" role="status" aria-live="polite" data-smrt-part="status">{notice}</p>
+    <p class="smrt-content-versions-tool__notice" role="status" aria-live="polite" data-smrt-part="status">{renderContentInterfaceMessage(notice, uiText)}</p>
   {/if}
 
   {#if !savedContentId}
@@ -200,10 +224,10 @@ async function restoreVersion(versionNumber: number) {
       {#each versions as version (version.id ?? `version-${version.version ?? 0}`)}
         <div class="smrt-content-versions-tool__card" data-smrt-part="item">
           <div class="smrt-content-versions-tool__header" data-smrt-part="header">
-            <strong>v{version.version}</strong>
-            <span class="smrt-content-versions-tool__pill smrt-content-versions-tool__pill--neutral" data-smrt-part="badge">{version.kind}</span>
+            <strong>{uiText(L["content.content_versions_tool.copy_1"])}{version.version}</strong>
+            <span class="smrt-content-versions-tool__pill smrt-content-versions-tool__pill--neutral" data-smrt-part="badge">{contentTokenText(version.kind, uiText)}</span>
           </div>
-          <p>{version.summary || 'Snapshot saved'}</p>
+          <p>{version.summary || uiText(L["content.content_versions_tool.dynamic_10"])}</p>
           {#if getVersionProvenanceCopy(version)}
             <span>{getVersionProvenanceCopy(version)}</span>
           {/if}
@@ -219,7 +243,7 @@ async function restoreVersion(versionNumber: number) {
                 }
               }}
             >
-              Restore
+              {uiText(L["content.content_versions_tool.copy_2"])}
             </Button>
           </div>
         </div>

@@ -2,6 +2,7 @@
 // by a future edit.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const root = join(import.meta.dirname, '..', '..');
@@ -21,6 +22,476 @@ function walk(dir: string, out: string[] = []): string[] {
 const files = walk(root).map(
   (p) => [relative(root, p), readFileSync(p, 'utf8')] as const,
 );
+
+const parsePolicy = (text: string) =>
+  ts.createSourceFile('route.ts', text, ts.ScriptTarget.Latest, true);
+const unparen = (node: ts.Expression): ts.Expression =>
+  ts.isParenthesizedExpression(node) ? unparen(node.expression) : node;
+function bindings(source: ts.SourceFile, name: string) {
+  const found: ts.Node[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isBindingElement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === name
+    )
+      found.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+function trustedImport(
+  source: ts.SourceFile,
+  name: string,
+  module = '#lib/server/http.js',
+) {
+  return (
+    bindings(source, name).length === 0 &&
+    source.statements.some(
+      (node) =>
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        node.moduleSpecifier.text === module &&
+        !node.importClause?.isTypeOnly &&
+        node.importClause?.namedBindings &&
+        ts.isNamedImports(node.importClause.namedBindings) &&
+        node.importClause.namedBindings.elements.some(
+          (entry) =>
+            !entry.isTypeOnly &&
+            entry.name.text === name &&
+            (entry.propertyName?.text ?? entry.name.text) === name,
+        ),
+    )
+  );
+}
+function topVariable(source: ts.SourceFile, name: string) {
+  return source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((node) => [...node.declarationList.declarations])
+    .find((node) => ts.isIdentifier(node.name) && node.name.text === name);
+}
+function callNamed(node: ts.Expression, name: string, argument: string) {
+  const expression = unparen(node);
+  return (
+    ts.isCallExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === name &&
+    expression.arguments.length === 1 &&
+    ts.isIdentifier(expression.arguments[0]) &&
+    expression.arguments[0].text === argument
+  );
+}
+
+/** Only the actual locale wrapper's awaited local delegation is followed. */
+function layoutPolicyBody(raw: string): string | null {
+  const source = parsePolicy(raw);
+  for (const name of ['load', 'loadShell', 'sessionLoad']) {
+    const binding = topVariable(source, name);
+    if (!binding || !(binding.parent.flags & ts.NodeFlags.Const)) return null;
+  }
+  if (
+    !trustedImport(source, 'callerOf') ||
+    !trustedImport(source, 'PolicyError', '#lib/server/owner.js') ||
+    !trustedImport(
+      source,
+      'createSessionLayoutLoad',
+      '@happyvertical/smrt-app-runtime/sveltekit',
+    )
+  )
+    return null;
+  const factory = topVariable(source, 'sessionLoad')?.initializer;
+  if (
+    !factory ||
+    !ts.isCallExpression(factory) ||
+    !ts.isIdentifier(factory.expression) ||
+    factory.expression.text !== 'createSessionLayoutLoad' ||
+    factory.arguments.length ||
+    bindings(source, 'sessionLoad').length !== 1
+  )
+    return null;
+  const outer = topVariable(source, 'load')?.initializer;
+  const helper = topVariable(source, 'loadShell')?.initializer;
+  if (
+    !outer ||
+    !helper ||
+    !ts.isArrowFunction(outer) ||
+    !ts.isArrowFunction(helper) ||
+    !ts.isBlock(outer.body) ||
+    !ts.isBlock(helper.body) ||
+    bindings(source, 'loadShell').length !== 1 ||
+    outer.parameters.length !== 1 ||
+    helper.parameters.length !== 1 ||
+    !ts.isIdentifier(outer.parameters[0].name) ||
+    !ts.isIdentifier(helper.parameters[0].name) ||
+    outer.parameters[0].name.text !== 'event' ||
+    helper.parameters[0].name.text !== 'event'
+  )
+    return null;
+  const tail = outer.body.statements.at(-1);
+  if (
+    !tail ||
+    !ts.isReturnStatement(tail) ||
+    !tail.expression ||
+    !ts.isObjectLiteralExpression(tail.expression) ||
+    outer.body.statements
+      .slice(0, -1)
+      .some(
+        (node) =>
+          !ts.isVariableStatement(node) && !ts.isExpressionStatement(node),
+      )
+  )
+    return null;
+  const spreads = tail.expression.properties.filter(ts.isSpreadAssignment);
+  if (
+    spreads.length !== 1 ||
+    tail.expression.properties.some(
+      (node) =>
+        !ts.isSpreadAssignment(node) &&
+        !(
+          ts.isShorthandPropertyAssignment(node) &&
+          ['i18n', 'direction'].includes(node.name.text)
+        ),
+    )
+  )
+    return null;
+  const delegated = unparen(spreads[0].expression);
+  if (
+    !ts.isAwaitExpression(delegated) ||
+    !callNamed(delegated.expression, 'loadShell', 'event')
+  )
+    return null;
+
+  const statements = helper.body.statements;
+  const tries = statements.filter(ts.isTryStatement);
+  if (tries.length !== 1) return null;
+  const gate = tries[0];
+  const before = statements.slice(0, statements.indexOf(gate));
+  // The only early return is the reviewed public anonymous-session result.
+  const anonymous = before.filter(ts.isIfStatement);
+  if (
+    anonymous.length !== 1 ||
+    before.some(
+      (node) =>
+        !ts.isVariableStatement(node) &&
+        !ts.isExpressionStatement(node) &&
+        !ts.isIfStatement(node),
+    )
+  )
+    return null;
+  const anon = anonymous[0];
+  if (
+    anon.expression.getText(source).replace(/\s/g, '') !==
+      '!session.authenticated' ||
+    anon.elseStatement ||
+    !ts.isReturnStatement(anon.thenStatement) ||
+    !anon.thenStatement.expression ||
+    !ts.isObjectLiteralExpression(anon.thenStatement.expression)
+  )
+    return null;
+  const publicKeys = [
+    'session',
+    'description',
+    'changes',
+    'embedded',
+    'onboardingComplete',
+    'limitNotices',
+  ];
+  const publicResult = anon.thenStatement.expression.properties;
+  if (
+    publicResult.length !== publicKeys.length ||
+    publicResult.some(
+      (node) =>
+        !('name' in node) ||
+        !node.name ||
+        !publicKeys.includes(node.name.getText(source)),
+    )
+  )
+    return null;
+  for (const key of ['session', 'embedded']) {
+    if (
+      !publicResult.some(
+        (node) =>
+          ts.isShorthandPropertyAssignment(node) && node.name.text === key,
+      )
+    )
+      return null;
+  }
+  for (const key of ['description', 'changes']) {
+    if (
+      !publicResult.some(
+        (node) =>
+          ts.isPropertyAssignment(node) &&
+          node.name.getText(source) === key &&
+          node.initializer.kind === ts.SyntaxKind.NullKeyword,
+      )
+    )
+      return null;
+  }
+  if (
+    !publicResult.some(
+      (node) =>
+        ts.isPropertyAssignment(node) &&
+        node.name.getText(source) === 'onboardingComplete' &&
+        node.initializer.kind === ts.SyntaxKind.FalseKeyword,
+    ) ||
+    !publicResult.some(
+      (node) =>
+        ts.isPropertyAssignment(node) &&
+        node.name.getText(source) === 'limitNotices' &&
+        ts.isArrayLiteralExpression(node.initializer) &&
+        node.initializer.elements.length === 0,
+    )
+  )
+    return null;
+  const session = before
+    .filter(ts.isVariableStatement)
+    .flatMap((node) => [...node.declarationList.declarations])
+    .find(
+      (node) =>
+        ts.isObjectBindingPattern(node.name) &&
+        node.name.elements.length === 1 &&
+        ts.isIdentifier(node.name.elements[0].name) &&
+        node.name.elements[0].name.text === 'session' &&
+        node.initializer &&
+        callNamed(node.initializer, 'sessionLoad', 'event'),
+    );
+  if (
+    !session ||
+    bindings(source, 'session').length !== 1 ||
+    gate.tryBlock.statements.length !== 1
+  )
+    return null;
+  const statement = gate.tryBlock.statements[0];
+  if (
+    !ts.isExpressionStatement(statement) ||
+    !ts.isBinaryExpression(statement.expression) ||
+    statement.expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
+    !ts.isIdentifier(statement.expression.left) ||
+    statement.expression.left.text !== 'caller' ||
+    !ts.isAwaitExpression(statement.expression.right) ||
+    !callNamed(statement.expression.right.expression, 'callerOf', 'event')
+  )
+    return null;
+  const caught = gate.catchClause?.variableDeclaration?.name;
+  const handler = gate.catchClause?.block.statements;
+  if (
+    !caught ||
+    !ts.isIdentifier(caught) ||
+    !handler ||
+    handler.length !== 1 ||
+    !ts.isIfStatement(handler[0])
+  )
+    return null;
+  const rethrow = handler[0];
+  if (
+    rethrow.expression.getText(source).replace(/\s/g, '') !==
+      `!(${caught.text}instanceofPolicyError)` ||
+    rethrow.elseStatement ||
+    !ts.isThrowStatement(rethrow.thenStatement) ||
+    !ts.isIdentifier(rethrow.thenStatement.expression) ||
+    rethrow.thenStatement.expression.text !== caught.text
+  )
+    return null;
+  return helper.body.getText(source);
+}
+
+/** A new native adapter may only forward the same error/event to the trusted thrower. */
+function unsafePolicyCatch(module: string, handler: string): boolean {
+  const imports = parsePolicy(module);
+  const source = parsePolicy(handler);
+  let unsafe = false;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ['catch', 'then'].includes(node.expression.name.text) &&
+      ts.isCallExpression(node.expression.expression)
+    ) {
+      const guard = node.expression.expression;
+      if (
+        ts.isIdentifier(guard.expression) &&
+        ['callerOf', 'ownerOf'].includes(guard.expression.text)
+      ) {
+        const callback = node.arguments[0];
+        let safe =
+          node.expression.name.text === 'catch' &&
+          node.arguments.length === 1 &&
+          trustedImport(imports, guard.expression.text) &&
+          trustedImport(imports, 'loadError');
+        if (safe && callback && ts.isIdentifier(callback))
+          safe = callback.text === 'loadError';
+        else if (
+          safe &&
+          callback &&
+          ts.isArrowFunction(callback) &&
+          callback.parameters.length === 1 &&
+          ts.isIdentifier(callback.parameters[0].name) &&
+          ts.isCallExpression(callback.body) &&
+          ts.isIdentifier(callback.body.expression) &&
+          callback.body.expression.text === 'loadError' &&
+          callback.body.arguments.length === 2
+        ) {
+          const [cause, event] = callback.body.arguments;
+          safe =
+            ts.isIdentifier(cause) &&
+            cause.text === callback.parameters[0].name.text &&
+            ts.isIdentifier(event) &&
+            !!guard.arguments[0] &&
+            ts.isIdentifier(guard.arguments[0]) &&
+            event.text === guard.arguments[0].text;
+        } else safe = false;
+        if (!safe) unsafe = true;
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return unsafe;
+}
+
+const delegatedLayout = `
+import { callerOf } from '#lib/server/http.js';
+import { PolicyError } from '#lib/server/owner.js';
+import { createSessionLayoutLoad } from '@happyvertical/smrt-app-runtime/sveltekit';
+const sessionLoad = createSessionLayoutLoad();
+const loadShell = async (event) => {
+  const { session } = sessionLoad(event);
+  const embedded = false;
+  if (!session.authenticated) return { session, description: null, changes: null, embedded, onboardingComplete: false, limitNotices: [] };
+  let caller = null;
+  try { caller = await callerOf(event); }
+  catch (cause) { if (!(cause instanceof PolicyError)) throw cause; }
+  return { session, description: caller, changes: null };
+};
+export const load = async (event) => {
+  const i18n = {}; const direction = 'ltr';
+  return { ...(await loadShell(event)), i18n, direction };
+};`;
+const nativeImports = `import { callerOf, ownerOf, loadError } from '#lib/server/http.js';`;
+
+describe('bounded route policy recognition', () => {
+  it('follows only the awaited reviewed layout delegation', () => {
+    expect(layoutPolicyBody(delegatedLayout)).toContain(
+      'await callerOf(event)',
+    );
+  });
+  it.each([
+    [
+      'unreachable invocation',
+      delegatedLayout.replace(
+        'return { ...(await loadShell(event)), i18n, direction };',
+        'if (false) return { ...(await loadShell(event)), i18n, direction }; return {};',
+      ),
+    ],
+    [
+      'unreachable caller text',
+      delegatedLayout.replace(
+        'try { caller = await callerOf(event); }',
+        'return {}; try { caller = await callerOf(event); }',
+      ),
+    ],
+    [
+      'conditional caller text',
+      delegatedLayout.replace(
+        'try { caller = await callerOf(event); }',
+        'try { if (false) caller = await callerOf(event); }',
+      ),
+    ],
+    [
+      'mutable same-named delegate',
+      `${delegatedLayout.replace('const loadShell =', 'let loadShell =')}\nloadShell = async () => ({ description: secret });`,
+    ],
+    [
+      'another helper',
+      delegatedLayout.replace(
+        'await loadShell(event)',
+        'await unrelated(event)',
+      ),
+    ],
+    [
+      'untrusted same-named guard',
+      delegatedLayout.replace(
+        "from '#lib/server/http.js'",
+        "from './untrusted.js'",
+      ),
+    ],
+    [
+      'shadowed guard',
+      delegatedLayout.replace(
+        'const loadShell = async (event) => {',
+        'const loadShell = async (event) => { const callerOf = async () => ({});',
+      ),
+    ],
+    [
+      'shadowed delegate',
+      delegatedLayout.replace(
+        'const i18n = {};',
+        'const loadShell = async () => ({}); const i18n = {};',
+      ),
+    ],
+    [
+      'overridden private result',
+      delegatedLayout.replace(
+        'i18n, direction };',
+        'i18n, direction, description: secret };',
+      ),
+    ],
+    [
+      'swallowed unexpected error',
+      delegatedLayout.replace(
+        'if (!(cause instanceof PolicyError)) throw cause;',
+        '',
+      ),
+    ],
+  ])('rejects %s', (_name, raw) => {
+    expect(layoutPolicyBody(raw)).toBeNull();
+  });
+  it.each([
+    'ownerOf',
+    'callerOf',
+  ])('accepts only the trusted %s native adapter or direct thrower', (guard) => {
+    for (const tail of [
+      'catch(loadError)',
+      'catch((cause) => loadError(cause, event))',
+    ]) {
+      expect(
+        unsafePolicyCatch(nativeImports, `await ${guard}(event).${tail};`),
+      ).toBe(false);
+    }
+  });
+  it.each([
+    'catch(() => undefined)',
+    'catch((cause) => { return loadError(cause, event); })',
+    'catch((cause) => ({ status: 200, error: cause }))',
+    'catch((cause) => { throw { status: 403 }; })',
+    'catch((cause) => loadError(other, event))',
+    'catch((cause) => loadError(cause, otherEvent))',
+    'catch((cause) => sameNamedHelper(cause, event))',
+    'then(loadError)',
+  ])('rejects swallowing/status-changing/generic adapter %s', (tail) => {
+    expect(
+      unsafePolicyCatch(nativeImports, `await callerOf(event).${tail};`),
+    ).toBe(true);
+  });
+  it.each([
+    nativeImports.replace("'#lib/server/http.js'", "'./untrusted.js'"),
+    `${nativeImports}\nfunction loadError() { return { status: 200 }; }`,
+    `${nativeImports}\nexport const load = async (event) => { const loadError = () => ({ status: 200 }); return callerOf(event).catch((cause) => loadError(cause, event)); };`,
+  ])('rejects a fake or shadowed same-named thrower', (module) => {
+    expect(
+      unsafePolicyCatch(
+        module,
+        'await callerOf(event).catch((cause) => loadError(cause, event));',
+      ),
+    ).toBe(true);
+  });
+});
 
 describe('approval gate invariants', () => {
   it('only approvals.ts passes `approved: true` to the engine', () => {
@@ -450,6 +921,14 @@ describe('approval gate invariants', () => {
         const alias = /=\s*(\w+);?\s*$/.exec(code);
         const target = alias ? marks.findIndex((m) => m.name === alias[1]) : -1;
         if (target >= 0) code = body(target);
+        if (f === 'routes/+layout.server.ts' && marks[i].name === 'load') {
+          const delegated = layoutPolicyBody(raw);
+          expect(
+            delegated,
+            'layout must call the verified local policy body',
+          ).not.toBeNull();
+          code += `\n${strip(delegated ?? '')}`;
+        }
         handlers.push({ id: `${f}#${marks[i].name}`, text: code });
       }
     }
@@ -496,13 +975,14 @@ describe('approval gate invariants', () => {
       expect(h.text, h.id).not.toMatch(
         /runCommand\(|requestRecordDelete\(|decideApproval|requestApproval\(|\bprincipalFor\(|\bauthorCaller\(|\brunAs\(/,
       );
-    // the gate is never swallowed: only `.catch(loadError)` (which rethrows) may follow it
+    // Only the trusted thrower or its exact same-error/request native adapter.
     for (const h of handlers.filter(
       (x) => !named.has(x.id) || RECORD.includes(x.id),
-    ))
-      expect(h.text, h.id).not.toMatch(
-        /\b(ownerOf|callerOf)\([^)]*\)\s*\.(catch|then)\((?!loadError\))/,
-      );
+    )) {
+      const [path] = h.id.split('#');
+      const module = files.find(([file]) => file === path)?.[1] ?? '';
+      expect(unsafePolicyCatch(module, h.text), h.id).toBe(false);
+    }
     // no other way to export a handler: no export lists, aliases or destructuring
     for (const [f, raw] of files.filter(([f]) =>
       /^routes\/.*\+(server|page\.server|layout\.server)\.ts$/.test(f),

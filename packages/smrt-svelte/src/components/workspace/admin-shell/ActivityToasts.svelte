@@ -3,6 +3,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy, onMount } from 'svelte';
 import { M } from '../../../i18n/strings.workspace.js';
+import { activityStatusCaption } from './activity-status.js';
 import { useAdminShell } from './context.js';
 import type { ShellActivity, ShellActivityEvent } from './types.js';
 
@@ -65,7 +66,7 @@ onDestroy(() => {
       <article class="smrt-activity-toast" data-status={toast.activity.status} data-smrt-part="item">
         <div>
           <strong>{toast.activity.label}</strong>
-          <span>{toast.activity.status}</span>
+          <span>{activityStatusCaption(toast.activity.status, t)}</span>
         </div>
         <Button
           variant="ghost"

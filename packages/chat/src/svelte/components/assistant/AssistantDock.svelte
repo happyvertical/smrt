@@ -30,8 +30,12 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { type Component, type Snippet, tick, untrack } from 'svelte';
 import type { AssistantStatus } from '../../../assistant-turn-events.js';
 import type { ChatUnavailableStatus } from '../../../client.js';
+import { isAssistantContentKey } from '../../../interface-messages.js';
 import { describeAssistantTool } from '../../../tool-summary.js';
+import { feedbackText, ownedFeedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
+import { formatAttachmentSize } from '../../localization.js';
+import { L } from '../../strings.js';
 import ToolCallDisplay from '../agent/ToolCallDisplay.svelte';
 import AiUnavailableNotice from '../shared/AiUnavailableNotice.svelte';
 import ModelPicker from '../shared/ModelPicker.svelte';
@@ -48,6 +52,7 @@ import {
   type AssistantQuestionAnswer,
   assistantQuestionFromMessage,
 } from './assistant-question.js';
+import { formatAssistantDockStatus } from './assistant-status.js';
 import type {
   AssistantAttachmentRef,
   AssistantMessage,
@@ -65,7 +70,7 @@ import {
   type AssistantActionOutcome,
   type AssistantDockController,
   type AssistantRun,
-  createAssistantDockController,
+  createAssistantDockControllerView,
 } from './create-assistant-dock-controller.svelte.js';
 
 // AssistantMessage.role is 'user' | 'assistant' | 'system' | 'tool'.
@@ -81,17 +86,6 @@ function bubbleVariant(
   if (role === 'system') return 'system';
   if (role === 'user') return 'default';
   return 'agent';
-}
-
-// Cycle-3 second final finding 1: message.attachments was populated by the
-// transport (sendMessage/loadMessages) but never rendered anywhere — a
-// staged, uploaded, and sent attachment became permanently invisible once
-// the composer's chip row cleared on send. Same non-i18n unit formatting
-// precedent as ../shared/FileUpload.svelte's own formatSize().
-function formatAttachmentSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export interface Props {
@@ -303,7 +297,8 @@ const {
   speaking = false,
   aiSettingsHref,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 function toolMessageContent(message: AssistantMessage): string {
   if (toolPresentation !== 'generic' || message.role !== 'tool')
     return message.content;
@@ -322,16 +317,19 @@ function toolMessageContent(message: AssistantMessage): string {
       'Could not complete this action',
     ].includes(data.label)
   )
-    return data.label;
+    return feedbackText(data.label, t);
   const name = typeof data.name === 'string' ? data.name : '';
   const ok = !['error', 'refused', 'rejected', 'denied'].includes(
     String(data.status),
   );
-  return describeAssistantTool(
-    name,
-    undefined,
-    { ok, observation: undefined },
-    { recordLabels: 'generic' },
+  return feedbackText(
+    describeAssistantTool(
+      name,
+      undefined,
+      { ok, observation: undefined },
+      { recordLabels: 'generic' },
+    ),
+    t,
   );
 }
 
@@ -353,7 +351,7 @@ function noteUnavailable(error: unknown): boolean {
 // registry instance) is actually observed, rather than only the value
 // captured at the first run of this script — this also silences Svelte's
 // `state_referenced_locally` warning for props read once outside a closure.
-const controller: AssistantDockController = createAssistantDockController({
+const dockView = createAssistantDockControllerView({
   get transport() {
     return transport;
   },
@@ -390,6 +388,7 @@ const controller: AssistantDockController = createAssistantDockController({
     return choiceSources;
   },
 });
+const { controller } = dockView;
 
 function formatToolArgs(args: Record<string, unknown>): string {
   try {
@@ -646,7 +645,9 @@ async function handleCreateThread() {
   // controller.error by createThread itself (cycle-2 second final finding 2).
   closeThreads();
   try {
-    const thread = await controller.createThread('New conversation');
+    const thread = await controller.createThread(
+      t(L['chat.assistantdock.new_conversation']),
+    );
     await controller.openThread(thread.id);
   } catch {
     // Already surfaced via controller.error.
@@ -665,10 +666,7 @@ async function handleAnswerQuestion(
     await controller.answerQuestion(messageId, question, values);
   } catch (error) {
     if (noteUnavailable(error)) controller.setError(null);
-    else
-      controller.setError(
-        error instanceof Error ? error.message : String(error),
-      );
+    else controller.setError(error instanceof Error ? error : String(error));
     // The form learns it failed, so it stays answerable.
     throw error;
   }
@@ -690,10 +688,7 @@ async function handleSend(
     aiUnavailable = null;
   } catch (error) {
     if (noteUnavailable(error)) controller.setError(null);
-    else
-      controller.setError(
-        error instanceof Error ? error.message : String(error),
-      );
+    else controller.setError(error instanceof Error ? error : String(error));
     throw error;
   }
 }
@@ -725,9 +720,7 @@ async function handleUpload(
     return uploaded;
   } catch (error) {
     if (isCurrentUpload()) {
-      controller.setError(
-        error instanceof Error ? error.message : String(error),
-      );
+      dockView.setUploadError(error);
     }
     throw error;
   }
@@ -744,8 +737,11 @@ async function handleConfirmAction(requestId: string) {
 </script>
 
 {#snippet assistantText(message: AssistantMessage, streaming: boolean)}
+  {@const displayContent = message.role === 'assistant' && isAssistantContentKey(message.contentKey) ? t(message.contentKey) : message.content}
   {#if renderMessage}
     {@render renderMessage({ message, streaming })}
+  {:else if message.role === 'assistant' && isAssistantContentKey(message.contentKey)}
+    <p class="smrt-assistant-dock__message-content" data-smrt-part="message">{displayContent}</p>
   {:else if messageFormat === 'markdown'}
     <!-- Only the escaping renderer's output is injected (#4505): it escapes
          all input HTML and emits a fixed tag set with checked http(s) hrefs. -->
@@ -753,7 +749,7 @@ async function handleConfirmAction(requestId: string) {
       {@html renderAssistantMarkdown(message.content)}
     </div>
   {:else}
-    <p class="smrt-assistant-dock__message-content" data-smrt-part="message">{message.content}</p>
+    <p class="smrt-assistant-dock__message-content" data-smrt-part="message">{displayContent}</p>
   {/if}
 {/snippet}
 
@@ -795,8 +791,13 @@ async function handleConfirmAction(requestId: string) {
         <AiUnavailableNotice status={aiUnavailable} settingsHref={aiSettingsHref} />
       {/if}
       {#if controller.error && !controller.pendingSends.some((p) => p.status === 'failed' && p.error === controller.error)}
+        {@const uploadError = dockView.uploadError}
         <p class="smrt-assistant-dock__error" role="alert">
-          {t(M['chat.assistant_dock.error'], { message: controller.error })}
+          {t(M['chat.assistant_dock.error'], {
+            message: uploadError === undefined
+              ? feedbackText(controller.streamError ?? controller.error, t)
+              : ownedFeedbackText(uploadError, t),
+          })}
           {#if conversations === 'single' && !controller.activeThreadId}
             <Button
               type="button"
@@ -815,14 +816,14 @@ async function handleConfirmAction(requestId: string) {
           <span>{controller.run.goal}</span>
           {#if controller.run.state === 'running'}
             <Button type="button" size="sm" variant="ghost" onclick={() => controller.pauseRun()}>
-              Pause
+              {t(L['chat.assistantdock.pause'])}
             </Button>
           {:else if controller.run.state === 'paused'}
             <Button type="button" size="sm" onclick={() => controller.continueRun()}>
-              Continue
+              {t(L['chat.assistantdock.continue'])}
             </Button>
           {:else if controller.run.state === 'waiting' && controller.run.waitingFor}
-            <span>{controller.run.waitingFor.label ?? `Waiting for ${controller.run.waitingFor.kind}`}</span>
+            <span>{controller.run.waitingFor.label ?? t(L['chat.feedback.waiting'])}</span>
           {/if}
         </div>
       {/if}
@@ -985,7 +986,7 @@ async function handleConfirmAction(requestId: string) {
                           {/if}
                           {#if attachment.size !== undefined}
                             <span class="smrt-assistant-dock__attachment-size" data-smrt-part="meta">
-                              {formatAttachmentSize(attachment.size)}
+                              {formatAttachmentSize(attachment.size, i18n.locale)}
                             </span>
                           {/if}
                         </li>
@@ -1148,7 +1149,7 @@ async function handleConfirmAction(requestId: string) {
                affordance as the stale case. -->
           <div class="smrt-assistant-dock__failed">
             {#each controller.pendingSends.filter((p) => p.status === 'failed') as pending (pending.clientRequestId)}
-              <p role="alert">{pending.error ?? t(M['chat.assistant_dock.send_failed'])}</p>
+              <p role="alert">{pending.streamError ? feedbackText(pending.streamError, t) : pending.stockHttpStatus !== undefined ? t(L['chat.route_feedback.request_failed_status'], { status: pending.stockHttpStatus }) : pending.error ?? t(M['chat.assistant_dock.send_failed'])}</p>
               <Button
                 type="button"
                 size="sm"
@@ -1163,7 +1164,7 @@ async function handleConfirmAction(requestId: string) {
 
       {#if controller.status.state === 'working' || (controller.status.state === 'idle' && controller.status.label)}
         <div class="smrt-assistant-dock__status" role="status" aria-live="polite">
-          <span class="smrt-assistant-dock__status-label">{controller.status.label}</span>
+          <span class="smrt-assistant-dock__status-label">{formatAssistantDockStatus(controller.status, t, i18n.locale, i18n.hasMessage)}</span>
           {#if controller.workflowRun?.status === 'stopped'}
             <Button type="button" size="sm" variant="ghost" onclick={() => controller.resumeWorkflowRun()}>{t(M['chat.assistant_dock.resume_workflow'])}</Button>
           {/if}
@@ -1533,7 +1534,7 @@ async function handleConfirmAction(requestId: string) {
       font: var(--smrt-typography-label-large-font, 500 0.875rem/1.25 sans-serif);
       font-family: inherit;
       border-radius: 0;
-      text-align: left;
+      text-align: start;
     }
     .smrt-assistant-dock__root .smrt-assistant-dock__layout > :global([data-smrt-component="Button"]::before) {
       color: var(--smrt-color-on-surface-variant);
@@ -1546,7 +1547,7 @@ async function handleConfirmAction(requestId: string) {
       border-bottom: var(--smrt-hairline);
     }
     .smrt-assistant-dock__threads > :global([data-smrt-component="AssistantThreadList"]) {
-      border-right: none;
+      border-inline-end: none;
     }
   }
   .smrt-assistant-dock__empty {
@@ -1569,7 +1570,7 @@ async function handleConfirmAction(requestId: string) {
   .smrt-assistant-dock__streaming :global(.smrt-message-bubble__agent) {
     background: var(--smrt-color-surface-container);
     color: var(--smrt-color-on-surface);
-    border-left: none;
+    border-inline-start: none;
     border-radius: var(--smrt-radius-large);
   }
   .smrt-assistant-dock__thread-state {

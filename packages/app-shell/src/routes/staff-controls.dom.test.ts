@@ -137,6 +137,14 @@ describe('staff controls', () => {
     });
     await tick();
     expect(container.querySelector('form')).toBeNull();
-    expect(text()).toContain('not add');
+    expect(
+      container.querySelector(
+        'button[type="submit"], input[type="submit"], input[type="image"], [formaction]',
+      ),
+    ).toBeNull();
+    expect(container.querySelector('a[href$="/new"]')).toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      'Customers',
+    );
   });
 });

@@ -14,7 +14,8 @@ import {
   getRunStatusVariant,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Run history entries */
@@ -47,11 +48,11 @@ function handleEntryKeydown(entry: AgentRunHistoryEntry, event: KeyboardEvent) {
   <table class="smrt-agent-run-history__table" data-smrt-part="table" class:smrt-agent-run-history__loading={loading}>
     <thead class="smrt-agent-run-history__head" data-smrt-part="header">
       <tr>
-        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">Status</th>
-        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">Agent</th>
-        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">Started</th>
-        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">Duration</th>
-        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">Error</th>
+        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">{t(M["agents.interface.status"])}</th>
+        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">{t(M["agents.interface.agent"])}</th>
+        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">{t(M["agents.interface.started"])}</th>
+        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">{t(M["agents.interface.duration"])}</th>
+        <th class="smrt-agent-run-history__cell" data-smrt-part="cell">{t(M["agents.interface.error"])}</th>
       </tr>
     </thead>
 
@@ -88,17 +89,17 @@ function handleEntryKeydown(entry: AgentRunHistoryEntry, event: KeyboardEvent) {
           >
             <td class="smrt-agent-run-history__cell" data-smrt-part="cell">
               <Badge variant={getRunStatusVariant(entry.status)} size="sm">
-                {entry.status === 'success' ? 'Success' : 'Failed'}
+                {entry.status === 'success' ? t(M["agents.interface.success"]) : t(M["agents.interface.status_failed"])}
               </Badge>
             </td>
             <td class="smrt-agent-run-history__cell smrt-agent-run-history__cell-agent" data-smrt-part="cell">
               {entry.agentType}
             </td>
             <td class="smrt-agent-run-history__cell smrt-agent-run-history__cell-date" data-smrt-part="cell">
-              {formatRelativeTime(entry.startedAt)}
+              {formatRelativeTime(entry.startedAt, i18n.locale)}
             </td>
             <td class="smrt-agent-run-history__cell smrt-agent-run-history__cell-duration" data-smrt-part="cell">
-              {formatDuration(entry.duration)}
+              {formatDuration(entry.duration, i18n.locale)}
             </td>
             <td class="smrt-agent-run-history__cell smrt-agent-run-history__cell-error" data-smrt-part="cell">
               {#if entry.error}
@@ -119,6 +120,10 @@ function handleEntryKeydown(entry: AgentRunHistoryEntry, event: KeyboardEvent) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-agent-run-history__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-agent-run-history__root :global(input), .smrt-agent-run-history__root :global(select), .smrt-agent-run-history__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-agent-run-history__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-agent-run-history__root {
     width: 100%;
     overflow-x: auto;
@@ -179,7 +184,7 @@ function handleEntryKeydown(entry: AgentRunHistoryEntry, event: KeyboardEvent) {
   }
   .smrt-agent-run-history__head th {
     font-weight: var(--smrt-typography-weight-semibold, 600);
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-agent-run-history__body tr {

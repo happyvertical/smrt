@@ -3,7 +3,8 @@ import {
   type KitchenConfig,
   type KitchenEndpoint,
   type KitchenOutcome,
-  sendToKitchen,
+  type KitchenUiResult,
+  sendToKitchenForUi,
 } from './client.ts';
 
 export type KitchenStatus = 'idle' | 'sending' | 'sent' | 'failed';
@@ -18,6 +19,7 @@ export class KitchenState {
   private token = $state<string | undefined>(undefined);
   status = $state<KitchenStatus>('idle');
   outcome = $state<KitchenOutcome | undefined>(undefined);
+  errorPresentation = $state<KitchenUiResult['presentation']>(undefined);
 
   /** A kitchen is listening and this page holds its token: sending is possible. */
   get config(): KitchenConfig | undefined {
@@ -41,6 +43,7 @@ export class KitchenState {
     this.token = config ? token : undefined;
     this.status = 'idle';
     this.outcome = undefined;
+    this.errorPresentation = undefined;
   }
 
   async send(cookbook: Cookbook, fetcher?: typeof fetch): Promise<void> {
@@ -48,8 +51,14 @@ export class KitchenState {
     if (!config || this.status === 'sending') return;
     this.status = 'sending';
     this.outcome = undefined;
-    const outcome = await sendToKitchen(config, cookbook, fetcher);
+    this.errorPresentation = undefined;
+    const { outcome, presentation } = await sendToKitchenForUi(
+      config,
+      cookbook,
+      fetcher,
+    );
     this.outcome = outcome;
+    this.errorPresentation = presentation;
     this.status = outcome.ok ? 'sent' : 'failed';
   }
 }

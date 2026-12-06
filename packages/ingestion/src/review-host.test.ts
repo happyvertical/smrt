@@ -384,20 +384,32 @@ describe('labels from original names', () => {
     f.service.getEvidence.mockResolvedValue(parts);
     expect((await f.host.load('item')).entry.label).toBe('Acme March.pdf');
     f.service.listEvidence.mockResolvedValue(new Map());
-    expect((await f.host.list({})).items[0].label).toBe('Intake item');
+    expect((await f.host.list({})).items[0]).toMatchObject({
+      label: 'Intake item',
+      labelFallback: { kind: 'intake', shortId: 'item' },
+    });
   });
   it('without rowEvidence, a failing evidence read lists with item labels instead of rejecting', async () => {
     const f = fixture();
     f.service.listEvidence.mockRejectedValue(new Error('Intake unavailable'));
     const page = await f.host.list({});
     expect(page.items.map((entry) => entry.item.id)).toEqual(['item']);
-    expect(page.items[0].label).toBe('Intake item');
+    expect(page.items[0]).toMatchObject({
+      label: 'Intake item',
+      labelFallback: { kind: 'intake', shortId: 'item' },
+    });
+    expect((await f.host.load('item')).entry).toMatchObject({
+      label: 'Intake item',
+      labelFallback: { kind: 'intake', shortId: 'item' },
+    });
     expect(page.items[0].evidence).toBeUndefined();
     // A host label gets no evidence, as for a row without parts.
-    const label = vi.fn(() => 'custom');
+    const label = vi.fn(() => 'Intake item');
     const custom = fixture({ label });
     custom.service.listEvidence.mockRejectedValue(new Error('down'));
-    expect((await custom.host.list({})).items[0].label).toBe('custom');
+    const authored = (await custom.host.list({})).items[0];
+    expect(authored.label).toBe('Intake item');
+    expect(authored).not.toHaveProperty('labelFallback');
     expect(label).toHaveBeenCalledWith(custom.item, []);
   });
   it('with rowEvidence, a failing evidence read still rejects the page, as #4213 defines', async () => {

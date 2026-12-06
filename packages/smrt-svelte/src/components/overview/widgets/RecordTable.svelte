@@ -61,7 +61,8 @@ let {
   label,
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface TableRow {
   id: string;
@@ -84,7 +85,13 @@ const tableRows = $derived(
 const byKey = $derived(new Map(columns.map((c) => [c.key, c])));
 const firstKey = $derived(columns[0]?.key);
 const complete = $derived(total === null || total <= rows.length);
-const context = $derived({ currency, locale, timeZone });
+const context = $derived({
+  currency,
+  locale,
+  timeZone,
+  translate: t,
+  hasMessage: i18n.hasMessage,
+});
 
 const tableColumns = $derived(
   columns.map(
@@ -127,7 +134,7 @@ const tableSummaries = $derived.by(() => {
 {#snippet cell({ column, row, value }: { column: DataTableColumn<TableRow>; row: TableRow; value: unknown })}
   {@const meta = byKey.get(column.id)}
   {@const text = meta ? formatRecordCell(meta, value, context) : String(value ?? '')}
-  {@const shown = text === '' && column.id === firstKey ? row.title : text}
+  {@const shown = (value === null || value === undefined) && column.id === firstKey ? row.title : text}
   {#if column.id === firstKey && row.href && shown !== ''}
     <a class="smrt-record-table__link" data-smrt-part="title" href={row.href}>
       {#if meta?.role === 'identifier'}<code>{shown}</code>{:else}{shown}{/if}
