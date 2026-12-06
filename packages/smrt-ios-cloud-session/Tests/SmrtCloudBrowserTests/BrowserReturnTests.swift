@@ -1,0 +1,177 @@
+import Foundation
+@testable import SmrtCloudBrowser
+import XCTest
+
+final class BrowserReturnTests: XCTestCase {
+    let now = Date(timeIntervalSince1970: 10_000)
+    let home = URL(string: "https://work.example:8443/")!
+    let kickoff = URL(string: "https://work.example:8443/auth/start")!
+    let idp = URL(string: "https://accounts.example:9443/oidc/authorize")!
+    let callback = URL(string: "https://work.example:8443/auth/callback")!
+
+    func configuration(lifetime: TimeInterval = 30) throws -> CloudBrowserConfiguration {
+        try CloudBrowserConfiguration(home: home, signIn: kickoff, authorization: idp, callback: callback, lifetime: lifetime)
+    }
+
+    func authorization(state: String = "valid-state") -> URL {
+        var parts = URLComponents(url: idp, resolvingAgainstBaseURL: false)!
+        parts.queryItems = [
+            URLQueryItem(name: "state", value: state),
+            URLQueryItem(name: "redirect_uri", value: callback.absoluteString),
+        ]
+        return parts.url!
+    }
+
+    func returned(_ query: String = "state=valid-state&code=returned-proof") -> URL {
+        URL(string: "\(callback.absoluteString)?\(query)")!
+    }
+
+    func testExactConfiguredAuthorityAndUnambiguousQuery() throws {
+        let config = try configuration()
+        XCTAssertEqual(config.authorizationState(authorization()), "valid-state")
+        let auth = authorization().absoluteString
+        for value in [
+            "\(auth)&st%61te=other",
+            "\(auth)&redirect_uri=other",
+            auth.replacingOccurrences(of: "/oidc/authorize?", with: "/oidc/authorize/extra?"),
+            auth.replacingOccurrences(of: "accounts.example:9443", with: "accounts.example:9444"),
+            auth.replacingOccurrences(of: "accounts.example:9443", with: "accounts.example.:9443"),
+            auth.replacingOccurrences(of: "accounts.example:9443", with: "x@accounts.example:9443"),
+            auth.replacingOccurrences(of: "https://", with: "http://"),
+            auth.replacingOccurrences(of: "/auth/callback", with: "/auth/foreign"),
+            "\(auth)#fragment",
+        ] {
+            XCTAssertNil(config.authorizationState(URL(string: value)!), value)
+        }
+        XCTAssertTrue(config.isReserved(kickoff))
+        XCTAssertTrue(config.isReserved(returned()))
+        XCTAssertTrue(config.isReserved(URL(string: "https://work.example:8443/auth/%63allback")!))
+        XCTAssertFalse(config.isReserved(home))
+        XCTAssertNotNil(config.callbackPayload(returned()))
+        for value in [
+            returned("state=valid-state&code=x&code=y").absoluteString,
+            returned("state=x&st%61te=y&code=x").absoluteString,
+            returned("code=x").absoluteString,
+            returned("state=x&code=x&error=access_denied").absoluteString,
+            returned("state=x&code=%0A").absoluteString,
+            returned().absoluteString.replacingOccurrences(of: "/auth/callback?", with: "/auth/%63allback?"),
+            returned().absoluteString.replacingOccurrences(of: "/auth/callback?", with: "/auth/callback/?"),
+            returned().absoluteString.replacingOccurrences(of: "work.example:8443", with: "other.example:8443"),
+            returned().absoluteString.replacingOccurrences(of: "work.example:8443", with: "work.example:8444"),
+            returned().absoluteString.replacingOccurrences(of: "work.example:8443", with: "x@work.example:8443"),
+            "\(returned().absoluteString)#",
+        ] {
+            XCTAssertNil(config.callbackPayload(URL(string: value)!), value)
+        }
+        XCTAssertThrowsError(try configuration(lifetime: .infinity))
+        XCTAssertThrowsError(try CloudBrowserConfiguration(
+            home: home, signIn: kickoff, authorization: idp,
+            callback: URL(string: "https://work.example:8444/auth/callback")!
+        ))
+    }
+
+    func testWarmColdWrongStateAndOneUseBeforeWebViewLoad() throws {
+        let config = try configuration()
+        let store = MemoryStore()
+        var flow = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertNil(flow.prepareHandoff(authorization(), now: now))
+        XCTAssertEqual(flow.accept(returned(), now: now), .ignored)
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+        XCTAssertNil(flow.prepareHandoff(authorization(), now: now))
+        XCTAssertFalse(flow.start(now: now))
+        XCTAssertEqual(store.value?.stateDigest, digest("valid-state"))
+        let encoded = try JSONEncoder().encode(XCTUnwrap(store.value))
+        let content = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(content.contains("valid-state"))
+        XCTAssertFalse(content.contains("returned-proof"))
+
+        var cold = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(cold.status, .awaitingReturn)
+        XCTAssertEqual(cold.accept(returned("state=wrong&code=x"), now: now), .ignored)
+        XCTAssertEqual(cold.accept(returned(), now: now), .load(returned()))
+        XCTAssertEqual(store.value?.phase, .returning)
+        XCTAssertNil(store.value?.stateDigest)
+        XCTAssertEqual(cold.accept(returned(), now: now), .ignored)
+        var killed = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(killed.status, .restartRequired)
+        XCTAssertEqual(killed.accept(returned(), now: now), .restartRequired)
+
+        cold.completed()
+        XCTAssertEqual(cold.status, .idle)
+        XCTAssertNil(store.value)
+        XCTAssertEqual(cold.accept(returned(), now: now), .ignored)
+    }
+
+    func testExpiryCancellationIdentityAndLateBrowserFailure() throws {
+        let config = try configuration()
+        let store = MemoryStore()
+        var flow = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+        var other = BrowserReturnFlow(configuration: config, store: MemoryStore(), now: now)
+        XCTAssertEqual(other.accept(returned(), now: now), .ignored)
+
+        var clockRollback = BrowserReturnFlow(configuration: config, store: store, now: now.addingTimeInterval(-1))
+        XCTAssertEqual(clockRollback.status, .restartRequired)
+        XCTAssertEqual(clockRollback.accept(returned(), now: now), .restartRequired)
+
+        let shortened = try configuration(lifetime: 15)
+        let differentConfiguration = BrowserReturnFlow(configuration: shortened, store: store, now: now)
+        XCTAssertEqual(differentConfiguration.status, .restartRequired)
+        flow.expire(now: now.addingTimeInterval(30))
+        XCTAssertEqual(flow.status, .restartRequired)
+        XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
+        XCTAssertNil(store.value)
+
+        XCTAssertTrue(flow.start(now: now))
+        let attempt = try XCTUnwrap(flow.prepareHandoff(authorization(), now: now))
+        XCTAssertEqual(flow.accept(returned("state=valid-state&error=access_denied"), now: now), .restartRequired)
+        XCTAssertNil(store.value)
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(state: "different"), now: now))
+        flow.browserFailed(attempt: attempt)
+        XCTAssertEqual(flow.status, .awaitingReturn)
+        flow.fail()
+        XCTAssertEqual(flow.status, .restartRequired)
+        XCTAssertNotEqual(flow.accept(returned("state=different&code=x"), now: now), .load(returned()))
+    }
+
+    func testAtomicFileAndStorageFailureGateSideEffects() throws {
+        let config = try configuration()
+        let memory = MemoryStore()
+        var flow = BrowserReturnFlow(configuration: config, store: memory, now: now)
+        XCTAssertTrue(flow.start(now: now))
+        memory.denied = true
+        XCTAssertNil(flow.prepareHandoff(authorization(), now: now))
+        XCTAssertEqual(flow.status, .storageUnavailable)
+
+        memory.denied = false
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+        memory.denied = true
+        XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
+        XCTAssertEqual(flow.status, .storageUnavailable)
+        XCTAssertEqual(memory.value?.phase, .awaitingReturn)
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let disk = FileBrowserReturnStore(file: directory.appendingPathComponent("pending.json"))
+        XCTAssertNil(try disk.read())
+        try disk.write(XCTUnwrap(memory.value))
+        XCTAssertEqual(try disk.read()?.stateDigest, digest("valid-state"))
+        try disk.write(nil)
+        XCTAssertNil(try disk.read())
+    }
+}
+
+private final class MemoryStore: BrowserReturnStore {
+    var value: PendingBrowserReturn?
+    var denied = false
+    func read() throws -> PendingBrowserReturn? { value }
+    func write(_ record: PendingBrowserReturn?) throws {
+        if denied { throw CocoaError(.fileWriteNoPermission) }
+        value = record
+    }
+}
