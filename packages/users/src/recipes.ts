@@ -51,7 +51,12 @@ export class UsersSignInRecipe extends SmrtRecipe {
   ];
   static help = './users-sign-in.recipe.md';
   static options = {
-    Session: { exposure: { api: false, mcp: false, cli: false } },
+    Session: {
+      fields: {
+        deviceEnrollmentBinding: { visibility: 'hidden', locked: true },
+      },
+      exposure: { api: false, mcp: false, cli: false },
+    },
   } as const;
 }
 

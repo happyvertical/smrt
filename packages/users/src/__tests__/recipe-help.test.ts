@@ -91,14 +91,16 @@ function modelsFor(recipe: RecipeDefinition): HelpModel[] {
 describe('visitor recipe help (#3769)', () => {
   it('retains sensitive field metadata and omits those values from help', () => {
     const name = 'Session';
-    const object =
-      manifest.objects[name] ?? manifest.objects[`${packageName}:${name}`];
-    for (const field of ['parentSessionId']) {
+    const id = `${packageName}:${name}`;
+    const object = manifest.objects[name] ?? manifest.objects[id];
+    const recipe = recipes.find((candidate) => candidate.models.includes(id));
+    if (!recipe?.help) throw new Error(`Missing help for ${name}`);
+    expect(recipe.options?.[id]?.fields?.deviceEnrollmentBinding).toEqual({
+      visibility: 'hidden',
+      locked: true,
+    });
+    for (const field of ['parentSessionId', 'deviceEnrollmentBinding']) {
       expect(object.fields[field].sensitive).toBe(true);
-      const recipe = recipes.find((candidate) =>
-        candidate.models.includes(`${packageName}:${name}`),
-      );
-      if (!recipe?.help) throw new Error(`Missing help for ${name}`);
       expect(
         renderHelp(recipe.help, modelsFor(recipe), {
           showAdvanced: true,
