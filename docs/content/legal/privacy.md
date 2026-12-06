@@ -13,7 +13,7 @@ it is approved. Items in square brackets need the owner or the lawyer.
 # Privacy notice
 
 **Applies to:** the s-m-r-t documentation site at
-<https://smrt.happyvertical.com> (also reachable as `s-m-r-t.dev`). It does not
+[https://smrt.happyvertical.com](https://smrt.happyvertical.com) (also reachable as `s-m-r-t.dev`). It does not
 apply to applications you build with s-m-r-t, which are yours.
 
 **Who we are:** Happy Vertical Corporation ("HappyVertical", "we").
@@ -32,12 +32,13 @@ site.
   site.
 - **Analytics.** The site reports page views to Matomo, which HappyVertical
   runs itself at `matomo.happyvertical.com`. It is configured without cookies,
-  so no cookie or consent banner is needed, and it sends nothing to third
-  parties. It reports only from the production host, never from previews or
+  so we believe no cookie or consent banner is needed [lawyer confirms], and
+  it sends nothing to third parties. It reports only from the production host, never from previews or
   local builds.
-- **No third-party fonts or trackers.** The site serves its own fonts and does
-  not embed advertising or social tracking scripts. (The change that removes
-  the former third-party font request ships with this notice.)
+- **No third-party fonts or trackers.** The site is meant to serve its own
+  fonts and to embed no advertising or social tracking scripts. [Owner
+  confirms before publishing that the third-party font request is gone from
+  the live site; the fix is a separate change to the site repository.]
 
 ## Links to other sites
 

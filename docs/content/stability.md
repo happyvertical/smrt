@@ -26,9 +26,9 @@ how tightly to pin and how to upgrade.
 
 | Change | Where it lands | How you find out |
 | --- | --- | --- |
-| Bug fix, docs, internal change | Patch release (`0.77.1` to `0.77.2`) | Release notes and `CHANGELOG.md` |
-| New feature, additive API | Patch or minor release | Release notes |
+| Bug fix, new feature, additive API | Patch release (`0.77.1` to `0.77.2`) | Release notes and `CHANGELOG.md` |
 | Breaking API, schema or behavior change | Minor release (`0.77.x` to `0.78.0`) | Release notes list it under breaking changes; larger migrations ship an upgrade guide such as [UPGRADE-0.27](https://github.com/happyvertical/smrt/blob/main/UPGRADE-0.27.md) |
+| Documentation or internal-only change | May not trigger a release by itself | The docs site and repository, not a version |
 
 Breaking changes are allowed in any minor release. Stability is a goal, not
 a promise, until 1.0. We try to:

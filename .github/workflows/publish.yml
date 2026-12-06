@@ -968,13 +968,26 @@ jobs:
 
           # --generate-notes appends the merged pull requests (grouped by
           # label) and the compare link since the previous release, below the
-          # package note, so each release says what changed (#6004).
-          gh release create "v$RELEASE_VERSION" \
+          # package note, so each release says what changed (#6004). It calls
+          # the generate-notes API, which rejects an unknown previous tag, so
+          # this recovery step falls back to the package note with a compare
+          # link rather than leaving the release without a GitHub release.
+          if ! gh release create "v$RELEASE_VERSION" \
             --title "v$RELEASE_VERSION" \
             --notes "$RELEASE_NOTES" \
             --generate-notes \
             --notes-start-tag "v$PREVIOUS_VERSION" \
-            --latest
+            --latest; then
+            echo "Generated notes unavailable; creating the release with the package note only."
+            RELEASE_NOTES="${RELEASE_NOTES}"$'\n\n'"Full Changelog: "
+            RELEASE_NOTES="${RELEASE_NOTES}https://github.com/"
+            RELEASE_NOTES="${RELEASE_NOTES}${GITHUB_REPOSITORY}/compare/"
+            RELEASE_NOTES="${RELEASE_NOTES}v$PREVIOUS_VERSION...v$RELEASE_VERSION"
+            gh release create "v$RELEASE_VERSION" \
+              --title "v$RELEASE_VERSION" \
+              --notes "$RELEASE_NOTES" \
+              --latest
+          fi
 
   publish-release:
     name: Publish Release
@@ -1230,13 +1243,26 @@ jobs:
 
           # --generate-notes appends the merged pull requests (grouped by
           # label) and the compare link since the previous release, below the
-          # package note, so each release says what changed (#6004).
-          gh release create "v$RELEASE_VERSION" \
+          # package note, so each release says what changed (#6004). It calls
+          # the generate-notes API, which rejects an unknown previous tag, so
+          # this recovery step falls back to the package note with a compare
+          # link rather than leaving the release without a GitHub release.
+          if ! gh release create "v$RELEASE_VERSION" \
             --title "v$RELEASE_VERSION" \
             --notes "$RELEASE_NOTES" \
             --generate-notes \
             --notes-start-tag "v$PREVIOUS_VERSION" \
-            --latest
+            --latest; then
+            echo "Generated notes unavailable; creating the release with the package note only."
+            RELEASE_NOTES="${RELEASE_NOTES}"$'\n\n'"Full Changelog: "
+            RELEASE_NOTES="${RELEASE_NOTES}https://github.com/"
+            RELEASE_NOTES="${RELEASE_NOTES}${GITHUB_REPOSITORY}/compare/"
+            RELEASE_NOTES="${RELEASE_NOTES}v$PREVIOUS_VERSION...v$RELEASE_VERSION"
+            gh release create "v$RELEASE_VERSION" \
+              --title "v$RELEASE_VERSION" \
+              --notes "$RELEASE_NOTES" \
+              --latest
+          fi
 
   # A release is complete once it is on the primary. Mirroring it to npmjs is
   # a separate, best-effort, idempotent job: it publishes the exact tarballs

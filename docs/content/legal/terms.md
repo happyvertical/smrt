@@ -13,7 +13,7 @@ it is approved. Items in square brackets need the owner or the lawyer.
 # Terms of use
 
 These terms cover the s-m-r-t documentation site at
-<https://smrt.happyvertical.com>. The s-m-r-t software itself is licensed
+[https://smrt.happyvertical.com](https://smrt.happyvertical.com). The s-m-r-t software itself is licensed
 separately under the MIT License (see
 [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE)); nothing
 here changes that licence.
