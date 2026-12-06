@@ -40,3 +40,4 @@ Then follow the repository's validated [quick start](https://github.com/happyver
 - Read the [core architecture](./architecture/core-architecture.md).
 - Read the [data shape rules](./data-shape-rules.md): what smrt requires, how your app hardens a smrt class, and what changes for operators.
 - Read the [package standards](./standards.md) before contributing.
+- Read [versioning and stability](./stability.md) before pinning or upgrading, and [rollback and deprecation](./release-rollback.md) if a release breaks.
