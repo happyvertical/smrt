@@ -1,9 +1,11 @@
+import { messageCatalog as salesCatalog } from '@happyvertical/smrt-sales/i18n/catalog';
 import {
   SHELL_ICON_PATHS,
   SHELL_SECTION_ICONS,
 } from '@happyvertical/smrt-svelte/workspace';
 import { resolveShellNavModel } from '@happyvertical/smrt-svelte/workspace/layout';
 import { describe, expect, it } from 'vitest';
+import { getModelByQualifiedName } from '../src/lib/catalog/index.ts';
 import { navNoun } from '../src/lib/data/format.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
 import { libraryCookbooks } from '../src/lib/library/index.ts';
@@ -297,6 +299,34 @@ describe('entry icons are in the picker set; descriptions are friendly', () => {
     expect(entryDescription('  ', { name: 'StockLevel' })).toBe(
       'Your stock level records, all in one place.',
     );
+  });
+
+  it('presents the complete Sales pipeline description in Planner discovery', () => {
+    const id = '@happyvertical/smrt-sales:PipelineDefinition';
+    const model = getModelByQualifiedName(id)?.model;
+    if (!model) throw new Error(`Missing catalog model ${id}`);
+
+    for (const [locale, expected] of [
+      [
+        'en',
+        'PipelineDefinition names an ordered set of stages that opportunities move through. Tenants can configure several pipelines (for example, default, enterprise, and renewals) and reshape stages while retaining the Lead and Opportunity models.',
+      ],
+      [
+        'es',
+        'PipelineDefinition da nombre a un conjunto ordenado de etapas por las que avanzan las oportunidades. Cada organización puede configurar varios procesos (por ejemplo, default, enterprise y renewals) y reorganizar las etapas conservando los modelos Lead y Opportunity.',
+      ],
+    ]) {
+      const messages = new Map(
+        salesCatalog.messages
+          .filter((message) => message.locale === locale)
+          .map(({ key, template }) => [key, template]),
+      );
+      const t = (key: string) => messages.get(key) ?? key;
+      const has = (key: string) => messages.has(key);
+      expect(entryDescription(undefined, model, t, has)).toBe(expected);
+      expect(entryDescription('Host text', model, t, has)).toBe('Host text');
+      expect(entryDescription('', model, t, has)).toBe('');
+    }
   });
 
   it('cookbook description overrides point at real entries', () => {

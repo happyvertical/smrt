@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 import { getTestManifestPath } from '@happyvertical/smrt-vitest';
 import { describe, expect, it } from 'vitest';
-import { entryDescription } from '../../../planner/src/lib/recipes/sections.js';
 import { messageCatalog } from './catalog.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
 import { fieldEnglishMessages } from './field-messages.js';
@@ -124,45 +123,6 @@ describe('package localization catalog', () => {
     );
     expect(messageCatalog.packageName).toBe('@happyvertical/smrt-sales');
   });
-});
-
-it('presents the complete Sales pipeline description in Planner discovery', () => {
-  const catalog = JSON.parse(
-    readFileSync(
-      new URL('../../../planner/src/lib/catalog/catalog.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  const model = catalog.packages
-    .find(
-      (entry: { packageName: string }) =>
-        entry.packageName === messageCatalog.packageName,
-    )
-    .models.find(
-      (entry: { name: string }) => entry.name === 'PipelineDefinition',
-    );
-
-  for (const [locale, expected] of [
-    [
-      'en',
-      'PipelineDefinition names an ordered set of stages that opportunities move through. Tenants can configure several pipelines (for example, default, enterprise, and renewals) and reshape stages while retaining the Lead and Opportunity models.',
-    ],
-    [
-      'es',
-      'PipelineDefinition da nombre a un conjunto ordenado de etapas por las que avanzan las oportunidades. Cada organización puede configurar varios procesos (por ejemplo, default, enterprise y renewals) y reorganizar las etapas conservando los modelos Lead y Opportunity.',
-    ],
-  ]) {
-    const messages = new Map(
-      messageCatalog.messages
-        .filter((message) => message.locale === locale)
-        .map(({ key, template }) => [key, template]),
-    );
-    const t = (key: string) => messages.get(key) ?? key;
-    const has = (key: string) => messages.has(key);
-    expect(entryDescription(undefined, model, t, has)).toBe(expected);
-    expect(entryDescription('Host text', model, t, has)).toBe('Host text');
-    expect(entryDescription('', model, t, has)).toBe('');
-  }
 });
 
 it('projects scanned CRM navigation and keeps model field help on its own key', () => {
