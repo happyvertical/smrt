@@ -39,9 +39,11 @@ export {
   type MailAccessSubject,
   type MailPrincipal,
   type MailScope,
+  type MailTriageExecutionContext,
   mailScopePermission,
   resetMailAccess,
   resolveMailPrincipal,
+  runWithMailAccess,
   runWithMailSystemAccess,
 } from './access.js';
 export {
@@ -95,6 +97,7 @@ export {
   type MailSendApprovalView,
   mailSendBindingHash,
   resetMailSendApprovals,
+  runWithMailSendApprovals,
   stampHandledBy,
   threadHandledBy,
 } from './send-approval.js';
