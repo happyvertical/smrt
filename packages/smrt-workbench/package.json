@@ -60,15 +60,15 @@
     "@happyvertical/smrt-ui": "workspace:*",
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "3.4.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "svelte": "^5.57.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
     "tinyglobby": "0.2.17",
-    "tsx": "^4.23.13",
+    "tsx": "^4.23.15",
     "vite": "8.1.6"
   },
   "peerDependencies": {
     "svelte": "^5.57.1",
-    "vite": "^8.1.6"
+    "vite": "8.4.1"
   },
   "peerDependenciesMeta": {
     "svelte": {
@@ -79,9 +79,9 @@
     }
   },
   "devDependencies": {
-    "@sveltejs/package": "^2.5.8",
-    "@types/node": "24.13.6",
-    "svelte-check": "^4.7.6",
+    "@sveltejs/package": "^3.0.3",
+    "@types/node": "26.6.11",
+    "svelte-check": "^4.7.9",
     "typescript": "6.0.3",
     "vitest": "4.1.10"
   },

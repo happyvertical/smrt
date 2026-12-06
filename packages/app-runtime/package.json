@@ -67,7 +67,7 @@
     "test:kit-peer": "node scripts/kit-peer-consumer.mjs"
   },
   "peerDependencies": {
-    "@sveltejs/kit": "^3.4.1"
+    "@sveltejs/kit": "3.5.0"
   },
   "peerDependenciesMeta": {
     "@sveltejs/kit": {
@@ -90,10 +90,10 @@
     "@happyvertical/smrt-app-mcp": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@sveltejs/kit": "3.4.1",
-    "@types/node": "24.13.6",
-    "jose": "^6.2.12",
-    "svelte": "^5.57.1",
-    "tsx": "^4.23.13",
+    "@types/node": "26.6.11",
+    "jose": "^6.3.0",
+    "svelte": "^5.60.2",
+    "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "vite": "8.1.6",
     "vitest": "4.1.10"

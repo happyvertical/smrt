@@ -200,7 +200,7 @@ jobs:
           ref: ${{ env.CHECKOUT_REF }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26.12.1'
 
@@ -329,7 +329,7 @@ jobs:
 
       - name: Upload core coverage blob
         if: always() && github.event_name == 'merge_group'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: core-coverage-blob-affected-${{ strategy.job-index }}
           path: packages/core/.vitest-reports/blob-*.json
@@ -554,7 +554,7 @@ jobs:
 
       - name: Upload ingestion review failure evidence
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ingestion-review-browser-evidence
           path: packages/ingestion/test-results/review
@@ -563,7 +563,7 @@ jobs:
 
       - name: Upload mobile shell failure evidence
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: mobile-shell-browser-evidence
           path: packages/smrt-svelte/test-results
@@ -659,7 +659,7 @@ jobs:
       # counts and relative file names, never assertion text or paths.
       - name: Upload M5 part result
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: m5-part-template-${{ strategy.job-index }}
           path: packages/template-sveltekit/m5-part-${{ matrix.part }}.json
@@ -677,7 +677,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:18-alpine@sha256:6c538e7206ea40ff740ef27883529390a690b6ead6ba96b44c67a9f7c638e8fd
+        image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -738,7 +738,7 @@ jobs:
 
       - name: Upload M5 part result
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: m5-part-postgres
           path: packages/template-sveltekit/m5-part-postgres.json
@@ -809,7 +809,7 @@ jobs:
 
       - name: Upload M5 part result
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: m5-part-browser
           path: packages/template-sveltekit/m5-part-browser.json
@@ -842,7 +842,7 @@ jobs:
       # One folder per artifact (no merge-multiple) so a duplicate part result
       # is visible to the verdict instead of silently overwriting.
       - name: Download M5 part results
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: m5-part-*
           path: ${{ runner.temp }}/m5-parts
@@ -866,7 +866,7 @@ jobs:
       # frames a reporter emits.
       - name: Upload sanitized M5 gate summary
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: m5-gate-summary-${{ github.run_id }}-${{ github.run_attempt }}
           path: packages/template-sveltekit/m5-gate-summary.json
@@ -1089,7 +1089,7 @@ jobs:
       # visible to the merge script instead of silently overwriting.
       - name: Download core coverage blobs
         if: steps.scope.outputs.core == 'true'
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: core-coverage-blob-*
           path: ${{ runner.temp }}/core-coverage-blobs
@@ -1169,7 +1169,7 @@ jobs:
 
       - name: Upload core coverage blob
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: core-coverage-blob-full-${{ strategy.job-index }}
           path: packages/core/.vitest-reports/blob-*.json
@@ -1182,7 +1182,7 @@ jobs:
 
       - name: Upload core test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-results-core-${{ strategy.job-index }}
           path: |
@@ -1301,7 +1301,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-results-${{ strategy.job-index }}
           path: |

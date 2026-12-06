@@ -91,8 +91,8 @@
     "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/smrt-web": "workspace:*",
     "@happyvertical/sql": "catalog:",
-    "@modelcontextprotocol/server": "2.3.1",
-    "quickjs-emscripten": "0.31.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "quickjs-emscripten": "0.32.0",
     "@happyvertical/spreadsheets": "catalog:",
     "@happyvertical/smrt-spreadsheets": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*",
@@ -102,7 +102,7 @@
   },
   "peerDependencies": {
     "@electric-sql/pglite": ">=0.5.0 <1",
-    "@sentry/node": ">=10.0.0"
+    "@sentry/node": ">=11.23.0"
   },
   "peerDependenciesMeta": {
     "@electric-sql/pglite": {
@@ -113,18 +113,18 @@
     }
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite": "^0.6.1",
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@sentry/node": "catalog:",
     "@sveltejs/adapter-node": "^6.0.6",
     "@sveltejs/kit": "3.4.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "@types/node": "24.13.6",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "26.6.11",
     "esbuild": "0.28.2",
-    "quickjs-emscripten-core": "0.31.0",
-    "svelte": "^5.57.1",
-    "svelte-check": "^4.7.6",
+    "quickjs-emscripten-core": "0.32.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
     "typescript": "6.0.3",
     "vite": "8.3.3",
     "vitest": "4.1.10"

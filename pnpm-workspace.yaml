@@ -214,8 +214,8 @@ minimumReleaseAgeExclude:
   - '@happyvertical/ocr@0.62.1'
 
 catalog:
-  '@aws-sdk/client-sqs': ^3.1136.0
-  '@google-cloud/tasks': ^7.1.1
+  '@aws-sdk/client-sqs': ^3.1185.0
+  '@google-cloud/tasks': ^7.3.1
   '@happyvertical/accounting': ^0.123.0
   '@happyvertical/ai': ^0.123.0
   '@happyvertical/auth': ^0.123.0
@@ -242,10 +242,10 @@ catalog:
   '@happyvertical/spider': ^1.1.13
   '@happyvertical/sql': ^0.123.0
   '@happyvertical/utils': ^0.123.0
-  '@sentry/node': ^10.75.0
+  '@sentry/node': ^11.23.0
   bull: ^4.16.5
-  bullmq: ^6.3.8
-  sharp: ^0.35.5
+  bullmq: ^6.7.12
+  sharp: ^0.35.6
 
 allowBuilds:
   esbuild: true
