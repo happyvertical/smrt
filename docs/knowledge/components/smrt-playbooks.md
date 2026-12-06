@@ -5,10 +5,10 @@ description: "Layered playbook registry, app/tenant overrides, and plan resoluti
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T19:38:34Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:b774deb60a56b08fdae353257d9ca920cc04773ca9b53f580199cd0e6a8f184d"
+source_revision: "sha256:4dccf599845ef03b29bcdb1bcfaa5f5fe6a3aa20d711e575d3c99626c74b0fbd"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/playbooks/package.json"
@@ -46,6 +46,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 

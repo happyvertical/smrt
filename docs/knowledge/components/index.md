@@ -55,6 +55,7 @@
 * [@happyvertical/smrt-playbooks](/components/smrt-playbooks.md) - Layered playbook registry, app/tenant overrides, and plan resolution for SMRT agents
 * [@happyvertical/smrt-playground](/components/smrt-playground.md) - Shared playground discovery, runtime, and host components for SMRT UI packages
 * [@happyvertical/smrt-preferences](/components/smrt-preferences.md) - Tenant defaults and per-user overrides for user-interface preferences (overview layouts, shell layout), validated per registered kind
+* [@happyvertical/smrt-product-kit](/components/smrt-product-kit.md) - Product kit for apps built on SMRT: in-app support (server half), error reporting, analytics and a desktop client piece delivered by configuration, with independent subpaths for each feature
 * [@happyvertical/smrt-products](/components/smrt-products.md) - SMRT products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries
 * [@happyvertical/smrt-profiles](/components/smrt-profiles.md) - Profile management system with relationships, metadata, and reciprocal associations for SMRT framework
 * [@happyvertical/smrt-projects](/components/smrt-projects.md) - Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework
@@ -69,6 +70,7 @@
 * [@happyvertical/smrt-social](/components/smrt-social.md) - Social media account management for multi-platform publishing in the SMRT ecosystem
 * [@happyvertical/smrt-spreadsheets](/components/smrt-spreadsheets.md) - Spreadsheet capabilities for smrt, starting with validated import plans, workbook checks and batch loading through a target adapter
 * [@happyvertical/smrt-subscriptions](/components/smrt-subscriptions.md) - Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for SMRT
+* [@happyvertical/smrt-support-contract](/components/smrt-support-contract.md) - Public wire contract, request signing and fetch client for HappyVertical Work's signed product support intake API
 * [@happyvertical/smrt-support](/components/smrt-support.md) - AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the SMRT framework
 * [@happyvertical/smrt-svelte](/components/smrt-svelte.md) - Svelte 5 components for SMRT user management - auth, users, tenants, roles, permissions, groups
 * [@happyvertical/smrt-tags](/components/smrt-tags.md) - Reusable tagging system with hierarchies, contexts, and multi-language support for SMRT framework

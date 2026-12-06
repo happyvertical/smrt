@@ -5,10 +5,10 @@ description: "Site lifecycle management for multi-tenant SMRT networks"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:c362364d4dd3c052be878b5f07dc4de2b816afc87dc1565698180c41ab6c5025"
+source_revision: "sha256:a5939ced371a95cc9cb8de3b2d3199051c1d6a40f4f147a4945992879f974c3e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/sites/package.json"
@@ -46,6 +46,8 @@ sources:
 
 - `.`
 - `./hostname`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 

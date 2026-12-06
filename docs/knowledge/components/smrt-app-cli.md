@@ -5,10 +5,10 @@ description: "Reusable CLI factory for SMRT apps — branded `<name> <resource> 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T00:30:11Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:87981e3a49ec07bc71de75d6caccc347f706d4f072865c9966e6a8bd73af2d7f"
+source_revision: "sha256:597a62e4d003583f208dc0123ae077476541b74c685191ea0a9ca0fe45284feb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-cli/package.json"
@@ -39,4 +39,5 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalogs`
 - `./mcp-bridge`

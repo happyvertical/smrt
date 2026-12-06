@@ -5,10 +5,10 @@ description: "Durable workflow runs for SMRT: ordered host steps over registered
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:55f53432e6ea902782d12c5a96ee94afae74a505b04cedc2ab48343d1f1887d0"
+source_revision: "sha256:b1cea2dff0c2dffd04a1c7956d4817b41d95b0e17d5527cf1542e7478ae22ad4"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/workflows/package.json"
@@ -49,3 +49,4 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalogs`

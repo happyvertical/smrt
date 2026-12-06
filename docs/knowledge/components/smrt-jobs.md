@@ -5,10 +5,10 @@ description: "Background job processing for SMRT objects with persistence and sc
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T18:19:37Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:c9e849979901d47b0d101d8afe252087530328cc1da4cba5b2723dd509d51984"
+source_revision: "sha256:d7a306c24bee091f45594fadb3f1c9aa6586f6612d5a4e7650b2ae1bde1fe583"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/jobs/package.json"
@@ -74,6 +74,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./playground`
@@ -87,6 +89,7 @@ sources:
 - `ForgeDelivery` (collection `forgedeliveries`, extends `SmrtObject`)
 - `ForgeDeliveryCollection` (collection `forgedeliveries`, extends `SmrtCollection`)
 - `ForgeProjectionCheckpoint` (collection `forgeprojectioncheckpoints`, extends `SmrtObject`)
+- `SmrtDeviceExecution` (collection `smrtdeviceexecutions`, extends `SmrtObject`)
 - `SmrtJob` (collection `smrtjobs`, extends `SmrtObject`)
 - `SmrtJobCollection` (collection `smrtjobs`, extends `SmrtCollection`)
 - `SmrtJobDedupeSlot` (collection `smrtjobdedupeslots`, extends `SmrtObject`)
