@@ -754,9 +754,21 @@ Tauri passes the profile ID to Wry through `data_store_identifier`. The native
 OS gate prevents Wry from falling back to the shared default WebKit store on
 older macOS releases.
 
-Browser OIDC return links, real account session replay, tray hide/reopen/quit
-scenarios, startup preferences and signed distribution and update trust
-have separate acceptance checks.
+### Cloud tray lifecycle
+
+Close hides the cloud window and leaves the companion supervised. **Show
+Window** in the native tray restores and focuses that window when the
+companion is running, restarting, or unavailable. Reopening the app from
+the Dock also restores a hidden cloud window. The existing WebView keeps
+its cloud origin and browser profile.
+
+**Quit** in the tray or Cmd+Q starts the existing companion shutdown sequence.
+The wrapper waits for the supervisor before exiting. Repeated tray or
+keyboard quit requests share that shutdown. Show and restart requests are
+ignored during the drain. The wrapper does not register a launch-on-login item.
+
+Browser OIDC return links, real account session replay, startup preferences,
+and signed distribution and update trust have separate acceptance checks.
 
 For normal built apps, app-root cwd, optional quit-on-close, unsigned macOS
 archives and headless persistence smoke, see [built apps](../agents/built-apps.md).
