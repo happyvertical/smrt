@@ -151,8 +151,12 @@ export {
 export * from './services/index.js';
 export {
   ParticipantDevelopmentRequestConflictError,
+  type ParticipantDevelopmentRequestIdentity,
   type ParticipantDevelopmentRequestInput,
   ParticipantDevelopmentRequestService,
+  ParticipantDevelopmentRequestStateError,
+  ParticipantDevelopmentRequestUnavailableError,
+  type ParticipantDevelopmentRequestUpdateInput,
 } from './services/participant-development-request-service.js';
 export * from './services/project-specification-service.js';
 // Export types

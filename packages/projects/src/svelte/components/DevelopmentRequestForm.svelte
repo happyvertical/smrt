@@ -4,6 +4,7 @@ import { M } from '../i18n.js';
 
 export interface DevelopmentRequestSubmission {
   type: string;
+  title?: string;
   description: string;
   evidence: Array<{ url: string; label?: string }>;
   visibility: 'requester' | 'workspace' | 'public';
@@ -19,6 +20,7 @@ export interface Props {
 let { onsubmit, disabled = false }: Props = $props();
 const { t } = useI18n();
 let type = $state('feature');
+let title = $state('');
 let description = $state('');
 let discussion = $state('');
 let evidenceUrl = $state('');
@@ -28,6 +30,7 @@ function submit(event: SubmitEvent) {
   if (!description.trim()) return;
   void onsubmit({
     type,
+    ...(title.trim() ? { title: title.trim() } : {}),
     description: description.trim(),
     evidence: evidenceUrl.trim() ? [{ url: evidenceUrl.trim() }] : [],
     visibility: 'requester',
@@ -46,6 +49,10 @@ function submit(event: SubmitEvent) {
       <option value="bug">{t(M['projects.development_request.bug'])}</option>
       <option value="support">{t(M['projects.development_request.support'])}</option>
     </select>
+  </label>
+  <label>{t(M['projects.development_request.title'])}
+    <!-- raw-primitive-allow: reusable embeddable form keeps native controls -->
+    <input bind:value={title} maxlength="240" disabled={disabled} />
   </label>
   <label>{t(M['projects.development_request.description'])}
     <!-- raw-primitive-allow: reusable embeddable form keeps native controls -->

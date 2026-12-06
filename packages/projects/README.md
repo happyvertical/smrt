@@ -151,20 +151,70 @@ enter that authorized child tenant context before saving.
 
 `ParticipantDevelopmentRequestService.create({ db }).submit()` accepts a trusted
 server-authorized participant identity, tenant/project, `requestKey`, type and
-description. It records participant provenance with a nullable `integrationId`;
-managed integration intake still requires a nonempty integration ID. Repeating
-the same actor/project/key returns the accepted request; changed payloads reject
-with `ParticipantDevelopmentRequestConflictError`. Request and initial history
-share one transaction. Hosts enforce project participation before calling this
-service and expose their own safe DTOs, never the collection mutation API.
+description, plus an optional title. Titles are trimmed, limited to 240
+characters and stored as `null` when absent or blank. The same optional title
+is available through authenticated managed intake.
+
+- `submit` records participant provenance and the initial history in one
+  transaction. Replaying the original actor/project/key and payload returns the
+  current request, including later edits or withdrawal. Reusing the key with a
+  different payload raises `ParticipantDevelopmentRequestConflictError`.
+- `update({ tenantId, projectId, requesterId, requestId, type, description, title? })`
+  replaces the owner's submitted details and records an edit in history. An
+  omitted or blank title clears it.
+- `withdraw({ tenantId, projectId, requesterId, requestId })` records a terminal
+  `withdrawn` transition and keeps the request and its history.
+
+Both mutations require a direct participant-origin request that is still
+submitted and has no linked work, merge or split. A missing request or a scope
+mismatch raises `ParticipantDevelopmentRequestUnavailableError`. An owned
+request that is ineligible raises `ParticipantDevelopmentRequestStateError`.
+Hosts must authorize project participation and supply the verified requester
+identity on each call, then return a safe DTO.
+
+Trusted triagers can supply a replacement title through
+`DevelopmentRequestService.triage(request, { title, … })`. An omitted or
+blank title preserves the current title. The work adapter receives the saved
+title and latest request details. Once work is linked, later triage decisions
+preserve the request title. Triage serializes against participant
+mutations, rejects a withdrawn source or merge target, and keeps withdrawn
+requests terminal during work status projection. When binding either service to
+a caller-owned transaction, roll it back on a mutation error. A work adapter
+that writes to the same database should use that transaction as well. Work
+adapters must honor the stable idempotency key for effects outside the
+transaction. To accept titled requests, an adapter sets
+`verifiesRequestTitle: true` and returns `requestTitle` from the original
+creation on every call, including `null` for work created from an untitled
+request. Preserve this binding independently of the work item's display
+title. If a replay proposes a different title, triage rejects the mismatch
+before saving a link. Keep title verification and the original title binding
+available for every outstanding work creation in the idempotency namespace.
+Existing opaque adapters can still accept untitled requests. Bringing an
+outstanding title-aware namespace to an opaque adapter requires reconciling
+its external work and local links before switching.
 
 Existing databases must apply the generated migration that relaxes
 `development_requests.integration_id` to nullable and adds the specification,
-question, decision and history tables before enabling these surfaces. Run the
-normal manifest-based `db:migrate` and verify schema parity; existing managed
-request provenance is unchanged. `pnpm --filter @happyvertical/smrt-projects
-test:postgres` exercises all three workflows with the repository disposable
-PostgreSQL database wrapper.
+question, decision and history tables before enabling these surfaces. The
+title and participant lifecycle migration adds nullable `title` and
+`intake_fingerprint` columns. Existing requests remain readable with no title
+and retain replay compatibility. Participant split retries also recognize
+historical mixed-case UUIDs in split origins and keep the original child and
+its history when the occurrence is verifiable. If an existing identical split
+has an opaque historical identity, or a sparse occurrence falls outside the
+verifiable range, an unverified insertion raises
+`ParticipantDevelopmentRequestStateError` and retains the original child and
+history. For PostgreSQL and PGlite, an authorized caller supplying the
+original spelling of the same tenant UUID can replay an exact historical
+identity. New writes use the persisted tenant scope.
+Use the existing child to continue the work. If the intended split
+requires another identical occurrence, have a project operator reconcile the
+existing child's lineage and history before retrying.
+Run the normal manifest-based `db:migrate`
+and verify schema parity before enabling the updated services. Run
+`pnpm --filter @happyvertical/smrt-projects test:postgres` to exercise the
+participant lifecycle with the repository's disposable PostgreSQL database
+wrapper.
 
 ### STI Hierarchy
 

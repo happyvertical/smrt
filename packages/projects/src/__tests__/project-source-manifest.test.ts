@@ -23,6 +23,7 @@ describe('project source runtime contract', () => {
         ProjectDecision: ['decisionOptions', 'outcome', 'rationale'],
         ProjectGovernanceEvent: ['actorId', 'fromOwnerId', 'toOwnerId'],
         ProjectSpecification: ['cookbook', 'revision'],
+        DevelopmentRequest: ['title', 'intakeFingerprint'],
       })) {
         const fields = ObjectRegistry.getFields('@happyvertical/smrt-projects:' + name);
         for (const field of required) if (!fields.has(field)) throw new Error(name + ' missing ' + field);
@@ -39,7 +40,7 @@ describe('project source runtime contract', () => {
     expect(output).toContain('source runtime fields registered');
   });
 
-  it('ships portable source schema with nullable participant integration', () => {
+  it('ships portable source schema with nullable participant integration and title', () => {
     const text = readFileSync(
       new URL('../manifest/manifest.json', import.meta.url),
       'utf8',
@@ -52,6 +53,15 @@ describe('project source runtime contract', () => {
       type: 'UUID',
       notNull: false,
     });
+    expect(request.schema.columns.title).toMatchObject({
+      type: 'TEXT',
+      notNull: false,
+    });
+    expect(request.schema.columns.intake_fingerprint).toMatchObject({
+      type: 'TEXT',
+      notNull: false,
+    });
+    expect(request.fields.status.enum).toContain('withdrawn');
     expect(text).not.toContain('/Users/');
     for (const name of [
       'ProjectQuestion',

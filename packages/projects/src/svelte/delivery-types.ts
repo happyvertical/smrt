@@ -1,6 +1,6 @@
 export interface DevelopmentRequestView {
   id: string;
-  title?: string;
+  title?: string | null;
   description: string;
   type: string;
   status: string;

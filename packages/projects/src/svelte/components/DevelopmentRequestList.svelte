@@ -11,6 +11,7 @@ export interface DevelopmentRequestListItem {
   id: string;
   requesterId: string;
   type: DevelopmentRequestType;
+  title?: string | null;
   description: string;
   status: DevelopmentRequestStatus;
   visibility?: DevelopmentRequestVisibility;
@@ -64,10 +65,12 @@ function formatWhen(value?: Date | string): string {
         <header>
           <div>
             <p class="smrt-development-request-list__eyebrow" data-smrt-part="label">{request.type}</p>
-            <h3>{request.description}</h3>
+            <h3>{request.title ?? request.description}</h3>
           </div>
           <span class="smrt-development-request-list__status smrt-development-request-list__status-{request.status}" data-smrt-part="status">{request.status}</span>
         </header>
+
+        {#if request.title}<p>{request.description}</p>{/if}
 
         <dl class="smrt-development-request-list__meta" data-smrt-part="meta">
           <div>

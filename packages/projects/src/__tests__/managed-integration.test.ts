@@ -109,6 +109,7 @@ describe('managed project integrations', () => {
     const created = await client.createRequest({
       participantId: 'participant-optional',
       type: 'feature',
+      title: '  Theme preference  ',
       description: 'Add dark mode',
       evidence: [
         { url: 'https://example.test/screenshot.png', label: 'Screenshot' },
@@ -132,6 +133,7 @@ describe('managed project integrations', () => {
       integrationId: first.integration.id,
       requesterId: 'user-123',
       participantId: 'participant-optional',
+      title: 'Theme preference',
       status: 'submitted',
     });
     expect(forgedScope).toMatchObject({
@@ -171,6 +173,7 @@ describe('managed project integrations', () => {
     });
 
     const persisted = await requests.get({ id: created.id as string });
+    expect(persisted?.title).toBe('Theme preference');
     expect(persisted?.getEvidence()).toEqual([
       { url: 'https://example.test/screenshot.png', label: 'Screenshot' },
     ]);

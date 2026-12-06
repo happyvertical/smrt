@@ -51,6 +51,7 @@ export const M = defineMessages({
   'projects.development_request.feature': 'Feature',
   'projects.development_request.bug': 'Bug',
   'projects.development_request.support': 'Support',
+  'projects.development_request.title': 'Title (optional)',
   'projects.development_request.description': 'Description',
   'projects.development_request.evidence_url': 'Evidence URL',
   'projects.development_request.discussion': 'Discussion',
