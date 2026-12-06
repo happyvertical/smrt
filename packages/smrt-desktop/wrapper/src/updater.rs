@@ -128,13 +128,14 @@ fn is_minisign_public_key(text: &str) -> bool {
 /// or a response body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
-    /// The feed could not be fetched or no endpoint answered.
+    /// No endpoint produced a usable feed: unreachable, an error status or a
+    /// body that is not a release manifest.
     Unreachable,
     /// The feed answered but is not a release manifest.
     MalformedFeed,
     /// The feed has no entry for this platform.
     NoPlatform,
-    /// The update's download is not an HTTPS URL.
+    /// The update's download is not a plain HTTPS URL.
     InsecureDownload,
     /// The download failed or its signature does not match the configured key.
     Unauthenticated,
@@ -145,10 +146,10 @@ pub enum Failure {
 impl Failure {
     pub fn describe(self) -> &'static str {
         match self {
-            Self::Unreachable => "update feed unreachable",
+            Self::Unreachable => "update feed unreachable or unusable",
             Self::MalformedFeed => "update feed malformed",
             Self::NoPlatform => "update feed has no build for this platform",
-            Self::InsecureDownload => "update download is not HTTPS",
+            Self::InsecureDownload => "update download is not a plain HTTPS URL",
             Self::Unauthenticated => "update download failed or is not signed by the product key",
             Self::Other => "update check failed",
         }
@@ -223,7 +224,11 @@ async fn check_with<R: Runtime>(
         // The plugin's default comparator already requires remote > current.
         Ok(None) => CheckOutcome::UpToDate,
         Ok(Some(mut update)) => {
-            if require_https_download && update.download_url.scheme() != "https" {
+            if require_https_download
+                && (update.download_url.scheme() != "https"
+                    || !update.download_url.username().is_empty()
+                    || update.download_url.password().is_some())
+            {
                 return CheckOutcome::Failed(Failure::InsecureDownload);
             }
             update.timeout = Some(DOWNLOAD_TIMEOUT);
@@ -411,13 +416,18 @@ mod tests {
     #[test]
     fn no_capability_grants_the_updater_to_a_webview() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+        let mut seen = 0;
         for entry in std::fs::read_dir(dir).expect("capabilities dir") {
+            seen += 1;
             let text = std::fs::read_to_string(entry.expect("entry").path()).expect("read");
             assert!(
                 !text.contains("updater"),
                 "the updater is driven from Rust only"
             );
         }
+        assert!(seen > 0, "the default capability must exist");
+        let conf = include_str!("../tauri.conf.json");
+        assert!(!conf.contains("updater:"), "no inline updater permission");
     }
 
     // ---- runtime behaviour against a loopback feed -------------------------
@@ -551,6 +561,8 @@ mod tests {
         let pending = available(run_check("1.0.0", KEY_A, &feed.base, false));
         let error = tauri::async_runtime::block_on(fetch(pending)).err();
         assert_eq!(error, Some(Failure::Unauthenticated));
+        // The artifact really was downloaded and then refused.
+        assert_eq!(feed.package_hits.load(Ordering::SeqCst), 1);
     }
 
     #[test]
@@ -559,6 +571,8 @@ mod tests {
         let pending = available(run_check("1.0.0", KEY_A, &feed.base, false));
         let error = tauri::async_runtime::block_on(fetch(pending)).err();
         assert_eq!(error, Some(Failure::Unauthenticated));
+        // The artifact really was downloaded and then refused.
+        assert_eq!(feed.package_hits.load(Ordering::SeqCst), 1);
     }
 
     #[test]
@@ -568,6 +582,8 @@ mod tests {
         let pending = available(run_check("1.0.0", KEY_B, &feed.base, false));
         let error = tauri::async_runtime::block_on(fetch(pending)).err();
         assert_eq!(error, Some(Failure::Unauthenticated));
+        // The artifact really was downloaded and then refused.
+        assert_eq!(feed.package_hits.load(Ordering::SeqCst), 1);
     }
 
     #[test]
@@ -597,9 +613,13 @@ mod tests {
         for body in ["not json", "{}", "{\"version\":\"nope\",\"platforms\":{}}"] {
             let feed = serve(move |_| (200, body.to_owned()), PAYLOAD);
             let outcome = run_check("1.0.0", KEY_A, &feed.base, false);
+            // The plugin folds an unparsable body into "no valid release".
             assert!(
-                matches!(outcome, CheckOutcome::Failed(_)),
-                "{body} must fail"
+                matches!(
+                    failed(outcome),
+                    Failure::Unreachable | Failure::MalformedFeed
+                ),
+                "{body}"
             );
         }
     }
@@ -607,10 +627,10 @@ mod tests {
     #[test]
     fn a_server_error_is_a_failure() {
         let feed = serve(|_| (500, "boom".to_owned()), PAYLOAD);
-        assert!(matches!(
-            run_check("1.0.0", KEY_A, &feed.base, false),
-            CheckOutcome::Failed(_)
-        ));
+        assert_eq!(
+            failed(run_check("1.0.0", KEY_A, &feed.base, false)),
+            Failure::Unreachable
+        );
     }
 
     #[test]

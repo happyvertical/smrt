@@ -391,8 +391,11 @@ async fn install_update(app: &AppHandle, logger: &Logger, pending: Pending) {
     ));
     // Stop the sidecar first so it releases the data directory's writer lease
     // before the app is replaced. The data directory itself is not touched.
+    // A quit that began while the download ran wins: do not install over it.
     let wrapper = app.state::<Wrapper>();
-    wrapper.quitting.store(true, Ordering::SeqCst);
+    if wrapper.quitting.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         stop_supervisor(&handle);
