@@ -1,5 +1,23 @@
 # @happyvertical/smrt-commerce
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.0
+  - @happyvertical/smrt-agents@0.77.0
+  - @happyvertical/smrt-jobs@0.77.0
+  - @happyvertical/smrt-ledgers@0.77.0
+  - @happyvertical/smrt-products@0.77.0
+  - @happyvertical/smrt-profiles@0.77.0
+  - @happyvertical/smrt-reports@0.77.0
+  - @happyvertical/smrt-svelte@0.77.0
+  - @happyvertical/smrt-subscriptions@0.77.0
+  - @happyvertical/smrt-tenancy@0.77.0
+  - @happyvertical/smrt-ui@0.77.0
+  - @happyvertical/smrt-types@0.77.0
+
 ## 0.76.1
 
 ### Patch Changes

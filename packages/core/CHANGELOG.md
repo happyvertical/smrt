@@ -1,5 +1,27 @@
 # @happyvertical/smrt-core
 
+## 0.77.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - record migration checksums that keep quoted text (#5750) (core)
+  
+  ### Features
+  
+  - integrate package interface localization (#5997) (i18n)
+  - fence device-targeted execution leases (#5985) (jobs)
+  - add optional development request titles and owner edits (#5983) (projects)
+  - configure consumer updater endpoints (#5982) (desktop)
+  - live activity feed, authorized stream and liveness for external runs (#5973) (agents)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.77.0
+  - @happyvertical/smrt-scanner@0.77.0
+  - @happyvertical/smrt-types@0.77.0
+
 ## 0.76.1
 
 ### Patch Changes

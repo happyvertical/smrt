@@ -1,5 +1,13 @@
 # @happyvertical/smrt-secrets
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.0
+  - @happyvertical/smrt-tenancy@0.77.0
+
 ## 0.76.1
 
 ### Patch Changes
