@@ -7,12 +7,21 @@
 import { randomUUID } from 'node:crypto';
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
+import { ExpenseCollection } from '@happyvertical/smrt-expenses';
 import {
   disableTenancy,
   enableTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { BudgetCollection } from '../collections/BudgetCollection.js';
 import { BudgetError, type SpendReason } from '../index.js';
 import type { Budget } from '../models/Budget.js';
@@ -555,6 +564,28 @@ describe('budgets (SQLite)', () => {
         }),
         'BUDGET_PERMISSION',
       );
+    });
+
+    it('denies when a linked commitment cannot be counted', async () => {
+      const { id } = await approvedBudget(w);
+      const po = await w.commitment(30_000);
+      await w.service.linkCommitment(w.manager, {
+        budgetId: id,
+        commitmentId: po.id,
+      });
+      await expectReason(100, 'ok');
+      const spy = vi
+        .spyOn(ExpenseCollection.prototype, 'commitmentPosition')
+        .mockRejectedValue(new Error('unreadable'));
+      try {
+        const result = await expectReason(100, 'commitment_uncounted');
+        expect(result.budgetId).toBe(id);
+        expect(
+          (await w.service.position(w.agent, w.subject)).skippedCommitmentIds,
+        ).toEqual([po.id]);
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('unlinks a commitment', async () => {

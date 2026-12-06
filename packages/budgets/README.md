@@ -101,6 +101,8 @@ Checks run in this order and the first failure is the `reason`:
 6. `outside_period`
 7. `cap_exceeded` (lifetime committed + spent + amount over `capMinor`)
 8. `over_remaining` (amount over `remainingMinor`)
+9. `commitment_uncounted` (a linked commitment could not be counted, so the
+   check fails closed)
 
 Otherwise `allowed: true, reason: 'ok'`.
 
@@ -116,7 +118,9 @@ exposes these actions on REST, MCP and the CLI: `createBudget`, `reviseBudget`,
 `closeBudget`, `requestBudgetApproval`, `decideBudget`, `linkCommitment`,
 `unlinkCommitment`, `budgetPosition`, `maySpend`. The caller always comes from
 the ambient session, never from the body, and is `human` only when its user row
-is a person (`principalKind` empty).
+is a person (`principalKind` empty) and its profile is not a `bot` profile
+(the framework's agent marker). `approvalRequestId` is null until approval is
+requested.
 
 | Permission | Allows |
 | --- | --- |

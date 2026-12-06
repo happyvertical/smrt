@@ -45,6 +45,7 @@ import {
   type BudgetSubject,
   type BudgetTerms,
   type CreateBudgetInput,
+  type DecideBudgetInput,
   type MaySpendInput,
   type MaySpendResult,
   type ReviseBudgetInput,
@@ -60,12 +61,10 @@ export interface BudgetServiceOptions {
 }
 
 /** Decision input of {@link BudgetService.decide}. */
-export interface DecideBudgetInput {
-  /** `approve` finalizes when the quorum is met; `reject` needs a reason. */
-  decision: 'approve' | 'reject';
-  /** Why, required for `reject`. */
-  reason?: string;
-}
+export type DecideBudgetOptions = Pick<
+  DecideBudgetInput,
+  'decision' | 'reason'
+>;
 
 const TERM_KEYS = [
   'currency',
@@ -299,7 +298,7 @@ export class BudgetService {
         budget.assertTerms();
         budget.revision += 1;
         budget.status = 'draft';
-        budget.approvalRequestId = '';
+        budget.approvalRequestId = null;
         budget.approvedAt = null;
       }
       if (input.name !== undefined) budget.name = input.name;
@@ -445,7 +444,7 @@ export class BudgetService {
           ? 'rejected'
           : 'pending_approval';
       await budget.save();
-      return { budget, approvalRequestId: budget.approvalRequestId };
+      return { budget, approvalRequestId: String(budget.approvalRequestId) };
     });
   }
 
@@ -458,7 +457,7 @@ export class BudgetService {
   async decide(
     principal: ApprovalPrincipal,
     budgetId: string,
-    input: DecideBudgetInput,
+    input: DecideBudgetOptions,
   ): Promise<Budget> {
     if (principal.type !== 'human') {
       throw new BudgetError(
@@ -750,7 +749,10 @@ export class BudgetService {
       };
       const hash = await this.hashOf(budget);
       const approval = await this.approvalStateOf(budget, hash);
-      const { numbers, inPeriod } = await this.numbersFor(budget, approval);
+      const { numbers, inPeriod, skipped } = await this.numbersFor(
+        budget,
+        approval,
+      );
       const denied = (reason: SpendReason, detail: string) =>
         deny(reason, detail, { ...known, ...numbers });
       if (budget.status === 'closed') {
@@ -782,6 +784,12 @@ export class BudgetService {
       }
       if (!inPeriod) {
         return denied('outside_period', 'Today is outside the budget period.');
+      }
+      if (skipped.length > 0) {
+        return denied(
+          'commitment_uncounted',
+          'A linked commitment could not be counted (other currency or unreadable), so the remaining amount is unknown.',
+        );
       }
       if (
         numbers.capMinor > 0 &&

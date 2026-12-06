@@ -13,7 +13,17 @@
 import { method, SmrtCollection, smrt } from '@happyvertical/smrt-core';
 import { Budget } from '../models/Budget.js';
 import type { BudgetCommitment } from '../models/BudgetCommitment.js';
-import type { BudgetPosition, MaySpendResult } from '../types.js';
+import type {
+  BudgetCommitmentInput,
+  BudgetIdInput,
+  BudgetPosition,
+  BudgetPositionInput,
+  CreateBudgetInput,
+  DecideBudgetInput,
+  MaySpendInput,
+  MaySpendResult,
+  ReviseBudgetInput,
+} from '../types.js';
 
 /** Loaded lazily: the actions import the service, which imports this file. */
 async function actions() {
@@ -81,8 +91,8 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       'Create a draft budget for a subject: { subject: { type, id }, currency, plannedMinor, capMinor?, periodKind?, interval?, startsOn?, endsOn?, name?, notes? }. Amounts are integer minor units.',
   })
-  async createBudget(input: unknown): Promise<Budget> {
-    return (await actions()).createBudgetAction(this.options, input);
+  async createBudget(options: CreateBudgetInput): Promise<Budget> {
+    return (await actions()).createBudgetAction(this.options, options);
   }
 
   /**
@@ -98,8 +108,8 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       'Revise a budget: { budgetId, plannedMinor?, capMinor?, currency?, periodKind?, interval?, startsOn?, endsOn?, name?, notes? }. A term change makes a new revision that must be approved again.',
   })
-  async reviseBudget(input: unknown): Promise<Budget> {
-    return (await actions()).reviseBudgetAction(this.options, input);
+  async reviseBudget(options: ReviseBudgetInput): Promise<Budget> {
+    return (await actions()).reviseBudgetAction(this.options, options);
   }
 
   /** Close a budget for good. Needs `budgets.manage`. */
@@ -111,8 +121,8 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     openWorld: false,
     description: 'Close a budget permanently: { budgetId }.',
   })
-  async closeBudget(input: unknown): Promise<Budget> {
-    return (await actions()).closeBudgetAction(this.options, input);
+  async closeBudget(options: BudgetIdInput): Promise<Budget> {
+    return (await actions()).closeBudgetAction(this.options, options);
   }
 
   /**
@@ -129,9 +139,9 @@ export class BudgetCollection extends SmrtCollection<Budget> {
       'Request approval of the current budget revision: { budgetId }. A person must then approve it.',
   })
   async requestBudgetApproval(
-    input: unknown,
+    options: BudgetIdInput,
   ): Promise<{ budgetId: string; approvalRequestId: string; status: string }> {
-    return (await actions()).requestBudgetApprovalAction(this.options, input);
+    return (await actions()).requestBudgetApprovalAction(this.options, options);
   }
 
   /**
@@ -147,8 +157,8 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       "Approve or reject the current budget revision (people only, never agents): { budgetId, decision: 'approve' | 'reject', reason? }.",
   })
-  async decideBudget(input: unknown): Promise<Budget> {
-    return (await actions()).decideBudgetAction(this.options, input);
+  async decideBudget(options: DecideBudgetInput): Promise<Budget> {
+    return (await actions()).decideBudgetAction(this.options, options);
   }
 
   /** Count a purchase commitment against a budget. Needs `budgets.manage`. */
@@ -161,8 +171,10 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       'Count a purchase commitment against a budget: { budgetId, commitmentId, note? }. Same currency required.',
   })
-  async linkCommitment(input: unknown): Promise<BudgetCommitment> {
-    return (await actions()).linkCommitmentAction(this.options, input);
+  async linkCommitment(
+    options: BudgetCommitmentInput,
+  ): Promise<BudgetCommitment> {
+    return (await actions()).linkCommitmentAction(this.options, options);
   }
 
   /** Stop counting a commitment against a budget. Needs `budgets.manage`. */
@@ -175,8 +187,10 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       'Stop counting a commitment against a budget: { budgetId, commitmentId }.',
   })
-  async unlinkCommitment(input: unknown): Promise<{ removed: boolean }> {
-    return (await actions()).unlinkCommitmentAction(this.options, input);
+  async unlinkCommitment(
+    options: BudgetCommitmentInput,
+  ): Promise<{ removed: boolean }> {
+    return (await actions()).unlinkCommitmentAction(this.options, options);
   }
 
   /** Planned, approved, committed, spent and remaining. Needs `budgets.check`. */
@@ -189,8 +203,8 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       'Report planned, approved, committed, spent and remaining minor units for a subject: { subject: { type, id } }.',
   })
-  async budgetPosition(input: unknown): Promise<BudgetPosition> {
-    return (await actions()).budgetPositionAction(this.options, input);
+  async budgetPosition(options: BudgetPositionInput): Promise<BudgetPosition> {
+    return (await actions()).budgetPositionAction(this.options, options);
   }
 
   /**
@@ -206,7 +220,7 @@ export class BudgetCollection extends SmrtCollection<Budget> {
     description:
       'Check whether a subject may spend: { subject: { type, id }, amountMinor, currency }. Returns { allowed, reason, ...numbers }. Denied unless an approved, current budget revision covers the amount. A check, not a reservation.',
   })
-  async maySpend(input: unknown): Promise<MaySpendResult> {
-    return (await actions()).maySpendAction(this.options, input);
+  async maySpend(options: MaySpendInput): Promise<MaySpendResult> {
+    return (await actions()).maySpendAction(this.options, options);
   }
 }

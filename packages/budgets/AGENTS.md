@@ -19,8 +19,8 @@ and the `maySpend` reason order before changing either.
   `human` before calling approvals; approvals refuses again. The kind sets no
   `selfApprovalPermission`; do not add one.
 - **Principal comes from the ambient context only** (`src/principal.ts`), never
-  the request body. A user row with `principalKind` set, or no row, is not
-  human (fail closed).
+  the request body. A user row with `principalKind` set, no row, or a
+  `bot`/missing profile is not human (fail closed).
 - **Generated CRUD stays closed.** Models and collections repeat the same
   `list`/`get` surface; every write is a `@method` on `BudgetCollection` that
   delegates to `BudgetService` through `src/actions.ts`. A new operation needs

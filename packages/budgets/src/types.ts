@@ -49,6 +49,7 @@ export const SPEND_REASONS = [
   'approval_invalid',
   'currency_mismatch',
   'outside_period',
+  'commitment_uncounted',
   'cap_exceeded',
   'over_remaining',
 ] as const;
@@ -154,6 +155,34 @@ export type ApprovalState =
   | 'invalid'
   | 'rejected';
 
+/** Body of the actions that name one budget. */
+export interface BudgetIdInput {
+  /** The budget's id. */
+  budgetId: string;
+}
+
+/** Body of `decideBudget`. */
+export interface DecideBudgetInput extends BudgetIdInput {
+  /** `approve` finalizes when the quorum is met; `reject` needs a reason. */
+  decision: 'approve' | 'reject';
+  /** Why; required for `reject`. */
+  reason?: string;
+}
+
+/** Body of `linkCommitment` and `unlinkCommitment`. */
+export interface BudgetCommitmentInput extends BudgetIdInput {
+  /** The commerce purchase commitment's id. */
+  commitmentId: string;
+  /** Why it is linked (link only). */
+  note?: string;
+}
+
+/** Body of `budgetPosition`. */
+export interface BudgetPositionInput {
+  /** The subject whose budget to report on. */
+  subject: BudgetSubject;
+}
+
 /** Result of the spend check. */
 export interface MaySpendResult extends Partial<BudgetNumbers> {
   /** True only when every rule passed. */
@@ -180,7 +209,7 @@ export interface BudgetPosition extends BudgetNumbers {
   status: BudgetStatus;
   /** What the approvals ledger says about the current revision. */
   approval: ApprovalState;
-  /** Linked commitments skipped because their currency differs. */
+  /** Linked commitments that could not be counted (other currency or unreadable). */
   skippedCommitmentIds: string[];
 }
 

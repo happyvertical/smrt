@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
+import { ProfileCollection } from '@happyvertical/smrt-profiles';
 import {
   disableTenancy,
   enableTenancy,
@@ -37,9 +38,14 @@ import { BudgetActionError } from '../principal.js';
 describe('budget actions', () => {
   let db: DatabaseInterface;
   let tenantId: string;
-  const kinds = new Map<string, string | null | undefined>();
+  const users = new Map<
+    string,
+    { principalKind: string | null; profileId: string | null }
+  >();
+  const profileTypes = new Map<string, string | null>();
   const person = randomUUID();
   const robot = randomUUID();
+  const botUser = randomUUID();
   const stranger = randomUUID();
   const subject = { type: '@happyvertical/smrt-projects:Project', id: 'p-1' };
 
@@ -55,14 +61,28 @@ describe('budget actions', () => {
 
   beforeEach(() => {
     tenantId = randomUUID();
-    kinds.clear();
-    kinds.set(person, null);
-    kinds.set(robot, 'service');
+    users.clear();
+    profileTypes.clear();
+    addUser(person, null, 'person');
+    addUser(robot, 'service', 'person');
+    // An agent user: a person-shaped user row whose profile is a bot profile.
+    addUser(botUser, null, 'bot');
     vi.spyOn(UserCollection, 'create').mockResolvedValue({
       get: async ({ id }: { id: string }) =>
-        kinds.has(id) ? { id, principalKind: kinds.get(id) } : null,
+        users.has(id) ? { id, ...users.get(id) } : null,
+    } as never);
+    vi.spyOn(ProfileCollection, 'create').mockResolvedValue({
+      get: async ({ id }: { id: string }) =>
+        profileTypes.has(id)
+          ? { id, getTypeSlug: async () => profileTypes.get(id) }
+          : null,
     } as never);
   });
+
+  function addUser(id: string, principalKind: string | null, slug: string) {
+    users.set(id, { principalKind, profileId: `profile-${id}` });
+    profileTypes.set(`profile-${id}`, slug);
+  }
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -118,9 +138,23 @@ describe('budget actions', () => {
     ).toBe(403);
     expect(await maySpend(robot, 100)).toMatchObject({ allowed: false });
 
+    // A bot-profile user holding approve is refused too, even though its user
+    // row is not a service principal.
+    expect(
+      await status(
+        as(botUser, ['budgets.approve'], () =>
+          decideBudgetAction(options(), {
+            budgetId: created.id,
+            decision: 'approve',
+          }),
+        ),
+      ),
+    ).toBe(403);
+    expect(await maySpend(robot, 100)).toMatchObject({ allowed: false });
+
     // A person who did not request it approves.
     const approver = randomUUID();
-    kinds.set(approver, null);
+    addUser(approver, null, 'person');
     await as(approver, ['budgets.approve'], () =>
       decideBudgetAction(options(), {
         budgetId: created.id,

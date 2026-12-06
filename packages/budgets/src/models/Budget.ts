@@ -11,6 +11,7 @@
  */
 
 import {
+  crossPackageRef,
   field,
   method,
   SmrtPolymorphicAssociation,
@@ -40,7 +41,7 @@ export interface BudgetOptions extends SmrtPolymorphicAssociationOptions {
   endsOn?: string;
   revision?: number;
   status?: BudgetStatus;
-  approvalRequestId?: string;
+  approvalRequestId?: string | null;
   approvedAt?: Date | null;
   notes?: string;
 }
@@ -148,12 +149,9 @@ export class Budget extends SmrtPolymorphicAssociation {
   })
   status: BudgetStatus = 'draft';
 
-  /** Approval request that backs the current revision, or empty. */
-  @field({
-    type: 'text',
-    description: 'The approval request for the current revision, if any.',
-  })
-  approvalRequestId: string = '';
+  /** Approval request that backs the current revision, or null. */
+  @crossPackageRef('@happyvertical/smrt-approvals:ApprovalRequest')
+  approvalRequestId: string | null = null;
 
   /** When the current revision was approved and finalized. */
   @field({

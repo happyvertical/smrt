@@ -2,10 +2,17 @@
  * The acting principal for the generated budget actions (REST, MCP, CLI).
  *
  * Identity comes only from the ambient request context, never from the
- * request body: the tenancy ALS first, then the authenticated smrt-users
- * session. A principal is `human` only when its user row is a person
- * (`principalKind` empty); a missing row, a service principal or anything
- * unknown is NOT human, so an agent can never approve through the wire.
+ * request body. Tenant, user and permissions come from ONE source: the tenancy
+ * context when it carries a tenant, otherwise the authenticated smrt-users
+ * session.
+ *
+ * Whether the caller is a person follows the framework's agent marker: an
+ * agent is a `User` whose `Profile` has the `bot` type
+ * (`AGENT_PROFILE_TYPE_SLUG`, the same classification the MCP principal and
+ * `locals.principalKind` use). A caller is `human` only when its user row is a
+ * person (`principalKind` empty) AND its profile resolves to a non-bot type;
+ * a missing row, a missing or unreadable profile, a bot profile or a service
+ * principal is NOT human, so an agent can never approve through the wire.
  *
  * @packageDocumentation
  */
@@ -15,7 +22,14 @@ import type {
   ApprovalPrincipalType,
 } from '@happyvertical/smrt-approvals';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
-import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
+import {
+  AGENT_PROFILE_TYPE_SLUG,
+  ProfileCollection,
+} from '@happyvertical/smrt-profiles';
+import {
+  getCurrentTenant,
+  withSystemContext,
+} from '@happyvertical/smrt-tenancy';
 import {
   getCurrentSessionPermissionContext,
   UserCollection,
@@ -69,19 +83,32 @@ export async function domainCall<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-async function principalType(
+/** Classify a user as a person, a service principal or an agent (fail closed). */
+export async function principalTypeOf(
   userId: string,
   options: SmrtClassOptions,
 ): Promise<ApprovalPrincipalType> {
   try {
-    const users = await UserCollection.create({
+    const base = {
       db: options.db ?? options.persistence,
-    } as SmrtClassOptions);
-    const user = await users.get({ id: userId });
-    if (!user) return 'agent';
-    return (user as { principalKind?: string | null }).principalKind
-      ? 'service'
-      : 'human';
+    } as SmrtClassOptions;
+    // The user's own profile may sit outside the active tenant (an inherited
+    // tenant), so classification reads both rows in system context.
+    return await withSystemContext(async () => {
+      const users = await UserCollection.create(base);
+      const user = (await users.get({ id: userId })) as {
+        principalKind?: string | null;
+        profileId?: string | null;
+      } | null;
+      if (!user) return 'agent';
+      if (user.principalKind) return 'service';
+      if (!user.profileId) return 'agent';
+      const profiles = await ProfileCollection.create(base);
+      const profile = await profiles.get({ id: user.profileId });
+      if (!profile) return 'agent';
+      const slug = await profile.getTypeSlug();
+      return slug && slug !== AGENT_PROFILE_TYPE_SLUG ? 'human' : 'agent';
+    });
   } catch {
     return 'agent';
   }
@@ -97,9 +124,12 @@ export async function resolveActionPrincipal(
   const tenant = getCurrentTenant();
   const session = getCurrentSessionPermissionContext();
   const tenantId = tenant?.tenantId ?? session?.tenantId ?? null;
-  const userId = tenant?.userId ?? session?.userId ?? null;
-  const permissions: ReadonlySet<string> =
-    tenant?.permissions ?? session?.permissionSet ?? new Set<string>();
+  const userId = tenant?.tenantId
+    ? (tenant.userId ?? null)
+    : (session?.userId ?? null);
+  const permissions: ReadonlySet<string> = tenant?.tenantId
+    ? tenant.permissions
+    : (session?.permissionSet ?? new Set<string>());
   if (!tenantId || !userId) {
     throw new BudgetActionError(
       403,
@@ -110,7 +140,7 @@ export async function resolveActionPrincipal(
   return {
     id: userId,
     tenantId,
-    type: await principalType(userId, options),
+    type: await principalTypeOf(userId, options),
     can: (slug: string) => permissions.has(slug),
   };
 }
