@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { serializeBundleReport } from '../../bundler/report.js';
+import type { TargetTriple } from '../../bundler/targets.js';
 import { sampleBundleReport } from '../../bundler/testing/report-fixture.js';
 import { TAURI_CLI_VERSION } from '../constants.js';
 import type { BuildFs, BuildSeams, ChildRequest, EntryKind } from '../run.js';
@@ -117,6 +118,7 @@ export function createFixture(
     config?: Record<string, unknown>;
     cargoVersion?: string;
     reportTarget?: string;
+    target?: TargetTriple;
   } = {},
 ): Fixture {
   const fs = new FakeFs();
@@ -136,7 +138,9 @@ export function createFixture(
   fs.put(`${app}/icons/icon.png`, 'png');
   fs.put(`${app}/icons/icon.ico`, 'ico');
 
-  const sidecar = `binaries/demo-node-${TARGET}`;
+  const target = overrides.target ?? TARGET;
+  const windows = target.includes('windows');
+  const sidecar = `binaries/demo-node-${target}${windows ? '.exe' : ''}`;
   const files: Record<string, string> = {
     [sidecar]: 'node-binary',
     'resources/sidecar-manifest.json': '{}',
@@ -162,7 +166,7 @@ export function createFixture(
   );
   fs.put(
     `${bundle}/bundle-report.json`,
-    reportText(config, overrides.reportTarget),
+    reportText(config, overrides.reportTarget ?? target),
   );
 
   fs.put(
@@ -222,8 +226,13 @@ export function createFixture(
       calls.push(request);
       const code = fixture.exit[request.command] ?? 0;
       if (request.command === 'tauri' && code === 0 && fixture.produce) {
+        const installer = windows
+          ? 'nsis/Demo App-setup.exe'
+          : target.includes('linux')
+            ? 'deb/demo.deb'
+            : 'macos/Demo App.app/Contents/MacOS/demo';
         fs.put(
-          `${request.cwd}/target/${TARGET}/release/bundle/macos/Demo App.app/Contents/MacOS/demo`,
+          `${request.cwd}/target/${target}/release/bundle/${installer}`,
           'bin',
         );
       }
@@ -234,7 +243,7 @@ export function createFixture(
   return fixture;
 }
 
-function reportText(config: Record<string, unknown>, target = TARGET): string {
+function reportText(config: Record<string, unknown>, target: string): string {
   const base = sampleBundleReport();
   return serializeBundleReport({
     ...base,

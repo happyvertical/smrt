@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { makeKey } from '../../wrapper/scripts/minisign-fixture.mjs';
 import { isPackagePattern, matchPackageName } from './graph.js';
 import {
   DEFAULT_SIDECAR_ARGS,
@@ -612,6 +613,92 @@ describe('installer inputs (smrt desktop build)', () => {
       'icons/icon.icns',
     ]);
     expect(parsed.updaterPublicKey).toBe('dW50cnVzdGVkIGNvbW1lbnQ6IHRlc3Q=');
+  });
+
+  const endpoint = 'https://releases.consumer.example/desktop/latest.json';
+  const { pubkey } = makeKey();
+
+  it('only sets an endpoint when the consumer supplies one with a minisign key', () => {
+    expect(
+      parseProductConfig(text({ updaterPublicKey: pubkey })).updaterEndpoint,
+    ).toBeUndefined();
+    expect(
+      parseProductConfig(
+        text({ updaterEndpoint: endpoint, updaterPublicKey: pubkey }),
+      ),
+    ).toMatchObject({
+      updaterEndpoint: endpoint,
+      updaterPublicKey: pubkey,
+    });
+  });
+
+  it.each([
+    null,
+    '',
+    [endpoint],
+    '/desktop/latest.json',
+    'http://releases.consumer.example/desktop/latest.json',
+    'https://',
+    'https:///releases.consumer.example/desktop/latest.json',
+    'https://-bad.example/desktop/latest.json',
+    'https://bad_host.example/desktop/latest.json',
+    'https://localhost/desktop/latest.json',
+    'https://updates.localhost/desktop/latest.json',
+    'https://updates.local/desktop/latest.json',
+    'https://127.0.0.1/desktop/latest.json',
+    'https://[::1]/desktop/latest.json',
+    'https://name:CANARY_SECRET@releases.consumer.example/latest.json',
+    'https://@releases.consumer.example/latest.json',
+    `${endpoint}?token=CANARY_SECRET`,
+    `${endpoint}#`,
+    `${endpoint} `,
+    'https://releases.consumer.example/{{target}}/latest.json',
+    'https://releases.consumer.example/%7B%7Btarget%7D%7D/latest.json',
+    'https://releases.consumer.example/malformed%escape/latest.json',
+    'https://releases.consumer.example:65536/latest.json',
+  ])('rejects an invalid updater endpoint without echoing it (%j)', (updaterEndpoint) => {
+    expect(() =>
+      parseProductConfig(text({ updaterEndpoint, updaterPublicKey: pubkey })),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'config_invalid_field',
+        field: 'updaterEndpoint',
+      }),
+    );
+    expect(
+      failure(() =>
+        parseProductConfig(text({ updaterEndpoint, updaterPublicKey: pubkey })),
+      ).message,
+    ).not.toContain('CANARY_SECRET');
+  });
+
+  const [keyComment, body] = Buffer.from(pubkey, 'base64')
+    .toString('utf8')
+    .split('\n') as [string, string];
+  const wrongAlgorithm = Buffer.from(body, 'base64');
+  wrongAlgorithm.write('ED');
+  const asKey = (bytes: Buffer) =>
+    Buffer.from(
+      `${keyComment}
+${bytes.toString('base64')}
+`,
+    ).toString('base64');
+
+  it.each([
+    undefined,
+    'dW50cnVzdGVkIGNvbW1lbnQ6IHRlc3Q=',
+    `${pubkey}=`,
+    asKey(wrongAlgorithm),
+    asKey(Buffer.from(body, 'base64').subarray(0, -1)),
+  ])('requires the real minisign public key format for an active endpoint', (updaterPublicKey) => {
+    expect(() =>
+      parseProductConfig(text({ updaterEndpoint: endpoint, updaterPublicKey })),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'config_invalid_field',
+        field: 'updaterPublicKey',
+      }),
+    );
   });
 
   it.each([

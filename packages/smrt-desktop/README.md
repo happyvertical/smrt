@@ -384,10 +384,11 @@ and out-of-grammar values are errors, and no error echoes a value):
 }
 ```
 
-`icons` and `updaterPublicKey` are owner inputs for `smrt desktop build` (see
-"Building an installer"): `icons` is a list of up to eight app-relative `.png`,
-`.ico` or `.icns` paths, `updaterPublicKey` the base64 public half of the
-Tauri updater key. Neither has a default and the bundler ignores both.
+`icons`, `updaterPublicKey` and `updaterEndpoint` are owner inputs for
+`smrt desktop build` (see "Building an installer"). `icons` lists up to eight
+app-relative `.png`, `.ico` or `.icns` paths. `updaterPublicKey` is the
+base64 public half of the Tauri updater key. The runtime bundler validates
+these fields when present and leaves installer settings to the builder.
 
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
@@ -803,13 +804,27 @@ symlink), refuses a wrapper whose `Cargo.toml` or `Cargo.lock` version differs
 from the package version (`wrapper_version_drift`), copies the packaged wrapper
 into a scratch directory beside `--out` (the installed package is never written
 to), stages the bundle, copies the icons and writes one config overlay from the
-product identity, the icons, the bundle fragment and `updaterPublicKey`, then
+product identity, the icons, the bundle fragment and updater configuration, then
 runs `tauri build --no-sign --target <triple> --config tauri.build.json
 --bundles <app|nsis|deb> -- --locked` with an allowlisted environment (no
 `APPLE_*`, `TAURI_SIGNING_*` or token reaches a child). The installer is moved
 to `--out` only after everything, including the optional smoke, passed. The
 result is always unsigned (`signed: false`); signing, notarization and
-publishing are the release path's, not this command's.
+publishing are handled by the release workflow.
+
+To configure a feed, set `updaterEndpoint` to one static, canonical HTTPS URL
+on a DNS host the consumer controls, such as
+`https://releases.consumer.example/desktop/latest.json`. The URL cannot
+contain credentials, a query, a fragment, or URL templates. The endpoint
+requires a Tauri minisign Ed25519 public key in `updaterPublicKey`. Existing
+configurations that supply only a key still parse as before.
+
+The consumer build clears updater settings from the wrapper template. It
+embeds the product key and either the one configured endpoint for macOS or
+Windows, or an empty endpoint list when the field is omitted or the target is
+Linux. Updater artifact generation stays off for unsigned builds. This
+configuration prepares the Tauri build plan. The installed updater client and
+signed multi-version verification are tracked in #5955.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data

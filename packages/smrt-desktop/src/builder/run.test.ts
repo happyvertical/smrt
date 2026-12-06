@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { makeKey } from '../../wrapper/scripts/minisign-fixture.mjs';
+import type { TargetTriple } from '../bundler/targets.js';
 import {
   MISSING_UPDATER_KEY_PLACEHOLDER,
   TAURI_CLI_VERSION,
@@ -14,7 +16,14 @@ import {
   createBuildPlan,
   runBuild,
 } from './run.js';
-import { APP, BUNDLE, createFixture, OUT, TARGET } from './testing/fixtures.js';
+import {
+  APP,
+  BUNDLE,
+  createFixture,
+  type Fixture,
+  OUT,
+  TARGET,
+} from './testing/fixtures.js';
 
 const host = { platform: 'darwin' as const, arch: 'arm64', cwd: '/' };
 const plan = (extra: Record<string, unknown> = {}) =>
@@ -31,6 +40,32 @@ async function code(promise: Promise<unknown>): Promise<string> {
     return (error as BuildError).code;
   }
   throw new Error('expected a BuildError');
+}
+
+async function configuredBuild(
+  fixture: Fixture,
+  target = TARGET as TargetTriple,
+) {
+  let defaults: Record<string, unknown> = {};
+  let overlay: Record<string, unknown> = {};
+  const result = await runBuild(plan({ target }), {
+    ...fixture.seams,
+    async run(request) {
+      if (request.command === 'tauri' && request.args[0] === 'build') {
+        const config = request.args[request.args.indexOf('--config') + 1];
+        const readJson = (path: string) =>
+          JSON.parse(
+            new TextDecoder().decode(
+              fixture.fs.files.get(`${request.cwd}/${path}`),
+            ),
+          );
+        defaults = readJson('tauri.conf.json');
+        overlay = readJson(config as string);
+      }
+      return fixture.seams.run(request);
+    },
+  });
+  return { defaults, overlay, result };
 }
 
 describe('createBuildPlan', () => {
@@ -114,22 +149,9 @@ describe('runBuild', () => {
     ).toBe(false);
   });
 
-  it('writes the overlay from the product identity, icons and updater key only', async () => {
-    const fixture = createFixture();
-    let overlay = '';
-    const original = fixture.seams.run;
-    const seams = {
-      ...fixture.seams,
-      async run(request: Parameters<typeof original>[0]) {
-        const path = `${request.cwd}/tauri.build.json`;
-        if (request.command === 'tauri') {
-          overlay = new TextDecoder().decode(fixture.fs.files.get(path));
-        }
-        return original(request);
-      },
-    };
-    await runBuild(plan(), seams);
-    expect(JSON.parse(overlay)).toEqual({
+  it('writes the exact overlay with the product identity and no default endpoint', async () => {
+    const { overlay } = await configuredBuild(createFixture());
+    expect(overlay).toEqual({
       productName: 'Demo App',
       identifier: 'com.example.demo',
       version: '1.2.3',
@@ -137,9 +159,83 @@ describe('runBuild', () => {
         icon: ['icons/product/icon.png', 'icons/product/icon.ico'],
         externalBin: ['binaries/demo-node'],
         resources: { 'resources/': './' },
+        createUpdaterArtifacts: false,
       },
-      plugins: { updater: { pubkey: 'dW50cnVzdGVkIGNvbW1lbnQ6IHRlc3Q=' } },
+      plugins: {
+        updater: { pubkey: 'dW50cnVzdGVkIGNvbW1lbnQ6IHRlc3Q=', endpoints: [] },
+      },
     });
+  });
+
+  it.each([
+    ['aarch64-apple-darwin', 'app', 'Demo App.app'],
+    ['x86_64-apple-darwin', 'app', 'Demo App.app'],
+    ['aarch64-pc-windows-msvc', 'nsis', 'Demo App-setup.exe'],
+    ['x86_64-pc-windows-msvc', 'nsis', 'Demo App-setup.exe'],
+    ['aarch64-unknown-linux-gnu', 'deb', 'demo.deb'],
+    ['x86_64-unknown-linux-gnu', 'deb', 'demo.deb'],
+  ] as const)('uses only the consumer updater config for %s', async (target, bundleKind, installer) => {
+    const updaterEndpoint =
+      'https://releases.consumer.example/desktop/latest.json';
+    const { pubkey: updaterPublicKey } = makeKey();
+    const fixture = createFixture({
+      target,
+      config: { updaterEndpoint, updaterPublicKey },
+    });
+    const drift = JSON.stringify({
+      bundle: { createUpdaterArtifacts: true },
+      plugins: {
+        updater: {
+          pubkey: 'wrapper-key',
+          endpoints: ['https://inherited.example/latest.json'],
+          'dangerous-accept-invalid-certs': true,
+          dangerousInsecureTransportProtocol: true,
+        },
+        other: {},
+      },
+    });
+    fixture.fs.put(`${fixture.seams.wrapperRoot}/tauri.conf.json`, drift);
+    fixture.fs.put(`${APP}/tauri.conf.json`, drift);
+    fixture.fs.put(`${APP}/tauri.macos.conf.json`, drift);
+
+    const { defaults, overlay, result } = await configuredBuild(
+      fixture,
+      target,
+    );
+    expect(defaults.plugins).toEqual({ other: {} });
+    expect(overlay.plugins).toEqual({
+      updater: {
+        pubkey: updaterPublicKey,
+        endpoints: bundleKind === 'deb' ? [] : [updaterEndpoint],
+      },
+    });
+    expect(overlay.bundle).toMatchObject({ createUpdaterArtifacts: false });
+    expect(
+      fixture.calls.find(({ args }) => args[0] === 'build')?.args,
+    ).toContain(bundleKind);
+    expect(result.installers).toEqual([installer]);
+    expect(result.signed).toBe(false);
+  });
+
+  it('refuses an active endpoint with no usable key before attempting the build', async () => {
+    const fixture = createFixture({
+      config: {
+        updaterEndpoint:
+          'https://releases.consumer.example/desktop/latest.json',
+      },
+    });
+    expect(await code(runBuild(plan(), fixture.seams))).toBe('app_invalid');
+    expect(fixture.calls).toEqual([]);
+  });
+
+  it('refuses a malformed wrapper config before attempting the build', async () => {
+    const fixture = createFixture();
+    fixture.fs.put(
+      `${fixture.seams.wrapperRoot}/tauri.conf.json`,
+      '{"plugins":[]}',
+    );
+    expect(await code(runBuild(plan(), fixture.seams))).toBe('wrapper_missing');
+    expect(fixture.calls).toEqual([]);
   });
 
   it('never forwards signing variables or tokens to a child', async () => {
@@ -188,22 +284,6 @@ describe('runBuild', () => {
 
   it('never lets a product without a key inherit the wrapper key', async () => {
     const fixture = createFixture({ config: { updaterPublicKey: undefined } });
-    let overlay = '';
-    const original = fixture.seams.run;
-    const seams = {
-      ...fixture.seams,
-      async run(request: Parameters<typeof original>[0]) {
-        if (request.command === 'tauri') {
-          overlay = new TextDecoder().decode(
-            fixture.fs.files.get(`${request.cwd}/tauri.build.json`),
-          );
-        }
-        return original(request);
-      },
-    };
-    await runBuild(plan(), seams);
-    const pubkey = JSON.parse(overlay).plugins.updater.pubkey;
-    expect(pubkey).toBe(MISSING_UPDATER_KEY_PLACEHOLDER);
     const wrapper = JSON.parse(
       readFileSync(
         join(
@@ -213,6 +293,19 @@ describe('runBuild', () => {
         'utf8',
       ),
     );
+    wrapper.plugins.updater.endpoints = [
+      'https://inherited.example/latest.json',
+    ];
+    fixture.fs.put(
+      `${fixture.seams.wrapperRoot}/tauri.conf.json`,
+      JSON.stringify(wrapper),
+    );
+    const { defaults, overlay } = await configuredBuild(fixture);
+    expect(defaults.plugins).toEqual({});
+    expect(overlay.plugins).toEqual({
+      updater: { pubkey: MISSING_UPDATER_KEY_PLACEHOLDER, endpoints: [] },
+    });
+    const pubkey = MISSING_UPDATER_KEY_PLACEHOLDER;
     expect(pubkey).not.toBe(wrapper.plugins.updater.pubkey);
     expect(pubkey).not.toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
   });

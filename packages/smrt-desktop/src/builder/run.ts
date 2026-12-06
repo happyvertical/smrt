@@ -14,7 +14,7 @@
  *                    `resources/` (what `tauri.bundle.json` points at).
  *  4. `configure`    the product icons are copied in and one config overlay is
  *                    written from the product identity, the icons, the bundle
- *                    fragment and the updater public key. Nothing here
+ *                    fragment and the product's updater configuration. Nothing here
  *                    defaults or generates an owner input.
  *  5. `tauri_build`  `tauri build --no-sign --target <triple> --config ...
  *                    -- --locked`: UNSIGNED. Signing is not part of this
@@ -317,6 +317,23 @@ async function readJsonRecord(
   return record;
 }
 
+async function consumerWrapperConfig(
+  fs: BuildFs,
+  path: string,
+  stage: BuildStage,
+): Promise<Uint8Array> {
+  const config = await readJsonRecord(fs, path, 'wrapper_missing', stage);
+  const defaults = recordOf(config.plugins);
+  if (config.plugins !== undefined && defaults === undefined) {
+    throw new BuildError('wrapper_missing', { stage });
+  }
+  // Tauri merge-patches nested plugin settings. Remove template updater
+  // options (including any transport overrides) before it reads the overlay.
+  const plugins = { ...defaults };
+  delete plugins.updater;
+  return encode(JSON.stringify({ ...config, plugins }));
+}
+
 async function copyFile(
   fs: BuildFs,
   from: string,
@@ -541,9 +558,12 @@ export async function runBuild(
     const wrapperBytes = new Map<string, Uint8Array>();
     try {
       for (const file of WRAPPER_FILES) {
+        const path = join(seams.wrapperRoot, file);
         wrapperBytes.set(
           file,
-          await fs.readFile(join(seams.wrapperRoot, file), MAX_FILE),
+          file === 'tauri.conf.json'
+            ? await consumerWrapperConfig(fs, path, current)
+            : await fs.readFile(path, MAX_FILE),
         );
       }
       for (const file of WRAPPER_SCRIPTS) {
@@ -676,6 +696,9 @@ export async function runBuild(
         current,
       );
     }
+    const kind = installerKindFor(plan.target);
+    const endpoint =
+      kind.bundles === 'deb' ? undefined : config.updaterEndpoint;
     const overlay = {
       productName: report.product.displayName,
       identifier: report.product.bundleId,
@@ -684,9 +707,8 @@ export async function runBuild(
         icon: iconNames.map((name) => `${PRODUCT_ICON_DIR}/${name}`),
         externalBin: [sidecarName],
         resources: { 'resources/': './' },
+        createUpdaterArtifacts: false,
       },
-      // Always written: the wrapper's own tauri.conf.json carries the
-      // maintainers' updater key, which a product must never inherit.
       plugins: {
         ...(config.privateDocuments === undefined
           ? {}
@@ -695,6 +717,7 @@ export async function runBuild(
             }),
         updater: {
           pubkey: config.updaterPublicKey ?? MISSING_UPDATER_KEY_PLACEHOLDER,
+          endpoints: endpoint === undefined ? [] : [endpoint],
         },
       },
     };
@@ -710,7 +733,6 @@ export async function runBuild(
 
     // ---- tauri_build -----------------------------------------------------
     stage('tauri_build');
-    const kind = installerKindFor(plan.target);
     const buildCode = await seams.run({
       command: 'tauri',
       args: [
