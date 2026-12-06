@@ -8,6 +8,9 @@ broke, or took longer than it should have, tell us.
 
 - **Questions, first impressions, "I tried X and…"**: start a
   [discussion](https://github.com/happyvertical/smrt/discussions).
+- **Support and security**: see [SUPPORT.md](SUPPORT.md) for where to ask and
+  what to expect (community, best-effort, no SLA), and [SECURITY.md](SECURITY.md)
+  to report a vulnerability privately.
 - **Bugs**: open an [issue](https://github.com/happyvertical/smrt/issues/new/choose)
   with a minimal reproduction.
 - **Docs and examples**: small fixes are welcome as pull requests directly.
