@@ -60,6 +60,18 @@ export {
   TenantJobCapExceededError,
 } from './background-policy.js';
 export {
+  type DeviceExecutionAcknowledgement,
+  type DeviceExecutionLease,
+  type DeviceExecutionLeaseRef,
+  type DeviceExecutionOptions,
+  type DeviceExecutionState,
+  type DeviceExecutionStatus,
+  DeviceExecutionStore,
+  type DeviceExecutionTarget,
+  type EnqueueDeviceExecutionInput,
+  SmrtDeviceExecution,
+} from './device-execution-lease.js';
+export {
   createHmacDurableJobPayloadSigner,
   type DurableJobPayloadIntegrity,
   type DurableJobPayloadSigner,

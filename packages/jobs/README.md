@@ -67,6 +67,55 @@ Background job execution for s-m-r-t objects. Provides persistent queue storage,
 pnpm add @happyvertical/smrt-jobs
 ```
 
+## Device execution leases
+
+`DeviceExecutionStore` is a server-side queue for approved work assigned to
+one enrolled device. Run `smrt db:migrate` before using it. The store supports
+SQLite and PostgreSQL. Its internal table has REST, CLI and MCP generation
+disabled.
+
+The server derives `DeviceExecutionTarget` from the authoritative enrollment
+and active membership. The target contains canonical UUIDs for the tenant,
+membership and device, plus the enrollment's positive integer generation.
+Resolve authority again for each call. If device requests can race with
+revocation, serialize both on the authoritative enrollment record. Use the
+same caller-owned transaction to resolve and lock that record and to call the
+store. When revoking or replacing a generation, invalidate authority and call
+`invalidate(oldTarget, { transaction })` before committing both changes. Take
+the enrollment lock before the execution row. The host owns authentication,
+authorization and validity of the application records.
+
+1. Admit an approved application work UUID with `enqueue(target, { workId })`.
+2. `claim(target, leaseMs)` returns a work reference, a fresh lease reference
+   and its deadline, or `null` when nothing is available. The application
+   resolves the work reference to its approved operation.
+3. `start(target, lease.ref)` succeeds once. The device may dispatch only
+   after receiving that successful response and the server must commit
+   before sending it. A lost start response leaves execution ambiguous.
+4. `acknowledge(target, lease.ref, { status, resultId })` commits one
+   `completed` or `failed` result before the deadline. An identical retry
+   returns `replayed`, including past the deadline. A stale or conflicting
+   acknowledgement returns `null`. Use a stable application result UUID
+   when committing result data with the acknowledgement. Roll back any
+   speculative application write if the acknowledgement is rejected.
+
+`expire(target)` releases expired leases for work that never started and
+settles expired starts as `uncertain`. `claim` can also replace an expired,
+unstarted lease before the sweep runs. A cancellation or generation
+invalidation settles pending and leased records as `cancelled` and started
+records as `uncertain`. These operations leave committed acknowledgements
+intact. `get(target, executionId)` reports the durable state, so run
+`expire` first when a read must reflect an elapsed lease deadline.
+
+Local `TaskRunner` claims mark work running immediately and its recovery
+uses worker liveness. Device execution needs a separate durable start fence
+and must never replay a started record. The device store uses the runner's
+atomic claim pattern on its own table, outside the runner's recovery, retry
+and retention paths. The queue carries UUID references for work and results.
+Choose retention at the application boundary based on how long devices may
+retry acknowledgements and how long the application must reconcile uncertain
+work.
+
 ## Usage
 
 ### Add background capabilities to a SmrtObject

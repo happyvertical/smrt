@@ -5050,6 +5050,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-jobs:SmrtDeviceExecution",
+    "issue": 5977,
+    "nearest": [
+      "@happyvertical/smrt-jobs:SmrtJob",
+      "@happyvertical/smrt-jobs:SmrtWorker"
+    ],
+    "reason": "Local jobs start on claim and recover by worker liveness. Device work requires target and enrollment fences, a separate durable start, and an uncertain terminal state that local job recovery cannot replay. This model supports schema activation with generated API, CLI and MCP disabled."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-jobs:SmrtJob",
     "grandfathered": true
   },
