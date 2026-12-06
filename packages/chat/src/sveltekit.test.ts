@@ -5750,5 +5750,35 @@ describe('mountAssistantRoutes', () => {
     } finally {
       persistentConflictSpy.mockRestore();
     }
+
+    // Session reload failure after startThread still cleans up the thread and leaves no unscoped thread.
+    const origFindSessions = ChatService.prototype.findActiveAgentSessions;
+    let findCallCount = 0;
+    const reloadFailSpy = vi
+      .spyOn(ChatService.prototype, 'findActiveAgentSessions')
+      .mockImplementation(async function (this: ChatService, params) {
+        findCallCount += 1;
+        if (findCallCount === 1) {
+          throw new Error('Transient reload outage');
+        }
+        return await origFindSessions.call(this, params);
+      });
+    try {
+      const reloadFailedRes = await call(routes, 'POST', 'threads', {
+        body: {
+          title: 'Reload Failure Rollback Thread',
+          contextScope: { sectionId: 'projects', label: 'Reload Rollback' },
+        },
+      });
+      expect(reloadFailedRes.status).toBe(500);
+    } finally {
+      reloadFailSpy.mockRestore();
+    }
+    const afterReloadRollback = await transport.listThreads();
+    expect(
+      afterReloadRollback.some(
+        (t) => t.title === 'Reload Failure Rollback Thread',
+      ),
+    ).toBe(false);
   });
 });

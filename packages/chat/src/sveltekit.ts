@@ -965,25 +965,42 @@ async function persistThreadScopeWithRetry(
   scope: AssistantThreadContextScope,
 ): Promise<void> {
   let lastError: unknown;
-  for (let attempt = 0; attempt < MAX_SESSION_SCOPE_SAVE_ATTEMPTS; attempt++) {
-    const freshSession = (await reloadSession()) ?? fallbackSession;
-    const existingScopes = readThreadContextScopes(freshSession);
-    try {
-      await freshSession.updateSessionContext({
-        [SESSION_THREAD_SCOPES_FIELD]: {
-          ...existingScopes,
-          [String(createdThread.id)]: scope,
-        },
-      });
-      return;
-    } catch (error) {
-      lastError = error;
-      if ((error as { code?: unknown })?.code !== 'RUNTIME_REVISION_CONFLICT') {
-        break;
+  try {
+    for (
+      let attempt = 0;
+      attempt < MAX_SESSION_SCOPE_SAVE_ATTEMPTS;
+      attempt++
+    ) {
+      const freshSession = (await reloadSession()) ?? fallbackSession;
+      const existingScopes = readThreadContextScopes(freshSession);
+      try {
+        await freshSession.updateSessionContext({
+          [SESSION_THREAD_SCOPES_FIELD]: {
+            ...existingScopes,
+            [String(createdThread.id)]: scope,
+          },
+        });
+        return;
+      } catch (error) {
+        lastError = error;
+        if (
+          (error as { code?: unknown })?.code !== 'RUNTIME_REVISION_CONFLICT'
+        ) {
+          break;
+        }
       }
     }
+  } catch (error) {
+    lastError = error;
   }
-  await createdThread.delete().catch(() => {});
+  try {
+    await createdThread.delete();
+  } catch (cleanupError) {
+    throw new Error(
+      'Failed to persist thread contextScope and clean up uncommitted thread.',
+      { cause: { error: lastError, cleanupError } },
+    );
+  }
   throw lastError;
 }
 

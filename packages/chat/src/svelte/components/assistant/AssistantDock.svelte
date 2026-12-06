@@ -485,14 +485,19 @@ let handledRequestedThreadKey: {
   registry: DataSurfaceRegistry;
   threadId: string;
 } | null = null;
+let requestedThreadError: string | null = null;
 async function openRequestedThread(
   target: string,
   currentTransport: AssistantTransport,
   currentRegistry: DataSurfaceRegistry,
+  skipListRefresh = false,
 ) {
-  if (!controller.threads.some((candidate) => candidate.id === target)) {
+  requestedThreadError = null;
+  if (
+    !skipListRefresh &&
+    !controller.threads.some((candidate) => candidate.id === target)
+  ) {
     await controller.loadThreads();
-    if (controller.error) return;
   }
   if (
     transport !== currentTransport ||
@@ -505,10 +510,14 @@ async function openRequestedThread(
   if (
     transport === currentTransport &&
     registry === currentRegistry &&
-    requestedThreadId === target &&
-    controller.activeThreadId === target
+    requestedThreadId === target
   ) {
-    onthreadopen?.(target);
+    if (controller.activeThreadId === target) {
+      requestedThreadError = null;
+      onthreadopen?.(target);
+    } else if (controller.error) {
+      requestedThreadError = controller.error;
+    }
   }
 }
 
@@ -516,6 +525,7 @@ $effect(() => {
   const target = requestedThreadId;
   if (!target) {
     handledRequestedThreadKey = null;
+    requestedThreadError = null;
     return;
   }
   const currentTransport = transport;
@@ -625,6 +635,21 @@ function mostRecentThreadId(): string | undefined {
   return best?.id;
 }
 
+function reconcileSupersededStartupError(
+  current: AssistantTransport,
+  fresh: boolean,
+) {
+  if (transport !== current || fresh || !requestedThreadId) return;
+  if (requestedThreadError && !controller.activeThreadId) {
+    controller.setError(requestedThreadError);
+  } else if (
+    controller.activeThreadId === requestedThreadId &&
+    !requestedThreadError
+  ) {
+    controller.setError(null);
+  }
+}
+
 async function startConversation(fresh = false) {
   if (!fresh && requestedThreadId) return;
   const current = transport;
@@ -638,10 +663,13 @@ async function startConversation(fresh = false) {
       }
       threadId = (await controller.createThread(SINGLE_THREAD_TITLE)).id;
     }
-    if (transport !== current || (!fresh && requestedThreadId)) return;
+    if (transport !== current || (!fresh && requestedThreadId)) {
+      reconcileSupersededStartupError(current, fresh);
+      return;
+    }
     await controller.openThread(threadId);
   } catch {
-    // createThread already recorded the failure on controller.error.
+    reconcileSupersededStartupError(current, fresh);
   } finally {
     if (bootstrapTransport === current) bootstrapTransport = null;
   }
@@ -649,6 +677,7 @@ async function startConversation(fresh = false) {
 
 async function retryConversation() {
   controller.setError(null);
+  requestedThreadError = null;
   const target = requestedThreadId;
   const currentTransport = transport;
   const currentRegistry = registry;
@@ -663,12 +692,11 @@ async function retryConversation() {
   await controller.loadThreads();
   if (
     target &&
-    !controller.error &&
     transport === currentTransport &&
     registry === currentRegistry &&
     requestedThreadId === target
   ) {
-    await openRequestedThread(target, currentTransport, currentRegistry);
+    await openRequestedThread(target, currentTransport, currentRegistry, true);
   }
   // Otherwise, a successful load re-arms the single-mode effect below.
 }

@@ -1625,7 +1625,10 @@ describe('AssistantDock (mounted component)', () => {
         },
       );
       const origCreate =
-        deferredTransport.createThread!.bind(deferredTransport);
+        deferredTransport.createThread?.bind(deferredTransport);
+      if (!origCreate) {
+        throw new Error('Expected createThread on in-memory transport');
+      }
       let resolveCreate!: (
         thread: Awaited<ReturnType<typeof origCreate>>,
       ) => void;
@@ -1678,6 +1681,125 @@ describe('AssistantDock (mounted component)', () => {
       expect(deferredCtrl?.activeThreadId).toBe(requested.id);
       expect(deferredOnOpen).toHaveBeenCalledWith(requested.id);
       deferredView.unmount();
+
+      // 3) In single mode, deferred startup resolving after requestedThreadId fails must NOT erase Retry.
+      const raceFailTransport = createInMemoryAssistantTransport();
+      const raceTarget = await raceFailTransport.createThread('Race Target');
+      await raceFailTransport.sendMessage({
+        threadId: raceTarget.id,
+        content: 'Recovered after superseded startup',
+        clientRequestId: 'race-retry-1',
+      });
+      let raceFirstList = true;
+      const origRaceList =
+        raceFailTransport.listThreads.bind(raceFailTransport);
+      vi.spyOn(raceFailTransport, 'listThreads').mockImplementation(
+        async () => {
+          if (raceFirstList) {
+            raceFirstList = false;
+            return [];
+          }
+          return await origRaceList();
+        },
+      );
+      const origRaceCreate =
+        raceFailTransport.createThread?.bind(raceFailTransport);
+      if (!origRaceCreate) {
+        throw new Error('Expected createThread on raceFailTransport');
+      }
+      let resolveRaceCreate!: (
+        thread: Awaited<ReturnType<typeof origRaceCreate>>,
+      ) => void;
+      vi.spyOn(raceFailTransport, 'createThread').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveRaceCreate = resolve;
+          }),
+      );
+      const origRaceMessages =
+        raceFailTransport.loadMessages.bind(raceFailTransport);
+      let failRaceMessagesOnce = true;
+      vi.spyOn(raceFailTransport, 'loadMessages').mockImplementation(
+        async (threadId) => {
+          if (threadId === raceTarget.id && failRaceMessagesOnce) {
+            failRaceMessagesOnce = false;
+            throw new Error('Requested thread transient load error');
+          }
+          return await origRaceMessages(threadId);
+        },
+      );
+
+      const raceRegistry = createDataSurfaceRegistry();
+      const raceOnOpen = vi.fn();
+      const raceView = render(AssistantDock, {
+        props: {
+          transport: raceFailTransport,
+          registry: raceRegistry,
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: null,
+          onthreadopen: raceOnOpen,
+        },
+      });
+      await vi.waitFor(() => {
+        expect(resolveRaceCreate).toBeDefined();
+      });
+
+      await raceView.rerender({
+        transport: raceFailTransport,
+        registry: raceRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: raceTarget.id,
+        onthreadopen: raceOnOpen,
+      });
+      const raceRetryBtnBeforeResolve = await screen.findByRole('button', {
+        name: /Try again/i,
+      });
+      expect(raceRetryBtnBeforeResolve).toBeInTheDocument();
+
+      // Superseded startup thread resolves AFTER the requested thread open failed.
+      resolveRaceCreate(await origRaceCreate('Conversation'));
+      await new Promise((r) => setTimeout(r, 20));
+
+      const raceRetryBtnAfterResolve = await screen.findByRole('button', {
+        name: /Try again/i,
+      });
+      await userEvent.click(raceRetryBtnAfterResolve);
+      expect(
+        await screen.findByText('Recovered after superseded startup'),
+      ).toBeInTheDocument();
+      expect(raceOnOpen).toHaveBeenCalledWith(raceTarget.id);
+      raceView.unmount();
+
+      // 4) Failed list refresh in multiple mode still directly opens a valid requestedThreadId.
+      const listFailTransport = createInMemoryAssistantTransport();
+      const directThread =
+        await listFailTransport.createThread('Direct Thread');
+      await listFailTransport.sendMessage({
+        threadId: directThread.id,
+        content: 'Direct open survives failed list refresh',
+        clientRequestId: 'direct-1',
+      });
+      vi.spyOn(listFailTransport, 'listThreads').mockRejectedValue(
+        new Error('List refresh failed'),
+      );
+      const listFailOnOpen = vi.fn();
+      const listFailView = render(AssistantDock, {
+        props: {
+          transport: listFailTransport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          conversations: 'multiple',
+          requestedThreadId: directThread.id,
+          onthreadopen: listFailOnOpen,
+        },
+      });
+      expect(
+        await screen.findByText('Direct open survives failed list refresh'),
+      ).toBeInTheDocument();
+      expect(listFailOnOpen).toHaveBeenCalledWith(directThread.id);
+      listFailView.unmount();
     });
   });
 });
