@@ -55,6 +55,7 @@ import {
 import { formatAssistantDockStatus } from './assistant-status.js';
 import type {
   AssistantAttachmentRef,
+  AssistantCreateThreadOptions,
   AssistantMessage,
   AssistantTransport,
 } from './assistant-transport.js';
@@ -254,6 +255,16 @@ export interface Props {
    * because AI is off or not set up (`ai_unavailable`), the dock shows
    * "AI is off" with a link here instead of an error. */
   aiSettingsHref?: string;
+  /** Request opening a specific thread id (e.g. clicked from sidebar navigation). */
+  requestedThreadId?: string | null;
+  /** Fired after a thread is selected or opened inside the dock. */
+  onthreadopen?: (threadId: string) => void;
+  /** Optional metadata/context applied when creating a new thread from the dock. */
+  createThreadOptions?:
+    | AssistantCreateThreadOptions
+    | (() => AssistantCreateThreadOptions | undefined);
+  /** Default title used when creating a new thread from the dock. */
+  defaultThreadTitle?: string;
 }
 
 const {
@@ -296,6 +307,10 @@ const {
   sendOnPauseMs,
   speaking = false,
   aiSettingsHref,
+  requestedThreadId = null,
+  onthreadopen,
+  createThreadOptions,
+  defaultThreadTitle,
 }: Props = $props();
 const i18n = useI18n();
 const { t } = i18n;
@@ -420,6 +435,37 @@ $effect(() => {
     oncontroller?.(controller);
   });
   return () => controller.dispose();
+});
+
+let lastRequestedThreadId: string | null = null;
+$effect(() => {
+  const target = requestedThreadId;
+  if (!target) {
+    lastRequestedThreadId = null;
+    return;
+  }
+  if (controller.threadsLoading) return;
+  if (
+    lastRequestedThreadId === target &&
+    controller.activeThreadId === target
+  ) {
+    return;
+  }
+  lastRequestedThreadId = target;
+  const currentTransport = transport;
+  void untrack(async () => {
+    if (!controller.threads.some((candidate) => candidate.id === target)) {
+      await controller.loadThreads();
+    }
+    if (transport !== currentTransport || requestedThreadId !== target) return;
+    await controller.openThread(target);
+    if (
+      transport === currentTransport &&
+      controller.activeThreadId === target
+    ) {
+      onthreadopen?.(target);
+    }
+  });
 });
 
 const attentionRequired = $derived(
@@ -631,11 +677,22 @@ async function handleClearConversation() {
   await startConversation(true);
 }
 
+function resolvedCreateThreadOptions():
+  | AssistantCreateThreadOptions
+  | undefined {
+  return typeof createThreadOptions === 'function'
+    ? createThreadOptions()
+    : createThreadOptions;
+}
+
 async function handleSelectThread(threadId: string) {
   closeThreads();
   // openThread() catches internally and records any failure on
   // controller.error (cycle-2 second final finding 2) — never rejects.
   await controller.openThread(threadId);
+  if (controller.activeThreadId === threadId) {
+    onthreadopen?.(threadId);
+  }
 }
 
 async function handleCreateThread() {
@@ -645,10 +702,16 @@ async function handleCreateThread() {
   // controller.error by createThread itself (cycle-2 second final finding 2).
   closeThreads();
   try {
-    const thread = await controller.createThread(
-      t(L['chat.assistantdock.new_conversation']),
-    );
+    const createOpts = resolvedCreateThreadOptions();
+    const title =
+      defaultThreadTitle ||
+      createOpts?.contextScope?.label ||
+      t(L['chat.assistantdock.new_conversation']);
+    const thread = await controller.createThread(title, createOpts);
     await controller.openThread(thread.id);
+    if (controller.activeThreadId === thread.id) {
+      onthreadopen?.(thread.id);
+    }
   } catch {
     // Already surfaced via controller.error.
   }

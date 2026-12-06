@@ -934,6 +934,16 @@ export class ChatService {
     maxTokens?: number;
     maxMessages?: number;
     sessionKey?: string | null;
+    /** Force creating a fresh session & room rather than reusing an active session. */
+    createNew?: boolean;
+    /** Optional title stored on the session's backing agent ChatRoom. */
+    title?: string;
+    /**
+     * Optional structured metadata stored on `AgentSession.sessionContext`
+     * (e.g. contextual form/record scope). `sessionKey` remains authoritative
+     * for `__sessionKey`.
+     */
+    sessionContext?: Record<string, unknown>;
     /**
      * Profile the agent authors as (#2995). Optional: when omitted the agent's
      * `bot` Profile is resolved (created on first use) from `agentId`. Supply
@@ -965,12 +975,14 @@ export class ChatService {
     // Check for existing active session first to avoid orphaned rooms. When a
     // sessionKey is supplied the reuse lookup is narrowed to a matching key so a
     // session opened for a different subject is never reused/rewritten here.
-    const existingSession = await this.#agentSessions.findActiveSession(
-      params.agentId,
-      participantProfileId,
-      params.tenantId,
-      sessionKey,
-    );
+    const existingSession = params.createNew
+      ? null
+      : await this.#agentSessions.findActiveSession(
+          params.agentId,
+          participantProfileId,
+          params.tenantId,
+          sessionKey,
+        );
     if (existingSession && existingSession.tenantId === params.tenantId) {
       if (existingSession.chatRoomId) {
         // Tenant-bind the room lookup (S5 #1392): the session's chatRoomId must
@@ -1030,7 +1042,7 @@ export class ChatService {
     // Create an agent-type room for this session
     const room = await this.#rooms.create({
       tenantId: params.tenantId,
-      name: '',
+      name: params.title ?? '',
       roomType: 'agent',
       createdByProfileId: participantProfileId,
       status: 'active',
@@ -1065,6 +1077,8 @@ export class ChatService {
       chatRoomId: room.id as string,
       systemPrompt: params.systemPrompt,
       sessionKey,
+      createNew: params.createNew,
+      sessionContext: params.sessionContext,
     });
 
     if (params.maxTokens) session.maxTokens = params.maxTokens;

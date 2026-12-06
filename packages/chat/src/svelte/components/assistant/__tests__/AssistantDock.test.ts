@@ -1377,4 +1377,67 @@ describe('AssistantDock (mounted component)', () => {
       expect(container.querySelector('img')).toBeNull();
     });
   });
+
+  describe('requestedThreadId & createThreadOptions contextual selection', () => {
+    it('opens requestedThreadId automatically on mount and when changed, and forwards createThreadOptions', async () => {
+      const transport = createInMemoryAssistantTransport();
+      const first = await transport.createThread('Workspace general');
+      const second = await transport.createThread('Lead: Acme Co', {
+        contextScope: {
+          sectionId: 'sales',
+          parentType: 'lead',
+          parentId: 'lead-1',
+          label: 'Acme Co',
+        },
+      });
+      await transport.sendMessage({
+        threadId: second.id,
+        content: 'Qualify Acme Co',
+        clientRequestId: 'req-1',
+      });
+      const createSpy = vi.spyOn(transport, 'createThread');
+      const onthreadopen = vi.fn();
+
+      const view = render(AssistantDock, {
+        props: {
+          transport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          requestedThreadId: second.id,
+          onthreadopen,
+          createThreadOptions: {
+            contextScope: {
+              sectionId: 'support',
+              label: 'New Case',
+            },
+          },
+        },
+      });
+
+      expect(await screen.findByText('Qualify Acme Co')).toBeInTheDocument();
+      expect(onthreadopen).toHaveBeenCalledWith(second.id);
+
+      await view.rerender({
+        transport,
+        registry: createDataSurfaceRegistry(),
+        contextMode: 'server',
+        requestedThreadId: first.id,
+        onthreadopen,
+      });
+
+      await vi.waitFor(() => {
+        expect(onthreadopen).toHaveBeenCalledWith(first.id);
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /New conversation/i }),
+      );
+      expect(createSpy).toHaveBeenCalledWith('New Case', {
+        contextScope: {
+          sectionId: 'support',
+          label: 'New Case',
+        },
+      });
+    });
+  });
 });

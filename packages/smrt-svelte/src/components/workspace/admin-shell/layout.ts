@@ -26,6 +26,7 @@ import type {
   ShellNavGroup,
   ShellNavItem,
   ShellPanelDefaults,
+  ShellSidebarPresentation,
 } from './types.js';
 
 /** The only layout format version this package reads and writes. */
@@ -111,6 +112,16 @@ export interface ShellLayout {
   /** Per edge panel overrides. */
   panels?: Partial<Record<PanelEdge, ShellLayoutPanel>>;
   /**
+   * User override of the left sidebar navigation presentation (`'contextual-tree'`
+   * or `'palette'`). Omit to follow the host shell's default.
+   */
+  navPresentation?: ShellSidebarPresentation;
+  /**
+   * Render the top header band (`true` by default; `false` suppresses it on
+   * desktop and tablet viewports so main and sidebars start flush at `y = 0`).
+   */
+  header?: boolean;
+  /**
    * Shell item id (`dock:<tool>`, `slot:<slot>`, or a host `slotItems` id) to
    * the slot the user moved it to. Applied before the hidden-region fallback;
    * unknown ids and slots are ignored. Items placed into a slot follow the
@@ -168,6 +179,13 @@ export function createShellLayout(): ShellLayout {
   return { version: SHELL_LAYOUT_VERSION };
 }
 
+/** True when `value` is a recognized {@link ShellSidebarPresentation}. */
+export function isShellSidebarPresentation(
+  value: unknown,
+): value is ShellSidebarPresentation {
+  return value === 'contextual-tree' || value === 'palette';
+}
+
 /** A layout with no customization (nothing to apply). */
 export function isShellLayoutEmpty(layout: ShellLayout | null | undefined) {
   if (!layout) return true;
@@ -180,6 +198,8 @@ export function isShellLayoutEmpty(layout: ShellLayout | null | undefined) {
     !hasKeys(layout.items) &&
     !layout.customSections?.length &&
     !hasKeys(layout.panels) &&
+    !layout.navPresentation &&
+    layout.header !== false &&
     !hasKeys(layout.placements)
   );
 }
@@ -324,6 +344,13 @@ export function normalizeShellLayout(input: unknown): ShellLayout {
       if (hasKeys(panel)) panels[edge] = panel;
     }
     if (hasKeys(panels)) layout.panels = panels;
+  }
+
+  if (isShellSidebarPresentation(input.navPresentation)) {
+    layout.navPresentation = input.navPresentation;
+  }
+  if (input.header === false) {
+    layout.header = false;
   }
 
   const placements = readPlacements(input.placements);
@@ -611,6 +638,8 @@ function compact(layout: ShellLayout): ShellLayout {
     next.customSections = layout.customSections;
   }
   if (hasKeys(layout.panels)) next.panels = layout.panels;
+  if (layout.navPresentation) next.navPresentation = layout.navPresentation;
+  if (layout.header === false) next.header = false;
   if (hasKeys(layout.placements)) next.placements = layout.placements;
   return next;
 }
@@ -1108,4 +1137,27 @@ export function resetShellItemPlacement(
   const placements = { ...current.placements };
   delete placements[itemId];
   return compact({ ...current, placements });
+}
+
+/**
+ * Set or clear the user's sidebar presentation override (`'contextual-tree'`
+ * or `'palette'`). Passing `null`, an invalid value, or `defaultPresentation`
+ * removes the override to keep the layout sparse.
+ */
+export function setShellNavPresentation(
+  layout: ShellLayout | null | undefined,
+  presentation: ShellSidebarPresentation | null | undefined,
+  defaultPresentation?: ShellSidebarPresentation,
+): ShellLayout {
+  const current = normalizeShellLayout(layout ?? createShellLayout());
+  const next = { ...current };
+  if (
+    !isShellSidebarPresentation(presentation) ||
+    presentation === defaultPresentation
+  ) {
+    delete next.navPresentation;
+  } else {
+    next.navPresentation = presentation;
+  }
+  return compact(next);
 }

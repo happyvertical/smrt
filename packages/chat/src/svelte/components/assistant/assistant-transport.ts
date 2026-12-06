@@ -49,12 +49,31 @@ import {
  */
 import type { AssistantAnswerQuestionInput } from './assistant-question.js';
 
+/** Contextual form/record/section binding stored with an assistant thread. */
+export interface AssistantThreadContextScope {
+  sectionId?: string;
+  parentType?: string;
+  parentId?: string;
+  surfaceId?: string;
+  label?: string;
+  href?: string;
+}
+
+/** Optional metadata when creating a contextual assistant thread. */
+export interface AssistantCreateThreadOptions {
+  contextScope?: AssistantThreadContextScope | null;
+  sessionKey?: string;
+}
+
 export interface AssistantThreadSummary {
   id: string;
   title: string;
   isResolved: boolean;
   messageCount: number;
   lastMessageAt?: string | Date | null;
+  status?: string;
+  contextScope?: AssistantThreadContextScope | null;
+  isCurrentContext?: boolean;
 }
 
 export interface AssistantMessage {
@@ -263,7 +282,10 @@ export interface AssistantTransport {
   listThreads(): Promise<AssistantThreadSummary[]>;
   /** Creates another conversation when the backend supports multiple threads.
    * Omit this method for a fixed, single-session assistant. */
-  createThread?(title: string): Promise<AssistantThreadSummary>;
+  createThread?(
+    title: string,
+    options?: AssistantCreateThreadOptions,
+  ): Promise<AssistantThreadSummary>;
   loadMessages(threadId: string): Promise<AssistantMessage[]>;
   sendMessage(
     input: AssistantSendMessageInput,
@@ -367,7 +389,10 @@ export function createInMemoryAssistantTransport(
       ? { listModels: async () => options.models as ModelOption[] }
       : {}),
 
-    async createThread(title: string) {
+    async createThread(
+      title: string,
+      createOptions?: AssistantCreateThreadOptions,
+    ) {
       const id = createId();
       const thread: AssistantThreadSummary = {
         id,
@@ -375,6 +400,9 @@ export function createInMemoryAssistantTransport(
         isResolved: false,
         messageCount: 0,
         lastMessageAt: new Date(now()),
+        ...(createOptions?.contextScope
+          ? { contextScope: createOptions.contextScope }
+          : {}),
       };
       threads.set(id, thread);
       messages.set(id, []);

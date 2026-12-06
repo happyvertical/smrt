@@ -15,6 +15,15 @@
  */
 
 export * from './components/activity/index.js';
+export {
+  SectionBar,
+  type SectionBarBreadcrumb,
+  type SectionBarItem,
+  type SectionBarStatus,
+  type SectionBarTone,
+  SectionPage,
+  type SectionPageMaxWidth,
+} from './components/app/index.js';
 export * from './components/audit/index.js';
 // Form components
 export * from './components/forms/index.js';

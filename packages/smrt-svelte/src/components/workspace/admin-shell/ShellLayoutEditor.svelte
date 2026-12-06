@@ -163,6 +163,31 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
         {/if}
       </div>
     {/each}
+    <div class="smrt-shell-layout-editor__row" data-smrt-part="controls">
+      <span>{t(M['ui.shell_layout_editor.sidebar_style'])}</span>
+      <div
+        class="smrt-shell-layout-editor__style-group"
+        role="group"
+        aria-label={t(M['ui.shell_layout_editor.sidebar_style'])}
+      >
+        <Button
+          variant={layout.navPresentation === 'contextual-tree' ? 'primary' : 'secondary'}
+          size="sm"
+          aria-pressed={layout.navPresentation === 'contextual-tree'}
+          onclick={() => layout.setNavPresentation('contextual-tree')}
+        >
+          {t(M['ui.shell_layout_editor.style_contextual_tree'])}
+        </Button>
+        <Button
+          variant={layout.navPresentation === 'palette' ? 'primary' : 'secondary'}
+          size="sm"
+          aria-pressed={layout.navPresentation === 'palette'}
+          onclick={() => layout.setNavPresentation('palette')}
+        >
+          {t(M['ui.shell_layout_editor.style_palette'])}
+        </Button>
+      </div>
+    </div>
   </fieldset>
 
   <div class="smrt-shell-layout-editor__body" data-smrt-part="body">
@@ -240,6 +265,7 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
           <TenantNav
             items={applied.nav}
             groups={applied.groups}
+            navPresentation={layout.navPresentation}
             {iconComponent}
             aria-label={t(M['ui.shell_layout_editor.preview_label'])}
           />
@@ -285,6 +311,12 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--smrt-spacing-4);
+  }
+  .smrt-shell-layout-editor__style-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-2);
   }
   .smrt-shell-layout-editor__body {
     display: grid;

@@ -258,6 +258,26 @@ function checkLayout(value: unknown, diagnostics: CookbookDiagnostic[]) {
       }
     }
   }
+  if (
+    value.navPresentation !== undefined &&
+    value.navPresentation !== 'contextual-tree' &&
+    value.navPresentation !== 'palette'
+  ) {
+    error(
+      diagnostics,
+      'invalid_value',
+      'layout.navPresentation',
+      'layout.navPresentation must be "contextual-tree" or "palette"',
+    );
+  }
+  if (value.header !== undefined && typeof value.header !== 'boolean') {
+    error(
+      diagnostics,
+      'invalid_type',
+      'layout.header',
+      'layout.header must be a boolean',
+    );
+  }
   for (const key of ['sections', 'items', 'panels'] as const) {
     if (
       value[key] !== undefined &&

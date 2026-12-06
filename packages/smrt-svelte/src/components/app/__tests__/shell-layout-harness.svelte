@@ -6,6 +6,7 @@ import type {
   ShellNavGroup,
   ShellNavItem,
   ShellPanelDefaults,
+  ShellSidebarPresentation,
 } from '../../workspace/admin-shell/types.js';
 import AppShell from '../AppShell.svelte';
 import Probe from './shell-layout-probe.svelte';
@@ -20,6 +21,7 @@ let {
   nav = [],
   navGroups = [],
   config,
+  navPresentation = 'contextual-tree',
   storageKey = 'layout-test',
   editor = true,
   edgeToggles = false,
@@ -31,6 +33,7 @@ let {
   nav?: ShellNavItem[];
   navGroups?: ShellNavGroup[];
   config?: ShellPanelDefaults;
+  navPresentation?: ShellSidebarPresentation;
   storageKey?: string;
   editor?: boolean;
   edgeToggles?: boolean;
@@ -48,12 +51,12 @@ function change(next: ShellLayout) {
 </script>
 
 {#if mode === 'default'}
-  <AppShell {nav} {navGroups} {config} {storageKey} {edgeToggles}>
+  <AppShell {nav} {navGroups} {config} {navPresentation} {storageKey} {edgeToggles}>
     {#if onApi}<Probe {onApi} />{/if}
     {#if editor}<ShellLayoutEditor />{/if}
   </AppShell>
 {:else}
-  <AppShell {nav} {navGroups} {config} {storageKey} {edgeToggles} layout={current} onlayoutchange={change}>
+  <AppShell {nav} {navGroups} {config} {navPresentation} {storageKey} {edgeToggles} layout={current} onlayoutchange={change}>
     {#if onApi}<Probe {onApi} />{/if}
     {#if editor}<ShellLayoutEditor />{/if}
   </AppShell>

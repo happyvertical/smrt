@@ -18,6 +18,7 @@ import {
   type ShellLayout,
   type ShellNavModelSection,
   setShellLayoutPanel,
+  setShellNavPresentation,
   setShellSectionIcon,
   setShellSectionTitleVisible,
   showShellEntry,
@@ -34,6 +35,7 @@ import type {
   ShellNavGroup,
   ShellNavItem,
   ShellPanelDefaults,
+  ShellSidebarPresentation,
 } from './types.js';
 import { PANEL_EDGES } from './types.js';
 
@@ -56,6 +58,8 @@ export interface ShellLayoutControllerOptions {
    * "not offered": `editing` stays false and `setEditing(true)` is refused.
    */
   editable?: () => boolean;
+  /** Host's default sidebar presentation when the user has not overridden it. */
+  defaultNavPresentation?: () => ShellSidebarPresentation;
   /** Store the next layout (and notify the host). */
   commit: (layout: ShellLayout) => void;
 }
@@ -216,6 +220,26 @@ export class ShellLayoutController {
   isRegionVisible(region: ShellRegion): boolean {
     const edge = REGION_EDGE[region];
     return this.panels.find((panel) => panel.edge === edge)?.visible ?? false;
+  }
+
+  /** Effective sidebar presentation (user override, else host default, else `'contextual-tree'`). */
+  get navPresentation(): ShellSidebarPresentation {
+    return (
+      this.layout.navPresentation ??
+      this.options.defaultNavPresentation?.() ??
+      'contextual-tree'
+    );
+  }
+
+  /** Set or clear (`null`) the sidebar presentation mode; returns whether layout changed. */
+  setNavPresentation(presentation: ShellSidebarPresentation | null): boolean {
+    return this.apply(
+      setShellNavPresentation(
+        this.layout,
+        presentation,
+        this.options.defaultNavPresentation?.() ?? 'contextual-tree',
+      ),
+    );
   }
 
   /** Whether a customization is in force. */

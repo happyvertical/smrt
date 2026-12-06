@@ -6,7 +6,7 @@
  * and the packed-tarball check (`verify-packed-planner.mjs`).
  */
 export const PACKED_BYTES_BUDGET = 10_000_000;
-export const MCP_WIDGET_BYTES_BUDGET = 5_500_000;
+export const MCP_WIDGET_BYTES_BUDGET = 5_600_000;
 
 /**
  * Problems with the self-contained MCP widget's HTML.

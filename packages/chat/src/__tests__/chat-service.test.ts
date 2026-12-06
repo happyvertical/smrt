@@ -621,5 +621,35 @@ describe('ChatService', () => {
       expect(session.maxTokens).toBe(10000);
       expect(session.maxMessages).toBe(20);
     });
+
+    it('creates distinct sessions when createNew is true and stores room title + sessionContext safely', async () => {
+      const first = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'lead:lead-1',
+        title: 'Lead review #1',
+        sessionContext: { sectionId: 'sales', parentId: 'lead-1' },
+      });
+      const second = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'lead:lead-1',
+        createNew: true,
+        title: 'Lead follow-up #2',
+        sessionContext: { sectionId: 'sales', parentId: 'lead-1' },
+      });
+
+      expect(second.session.id).not.toBe(first.session.id);
+      expect(second.room.id).not.toBe(first.room.id);
+      expect(first.room.name).toBe('Lead review #1');
+      expect(second.room.name).toBe('Lead follow-up #2');
+      expect(second.session.getSessionKey()).toBe('lead:lead-1');
+      expect(second.session.getSessionContext()).toMatchObject({
+        sectionId: 'sales',
+        parentId: 'lead-1',
+      });
+    });
   });
 });
