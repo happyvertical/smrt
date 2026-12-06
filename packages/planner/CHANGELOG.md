@@ -1,5 +1,18 @@
 # @happyvertical/smrt-planner
 
+## 0.77.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.1
+  - @happyvertical/smrt-assets@0.77.1
+  - @happyvertical/smrt-chat@0.77.1
+  - @happyvertical/smrt-commerce@0.77.1
+  - @happyvertical/smrt-reports@0.77.1
+  - @happyvertical/smrt-svelte@0.77.1
+  - @happyvertical/smrt-ui@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes
