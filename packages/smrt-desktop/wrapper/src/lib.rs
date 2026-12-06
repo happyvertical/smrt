@@ -13,6 +13,7 @@ pub mod process;
 pub mod shutdown;
 pub mod signals;
 pub mod supervisor;
+pub mod updater;
 
 mod app;
 mod document_ui;

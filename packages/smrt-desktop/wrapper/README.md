@@ -620,14 +620,44 @@ run. Known gaps for the first real run:
   but no platform code-signing certificate: the Windows NSIS installer has no
   Authenticode signature. None was requested. AppImage is not built (the
   launcher does not support it in v1).
-- **There is no updater client and no endpoint in the wrapper yet.** The wrapper
-  has no `tauri-plugin-updater` and `tauri.conf.json` declares no `endpoints`;
-  `latest.json` and the signatures are produced and verified, but nothing reads
-  them. The feed does not compare against the live feed either: nothing checks
-  that the new version is greater than the one `latest.json` currently
-  advertises.
+- **The updater client is built and tested in-process only.** `src/updater.rs`
+  (`tauri-plugin-updater`, smrt#5955) registers only when `plugins.updater`
+  has HTTPS `endpoints` and a real minisign `pubkey`, which `smrt desktop
+  build` writes from the product's `updaterEndpoint` / `updaterPublicKey`
+  (the template declares neither, so nothing is inherited; a Linux `.deb`
+  gets an empty list and keeps its behavior). Native proof is still owed:
+  discovering, authenticating and installing a higher version on a clean
+  macOS and Windows account with existing local data, and relaunching into it,
+  needs signed builds of two distinct product versions and has not run. The
+  feed is not compared against the live feed at publish time either: nothing
+  checks that the new version is greater than the one `latest.json` currently
+  advertises. `requireSignedVersion` is off (it rejects signatures that carry
+  no version; confirm the pinned Tauri CLI records one before enabling it).
 - The `desktop-latest` tag is created on the first commit that publishes and
   stays there, so the release carries no build provenance (commit, run).
+
+## Updater client
+
+`src/updater.rs` holds the policy and `app.rs` the tray glue. The product opts
+in through `plugins.updater` (see above); `UpdaterMode::from_plugin_config`
+refuses a non-HTTPS, credentialed or query-carrying endpoint, a missing,
+placeholder or malformed key, and any `dangerous*` or `allowDowngrades`
+setting, in every build profile. A rejected configuration disables the updater
+(logged, never fatal); it never reaches the plugin. Behavior:
+
+- One quiet check at launch and a tray entry "Check for Updates". When a
+  strictly higher version is advertised the entry becomes "Install update X
+  and restart"; choosing it is the user's acceptance.
+- The download is authenticated against the product key before anything
+  installs; an equal or lower version, a feed with no entry for this platform,
+  a malformed feed, an unreachable server and a bad signature all end in a
+  logged line and an unchanged app. An update whose download URL is not HTTPS is
+  refused.
+- Install stops the sidecar first (releasing the data directory lease), leaves
+  the data directory alone, replaces the app and relaunches.
+- The updater is driven from Rust only. No capability grants an `updater:*`
+  permission (`no_capability_grants_the_updater_to_a_webview` pins that), so the
+  sidecar's remote origin cannot reach it.
 
 ## Tests
 

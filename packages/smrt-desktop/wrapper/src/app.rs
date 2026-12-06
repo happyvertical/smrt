@@ -24,6 +24,7 @@ use crate::process::{
 };
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
+use crate::updater::{self, CheckOutcome, Pending, UpdaterMode, UpdaterSettings};
 
 const MAIN_WINDOW: &str = "main";
 const LOG_FILE: &str = "supervisor.log";
@@ -36,6 +37,18 @@ struct TrayUi {
     tray: TrayIcon<Wry>,
     status: MenuItem<Wry>,
     retry: MenuItem<Wry>,
+    /// Present only when the product configured an updater feed.
+    update: Option<MenuItem<Wry>>,
+}
+
+/// Updater client state; empty unless the product configured a feed.
+#[derive(Default)]
+struct UpdateState {
+    settings: Option<UpdaterSettings>,
+    logger: Option<Arc<Logger>>,
+    /// An update the feed advertised that the user has not accepted yet.
+    pending: Option<Pending>,
+    busy: bool,
 }
 
 #[derive(Default)]
@@ -44,6 +57,7 @@ struct Wrapper {
     tray: Mutex<Option<TrayUi>>,
     quitting: AtomicBool,
     shown_once: AtomicBool,
+    update: Mutex<UpdateState>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -242,13 +256,29 @@ fn on_phase(app: &AppHandle, logger: &Logger, owner_route: Option<&str>, phase: 
     publish(app, status_text(&phase.status_line()), retryable, target);
 }
 
-fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
+fn build_tray(app: &AppHandle, updater_enabled: bool) -> tauri::Result<TrayUi> {
     let status = MenuItem::with_id(app, "status", "Starting\u{2026}", false, None::<&str>)?;
     let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
     let retry = MenuItem::with_id(app, "retry", "Restart", false, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&status, &open, &retry, &separator, &quit])?;
+    let update = if updater_enabled {
+        Some(MenuItem::with_id(
+            app,
+            "update",
+            UPDATE_CHECK_LABEL,
+            true,
+            None::<&str>,
+        )?)
+    } else {
+        None
+    };
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = vec![&status, &open, &retry];
+    if let Some(update) = update.as_ref() {
+        items.push(update);
+    }
+    items.extend([&separator as &dyn tauri::menu::IsMenuItem<Wry>, &quit]);
+    let menu = Menu::with_items(app, &items)?;
     let tray = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY_ICON)?)
         .tooltip("Starting\u{2026}")
@@ -262,6 +292,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
                     supervisor.retry();
                 }
             }
+            "update" => on_update_click(app),
             "quit" => begin_quit(app),
             _ => {}
         })
@@ -270,7 +301,111 @@ fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
         tray,
         status,
         retry,
+        update,
     })
+}
+
+const UPDATE_CHECK_LABEL: &str = "Check for Updates";
+
+fn set_update_label(app: &AppHandle, text: String, enabled: bool) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let wrapper = handle.state::<Wrapper>();
+        let tray = locked(&wrapper.tray);
+        if let Some(item) = tray.as_ref().and_then(|ui| ui.update.as_ref()) {
+            let _ = item.set_text(&text);
+            let _ = item.set_enabled(enabled);
+        }
+    });
+}
+
+/// Tray entry: check for an update, or, when one is waiting, accept it.
+fn on_update_click(app: &AppHandle) {
+    start_update_task(app, true);
+}
+
+/// Run one updater step off the main thread. `accept` is true for a user
+/// click: an advertised update is then downloaded, authenticated and
+/// installed; otherwise a check runs. A step already running is not doubled.
+fn start_update_task(app: &AppHandle, accept: bool) {
+    let (settings, logger, pending) = {
+        let wrapper = app.state::<Wrapper>();
+        let mut state = locked(&wrapper.update);
+        let (Some(settings), Some(logger)) = (state.settings.clone(), state.logger.clone()) else {
+            return;
+        };
+        if state.busy || wrapper.quitting.load(Ordering::SeqCst) {
+            return;
+        }
+        state.busy = true;
+        let pending = if accept { state.pending.take() } else { None };
+        (settings, logger, pending)
+    };
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match pending {
+            Some(pending) => install_update(&handle, &logger, pending).await,
+            None => check_for_update(&handle, &logger, &settings).await,
+        }
+        locked(&handle.state::<Wrapper>().update).busy = false;
+    });
+}
+
+async fn check_for_update(app: &AppHandle, logger: &Logger, settings: &UpdaterSettings) {
+    set_update_label(app, "Checking for updates\u{2026}".into(), false);
+    match updater::check(app, settings).await {
+        CheckOutcome::UpToDate => {
+            logger.info("updater: up to date");
+            set_update_label(app, UPDATE_CHECK_LABEL.into(), true);
+        }
+        CheckOutcome::Available(pending) => {
+            let label = format!(
+                "Install update {} and restart",
+                status_text(pending.version())
+            );
+            logger.info(&format!("updater: update {} available", pending.version()));
+            locked(&app.state::<Wrapper>().update).pending = Some(pending);
+            set_update_label(app, label, true);
+        }
+        CheckOutcome::Failed(failure) => {
+            // Never fatal: the sidecar and window are untouched.
+            logger.warn(&format!("updater: {}", failure.describe()));
+            set_update_label(app, UPDATE_CHECK_LABEL.into(), true);
+        }
+    }
+}
+
+async fn install_update(app: &AppHandle, logger: &Logger, pending: Pending) {
+    set_update_label(app, "Downloading update\u{2026}".into(), false);
+    let authenticated = match updater::fetch(pending).await {
+        Ok(authenticated) => authenticated,
+        Err(failure) => {
+            logger.warn(&format!("updater: {}", failure.describe()));
+            set_update_label(app, UPDATE_CHECK_LABEL.into(), true);
+            return;
+        }
+    };
+    logger.info(&format!(
+        "updater: installing authenticated update {}",
+        authenticated.version()
+    ));
+    // Stop the sidecar first so it releases the data directory's writer lease
+    // before the app is replaced. The data directory itself is not touched.
+    let wrapper = app.state::<Wrapper>();
+    wrapper.quitting.store(true, Ordering::SeqCst);
+    let handle = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        stop_supervisor(&handle);
+        authenticated.install()
+    })
+    .await;
+    if !matches!(result, Ok(Ok(()))) {
+        logger.error("updater: install failed; restarting the installed version");
+    }
+    // Windows has already launched the installer and exited. Elsewhere the
+    // new (or, after a failure, the old) app starts again from the same
+    // data directory.
+    app.restart();
 }
 
 /// Stop the sidecar (blocking) exactly once, then leave the process.
@@ -383,8 +518,28 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             })
     })
     .build()?;
-    let ui = build_tray(&handle)?;
+    let updater_settings = match handle.state::<UpdaterMode>().inner() {
+        UpdaterMode::Enabled(settings) => Some(settings.clone()),
+        UpdaterMode::Rejected(reason) => {
+            logger.warn(&format!("updater disabled: {reason}"));
+            None
+        }
+        UpdaterMode::Disabled => None,
+    };
+    let ui = build_tray(&handle, updater_settings.is_some())?;
     *locked(&handle.state::<Wrapper>().tray) = Some(ui);
+    if let Some(settings) = updater_settings {
+        logger.info("updater enabled");
+        {
+            let wrapper = handle.state::<Wrapper>();
+            let mut state = locked(&wrapper.update);
+            state.settings = Some(settings);
+            state.logger = Some(logger.clone());
+        }
+        // One quiet check at launch: it only relabels the tray entry. The
+        // user accepts the install by choosing that entry.
+        start_update_task(&handle, false);
+    }
     spawn_signal_thread(&handle, logger.clone());
 
     let manifest = match read_manifest_file(&resource_dir.join(MANIFEST_FILE_NAME)) {
@@ -494,7 +649,21 @@ pub fn run() {
     // Before any other thread exists, so every thread inherits the mask.
     block_termination_signals();
     install_panic_hook();
-    let app = tauri::Builder::default()
+    let context = tauri::generate_context!();
+    // The updater is registered only for a validated product configuration:
+    // no endpoint means no plugin, no menu entry and no request, and an
+    // unacceptable one (http endpoint, placeholder key, ...) never reaches the
+    // plugin, which would otherwise only warn in a debug build.
+    let updater_mode = UpdaterMode::from_plugin_config(context.config().plugins.0.get("updater"));
+    let mut builder = tauri::Builder::default().manage(updater_mode.clone());
+    if let UpdaterMode::Enabled(settings) = &updater_mode {
+        builder = builder.plugin(
+            tauri_plugin_updater::Builder::new()
+                .pubkey(settings.pubkey.clone())
+                .build(),
+        );
+    }
+    let app = builder
         .register_uri_scheme_protocol("smrt-document", crate::document_ui::protocol)
         // Must be registered first. A second launch focuses the first window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -521,7 +690,7 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!());
+        .build(context);
     let app = match app {
         Ok(app) => app,
         Err(error) => {

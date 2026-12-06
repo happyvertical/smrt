@@ -24,7 +24,8 @@ bundles the result (`wrapper/scripts/build-desktop-app.mjs --app tricia`).
 
 The release and update home is recorded here and not in the configuration:
 `smrt-desktop.json` has no update or signing settings (its grammar is closed),
-and the wrapper has no updater client or endpoint yet. Nothing in this
+and the wrapper's updater client (smrt#5955) is inert until the product sets
+`updaterEndpoint` and `updaterPublicKey`. Nothing in this
 repository holds a signing secret, an updater key or a fallback for one; the
 release preflight (`wrapper/scripts/release-preflight.mjs`) still fails closed
 without them. Signing is deferred (see "Owner inputs still missing" in

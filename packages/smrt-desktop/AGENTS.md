@@ -72,6 +72,13 @@ copies the shell's source into an app tree and installs the packed shell as a
 dependency (the shell build marks it external). The shell itself carries no
 product identity. Do not add signing or updater values to the example.
 
+The wrapper's updater client is `wrapper/src/updater.rs` (`tauri-plugin-updater`,
+driven from Rust only; no `updater:*` capability). It registers only for a
+validated HTTPS endpoint plus real minisign key from the overlay; the template
+must keep declaring no endpoint. Its tests run in-process against a loopback
+feed with committed throwaway public keys only (`cargo test`); never add a
+private key, and never grant the updater to a webview.
+
 The plugin launcher lives in `src/launcher` behind the Node-only `./launcher`
 entry (the root must never import it; `exports.test.ts` enforces that). It is a
 thin client of app-runtime: the `origin.json` reader (`readOriginFile`) and
