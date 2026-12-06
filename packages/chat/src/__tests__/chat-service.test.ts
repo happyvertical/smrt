@@ -713,9 +713,38 @@ describe('ChatService', () => {
       const roomId = baseSession.chatRoomId;
       if (!roomId) throw new Error('Expected chatRoomId on baseSession');
 
-      // 1) Protected __sessionKey + reloaded live-db models can save post-commit.
-      const { session: committedSession, thread: committedThread } =
-        await chat.startScopedAgentThread({
+      // 1) Protected __sessionKey + live-db models can save post-commit with zero post-commit DB reads.
+      const origUpdate = AgentSession.prototype.updateSessionContext;
+      let afterScopeSave = false;
+      const postCommitGetSpy = vi
+        .spyOn(Object.getPrototypeOf(raw.threads), 'get')
+        .mockImplementation(async function (this: unknown, ...args: unknown[]) {
+          if (afterScopeSave) {
+            throw new Error('Post-commit read outage');
+          }
+          const baseGet = Object.getPrototypeOf(
+            Object.getPrototypeOf(raw.threads),
+          ).get;
+          return await baseGet.apply(this, args);
+        });
+      const scopeSpy = vi
+        .spyOn(AgentSession.prototype, 'updateSessionContext')
+        .mockImplementation(async function (
+          this: AgentSession,
+          updates: Record<string, unknown>,
+        ) {
+          const res = await origUpdate.call(this, updates);
+          afterScopeSave = true;
+          return res;
+        });
+      let committedSession: Awaited<
+        ReturnType<typeof chat.startScopedAgentThread>
+      >['session'];
+      let committedThread: Awaited<
+        ReturnType<typeof chat.startScopedAgentThread>
+      >['thread'];
+      try {
+        const result = await chat.startScopedAgentThread({
           tenantId: 'tenant-1',
           agentId: 'content_editor',
           actorProfileId: 'profile-1',
@@ -726,6 +755,12 @@ describe('ChatService', () => {
             scopeMarker: 'v1',
           }),
         });
+        committedSession = result.session;
+        committedThread = result.thread;
+      } finally {
+        scopeSpy.mockRestore();
+        postCommitGetSpy.mockRestore();
+      }
       expect(committedSession.getSessionKey()).toBe('fixed-session-key');
       expect(committedSession.getSessionContext()).toMatchObject({
         [AgentSession.SESSION_KEY_CONTEXT_FIELD]: 'fixed-session-key',

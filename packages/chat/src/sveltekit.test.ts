@@ -5833,5 +5833,47 @@ describe('mountAssistantRoutes', () => {
     } finally {
       listRaceSpy.mockRestore();
     }
+
+    // Session rollover (expire original + create replacement under same key) between
+    // initial session lookup and post-list refresh still preserves original room scopes.
+    let rolloverTriggered = false;
+    const rolloverSpy = vi
+      .spyOn(ChatService.prototype, 'listRoomThreads')
+      .mockImplementation(async function (this: ChatService, params) {
+        if (!rolloverTriggered) {
+          rolloverTriggered = true;
+          const active = await this.findActiveAgentSessions({
+            tenantId,
+            agentId: DEFAULT_ASSISTANT_AGENT_ID,
+            participantProfileId: ownerA.user.profileId,
+          });
+          const current = active.find(
+            (s) => s.getSessionKey() === 'server-dock-key',
+          );
+          if (current) {
+            await current.expire();
+            await this.createAgentSession({
+              tenantId,
+              agentId: DEFAULT_ASSISTANT_AGENT_ID,
+              actorProfileId: ownerA.user.profileId,
+              allowedTools: [],
+              sessionKey: 'server-dock-key',
+            });
+          }
+        }
+        return await origListRoomThreads.call(this, params);
+      });
+    try {
+      const listedDuringRollover = await transport.listThreads();
+      expect(
+        listedDuringRollover.find((t) => t.title === 'Committed Mid List')
+          ?.contextScope,
+      ).toEqual({
+        sectionId: 'projects',
+        label: 'Mid List Scope',
+      });
+    } finally {
+      rolloverSpy.mockRestore();
+    }
   });
 });

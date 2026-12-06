@@ -680,17 +680,20 @@ export class ChatService {
 
     const MAX_ATTEMPTS = 8;
     let lastError: unknown;
-    let committedIds: { sessionId: string; threadId: string } | undefined;
+    let committed: { session: AgentSession; thread: ChatThread } | undefined;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       try {
-        committedIds = await session.withTransaction(async (boundSession) => {
+        committed = await session.withTransaction(async (boundSession) => {
           const tx = boundSession.db;
           const [participants, threads, agentSessions] = await Promise.all([
             ChatParticipantCollection.create({
               db: tx,
               _reuseInitializedDb: true,
             }),
-            ChatThreadCollection.create({ db: tx, _reuseInitializedDb: true }),
+            ChatThreadCollection.create({
+              db: tx,
+              _reuseInitializedDb: true,
+            }),
             AgentSessionCollection.create({
               db: tx,
               _reuseInitializedDb: true,
@@ -730,10 +733,7 @@ export class ChatService {
               );
             }
           }
-          return {
-            sessionId: String(activeSession.id),
-            threadId: String(thread.id),
-          };
+          return { session: activeSession, thread };
         });
         break;
       } catch (error) {
@@ -745,23 +745,13 @@ export class ChatService {
         }
       }
     }
-    if (!committedIds) throw lastError;
-    const [committedSession, committedThread] = await Promise.all([
-      this.#agentSessions.get({
-        id: committedIds.sessionId,
-        tenantId: session.tenantId,
-      }),
-      this.#threads.get({
-        id: committedIds.threadId,
-        tenantId: params.tenantId,
-      }),
-    ]);
-    if (!committedSession || !committedThread) {
-      throw new Error(
-        'Committed scoped assistant thread could not be reloaded',
-      );
-    }
-    return { session: committedSession, thread: committedThread };
+    if (!committed) throw lastError;
+    // Rebind the models created/loaded inside tx back to the live root
+    // database so callers never touch an ended transaction and no post-commit
+    // read can fail.
+    committed.session.rebindDatabase(this.#agentSessions.db);
+    committed.thread.rebindDatabase(this.#threads.db);
+    return committed;
   }
 
   /**
