@@ -25,6 +25,13 @@ native-bearer stack, which has no WebView.
   even when Android rebuilds a killed activity from its original intent; `test/SpentLinksTest.java`.
 - `.../ExternalPathPolicy.java`: the pure decision for opt-in paths that leave the WebView
   (`plugins.SmrtSession.external`, #5703; used by `shouldOverrideLoad`); `test/ExternalPathPolicyTest.java`.
+- `.../UpdatePolicy.java`, `.../UpdateInstaller.java`, `.../SmrtSessionFileProvider.java`: opt-in in-app APK install
+  (`plugins.SmrtSession.updates`, `installUpdate`, #5908). `UpdatePolicy` is the pure rule (https, `server.url` origin,
+  listed path via `AppLinkPolicy`, 64-hex SHA-256 match; `test/UpdatePolicyTest.java`). `UpdateInstaller` asks for
+  "Install unknown apps", downloads into `cache/smrt-updates/`, verifies, and opens the installer with an explicit
+  `ACTION_VIEW` on a FileProvider URI. The provider is a subclass because a host's own `FileProvider` would collide;
+  `res/xml/smrt_session_update_paths.xml` shares only that folder. The library manifest carries `REQUEST_INSTALL_PACKAGES`,
+  `<queries>` and the provider. `types/index.d.ts` declares the JS API.
 - `test/CookieFlushPolicyTest.java`, `test/AppLinkPolicyTest.java`: plain-Java tests run by `pnpm test` (needs a JDK;
   skipped locally without one, a failure under `CI`). `pnpm test` also runs the watch
   script against fakes in a Node vm.
@@ -34,7 +41,7 @@ native-bearer stack, which has no WebView.
 
 - `shouldOverrideLoad` answers `true` or `null`, never `false`: the first non-null plugin
   answer replaces Capacitor's navigation policy.
-- Android only, no JS entry. The plugin loads on `cap sync` plugin registration; the web app
+- Android only, no JS entry (`types/` is declarations only). The plugin loads on `cap sync` plugin registration; the web app
   adds no code. `Capacitor.Plugins.SmrtSession.flush()` exists for an explicit flush.
 - The loss window is one bridge hop after a fetch/XHR/beacon that set a watched cookie, and at
   most `POLL_MS` after any other cookie change. Cookies of other origins
@@ -45,4 +52,6 @@ native-bearer stack, which has no WebView.
   allow check is the security boundary: same origin as `server.url`, listed path only, no
   traversal. A link opens once (its digest is remembered when its page loads), and a launch
   from Recents is ignored.
+- Updates are off unless the shell lists `updates`; the URL allow check and the SHA-256 match are the boundary
+  (never skip either), and only `smrt-updates/` of the cache is ever shared through the provider.
 - The Gradle compile happens in the consuming app (`cap sync`, assemble), against its Capacitor.
