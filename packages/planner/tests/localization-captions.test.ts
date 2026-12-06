@@ -48,6 +48,23 @@ const en = createI18nContext({ locale: 'en', messages: {} });
 const all = catalog.packages.flatMap((p) => p.models);
 
 describe('qualified Planner caption projection', () => {
+  it('presents the OAuth consent description with the server-session bearer in Spanish', () => {
+    const id = '@happyvertical/smrt-users:UsersOAuthAuthorization';
+    const model = getModelByQualifiedName(id)?.model;
+    if (!model) throw new Error(`Missing catalog model ${id}`);
+    expect(model.descriptionKey).toBe(
+      'users.models.UsersOAuthAuthorization.description',
+    );
+    expect(presentModelDescription(model)).toBe(
+      'A consent decision bound to a server-side session; never exposes its bearer.',
+    );
+    expect(presentModelDescription(model, es)).toBe(
+      'Esta decisión de consentimiento, vinculada a una sesión del servidor, nunca expone la credencial de portador de esa sesión.',
+    );
+    expect(model.exposed).toBe(false);
+    expect(hasScreen(model)).toBe(false);
+  });
+
   it('retains original producer hints through UI copies and keeps custom equal-English/empty/missing values literal', () => {
     const frozen = structuredClone(invoice),
       original = JSON.stringify(frozen);

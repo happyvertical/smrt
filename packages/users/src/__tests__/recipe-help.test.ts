@@ -12,9 +12,6 @@ import { ManifestGenerator } from '@happyvertical/smrt-core/manifest';
 import { ManifestAdapter, OxcScanner } from '@happyvertical/smrt-scanner';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { extractPackage } from '../../../planner/src/lib/catalog/generate/extract.js';
-import { hasScreen } from '../../../planner/src/lib/catalog/index.js';
-import { presentModelDescription } from '../../../planner/src/lib/i18n/models.js';
 import { messageCatalog } from '../i18n/catalog.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -209,35 +206,6 @@ const spanish = new Map(
     .map((entry) => [entry.key, entry.template]),
 );
 const translate = (key: string) => spanish.get(key) ?? key;
-
-it('presents the OAuth consent description with the server-session bearer in Spanish', () => {
-  const pkg = extractPackage({
-    packageName,
-    version: '0.0.0',
-    description: manifest.packageName,
-    manifest,
-    knowledge: null,
-  });
-  const id = `${packageName}:UsersOAuthAuthorization`;
-  const model = pkg.models.find((entry) => entry.id === id);
-  if (!model) throw new Error(`Missing catalog model ${id}`);
-  expect(model.descriptionKey).toBe(
-    'users.models.UsersOAuthAuthorization.description',
-  );
-  expect(presentModelDescription(model)).toBe(
-    'A consent decision bound to a server-side session; never exposes its bearer.',
-  );
-  expect(
-    presentModelDescription(model, {
-      hasMessage: (key) => spanish.has(key),
-      t: translate,
-    }),
-  ).toBe(
-    'Esta decisión de consentimiento, vinculada a una sesión del servidor, nunca expone la credencial de portador de esa sesión.',
-  );
-  expect(model.exposed).toBe(false);
-  expect(hasScreen(model)).toBe(false);
-});
 
 const expected = {
   'users.sign-in': {

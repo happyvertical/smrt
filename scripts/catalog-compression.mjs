@@ -105,6 +105,8 @@ export function compressCatalogs(catalogs) {
   }
   const pooled = Buffer.from(JSON.stringify({ ...pool, v: 2 }));
   const compressed = gzipSync(pooled, { level: 9 });
+  // Canonicalize gzip's OS tag so the same payload has one portable encoding.
+  compressed[9] = 255;
   return {
     format: 1, data: encodeBase85(compressed), compressedBytes: compressed.length, decodedBytes: pooled.length,
     sha256: createHash('sha256').update(pooled).digest('hex'),

@@ -263,7 +263,7 @@ export const P = defineMessages({
   'ui.playground.the_query_failed_retry_to_request_the_current_revision':
     'The query failed. Retry to request the current revision.',
   'ui.playground.column_ascending': '{column}: ascending',
-  'ui.playground.none': 'None',
+  'ui.playground.none': 'none',
   'ui.playground.sort_sorting': 'Sort: {sorting}',
   'ui.playground.ui_foundation': 'UI Foundation',
   'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme':

@@ -2308,7 +2308,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.playground.none',
       locale: 'en',
-      template: 'None',
+      template: 'none',
       packageName: '@happyvertical/smrt-ui',
     },
     {

@@ -22390,7 +22390,7 @@
         "current-added-interface-or-metadata",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "47d1075b623c9f3330164525db4521dbf31d1810fa5f698d6837d59fdc5dc998"
+      "currentSourceSha256": "924dd2c567cabe8a259acaa010a4b29a53048923cbec37d95c924c3f97243753"
     },
     {
       "path": "packages/assets/src/svelte/__tests__/media-localization-harness.svelte",
@@ -49456,7 +49456,7 @@
           "method": "Tracked 0bcd51d exact causal baseline failures and committed green tests",
           "tests": [
             "packages/fields/src/svelte/__tests__/ExamplePlaceholderLocale.test.ts",
-            "scripts/lexical-caption-review.test.mjs"
+            "packages/planner/tests/lexical-caption-review.test.ts"
           ]
         }
       ],
@@ -49476,7 +49476,7 @@
           "method": "Tracked 0bcd51d exact causal baseline failures and committed green tests",
           "tests": [
             "packages/fields/src/svelte/__tests__/ExamplePlaceholderLocale.test.ts",
-            "scripts/lexical-caption-review.test.mjs"
+            "packages/planner/tests/lexical-caption-review.test.ts"
           ]
         }
       ],
@@ -70773,7 +70773,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "baaaf74fb9fb3509f64241694e099812de004bcb0d2d6b1f03030dd84ee56875"
+      "currentSourceSha256": "832b2961ac38727a4c01043607ced033fbe4d30944244fddf212cd1072245d87"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70901,7 +70901,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "4543b8f7f31693a07808dc484a7775a79879c5cc3d8e863c7911322cce73b04c"
+      "currentSourceSha256": "e526f054adc4b1533ce2a33ab8e264a320e6f7abfbd89510afbc2723f689e110"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -72071,7 +72071,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "ee6539cf91cb9e5baa75fc71b5155c86e3c0980050336558f718c62d9124eab2"
+      "currentSourceSha256": "b38f17b7d3ffa630826331d73140add93076defaa13235d69e470bdddc1825aa"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/users.generated.ts",
@@ -136581,7 +136581,7 @@
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "cb12863e1723ab36dafafdd630d7adbed1a358afd67fd58dbcff2861d48d731b"
+      "currentSourceSha256": "f1aa2ec440d3fb36584d53c3d3badf413f4497e3ab84793beacb4563e3c7935e"
     },
     {
       "path": "packages/smrt-ui/src/i18n/catalog.playground.es.ts",
@@ -137390,7 +137390,7 @@
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "cd3734a3577da061eaf7d53e1560e26d4d3b775c6a0a108744c80616ef8497ce"
+      "currentSourceSha256": "094290df118c3a9633bf4cf14dca501be02b7ad5259d4ef578712e587be68752"
     },
     {
       "path": "packages/smrt-ui/src/i18n/strings.ts",
@@ -138474,7 +138474,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "0668e1e2c208060d80548fad7d77fe9499f9e45774190127d83daa7b00430683"
+      "currentSourceSha256": "e0f479da9d9f61f3cddadd4a1d2de04e8180a001565d6b8522fdc5a3ad0843c0"
     },
     {
       "path": "packages/smrt-ui/src/svelte/playground/FeedbackPreview.svelte",
@@ -157500,7 +157500,7 @@
       "currentSourceSha256": "12822f54724b85b818eb6cb2eeeaf7cea11e2659dc743f85a817d70dbf5b11a2"
     },
     {
-      "path": "scripts/lexical-caption-review.test.mjs",
+      "path": "packages/planner/tests/lexical-caption-review.test.ts",
       "owner": "integration-lexical-regression",
       "classification": "demo",
       "rationale": "Private regression source intentionally enters the literal Widget Deluxe value or checks the raw equirectangular token. It is not a published interface default; the mounted actual preview and pure actual enum projection prove only authored Spanish captions change while English/data/schema/entered values remain unchanged.",
@@ -157509,7 +157509,7 @@
           "method": "Tracked 0bcd51d exact causal baseline failures and committed green tests",
           "tests": [
             "packages/fields/src/svelte/__tests__/ExamplePlaceholderLocale.test.ts",
-            "scripts/lexical-caption-review.test.mjs"
+            "packages/planner/tests/lexical-caption-review.test.ts"
           ]
         }
       ],
@@ -157517,7 +157517,7 @@
         "private-test-fixture",
         "owning-lexical-regression"
       ],
-      "currentSourceSha256": "8ce61be641447b2f722e29227d03064893f7f02d055fcbebc92bf2d1830e8056"
+      "currentSourceSha256": "d8baa1f93616e70d899570b9099400e6131f6e42c2198b0fe1e8e0c3e2c29236"
     },
     {
       "path": "packages/app-shell/src/hooks.server.test.ts",

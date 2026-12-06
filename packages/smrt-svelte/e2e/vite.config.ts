@@ -20,6 +20,7 @@ export default defineConfig({
         'file-upload',
         'activity-ticker',
         'phone-heading',
+        'r63-forms/index',
         'forced-colors',
         'styleless',
       ].map((entry) =>

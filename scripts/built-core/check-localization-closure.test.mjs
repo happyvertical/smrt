@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { discoverInterfaceSources, isEmptyGeneratedTestManifestSource, requireNewCandidateReview, selectInterfaceSources, validateClosure } from './check-localization-closure.mjs';
+import { discoverInterfaceSources, isEmptyGeneratedTestManifestSource, requireNewCandidateReview, selectInterfaceSources, validateClosure } from '../check-localization-closure.mjs';
 const source = 'export const example = "host value";';
 const row = { path: 'packages/example/src/value.ts', owner: 'example', classification: 'host-data', rationale: 'Canonical host record value is supplied by the caller.', sourceTags: ['metadata-candidate'], evidence: ['source-review:example'], currentSourceSha256: createHash('sha256').update(source).digest('hex') };
 test('closure requires one explicit current-source disposition for every candidate', () => {
@@ -24,7 +24,7 @@ test('new source candidates cannot disappear behind an unchanged baseline dispos
 test('generated shipped inventories remain mandatory reviewed candidates', async () => {
   const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs');
   const {tmpdir}=await import('node:os'); const path=await import('node:path');
-  const {generatedInventorySources}=await import('./check-localization-closure.mjs');
+  const {generatedInventorySources}=await import('../check-localization-closure.mjs');
   const root=mkdtempSync(path.join(tmpdir(),'smrt-generated-closure-'));
   try {
     for(const name of ['packages/example/src/i18n/catalog.generated.ts','packages/example/src/lib/i18n/catalog.stock/owner.generated.ts','packages/example/template/src/i18n/catalog.generated.ts','packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts','packages/example/src/fixtures/example.generated.ts','packages/example/template/src/fixtures/example.generated.ts']) {
@@ -49,7 +49,7 @@ test('only the exact CLI-generated empty test manifest avoids a new UI candidate
   const directory = path.join(root, 'src/manifest');
   const file = path.join(directory, 'test-manifest-stub.ts');
   // Captured from the actual Gnode `smrt test --manifest-only` producer.
-  const fixture = new URL('./fixtures/generated-empty-test-manifest/', import.meta.url);
+  const fixture = new URL('../fixtures/generated-empty-test-manifest/', import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', fixture), 'utf8'));
   const stub = readFileSync(new URL('stub.ts.txt', fixture), 'utf8');
   try {
@@ -109,7 +109,7 @@ test('ignored producer outputs require their data/REST contract and cannot hide 
   const root = mkdtempSync(path.join(tmpdir(), 'smrt-source-ownership-'));
   const put = (file, text) => { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), text); };
   const run = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
-  const fixture = new URL('./fixtures/generated-empty-test-manifest/', import.meta.url);
+  const fixture = new URL('../fixtures/generated-empty-test-manifest/', import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', fixture), 'utf8'));
   const stub = readFileSync(new URL('stub.ts.txt', fixture), 'utf8');
   const prefix = 'packages/example/', data = prefix + 'src/manifest/test-manifest-stub.ts', route = prefix + 'src/routes/api/items/+server.ts';

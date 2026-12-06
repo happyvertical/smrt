@@ -101,6 +101,44 @@ it('uses stock column/group identities and keeps unmapped supplied captions lite
   expect(table.getByText('Subscription revenue')).toBeInTheDocument();
 });
 
+it('preserves conformance emphasis and complete copy across locales', async () => {
+  const view = render(PreviewLocaleHarness, {
+    props: { mode: 'conformance', snapshot: en },
+  });
+  const conformance = within(
+    screen.getByRole('region', { name: 'Every supported DataTable surface' }),
+  );
+  const first = conformance.getAllByRole('listitem')[0];
+  expect(first.querySelector('strong')).toHaveTextContent(
+    'Semantic interaction:',
+  );
+  expect(first).toHaveTextContent(
+    'Semantic interaction: caption, rowKey, selection, keyboard row actions',
+  );
+  expect(screen.getByText('Sort: none')).toBeInTheDocument();
+
+  await view.rerender({ snapshot: es });
+  expect(first.querySelector('strong')).toHaveTextContent(
+    'Interacción semántica:',
+  );
+  expect(first).toHaveTextContent(
+    'Interacción semántica: título, rowKey, selección y acciones de fila con el teclado',
+  );
+  expect(screen.getByText('Orden: Ninguno')).toBeInTheDocument();
+
+  await view.rerender({
+    snapshot: {
+      locale: 'es',
+      messages: {
+        'ui.playground.semantic_interaction_caption_rowkey_selection_keyboard_row_actions':
+          'Texto con <em>etiquetas literales</em>',
+      },
+    },
+  });
+  expect(first).toHaveTextContent('Texto con <em>etiquetas literales</em>');
+  expect(first.querySelector('strong, em')).toBeNull();
+});
+
 it('renders a staged-command denial reason literally and only uses stock text when missing', async () => {
   const user = userEvent.setup();
   const factory = controlInteraction.createControlInteractionRegistry;

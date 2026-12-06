@@ -38276,7 +38276,7 @@
       ]
     },
     {
-      "path": "scripts/lexical-caption-review.test.mjs",
+      "path": "packages/planner/tests/lexical-caption-review.test.ts",
       "owner": "integration-lexical-regression",
       "sourceTags": [
         "private-test-fixture",

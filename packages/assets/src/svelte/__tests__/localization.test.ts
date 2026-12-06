@@ -494,7 +494,7 @@ it('exports every reachable code-owned generated field label and declared help w
     assets: { labels: 47, descriptions: 26 },
     events: { labels: 60, descriptions: 21 },
     images: { labels: 25, descriptions: 16 },
-    projects: { labels: 318, descriptions: 26 },
+    projects: { labels: 321, descriptions: 26 },
     social: { labels: 103, descriptions: 22 },
     support: { labels: 330, descriptions: 15 },
     video: { labels: 323, descriptions: 125 },
@@ -562,7 +562,27 @@ it('exports every reachable code-owned generated field label and declared help w
         );
     }
   }
+  const en = messages('en');
   const es = messages('es');
+  const requestTitle = 'projects.fields.DevelopmentRequest.title.label';
+  const requestWithdrawn =
+    'projects.fields.DevelopmentRequest.status.values.withdrawn.label';
+  const historyWithdrawn =
+    'projects.fields.DevelopmentRequestHistory.toStatus.values.withdrawn.label';
+  expect([en[requestTitle], es[requestTitle]]).toEqual(['Title', 'Título']);
+  expect([en[requestWithdrawn], es[requestWithdrawn]]).toEqual([
+    'Withdrawn',
+    'Retirada',
+  ]);
+  expect([en[historyWithdrawn], es[historyWithdrawn]]).toEqual([
+    'Withdrawn',
+    'Retirada',
+  ]);
+  expect(
+    projects.messages.some(({ key }) =>
+      key.startsWith('projects.fields.DevelopmentRequest.intakeFingerprint.'),
+    ),
+  ).toBe(false);
   expect(es['assets.fields.Asset.accessMode.label']).toBe('Modo de acceso');
   expect(es['images.fields.Image.alt.label']).toBe('Texto alternativo');
   expect(es['video.fields.VideoShot.scriptText.label']).toBe('Texto del guion');

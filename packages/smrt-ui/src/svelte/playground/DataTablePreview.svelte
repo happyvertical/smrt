@@ -526,7 +526,9 @@ const scenarioMessages = {
     </div>
     <ul>
       {#each dataTableConformanceScenarios as scenario}
-        <li>{t(scenarioMessages[scenario.id])}</li>
+        {@const copy = t(scenarioMessages[scenario.id])}
+        {@const separator = copy.search(/[:：]/)}
+        <li>{#if separator > 0}<strong>{copy.slice(0, separator + 1)}</strong>{copy.slice(separator + 1)}{:else}{copy}{/if}</li>
       {/each}
     </ul>
   </section>

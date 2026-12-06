@@ -108,7 +108,11 @@ it('reproduces the complete generated stream from either source order', () => {
     messages: [...catalog.messages].reverse(),
   }));
 
-  expect(compressCatalogs(packageCatalogs)).toEqual(compressedCatalogData);
+  const compressed = compressCatalogs(packageCatalogs);
+  expect(
+    decodeCatalogBase85(compressed.data, compressed.compressedBytes)[9],
+  ).toBe(255);
+  expect(compressed).toEqual(compressedCatalogData);
   expect(compressCatalogs(reversed)).toEqual(compressedCatalogData);
 });
 
