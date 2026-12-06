@@ -99,7 +99,7 @@ describe.each([
     for (const db of dbs.splice(0)) await db.close?.();
     for (const cleanup of cleanups.splice(0)) await cleanup();
   });
-  async function setup() {
+  async function setup(clock: Pick<ServiceOptions, 'now'> = {}) {
     const snapshot = { planKey: 'member', eligibilityRecordDate: '2026-10-23' };
     const options: ServiceOptions = {
       database,
@@ -108,6 +108,7 @@ describe.each([
       participation: {
         authorize: async () => ({ allowed: true, member: true, snapshot }),
       },
+      ...clock,
     };
     const runtime = await ParticipationRuntime.create(options);
     const db = await getTestDatabase({ db: runtime.database, classes });
@@ -718,7 +719,9 @@ describe.each([
     expect((await changes()).changes).toEqual(priorToLimit.changes);
   });
   it('shares ban and quota storage; rejected snapshot rolls back quota and retries successfully', async () => {
-    const { db, options, polls, reactions } = await setup();
+    const { db, options, polls, reactions } = await setup({
+      now: () => new Date('2026-10-23T12:00:00Z'),
+    });
     await withTenant({ tenantId }, async () => {
       const policies = await ParticipationPolicyCollection.create({ db });
       await policies.create({
