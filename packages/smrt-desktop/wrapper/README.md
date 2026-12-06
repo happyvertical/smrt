@@ -721,6 +721,43 @@ Tauri's app_log_dir (`~/Library/Logs/<bundle-id>/supervisor.log` on macOS).
   kill via the shell plugin) were not compiled or run, and the GUI paths were
   only exercised on macOS (tray, window and quit were not inspected visually).
 
+### Cloud window verification
+
+The optional product `cloudOrigin` is read from the packaged
+`plugins.smrt-desktop.cloudOrigin` setting on Apple silicon. The installed
+bundle requires macOS 14 or later. Native startup independently checks the
+OS version and rejects an invalid origin or a statically created window.
+The cloud renderer has the separate `cloud` label and a persistent WebKit
+profile specific to the product bundle identifier and cloud origin. It
+loads the HTTPS page directly without the splash, sidecar URL, owner secret,
+or private document protocol. The companion's native health and restart
+path runs independently of that window.
+
+For a host-target debug launch, `smrt desktop build --smoke` builds with the
+same origin setting and supplies `--cloud-origin` to `scripts/launch-smoke.mjs`.
+The smoke verifies the window initialization log, loopback health, secret-free
+logs and the companion's exit after SIGTERM. An installed unsigned fixture
+can make the same checks by launching the executable in the generated
+`.app`. Confirm actual navigation separately using a controlled HTTPS
+origin and its redirect and popup pages. A test of local API isolation needs
+an authenticated local session created independently of the cloud WebView
+and a denial assertion for the cloud WebView.
+
+On Apple silicon with macOS 26.6.2, an unsigned fixture ran twice from its
+app bundle. It initialized the pinned window, supervised the loopback
+companion, denied unauthenticated and cloud-origin requests to fixture
+endpoints, and shut the companion down cleanly. A separate bundled WebKit
+probe reloaded a synthetic persistent cookie in a new process and found it
+absent in the default and a differently named data store.
+
+Tauri passes the profile ID to Wry through `data_store_identifier`. The native
+OS gate prevents Wry from falling back to the shared default WebKit store on
+older macOS releases.
+
+Browser OIDC return links, real account session replay, tray hide/reopen/quit
+scenarios, startup preferences and signed distribution and update trust
+have separate acceptance checks.
+
 For normal built apps, app-root cwd, optional quit-on-close, unsigned macOS
 archives and headless persistence smoke, see [built apps](../agents/built-apps.md).
 

@@ -471,3 +471,72 @@ it('refuses private document policy on an unsupported native platform', async ()
     ),
   ).toBe('app_invalid');
 });
+
+describe('cloud window build', () => {
+  it.each([
+    undefined,
+    'https://releases.consumer.example/desktop/latest.json',
+  ])('builds the pinned cloud window with consumer updater endpoint %s', async (updaterEndpoint) => {
+    const cloudOrigin = 'https://work.example:8443';
+    const { pubkey: updaterPublicKey } = makeKey();
+    const fixture = createFixture({
+      config: {
+        cloudOrigin: `${cloudOrigin}/`,
+        updaterPublicKey,
+        updaterEndpoint,
+      },
+    });
+    const originalRun = fixture.seams.run;
+    let overlay: Record<string, unknown> | undefined;
+    await runBuild(plan({ smoke: true }), {
+      ...fixture.seams,
+      run: async (request) => {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          const file = fixture.fs.files.get(
+            join(request.cwd, 'tauri.build.json'),
+          );
+          expect(file).toBeDefined();
+          overlay = JSON.parse(new TextDecoder().decode(file));
+        }
+        return originalRun(request);
+      },
+    });
+    expect(overlay?.plugins).toEqual({
+      'smrt-desktop': { cloudOrigin },
+      updater: {
+        pubkey: updaterPublicKey,
+        endpoints: updaterEndpoint === undefined ? [] : [updaterEndpoint],
+      },
+    });
+    expect(overlay?.bundle).toMatchObject({
+      createUpdaterArtifacts: false,
+      macOS: { minimumSystemVersion: '14.0' },
+    });
+    expect(overlay).not.toHaveProperty('app');
+    const cargo = fixture.calls.find(
+      (c) => c.command === 'cargo' && c.args[0] === 'build',
+    );
+    const smokeConfig = JSON.parse(cargo?.env.TAURI_CONFIG ?? '');
+    expect(smokeConfig).toEqual({
+      identifier: expect.stringMatching(/^com\.happyvertical\.smoke\./),
+      plugins: { 'smrt-desktop': { cloudOrigin } },
+    });
+    expect(fixture.calls.at(-1)?.args.slice(-4)).toEqual([
+      '--identifier',
+      smokeConfig.identifier,
+      '--cloud-origin',
+      cloudOrigin,
+    ]);
+  });
+
+  it.each([
+    ['http://work.example', TARGET],
+    ['https://work.example', 'x86_64-unknown-linux-gnu'],
+  ])('rejects %s for %s before invoking native tooling', async (cloudOrigin, target) => {
+    const fixture = createFixture({ config: { cloudOrigin } });
+    expect(await code(runBuild(plan({ target }), fixture.seams))).toBe(
+      'app_invalid',
+    );
+    expect(fixture.calls).toEqual([]);
+  });
+});
