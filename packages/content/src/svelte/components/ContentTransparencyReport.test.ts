@@ -165,7 +165,7 @@ describe('ContentTransparencyReport component', () => {
 
     const target = renderReport({ transparency });
 
-    expect(target.textContent).toContain('published snapshot');
+    expect(target.textContent).toContain('Snapshot (Published)');
     expect(target.textContent).toContain('1 facts used');
     expect(target.textContent).toContain('City council minutes');
     expect(target.textContent).toContain(

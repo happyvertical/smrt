@@ -191,7 +191,11 @@ describe('ActivityItem', () => {
       },
     });
 
-    expect(screen.getByText('running')).toBeInTheDocument();
+    expect(screen.getByText('Running')).toBeInTheDocument();
+    expect(screen.getByRole('article')).toHaveAttribute(
+      'data-status',
+      'running',
+    );
     const timeEl = container.querySelector('time');
     expect(timeEl).toHaveAttribute('datetime', '2026-11-26T19:50:00.000Z');
     expect(timeEl?.getAttribute('title')).toContain('2026-11-26T19:50:00.000Z');

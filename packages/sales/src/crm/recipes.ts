@@ -19,13 +19,19 @@ export class SalesPipelineRecipe extends SmrtRecipe {
   static id = 'sales.pipeline';
   static help = './pipeline.recipe.md';
   static label = 'Leads & pipeline';
+  static labelKey = 'sales.recipes.leads_pipeline';
   static summary = 'Capture leads and move them through your sales stages.';
+  static summaryKey =
+    'sales.recipes.capture_leads_and_move_them_through_your_sales_stages';
   static synonyms = ['crm', 'prospects', 'opportunities', 'deals', 'funnel'];
   static section = {
     id: 'sales',
     label: 'Sales',
+    labelKey: 'sales.recipes.sales',
     icon: 'shoppingBag',
     description: 'Customers, orders and quotes: everything you sell.',
+    descriptionKey:
+      'sales.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [
     Lead,
@@ -37,22 +43,31 @@ export class SalesPipelineRecipe extends SmrtRecipe {
   static nav = [
     {
       label: 'Leads',
+      labelKey: 'sales.recipes.leads',
       model: Lead,
       icon: 'users',
       description:
         'People who might become customers, and where each one stands.',
+      descriptionKey:
+        'sales.recipes.people_who_might_become_customers_and_where_each_one_stands',
     },
     {
       label: 'Opportunities',
+      labelKey: 'sales.recipes.opportunities',
       model: Opportunity,
       icon: 'briefcase',
       description: 'Deals in progress, with their value and next step.',
+      descriptionKey:
+        'sales.recipes.deals_in_progress_with_their_value_and_next_step',
     },
     {
       label: 'Pipelines',
+      labelKey: 'sales.recipes.pipelines',
       model: PipelineDefinition,
       icon: 'layers',
       description: 'The stages a deal moves through on its way to a sale.',
+      descriptionKey:
+        'sales.recipes.the_stages_a_deal_moves_through_on_its_way_to_a_sale',
     },
   ];
   static options = {

@@ -1,4 +1,6 @@
 import type { PaletteProvider } from '@happyvertical/smrt-svelte/command-palette';
+import { translatePlannerStock } from '../i18n/stock.js';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { Recipe } from '../recipes/types.ts';
 import { demoBadge, effectiveDemo } from './demo.ts';
 
@@ -22,6 +24,7 @@ export interface PlannerPaletteOptions {
   href: (tab: string) => string;
   /** The group label of the planner's tabs; defaults to "Planner". */
   title?: string;
+  t?: PlannerTranslate;
 }
 
 /**
@@ -34,22 +37,24 @@ export interface PlannerPaletteOptions {
 export function plannerProviders(
   options: PlannerPaletteOptions,
 ): PaletteProvider[] {
+  const t = options.t ?? english;
+  const stock = (text: string) => translatePlannerStock(text, t);
   return [
     {
       id: 'planner-tabs',
-      label: options.title ?? 'Planner',
+      label: options.title ?? t('planner.copy.planner_38581d'),
       order: 20,
       items: () =>
         PLANNER_TAB_COMMANDS.map((tab) => ({
           id: tab.id,
-          title: tab.title,
+          title: stock(tab.title),
           kind: 'navigation',
           href: options.href(tab.id),
         })),
     },
     {
       id: 'planner-features',
-      label: 'Add a feature',
+      label: t('planner.copy.add_a_feature_ad1a02'),
       order: 30,
       items: () =>
         options.recipes
@@ -58,8 +63,10 @@ export function plannerProviders(
             const label = demoBadge(effectiveDemo(recipe))?.label;
             return {
               id: recipe.id,
-              title: `Add ${recipe.label}`,
-              subtitle: label ? `${label}: ${recipe.summary}` : recipe.summary,
+              title: t('planner.copy.add_name_2cc06c', { name: recipe.label }),
+              subtitle: label
+                ? `${stock(label)}: ${recipe.summary}`
+                : recipe.summary,
               keywords: recipe.synonyms,
               kind: 'command',
               run: ({ navigate }) => {

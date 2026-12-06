@@ -4,14 +4,21 @@
  * Provides a search input and displays matching messages
  */
 import { Form, Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
+import { pluralKey } from '../../localization.js';
+import { L } from '../../strings.js';
 import type { ChatMessageData } from '../../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Whether the search panel is open */
   isOpen: boolean;
   /** Callback to close the search panel */
@@ -24,7 +31,15 @@ export interface Props {
   onselectresult?: (messageId: string) => void;
 }
 
-let { isOpen, onclose, onsearch, results, onselectresult }: Props = $props();
+let {
+  formatLocale,
+  timeZone,
+  isOpen,
+  onclose,
+  onsearch,
+  results,
+  onselectresult,
+}: Props = $props();
 
 let query = $state('');
 
@@ -57,12 +72,18 @@ function handleKeydown(event: KeyboardEvent) {
 
 function formatDate(date: string | Date): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    },
   });
 }
 
@@ -167,7 +188,7 @@ $effect(() => {
     <div class="smrt-search-messages__results" data-smrt-part="body" aria-label={t(M['chat.search_messages.results'])}>
       {#if hasResults}
         <p class="smrt-search-messages__count" data-smrt-part="count">
-          {t(M['chat.search_messages.results_count'], { count: results.length, plural: results.length !== 1 ? 's' : '' })}
+          {t(pluralKey('chat.search_messages.results', results.length, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(results.length) })}
         </p>
         <ul class="smrt-search-messages__list" data-smrt-part="list" aria-label={t(M['chat.search_messages.results'])}>
           {#each results as message (message.id)}
@@ -323,7 +344,7 @@ $effect(() => {
     justify-content: center;
   }
   .smrt-search-messages__date {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .smrt-search-messages__message {
     margin: 0;
@@ -355,7 +376,7 @@ $effect(() => {
 @layer smrt.theme {
   .smrt-search-messages__root {
     background: var(--smrt-color-surface);
-    border-left: var(--smrt-hairline);
+    border-inline-start: var(--smrt-hairline);
   }
   .smrt-search-messages__header {
     border-bottom: var(--smrt-hairline);
@@ -426,7 +447,7 @@ $effect(() => {
   .smrt-search-messages__result {
     border: none;
     background: none;
-    text-align: left;
+    text-align: start;
     transition: background var(--smrt-duration-short2, 150ms);
   }
   .smrt-search-messages__result:hover {

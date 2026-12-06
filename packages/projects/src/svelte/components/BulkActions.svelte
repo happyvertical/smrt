@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from '../strings.js';
 /**
  * BulkActions - Action bar for bulk operations on selected items
  * Appears when items are selected in a list
@@ -8,7 +9,8 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for BulkActions component */
 export interface Props {
@@ -44,8 +46,7 @@ const visible = $derived(selectedCount > 0);
 {#if visible}
   <div class="smrt-bulk-actions__root" data-smrt-component="BulkActions">
     <div class="smrt-bulk-actions__info" data-smrt-part="meta">
-      <span class="smrt-bulk-actions__count" data-smrt-part="count">{selectedCount}</span>
-      <span class="smrt-bulk-actions__label" data-smrt-part="label">{selectedCount === 1 ? 'item' : 'items'} selected</span>
+      <span class="smrt-bulk-actions__label" data-smrt-part="label">{t(L[selectedCount === 1 ? "projects.ui.selected_one" : "projects.ui.selected_other"], { count: selectedCount.toLocaleString(i18n.locale) })}</span>
       {#if onclear}
         <Button
           variant="ghost"
@@ -54,7 +55,7 @@ const visible = $derived(selectedCount > 0);
           onclick={onclear}
           disabled={loading}
         >
-          Clear
+          {t(L["projects.ui.clear"])}
         </Button>
       {/if}
     </div>
@@ -74,13 +75,13 @@ const visible = $derived(selectedCount > 0);
 
       {#if onexport}
         <Button variant="secondary" onclick={onexport} disabled={loading}>
-          Export
+          {t(L["projects.ui.export"])}
         </Button>
       {/if}
 
       {#if ondelete}
         <Button variant="danger" onclick={ondelete} disabled={loading}>
-          Delete
+          {t(L["projects.ui.delete"])}
         </Button>
       {/if}
     </div>

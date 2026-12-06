@@ -30,11 +30,9 @@ export default {
     '@happyvertical/smrt-events': '^0.76.1',
     '@happyvertical/smrt-places': '^0.76.1',
     '@happyvertical/smrt-profiles': '^0.76.1',
-    '@happyvertical/caelus': '^0.1.385',
   },
 
   devDependencies: {
-    '@happyvertical/praeco': '^0.2.398',
     '@sveltejs/adapter-static': '^4.0.1',
     '@sveltejs/kit': '^3.4.1',
     '@sveltejs/vite-plugin-svelte': '^7.3.0',

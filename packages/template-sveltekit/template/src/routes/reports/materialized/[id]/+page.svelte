@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../../lib/i18n/surface.js';
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { MaterializedReportTable } from '@happyvertical/smrt-reports/svelte';
@@ -8,7 +13,7 @@
 
   let { data }: PageProps = $props();
   let details = $state<unknown>(undefined);
-  let drilldownError = $state<string | null>(null);
+  let drilldownFailed = $state(false);
   let loading = $state(false);
   let hydrated = $state(false);
   let requestSequence = 0;
@@ -20,7 +25,7 @@
   async function drilldown(cell: { id: string; columnId: string }): Promise<void> {
     const request = ++requestSequence;
     loading = true;
-    drilldownError = null;
+    drilldownFailed = false;
     details = undefined;
     try {
       const response = await fetch(`/reports/materialized/${encodeURIComponent(data.hostId)}/drilldown`, {
@@ -28,13 +33,13 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(cell),
       });
-      if (!response.ok) throw new Error('Report drilldown unavailable');
+      if (!response.ok) throw new Error('Report drilldown failed');
       const responseDetails = await response.json();
       if (request !== requestSequence) return;
       details = responseDetails;
     } catch {
       if (request !== requestSequence) return;
-      drilldownError = 'Report drilldown unavailable';
+      drilldownFailed = true;
     } finally {
       if (request === requestSequence) loading = false;
     }
@@ -44,7 +49,7 @@
     if (!Number.isSafeInteger(page) || page < 1) return;
     requestSequence += 1;
     details = undefined;
-    drilldownError = null;
+    drilldownFailed = false;
     loading = false;
     const offset = (page - 1) * data.page.limit;
     if (!Number.isSafeInteger(offset)) return;
@@ -71,12 +76,12 @@
   />
 
   {#if loading}
-    <Alert variant="info" title="Loading report details">
-      Loading the contributors for the selected amount.
+    <Alert variant="info" title={shellT(ShellM["template_sveltekit.page.loading_report_details"])}>
+      {shellT(ShellM["template_sveltekit.page.loading_the_contributors_for_the_selected_amount"])}
     </Alert>
-  {:else if drilldownError}
-    <Alert variant="error" title="Report drilldown unavailable">
-      {drilldownError}
+  {:else if drilldownFailed}
+    <Alert variant="error" title={shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"])}>
+      {shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"])}
     </Alert>
   {:else if details}
     <MaterializedReportDrilldown {details} />

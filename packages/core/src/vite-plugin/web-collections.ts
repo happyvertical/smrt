@@ -60,6 +60,9 @@ import type {
   SmartObjectManifest,
 } from '../scanner/types.js';
 import {
+  enumValueLabelMessageKey,
+  fieldDescriptionMessageKey,
+  fieldLabelMessageKey,
   isFieldUIFormat,
   isFieldUIWidget,
   isRelationshipRole,
@@ -367,6 +370,14 @@ export interface WebFieldDefinition {
    * from emission entirely, so their descriptions never ship to the client.
    */
   description?: string;
+  /** Supplied literal labels remain authoritative over generated defaults. */
+  label?: string;
+  /** Code-owned interface keys; policy overrides remain supplied content. */
+  descriptionKey?: string | null;
+  labelKey?: string | null;
+  /** Presentation only; canonical enum values and control roles are unchanged. */
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
+  enumLabels?: Readonly<Record<string, string>>;
   /** Static `@field({ ui })` hints (#2046) — the field-policy rail seed. */
   ui?: FieldUIHints;
 }
@@ -1243,7 +1254,7 @@ export function buildWebCollectionDefinition(
       ? { listFields: entry.obj.decoratorConfig.display.list }
       : {}),
     actions: entry.actions,
-    fields: buildWebFieldDefinitions(entry.obj),
+    fields: buildWebFieldDefinitionsWithHelpOwner(entry.obj, objectRef),
     relationships: buildWebRelationships(entry.obj, manifest),
   };
 }
@@ -1256,6 +1267,13 @@ export function buildWebCollectionDefinition(
  */
 export function buildWebFieldDefinitions(
   obj: SmartObjectDefinition,
+): Record<string, WebFieldDefinition> {
+  return buildWebFieldDefinitionsWithHelpOwner(obj, obj.qualifiedName);
+}
+
+function buildWebFieldDefinitionsWithHelpOwner(
+  obj: SmartObjectDefinition,
+  helpOwner: string | undefined,
 ): Record<string, WebFieldDefinition> {
   const fields: Record<string, WebFieldDefinition> = {};
   for (const [name, field] of Object.entries(obj.writeThroughFields ?? {})) {
@@ -1270,6 +1288,7 @@ export function buildWebFieldDefinitions(
       )?.[0],
       required: false,
       description: readFieldDescription(field),
+      ...readFieldPresentationKeys(field, obj.qualifiedName, name, helpOwner),
       ui: sanitizeFieldUIHints(field._meta?.ui),
     };
   }
@@ -1296,6 +1315,12 @@ export function buildWebFieldDefinitions(
       ...(field._meta?.nullable === true ? { nullable: true } : {}),
       ...(field.default !== undefined ? { default: field.default } : {}),
       ...(description !== undefined ? { description } : {}),
+      ...readFieldPresentationKeys(
+        field,
+        obj.qualifiedName,
+        fieldName,
+        helpOwner,
+      ),
       ...(ui ? { ui } : {}),
     };
   }
@@ -1303,6 +1328,97 @@ export function buildWebFieldDefinitions(
     fields.displayLabel = { type: 'text', readonly: true, ui: { basic: true } };
   }
   return fields;
+}
+
+/** Preserve explicit metadata; create only guarded qualified schema-default hints. */
+function readFieldPresentationKeys(
+  field: FieldDefinition,
+  objectRef: string | undefined,
+  name: string,
+  helpOwner: string | undefined,
+): Pick<
+  WebFieldDefinition,
+  'descriptionKey' | 'labelKey' | 'label' | 'enumLabelKeys' | 'enumLabels'
+> {
+  const result: Pick<
+    WebFieldDefinition,
+    'descriptionKey' | 'labelKey' | 'label' | 'enumLabelKeys' | 'enumLabels'
+  > = {};
+  const literalLabel =
+    'label' in field && typeof field.label === 'string'
+      ? field.label
+      : typeof field._meta?.label === 'string'
+        ? field._meta.label
+        : undefined;
+  if (literalLabel !== undefined) result.label = literalLabel;
+  for (const key of ['descriptionKey', 'labelKey'] as const) {
+    const value = field[key] !== undefined ? field[key] : field._meta?.[key];
+    if (value === null || (typeof value === 'string' && value.trim()))
+      result[key] = value;
+  }
+  const labelHint =
+    field.labelKey !== undefined ? field.labelKey : field._meta?.labelKey;
+  if (
+    labelHint === undefined &&
+    literalLabel === undefined &&
+    objectRef &&
+    name
+  ) {
+    const key = fieldLabelMessageKey(objectRef, name);
+    if (key) result.labelKey = key;
+  }
+  const helpHint =
+    field.descriptionKey !== undefined
+      ? field.descriptionKey
+      : field._meta?.descriptionKey;
+  if (
+    helpHint === undefined &&
+    readFieldDescription(field) &&
+    helpOwner &&
+    name
+  ) {
+    const key = fieldDescriptionMessageKey(helpOwner, name);
+    if (key) result.descriptionKey = key;
+  }
+  const values = readFieldEnum(field);
+  if (values) {
+    const hints =
+      'enumLabelKeys' in field && field.enumLabelKeys !== undefined
+        ? field.enumLabelKeys
+        : field._meta?.enumLabelKeys;
+    const literals =
+      'enumLabels' in field && field.enumLabels !== undefined
+        ? field.enumLabels
+        : field._meta?.enumLabels;
+    const hintMap =
+      hints && typeof hints === 'object' && !Array.isArray(hints)
+        ? hints
+        : undefined;
+    const literalMap =
+      literals && typeof literals === 'object' && !Array.isArray(literals)
+        ? literals
+        : undefined;
+    const keys = new Map<string, string | null>();
+    const labels = new Map<string, string>();
+    for (const value of values) {
+      if (typeof value !== 'string' || !value) continue;
+      if (literalMap && Object.hasOwn(literalMap, value)) {
+        const literal = Reflect.get(literalMap, value);
+        if (typeof literal === 'string') labels.set(value, literal);
+      }
+      if (hintMap && Object.hasOwn(hintMap, value)) {
+        const hint = Reflect.get(hintMap, value);
+        if (hint === null || typeof hint === 'string') keys.set(value, hint);
+        continue;
+      }
+      if (labels.has(value) || !objectRef || !name) continue;
+      const key = enumValueLabelMessageKey(objectRef, name, value);
+      if (key) keys.set(value, key);
+    }
+    if (keys.size) result.enumLabelKeys = Object.fromEntries(keys);
+    if (labels.size) result.enumLabels = Object.fromEntries(labels);
+  }
+  return result;
 }
 
 /** Top-level `description` with `_meta.description` fallback (see call site). */

@@ -10,11 +10,13 @@
 
 import { Badge, Button } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import { type BomEditorLine, componentKindLabelKey } from '../types.js';
 import BomStructureTree from './BomStructureTree.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface BomStructureTreeProps {
   /** The lines of this level. */
@@ -62,6 +64,12 @@ async function toggle(line: BomEditorLine) {
     loaded[bomId] = { state: 'failed' };
   }
 }
+function displayQuantity(value: number): string {
+  return formatLocalizedNumber(value, {
+    locale: i18n.locale,
+    options: { maximumFractionDigits: 6 },
+  });
+}
 </script>
 
 <ul class="smrt-bom-structure-tree__root" aria-label={label} data-smrt-component="BomStructureTree">
@@ -78,7 +86,7 @@ async function toggle(line: BomEditorLine) {
         <Badge size="sm" variant={line.kind === 'missing' ? 'error' : 'default'}>
           {t(componentKindLabelKey(line.kind))}
         </Badge>
-        <span class="smrt-bom-structure-tree__qty" data-smrt-part="value">{line.qtyPerUnit} {line.uom}</span>
+        <span class="smrt-bom-structure-tree__qty" data-smrt-part="value">{displayQuantity(line.qtyPerUnit)} {line.uom}</span>
         {#if line.kind === 'assembly' && line.subBomId === null}
           <span class="smrt-bom-structure-tree__note" data-smrt-part="description">{t(M['manufacturing.bom_editor.no_bill'])}</span>
         {/if}
@@ -146,8 +154,8 @@ async function toggle(line: BomEditorLine) {
     margin: 0;
   }
   .smrt-bom-structure-tree__children {
-    margin-left: 1rem;
-    padding-left: 0.75rem;
+    margin-inline-start: 1rem;
+    padding-inline-start: 0.75rem;
   }
 }
 
@@ -162,7 +170,7 @@ async function toggle(line: BomEditorLine) {
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-bom-structure-tree__children {
-    border-left: 2px solid var(--smrt-color-outline-variant, transparent);
+    border-inline-start: 2px solid var(--smrt-color-outline-variant, transparent);
   }
 }
 

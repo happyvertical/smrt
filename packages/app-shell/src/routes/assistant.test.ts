@@ -263,9 +263,25 @@ describe('a turn over HTTP', () => {
     const second = await routes.turn(
       event(h.owner, 'POST', '/api/assistant/turn', { body: { message: 'b' } }),
     );
-    expect(second.status).toBe(409);
-    release();
-    await reading;
+    try {
+      expect(second.status).toBe(409);
+      expect(await second.json()).toEqual({
+        error: 'the assistant is already working on a turn',
+        uiFeedback: 'turn_busy',
+      });
+      const invalid = await routes.turn(
+        event(h.owner, 'POST', '/api/assistant/turn', {
+          body: { message: '' },
+        }),
+      );
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({
+        error: '`message` must be some text',
+      });
+    } finally {
+      release();
+      await reading;
+    }
   });
 
   it('a model error reaches the client as a plain event, with no secret in it or in logs', async () => {

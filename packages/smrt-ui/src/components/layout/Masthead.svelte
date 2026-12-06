@@ -1,10 +1,12 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 import type { Snippet } from 'svelte';
 import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 import Container from './Container.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Formatted date string displayed in the masthead. */
@@ -22,18 +24,23 @@ export interface Props {
 }
 
 const {
-  date = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }),
+  date: providedDate,
   dateHref,
   location = '',
   locationHref = '/',
   nav,
   mobileNav,
 }: Props = $props();
+
+const date = $derived(
+  providedDate ??
+    new Date().toLocaleDateString(i18n.locale, {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }),
+);
 </script>
 
 <div class="smrt-masthead__root" data-smrt-component="Masthead">

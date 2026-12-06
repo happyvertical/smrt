@@ -5,9 +5,11 @@
  * and result/error. Color-coded by status (pending, running, success, error).
  */
 import type { DataSurfaceActionResult } from '@happyvertical/smrt-ui/data-surface';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { feedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
+import { L } from '../../strings.js';
 import type { ToolCallDisplayData } from '../../types.js';
 
 export interface Props {
@@ -30,7 +32,8 @@ export interface Props {
 const { toolCall, actionResult, onconfirmaction, onrejectaction }: Props =
   $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 // When an actionResult is present it overrides the generic tool-call status
 // for both the pill and the outer card's color: a preview that's still
@@ -58,19 +61,21 @@ const isExpanded = $derived(userToggledExpanded ?? autoExpanded);
 const statusLabel = $derived.by(() => {
   switch (effectiveStatus) {
     case 'pending':
-      return 'Pending';
+      return t(L['chat.toolcalldisplay.pending']);
     case 'running':
-      return 'Running';
+      return t(L['chat.toolcalldisplay.running']);
     case 'success':
-      return 'Completed';
+      return t(L['chat.toolcalldisplay.completed']);
     case 'error':
-      return actionResult ? 'Failed' : 'Error';
+      return actionResult
+        ? t(L['chat.toolcalldisplay.failed'])
+        : t(L['chat.toolcalldisplay.error']);
     case 'awaiting-confirmation':
-      return 'Awaiting confirmation';
+      return t(L['chat.toolcalldisplay.awaiting_confirmation']);
     case 'applied':
-      return 'Applied';
+      return t(L['chat.toolcalldisplay.applied']);
     default:
-      return effectiveStatus;
+      return t(L['chat.tool_call.unknown_status']);
   }
 });
 
@@ -84,8 +89,23 @@ function formatJson(value: unknown): string {
 
 function formatDuration(ms: number | undefined): string {
   if (ms === undefined) return '';
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
+  const subsecond = ms < 1000;
+  return formatLocalizedNumber(subsecond ? ms : ms / 1000, {
+    locale: i18n.locale,
+    options: subsecond
+      ? {
+          style: 'unit',
+          unit: 'millisecond',
+          unitDisplay: 'short',
+          maximumSignificantDigits: 17,
+        }
+      : {
+          style: 'unit',
+          unit: 'second',
+          unitDisplay: 'narrow',
+          maximumFractionDigits: 1,
+        },
+  });
 }
 </script>
 
@@ -128,36 +148,36 @@ function formatDuration(ms: number | undefined): string {
     <div class="smrt-tool-call-display__body" data-smrt-part="body" id="tool-call-body-{toolCall.toolCallId}">
       {#if toolCall.arguments && Object.keys(toolCall.arguments).length > 0}
         <div class="smrt-tool-call-display__section" data-smrt-part="group">
-          <span class="smrt-tool-call-display__section-label" data-smrt-part="label">Arguments</span>
+          <span class="smrt-tool-call-display__section-label" data-smrt-part="label">{t(L['chat.toolcalldisplay.arguments'])}</span>
           <pre class="smrt-tool-call-display__json" data-smrt-part="body">{formatJson(toolCall.arguments)}</pre>
         </div>
       {/if}
 
       {#if toolCall.status === 'success' && toolCall.result !== undefined}
         <div class="smrt-tool-call-display__section" data-smrt-part="group">
-          <span class="smrt-tool-call-display__section-label" data-smrt-part="label">Result</span>
+          <span class="smrt-tool-call-display__section-label" data-smrt-part="label">{t(L['chat.toolcalldisplay.result'])}</span>
           <pre class="smrt-tool-call-display__json smrt-tool-call-display__json--result" data-smrt-part="body">{formatJson(toolCall.result)}</pre>
         </div>
       {/if}
 
       {#if toolCall.status === 'error' && toolCall.error}
         <div class="smrt-tool-call-display__section" data-smrt-part="group">
-          <span class="smrt-tool-call-display__section-label" data-smrt-part="label">Error</span>
-          <pre class="smrt-tool-call-display__json smrt-tool-call-display__json--error" data-smrt-part="body">{toolCall.error}</pre>
+          <span class="smrt-tool-call-display__section-label" data-smrt-part="label">{t(L['chat.toolcalldisplay.error'])}</span>
+          <pre class="smrt-tool-call-display__json smrt-tool-call-display__json--error" data-smrt-part="body">{feedbackText(toolCall.error, t)}</pre>
         </div>
       {/if}
 
       {#if toolCall.status === 'running'}
         <div class="smrt-tool-call-display__running" data-smrt-part="status">
           <div class="smrt-tool-call-display__spinner" data-smrt-part="spinner" aria-label={t(M['chat.tool_call_display.running'])}></div>
-          <span>Executing...</span>
+          <span>{t(L['chat.toolcalldisplay.executing'])}</span>
         </div>
       {/if}
 
       {#if actionResult}
         <div class="smrt-tool-call-display__section smrt-tool-call-display__action" data-smrt-part="action" data-phase={actionResult.phase} data-ok={actionResult.ok}>
           <span class="smrt-tool-call-display__section-label" data-smrt-part="label">
-            {actionResult.phase === 'preview' ? 'Proposed change' : 'Applied change'}
+            {actionResult.phase === 'preview' ? t(L['chat.toolcalldisplay.proposed_change']) : t(L['chat.toolcalldisplay.applied_change'])}
           </span>
           {#if actionResult.ok}
             {#if actionResult.details}
@@ -183,7 +203,7 @@ function formatDuration(ms: number | undefined): string {
               </div>
             {/if}
           {:else}
-            <pre class="smrt-tool-call-display__json smrt-tool-call-display__json--error" data-smrt-part="body">{actionResult.reason ?? 'Action failed'}</pre>
+            <pre class="smrt-tool-call-display__json smrt-tool-call-display__json--error" data-smrt-part="body">{actionResult.reason ? feedbackText(actionResult.reason, t) : t(L['chat.toolcalldisplay.action_failed'])}</pre>
           {/if}
         </div>
       {/if}
@@ -268,27 +288,27 @@ function formatDuration(ms: number | undefined): string {
     font-family: var(--smrt-font-family, system-ui);
   }
   .smrt-tool-call-display__root--pending {
-    border-left: 3px solid var(--smrt-color-outline);
+    border-inline-start: 3px solid var(--smrt-color-outline);
   }
   .smrt-tool-call-display__root--running {
-    border-left: 3px solid var(--smrt-color-primary);
+    border-inline-start: 3px solid var(--smrt-color-primary);
   }
   .smrt-tool-call-display__root--success {
-    border-left: 3px solid var(--smrt-color-success);
+    border-inline-start: 3px solid var(--smrt-color-success);
   }
   .smrt-tool-call-display__root--error {
-    border-left: 3px solid var(--smrt-color-error);
+    border-inline-start: 3px solid var(--smrt-color-error);
   }
   .smrt-tool-call-display__root--awaiting-confirmation {
-    border-left: 3px solid var(--smrt-color-tertiary);
+    border-inline-start: 3px solid var(--smrt-color-tertiary);
   }
   .smrt-tool-call-display__root--applied {
-    border-left: 3px solid var(--smrt-color-success);
+    border-inline-start: 3px solid var(--smrt-color-success);
   }
   .smrt-tool-call-display__header {
     border: none;
     background: var(--smrt-color-surface-container-low);
-    text-align: left;
+    text-align: start;
     color: var(--smrt-color-on-surface);
     font: inherit;
     transition: background var(--smrt-duration-short2, 150ms);

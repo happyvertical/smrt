@@ -22,6 +22,7 @@ const workspaceAliasEntries = [
     '../smrt-ui/src/components/feedback/index.ts',
   ],
   ['@happyvertical/smrt-ui/forms', '../smrt-ui/src/components/forms/index.ts'],
+  ['@happyvertical/smrt-ui/i18n/catalog', '../smrt-ui/src/i18n/catalog.ts'],
   ['@happyvertical/smrt-ui/i18n', '../smrt-ui/src/i18n/index.ts'],
   ['@happyvertical/smrt-ui/registry', '../smrt-ui/src/registry/index.ts'],
   ['@happyvertical/smrt-ui/themes', '../smrt-ui/src/themes/index.ts'],

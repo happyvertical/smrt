@@ -39,22 +39,64 @@ export interface ContentGovernanceAssignmentOptions extends SmrtObjectOptions {
   cli: { skipApiCheck: true },
 })
 export class ContentGovernanceAssignment extends SmrtObject {
-  @field({ required: true, requiredFor: 'identity' })
+  @field({
+    required: true,
+    requiredFor: 'identity',
+    labelKey: 'content.schema.ContentGovernanceAssignment.key.label',
+  })
   key = '';
 
+  @field({ labelKey: 'content.schema.ContentGovernanceAssignment.label.label' })
   label = '';
 
-  @field({ required: true, requiredFor: 'identity' })
+  @field({
+    required: true,
+    requiredFor: 'identity',
+    labelKey: 'content.schema.ContentGovernanceAssignment.contentType.label',
+  })
   contentType = '';
 
+  @field({
+    labelKey: 'content.schema.ContentGovernanceAssignment.contentVariant.label',
+  })
   contentVariant = '';
+  @field({
+    labelKey: 'content.schema.ContentGovernanceAssignment.enabled.label',
+  })
   enabled = true;
+  @field({
+    labelKey:
+      'content.schema.ContentGovernanceAssignment.factLinkingEnabled.label',
+  })
   factLinkingEnabled = false;
+  @field({
+    labelKey:
+      'content.schema.ContentGovernanceAssignment.transparencyEnabled.label',
+  })
   transparencyEnabled = false;
+  @field({
+    labelKey:
+      'content.schema.ContentGovernanceAssignment.publicationProfileKey.label',
+  })
   publicationProfileKey = '';
+  @field({
+    labelKey:
+      'content.schema.ContentGovernanceAssignment.correctionProfileKey.label',
+  })
   correctionProfileKey = '';
+  @field({
+    labelKey:
+      'content.schema.ContentGovernanceAssignment.enforcePublishReadiness.label',
+  })
   enforcePublishReadiness = false;
+  @field({
+    labelKey:
+      'content.schema.ContentGovernanceAssignment.defaultFactRelationship.label',
+  })
   defaultFactRelationship: FactContentRelationship = 'supports';
+  @field({
+    labelKey: 'content.schema.ContentGovernanceAssignment.metadata.label',
+  })
   metadata = '';
 
   @tenantId({ nullable: true })

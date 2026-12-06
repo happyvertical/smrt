@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * LeadDetail — callback-driven Lead follow-up and timeline surface.
  *
@@ -147,71 +157,71 @@ function isOpenTask(activity: SalesActivityView): boolean {
       {/if}
     </div>
     <Badge variant={leadStatusBadgeVariant(lead.status)} size="sm">
-      {lead.status}
+      {localizeStatus(lead.status, t)}
     </Badge>
   </header>
 
   <dl class="smrt-lead-detail__facts" data-smrt-part="meta">
     <div class="smrt-lead-detail__fact" data-smrt-part="item">
-      <dt>Contact</dt>
+      <dt>{t(B["sales.lead_detail.contact"])}</dt>
       <dd>{lead.contactName ?? '—'}</dd>
     </div>
     <div class="smrt-lead-detail__fact" data-smrt-part="item">
-      <dt>Email</dt>
+      <dt>{t(B["sales.lead_detail.email"])}</dt>
       <dd>{lead.email ?? '—'}</dd>
     </div>
     <div class="smrt-lead-detail__fact" data-smrt-part="item">
-      <dt>Phone</dt>
+      <dt>{t(B["sales.lead_detail.phone"])}</dt>
       <dd>{lead.phone ?? '—'}</dd>
     </div>
     <div class="smrt-lead-detail__fact" data-smrt-part="item">
-      <dt>Owner</dt>
-      <dd>{lead.ownerName ?? 'Unassigned'}</dd>
+      <dt>{t(B["sales.lead_detail.owner"])}</dt>
+      <dd>{lead.ownerName ?? t(B["sales.lead_detail.unassigned"])}</dd>
     </div>
   </dl>
 
   {#if lead.status === 'merged' && lead.mergedIntoId}
-    <p class="smrt-lead-detail__merged-note" data-smrt-part="meta">This lead was merged into <code>{lead.mergedIntoId}</code>.</p>
+    <p class="smrt-lead-detail__merged-note" data-smrt-part="meta">{t(B["sales.lead_detail.this_lead_was_merged_into"])} <code>{lead.mergedIntoId}</code>.</p>
   {/if}
 
   {#if opportunity}
-    <section class="smrt-lead-detail__opportunity" data-smrt-part="panel" aria-label="Linked opportunity">
+    <section class="smrt-lead-detail__opportunity" data-smrt-part="panel" aria-label={t(B["sales.lead_detail.linked_opportunity"])}>
       {#if opportunitySummary}
         {@render opportunitySummary(opportunity)}
       {:else}
-        <h3>Opportunity</h3>
+        <h3>{t(B["sales.lead_detail.opportunity"])}</h3>
         {#if opportunity.href}
           <a href={opportunity.href}>{opportunity.name}</a>
         {:else}
           <span>{opportunity.name}</span>
         {/if}
-        <Badge variant={opportunity.status === 'won' ? 'success' : opportunity.status === 'lost' ? 'error' : 'default'} size="sm">{opportunity.status}</Badge>
+        <Badge variant={opportunity.status === 'won' ? 'success' : opportunity.status === 'lost' ? 'error' : 'default'} size="sm">{localizeStatus(opportunity.status, t)}</Badge>
         {#if opportunity.stageName}<span class="smrt-lead-detail__secondary" data-smrt-part="meta">{opportunity.stageName}</span>{/if}
       {/if}
     </section>
   {/if}
 
   {#if actions.canAssign || actions.canStartWorking || actions.canDisqualify || actions.canQualify}
-    <section class="smrt-lead-detail__actions" data-smrt-part="actions" aria-label="Lead workflow actions">
+    <section class="smrt-lead-detail__actions" data-smrt-part="actions" aria-label={t(B["sales.lead_detail.lead_workflow_actions"])}>
       {#if actions.canAssign && onAssign && reps.length > 0}
         <Form class="control-form" onsubmit={submitAssignment}>
-          <FormGroup label="Owner">
+          <FormGroup label={t(B["sales.lead_detail.owner"])}>
             <Select
               value={selectedRepId || lead.ownerRepId || ''}
               disabled={busy}
-              aria-label={`Assign owner for ${lead.name}`}
+              aria-label={t(B["sales.lead_detail.assign_owner_for_name"], {name: lead.name})}
               onchange={(event) => {
                 selectedRepId = (event.currentTarget as HTMLSelectElement).value;
               }}
             >
-              <option value="" disabled>Choose an owner…</option>
+              <option value="" disabled>{t(B["sales.lead_detail.choose_an_owner"])}</option>
               {#each reps as rep (rep.id)}
                 <option value={rep.id}>{rep.name}</option>
               {/each}
             </Select>
           </FormGroup>
           <Button type="submit" variant="secondary" size="sm" disabled={busy || !selectedRepId}>
-            Assign
+            {t(B["sales.lead_detail.assign"])}
           </Button>
         </Form>
       {/if}
@@ -223,19 +233,19 @@ function isOpenTask(activity: SalesActivityView): boolean {
           disabled={busy}
           onclick={() => onStartWorking?.(lead.id)}
         >
-          {lead.status === 'disqualified' ? 'Reopen follow-up' : 'Start working'}
+          {lead.status === 'disqualified' ? t(B["sales.lead_detail.reopen_follow_up"]) : t(B["sales.lead_detail.start_working"])}
         </Button>
       {/if}
 
       {#if actions.canQualify && onQualify}
         <Button variant="secondary" size="sm" disabled={busy} onclick={() => onQualify?.(lead.id)}>
-          Qualify
+          {t(B["sales.lead_detail.qualify"])}
         </Button>
       {/if}
 
       {#if actions.canDisqualify && onDisqualify}
         <Form class="control-form control-form--disqualify" onsubmit={submitDisqualification}>
-          <FormGroup label="Disqualification reason" required>
+          <FormGroup label={t(B["sales.lead_detail.disqualification_reason"])} required>
             <Textarea
               value={disqualificationReason}
               disabled={busy}
@@ -252,40 +262,40 @@ function isOpenTask(activity: SalesActivityView): boolean {
             size="sm"
             disabled={busy || disqualificationReason.trim() === ''}
           >
-            Disqualify
+            {t(B["sales.lead_detail.disqualify"])}
           </Button>
         </Form>
       {/if}
     </section>
   {/if}
 
-  <section class="smrt-lead-detail__timeline" data-smrt-part="list" aria-label="Lead activity timeline">
-    <h3>Activity timeline</h3>
+  <section class="smrt-lead-detail__timeline" data-smrt-part="list" aria-label={t(B["sales.lead_detail.lead_activity_timeline"])}>
+    <h3>{t(B["sales.lead_detail.activity_timeline"])}</h3>
     {#if activities.length === 0}
-      <p class="smrt-lead-detail__empty" data-smrt-part="empty">No activity recorded yet.</p>
+      <p class="smrt-lead-detail__empty" data-smrt-part="empty">{t(B["sales.lead_detail.no_activity_recorded_yet"])}</p>
     {:else}
       <ol class="smrt-lead-detail__timeline-list" data-smrt-part="list">
         {#each activities as activity (activity.id)}
           {@const openTask = isOpenTask(activity)}
           <li class="smrt-lead-detail__timeline-item" class:smrt-lead-detail__next-action={openTask} data-smrt-part="item">
             <div class="smrt-lead-detail__timeline-content" data-smrt-part="body">
-              <span class="smrt-lead-detail__timeline-kind" data-smrt-part="meta">{activity.activityKind}</span>
+              <span class="smrt-lead-detail__timeline-kind" data-smrt-part="meta">{localizeTerm(activity.activityKind,t)}</span>
               <span class="smrt-lead-detail__timeline-summary" data-smrt-part="message">{activity.summary}</span>
             </div>
             <div class="smrt-lead-detail__timeline-meta" data-smrt-part="meta">
               {#if activity.createdAt}
-                <span>recorded {formatDate(activity.createdAt, locale)}</span>
+                <span>{t(B["sales.lead_detail.recorded"])} {formatDate(activity.createdAt, locale ?? i18n.locale)}</span>
               {/if}
               {#if activity.dueAt}
                 <span class:smrt-lead-detail__overdue={openTask && isOverdue(activity.dueAt)} data-smrt-part="meta">
-                  due {formatDate(activity.dueAt, locale)}
+                  {t(B["sales.lead_detail.due"])} {formatDate(activity.dueAt, locale ?? i18n.locale)}
                 </span>
               {/if}
               {#if activity.completedAt}
-                <span>completed {formatDate(activity.completedAt, locale)}</span>
+                <span>{t(B["sales.lead_detail.completed"])} {formatDate(activity.completedAt, locale ?? i18n.locale)}</span>
               {/if}
               {#if activity.actorName}
-                <span>by {activity.actorName}</span>
+                <span>{t(B["sales.lead_detail.by"])} {activity.actorName}</span>
               {/if}
             </div>
             {#if openTask && actions.canCompleteNextAction && onCompleteNextAction}
@@ -295,7 +305,7 @@ function isOpenTask(activity: SalesActivityView): boolean {
                 disabled={busy}
                 onclick={() => onCompleteNextAction?.(lead.id, activity.id)}
               >
-                Complete task
+                {t(B["sales.lead_detail.complete_task"])}
               </Button>
             {/if}
           </li>
@@ -305,10 +315,10 @@ function isOpenTask(activity: SalesActivityView): boolean {
   </section>
 
   {#if actions.canRecordActivity && onRecordActivity}
-    <section class="smrt-lead-detail__composer" data-smrt-part="panel" aria-label="Record follow-up activity">
-      <h3>Record follow-up</h3>
+    <section class="smrt-lead-detail__composer" data-smrt-part="panel" aria-label={t(B["sales.lead_detail.record_follow_up_activity"])}>
+      <h3>{t(B["sales.lead_detail.record_follow_up"])}</h3>
       <Form class="composer__form" onsubmit={submitHumanActivity}>
-        <FormGroup label="Kind">
+        <FormGroup label={t(B["sales.lead_detail.kind"])}>
           <Select
             value={humanActivityKind}
             disabled={busy}
@@ -318,11 +328,11 @@ function isOpenTask(activity: SalesActivityView): boolean {
             }}
           >
             {#each humanActivityKinds as kind (kind)}
-              <option value={kind}>{kind}</option>
+              <option value={kind}>{localizeTerm(kind,t)}</option>
             {/each}
           </Select>
         </FormGroup>
-        <FormGroup label="Summary" required>
+        <FormGroup label={t(B["sales.lead_detail.summary"])} required>
           <Textarea
             value={humanActivitySummary}
             disabled={busy}
@@ -339,17 +349,17 @@ function isOpenTask(activity: SalesActivityView): boolean {
           size="sm"
           disabled={busy || humanActivitySummary.trim() === ''}
         >
-          Record activity
+          {t(B["sales.lead_detail.record_activity"])}
         </Button>
       </Form>
     </section>
   {/if}
 
   {#if actions.canScheduleNextAction && onScheduleNextAction}
-    <section class="smrt-lead-detail__composer" data-smrt-part="panel" aria-label="Schedule next action">
-      <h3>Schedule next action</h3>
+    <section class="smrt-lead-detail__composer" data-smrt-part="panel" aria-label={t(B["sales.lead_detail.schedule_next_action"])}>
+      <h3>{t(B["sales.lead_detail.schedule_next_action"])}</h3>
       <Form class="composer__form" onsubmit={submitNextAction}>
-        <FormGroup label="Summary" required>
+        <FormGroup label={t(B["sales.lead_detail.summary"])} required>
           <Input
             value={nextActionSummary}
             disabled={busy}
@@ -359,7 +369,7 @@ function isOpenTask(activity: SalesActivityView): boolean {
             }}
           />
         </FormGroup>
-        <FormGroup label="Due date" required>
+        <FormGroup label={t(B["sales.lead_detail.due_date"])} required>
           <Input
             type="date"
             value={nextActionDueAt}
@@ -376,7 +386,7 @@ function isOpenTask(activity: SalesActivityView): boolean {
           size="sm"
           disabled={busy || nextActionSummary.trim() === '' || nextActionDueAt === ''}
         >
-          Schedule task
+          {t(B["sales.lead_detail.schedule_task"])}
         </Button>
       </Form>
     </section>

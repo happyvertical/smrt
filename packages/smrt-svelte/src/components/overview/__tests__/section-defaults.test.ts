@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { applyOverviewOverride } from '../model.js';
+import {
+  applyOverviewOverride,
+  clearWidgetTitleHints,
+  diffOverview,
+  parseOverviewDocument,
+  parseOverviewOverride,
+} from '../model.js';
 import { sectionOverviewDefaults } from '../section-defaults.js';
 
 const base = {
@@ -41,4 +47,48 @@ it('projects only explicitly edited legacy counts without rewriting their sparse
         (w) => w.id === 'count',
       ),
     ).toBe(false);
+});
+
+it('keeps generated title provenance through JSON and records explicit equal titles as custom', () => {
+  const defaults = { widgets: sectionOverviewDefaults(base) };
+  const parsed = parseOverviewDocument(
+    JSON.parse(JSON.stringify(defaults)),
+  ).document;
+  const latest = parsed.widgets.find((w) => w.id === 'latest')!;
+  expect(latest).toMatchObject({
+    titleKey: 'ui.overview.section_records',
+    titleVariables: { model: 'Order' },
+    options: { title: 'Order records' },
+  });
+  const resized = applyOverviewOverride(parsed, {
+    version: 1,
+    changed: { latest: { span: 2 } },
+  });
+  expect(resized.widgets.find((w) => w.id === 'latest')?.titleKey).toBe(
+    'ui.overview.section_records',
+  );
+  const custom = {
+    widgets: parsed.widgets.map((w) =>
+      w.id === 'latest' ? clearWidgetTitleHints(w) : w,
+    ),
+  };
+  const delta = diffOverview(parsed, custom);
+  expect(delta).toMatchObject({ changed: { latest: { titleKey: null } } });
+  const restored = parseOverviewOverride(
+    JSON.parse(JSON.stringify(delta)),
+  ).override;
+  const applied = applyOverviewOverride(parsed, restored);
+  const value = applied.widgets.find((w) => w.id === 'latest')!;
+  expect(value.options.title).toBe('Order records');
+  expect(value.titleKey).toBeUndefined();
+  expect(value.titleVariables).toBeUndefined();
+  const explicit = applyOverviewOverride(parsed, {
+    version: 1,
+    changed: {
+      latest: { options: { ...latest.options, title: 'Order records' } },
+    },
+  });
+  expect(
+    explicit.widgets.find((w) => w.id === 'latest')?.titleKey,
+  ).toBeUndefined();
 });

@@ -32,13 +32,17 @@ describe('ingestion recipes', () => {
     expect(IngestionInboxRecipe.group).toEqual({
       id: 'ingestion',
       label: 'Ingestion',
+      labelKey: 'ingestion.recipes.ingestion.inbox.group.label',
       summary: 'Review incoming material safely before it can change records.',
+      summaryKey: 'ingestion.recipes.ingestion.inbox.group.summary',
     });
     expect(IngestionInboxRecipe.section).toEqual({
       id: 'ingestion',
       label: 'Ingestion',
+      labelKey: 'ingestion.recipes.ingestion.inbox.section.label',
       icon: 'archive',
       description: 'Incoming material and its authenticated review workflow.',
+      descriptionKey: 'ingestion.recipes.ingestion.inbox.section.description',
     });
     expect(IngestionInboxRecipe.runtime).toBe('both');
     expect(IngestionInboxRecipe.surfaces).toEqual([
@@ -47,6 +51,8 @@ describe('ingestion recipes', () => {
         path: '/ingestion/inbox',
         export: '@happyvertical/smrt-ingestion/svelte#IntakeInbox',
         label: 'Ingestion inbox',
+        labelKey:
+          'ingestion.recipes.ingestion.inbox.surfaces._happyvertical_smrt_ingestion_svelte_intakeinbox.label',
       },
     ]);
     expect(IngestionInboxRecipe.providers).toBeUndefined();
@@ -64,8 +70,21 @@ describe('ingestion recipes', () => {
       IntakeAction,
       IntakeReviewDecision,
     ]);
-    expect(IngestionReviewRecipe.group).toEqual(IngestionInboxRecipe.group);
-    expect(IngestionReviewRecipe.section).toEqual(IngestionInboxRecipe.section);
+    expect(IngestionReviewRecipe.group).toEqual({
+      id: 'ingestion',
+      label: 'Ingestion',
+      labelKey: 'ingestion.recipes.ingestion.review.group.label',
+      summary: 'Review incoming material safely before it can change records.',
+      summaryKey: 'ingestion.recipes.ingestion.review.group.summary',
+    });
+    expect(IngestionReviewRecipe.section).toEqual({
+      id: 'ingestion',
+      label: 'Ingestion',
+      labelKey: 'ingestion.recipes.ingestion.review.section.label',
+      icon: 'archive',
+      description: 'Incoming material and its authenticated review workflow.',
+      descriptionKey: 'ingestion.recipes.ingestion.review.section.description',
+    });
     expect(IngestionReviewRecipe.runtime).toBe('both');
     expect(IngestionReviewRecipe.surfaces).toEqual([
       {
@@ -73,6 +92,8 @@ describe('ingestion recipes', () => {
         path: '/ingestion/review',
         export: '@happyvertical/smrt-ingestion/svelte#IntakeReview',
         label: 'Ingestion review',
+        labelKey:
+          'ingestion.recipes.ingestion.review.surfaces._happyvertical_smrt_ingestion_svelte_intakereview.label',
       },
     ]);
     expect(IngestionReviewRecipe.providers).toBeUndefined();

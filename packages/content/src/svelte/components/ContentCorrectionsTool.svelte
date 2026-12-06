@@ -1,11 +1,21 @@
 <script lang="ts">
+import { correctionTypeCaption } from '../governance-presentation.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentCorrectionData, FactData } from '../../mock-smrt-client';
 import { createClient } from '../../mock-smrt-client';
 import { normalizeApiBaseUrl } from '../api';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -92,15 +102,19 @@ $effect(() => {
 });
 
 function formatTimestamp(value: string | null | undefined) {
-  if (!value) return 'Not published';
-  return new Date(value).toLocaleString();
+  if (!value) return uiText(L['content.content_corrections_tool.dynamic_1']);
+  return localeStore.date(value, {
+    timeZone: 'UTC',
+  });
 }
 
 function getCorrectionProvenanceCopy(correction: ContentCorrectionData) {
   const metadata = correction.metadata || {};
 
   if (metadata.draftVersionNumber) {
-    return `Auto-created draft v${metadata.draftVersionNumber} for editorial follow-up.`;
+    return uiText(L['content.interface.draft_created'], {
+      version: metadata.draftVersionNumber,
+    });
   }
 
   return null;
@@ -124,7 +138,8 @@ async function loadCorrections(contentIdToLoad = savedContentId) {
   } catch (err) {
     if (savedContentId !== contentIdToLoad) return;
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to load corrections';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_corrections_tool.dynamic_2'];
   } finally {
     if (savedContentId === contentIdToLoad) {
       busy = false;
@@ -152,12 +167,13 @@ async function issueCorrection() {
     if (savedContentId !== contentIdToCorrect) return;
     resetCorrectionDraft();
 
-    notice = 'Correction issued.';
+    notice = L['content.content_corrections_tool.dynamic_3'];
     await loadCorrections(contentIdToCorrect);
   } catch (err) {
     if (savedContentId !== contentIdToCorrect) return;
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to issue correction';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_corrections_tool.dynamic_4'];
   } finally {
     if (savedContentId === contentIdToCorrect) {
       busy = false;
@@ -168,18 +184,18 @@ async function issueCorrection() {
 
 <div class="smrt-content-corrections-tool__root" data-smrt-component="ContentCorrectionsTool">
   {#if error}
-    <p class="smrt-content-corrections-tool__error" data-smrt-part="error" role="alert" aria-live="assertive">{error}</p>
+    <p class="smrt-content-corrections-tool__error" data-smrt-part="error" role="alert" aria-live="assertive">{uiText(error)}</p>
   {/if}
 
   {#if notice}
-    <p class="smrt-content-corrections-tool__notice" data-smrt-part="status" role="status" aria-live="polite">{notice}</p>
+    <p class="smrt-content-corrections-tool__notice" data-smrt-part="status" role="status" aria-live="polite">{uiText(notice)}</p>
   {/if}
 
   {#if !savedContentId}
     <p class="smrt-content-corrections-tool__empty" data-smrt-part="empty">{t(M['content.corrections_tool.save_to_issue_corrections'])}</p>
   {:else}
     <label class="smrt-content-corrections-tool__field" data-smrt-part="field">
-      Summary
+      {uiText(L["content.content_corrections_tool.copy_1"])}
       <Input
         type="text"
         bind:value={correctionSummary}
@@ -227,7 +243,7 @@ async function issueCorrection() {
       disabled={busy || correctionSummary.trim().length === 0}
       onclick={() => void issueCorrection()}
     >
-      {busy ? 'Issuing correction...' : 'Issue correction'}
+      {busy ? uiText(L["content.content_corrections_tool.dynamic_5"]) : uiText(L["content.content_corrections_tool.dynamic_6"])}
     </Button>
 
     <div class="smrt-content-corrections-tool__list" data-smrt-part="list">
@@ -238,8 +254,8 @@ async function issueCorrection() {
         {#each corrections as correction (correction.id ?? `${correction.correctionType}-${correction.createdAt}`)}
           <div class="smrt-content-corrections-tool__card" data-smrt-part="item">
             <div class="smrt-content-corrections-tool__card-header" data-smrt-part="header">
-              <strong>{correction.correctionType}</strong>
-              <span class={`smrt-content-corrections-tool__pill smrt-content-corrections-tool__pill--${correction.status}`} data-smrt-part="badge">{correction.status}</span>
+              <strong>{correctionTypeCaption(correction.correctionType, uiText)}</strong>
+              <span class={`smrt-content-corrections-tool__pill smrt-content-corrections-tool__pill--${correction.status}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
             </div>
             <p>{correction.summary}</p>
             <span>{formatTimestamp(correction.publishedAt)}</span>

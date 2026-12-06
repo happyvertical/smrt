@@ -74,21 +74,30 @@ export class ContractLineItem extends SmrtObject {
   /**
    * Parent contract
    */
-  @field({ description: 'The order, quote or agreement this line belongs to.' })
+  @field({
+    description: 'The order, quote or agreement this line belongs to.',
+    descriptionKey: 'commerce.fields.contractlineitem.contractid.description',
+  })
   @foreignKey('Contract', { role: 'items' })
   contractId: string = '';
 
   /**
    * Item description
    */
-  @field({ description: 'What is being sold or bought on this line.' })
+  @field({
+    description: 'What is being sold or bought on this line.',
+    descriptionKey: 'commerce.fields.contractlineitem.description.description',
+  })
   description: string = '';
 
   /**
    * Quantity ordered. Decimal on purpose — contracts price fractional
    * quantities (hours, weight, bandwidth), as do invoice line items.
    */
-  @field({ description: 'How many.' })
+  @field({
+    description: 'How many.',
+    descriptionKey: 'commerce.fields.contractlineitem.quantity.description',
+  })
   quantity: number = 1.0;
 
   /**
@@ -103,6 +112,7 @@ export class ContractLineItem extends SmrtObject {
   @field({
     description:
       "The price of one, before discount; includes tax when the document's prices include tax.",
+    descriptionKey: 'commerce.fields.contractlineitem.unitprice.description',
     ui: { format: 'money' },
   })
   unitPrice: number = 0;
@@ -125,6 +135,7 @@ export class ContractLineItem extends SmrtObject {
   @field({
     description:
       'The stored fractional tax rate for this line (0.05 means 5%).',
+    descriptionKey: 'commerce.fields.contractlineitem.taxrate.description',
   })
   taxRate: number = 0.0;
 
@@ -181,6 +192,7 @@ export class ContractLineItem extends SmrtObject {
   @field({
     description:
       "The line amount: net of discount, and including tax only when the document's prices include tax.",
+    descriptionKey: 'commerce.fields.contractlineitem.amount.description',
     ui: { format: 'money' },
   })
   amount: number = 0;
@@ -190,6 +202,7 @@ export class ContractLineItem extends SmrtObject {
    */
   @field({
     description: 'The product this line is for, if it is one you list.',
+    descriptionKey: 'commerce.fields.contractlineitem.productid.description',
   })
   @crossPackageRef('@happyvertical/smrt-products:Product')
   productId: string = '';

@@ -43,48 +43,85 @@ export class ContentCorrection extends SmrtObject {
     requiredFor: 'identity',
     onDelete: 'CASCADE',
   })
-  @field({ description: 'The piece being corrected.' })
+  @field({
+    description: 'The piece being corrected.',
+    descriptionKey: 'content.schema.ContentCorrection.contentId.description',
+    labelKey: 'content.schema.ContentCorrection.contentId.label',
+  })
   contentId = '';
 
+  @field({
+    labelKey: 'content.schema.ContentCorrection.contentVersionId.label',
+  })
   @foreignKey('ContentVersion', { onDelete: 'CASCADE' })
   contentVersionId = '';
 
+  @field({ labelKey: 'content.schema.ContentCorrection.factId.label' })
   @crossPackageRef('@happyvertical/smrt-facts:Fact')
   factId = '';
 
+  @field({
+    labelKey: 'content.schema.ContentCorrection.replacementFactId.label',
+  })
   @crossPackageRef('@happyvertical/smrt-facts:Fact')
   replacementFactId = '';
   @field({
     description:
       'What kind of mistake it fixes: a fact, a safety concern, wording or something else.',
+    descriptionKey:
+      'content.schema.ContentCorrection.correctionType.description',
+    labelKey: 'content.schema.ContentCorrection.correctionType.label',
   })
   correctionType: ContentCorrectionType = 'fact';
 
   @field({
     description:
       'Where the correction stands: a draft, published or retracted.',
+    descriptionKey: 'content.schema.ContentCorrection.status.description',
+    labelKey: 'content.schema.ContentCorrection.status.label',
   })
   status: ContentCorrectionStatus = 'draft';
 
   @field({
     description: 'A short note on what was wrong and how it was fixed.',
+    descriptionKey: 'content.schema.ContentCorrection.summary.description',
+    labelKey: 'content.schema.ContentCorrection.summary.label',
   })
   summary = '';
 
-  @field({ description: 'The wording that was wrong.' })
+  @field({
+    description: 'The wording that was wrong.',
+    descriptionKey:
+      'content.schema.ContentCorrection.incorrectText.description',
+    labelKey: 'content.schema.ContentCorrection.incorrectText.label',
+  })
   incorrectText = '';
 
-  @field({ description: 'The wording that replaces it.' })
+  @field({
+    description: 'The wording that replaces it.',
+    descriptionKey:
+      'content.schema.ContentCorrection.correctedText.description',
+    labelKey: 'content.schema.ContentCorrection.correctedText.label',
+  })
   correctedText = '';
 
-  @field({ description: 'The note readers see about this correction.' })
+  @field({
+    description: 'The note readers see about this correction.',
+    descriptionKey: 'content.schema.ContentCorrection.publicNote.description',
+    labelKey: 'content.schema.ContentCorrection.publicNote.label',
+  })
   publicNote = '';
+  @field({ labelKey: 'content.schema.ContentCorrection.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  @field({ description: 'When the correction was made public.' })
+  @field({
+    description: 'When the correction was made public.',
+    descriptionKey: 'content.schema.ContentCorrection.publishedAt.description',
+    labelKey: 'content.schema.ContentCorrection.publishedAt.label',
+  })
   publishedAt: Date | null = null;
   createdAt = new Date();
   updatedAt = new Date();

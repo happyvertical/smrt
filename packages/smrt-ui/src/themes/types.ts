@@ -327,6 +327,8 @@ export interface Theme {
   id: ThemePreset;
   /** Theme display name */
   name: string;
+  /** Optional code-origin display name translation; custom names remain literal. */
+  nameKey?: string;
   /** Light mode colors */
   light: ColorPalette;
   /** Dark mode colors */

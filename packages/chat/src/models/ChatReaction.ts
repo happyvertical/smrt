@@ -29,18 +29,25 @@ export class ChatReaction extends SmrtObject {
   tenantId: string = '';
 
   @foreignKey('ChatMessage', { required: true, requiredFor: 'identity' })
-  @field({ description: 'The message to which this reaction was added.' })
+  @field({
+    description: 'The message to which this reaction was added.',
+    descriptionKey: 'chat.fields.ChatReaction.messageId.description',
+  })
   messageId: string = '';
   @crossPackageRef('@happyvertical/smrt-profiles:Profile', {
     required: true,
     requiredFor: 'identity',
   })
-  @field({ description: 'The person who added this reaction.' })
+  @field({
+    description: 'The person who added this reaction.',
+    descriptionKey: 'chat.fields.ChatReaction.profileId.description',
+  })
   profileId: string = '';
   @field({
     required: true,
     requiredFor: 'identity',
     description: 'The symbol chosen to express a response to the message.',
+    descriptionKey: 'chat.fields.ChatReaction.emoji.description',
   })
   emoji: string = '';
 

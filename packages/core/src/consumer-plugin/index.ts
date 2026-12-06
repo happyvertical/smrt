@@ -27,6 +27,14 @@ import {
 } from '../manifest/installed-package-manifest.js';
 import { annotateModelReplacements } from '../manifest/model-replacements';
 import { selectObjectDeclarations } from '../manifest/object-declarations.js';
+import {
+  canonicalManifestObjects,
+  localKnowledgeRecipes,
+  mergeManifestRecipes,
+  readLocalRecipeManifest,
+  setConsumedRecipes,
+  stableKnowledgeTimestamp,
+} from '../manifest/recipe-producer-context.js';
 import { isTestArtifactManifest } from '../manifest/test-artifacts.js';
 import {
   BUILD_SCHEMA_MODULE,
@@ -130,6 +138,7 @@ class AmbiguousProviderGraphError extends Error {}
  * JSON read at the package boundary.
  */
 interface ConsumerManifest {
+  browser?: SmartObjectManifest['browser'];
   schemaFingerprint?: string;
   recipes?: RecipeDefinition[];
   /** Retirements the consumed packages declare, merged (#5005). */
@@ -1262,6 +1271,7 @@ export function smrtConsumer(
         typeManifest = await aggregateHosted(smrtPackages, projectRoot, {
           explicit: resolvedPackages.explicit,
         });
+        setConsumedRecipes(producerApi, typeManifest.recipes ?? []);
         // Wait before reading .smrt/manifest.json: a producer's parallel
         // buildStart writes its current local manifest after scanning. Reading
         // first could merge an older local manifest with a newer surface.
@@ -1275,6 +1285,7 @@ export function smrtConsumer(
           projectRoot,
           producerApi?.resolveKnowledgeConfig,
           agentSurface,
+          await readLocalRecipeManifest(producerApi),
         );
 
         // Generate registration file for CLI class loading
@@ -1296,6 +1307,17 @@ export function smrtConsumer(
           timestamp: MANIFEST_TIMESTAMP,
           objects: {},
         };
+        setConsumedRecipes(producerApi, []);
+        if (producerApi) {
+          const surface = await producerApi.resolveKnowledgeAgentSurface();
+          await saveAggregatedManifest(
+            typeManifest,
+            projectRoot,
+            producerApi.resolveKnowledgeConfig,
+            surface,
+            await readLocalRecipeManifest(producerApi),
+          );
+        }
       }
     },
 
@@ -1912,6 +1934,7 @@ async function saveAggregatedManifest(
   projectRoot: string,
   resolveKnowledgeConfig?: SmrtPluginApi['resolveKnowledgeConfig'],
   agentSurface?: DomainKnowledgeAgentSurface,
+  localManifest: SmartObjectManifest | null = null,
 ): Promise<void> {
   const smrtDir = path.join(projectRoot, '.smrt');
   const manifestPath = path.join(smrtDir, 'manifest.json');
@@ -1925,7 +1948,10 @@ async function saveAggregatedManifest(
     // Merge with whatever is on disk: existing entries (typically the local
     // project's objects written by smrtPlugin) are preserved; aggregated
     // external entries win for the qualified names this plugin owns.
-    let merged: ConsumerManifest = manifest;
+    let merged: ConsumerManifest = {
+      ...manifest,
+      objects: { ...manifest.objects },
+    };
     if (fs.existsSync(manifestPath)) {
       try {
         const existing = JSON.parse(
@@ -1984,6 +2010,25 @@ async function saveAggregatedManifest(
       }
     }
 
+    merged.objects = canonicalManifestObjects(merged.objects);
+    if (localManifest) {
+      const dependencies = new Set([
+        ...(localManifest.smrtDependencies ?? []),
+        ...(manifest.smrtDependencies ?? []),
+      ]);
+      if (dependencies.size) merged.smrtDependencies = [...dependencies].sort();
+      else delete merged.smrtDependencies;
+    }
+    const recipes = mergeManifestRecipes(
+      localManifest?.recipes,
+      manifest.recipes,
+    );
+    if (recipes.length) merged.recipes = recipes;
+    else delete merged.recipes;
+    if (localManifest) {
+      if (localManifest.browser) merged.browser = localManifest.browser;
+      else delete merged.browser;
+    }
     merged = annotateModelReplacements(merged);
 
     // Stamp after the replacement annotation so the stamp describes the
@@ -2029,14 +2074,28 @@ async function saveAggregatedManifest(
       ]);
       return;
     }
-    const knowledge = buildDomainKnowledgeManifest({
-      manifest: merged as unknown as SmartObjectManifest,
-      rootDir: projectRoot,
-      packageJson,
-      manifestPath,
-      config: knowledgeConfig,
-      agentSurface,
-    });
+    let knowledge = localKnowledgeRecipes(
+      buildDomainKnowledgeManifest({
+        manifest: merged as unknown as SmartObjectManifest,
+        rootDir: projectRoot,
+        packageJson,
+        manifestPath,
+        config: knowledgeConfig,
+        agentSurface,
+      }),
+      localManifest,
+    );
+    if (fs.existsSync(knowledgePath)) {
+      try {
+        const previous = JSON.parse(fs.readFileSync(knowledgePath, 'utf8'));
+        knowledge = stableKnowledgeTimestamp(
+          localKnowledgeRecipes(knowledge, localManifest, previous),
+          previous,
+        );
+      } catch {
+        /* Replace malformed knowledge. */
+      }
+    }
     // Stage both artifacts before replacing either. Renames are individually
     // atomic; if a synchronous later rename fails, restore every earlier
     // replacement. A process crash between renames cannot be made pair-atomic

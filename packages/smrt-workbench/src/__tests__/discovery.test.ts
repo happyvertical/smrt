@@ -9,6 +9,9 @@ import {
   resolveWorkbenchScope,
 } from '../discovery.js';
 
+import { messageCatalog } from '../i18n/catalog.js';
+import { localizeWorkbenchProject } from '../runtime.js';
+
 const repoRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../../..',
@@ -232,4 +235,41 @@ describe('discoverWorkbenchTargets', () => {
       rmSync(projectRoot, { recursive: true, force: true });
     }
   });
+});
+
+it('presents discovered CLI slug lookup and the bounded list in Spanish', async () => {
+  const scope = resolveWorkbenchScope(resolve(repoRoot, 'packages/content'));
+  const project = await buildWorkbenchProject(scope);
+  const sourceCommands = project.packages[0].api.cliCommands;
+  const original = JSON.stringify(sourceCommands);
+  const spanish = new Map(
+    messageCatalog.messages
+      .filter(({ locale }) => locale === 'es')
+      .map(({ key, template }) => [key, template]),
+  );
+  const t = (key: string, vars: Record<string, unknown> = {}) =>
+    (spanish.get(key) ?? key).replace(/\{([^{}]+)\}/g, (placeholder, name) =>
+      String(vars[name] ?? placeholder),
+    );
+  const commands = localizeWorkbenchProject(project, t, 'es').packages[0].api
+    .cliCommands;
+  const list = commands.find(({ command }) => command === 'content:list');
+  const get = commands.find(({ command }) => command === 'content:get');
+  expect.soft(list?.description).toBe('Listar objetos Content');
+  expect.soft(get?.description).toBe('Obtener un Content por ID o slug');
+  expect(list?.parameters.find(({ name }) => name === '--limit')).toMatchObject(
+    {
+      type: 'integer',
+      location: 'option',
+      defaultValue: '50',
+    },
+  );
+  expect(get?.parameters).toMatchObject([
+    { name: 'id', type: 'string', required: true, location: 'argument' },
+  ]);
+  expect(
+    sourceCommands.find(({ command }) => command === 'content:get')
+      ?.description,
+  ).toBe('Get Content by ID or slug');
+  expect(JSON.stringify(sourceCommands)).toBe(original);
 });

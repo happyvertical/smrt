@@ -17,6 +17,7 @@ import type {
   ProjectQuestionAnswerInput,
   ProjectQuestionView,
 } from './project-governance-types.js';
+import { L } from './strings.js';
 
 export interface Props {
   /** Authorized questions, in the order the host wants them asked. */
@@ -55,7 +56,8 @@ let {
   onadvance,
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 const steps = $derived<Step[]>([
   ...questions.map((record) => ({
@@ -349,7 +351,7 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
           </nav>
         {:else}
           <h2 tabindex="-1" bind:this={heading}>{t(M['projects.interview.remaining_title'])}</h2>
-          <p>{t(M['projects.interview.remaining_description'], { count: openCount })}</p>
+          <p>{t(L[openCount === 1 ? "projects.ui.skipped_one" : "projects.ui.skipped_other"], { count: openCount.toLocaleString(i18n.locale) })}</p>
           <nav class="smrt-project-interview__navigation" data-smrt-part="actions" aria-label={t(M['projects.interview.navigation'])}>
             <Button type="button" variant="ghost" disabled={busy} onclick={() => moveTo(total - 1, 'back')}>{t(M['projects.interview.back'])}</Button>
             <Button type="button" disabled={busy} onclick={() => moveTo(firstOpenFrom(0), 'review')}>{t(M['projects.interview.review_skipped'])}</Button>

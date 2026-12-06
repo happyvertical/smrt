@@ -6,10 +6,14 @@
   "main": "index.js",
   "exports": {
     ".": "./index.js",
-    "./template/*": "./template/*"
+    "./template/*": "./template/*",
+    "./i18n/catalog": "./template/src/lib/i18n/catalog.js",
+    "./i18n/catalogs": "./template/src/lib/i18n/catalogs.js"
   },
   "smrt": {
-    "resourceExports": ["./template/*"]
+    "resourceExports": [
+      "./template/*"
+    ]
   },
   "files": [
     "CLAUDE.md",
@@ -34,6 +38,9 @@
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/template-site-static-json"
+  },
+  "dependencies": {
+    "@happyvertical/smrt-ui": "workspace:*"
   },
   "peerDependencies": {
     "@happyvertical/smrt-core": "workspace:*",

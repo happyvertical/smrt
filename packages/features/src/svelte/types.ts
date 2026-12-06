@@ -67,8 +67,16 @@ export function toFeatureSettingsEffect(value: unknown): FeatureSettingsEffect {
 }
 
 /** Label for the "back to default" option, naming the state it returns to. */
-export function defaultOptionLabel(enabledWhenDefault: boolean): string {
-  return `Default (${enabledWhenDefault ? 'enabled' : 'disabled'})`;
+export function defaultOptionLabel(
+  enabledWhenDefault: boolean,
+  translate?: (key: string) => string,
+): string {
+  const key = enabledWhenDefault
+    ? 'features.ui.default_enabled'
+    : 'features.ui.default_disabled';
+  const fallback = `Default (${enabledWhenDefault ? 'enabled' : 'disabled'})`;
+  const value = translate?.(key);
+  return value && value !== key ? value : fallback;
 }
 
 /**
@@ -80,13 +88,35 @@ export function defaultOptionLabel(enabledWhenDefault: boolean): string {
  * the inherited state only when the row carries one, and otherwise says
  * "Default (inherited)" rather than claiming a state it cannot know.
  */
-export function inheritedOptionLabel(feature: FeatureSettingsView): string {
+export function inheritedOptionLabel(
+  feature: FeatureSettingsView,
+  translate?: (key: string) => string,
+): string {
   return typeof feature.inheritedEnabled === 'boolean'
-    ? defaultOptionLabel(feature.inheritedEnabled)
-    : 'Default (inherited)';
+    ? defaultOptionLabel(feature.inheritedEnabled, translate)
+    : localizedFeatureLabel(
+        'features.ui.default_inherited',
+        'Default (inherited)',
+        translate,
+      );
 }
 
 /** Badge text for a feature's effective state. */
-export function effectiveStateLabel(effectiveEnabled: boolean): string {
-  return effectiveEnabled ? 'Enabled' : 'Disabled';
+export function effectiveStateLabel(
+  effectiveEnabled: boolean,
+  translate?: (key: string) => string,
+): string {
+  return localizedFeatureLabel(
+    effectiveEnabled ? 'features.ui.enabled' : 'features.ui.disabled',
+    effectiveEnabled ? 'Enabled' : 'Disabled',
+    translate,
+  );
+}
+function localizedFeatureLabel(
+  key: string,
+  fallback: string,
+  translate?: (key: string) => string,
+): string {
+  const value = translate?.(key);
+  return value && value !== key ? value : fallback;
 }

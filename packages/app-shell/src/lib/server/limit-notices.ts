@@ -57,6 +57,7 @@ export function recordLimitNotice(
       kind: notice.kind,
       ...(notice.cap ? { cap: notice.cap } : {}),
       message: notice.message.slice(0, MAX_MESSAGE),
+      ...(notice.detail ? { detail: notice.detail } : {}),
       count: (had?.count ?? 0) + 1,
       lastAt: new Date(at).toISOString(),
       at,

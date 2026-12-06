@@ -365,6 +365,7 @@ it.each([
   expect(failure).toMatchObject({
     state: 'failed',
     reason: 'engine',
+    noteReason: 'engine_connection',
     findings: [],
   });
   expect(failure.note).toContain(engine === 'codex' ? 'Codex' : 'API');
@@ -591,6 +592,7 @@ it('holds edits and publishing during a partial load; a repeated check discards 
   await until(async () => !!release);
   const firstId = (await getDraftSlot())!.id;
   expect((await draftInfo())?.publishable).toBe(false);
+  expect(await getDraftSlot()).toMatchObject({ holdReason: 'workbook_import' });
   await expect(previewDraft()).rejects.toThrow(/still being checked/);
   await expect(hostFor('draft')).rejects.toThrow(/still being checked/);
   await service.action(h.owner, 'stop');
@@ -981,9 +983,11 @@ it('records the import as cards by table and keeps the review through a Remove a
   const state = await runAs(h.owner, () => changesState());
   expect(state.cards.every((c) => c.source === 'import')).toBe(true);
   expect(new Set(state.cards.map((c) => c.group)).size).toBe(1);
-  expect(state.cards.some((c) => /^Orders: new table/.test(c.summary))).toBe(
-    true,
-  );
+  expect(
+    state.cards.find((c) => /^Orders: new table/.test(c.summary)),
+  ).toMatchObject({
+    workbookTable: { label: 'Orders', rows: 2 },
+  });
   const orders = state.cards.find((c) => /^Orders:/.test(c.summary))!;
   await runAs(h.owner, () => removeChangeCard(orders.id));
   // The copy has a new id after the rebuild; the import's review follows it.
@@ -1251,6 +1255,7 @@ it.each([
   expect(await service.current(h.owner)).toMatchObject({
     state: 'failed',
     reason: 'engine',
+    noteReason: 'restart_failed',
   });
   expect((await service.current(h.owner))?.note).not.toContain('private');
   await expect(service.action(h.owner, 'stop')).resolves.toEqual({ ok: true });
@@ -1277,6 +1282,12 @@ it.each([
   await row.save();
   await expect(service.action(h.owner, action)).resolves.toEqual({ ok: true });
   const current = await service.current(h.owner);
+  if (action === 'stop') {
+    expect(current).toMatchObject({
+      reason: 'app',
+      noteReason: 'recovery_failed',
+    });
+  }
   expect(current?.status).toBe(
     action === 'stop'
       ? 'failed'

@@ -15,6 +15,7 @@ export default defineConfig(async ({ command, mode }) => {
     const { createPackageConfig } = await import('../../vite.config.base.js');
     const config = createPackageConfig('chat', {
       entries: [
+        { name: 'i18n/catalog', source: 'src/i18n/catalog.ts' },
         'ui',
         'playground',
         // Browser-safe SSE client for the streaming chat route (the consume
@@ -24,6 +25,8 @@ export default defineConfig(async ({ command, mode }) => {
         // Browser-safe assistant-turn wire contract + SSE reader (#2908),
         // shared by the server engine and the AssistantDock.
         'assistant-turn-events',
+        // Shared by published Svelte output through a relative root companion.
+        'interface-messages',
         'tool-summary',
         'assistant-approvals',
         // Browser-safe helper presentation DTOs. Keep the Profile/SQL adapter
@@ -40,8 +43,7 @@ export default defineConfig(async ({ command, mode }) => {
         {
           name: 'internal/agent-runtime',
           source: 'src/internal/agent-runtime.ts',
-        },
-      ],
+        }, 'i18n/catalogs'],
       svelte: 'svelte',
       dtsExclude: ['src/lib/server/**/*', 'src/routes/**/*', 'src/app.html'],
     });

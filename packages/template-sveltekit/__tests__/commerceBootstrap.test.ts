@@ -80,7 +80,8 @@ describe('optional commerce tenant bootstrap', () => {
       join(__dirname, '..', 'template', 'src', 'routes', 'setup', '+page.server.ts'),
       'utf8',
     );
-    expect(setup).toContain('onOwnerClaimed: async ({ tenantId })');
-    expect(setup).toContain('bootstrapCommerceTenant(');
+    expect(setup).toMatch(/onOwnerClaimed:\s*async\s*\(\{\s*tenantId\s*\}/);
+    expect(setup).toMatch(/await bootstrapCommerceTenant\([\s\S]*?tenantId/);
+    expect(setup).toContain('createOwnerSetupPage(runtime, setupOptions)');
   });
 });

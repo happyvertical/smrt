@@ -23,7 +23,8 @@ import {
 import type { ShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import { catalog, getModel, hasScreen } from '../catalog/index.ts';
 import type { CatalogModel } from '../catalog/types.ts';
-import { humanize, pluralize } from '../data/format.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
+import { presentModelLabel } from '../i18n/models.js';
 import { FEATURE_SECTION } from '../recipes/features.ts';
 import { buildNavSections, recipeNav, recipes } from '../recipes/index.ts';
 import { screenDefinition } from '../screens/definition.ts';
@@ -53,28 +54,53 @@ const ALLOWED: readonly string[] = [
  */
 function leadModel(
   sectionId: string,
-): { id: string; name: string } | undefined {
+  presentation?: PlannerFieldTranslator,
+): { id: string; name: string; plural: string } | undefined {
   const section = NAV_SECTIONS.get(sectionId);
   for (const recipe of section?.recipes ?? []) {
     const entry = recipeNav(recipe)[0];
-    if (entry) return { id: entry.model.id, name: humanize(entry.model.name) };
+    if (entry)
+      return {
+        id: entry.model.id,
+        name: presentModelLabel(entry.model, presentation),
+        plural: presentModelLabel(entry.model, presentation, undefined, true),
+      };
   }
   return undefined;
 }
 
-function defaults(sectionId: string, override?: unknown): OverviewWidget[] {
+function defaults(
+  sectionId: string,
+  override?: unknown,
+  presentation?: PlannerFieldTranslator,
+): OverviewWidget[] {
   const page = sectionDefaultWidget(
     NAV_SECTIONS.get(sectionId)?.recipes[0] as unknown as
       | Parameters<typeof sectionDefaultWidget>[0]
       | undefined,
   );
-  const lead = leadModel(sectionId);
-  return sectionOverviewDefaults({
-    lead: lead ? { ...lead, plural: pluralize(lead.name) } : undefined,
+  const lead = leadModel(sectionId, presentation);
+  const widgets = sectionOverviewDefaults({
+    lead,
     dataWidgets: true,
     page: page && RECIPE_WIDGET_TYPES.includes(page.type) ? page : undefined,
     override,
   });
+  return presentation && lead
+    ? widgets.map((widget) =>
+        widget.id === 'latest'
+          ? {
+              ...widget,
+              options: {
+                ...widget.options,
+                title: presentation.t('planner.captions.model_records', {
+                  model: lead.name,
+                }),
+              },
+            }
+          : widget,
+      )
+    : widgets;
 }
 
 const cache = new Map<string, OverviewDefinition>();
@@ -87,7 +113,17 @@ const cache = new Map<string, OverviewDefinition>();
 export function sectionOverview(
   sectionId: string,
   override?: unknown,
+  presentation?: PlannerFieldTranslator,
 ): OverviewDefinition | undefined {
+  if (presentation) {
+    const canonical = sectionOverview(sectionId, override);
+    return canonical
+      ? defineOverview({
+          ...canonical,
+          defaults: defaults(sectionId, override, presentation),
+        })
+      : undefined;
+  }
   if (!OVERVIEW_PAGE_ID_PATTERN.test(sectionId)) return undefined;
   let definition = cache.get(sectionId);
   if (!definition) {
@@ -202,13 +238,25 @@ export function detailOverview(id: string): OverviewDefinition | undefined {
 export function detailOverviewFor(
   id: string,
   inApp: ReadonlySet<string>,
+  presentation?: PlannerFieldTranslator,
 ): OverviewDefinition | undefined {
   const full = detailOverview(id);
   const found = detailOverviewModel(id);
   if (!full || !found) return undefined;
   const relations = screenRelations(catalog, found.model.id, inApp);
   let tiles = 0;
-  const defaults = full.defaults.filter((widget) => {
+  const presented = presentation
+    ? recordOverview(
+        screenDefinition(found.model, presentation),
+        screenRelations(catalog, found.model.id, EXPOSED, presentation),
+        {
+          id,
+          maxMetrics:
+            2 * screenRelations(catalog, found.model.id, EXPOSED).length,
+        },
+      )
+    : full;
+  const defaults = presented.defaults.filter((widget) => {
     if (widget.type === 'line-items') {
       return relations.some((r) => r.kind === 'items');
     }

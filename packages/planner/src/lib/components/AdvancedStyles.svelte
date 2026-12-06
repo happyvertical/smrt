@@ -1,4 +1,11 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+// Executable examples and syntax remain unchanged in every language.
+const syntax = { selector: '.smrt-admin-shell', stylesOff: '?styles=off' };
+
 import { onDestroy } from 'svelte';
 import { cookbookStore } from '../cookbook/store.svelte.ts';
 import { highlightCss } from '../theme/css-highlight.ts';
@@ -77,28 +84,28 @@ onDestroy(() => {
 </script>
 
 <section class="smrt-advanced-styles__root" aria-labelledby="advanced-styles-title" data-smrt-component="AdvancedStyles">
-  <a class="smrt-advanced-styles__back" href={backHref} data-sveltekit-reload={backHref.startsWith('/') ? true : undefined} data-smrt-part="nav">← Back to Theme</a>
+  <a class="smrt-advanced-styles__back" href={backHref} data-sveltekit-reload={backHref.startsWith('/') ? true : undefined} data-smrt-part="nav">{i18n.t(M["planner.copy.back_to_theme_9146ee"])}</a>
   <div class="smrt-advanced-styles__heading" data-smrt-part="header">
     <div>
-      <h1 id="advanced-styles-title">Advanced Styles</h1>
-      <p>Make this app your own with CSS. Changes appear as you type and are saved with your cookbook.</p>
+      <h1 id="advanced-styles-title">{i18n.t(M["planner.copy.advanced_styles_9b53f0"])}</h1>
+      <p>{i18n.t(M["planner.copy.make_this_app_your_own_with_css_changes_appear_as_you_t_4e97ae"])}</p>
     </div>
-    <span class="smrt-advanced-styles__live" data-smrt-part="status"><span aria-hidden="true"></span>Live preview</span>
+    <span class="smrt-advanced-styles__live" data-smrt-part="status"><span aria-hidden="true"></span>{i18n.t(M["planner.copy.live_preview_f65ddc"])}</span>
   </div>
   {#if pending}
     <div class="smrt-advanced-styles__pending" data-smrt-part="status" role="status">
-      <p>This cookbook brings its own CSS. It is not applied until you review and approve it.</p>
-      <button type="button" onclick={() => approveCustomCss(css)}>Apply these styles</button>
+      <p>{i18n.t(M["planner.copy.this_cookbook_brings_its_own_css_it_is_not_applied_unti_1ef4be"])}</p>
+      <button type="button" onclick={() => approveCustomCss(css)}>{i18n.t(M["planner.copy.apply_these_styles_2502bd"])}</button>
     </div>
   {/if}
-  <label for="advanced-css">Custom CSS</label>
+  <label for="advanced-css">{i18n.t(M["planner.copy.custom_css_9d3b9a"])}</label>
   <div class="smrt-advanced-styles__editor" data-smrt-part="body">
     <pre bind:this={highlight} aria-hidden="true"><code>{#each tokens as token}<span data-smrt-part="label" class:smrt-advanced-styles__comment={token.kind === 'comment'} class:smrt-advanced-styles__selector={token.kind === 'selector'} class:smrt-advanced-styles__property={token.kind === 'property'} class:smrt-advanced-styles__value={token.kind === 'value'} class:smrt-advanced-styles__punctuation={token.kind === 'punctuation'}>{token.text}</span>{/each}</code></pre>
     <textarea id="advanced-css" bind:this={editor} value={draftCss} oninput={(event) => editCss(event.currentTarget.value)}
       onscroll={syncScroll} spellcheck="false" maxlength="65536" wrap="off"
-      placeholder="/* Add your app styles here */" aria-describedby="advanced-css-help"></textarea>
+      placeholder={i18n.t(M["planner.copy.add_your_app_styles_here_9f6762"])} aria-describedby="advanced-css-help"></textarea>
   </div>
-  <p id="advanced-css-help" class="smrt-advanced-styles__help" data-smrt-part="description">Ask your agent to write styles here, or start with a selector like <code>.smrt-admin-shell</code>. Clearing the editor removes your custom styles. Styles apply only inside the app shell and cannot load files from other sites; add <code>?styles=off</code> to the address to turn them off.</p>
+  <p id="advanced-css-help" class="smrt-advanced-styles__help" data-smrt-part="description">{i18n.t(M["planner.copy.ask_your_agent_to_write_styles_here_or_start_with_a_sel_36eaed"])} <code>{syntax.selector}</code>{i18n.t(M["planner.copy.clearing_the_editor_removes_your_custom_styles_styles_a_7c9dbd"])} <code>{syntax.stylesOff}</code> {i18n.t(M["planner.copy.to_the_address_to_turn_them_off_7ae184"])}</p>
 </section>
 
 <style>

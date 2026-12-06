@@ -349,3 +349,39 @@ describe('defineOverview', () => {
     ).toThrow(/duplicate/);
   });
 });
+
+it('roundtrips a sparse title-variable patch and explicit null clears without changing canonical title', () => {
+  const base = {
+    widgets: [
+      {
+        id: 'title',
+        type: 'note',
+        span: 1 as const,
+        options: { title: 'Order records' },
+        titleKey: 'ui.overview.section_records',
+        titleVariables: { model: 'Order' },
+      },
+    ],
+  };
+  const parsed = parseOverviewOverride({
+    version: 1,
+    changed: { title: { titleVariables: { model: 'Invoice' } } },
+  });
+  const next = applyOverviewOverride(base, parsed.override!);
+  expect(next.widgets[0].titleVariables).toEqual({ model: 'Invoice' });
+  expect(next.widgets[0].options.title).toBe('Order records');
+  expect(
+    applyOverviewOverride(
+      base,
+      parseOverviewOverride(
+        JSON.parse(JSON.stringify(diffOverview(base, next))),
+      ).override!,
+    ).widgets,
+  ).toEqual(next.widgets);
+  const cleared = applyOverviewOverride(base, {
+    version: 1,
+    changed: { title: { titleKey: null, titleVariables: null } },
+  });
+  expect(cleared.widgets[0].titleKey).toBeUndefined();
+  expect(cleared.widgets[0].titleVariables).toBeUndefined();
+});

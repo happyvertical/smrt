@@ -340,3 +340,15 @@ presentation data: a demo host wraps it in an in-memory `NotificationProvider`;
 it must never route demo mutations to the production notification service.
 All these recipes use `runtime: both` because the UI is browser-safe while live
 mail and notification persistence remain server operations.
+
+## Interface localization
+
+Import `messageCatalog` from `@happyvertical/smrt-messages/i18n/catalog` into the host's explicit application inventory, including for lazy routes. The pure-data entry ships exact English and Spanish defaults without importing components or registering language/database state. Pass a request-local snapshot through the UI provider; replacing the snapshot updates mounted labels, accessible names, and local validation notices. User-authored bodies, names, option labels, IDs, and external diagnostic details remain literal.
+
+Date-bearing components accept `formatLocale` and `timeZone` for explicit user formatting preferences; otherwise the active interface locale controls display. Plurals select complete messages with a localized `_other` fallback. Hosts own document `lang` and `dir`.
+
+Validate catalog freshness with `node scripts/generate-message-catalogs.mjs --check messages` from the repository root. Package catalog tests cover Spanish parity and named placeholders; the chat localization fixture exercises all four conversation/participation packages at `/previews/localization?locale=es&dir=rtl`.
+
+Built-in provider, configuration-field and option metadata carry optional `labelKey` hints. The settings panel resolves these through the current request snapshot; custom host labels without hints stay literal. Provider IDs, field IDs, credential values and submitted option values are never translated.
+
+The catalog also includes stock field-policy captions under `messages.fields.<Class>.<property>.label`, with concrete registry identities. Explicit help keys live on their actual declaring fields and inherit normally; canonical schema descriptions stay English. No property, identifier, policy value, or missing description is invented or rewritten.

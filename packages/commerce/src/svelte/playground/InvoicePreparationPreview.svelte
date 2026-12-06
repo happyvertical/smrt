@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const { t } = useI18n();
+
 import { Checkbox } from '@happyvertical/smrt-ui/forms';
 import InvoiceEditor from '../components/InvoiceEditor.svelte';
 import type { MoneyEditorProps } from '../invoices/types.js';
@@ -98,8 +103,8 @@ function submit(event: SubmitEvent) {
 }
 </script>
 <div class="smrt-invoice-preparation-preview__root" data-smrt-component="InvoicePreparationPreview">
-  <Checkbox label="May edit invoice" bind:checked={canEdit} />
-  <Checkbox label="Issued (frozen snapshot)" bind:checked={frozen} />
+  <Checkbox label={t(B["commerce.invoice_preparation_preview.may_edit_invoice"])} bind:checked={canEdit} />
+  <Checkbox label={t(B["commerce.invoice_preparation_preview.issued_frozen_snapshot"])} bind:checked={frozen} />
   {#key frozen}
     <InvoiceEditor action="" {money} {canEdit} hiddenFields={[{ name: 'requestId', value: 'demo-request-retained' }]} onsubmit={submit} />
   {/key}

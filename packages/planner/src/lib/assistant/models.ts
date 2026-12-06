@@ -1,3 +1,4 @@
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 /** A WebLLM prebuilt model the assistant offers. */
 export interface AssistantModel {
   /** A model id in WebLLM's prebuilt list. */
@@ -38,10 +39,21 @@ export function getModel(id: string): AssistantModel | undefined {
 }
 
 /** "about 1.1 GB" / "about 700 MB". */
-export function formatSize(megabytes: number): string {
+export function formatSize(
+  megabytes: number,
+  locale = 'en-US',
+  t: PlannerTranslate = english,
+): string {
   return megabytes >= 1000
-    ? `about ${(megabytes / 1000).toFixed(1)} GB`
-    : `about ${megabytes} MB`;
+    ? t('planner.copy.about_size_gb_81b04f', {
+        size: new Intl.NumberFormat(locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(megabytes / 1000),
+      })
+    : t('planner.copy.about_size_mb_f7f871', {
+        size: new Intl.NumberFormat(locale).format(megabytes),
+      });
 }
 
 /** The label without its advice: "Qwen3 1.7B (recommended)" -> "Qwen3 1.7B". */

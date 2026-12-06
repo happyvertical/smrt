@@ -37,3 +37,13 @@ Poll options are fixed at creation (2–50 unique IDs). A profile can vote once 
 `ReactionBar` and `PollCard` from `/svelte` take authorized tally/projection props and async callbacks. Refresh props after mutation and remount on actor/tenant/record changes. Components perform no fetch or authorization. Pending and disabled actions cannot submit; callback failures show an accessible error.
 
 Validation: `pnpm --filter @happyvertical/smrt-reactions test`, `typecheck`, `check`, `build`. Tests exercise SQLite and PostgreSQL when `SMRT_TEST_POSTGRES_URL` is supplied (`test:postgres` uses the repository CI launcher). See [test design](agents/test-design.md).
+
+## Interface localization
+
+Import `messageCatalog` from `@happyvertical/smrt-reactions/i18n/catalog` into the host's explicit application inventory, including for lazy routes. The pure-data entry ships exact English and Spanish defaults without importing components or registering language/database state. Pass a request-local snapshot through the UI provider; replacing the snapshot updates mounted labels, accessible names, and local validation notices. User-authored bodies, names, option labels, IDs, and external diagnostic details remain literal.
+
+Counts use the active interface locale. Plurals select complete messages with a localized `_other` fallback. Hosts own document `lang` and `dir`.
+
+Validate catalog freshness with `node scripts/generate-message-catalogs.mjs --check reactions` from the repository root. Package catalog tests cover Spanish parity and named placeholders; the chat localization fixture exercises all four conversation/participation packages at `/previews/localization?locale=es&dir=rtl`.
+
+The catalog also includes stock field-policy captions under `reactions.fields.<Class>.<property>.label`, with concrete registry identities. Explicit help keys live on their actual declaring fields and inherit normally; canonical schema descriptions stay English. No property, identifier, policy value, or missing description is invented or rewritten.

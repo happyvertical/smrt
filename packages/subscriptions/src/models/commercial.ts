@@ -111,19 +111,29 @@ export class ClientCharge extends SmrtObject {
   projectId: string = '';
   workRefType: string = '';
   workRefId: string = '';
-  @field({ description: 'Who supplied the service that was used.' })
+  @field({
+    description: 'Who supplied the service that was used.',
+    descriptionKey: 'subscriptions.fields.clientcharge.provider.description',
+  })
   provider: string = '';
-  @field({ description: 'The service that was used.' })
+  @field({
+    description: 'The service that was used.',
+    descriptionKey: 'subscriptions.fields.clientcharge.servicekey.description',
+  })
   serviceKey: string = '';
   @field({
     description: 'What was used, such as messages sent or minutes of audio.',
+    descriptionKey: 'subscriptions.fields.clientcharge.metrickey.description',
   })
   metricKey: string = '';
   /**
    * Metered quantity — genuinely fractional (`duration.seconds`, token counts
    * scaled by a rate), so it stays DECIMAL.
    */
-  @field({ description: 'How much of it was used.' })
+  @field({
+    description: 'How much of it was used.',
+    descriptionKey: 'subscriptions.fields.clientcharge.quantity.description',
+  })
   quantity: number = 0.0;
   /**
    * Charge in **integer minor units** of {@link currency} (#2401).
@@ -133,9 +143,15 @@ export class ClientCharge extends SmrtObject {
    * `CommercialService.calculateAmount()` rounds to a whole minor unit at the
    * one boundary where the fractional pricing terms meet money.
    */
-  @field({ description: 'What it cost, in cents.' })
+  @field({
+    description: 'What it cost, in cents.',
+    descriptionKey: 'subscriptions.fields.clientcharge.amount.description',
+  })
   amount: number = 0;
-  @field({ description: 'The currency the amount is in, such as USD.' })
+  @field({
+    description: 'The currency the amount is in, such as USD.',
+    descriptionKey: 'subscriptions.fields.clientcharge.currency.description',
+  })
   currency: string = 'USD';
   @foreignKey('PricingRule')
   pricingRuleId: string = '';
@@ -145,9 +161,13 @@ export class ClientCharge extends SmrtObject {
   pricingSnapshot: string = '{}';
   @field({
     description: 'Where the charge stands: draft, approved or adjusted.',
+    descriptionKey: 'subscriptions.fields.clientcharge.status.description',
   })
   status: 'draft' | 'approved' | 'adjusted' = 'draft';
-  @field({ description: 'When the charge was approved.' })
+  @field({
+    description: 'When the charge was approved.',
+    descriptionKey: 'subscriptions.fields.clientcharge.approvedat.description',
+  })
   approvedAt: Date | null = null;
 
   getPricingSnapshot(): Record<string, unknown> {

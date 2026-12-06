@@ -1,64 +1,22 @@
-// Plain-language reading of an approval's preview and action.
 import type { GeneratedExpression } from '@happyvertical/smrt-core';
-import { commandSummary } from './command-summary.ts';
-import { humanize } from './fields.ts';
-import { formulaWords } from './formula.ts';
-import { publishLines, publishMethodLabel } from './publish.ts';
+import { interfaceCount } from '../../i18n/count.js';
+import {
+  commandSummary,
+  createLocalizedCommandSummary,
+} from './command-summary.ts';
+import { createLocalizedFields, humanize } from './fields.ts';
+import { createLocalizedFormula } from './formula.ts';
+import {
+  createLocalizedPublish,
+  publishLines,
+  publishMethodLabel,
+} from './publish.ts';
 import type { ApprovalView, FieldDef, PublishPreview } from './types.ts';
-
-function obj(v: unknown): Record<string, unknown> {
-  return v && typeof v === 'object' && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : {};
-}
-
-function num(v: unknown): number {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-function typeWords(value: unknown): string {
-  return (
-    (
-      {
-        integer: 'whole numbers',
-        decimal: 'numbers',
-        text: 'text',
-        boolean: 'yes/no',
-        date: 'dates',
-        reference: 'links',
-        json: 'structured data',
-        choice: 'choices',
-      } as Record<string, string>
-    )[String(value)] ?? 'the selected type'
-  );
-}
-
-/** Use the same owner-facing heading for the card and decision status. */
-export function approvalHeading(view: ApprovalView): string {
-  if (view.humanSummary) return view.humanSummary;
-  const preview = obj(view.preview);
-  if (view.action?.kind === 'command' && /^[a-z]/.test(view.summary))
-    return commandSummary(view.action.command, undefined, undefined, preview);
-  if (
-    view.action?.kind === 'record-delete' ||
-    view.action?.kind === 'rest' ||
-    view.action?.kind === 'tool'
-  )
-    return `${view.action.kind !== 'tool' || view.action.name.endsWith('_delete') ? 'Delete record' : 'Run action'}${preview.modelLabel ? ` in ${preview.modelLabel}` : ''}`;
-  return view.summary;
-}
-
 export interface CodeBlock {
   /** `Model.method()`. */
   title: string;
   code: string;
 }
-
 export interface ApprovalDescription {
   /** Short sentences saying what will happen. */
   lines: string[];
@@ -71,334 +29,734 @@ export interface ApprovalDescription {
   keptLabel?: string;
 }
 
-function commandLines(
-  command: Record<string, unknown>,
-  preview: Record<string, unknown>,
-): ApprovalDescription {
-  const op = String(command.type ?? '');
-  const base: ApprovalDescription = {
-    lines: [],
-    blocks: [],
-    destructive: false,
-  };
-  const model = String(
-    preview.modelLabel ??
-      humanize(String(command.model ?? preview.model ?? 'records')),
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
+/** Request-local presentation helpers. Canonical persisted command grammar stays unchanged. */
+export function createLocalizedApprovals(
+  shellTranslate: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+) {
+  const { formulaWords } = createLocalizedFormula(shellTranslate, locale);
+  const { commandSummary } = createLocalizedCommandSummary(
+    shellTranslate,
+    locale,
   );
-  const field = String(
-    preview.fieldLabel ??
-      humanize(String(command.field ?? preview.field ?? 'the field')),
+  const { humanize } = createLocalizedFields(shellTranslate, locale);
+  const { publishLines, publishMethodLabel } = createLocalizedPublish(
+    shellTranslate,
+    locale,
   );
-  switch (op) {
-    case 'mergeRecords': {
-      const references = obj(preview.references);
-      const labels = obj(preview.referenceLabels);
-      return {
-        ...base,
-        keptLabel: String(preview.keepLabel || 'the selected record'),
-        labels: Array.isArray(preview.removedLabels)
-          ? preview.removedLabels.map(String)
-          : [],
-        lines: [
-          `Merges ${plural(num(preview.removed), 'record')} in ${model} into the kept record.`,
-          ...Object.entries(references).map(
-            ([name, count]) =>
-              `${plural(num(count), 'reference')} in ${labels[name] ?? humanize(name)} will point to the kept record.`,
+  function obj(v: unknown): Record<string, unknown> {
+    return v && typeof v === 'object' && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {};
+  }
+  function num(v: unknown): number {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+  function plural(n: number, one: string, _many?: string): string {
+    return interfaceCount(n, one, shellTranslate, locale);
+  }
+  function typeWords(value: unknown): string {
+    return (
+      (
+        {
+          integer: shellTranslate('app_shell.approvals.whole_numbers_2b3ec6'),
+          decimal: shellTranslate('app_shell.vocabulary.numbers'),
+          text: shellTranslate('app_shell.vocabulary.text'),
+          boolean: shellTranslate('app_shell.vocabulary.yes_no'),
+          date: shellTranslate('app_shell.vocabulary.dates'),
+          reference: shellTranslate('app_shell.vocabulary.links'),
+          json: shellTranslate('app_shell.approvals.structured_data_e808e4'),
+          choice: shellTranslate('app_shell.vocabulary.choices'),
+        } as Record<string, string>
+      )[String(value)] ??
+      shellTranslate('app_shell.approvals.the_selected_type_037f75')
+    );
+  }
+  function approvalHeading(view: ApprovalView): string {
+    if (view.humanSummary) return view.humanSummary;
+    const preview = obj(view.preview);
+    if (view.action?.kind === 'command' && /^[a-z]/.test(view.summary))
+      return commandSummary(view.action.command, undefined, undefined, preview);
+    if (
+      view.action?.kind === 'record-delete' ||
+      view.action?.kind === 'rest' ||
+      view.action?.kind === 'tool'
+    )
+      return `${view.action.kind !== 'tool' || view.action.name.endsWith('_delete') ? shellTranslate('app_shell.approvals.delete_record_ca3ee2') : shellTranslate('app_shell.approvals.run_action_6df427')}${preview.modelLabel ? shellTranslate('app_shell.approvals.in_935a17', { value1: preview.modelLabel }) : ''}`;
+    return view.summary;
+  }
+  function commandLines(
+    command: Record<string, unknown>,
+    preview: Record<string, unknown>,
+  ): ApprovalDescription {
+    const op = String(command.type ?? '');
+    const base: ApprovalDescription = {
+      lines: [],
+      blocks: [],
+      destructive: false,
+    };
+    const model = String(
+      preview.modelLabel ??
+        humanize(
+          String(
+            command.model ??
+              preview.model ??
+              shellTranslate('app_shell.vocabulary.records'),
           ),
-          `Removes ${plural(num(preview.removed), 'record')} in total.`,
-          'The merged records are removed. Undo restores them until old archives are cleaned up. Later edits can prevent undo.',
-        ],
-      };
-    }
-    case 'extractModel':
-      return {
-        ...base,
-        lines: [
-          `Turns ${field} in ${model} into links to ${preview.intoLabel ?? humanize(String(command.into ?? 'linked records'))}.`,
-          `${plural(num(preview.rows), 'record')} will be linked: ${plural(num(preview.create), 'linked record')} created and ${plural(num(preview.matched), 'existing record')} matched.`,
-          `${plural(num(preview.distinct), 'distinct value')}; ${plural(num(preview.folded), 'value')} combined by normalization. Undo restores the original values until old archives are cleaned up.`,
-        ],
-      };
-    case 'loadRecords':
-      return {
-        ...base,
-        lines: [
-          `Loads records into ${model}: ${num(preview.insert)} inserted, ${num(preview.update)} updated, ${num(preview.unchanged)} unchanged, ${num(preview.rejected)} rejected.`,
-          ...(num(preview.update) > 0
-            ? [
-                'Updates overwrite stored values. Undo restores the originals until old archives are cleaned up. Later edits can prevent undo.',
-              ]
-            : [
-                'Undo removes the loaded records until old archives are cleaned up. Later edits can prevent undo.',
-              ]),
-        ],
-      };
-    case 'setCalculation': {
-      const fields = obj(preview.fields) as Record<string, FieldDef>;
-      const from = preview.from as GeneratedExpression | null | undefined;
-      const to = preview.to as GeneratedExpression | null | undefined;
-      const words = (expression: GeneratedExpression) =>
-        formulaWords(expression, fields);
-      if (to === null)
+        ),
+    );
+    const field = String(
+      preview.fieldLabel ??
+        humanize(
+          String(
+            command.field ??
+              preview.field ??
+              shellTranslate('app_shell.approvals.the_field_0a59e3'),
+          ),
+        ),
+    );
+    switch (op) {
+      case 'mergeRecords': {
+        const references = obj(preview.references);
+        const labels = obj(preview.referenceLabels);
+        return {
+          ...base,
+          keptLabel: String(
+            preview.keepLabel ||
+              shellTranslate('app_shell.approvals.the_selected_record_ed63d0'),
+          ),
+          labels: Array.isArray(preview.removedLabels)
+            ? preview.removedLabels.map(String)
+            : [],
+          lines: [
+            shellTranslate(
+              'app_shell.approvals.merges_in_into_the_kept_record_7bd6ba',
+              { value1: plural(num(preview.removed), 'record'), model: model },
+            ),
+            ...Object.entries(references).map(([name, count]) =>
+              shellTranslate(
+                'app_shell.approvals.in_will_point_to_the_kept_record_96db08',
+                {
+                  value1: plural(num(count), 'reference'),
+                  value2: labels[name] ?? humanize(name),
+                },
+              ),
+            ),
+            shellTranslate('app_shell.approvals.removes_in_total_6fb9e8', {
+              value1: plural(num(preview.removed), 'record'),
+            }),
+            shellTranslate(
+              'app_shell.approvals.the_merged_records_are_removed_undo_restores_them_until_old_archives_a_5066f0',
+            ),
+          ],
+        };
+      }
+      case 'extractModel':
         return {
           ...base,
           lines: [
-            `Removes the calculation from ${field} in ${model}${from ? `: ${words(from)}` : ''}.`,
-            `${plural(num(preview.rows), 'record')} ${num(preview.rows) === 1 ? 'keeps its' : 'keep their'} current ${num(preview.rows) === 1 ? 'value' : 'values'}. Future edits can set this field directly.`,
-            'Undo restores the calculation until old archives are cleaned up.',
+            shellTranslate(
+              'app_shell.approvals.turns_in_into_links_to_526b13',
+              {
+                field: field,
+                model: model,
+                value3:
+                  preview.intoLabel ??
+                  humanize(
+                    String(
+                      command.into ??
+                        shellTranslate('app_shell.vocabulary.linked_records'),
+                    ),
+                  ),
+              },
+            ),
+            shellTranslate(
+              'app_shell.approvals.will_be_linked_created_and_matched_f902cd',
+              {
+                value1: plural(num(preview.rows), 'record'),
+                value2: plural(num(preview.create), 'linked record'),
+                value3: plural(num(preview.matched), 'existing record'),
+              },
+            ),
+            shellTranslate(
+              'app_shell.approvals.combined_by_normalization_undo_restores_the_original_values_until_old__ecadbc',
+              {
+                value1: plural(num(preview.distinct), 'distinct value'),
+                value2: plural(num(preview.folded), 'value'),
+              },
+            ),
           ],
         };
-      return {
-        ...base,
-        lines: [
-          from && to
-            ? `Changes the calculation for ${field} in ${model} from ${words(from)} to ${words(to)}.`
-            : `Calculates ${field} in ${model}${to ? ` as ${words(to)}` : ''}.`,
-          `${plural(num(preview.rows), 'record')} will be recalculated.`,
-          ...(!from && num(preview.withValue) > 0
-            ? [
-                `${plural(num(preview.withValue), 'stored value')} will be overwritten with calculated values.`,
-              ]
-            : []),
-          from && to
-            ? 'Future edits cannot set this field directly. Undo restores the previous calculation until old archives are cleaned up.'
-            : 'Future edits cannot set this field directly. Undo restores the original values until old archives are cleaned up.',
-        ],
-      };
-    }
-
-    case 'removeField': {
-      const n = num(preview.valuesArchived);
-      return {
-        ...base,
-        lines: [
-          `Removes ${field} from ${model}.`,
-          `${plural(n, 'stored value')} will be archived. Undo restores ${n === 1 ? 'it' : 'them'} until old archives are cleaned up.`,
-        ],
-      };
-    }
-    case 'removeModel': {
-      const n = num(preview.rows);
-      return {
-        ...base,
-        lines: [
-          `Removes the model ${model}.`,
-          `${plural(n, 'record')} will be moved aside. Undo restores ${n === 1 ? 'it' : 'them'} until old archives are cleaned up.`,
-        ],
-      };
-    }
-    case 'changeFieldType': {
-      const failing = num(preview.failingCount);
-      const withValue = num(preview.withValue);
-      const lines = [
-        `Changes ${field} in ${model} from ${typeWords(preview.from)} to ${typeWords(preview.to)}.`,
-        `${plural(withValue, 'record')} ${withValue === 1 ? 'holds' : 'hold'} a value; ${num(preview.convertible)} ${num(preview.convertible) === 1 ? 'converts' : 'convert'} cleanly.`,
-      ];
-      if (failing > 0)
-        lines.push(
-          `${plural(failing, 'value')} cannot convert and will become empty. The originals are archived so undo restores them.`,
-        );
-      return { ...base, lines };
-    }
-    case 'addMethod':
-      return {
-        ...base,
-        lines: [
-          `Adds ${humanize(String(preview.method ?? command.name ?? 'the method'))} code to ${model}.`,
-          String(preview.description ?? ''),
-          'It runs in a sandbox and can only propose changes to your records. Read it before you approve.',
-        ].filter(Boolean),
-        blocks:
-          typeof preview.code === 'string'
-            ? [
-                {
-                  title: `${humanize(String(preview.method ?? command.name ?? 'the method'))} in ${model}`,
-                  code: preview.code,
-                },
-              ]
-            : [],
-      };
-    case 'cleanUp': {
-      const versions = Array.isArray(preview.versions)
-        ? preview.versions.length
-        : 0;
-      return {
-        ...base,
-        destructive: true,
-        lines: [
-          `${plural(versions, 'older change')} can no longer be undone.`,
-          `${plural(num(preview.archivedValues), 'archived value')} and ${plural(num(preview.archivedTables), 'archived table')} will be deleted for good.`,
-        ],
-      };
-    }
-    case 'importTemplate': {
-      const models = Array.isArray(preview.models) ? preview.models.length : 0;
-      const methods = Array.isArray(preview.methods)
-        ? preview.methods.map(obj)
-        : [];
-      const lines = [
-        `Builds the app from a template: ${plural(models, 'model')}, ${plural(methods.length, 'code method')}, ${plural(num(preview.records), 'starter record')}.`,
-      ];
-      if (methods.length > 0)
-        lines.push(
-          'The template carries code that will run on your data. Read all of it before you approve.',
-        );
-      return {
-        ...base,
-        lines,
-        blocks: methods.flatMap((m) =>
-          typeof m.code === 'string'
-            ? [
-                {
-                  title: `${humanize(String(m.name))} in ${obj(preview.modelLabels)[String(m.model)] ?? humanize(String(m.model))}${m.description ? `: ${m.description}` : ''}`,
-                  code: m.code,
-                },
-              ]
-            : [],
-        ),
-      };
-    }
-    case 'undoTo':
-    case 'undo': {
-      const kinds = (
-        Array.isArray(preview.undoKinds) ? preview.undoKinds : []
-      ).map(obj);
-      const lines = kinds.map((step) => {
-        const model = String(step.modelLabel ?? 'the model');
-        const field = String(step.fieldLabel ?? 'the field');
-        switch (step.kind) {
-          case 'loadRecords':
-            return `Undoes the load in ${model}: removes ${plural(num(step.inserted), 'inserted record')} and restores ${plural(num(step.restoredValues), 'updated value')}. Other fields keep later edits.`;
-          case 'mergeRecords':
-            return `Undoes the merge in ${model}: recreates ${plural(num(step.recreated), 'removed record')} and points ${plural(num(step.references), 'reference')} back to those records.`;
-          case 'extractModel':
-            return `Undoes the extraction of ${field} in ${model}: restores ${plural(num(step.restoredValues), 'original text value')} and removes ${plural(num(step.inserted), 'created linked record')}.`;
-          case 'calculation':
-            return step.calculationRestore === 'calculation'
-              ? `Restores the previous calculation for ${field} in ${model}.`
-              : `Removes the calculation for ${field} in ${model} and restores ${plural(num(step.restoredValues), 'original stored value')}.`;
-          case 'convertColumn':
-            return `Undoes the type change for ${field} in ${model}: restores ${plural(num(step.restoredValues), 'archived original value')}. Values written since the type change can be overwritten.`;
-          default:
-            return 'Undoes the selected change.';
-        }
-      });
-      const refusal =
-        typeof preview.refusal === 'string' ? preview.refusal : undefined;
-      return {
-        ...base,
-        refusal,
-        lines: [
-          ...(lines.length ? lines : ['Undoes the selected change.']),
-          ...(refusal
-            ? [refusal]
-            : kinds.some((step) => step.kind === 'convertColumn')
-              ? []
+      case 'loadRecords':
+        return {
+          ...base,
+          lines: [
+            shellTranslate(
+              'app_shell.approvals.loads_records_into_inserted_updated_unchanged_rejected_ec8867',
+              {
+                model: model,
+                value2: num(preview.insert),
+                value3: num(preview.update),
+                value4: num(preview.unchanged),
+                value5: num(preview.rejected),
+              },
+            ),
+            ...(num(preview.update) > 0
+              ? [
+                  shellTranslate(
+                    'app_shell.approvals.updates_overwrite_stored_values_undo_restores_the_originals_until_old__cf95da',
+                  ),
+                ]
               : [
-                  'Undo checks again and refuses conflicts that would discard later edits.',
+                  shellTranslate(
+                    'app_shell.approvals.undo_removes_the_loaded_records_until_old_archives_are_cleaned_up_late_c71e1e',
+                  ),
                 ]),
-        ],
-      };
-    }
-    default:
-      return base;
-  }
-}
+          ],
+        };
+      case 'setCalculation': {
+        const fields = obj(preview.fields) as Record<string, FieldDef>;
+        const from = preview.from as GeneratedExpression | null | undefined;
+        const to = preview.to as GeneratedExpression | null | undefined;
+        const words = (expression: GeneratedExpression) =>
+          formulaWords(expression, fields);
+        if (to === null)
+          return {
+            ...base,
+            lines: [
+              shellTranslate(
+                'app_shell.approvals.removes_the_calculation_from_in_f87c1c',
+                {
+                  field: field,
+                  model: model,
+                  value3: from ? `: ${words(from)}` : '',
+                },
+              ),
+              shellTranslate(
+                'app_shell.approvals.current_future_edits_can_set_this_field_directly_58739f',
+                {
+                  value1: plural(num(preview.rows), 'record'),
+                  value2:
+                    num(preview.rows) === 1
+                      ? shellTranslate('app_shell.vocabulary.keeps_its')
+                      : shellTranslate('app_shell.vocabulary.keep_their'),
+                  value3:
+                    num(preview.rows) === 1
+                      ? shellTranslate('app_shell.vocabulary.value')
+                      : shellTranslate('app_shell.vocabulary.values'),
+                },
+              ),
+              shellTranslate(
+                'app_shell.approvals.undo_restores_the_calculation_until_old_archives_are_cleaned_up_195f36',
+              ),
+            ],
+          };
+        return {
+          ...base,
+          lines: [
+            from && to
+              ? shellTranslate(
+                  'app_shell.approvals.changes_the_calculation_for_in_from_to_e7ead8',
+                  {
+                    field: field,
+                    model: model,
+                    value3: words(from),
+                    value4: words(to),
+                  },
+                )
+              : to
+                ? shellTranslate('app_shell.approvals.calculates_as', {
+                    field,
+                    model,
+                    expression: words(to),
+                  })
+                : shellTranslate('app_shell.approvals.calculates_in_41b403', {
+                    field,
+                    model,
+                    value3: '',
+                  }),
+            shellTranslate('app_shell.approvals.will_be_recalculated_10af58', {
+              value1: plural(num(preview.rows), 'record'),
+            }),
+            ...(!from && num(preview.withValue) > 0
+              ? [
+                  shellTranslate(
+                    'app_shell.approvals.will_be_overwritten_with_calculated_values_10cf46',
+                    { value1: plural(num(preview.withValue), 'stored value') },
+                  ),
+                ]
+              : []),
+            from && to
+              ? shellTranslate(
+                  'app_shell.approvals.future_edits_cannot_set_this_field_directly_undo_restores_the_previous_2ea21c',
+                )
+              : shellTranslate(
+                  'app_shell.approvals.future_edits_cannot_set_this_field_directly_undo_restores_the_original_c26b52',
+                ),
+          ],
+        };
+      }
 
-/** What an approval will do, in plain language. */
-export function describeApproval(view: ApprovalView): ApprovalDescription {
-  const preview = obj(view.preview);
-  const action = view.action;
-  const empty: ApprovalDescription = {
-    lines: [],
-    blocks: [],
-    destructive: false,
+      case 'removeField': {
+        const n = num(preview.valuesArchived);
+        return {
+          ...base,
+          lines: [
+            shellTranslate('app_shell.approvals.removes_from_ffc204', {
+              field: field,
+              model: model,
+            }),
+            shellTranslate(
+              'app_shell.approvals.will_be_archived_undo_restores_until_old_archives_are_cleaned_up_cf6740',
+              {
+                value1: plural(n, 'stored value'),
+                value2:
+                  n === 1
+                    ? shellTranslate('app_shell.vocabulary.it')
+                    : shellTranslate('app_shell.vocabulary.them'),
+              },
+            ),
+          ],
+        };
+      }
+      case 'removeModel': {
+        const n = num(preview.rows);
+        return {
+          ...base,
+          lines: [
+            shellTranslate('app_shell.approvals.removes_the_model_a4d0a3', {
+              model: model,
+            }),
+            shellTranslate(
+              'app_shell.approvals.will_be_moved_aside_undo_restores_until_old_archives_are_cleaned_up_56c427',
+              {
+                value1: plural(n, 'record'),
+                value2:
+                  n === 1
+                    ? shellTranslate('app_shell.vocabulary.it')
+                    : shellTranslate('app_shell.vocabulary.them'),
+              },
+            ),
+          ],
+        };
+      }
+      case 'changeFieldType': {
+        const failing = num(preview.failingCount);
+        const withValue = num(preview.withValue);
+        const lines = [
+          shellTranslate('app_shell.approvals.changes_in_from_to_81dca9', {
+            field: field,
+            model: model,
+            value3: typeWords(preview.from),
+            value4: typeWords(preview.to),
+          }),
+          shellTranslate('app_shell.approvals.a_value_cleanly_94b98d', {
+            value1: plural(withValue, 'record'),
+            value2:
+              withValue === 1
+                ? shellTranslate('app_shell.vocabulary.holds')
+                : shellTranslate('app_shell.vocabulary.hold'),
+            value3: num(preview.convertible),
+            value4:
+              num(preview.convertible) === 1
+                ? shellTranslate('app_shell.vocabulary.converts')
+                : shellTranslate('app_shell.vocabulary.convert'),
+          }),
+        ];
+        if (failing > 0)
+          lines.push(
+            shellTranslate(
+              'app_shell.approvals.cannot_convert_and_will_become_empty_the_originals_are_archived_so_und_317a8f',
+              { value1: plural(failing, 'value') },
+            ),
+          );
+        return { ...base, lines };
+      }
+      case 'addMethod':
+        return {
+          ...base,
+          lines: [
+            shellTranslate('app_shell.approvals.adds_code_to_94aaff', {
+              value1: humanize(
+                String(
+                  preview.method ??
+                    command.name ??
+                    shellTranslate('app_shell.vocabulary.the_method'),
+                ),
+              ),
+              model: model,
+            }),
+            String(preview.description ?? ''),
+            shellTranslate(
+              'app_shell.approvals.it_runs_in_a_sandbox_and_can_only_propose_changes_to_your_records_read_c9b5e8',
+            ),
+          ].filter(Boolean),
+          blocks:
+            typeof preview.code === 'string'
+              ? [
+                  {
+                    title: shellTranslate('app_shell.approvals.in_abf9a3', {
+                      value1: humanize(
+                        String(
+                          preview.method ??
+                            command.name ??
+                            shellTranslate('app_shell.vocabulary.the_method'),
+                        ),
+                      ),
+                      model: model,
+                    }),
+                    code: preview.code,
+                  },
+                ]
+              : [],
+        };
+      case 'cleanUp': {
+        const versions = Array.isArray(preview.versions)
+          ? preview.versions.length
+          : 0;
+        return {
+          ...base,
+          destructive: true,
+          lines: [
+            shellTranslate(
+              'app_shell.approvals.can_no_longer_be_undone_228160',
+              { value1: plural(versions, 'older change') },
+            ),
+            shellTranslate(
+              'app_shell.approvals.and_will_be_deleted_for_good_eaae37',
+              {
+                value1: plural(num(preview.archivedValues), 'archived value'),
+                value2: plural(num(preview.archivedTables), 'archived table'),
+              },
+            ),
+          ],
+        };
+      }
+      case 'importTemplate': {
+        const models = Array.isArray(preview.models)
+          ? preview.models.length
+          : 0;
+        const methods = Array.isArray(preview.methods)
+          ? preview.methods.map(obj)
+          : [];
+        const lines = [
+          shellTranslate(
+            'app_shell.approvals.builds_the_app_from_a_template_b4effa',
+            {
+              value1: plural(models, 'model'),
+              value2: plural(methods.length, 'code method'),
+              value3: plural(num(preview.records), 'starter record'),
+            },
+          ),
+        ];
+        if (methods.length > 0)
+          lines.push(
+            shellTranslate(
+              'app_shell.approvals.the_template_carries_code_that_will_run_on_your_data_read_all_of_it_be_d4afcb',
+            ),
+          );
+        return {
+          ...base,
+          lines,
+          blocks: methods.flatMap((m) =>
+            typeof m.code === 'string'
+              ? [
+                  {
+                    title: shellTranslate('app_shell.approvals.in_42fb97', {
+                      value1: humanize(String(m.name)),
+                      value2:
+                        obj(preview.modelLabels)[String(m.model)] ??
+                        humanize(String(m.model)),
+                      value3: m.description ? `: ${m.description}` : '',
+                    }),
+                    code: m.code,
+                  },
+                ]
+              : [],
+          ),
+        };
+      }
+      case 'undoTo':
+      case 'undo': {
+        const kinds = (
+          Array.isArray(preview.undoKinds) ? preview.undoKinds : []
+        ).map(obj);
+        const lines = kinds.map((step) => {
+          const model = String(
+            step.modelLabel ??
+              shellTranslate('app_shell.approvals.the_model_36cc7e'),
+          );
+          const field = String(
+            step.fieldLabel ??
+              shellTranslate('app_shell.approvals.the_field_0a59e3'),
+          );
+          switch (step.kind) {
+            case 'loadRecords':
+              return shellTranslate(
+                'app_shell.approvals.undoes_the_load_in_removes_and_restores_other_fields_keep_later_edits_5a51ef',
+                {
+                  model: model,
+                  value2: plural(num(step.inserted), 'inserted record'),
+                  value3: plural(num(step.restoredValues), 'updated value'),
+                },
+              );
+            case 'mergeRecords':
+              return shellTranslate(
+                'app_shell.approvals.undoes_the_merge_in_recreates_and_points_back_to_those_records_43e58e',
+                {
+                  model: model,
+                  value2: plural(num(step.recreated), 'removed record'),
+                  value3: plural(num(step.references), 'reference'),
+                },
+              );
+            case 'extractModel':
+              return shellTranslate(
+                'app_shell.approvals.undoes_the_extraction_of_in_restores_and_removes_6197f9',
+                {
+                  field: field,
+                  model: model,
+                  value3: plural(
+                    num(step.restoredValues),
+                    'original text value',
+                  ),
+                  value4: plural(num(step.inserted), 'created linked record'),
+                },
+              );
+            case 'calculation':
+              return step.calculationRestore === 'calculation'
+                ? shellTranslate(
+                    'app_shell.approvals.restores_the_previous_calculation_for_in_afd4c5',
+                    { field: field, model: model },
+                  )
+                : shellTranslate(
+                    'app_shell.approvals.removes_the_calculation_for_in_and_restores_d3fbb7',
+                    {
+                      field: field,
+                      model: model,
+                      value3: plural(
+                        num(step.restoredValues),
+                        'original stored value',
+                      ),
+                    },
+                  );
+            case 'convertColumn':
+              return shellTranslate(
+                'app_shell.approvals.undoes_the_type_change_for_in_restores_values_written_since_the_type_c_42a327',
+                {
+                  field: field,
+                  model: model,
+                  value3: plural(
+                    num(step.restoredValues),
+                    'archived original value',
+                  ),
+                },
+              );
+            default:
+              return shellTranslate(
+                'app_shell.approvals.undoes_the_selected_change_d3ed50',
+              );
+          }
+        });
+        const refusal =
+          typeof preview.refusal === 'string' ? preview.refusal : undefined;
+        return {
+          ...base,
+          refusal,
+          lines: [
+            ...(lines.length
+              ? lines
+              : [
+                  shellTranslate(
+                    'app_shell.approvals.undoes_the_selected_change_d3ed50',
+                  ),
+                ]),
+            ...(refusal
+              ? [refusal]
+              : kinds.some((step) => step.kind === 'convertColumn')
+                ? []
+                : [
+                    shellTranslate(
+                      'app_shell.approvals.undo_checks_again_and_refuses_conflicts_that_would_discard_later_edits_9cfd53',
+                    ),
+                  ]),
+          ],
+        };
+      }
+      default:
+        return base;
+    }
+  }
+  function describeApproval(view: ApprovalView): ApprovalDescription {
+    const preview = obj(view.preview);
+    const action = view.action;
+    const empty: ApprovalDescription = {
+      lines: [],
+      blocks: [],
+      destructive: false,
+    };
+    if (!action) return empty;
+    switch (action.kind) {
+      case 'publish-draft': {
+        const p = preview as unknown as PublishPreview;
+        return {
+          ...empty,
+          lines: [
+            shellTranslate('app_shell.approvals.publishes_b4fd51', {
+              value1: action.draftName,
+            }),
+            ...publishLines(p),
+            shellTranslate(
+              'app_shell.approvals.this_approval_is_pinned_to_the_reviewed_changes_draft_records_are_thro_fb701a',
+            ),
+          ],
+          blocks: p.methods.map((m) => ({
+            title: publishMethodLabel(m, p),
+            code: m.code,
+          })),
+        };
+      }
+      case 'discard-draft':
+        return {
+          ...empty,
+          destructive: true,
+          lines: [
+            shellTranslate(
+              'app_shell.approvals.discards_and_its_test_records_your_live_app_stays_unchanged_193682',
+              { value1: action.draftName },
+            ),
+          ],
+        };
+      case 'command':
+        return commandLines(action.command, preview);
+      case 'record-delete':
+        return {
+          ...empty,
+          destructive: true,
+          lines: [
+            shellTranslate(
+              'app_shell.approvals.deletes_this_cannot_be_undone_from_history_6056dd',
+              {
+                value1: preview.recordLabel
+                  ? shellTranslate('app_shell.approvals.record_in', {
+                      record: preview.recordLabel,
+                      model: preview.modelLabel ?? humanize(action.model),
+                    })
+                  : shellTranslate('app_shell.approvals.one_record_in', {
+                      model: preview.modelLabel ?? humanize(action.model),
+                    }),
+              },
+            ),
+          ],
+        };
+      case 'tool': {
+        const kind = action.name.endsWith('_delete')
+          ? shellTranslate('app_shell.approvals.deletes_e8e430', {
+              value1: preview.recordLabel
+                ? `“${preview.recordLabel}”`
+                : shellTranslate('app_shell.vocabulary.the_selected_record'),
+              value2: preview.modelLabel
+                ? shellTranslate('app_shell.approvals.in_935a17', {
+                    value1: preview.modelLabel,
+                  })
+                : '',
+            })
+          : shellTranslate('app_shell.approvals.runs_83ea03', {
+              value1:
+                preview.methodLabel ??
+                shellTranslate('app_shell.vocabulary.the_selected_action'),
+              value2: preview.modelLabel
+                ? shellTranslate('app_shell.approvals.in_935a17', {
+                    value1: preview.modelLabel,
+                  })
+                : '',
+            });
+        return {
+          ...empty,
+          destructive: action.name.endsWith('_delete'),
+          lines: [
+            shellTranslate(
+              'app_shell.approvals.this_cannot_be_undone_from_history_5c0edb',
+              { kind: kind },
+            ),
+          ],
+        };
+      }
+      case 'rest':
+        return {
+          ...empty,
+          destructive: action.method === 'DELETE',
+          lines: [
+            action.method === 'DELETE'
+              ? shellTranslate(
+                  'app_shell.approvals.deletes_this_cannot_be_undone_from_history_d80115',
+                  {
+                    value1: preview.recordLabel
+                      ? `“${preview.recordLabel}”`
+                      : shellTranslate(
+                          'app_shell.vocabulary.the_selected_record',
+                        ),
+                    value2: preview.modelLabel
+                      ? shellTranslate('app_shell.approvals.in_935a17', {
+                          value1: preview.modelLabel,
+                        })
+                      : '',
+                  },
+                )
+              : shellTranslate(
+                  'app_shell.approvals.runs_the_selected_request_e657ad',
+                ),
+          ],
+        };
+    }
+  }
+  const OUTCOME: Record<string, string> = {
+    approved: shellTranslate('app_shell.approvals.approved_87b42e'),
+    denied: shellTranslate('app_shell.approvals.denied_da404d'),
+    failed: shellTranslate('app_shell.approvals.failed_031a8f'),
+    unknown: shellTranslate('app_shell.approvals.outcome_unknown_164557'),
+    pending: shellTranslate('app_shell.approvals.waiting_6e293a'),
   };
-  if (!action) return empty;
-  switch (action.kind) {
-    case 'publish-draft': {
-      const p = preview as unknown as PublishPreview;
-      return {
-        ...empty,
-        lines: [
-          `Publishes “${action.draftName}”.`,
-          ...publishLines(p),
-          'This approval is pinned to the reviewed changes. Draft records are thrown away.',
-        ],
-        blocks: p.methods.map((m) => ({
-          title: publishMethodLabel(m, p),
-          code: m.code,
-        })),
-      };
-    }
-    case 'discard-draft':
-      return {
-        ...empty,
-        destructive: true,
-        lines: [
-          `Discards “${action.draftName}” and its test records. Your live app stays unchanged.`,
-        ],
-      };
-    case 'command':
-      return commandLines(action.command, preview);
-    case 'record-delete':
-      return {
-        ...empty,
-        destructive: true,
-        lines: [
-          `Deletes ${preview.recordLabel ? `“${preview.recordLabel}” in ${preview.modelLabel ?? humanize(action.model)}` : `one record in ${preview.modelLabel ?? humanize(action.model)}`}. This cannot be undone from History.`,
-        ],
-      };
-    case 'tool': {
-      const kind = action.name.endsWith('_delete')
-        ? `Deletes ${preview.recordLabel ? `“${preview.recordLabel}”` : 'the selected record'}${preview.modelLabel ? ` in ${preview.modelLabel}` : ''}`
-        : `Runs ${preview.methodLabel ?? 'the selected action'}${preview.modelLabel ? ` in ${preview.modelLabel}` : ''}`;
-      return {
-        ...empty,
-        destructive: action.name.endsWith('_delete'),
-        lines: [`${kind}. This cannot be undone from History.`],
-      };
-    }
-    case 'rest':
-      return {
-        ...empty,
-        destructive: action.method === 'DELETE',
-        lines: [
-          action.method === 'DELETE'
-            ? `Deletes ${preview.recordLabel ? `“${preview.recordLabel}”` : 'the selected record'}${preview.modelLabel ? ` in ${preview.modelLabel}` : ''}. This cannot be undone from History.`
-            : 'Runs the selected request.',
-        ],
-      };
+  function statusLabel(status: string): string {
+    return (
+      OUTCOME[status] ??
+      shellTranslate('app_shell.approvals.outcome_unknown_164557')
+    );
   }
-}
-
-const OUTCOME: Record<string, string> = {
-  approved: 'Approved',
-  denied: 'Denied',
-  failed: 'Failed',
-  unknown: 'Outcome unknown',
-  pending: 'Waiting',
-};
-
-export function statusLabel(status: string): string {
-  return OUTCOME[status] ?? status;
-}
-
-/** The error text of a failed approval, if its result carries one. */
-export function failureText(view: ApprovalView): string | null {
-  if (view.status === 'unknown')
-    return 'Whether this was applied is not known yet. Reopen the app and check before asking again.';
-  if (view.status !== 'failed') return null;
-  const r = obj(view.result);
-  return typeof r.error === 'string' ? r.error : null;
-}
-
-export function splitApprovals(approvals: ApprovalView[]): {
-  pending: ApprovalView[];
-  decided: ApprovalView[];
-} {
+  function failureText(view: ApprovalView): string | null {
+    if (view.status === 'unknown')
+      return shellTranslate(
+        'app_shell.approvals.whether_this_was_applied_is_not_known_yet_reopen_the_app_and_check_bef_096e8d',
+      );
+    if (view.status !== 'failed') return null;
+    const r = obj(view.result);
+    return typeof r.error === 'string' ? r.error : null;
+  }
+  function splitApprovals(approvals: ApprovalView[]): {
+    pending: ApprovalView[];
+    decided: ApprovalView[];
+  } {
+    return {
+      pending: approvals.filter((a) => a.status === 'pending'),
+      decided: approvals.filter((a) => a.status !== 'pending'),
+    };
+  }
   return {
-    pending: approvals.filter((a) => a.status === 'pending'),
-    decided: approvals.filter((a) => a.status !== 'pending'),
+    approvalHeading,
+    describeApproval,
+    statusLabel,
+    failureText,
+    splitApprovals,
   };
 }
+export const {
+  approvalHeading,
+  describeApproval,
+  statusLabel,
+  failureText,
+  splitApprovals,
+} = createLocalizedApprovals();

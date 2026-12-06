@@ -1,9 +1,14 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentReviewPolicyData } from '../../mock-smrt-client';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -52,35 +57,35 @@ function handleSubmit() {
     handleSubmit();
   }}>
     <label>
-      Key
+      {uiText(L["content.content_governance_policy_editor.copy_1"])}
       <Input type="text" bind:value={draft.key} required />
     </label>
     <label>
-      Label
+      {uiText(L["content.content_governance_policy_editor.copy_2"])}
       <Input type="text" bind:value={draft.label} />
     </label>
     <label>
-      Kind
+      {uiText(L["content.content_governance_policy_editor.copy_3"])}
       <Select bind:value={draft.kind}>
-        <option value="facts">Facts</option>
-        <option value="safety">Safety</option>
-        <option value="custom">Custom</option>
+        <option value="facts">{uiText(L["content.content_governance_policy_editor.copy_4"])}</option>
+        <option value="safety">{uiText(L["content.content_governance_policy_editor.copy_5"])}</option>
+        <option value="custom">{uiText(L["content.content_governance_policy_editor.copy_6"])}</option>
       </Select>
     </label>
     <label>
-      Instructions
+      {uiText(L["content.content_governance_policy_editor.copy_7"])}
       <Textarea rows={4} bind:value={draft.instructions}></Textarea>
     </label>
     <label class="smrt-content-governance-policy-editor__checkbox" data-smrt-part="field">
       <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
       <input type="checkbox" bind:checked={draft.enabled} />
-      Enabled
+      {uiText(L["content.content_governance_policy_editor.copy_8"])}
     </label>
     <div class="smrt-content-governance-policy-editor__actions" data-smrt-part="actions">
       <Button variant="primary" type="submit">{t(M['content.governance_policy_editor.save_policy'])}</Button>
       {#if onCancel}
         <Button variant="secondary" type="button" onclick={() => onCancel?.()}>
-          Cancel
+          {uiText(L["content.content_governance_policy_editor.copy_9"])}
         </Button>
       {/if}
     </div>

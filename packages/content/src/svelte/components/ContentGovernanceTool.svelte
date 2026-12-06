@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import type {
   ContentGovernanceStateData,
   FactAuditStateData,
@@ -36,7 +41,7 @@ let {
 }: Props = $props();
 </script>
 
-{#if section === 'claimAudit'}
+{#if section === "claimAudit"}
   <ContentClaimAuditTool
     {apiBaseUrl}
     {contentId}

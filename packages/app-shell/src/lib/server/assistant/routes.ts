@@ -162,7 +162,13 @@ export function mountAssistantRoutes(
           : ident(String(body.threadId), 'threadId');
 
       if (running.has(owner.id))
-        throw new HttpError(409, 'the assistant is already working on a turn');
+        return json(
+          {
+            error: 'the assistant is already working on a turn',
+            uiFeedback: 'turn_busy',
+          },
+          409,
+        );
 
       const engine = await engineOf(owner);
       // Hosted: never a program or a sign-in on the server's own machine.

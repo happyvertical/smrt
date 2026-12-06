@@ -5,12 +5,21 @@
  * client. Identity is intentionally absent from mutations: the server derives
  * tenant/user scope from the authenticated ambient context.
  */
+import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
 import type {
   FieldPolicyEditorRow,
   FieldPolicyEditorState,
   FieldPolicyEditorStateResult,
   FieldPolicyScopeType,
 } from '../types.js';
+import { L } from './i18n.remaining.js';
+import { validationMessages } from './i18n.validation.js';
+import {
+  type FieldPolicyFeedback,
+  FieldPolicyValidationError,
+  fieldPolicyFeedbackFromCause,
+  fieldPolicyFeedbackText,
+} from './interface-text.js';
 
 export interface FieldPolicyEditorAdapter {
   load(input: { objectRef: string }): Promise<FieldPolicyEditorStateResult>;
@@ -69,17 +78,28 @@ export function isFieldPolicyEditorState(
   );
 }
 
-/** Safe message extraction for generated custom actions, whose client type is `any`. */
-export function editorStateErrorMessage(result: unknown): string {
+export function editorStateFeedback(result: unknown): FieldPolicyFeedback {
   if (
     result &&
     typeof result === 'object' &&
     'message' in result &&
     typeof (result as { message?: unknown }).message === 'string'
   ) {
-    return (result as { message: string }).message;
+    return { kind: 'literal', text: (result as { message: string }).message };
   }
-  return 'Unable to load field settings.';
+  return {
+    kind: 'message',
+    key: L['fields.field_policy_control_panel.dynamic_2'],
+  };
+}
+
+/** Safe message extraction for generated custom actions, whose client type is `any`. */
+export function editorStateErrorMessage(result: unknown): string {
+  return fieldPolicyFeedbackText(editorStateFeedback(result), englishMessage);
+}
+
+function englishMessage(key: string): string {
+  return getRegisteredDefault(key) ?? key;
 }
 
 export function rowForScope(
@@ -128,8 +148,8 @@ export function mutationFromDraft(
       ? serializeDefaultValue(draft.defaultValue)
       : null,
     displayOrder: draft.displayOrder,
-    help: blankToNull(draft.help),
-    label: blankToNull(draft.label),
+    help: draft.help,
+    label: draft.label,
     locked: scopeType === 'user' ? null : draft.locked,
     visibility: draft.visibility,
   };
@@ -140,35 +160,40 @@ export function mutationFromDraft(
  * `undefined` payload into a generated client. JSON null remains intentional.
  */
 export function serializeDefaultValue(value: unknown): string {
+  let serialized: string | undefined;
   try {
-    const serialized = JSON.stringify(value);
-    if (typeof serialized !== 'string') {
-      throw new Error('Choose a default value before saving this override.');
-    }
-    return serialized;
+    serialized = JSON.stringify(value);
   } catch (cause) {
-    if (
-      cause instanceof Error &&
-      cause.message.startsWith('Choose a default')
-    ) {
-      throw cause;
-    }
-    throw new Error(
-      'This default value cannot be saved because it is not JSON-serializable.',
+    throw new FieldPolicyValidationError(
+      validationMessages['fields.policy.unserializable_default'],
       { cause },
+    );
+  }
+  if (serialized === undefined) {
+    throw new FieldPolicyValidationError(
+      validationMessages['fields.policy.choose_default'],
+    );
+  }
+  return serialized;
+}
+
+export function defaultValueSerializationFeedback(
+  value: unknown,
+): FieldPolicyFeedback | null {
+  try {
+    serializeDefaultValue(value);
+    return null;
+  } catch (cause) {
+    return fieldPolicyFeedbackFromCause(
+      cause,
+      validationMessages['fields.policy.default_save_failed'],
     );
   }
 }
 
 export function defaultValueSerializationError(value: unknown): string | null {
-  try {
-    serializeDefaultValue(value);
-    return null;
-  } catch (cause) {
-    return cause instanceof Error
-      ? cause.message
-      : 'This default value cannot be saved.';
-  }
+  const feedback = defaultValueSerializationFeedback(value);
+  return feedback ? fieldPolicyFeedbackText(feedback, englishMessage) : null;
 }
 
 export function requiredVisibilityIsInvalid(
@@ -185,10 +210,6 @@ export function requiredVisibilityIsInvalid(
 
 export function hasUsableDefault(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
-}
-
-function blankToNull(value: string | null): string | null {
-  return value == null || value.trim() === '' ? null : value;
 }
 
 /** Structural AdminShell seam; importing smrt-svelte here would invert the DAG. */

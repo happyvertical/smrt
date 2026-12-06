@@ -1,7 +1,7 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { joinApiUrl } from '../api';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 import {
   getCachedThumbnail,
   setCachedThumbnail,

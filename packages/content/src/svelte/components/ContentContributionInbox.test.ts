@@ -48,11 +48,11 @@ describe('ContentContributionInbox', () => {
       target.querySelectorAll('.smrt-content-contribution-inbox__pill'),
     ).map((pill) => pill.textContent?.trim());
 
-    expect(pills).toContain('submitted');
-    expect(pills.filter((text) => text === 'submitted')).toHaveLength(2);
-    expect(pills).not.toContain('accepted');
+    expect(pills).toContain('Submitted');
+    expect(pills.filter((text) => text === 'Submitted')).toHaveLength(2);
+    expect(pills).not.toContain('Accepted');
     expect(target.textContent).toContain('Intake decision');
-    expect(target.textContent).toContain('accepted');
+    expect(target.textContent).toContain('Accepted');
   });
 
   it('labels submitted contribution approval as approve and promote', () => {

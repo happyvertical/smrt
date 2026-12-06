@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCents } from '../format.js';
+import { formatCents, formatDate, formatDateRange } from '../format.js';
 import {
   calculateChannelMix,
   campaignStatusBadgeVariant,
@@ -14,6 +14,37 @@ describe('marketing Svelte helpers', () => {
       '123.45 NOT_A_CODE',
     );
     expect(formatCents(Number.NaN, 'USD', 'en-US')).toBe('—');
+  });
+
+  it.each([
+    ['2026-03-18T23:30:00', 'Mar 18, 2026'],
+    ['2026-03-18T23:30:00Z', 'Mar 18, 2026'],
+    ['2026-03-18T23:30:00-04:00', 'Mar 19, 2026'],
+    ['+002026-03-18', 'Mar 18, 2026'],
+    ['+002026-03-18T23:30:00-04:00', 'Mar 19, 2026'],
+    ['+002024-02-29', 'Feb 29, 2024'],
+    ['+002026-02-30', '—'],
+    ['2026-02-28', 'Feb 28, 2026'],
+    ['2024-02-29', 'Feb 29, 2024'],
+    ['2026-02-30', '—'],
+    ['2026-02-30T10:00:00', '—'],
+    ['2026-02-30T10:00:00Z', '—'],
+    ['bad date', '—'],
+    [new Date('2026-03-18T23:30:00Z'), 'Mar 18, 2026'],
+    [Date.parse('2026-03-18T23:30:00Z'), 'Mar 18, 2026'],
+    [new Date(Number.NaN), '—'],
+    [null, '—'],
+  ])('formats %s deterministically in UTC', (value, expected) => {
+    expect(formatDate(value, 'en-US')).toBe(expected);
+  });
+
+  it('uses the owning locale for an empty range outside Svelte context', () => {
+    expect(formatDateRange(null, null)).toBe('No fixed schedule');
+    expect(formatDateRange(null, null, 'es-419')).toBe('Sin calendario fijo');
+    expect(formatDateRange(undefined, null, 'ES')).toBe('Sin calendario fijo');
+    expect(formatDateRange(null, null, 'es_MX')).toBe('No fixed schedule');
+    expect(formatDateRange(null, null, 'fr')).toBe('No fixed schedule');
+    expect(formatDateRange('malformed', null, 'es')).toBe('— – —');
   });
 
   it('summarizes campaign metrics without mixing currencies', () => {

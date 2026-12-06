@@ -17,27 +17,38 @@ export class SimpleProductsRecipe extends SmrtRecipe {
   static id = 'products.simple';
   static help = './simple.recipe.md';
   static label = 'Simple products';
+  static labelKey = 'products.recipes.simple_products';
   static summary = 'Items with a name, a price and a description.';
+  static summaryKey =
+    'products.recipes.items_with_a_name_a_price_and_a_description';
   static synonyms = ['items', 'goods', 'catalog'];
   static group = {
     id: 'products',
     label: 'Products',
+    labelKey: 'products.recipes.products',
     summary:
       'Sell goods: simple items, or clothing that comes in sizes and colors.',
+    summaryKey:
+      'products.recipes.sell_goods_simple_items_or_clothing_that_comes_in_sizes_and_colors',
   };
   static section = {
     id: 'catalog',
     label: 'Catalog',
+    labelKey: 'products.recipes.catalog',
     icon: 'package',
     description: 'Products, ingredients and the stock you hold.',
+    descriptionKey:
+      'products.recipes.products_ingredients_and_the_stock_you_hold',
   };
   static models = [Product];
   static nav = [
     {
       label: 'Products',
+      labelKey: 'products.recipes.products',
       model: Product,
       icon: 'package',
       description: 'What you sell, with prices and details.',
+      descriptionKey: 'products.recipes.what_you_sell_with_prices_and_details',
     },
   ];
   static options = {
@@ -60,28 +71,39 @@ export class ClothingProductsRecipe extends SmrtRecipe {
   static id = 'products.clothing';
   static help = './clothing.recipe.md';
   static label = 'Clothing';
+  static labelKey = 'products.recipes.clothing';
   static summary =
     'Products that come in sizes and colors, with a stock-keeping unit for each combination.';
+  static summaryKey =
+    'products.recipes.products_that_come_in_sizes_and_colors_with_a_stock_keeping_unit_for_each_combination';
   static synonyms = ['apparel', 'garments', 'sizes', 'variants'];
   static group = {
     id: 'products',
     label: 'Products',
+    labelKey: 'products.recipes.products',
     summary:
       'Sell goods: simple items, or clothing that comes in sizes and colors.',
+    summaryKey:
+      'products.recipes.sell_goods_simple_items_or_clothing_that_comes_in_sizes_and_colors',
   };
   static section = {
     id: 'catalog',
     label: 'Catalog',
+    labelKey: 'products.recipes.catalog',
     icon: 'package',
     description: 'Products, ingredients and the stock you hold.',
+    descriptionKey:
+      'products.recipes.products_ingredients_and_the_stock_you_hold',
   };
   static models = [Product, ProductVariant, Sku];
   static nav = [
     {
       label: 'Products',
+      labelKey: 'products.recipes.products',
       model: Product,
       icon: 'package',
       description: 'What you sell, with prices and details.',
+      descriptionKey: 'products.recipes.what_you_sell_with_prices_and_details',
     },
   ];
   static options = {
@@ -120,30 +142,43 @@ export class IngredientsRecipe extends SmrtRecipe {
   static id = 'products.ingredients';
   static help = './ingredients.recipe.md';
   static label = 'Ingredients';
+  static labelKey = 'products.recipes.ingredients';
   static summary =
     'Things you buy in to make what you sell, kept as products of the material kind with their own list.';
+  static summaryKey =
+    'products.recipes.things_you_buy_in_to_make_what_you_sell_kept_as_products_of_the_material_kind_with_their_own_list';
   static synonyms = ['materials', 'raw materials', 'supplies', 'stock items'];
   static group = {
     id: 'products',
     label: 'Products',
+    labelKey: 'products.recipes.products',
     summary:
       'Sell goods: simple items, or clothing that comes in sizes and colors.',
+    summaryKey:
+      'products.recipes.sell_goods_simple_items_or_clothing_that_comes_in_sizes_and_colors',
   };
   static section = {
     id: 'catalog',
     label: 'Catalog',
+    labelKey: 'products.recipes.catalog',
     icon: 'package',
     description: 'Products, ingredients and the stock you hold.',
+    descriptionKey:
+      'products.recipes.products_ingredients_and_the_stock_you_hold',
   };
   static models = [Product];
   static nav = [
     {
       label: 'Ingredients',
+      labelKey: 'products.recipes.ingredients',
       model: Product,
       icon: 'package',
       description: 'What you buy to make what you sell, with what each costs.',
+      descriptionKey:
+        'products.recipes.what_you_buy_to_make_what_you_sell_with_what_each_costs',
       key: 'ingredients',
       noun: 'ingredient',
+      nounKey: 'products.recipes.ingredient',
       filter: { field: 'productType', value: 'material' },
     },
   ];

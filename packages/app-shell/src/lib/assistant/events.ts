@@ -8,6 +8,7 @@ import type {
   InferenceEngineId,
   InferenceEngineStatus,
 } from '@happyvertical/smrt-inference/server';
+import type { ReportFailureReason } from '../ui/report-failure.ts';
 import type { AppReportResult } from '../ui/types.ts';
 
 /** API-key turns also stop at the host's model-round and token bounds. */
@@ -22,6 +23,9 @@ export type TurnEvent =
       /** The copy the shell's tool acted on, while a draft is open. */
       copy?: 'live' | 'draft';
       report?: { result: AppReportResult; href?: string };
+      reportFailure?: ReportFailureReason;
+      /** The CLI reports failure status without a trusted report reason. */
+      cliReportFailure?: true;
     })
   | (Extract<AgentTurnEvent, { type: 'error' }> & {
       /** A host route that fixes the failure, when one exists. */
@@ -69,6 +73,8 @@ export interface ThreadMessage {
     ok: boolean;
     summary: string;
     reportHref?: string;
+    reportFailure?: ReportFailureReason;
+    cliReportFailure?: true;
     approvalId?: string;
     copy?: 'live' | 'draft';
   };

@@ -230,3 +230,14 @@ The review and correction calls bind the tier through `prepareAiOperation()`.
 - **Dev server bootstraps all classes**: `hooks.server.ts` generates schemas for all 13 local `@smrt()` classes plus cross-package manifests
 
 Optional loading boundaries: [agents/optional-capabilities.md](agents/optional-capabilities.md).
+
+## Localized presentation
+
+`/i18n/catalog` exports static English/Spanish package catalogs without a
+component or request singleton. UI hosts compose the catalog per request; owned
+components derive presentation from the active locale after mount. Metadata
+keys retain English fallbacks and machine IDs. Field label/description keys
+cover stock generated UI fields; schema descriptions, defaults, permissions,
+and persisted content remain canonical. Field-policy literal overrides retain
+their own text and clear code-origin presentation hints. Unknown host labels,
+article text, prompts, and external error details remain supplied data.

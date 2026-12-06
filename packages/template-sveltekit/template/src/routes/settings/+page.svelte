@@ -21,7 +21,7 @@
 </script>
 
 <svelte:head>
-  <title>{t(M['app.settings.title'], { application: 's-m-r-t app' })}</title>
+  <title>{t(M['app.settings.title'], { application: t(M['template_sveltekit.brand.application_title']) })}</title>
 </svelte:head>
 
 <!-- The section menu; each section is its own page under /settings. -->

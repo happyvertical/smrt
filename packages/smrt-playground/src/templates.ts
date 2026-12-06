@@ -46,10 +46,6 @@ import { PlaygroundHost } from '@happyvertical/smrt-playground/svelte';
 import { playgroundModules } from 'virtual:smrt-playground/modules';
 </script>
 
-<PlaygroundHost
-  title="s-m-r-t playground"
-  subtitle="Package previews and local app overrides"
-  modules={playgroundModules}
-/>
+<PlaygroundHost modules={playgroundModules} />
 `;
 }

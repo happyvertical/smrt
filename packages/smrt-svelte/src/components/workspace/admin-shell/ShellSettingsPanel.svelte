@@ -10,7 +10,7 @@ import { M } from '../../../i18n/strings.workspace.js';
 import { useAdminShell } from './context.js';
 import HotkeyInput from './HotkeyInput.svelte';
 import { tryUseShellLayout } from './layout-context.js';
-import { resolveHotkey } from './settings.js';
+import { resolveHotkey, resolveShellPanelLabel } from './settings.js';
 import type { ShellSettingsSection } from './settings-sections.js';
 import { SHELL_REGION_MESSAGES } from './slot-labels.js';
 import type { ShellRegion } from './slots.js';
@@ -131,7 +131,9 @@ function conflictFor(edge: PanelEdge): string | null {
       bindingFor(candidate)?.metaKey === binding.metaKey &&
       bindingFor(candidate)?.shiftKey === binding.shiftKey,
   );
-  return conflict ? shell.config.panels[conflict].label : null;
+  return conflict
+    ? resolveShellPanelLabel(shell.config.panels[conflict], t)
+    : null;
 }
 </script>
 

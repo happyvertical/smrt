@@ -81,24 +81,46 @@ export class ContentFeedSource extends SmrtObject {
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  @field()
+  @field({ labelKey: 'content.schema.ContentFeedSource.name.label' })
   name = '';
 
-  @field({ required: true, requiredFor: 'identity' })
+  @field({
+    required: true,
+    requiredFor: 'identity',
+    labelKey: 'content.schema.ContentFeedSource.feedUrl.label',
+  })
   feedUrl = '';
 
+  @field({ labelKey: 'content.schema.ContentFeedSource.homepageUrl.label' })
   homepageUrl: string | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.format.label' })
   format: ContentFeedFormat | null = null;
-  @field({ type: 'text', required: true, default: 'active' })
+  @field({
+    type: 'text',
+    required: true,
+    default: 'active',
+    labelKey: 'content.schema.ContentFeedSource.status.label',
+  })
   status: ContentFeedSourceStatus = 'active';
+  @field({ labelKey: 'content.schema.ContentFeedSource.defaultCategory.label' })
   defaultCategory: string | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.sourceGroup.label' })
   sourceGroup: string | null = null;
+  @field({
+    labelKey: 'content.schema.ContentFeedSource.pollIntervalMinutes.label',
+  })
   pollIntervalMinutes = 15;
+  @field({ labelKey: 'content.schema.ContentFeedSource.etag.label' })
   etag: string | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.lastModified.label' })
   lastModified: string | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.lastFetchedAt.label' })
   lastFetchedAt: Date | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.lastSuccessAt.label' })
   lastSuccessAt: Date | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.lastError.label' })
   lastError: string | null = null;
+  @field({ labelKey: 'content.schema.ContentFeedSource.metadata.label' })
   metadata: Record<string, unknown> = {};
   createdAt = new Date();
   updatedAt = new Date();

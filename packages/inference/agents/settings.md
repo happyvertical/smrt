@@ -118,3 +118,24 @@ The recorded history component registers its complete interface messages in
 `src/svelte/history.messages.ts` and reads the host i18n snapshot. Its English
 defaults are included in the pure `./i18n/catalog` inventory; regenerate with
 `node scripts/generate-message-catalogs.mjs inference` after copy changes.
+
+
+### Recorded-history presentation
+
+The package's `inference.prompt_history.*` defaults are part of its pure English
+and Spanish catalogs, so SSR and later locale changes use the same owning keys.
+Historical read failures retain failure state and render the current scoped
+`load_error` caption; locale changes never re-run a request or clear its inputs.
+
+Stock hosts may pass `historyCostBasisCaption` to `InferenceSettingsPanel`
+(`costBasisCaption` on `InferencePromptHistory`) using the public registry key
+`inference.prompt_history.recorded_cost_basis`. This is an explicit view-only
+caption for the recorded-rate explanation. The canonical comparison's
+`costBasis`, selectors, metrics, transcript labels, and request payload stay
+unchanged. Without the opt-in, a caller's cost-basis text remains literal,
+even if it equals a stock English caption. Never infer provenance by comparing
+text or translate arbitrary model names, hashes, prompt keys, or user labels.
+
+The controller session retains both request-local `translate` and the `userId`
+required by audited history reads. These UI captions do not grant
+`inference.customize`, bypass actor/tenant checks, or alter HTTP/MCP schemas.

@@ -1,4 +1,14 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+import {
+  captureFieldError,
+  type FieldMessage,
+  resolveFieldMessage,
+} from './field-message.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
@@ -13,8 +23,6 @@ import {
   invalidStagedValue,
   prepareTextFieldValue,
 } from './prepare-field-value.js';
-
-const { t } = useI18n();
 
 export interface Props {
   /** Field name */
@@ -57,7 +65,8 @@ const formContext = tryGetFormContext();
 let inputEl: HTMLInputElement | null = $state(null);
 let isHolding = $state(false);
 let isProcessing = $state(false);
-let processError = $state<string | null>(null);
+let processError = $state<FieldMessage>(null);
+const visibleError = $derived(resolveFieldMessage(processError));
 let recordingStartTime = 0;
 
 const MIN_HOLD_TIME = 500;
@@ -158,7 +167,7 @@ $effect(() => {
         return label;
       },
       get description() {
-        return description || 'Phone number';
+        return description || t(L['ui.localized.phone_input.phone_number']);
       },
       setValue: (v: unknown) => {
         const strVal = String(v ?? '');
@@ -212,8 +221,11 @@ async function startHoldRecording() {
     await stt.start({ continuous: true, interimResults: false });
   } catch (err) {
     isHolding = false;
-    processError =
-      err instanceof Error ? err.message : 'Could not start voice input';
+    processError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.phone_input.could_not_start_voice_input'],
+    );
     logger.error('PhoneInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -240,7 +252,12 @@ async function stopHoldRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    processError = 'No speech detected. Hold longer and speak clearly.';
+    processError = () =>
+      t(
+        L[
+          'ui.localized.phone_input.no_speech_detected_hold_longer_and_speak_clearly'
+        ],
+      );
     return;
   }
 
@@ -251,8 +268,11 @@ async function stopHoldRecording() {
     const formatted = parseSpokenPhone(finalTranscript);
     updateValue(formatted);
   } catch (err) {
-    processError =
-      err instanceof Error ? err.message : 'Failed to process speech';
+    processError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.phone_input.failed_to_process_speech'],
+    );
   } finally {
     isProcessing = false;
   }
@@ -374,17 +394,17 @@ function handleInput(e: Event) {
   {:else if isHolding}
     <div class="smrt-phone-input__listening-indicator" data-smrt-part="status">
       <span class="smrt-phone-input__listening-dot" data-smrt-part="indicator"></span>
-      <span>Recording...</span>
+      <span>{t(L["ui.localized.phone_input.recording"])}</span>
     </div>
   {:else if isProcessing}
     <div class="smrt-phone-input__processing-indicator" data-smrt-part="status">
       <span class="smrt-phone-input__processing-spinner" data-smrt-part="spinner"></span>
-      <span>Processing...</span>
+      <span>{t(L["ui.localized.phone_input.processing"])}</span>
     </div>
   {/if}
 
   {#if processError}
-    <div id={`${name}-stt-error`} class="smrt-phone-input__error-message" data-smrt-part="error" role="alert">{processError}</div>
+    <div id={`${name}-stt-error`} class="smrt-phone-input__error-message" data-smrt-part="error" role="alert">{visibleError}</div>
   {/if}
 
   {#if showInvalid}

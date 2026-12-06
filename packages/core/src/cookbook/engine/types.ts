@@ -20,7 +20,15 @@ export type EngineRecipe = Pick<
   'id' | 'label' | 'models' | 'nav' | 'requires'
 > &
   Partial<
-    Pick<RecipeDefinition, 'requiresAny' | 'group' | 'section' | 'options'>
+    Pick<
+      RecipeDefinition,
+      | 'requiresAny'
+      | 'group'
+      | 'section'
+      | 'options'
+      | 'labelKey'
+      | 'summaryKey'
+    >
   >;
 
 /** One field of a catalog model, for `set_policy` and settings defaults. */
@@ -34,6 +42,9 @@ export interface EngineField {
 
 /** One catalog model. Same shape as smrt-svelte's `CookbookModelInfo`, plus fields. */
 export interface EngineModel {
+  /** Code-origin presentation hints from the manifest catalog factory. */
+  labelKey?: string;
+  descriptionKey?: string;
   /** Qualified name, `@scope/pkg:Class`. */
   id: string;
   name: string;
@@ -222,12 +233,27 @@ export interface PlanSnapshot {
   sections: {
     id: string;
     label: string;
+    /** Shipped presentation only; absent after an explicit custom label. */
+    labelKey?: string;
     hidden: boolean;
-    items: { id: string; label: string; icon: string; hidden: boolean }[];
+    items: {
+      id: string;
+      label: string;
+      labelKey?: string;
+      icon: string;
+      hidden: boolean;
+    }[];
   }[];
   policies: number;
   /** Undo ids still available, newest last. */
   undo: string[];
+}
+
+/** Deterministic engine-authored copy; values remain original domain data. */
+export interface ReceiptPresentationPart {
+  key: string;
+  fallback: string;
+  variables?: Record<string, string | number>;
 }
 
 export interface CommandReceipt {
@@ -235,6 +261,7 @@ export interface CommandReceipt {
   /** The command id, when one was sent. */
   id?: string;
   summary: string;
+  summaryPresentation?: { parts: ReceiptPresentationPart[] };
   changed: boolean;
   revisionBefore: number;
   revisionAfter: number;

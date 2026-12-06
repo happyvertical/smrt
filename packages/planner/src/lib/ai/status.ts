@@ -1,5 +1,6 @@
 import type { SessionStatus } from '../assistant/session.svelte.ts';
 import type { VoiceStatus } from '../assistant/voice.svelte.ts';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { InferenceMode } from '../inference/config.ts';
 
 /**
@@ -53,125 +54,186 @@ export interface CapabilityInput {
 
 export function deriveCapabilities(
   input: CapabilityInput,
+  t: PlannerTranslate = english,
 ): CapabilitySummary[] {
   return [
-    thinkSummary(input.think),
-    hearSummary(input.hear),
-    speakSummary(input.speak),
+    thinkSummary(input.think, t),
+    hearSummary(input.hear, t),
+    speakSummary(input.speak, t),
   ];
 }
 
-function thinkSummary(t: CapabilityInput['think']): CapabilitySummary {
-  const base = { id: 'think', name: 'Think' } as const;
+function thinkSummary(
+  t: CapabilityInput['think'],
+  tMessage: PlannerTranslate,
+): CapabilitySummary {
+  const base = {
+    id: 'think',
+    name: tMessage('planner.copy.think_7ed41c'),
+  } as const;
   if (t.mode === 'manual') {
     return {
       ...base,
       state: 'off',
-      label: 'Think: inference off',
-      where: 'Off',
+      label: tMessage('planner.copy.think_inference_off_f10cd2'),
+      where: tMessage('planner.copy.off_ca7981'),
     };
   }
   if (t.mode === 'host') {
     return {
       ...base,
       state: t.status === 'ready' ? 'ready' : 'available',
-      label: 'Think: Server',
-      where: 'Server',
+      label: tMessage('planner.copy.think_server_30838c'),
+      where: tMessage('planner.copy.server_aef7de'),
     };
   }
   if (t.mode === 'byo') {
-    const where = t.remote ? `Your model: ${t.remote}` : '';
+    const where = t.remote
+      ? tMessage('planner.copy.your_model_value1_abcbfe', { value1: t.remote })
+      : '';
     return t.status === 'ready' && t.remote
-      ? { ...base, state: 'ready', label: `Think: ${where}`, where }
+      ? {
+          ...base,
+          state: 'ready',
+          label: tMessage('planner.copy.think_value1_89b57c', {
+            value1: where,
+          }),
+          where,
+        }
       : {
           ...base,
           state: 'available',
-          label: 'Think: your own model not connected',
-          where: 'Your model',
+          label: tMessage(
+            'planner.copy.think_your_own_model_not_connected_c5b5c8',
+          ),
+          where: tMessage('planner.copy.your_model_941e13'),
         };
   }
-  const browser = thinkInBrowser(t);
-  return { ...browser, where: 'In browser' };
+  const browser = thinkInBrowser(t, tMessage);
+  return { ...browser, where: tMessage('planner.copy.in_browser_0f1293') };
 }
 
-function thinkInBrowser(t: CapabilityInput['think']): CapabilitySummary {
-  const base = { id: 'think', name: 'Think' } as const;
+function thinkInBrowser(
+  t: CapabilityInput['think'],
+  tMessage: PlannerTranslate,
+): CapabilitySummary {
+  const base = {
+    id: 'think',
+    name: tMessage('planner.copy.think_7ed41c'),
+  } as const;
   if (t.status === 'unsupported') {
     return {
       ...base,
       state: 'off',
-      label: 'Think: unavailable, this browser has no WebGPU',
+      label: tMessage(
+        'planner.copy.think_unavailable_this_browser_has_no_webgpu_6969b2',
+      ),
     };
   }
   if (t.status === 'ready') {
-    return { ...base, state: 'ready', label: `Think: ${t.model} ready` };
+    return {
+      ...base,
+      state: 'ready',
+      label: tMessage('planner.copy.think_value1_ready_176569', {
+        value1: t.model,
+      }),
+    };
   }
   if (t.status === 'loading') {
     return {
       ...base,
       state: 'available',
-      label: `Think: ${t.model} loading, ${Math.round(t.progress * 100)}%`,
+      label: tMessage('planner.copy.think_value1_loading_value2_5931b0', {
+        value1: t.model,
+        value2: Math.round(t.progress * 100),
+      }),
     };
   }
   return {
     ...base,
     state: 'available',
     label: t.downloaded
-      ? `Think: ${t.model} downloaded, not loaded`
-      : 'Think: not set up',
+      ? tMessage('planner.copy.think_value1_downloaded_not_loaded_0bb5c0', {
+          value1: t.model,
+        })
+      : tMessage('planner.copy.think_not_set_up_1d6c42'),
   };
 }
 
-function hearSummary(h: CapabilityInput['hear']): CapabilitySummary {
-  const base = { id: 'hear', name: 'Hear' } as const;
+function hearSummary(
+  h: CapabilityInput['hear'],
+  t: PlannerTranslate,
+): CapabilitySummary {
+  const base = { id: 'hear', name: t('planner.copy.hear_35e856') } as const;
   if (!h.mic) {
     return {
       ...base,
       state: 'off',
-      label: 'Hear: unavailable, this browser has no microphone access',
+      label: t(
+        'planner.copy.hear_unavailable_this_browser_has_no_microphone_access_ad3f9c',
+      ),
     };
   }
   if (h.status === 'browser') {
     return {
       ...base,
       state: 'ready',
-      label: 'Hear: voice typing ready, using your browser',
+      label: t(
+        'planner.copy.hear_voice_typing_ready_using_your_browser_594b55',
+      ),
     };
   }
   if (h.status === 'ready') {
     return {
       ...base,
       state: 'ready',
-      label: 'Hear: voice typing ready, using the downloaded model',
+      label: t(
+        'planner.copy.hear_voice_typing_ready_using_the_downloaded_model_c2ec15',
+      ),
     };
   }
   if (h.status === 'downloading') {
     return {
       ...base,
       state: 'available',
-      label: 'Hear: downloading the speech model',
+      label: t('planner.copy.hear_downloading_the_speech_model_cf0d52'),
     };
   }
-  return { ...base, state: 'available', label: 'Hear: not set up' };
+  return {
+    ...base,
+    state: 'available',
+    label: t('planner.copy.hear_not_set_up_c5e96b'),
+  };
 }
 
-function speakSummary(s: CapabilityInput['speak']): CapabilitySummary {
-  const base = { id: 'speak', name: 'Speak' } as const;
+function speakSummary(
+  s: CapabilityInput['speak'],
+  t: PlannerTranslate,
+): CapabilitySummary {
+  const base = { id: 'speak', name: t('planner.copy.speak_cb09d4') } as const;
   if (!s.supported) {
     return {
       ...base,
       state: 'off',
-      label: 'Speak: unavailable, this browser has no speech synthesis',
+      label: t(
+        'planner.copy.speak_unavailable_this_browser_has_no_speech_synthesis_995fb8',
+      ),
     };
   }
   if (s.readAloud) {
     return {
       ...base,
       state: 'ready',
-      label: 'Speak: reading replies aloud with browser voices',
+      label: t(
+        'planner.copy.speak_reading_replies_aloud_with_browser_voices_95b787',
+      ),
     };
   }
-  return { ...base, state: 'available', label: 'Speak: not switched on' };
+  return {
+    ...base,
+    state: 'available',
+    label: t('planner.copy.speak_not_switched_on_72b5cf'),
+  };
 }
 
 /** What the visitor has set up, for the first-visit decision. */

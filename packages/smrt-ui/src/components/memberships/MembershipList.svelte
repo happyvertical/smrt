@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 import type { Membership, Role, Tenant } from '@happyvertical/smrt-types';
 import { M, useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
@@ -31,10 +32,14 @@ const {
   memberships,
   onremove,
   onchangerole,
-  emptyMessage = 'No memberships found',
+  emptyMessage: providedEmptyMessage,
   empty,
   loading = false,
 }: Props = $props();
+
+const emptyMessage = $derived(
+  providedEmptyMessage ?? t('ui.membership_list.empty_message'),
+);
 </script>
 
 <div class="smrt-membership-list__root" data-smrt-component="MembershipList">

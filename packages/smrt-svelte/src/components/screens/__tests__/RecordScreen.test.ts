@@ -460,3 +460,56 @@ describe('RecordScreen (record page anatomy)', () => {
     expect(within(sheet).getByText('Lines editor')).toBeInTheDocument();
   });
 });
+
+it('keeps the active related tab mounted and resolves live captions by relation and column', async () => {
+  const data = vi.fn((options: { title?: string }, ctx: WidgetLoadContext) => ({
+    rows: [
+      { id: 'row', title: 'Visible record', cells: { number: ctx.record?.id } },
+    ],
+  }));
+  const initial: ScreenRelation[] = [
+    {
+      model: '@acme/tasks:Comment',
+      field: 'taskId',
+      kind: 'children',
+      label: 'Comments',
+      columns: [{ key: 'number', label: 'Comment ID' }],
+    },
+    {
+      model: '@acme/tasks:Attachment',
+      field: 'taskId',
+      kind: 'children',
+      label: 'Attachments',
+      columns: [{ key: 'number', label: 'Attachment ID' }],
+    },
+  ];
+  const view = mount({ relations: initial, loaders: { records: data } });
+  const active = await screen.findByRole('tab', { name: /Attachments/ });
+  await userEvent.click(active);
+  await screen.findByRole('columnheader', { name: 'Attachment ID' });
+  const count = data.mock.calls.length;
+  const updated = initial.map((relation, index) => ({
+    ...relation,
+    label: index === 0 ? 'Comentarios' : 'Adjuntos',
+    columns: [
+      {
+        key: 'number',
+        label: index === 0 ? 'ID de comentario' : 'ID de adjunto',
+      },
+    ],
+  }));
+  await view.rerender({ relations: updated, locale: 'es-ES' });
+  expect(data).toHaveBeenCalledTimes(count);
+  expect(screen.getByRole('tab', { name: /Adjuntos/ })).toBe(active);
+  expect(active).toHaveAttribute('aria-selected', 'true');
+  expect(
+    screen.getByRole('columnheader', { name: 'ID de adjunto' }),
+  ).toBeInTheDocument();
+
+  await view.rerender({ record: taskRows[1] });
+  await waitFor(() =>
+    expect(
+      data.mock.calls.slice(count).map(([options]) => options.title),
+    ).toEqual(['Comentarios', 'Adjuntos']),
+  );
+});

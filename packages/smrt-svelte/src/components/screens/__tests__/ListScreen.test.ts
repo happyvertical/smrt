@@ -111,3 +111,21 @@ describe('ListScreen', () => {
     await expectNoA11yViolations(container);
   });
 });
+
+it('never renders an explicitly hidden timestamp requested as a list column', () => {
+  render(ListScreen, {
+    definition: taskDefinition,
+    policy: {
+      ...taskPolicy,
+      fields: { ...taskPolicy.fields, createdAt: { visibility: 'hidden' } },
+    },
+    rows: taskRows,
+    columns: ['title', 'createdAt', 'updatedAt'],
+  });
+  expect(
+    screen.queryByRole('columnheader', { name: /Created at/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('columnheader', { name: /Updated at/ }),
+  ).toBeInTheDocument();
+});

@@ -340,3 +340,24 @@ SQLite governance is also refused before opening because same-process recovery
 from BUSY invalidation has not been proven for this workflow. Previous SQLite
 behavioral tests are investigation evidence, not a supported runtime claim.
 Follow-up validation is tracked in [s-m-r-t #4269](https://github.com/happyvertical/smrt/issues/4269).
+
+## Localization
+
+The server-safe `@happyvertical/smrt-sales/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.
+
+Pure `validateAwards(awards, t, locale)` also accepts the context translator and
+locale for validation copy. Omitting them preserves its existing English result.
+`formatCommissionFormula` accepts an optional third argument for the fixed-basis
+label; monetary values remain integer cents.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.

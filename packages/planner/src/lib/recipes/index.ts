@@ -1,11 +1,19 @@
 import { catalog, getModelByQualifiedName } from '../catalog/index.ts';
 import type { CatalogModel, CatalogPackage } from '../catalog/types.ts';
+import {
+  type PlannerFieldTranslator,
+  presentFieldDescription,
+  presentViewField,
+} from '../i18n/fields.js';
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { FEATURE_ENTRY_ICON } from './features.ts';
 import descriptionsFile from './help/descriptions.json' with { type: 'json' };
 import type { HelpModel } from './help.ts';
 import { mergeRecipes, type RecipeOverlay } from './merge.ts';
 import overlay from './overlay.json' with { type: 'json' };
 import { type FieldPolicyRow, resolveFields } from './policy.ts';
+import { pageScope } from './scope.ts';
 import {
   buildSections,
   entryDescription,
@@ -38,17 +46,43 @@ export const recipes: readonly Recipe[] = mergeRecipes(
 
 const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
 
-export function getRecipe(id: string): Recipe | undefined {
-  return byId.get(id);
+export function getRecipe(
+  id: string,
+  t?: PlannerTranslate,
+): Recipe | undefined {
+  const recipe = byId.get(id);
+  return recipe && t ? localizePlannerRecipe(recipe, t) : recipe;
 }
 
 export const recipesById: ReadonlyMap<string, Recipe> = byId;
 
+/** Row filters come from authored navigation, independently of its live captions. */
+export function activeRecipePageScope(
+  modelId: string,
+  view: string | undefined,
+  activeRecipeIds: readonly string[],
+) {
+  const entries = activeRecipeIds.flatMap((id) =>
+    (byId.get(id)?.nav ?? []).map(({ model, key, filter }) => ({
+      model: { id: model },
+      key,
+      filter,
+    })),
+  );
+  return pageScope(modelId, view, entries);
+}
+
 /** The navigation sections (see `sections.ts`), one Options and Help page each. */
 export const sections: readonly RecipeSection[] = buildSections(recipes);
 
-export function getSection(id: string): RecipeSection | undefined {
-  return sections.find((section) => section.id === id);
+export function getSection(
+  id: string,
+  t?: PlannerTranslate,
+): RecipeSection | undefined {
+  const presented = t
+    ? buildSections(recipes.map((recipe) => localizePlannerRecipe(recipe, t)))
+    : sections;
+  return presented.find((section) => section.id === id);
 }
 
 /** The package that owns a recipe: the one its first model belongs to. */
@@ -75,7 +109,11 @@ export interface RecipeNavTarget {
 }
 
 /** A recipe's `nav` entries resolved to catalog models; unknown ones are dropped. */
-export function recipeNav(recipe: Recipe): RecipeNavTarget[] {
+export function recipeNav(
+  recipe: Recipe,
+  t: PlannerTranslate = english,
+  hasMessage?: (key: string) => boolean,
+): RecipeNavTarget[] {
   return recipe.nav.flatMap((entry) => {
     const found = getModelByQualifiedName(entry.model);
     return found
@@ -83,9 +121,14 @@ export function recipeNav(recipe: Recipe): RecipeNavTarget[] {
           {
             label: entry.label,
             icon: entry.icon ?? FEATURE_ENTRY_ICON,
-            description: entryDescription(entry.description, found.model),
+            description: entryDescription(
+              entry.description,
+              found.model,
+              t,
+              hasMessage,
+            ),
             ...(entry.key ? { key: entry.key } : {}),
-            ...(entry.noun ? { noun: entry.noun } : {}),
+            ...(entry.noun !== undefined ? { noun: entry.noun } : {}),
             ...(entry.filter ? { filter: entry.filter } : {}),
             model: found.model,
             packageId: found.pkg.id,
@@ -141,6 +184,7 @@ export function recipeModels(
 export function helpModels(
   recipe: Recipe,
   rows: readonly FieldPolicyRow[] = [],
+  presentation?: PlannerFieldTranslator,
 ): HelpModel[] {
   // A recipe with no menu entry has no list or form, so no field is shown to
   // describe (the assistant's session records, a policy table). Its prose can
@@ -157,16 +201,40 @@ export function helpModels(
     descriptions: {
       ...Object.fromEntries(
         model.fields.flatMap((f) =>
-          f.description ? [[f.name, f.description]] : [],
+          f.description
+            ? [
+                [
+                  f.name,
+                  presentation
+                    ? (presentFieldDescription(f, model.id, presentation) ??
+                      f.description)
+                    : f.description,
+                ],
+              ]
+            : [],
         ),
       ),
       ...descriptions[model.id],
     },
-    fields: resolveFields(model, recipe.options?.[model.id], rows).map((r) => ({
-      name: r.field.name,
-      label: r.label,
-      help: r.help,
-      visibility: r.visibility,
-    })),
+    fields: resolveFields(model, recipe.options?.[model.id], rows).map((r) => {
+      const field: import('./policy.ts').ViewField = {
+        ...r.field,
+        label: r.label,
+        ...(r.help ? { help: r.help } : {}),
+        labelKey: r.labelKey,
+        helpKey: r.helpKey,
+        labelSource: r.labelSource,
+        helpSource: r.helpSource,
+      };
+      const displayed = presentation
+        ? presentViewField(field, model.id, presentation)
+        : field;
+      return {
+        name: r.field.name,
+        label: displayed.label,
+        help: displayed.help ?? null,
+        visibility: r.visibility,
+      };
+    }),
   }));
 }

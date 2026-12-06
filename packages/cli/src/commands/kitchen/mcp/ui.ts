@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import {
+  interfaceEnglishMessages,
+  interfaceSpanishMessages,
+} from '../../../i18n/interface-messages.js';
 import { KITCHEN_BRIDGE } from './bridge.js';
 
 /** Opt-in desktop capability probe. This is not the Planner UI. */
@@ -12,16 +16,55 @@ export const KITCHEN_UI_RESOURCE = {
   mimeType: KITCHEN_UI_MIME,
 };
 
+// Catalog text stays data in both HTML and script contexts, never executable markup.
+function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, (character) => {
+    return (
+      {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[character] ?? character
+    );
+  });
+}
+const probeMessages = JSON.stringify({
+  en: interfaceEnglishMessages,
+  es: interfaceSpanishMessages,
+}).replace(/</g, '\\u003c');
+
 export const KITCHEN_UI_CONTENT = {
   ...KITCHEN_UI_RESOURCE,
   text: `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${KITCHEN_BRIDGE}
-<title>SMRT Kitchen capability check</title></head>
+<title>${escapeHtml(interfaceEnglishMessages['cli.probe.title'])}</title></head>
 <body><main><h1>SMRT Kitchen</h1>
-<p>Local MCP App resource rendered.</p>
-<p>This capability check does not edit your plan. Continue using the Kitchen tools in chat.</p>
-</main></body></html>`,
+<p id="smrt-probe-rendered">${escapeHtml(interfaceEnglishMessages['cli.probe.rendered'])}</p>
+<p id="smrt-probe-continue">${escapeHtml(interfaceEnglishMessages['cli.probe.continue'])}</p>
+</main><script>
+(() => {
+  const messages = ${probeMessages};
+  // resources/read cannot know the guest locale: English is the unknown-host phase.
+  window.smrtKitchen.subscribeHostContext((context) => {
+    let locale = 'en';
+    if (typeof context.locale === 'string') {
+      try {
+        const language = Intl.getCanonicalLocales(context.locale)[0]?.split('-')[0];
+        if (language === 'es') locale = 'es';
+      } catch { /* Malformed and unsupported locales explicitly fall back to English. */ }
+    }
+    const text = messages[locale];
+    document.documentElement.lang = locale;
+    document.documentElement.dir = 'ltr';
+    document.title = text['cli.probe.title'];
+    document.getElementById('smrt-probe-rendered').textContent = text['cli.probe.rendered'];
+    document.getElementById('smrt-probe-continue').textContent = text['cli.probe.continue'];
+  });
+})();
+</script></body></html>`,
   _meta: {
     ui: {
       prefersBorder: true,

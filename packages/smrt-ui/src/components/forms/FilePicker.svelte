@@ -1,4 +1,10 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import type { HTMLInputAttributes } from 'svelte/elements';
 import { highlightControl, revealControl } from './control-dom.js';
 import type { ControlInteractionOptions } from './control-interaction.js';
@@ -23,8 +29,8 @@ export interface Props
 }
 let {
   files = $bindable([]),
-  label = 'Choose files',
-  description = 'Drop files here or browse',
+  label: providedLabel,
+  description: providedDescription,
   dropzone = false,
   id,
   name,
@@ -38,6 +44,12 @@ let {
   onchangefiles,
   ...rest
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.file_picker.label'));
+const description = $derived(
+  providedDescription ?? t('ui.file_picker.description'),
+);
+
 const instanceId = $props.id();
 const interactionContext = tryGetControlInteractionContext();
 let inputEl = $state<HTMLInputElement | null>(null);
@@ -113,7 +125,7 @@ useControlRegistration(() => {
   ondragenter={(event) => { event.preventDefault(); dragging = true; }}
   ondragover={(event) => event.preventDefault()} ondragleave={() => dragging = false} ondrop={handleDrop} data-smrt-component="FilePicker">
   <input bind:this={inputEl} id={resolvedId} type="file" {name} {accept} {multiple} {disabled} {required} onchange={handleChange} {...rest} />
-  <span class="smrt-file-picker__label" data-smrt-part="label">{label}</span><span class="smrt-file-picker__description" data-smrt-part="description">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : description}</span>
+  <span class="smrt-file-picker__label" data-smrt-part="label">{label}</span><span class="smrt-file-picker__description" data-smrt-part="description">{files.length ? t(new Intl.PluralRules(i18n.locale).select(files.length) === 'one' ? 'ui.file_picker.selected_one' : 'ui.file_picker.selected_other', {count:new Intl.NumberFormat(i18n.locale).format(files.length)}) : description}</span>
 </label>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

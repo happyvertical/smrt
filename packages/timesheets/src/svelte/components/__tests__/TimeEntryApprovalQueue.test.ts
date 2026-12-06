@@ -42,7 +42,7 @@ describe('TimeEntryApprovalQueue', () => {
     expect(screen.getByText('1.5h')).toBeInTheDocument();
     expect(screen.getByText('Debugged the login loop')).toBeInTheDocument();
     expect(screen.getByText('Ada')).toBeInTheDocument();
-    expect(screen.getByText('submitted')).toBeInTheDocument();
+    expect(screen.getByText('Submitted')).toBeInTheDocument();
     expect(screen.getByText('180.00')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
@@ -60,7 +60,7 @@ describe('TimeEntryApprovalQueue', () => {
     render(TimeEntryApprovalQueue, {
       props: { entries: [entryView({ currency: 'JPY' })] },
     });
-    expect(screen.getByText('18000')).toBeInTheDocument();
+    expect(screen.getByText('18,000')).toBeInTheDocument();
     expect(screen.queryByText('180.00')).not.toBeInTheDocument();
   });
 

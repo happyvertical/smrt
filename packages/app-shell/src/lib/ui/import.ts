@@ -13,6 +13,7 @@ export interface ImportState {
   stopReason: string | null;
   draftId: string | null;
   note?: string;
+  noteReason?: 'engine_connection' | 'restart_failed' | 'recovery_failed';
   reason?: 'workbook' | 'plan' | 'engine' | 'budget' | 'paused' | 'app' | null;
   engine?: string;
   progress?: { stage: string; at: number }[];
@@ -21,102 +22,197 @@ export interface ImportState {
   findings?: Finding[];
   proof?: RunImportResult;
 }
-export const importStages: Record<string, string> = {
-  reading: 'Reading the workbook',
-  planning: 'Planning the import',
-  checking: 'Checking the plan',
-  loading: 'Loading your data',
-  proving: 'Proving the loaded data',
-  review: 'Your import is ready to review',
-  failed: 'The import could not finish',
-  cancelled: 'Import cancelled',
-  discarded: 'Import discarded',
-  published: 'Import applied',
-};
-const findingWords: Record<Finding['code'], string> = {
-  'sheet-missing': 'A source sheet is missing',
-  'range-invalid': 'A source range is invalid',
-  'header-outside-range': 'The header is outside the selected range',
-  'column-outside-range': 'A source column is outside the selected range',
-  'coerce-failed': 'A cell does not fit the proposed field type',
-  'required-blank': 'A required value is blank',
-  'digits-as-number': 'An identifier was proposed as a number',
-  'lookup-key-not-unique': 'A lookup value appears more than once',
-  'lookup-key-blank': 'A lookup value is blank',
-  'reference-unresolved': 'A link could not find its matching record',
-  'unmapped-column': 'A source column has not been mapped',
-  'sum-unsafe': 'A total is too large to prove exactly',
-  'row-count-mismatch': 'The loaded row count does not match the workbook',
-  'sum-mismatch': 'A loaded total does not match the workbook',
-  'calculated-invalid': 'A calculated value is invalid',
-  'calculated-mismatch':
-    'A calculation does not match the workbook’s cached result',
-};
-export function findingLabel(finding: Finding): string {
-  return findingWords[finding.code] ?? 'The workbook needs a correction';
-}
-export function fieldLabel(
-  plan: ImportPlan | undefined,
-  table: string | undefined,
-  field?: string,
-): string {
-  const t = plan?.tables.find((t) => t.key === table);
-  return field
-    ? (t?.fields.find((f) => f.key === field)?.label ?? 'Field')
-    : (t?.label ?? 'Table');
-}
 
-/** Row preview: rows shown before "Show all", and the read ceiling. */
-export const IMPORT_PREVIEW_ROWS = 3;
-export const IMPORT_PREVIEW_MAX = 1000;
-
-/** Plain-words type shown under a preview column name. */
-export function previewType(
-  field: {
-    type: string;
-    money?: { currency: string };
-    reference?: { table: string };
-  },
-  plan?: ImportPlan,
-): string {
-  if (field.type === 'money')
-    return field.money ? `money · ${field.money.currency}` : 'money';
-  if (field.type === 'reference')
-    return field.reference
-      ? `link · ${fieldLabel(plan, field.reference.table)}`
-      : 'link';
-  return (
-    { integer: 'whole number', boolean: 'yes or no' }[field.type] ?? field.type
-  );
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
+/** Request-local presentation helpers. Canonical persisted command grammar stays unchanged. */
+export function createLocalizedImport(
+  shellTranslate: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+) {
+  function importNote(state: ImportState): string | undefined {
+    switch (state.noteReason) {
+      case 'engine_connection':
+        return shellTranslate('app_shell.import.engine_connection_failure', {
+          engine:
+            state.engine ?? shellTranslate('app_shell.page.your_ai_engine'),
+        });
+      case 'restart_failed':
+        return shellTranslate('app_shell.import.restart_failed');
+      case 'recovery_failed':
+        return shellTranslate('app_shell.import.recovery_failed');
+      default:
+        return state.note;
+    }
+  }
+  const importStages: Record<string, string> = {
+    reading: shellTranslate('app_shell.import.reading_the_workbook_150216'),
+    planning: shellTranslate('app_shell.import.planning_the_import_fc1dbf'),
+    checking: shellTranslate('app_shell.import.checking_the_plan_7d4291'),
+    loading: shellTranslate('app_shell.import.loading_your_data_110af8'),
+    proving: shellTranslate('app_shell.import.proving_the_loaded_data_6f0f4f'),
+    review: shellTranslate(
+      'app_shell.import.your_import_is_ready_to_review_6b433a',
+    ),
+    failed: shellTranslate(
+      'app_shell.import.the_import_could_not_finish_28f4eb',
+    ),
+    cancelled: shellTranslate('app_shell.import.import_cancelled_d71af6'),
+    discarded: shellTranslate('app_shell.import.import_discarded_642406'),
+    published: shellTranslate('app_shell.import.import_applied_fbf423'),
+  };
+  const findingWords: Record<Finding['code'], string> = {
+    'sheet-missing': shellTranslate(
+      'app_shell.import.a_source_sheet_is_missing_9caebd',
+    ),
+    'range-invalid': shellTranslate(
+      'app_shell.import.a_source_range_is_invalid_6183b0',
+    ),
+    'header-outside-range': shellTranslate(
+      'app_shell.import.the_header_is_outside_the_selected_range_0c65bb',
+    ),
+    'column-outside-range': shellTranslate(
+      'app_shell.import.a_source_column_is_outside_the_selected_range_4507f5',
+    ),
+    'coerce-failed': shellTranslate(
+      'app_shell.import.a_cell_does_not_fit_the_proposed_field_type_649606',
+    ),
+    'required-blank': shellTranslate(
+      'app_shell.import.a_required_value_is_blank_04dd68',
+    ),
+    'digits-as-number': shellTranslate(
+      'app_shell.import.an_identifier_was_proposed_as_a_number_184c6c',
+    ),
+    'lookup-key-not-unique': shellTranslate(
+      'app_shell.import.a_lookup_value_appears_more_than_once_4983d7',
+    ),
+    'lookup-key-blank': shellTranslate(
+      'app_shell.import.a_lookup_value_is_blank_49749a',
+    ),
+    'reference-unresolved': shellTranslate(
+      'app_shell.import.a_link_could_not_find_its_matching_record_798eb1',
+    ),
+    'unmapped-column': shellTranslate(
+      'app_shell.import.a_source_column_has_not_been_mapped_00c87a',
+    ),
+    'sum-unsafe': shellTranslate(
+      'app_shell.import.a_total_is_too_large_to_prove_exactly_d8d658',
+    ),
+    'row-count-mismatch': shellTranslate(
+      'app_shell.import.the_loaded_row_count_does_not_match_the_workbook_873e92',
+    ),
+    'sum-mismatch': shellTranslate(
+      'app_shell.import.a_loaded_total_does_not_match_the_workbook_933a10',
+    ),
+    'calculated-invalid': shellTranslate(
+      'app_shell.import.a_calculated_value_is_invalid_87ba45',
+    ),
+    'calculated-mismatch': shellTranslate(
+      'app_shell.import.a_calculation_does_not_match_the_workbooks_cached_result_e2aade',
+    ),
+  };
+  function findingLabel(finding: Finding): string {
+    return (
+      findingWords[finding.code] ??
+      shellTranslate('app_shell.import.the_workbook_needs_a_correction_d180dc')
+    );
+  }
+  function fieldLabel(
+    plan: ImportPlan | undefined,
+    table: string | undefined,
+    field?: string,
+  ): string {
+    const t = plan?.tables.find((t) => t.key === table);
+    return field
+      ? (t?.fields.find((f) => f.key === field)?.label ??
+          shellTranslate('app_shell.import.field_f45fc1'))
+      : (t?.label ?? shellTranslate('app_shell.import.table_16d1c9'));
+  }
+  const IMPORT_PREVIEW_ROWS = 3;
+  const IMPORT_PREVIEW_MAX = 1000;
+  function previewType(
+    field: {
+      type: string;
+      money?: { currency: string };
+      reference?: { table: string };
+    },
+    plan?: ImportPlan,
+  ): string {
+    if (field.type === 'money')
+      return field.money
+        ? shellTranslate('app_shell.import.money_e4978a', {
+            value1: field.money.currency,
+          })
+        : shellTranslate('app_shell.vocabulary.money');
+    if (field.type === 'reference')
+      return field.reference
+        ? shellTranslate('app_shell.import.link_a15a43', {
+            value1: fieldLabel(plan, field.reference.table),
+          })
+        : shellTranslate('app_shell.vocabulary.link');
+    return (
+      {
+        integer: shellTranslate('app_shell.import.whole_number_24c327'),
+        boolean: shellTranslate('app_shell.import.yes_or_no_82b005'),
+        text: shellTranslate('app_shell.import.type_text'),
+        decimal: shellTranslate('app_shell.import.type_decimal'),
+        number: shellTranslate('app_shell.import.type_decimal'),
+        date: shellTranslate('app_shell.import.type_date'),
+        json: shellTranslate('app_shell.import.type_json'),
+      }[field.type] ?? shellTranslate('app_shell.import.type_unknown')
+    );
+  }
+  function previewCell(
+    value: unknown,
+    field: { type: string; money?: { currency: string; scale: number } },
+    label?: string,
+  ): string {
+    if (value === null || value === undefined || value === '') return '';
+    if (field.type === 'reference' && label) return label;
+    if (field.type === 'boolean')
+      return value
+        ? shellTranslate('app_shell.import.yes_85a39a')
+        : shellTranslate('app_shell.import.no_1ea442');
+    if (field.type === 'money' && field.money && Number.isSafeInteger(value))
+      return importTotal(value as number, field.money);
+    if (field.type === 'date' && typeof value === 'string')
+      return /^\d{4}-\d{2}-\d{2}T/.test(value) ? value.slice(0, 10) : value;
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+  function importTotal(
+    total: number,
+    money?: { currency: string; scale: number },
+  ): string {
+    if (!money) return total.toLocaleString(locale);
+    const amount = BigInt(total),
+      negative = amount < 0n;
+    const digits = (negative ? -amount : amount)
+      .toString()
+      .padStart(money.scale + 1, '0');
+    const whole = money.scale ? digits.slice(0, -money.scale) : digits;
+    return `${negative ? '-' : ''}${BigInt(whole).toLocaleString(locale)}${money.scale ? `${new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.'}${digits.slice(-money.scale)}` : ''} ${money.currency}`;
+  }
+  return {
+    importStages,
+    importNote,
+    findingLabel,
+    fieldLabel,
+    IMPORT_PREVIEW_ROWS,
+    IMPORT_PREVIEW_MAX,
+    previewType,
+    previewCell,
+    importTotal,
+  };
 }
-
-/** One cell of a loaded row, in the words the review uses. */
-export function previewCell(
-  value: unknown,
-  field: { type: string; money?: { currency: string; scale: number } },
-  label?: string,
-): string {
-  if (value === null || value === undefined || value === '') return '';
-  if (field.type === 'reference' && label) return label;
-  if (field.type === 'boolean') return value ? 'Yes' : 'No';
-  if (field.type === 'money' && field.money && Number.isSafeInteger(value))
-    return importTotal(value as number, field.money);
-  if (field.type === 'date' && typeof value === 'string')
-    return /^\d{4}-\d{2}-\d{2}T/.test(value) ? value.slice(0, 10) : value;
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
-}
-
-/** Render exact checked money totals in the workbook's currency. */
-export function importTotal(
-  total: number,
-  money?: { currency: string; scale: number },
-): string {
-  if (!money) return total.toLocaleString();
-  const amount = BigInt(total),
-    negative = amount < 0n;
-  const digits = (negative ? -amount : amount)
-    .toString()
-    .padStart(money.scale + 1, '0');
-  const whole = money.scale ? digits.slice(0, -money.scale) : digits;
-  return `${negative ? '-' : ''}${BigInt(whole).toLocaleString()}${money.scale ? `.${digits.slice(-money.scale)}` : ''} ${money.currency}`;
-}
+export const {
+  importStages,
+  findingLabel,
+  fieldLabel,
+  IMPORT_PREVIEW_ROWS,
+  IMPORT_PREVIEW_MAX,
+  previewType,
+  previewCell,
+  importTotal,
+} = createLocalizedImport();

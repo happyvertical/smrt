@@ -220,6 +220,10 @@ export interface AssistantChoiceSet {
   id: string;
   sourceId: string;
   title: string;
+  /** True only when this package supplied the fallback title. */
+  defaultTitle?: boolean;
+  defaultCommitLabel?: boolean;
+  defaultCancelLabel?: boolean;
   options: AssistantChoiceOption[];
   /**
    * `waiting` for the person (options may still be arriving, see `pending`);
@@ -240,7 +244,7 @@ export interface AssistantChoiceSet {
   outcome?: string;
   error?: string;
   /** Options still being made: the progress line and how many are coming. */
-  pending?: { message: string; expected: number };
+  pending?: { message: string; expected: number; defaultMessage?: boolean };
   /** A plain line when some pending options could not be made. */
   note?: string;
   /** Kept when the person sends another message (it had pending work). */
@@ -395,6 +399,7 @@ export class AssistantChoices {
     const pendingState = pending
       ? {
           message: clean(pending.message, 160) || 'Making options…',
+          defaultMessage: !clean(pending.message, 160),
           expected: Math.min(
             ASSISTANT_CHOICE_MAX_OPTIONS - options.length,
             Math.max(1, Math.floor(Number(pending.expected) || 0) || 4),
@@ -409,6 +414,7 @@ export class AssistantChoices {
       id: call.id,
       sourceId,
       title: clean(offer.title, 120) || 'Pick one',
+      defaultTitle: !clean(offer.title, 120),
       options: options.filter((option) => option.id !== original?.id),
       status: 'waiting',
       ...(previewable
@@ -416,7 +422,9 @@ export class AssistantChoices {
             previewable: true,
             ...(original ? { original } : {}),
             commitLabel: clean(offer.commitLabel, 40) || 'Use this',
+            defaultCommitLabel: !clean(offer.commitLabel, 40),
             cancelLabel: clean(offer.cancelLabel, 40) || 'Cancel',
+            defaultCancelLabel: !clean(offer.cancelLabel, 40),
           }
         : {}),
       ...(pendingState && pendingState.expected > 0
@@ -477,7 +485,9 @@ export class AssistantChoices {
         const set = live();
         const text = clean(message, 160);
         if (set?.pending && text) {
-          this.update(setId, { pending: { ...set.pending, message: text } });
+          this.update(setId, {
+            pending: { ...set.pending, message: text, defaultMessage: false },
+          });
         }
       },
     };

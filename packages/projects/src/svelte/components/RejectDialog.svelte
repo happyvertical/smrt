@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from '../strings.js';
 /**
  * RejectDialog - Modal dialog for rejecting with a reason
  * Requires a reason to be entered before confirming
@@ -8,7 +9,8 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for RejectDialog component */
 export interface Props {
@@ -36,11 +38,11 @@ export interface Props {
 
 let {
   open,
-  title = 'Reject Entry',
-  message = 'Please provide a reason for rejection:',
-  confirmLabel = 'Reject',
-  cancelLabel = 'Cancel',
-  placeholder = 'Enter rejection reason...',
+  title = undefined,
+  message = undefined,
+  confirmLabel = undefined,
+  cancelLabel = undefined,
+  placeholder = undefined,
   required = true,
   loading = false,
   onconfirm,
@@ -81,6 +83,20 @@ $effect(() => {
     textarea.focus();
   }
 });
+
+const placeholderText = $derived(
+  placeholder ?? t(L['projects.ui.enter_rejection_reason']),
+);
+
+const cancelLabelText = $derived(cancelLabel ?? t(L['projects.ui.cancel']));
+
+const confirmLabelText = $derived(confirmLabel ?? t(L['projects.ui.reject']));
+
+const messageText = $derived(
+  message ?? t(L['projects.ui.please_provide_a_reason_for_rejection']),
+);
+
+const titleText = $derived(title ?? t(L['projects.ui.reject_entry']));
 </script>
 
 {#if open}
@@ -100,16 +116,16 @@ $effect(() => {
       tabindex="-1"
       onkeydown={handleKeydown}
     >
-      <h2 id="reject-dialog-title" class="smrt-reject-dialog__title" data-smrt-part="title">{title}</h2>
+      <h2 id="reject-dialog-title" class="smrt-reject-dialog__title" data-smrt-part="title">{titleText}</h2>
 
-      <p class="smrt-reject-dialog__message" data-smrt-part="message">{message}</p>
+      <p class="smrt-reject-dialog__message" data-smrt-part="message">{messageText}</p>
 
       <!-- raw-primitive-allow: base Textarea primitive cannot resolve in this package's vitest component tests (smrt-vitest does not map the smrt-svelte forms subpath alias); keep native until that shared harness gap is fixed -->
       <textarea
         bind:this={textarea}
         bind:value={reason}
         class="smrt-reject-dialog__input" data-smrt-part="input"
-        placeholder={placeholder}
+        placeholder={placeholderText}
         rows="3"
         disabled={loading}
       ></textarea>
@@ -120,14 +136,14 @@ $effect(() => {
 
       <div class="smrt-reject-dialog__actions" data-smrt-part="actions">
         <Button variant="secondary" onclick={handleCancel} disabled={loading}>
-          {cancelLabel}
+          {cancelLabelText}
         </Button>
         <Button
           variant="danger"
           onclick={handleConfirm}
           disabled={!canConfirm || loading}
         >
-          {loading ? 'Rejecting...' : confirmLabel}
+          {loading ? t(L["projects.ui.rejecting"]) : confirmLabelText}
         </Button>
       </div>
     </div>

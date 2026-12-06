@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { untrack } from 'svelte';
@@ -13,8 +18,6 @@ import {
   prepareTextFieldValue,
 } from './prepare-field-value.js';
 import type { AddressValue } from './types.js';
-
-const { t } = useI18n();
 
 type AddressField = keyof AddressValue;
 
@@ -43,33 +46,42 @@ export interface Props {
   onchange?: (value: Partial<AddressValue>) => void;
 }
 
-const defaultCountries = [
-  { value: 'CA', label: 'Canada' },
-  { value: 'US', label: 'United States' },
-];
+const defaultCountries = $derived([
+  { value: 'CA', label: t(L['ui.localized.address_input.canada']) },
+  { value: 'US', label: t(L['ui.localized.address_input.united_states']) },
+]);
 
-const defaultProvinces = [
+const defaultProvinces = $derived([
   // Canada
-  { value: 'AB', label: 'Alberta' },
-  { value: 'BC', label: 'British Columbia' },
-  { value: 'MB', label: 'Manitoba' },
-  { value: 'NB', label: 'New Brunswick' },
-  { value: 'NL', label: 'Newfoundland and Labrador' },
-  { value: 'NS', label: 'Nova Scotia' },
-  { value: 'NT', label: 'Northwest Territories' },
-  { value: 'NU', label: 'Nunavut' },
-  { value: 'ON', label: 'Ontario' },
-  { value: 'PE', label: 'Prince Edward Island' },
-  { value: 'QC', label: 'Quebec' },
-  { value: 'SK', label: 'Saskatchewan' },
-  { value: 'YT', label: 'Yukon' },
+  { value: 'AB', label: t(L['ui.localized.address_input.alberta']) },
+  { value: 'BC', label: t(L['ui.localized.address_input.british_columbia']) },
+  { value: 'MB', label: t(L['ui.localized.address_input.manitoba']) },
+  { value: 'NB', label: t(L['ui.localized.address_input.new_brunswick']) },
+  {
+    value: 'NL',
+    label: t(L['ui.localized.address_input.newfoundland_and_labrador']),
+  },
+  { value: 'NS', label: t(L['ui.localized.address_input.nova_scotia']) },
+  {
+    value: 'NT',
+    label: t(L['ui.localized.address_input.northwest_territories']),
+  },
+  { value: 'NU', label: t(L['ui.localized.address_input.nunavut']) },
+  { value: 'ON', label: t(L['ui.localized.address_input.ontario']) },
+  {
+    value: 'PE',
+    label: t(L['ui.localized.address_input.prince_edward_island']),
+  },
+  { value: 'QC', label: t(L['ui.localized.address_input.quebec']) },
+  { value: 'SK', label: t(L['ui.localized.address_input.saskatchewan']) },
+  { value: 'YT', label: t(L['ui.localized.address_input.yukon']) },
   // US States (common ones) - prefixed with US- to avoid collision with country codes
-  { value: 'US-CA', label: 'California' },
-  { value: 'US-NY', label: 'New York' },
-  { value: 'US-TX', label: 'Texas' },
-  { value: 'US-FL', label: 'Florida' },
-  { value: 'US-WA', label: 'Washington' },
-];
+  { value: 'US-CA', label: t(L['ui.localized.address_input.california']) },
+  { value: 'US-NY', label: t(L['ui.localized.address_input.new_york']) },
+  { value: 'US-TX', label: t(L['ui.localized.address_input.texas']) },
+  { value: 'US-FL', label: t(L['ui.localized.address_input.florida']) },
+  { value: 'US-WA', label: t(L['ui.localized.address_input.washington']) },
+]);
 
 let {
   name,
@@ -80,10 +92,13 @@ let {
   disabled = false,
   required = false,
   error,
-  countries = defaultCountries,
-  provinces = defaultProvinces,
+  countries: suppliedCountries,
+  provinces: suppliedProvinces,
   onchange,
 }: Props = $props();
+
+const countries = $derived(suppliedCountries ?? defaultCountries);
+const provinces = $derived(suppliedProvinces ?? defaultProvinces);
 
 function countryValues(): string[] {
   return [...new Set(countries.map((option) => option.value))];
@@ -184,6 +199,20 @@ function updateValue() {
   onchange?.(newValue);
 }
 
+function matchesAddressOption(
+  text: string,
+  option: { label: string; value: string },
+): boolean {
+  return [option.label, option.value].some((candidate) => {
+    if (!candidate) return false;
+    const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const boundary = '[^\\p{L}\\p{M}\\p{N}_]';
+    return new RegExp(`(^|${boundary})${escaped}(?=$|${boundary})`, 'iu').test(
+      text,
+    );
+  });
+}
+
 // Parse spoken address text
 function parseSpokenAddress(text: string): Partial<AddressValue> {
   const result: Partial<AddressValue> = {};
@@ -197,29 +226,16 @@ function parseSpokenAddress(text: string): Partial<AddressValue> {
     result.postalCode = postalMatch[0].toUpperCase().replace(/\s+/g, ' ');
   }
 
-  // Try to extract province/state
-  for (const prov of provinces) {
-    const regex = new RegExp(
-      `\\b${prov.label.toLowerCase()}\\b|\\b${prov.value.toLowerCase()}\\b`,
-      'i',
-    );
-    if (regex.test(normalized)) {
-      result.province = prov.value;
-      break;
-    }
-  }
+  // Match the configured display labels and codes literally.
+  const provinceMatch = provinces.find((option) =>
+    matchesAddressOption(normalized, option),
+  );
+  if (provinceMatch) result.province = provinceMatch.value;
 
-  // Try to extract a currently configured country by its label or value.
-  for (const option of countries) {
-    const matches = [option.label, option.value].some((candidate) => {
-      const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|\\W)${escaped}(?=$|\\W)`, 'i').test(normalized);
-    });
-    if (matches) {
-      result.country = option.value;
-      break;
-    }
-  }
+  const countryMatch = countries.find((option) =>
+    matchesAddressOption(normalized, option),
+  );
+  if (countryMatch) result.country = countryMatch.value;
 
   // Common city extraction patterns
   const cityPatterns = [
@@ -245,13 +261,13 @@ function parseSpokenAddress(text: string): Partial<AddressValue> {
 }
 
 // Field labels
-const fieldLabels: Record<AddressField, string> = {
-  street: 'Street Address',
-  city: 'City',
-  province: 'Province/State',
-  postalCode: 'Postal/ZIP Code',
-  country: 'Country',
-};
+const fieldLabels: Record<AddressField, string> = $derived({
+  street: t(L['ui.localized.address_input.street_address']),
+  city: t(L['ui.localized.address_input.city']),
+  province: t(L['ui.localized.address_input.province_state']),
+  postalCode: t(L['ui.localized.address_input.postal_zip_code']),
+  country: t(L['ui.localized.address_input.country']),
+});
 
 const primaryFieldId = $derived.by(() => {
   const firstField = fields[0] ?? 'street';
@@ -276,10 +292,7 @@ $effect(() => {
         return label;
       },
       get description() {
-        return (
-          description ||
-          'A mailing address with street, city, province, postal code, and country'
-        );
+        return description || t(L['ui.field_description.addressinput']);
       },
       setValue: (v: unknown) => {
         if (v === null || v === undefined) {
@@ -460,7 +473,7 @@ function handleCountryChange(e: Event) {
             aria-describedby={error ? `${name}-error` : undefined}
             onchange={handleProvinceChange}
           >
-            <option value="">Select...</option>
+            <option value="">{t(L["ui.localized.address_input.select"])}</option>
             {#each provinces as prov (prov.value)}
               <option value={prov.value}>{prov.label}</option>
             {/each}

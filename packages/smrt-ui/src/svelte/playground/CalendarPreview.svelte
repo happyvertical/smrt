@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import CalendarView from '../../components/calendar/CalendarView.svelte';
 import type {
   CalendarItem,
@@ -83,18 +88,18 @@ const items: CalendarItem[] = [
 <div class="smrt-calendar-preview__root" data-smrt-component="CalendarPreview">
   <header>
     <div>
-      <p class="smrt-calendar-preview__eyebrow" data-smrt-part="label">Calendar</p>
-      <h4>Month grid, all-day bands, and the phone agenda ({zone})</h4>
+      <p class="smrt-calendar-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.calendar'])}</p>
+      <h4>{t(P['ui.playground.month_grid_all_day_bands_and_the_phone_agenda_zone'], { zone })}</h4>
     </div>
     <SegmentedControl
-      label="Mode"
+      label={t(P['ui.playground.mode'])}
       value={mode}
       interaction={false}
       options={[
-        { value: 'auto', label: 'Auto' },
-        { value: 'month', label: 'Month' },
-        { value: 'week', label: 'Week' },
-        { value: 'agenda', label: 'Agenda' },
+        { value: 'auto', label: t(P['ui.playground.auto']) },
+        { value: 'month', label: t(P['ui.playground.month']) },
+        { value: 'week', label: t(P['ui.playground.week']) },
+        { value: 'agenda', label: t(P['ui.playground.agenda']) },
       ]}
       onvaluechange={(value) => (mode = value as CalendarMode)}
     />
@@ -105,7 +110,7 @@ const items: CalendarItem[] = [
     timeZone={zone}
     onItemSelect={(item) => (picked = item.title)}
   />
-  <p class="smrt-calendar-preview__picked" data-smrt-part="status" aria-live="polite">{picked ? `Selected: ${picked}` : ''}</p>
+  <p class="smrt-calendar-preview__picked" data-smrt-part="status" aria-live="polite">{picked ? t(P['ui.playground.selected_title'], { title: picked }) : ''}</p>
 </div>
 
 <style>

@@ -154,7 +154,7 @@ const showActions = $derived(Boolean(onretire || onreinstate));
   }
   .smrt-operation-list__table th,
   .smrt-operation-list__table td {
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-operation-list__table thead th {

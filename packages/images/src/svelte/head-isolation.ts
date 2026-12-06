@@ -4,6 +4,8 @@ import {
   segmentImage,
 } from '@happyvertical/images/segmentation';
 import type { FaceOutline } from '../photo-cutout-setup.js';
+import { ImageFeedbackError } from './feedback.js';
+import { L } from './strings.js';
 
 /** SMRT's photographic head policy: retain hair + facial skin, excluding neck and clothes. */
 export async function isolatePhotoHead(
@@ -22,18 +24,29 @@ export async function isolatePhotoHead(
   const width = image.naturalWidth,
     height = image.naturalHeight;
   if (!width || !height || width * height > 16_777_216)
-    throw new Error('Choose a photo below 16 megapixels.');
+    throw new ImageFeedbackError(
+      L['images.validation.choose_a_photo_below_16_megapixels'],
+      'Choose a photo below 16 megapixels.',
+    );
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context)
-    throw new Error('Image processing is unavailable in this browser.');
+    throw new ImageFeedbackError(
+      L['images.validation.image_processing_is_unavailable_in_this_browser'],
+      'Image processing is unavailable in this browser.',
+    );
   context.drawImage(image, 0, 0);
   const source = context.getImageData(0, 0, width, height);
   const mask = await segmentImage(source, options);
   if (mask.width !== width || mask.height !== height)
-    throw new Error('Segmentation mask does not match the original photo.');
+    throw new ImageFeedbackError(
+      L[
+        'images.validation.segmentation_mask_does_not_match_the_original_photo'
+      ],
+      'Segmentation mask does not match the original photo.',
+    );
   const alpha = segmentationAlpha(mask, {
     classes: [1, 3],
     lower: 0.15,
@@ -57,7 +70,12 @@ export async function isolatePhotoHead(
   const cropWidth = right - left,
     cropHeight = bottom - top;
   if (cropWidth < 16 || cropHeight < 16)
-    throw new Error('No clear head found. Try a closer, front-facing photo.');
+    throw new ImageFeedbackError(
+      L[
+        'images.validation.no_clear_head_found_try_a_closer_front_facing_photo'
+      ],
+      'No clear head found. Try a closer, front-facing photo.',
+    );
   const rgba = new Uint8ClampedArray(cropWidth * cropHeight * 4);
   const boundary: Array<{ x: number; y: number }> = [];
   for (let y = top; y < bottom; y++) {

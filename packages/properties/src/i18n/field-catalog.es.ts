@@ -1,0 +1,22 @@
+/** Spanish labels and authored help for stock field-policy controls. */
+export const fieldSpanishMessages = {
+  'properties.fields.Property.name.label': 'Nombre',
+  'properties.fields.Property.domain.label': 'Dominio',
+  'properties.fields.Property.url.label': 'URL',
+  'properties.fields.Property.description.label': 'Descripción',
+  'properties.fields.Property.repositoryId.label': 'Repositorio',
+  'properties.fields.Property.ownerId.label': 'Propietario',
+  'properties.fields.Property.status.label': 'Estado',
+  'properties.fields.Property.metadata.label': 'Metadatos',
+  'properties.fields.Zone.propertyId.label': 'Propiedad',
+  'properties.fields.Zone.name.label': 'Nombre',
+  'properties.fields.Zone.type.label': 'Tipo',
+  'properties.fields.Zone.path.label': 'Ruta',
+  'properties.fields.Zone.selector.label': 'Selector',
+  'properties.fields.Zone.position.label': 'Posición',
+  'properties.fields.Zone.width.label': 'Ancho',
+  'properties.fields.Zone.height.label': 'Alto',
+  'properties.fields.Zone.allowedFormats.label': 'Formatos permitidos',
+  'properties.fields.Zone.defaultContentId.label': 'Contenido predeterminado',
+  'properties.fields.Zone.metadata.label': 'Metadatos',
+} as const;

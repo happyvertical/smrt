@@ -1,5 +1,16 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  transparencyRelationshipCaption,
+  transparencySnapshotCaption,
+} from '../governance-presentation.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import type {
   ContentGovernanceStateData,
   ContentTransparencyData,
@@ -7,6 +18,7 @@ import type {
 import { createClient } from '../../mock-smrt-client';
 import { normalizeApiBaseUrl } from '../api';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -60,15 +72,21 @@ $effect(() => {
 });
 
 function formatTimestamp(value: string | null | undefined) {
-  if (!value) return 'Not published';
-  return new Date(value).toLocaleString();
+  if (!value) return uiText(L['content.content_transparency_tool.dynamic_1']);
+  return localeStore.date(value, {
+    timeZone: 'UTC',
+  });
 }
 
 function getReferenceLabel(reference: {
   title?: string | null;
   url?: string | null;
 }) {
-  return reference.title || reference.url || 'Untitled reference';
+  return (
+    reference.title ||
+    reference.url ||
+    uiText(L['content.content_transparency_tool.dynamic_2'])
+  );
 }
 
 async function loadTransparency(contentIdToLoad = savedContentId) {
@@ -96,7 +114,7 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
     if (savedContentId !== contentIdToLoad) return;
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to load transparency';
+      L['content.content_transparency_tool.dynamic_3'];
   } finally {
     if (savedContentId === contentIdToLoad) {
       busy = false;
@@ -107,7 +125,7 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
 
 <div class="smrt-content-transparency-tool__root" data-smrt-component="ContentTransparencyTool">
   {#if error}
-    <p class="smrt-content-transparency-tool__error" data-smrt-part="error">{error}</p>
+    <p class="smrt-content-transparency-tool__error" data-smrt-part="error">{uiText(error)}</p>
   {/if}
 
   {#if !savedContentId}
@@ -125,19 +143,19 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
 
     <div class="smrt-content-transparency-tool__stats" data-smrt-part="group">
       <div class="smrt-content-transparency-tool__stat" data-smrt-part="value">
-        <strong>{transparencyPreview.factsUsed.length}</strong>
+        <strong>{localeStore.number(transparencyPreview.factsUsed.length)}</strong>
         <span>{t(M['content.transparency_tool.facts_used'])}</span>
       </div>
       <div class="smrt-content-transparency-tool__stat" data-smrt-part="value">
-        <strong>{transparencyPreview.references.length}</strong>
-        <span>References</span>
+        <strong>{localeStore.number(transparencyPreview.references.length)}</strong>
+        <span>{uiText(L["content.content_transparency_tool.copy_1"])}</span>
       </div>
       <div class="smrt-content-transparency-tool__stat" data-smrt-part="value">
-        <strong>{transparencyPreview.otherExtractedFacts.length}</strong>
+        <strong>{localeStore.number(transparencyPreview.otherExtractedFacts.length)}</strong>
         <span>{t(M['content.transparency_tool.other_extracted_facts'])}</span>
       </div>
       <div class="smrt-content-transparency-tool__stat" data-smrt-part="value">
-        <strong>{transparencyPreview.corrections.length}</strong>
+        <strong>{localeStore.number(transparencyPreview.corrections.length)}</strong>
         <span>{t(M['content.transparency_tool.public_corrections'])}</span>
       </div>
     </div>
@@ -145,7 +163,7 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
     <div class="smrt-content-transparency-tool__card" data-smrt-part="item">
       <div class="smrt-content-transparency-tool__header" data-smrt-part="header">
         <strong>{t(M['content.transparency_tool.current_preview'])}</strong>
-        <span class="smrt-content-transparency-tool__pill smrt-content-transparency-tool__pill--neutral" data-smrt-part="badge">{transparencyPreview.snapshotKind}</span>
+        <span class="smrt-content-transparency-tool__pill smrt-content-transparency-tool__pill--neutral" data-smrt-part="badge">{transparencySnapshotCaption(transparencyPreview.snapshotKind, uiText)}</span>
       </div>
       <span>
         {#if transparencyPreview.generation.publicPrompt}
@@ -170,9 +188,9 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
               <div class="smrt-content-transparency-tool__item" data-smrt-part="item">
                 <strong>{fact.textRefined || fact.textRaw || fact.id}</strong>
                 <span>
-                  {fact.relationship || 'linked'}
+                  {transparencyRelationshipCaption(fact.relationship, uiText)}
                   {#if fact.sources && fact.sources.length > 0}
-                    · {fact.sources.length} source(s)
+                    · {localeStore.number(fact.sources.length)} {uiText(L["content.content_transparency_tool.copy_2"])}
                   {/if}
                 </span>
               </div>
@@ -202,13 +220,13 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
       <div class="smrt-content-transparency-tool__header" data-smrt-part="header">
         <strong>{t(M['content.transparency_tool.latest_published_snapshot'])}</strong>
         {#if publishedTransparency?.publicationVersion?.version !== null && publishedTransparency?.publicationVersion?.version !== undefined}
-          <span class="smrt-content-transparency-tool__pill smrt-content-transparency-tool__pill--passed" data-smrt-part="badge">v{publishedTransparency.publicationVersion.version}</span>
+          <span class="smrt-content-transparency-tool__pill smrt-content-transparency-tool__pill--passed" data-smrt-part="badge">{uiText(L["content.content_transparency_tool.copy_3"])}{publishedTransparency.publicationVersion.version}</span>
         {/if}
       </div>
 
       {#if publishedTransparency}
         <span>
-          Published {formatTimestamp(publishedTransparency.publicationVersion?.createdAt || publishedTransparency.generatedAt)}
+          {uiText(L["content.content_transparency_tool.copy_4"])} {formatTimestamp(publishedTransparency.publicationVersion?.createdAt || publishedTransparency.generatedAt)}
         </span>
         <span>
           {t(M['content.transparency_tool.timeline_and_corrections'], { events: publishedTransparency.versionHistory.length, corrections: publishedTransparency.corrections.length })}

@@ -24,12 +24,12 @@ function buildVirtualModuleCode(specifiers: string[]): string {
   const imports = specifiers
     .map(
       (specifier, index) =>
-        `import module${index} from ${JSON.stringify(toViteImportSpecifier(specifier))};`,
+        `import * as module${index} from ${JSON.stringify(toViteImportSpecifier(specifier))};`,
     )
     .join('\n');
 
   const moduleList = specifiers
-    .map((_, index) => `...toModules(module${index})`)
+    .map((_, index) => `...fromExports(module${index})`)
     .join(', ');
 
   return `${imports}
@@ -41,6 +41,12 @@ const toModules = (value) => {
   return [value];
 };
 
+const fromExports = (namespace) => toModules(namespace.default ?? namespace.playground).map((module, index) => ({
+  ...module,
+  ...(typeof namespace.getLocalizedPlayground === 'function' ? {
+    localize: (t) => toModules(namespace.getLocalizedPlayground(t))[index] ?? module,
+  } : {}),
+}));
 export const playgroundModules = [${moduleList}].filter(Boolean);
 export default playgroundModules;
 `;

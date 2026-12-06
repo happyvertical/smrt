@@ -9,6 +9,7 @@ import {
   type RecordScreenProps,
 } from '@happyvertical/smrt-svelte/screens';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate } from '@happyvertical/smrt-ui/i18n/format';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { InvoiceRecordScreenData } from '../../invoice-record-screen.js';
 import { M } from '../i18n.js';
@@ -33,7 +34,36 @@ let {
   canCreateCreditNote = false,
   onCreateCreditNote,
 }: InvoiceRecordScreenProps = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+
+const stockCreditStatuses = new Set([
+  'draft',
+  'sent',
+  'viewed',
+  'partial',
+  'paid',
+  'overdue',
+  'cancelled',
+  'written_off',
+]);
+
+function creditStatusLabel(status: string): string {
+  if (!stockCreditStatuses.has(status)) return status;
+  const key = `commerce.fields.Invoice.status.values.${status}.label`;
+  return i18n.hasMessage(key) ? t(key) : status;
+}
+
+function creditIssueDay(issueDate: string): string {
+  const day = issueDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+  return formatLocalizedDate(day, {
+    locale: i18n.locale,
+    timeZone: 'UTC',
+    options: { dateStyle: 'medium' },
+    fallback: day,
+  });
+}
 
 const showCreditAction = $derived(
   data.kind === 'invoice' &&
@@ -50,8 +80,8 @@ const showCreditAction = $derived(
         {#each data.creditNotes as credit (credit.id)}
           <li>
             <strong>{credit.invoiceNumber}</strong>
-            <span>{credit.status}</span>
-            <time datetime={credit.issueDate}>{credit.issueDate.slice(0, 10)}</time>
+            <span>{creditStatusLabel(credit.status)}</span>
+            <time datetime={credit.issueDate}>{creditIssueDay(credit.issueDate)}</time>
           </li>
         {/each}
       </ul>

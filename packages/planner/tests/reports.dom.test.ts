@@ -6,6 +6,7 @@
 import { AssistantDock } from '@happyvertical/smrt-chat/svelte';
 import { SHELL_NAVIGATED_EVENT } from '@happyvertical/smrt-svelte/workspace';
 import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createBrowserAssistantTransport } from '../src/lib/assistant/transport.ts';
@@ -15,6 +16,7 @@ import PlannerSavedReportsWidget from '../src/lib/components/PlannerSavedReports
 import ReportProposalCard from '../src/lib/components/ReportProposalCard.svelte';
 import { DATA_SOURCE_KEY } from '../src/lib/data/context.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import { getLibraryCookbook } from '../src/lib/library/index.ts';
 import { resolveRecipeExport } from '../src/lib/overviews/registry.ts';
 import { plannerRuntime } from '../src/lib/planner/instance.ts';
@@ -28,6 +30,8 @@ import {
   REPORTS_RECIPE,
   RUNTIME_REPORT_MODEL,
 } from '../src/lib/reports/sources.ts';
+
+import LocalizedView from './r18-route.fixture.svelte';
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) {
@@ -175,6 +179,64 @@ describe('report preview and saved reports (#4100)', () => {
     expect(card?.querySelector('a')?.getAttribute('href')).toMatch(
       /\/m\/reports\/RuntimeReport\/.+\/$/,
     );
+  });
+
+  it('shows the same localized stock source through the overview and full saved reports cards', async () => {
+    const { data, reports } = app();
+    const title = 'Invoices {literal}';
+    const defined = await reports.define({
+      source: 'invoices',
+      title,
+      period: 'last_month',
+    });
+    if (!defined.ok) throw new Error(defined.question);
+    const saved = await reports.save(defined.proposal);
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    const mountView = (
+      route: typeof PlannerSavedReportsWidget | typeof PlannerReports,
+    ) => {
+      const target = document.createElement('div');
+      document.body.append(target);
+      mounted.push(
+        mount(LocalizedView, {
+          target,
+          props: { store, route: route as never, viewProps: { options: {} } },
+          context: new Map([[DATA_SOURCE_KEY, data]]),
+        }),
+      );
+      return target;
+    };
+    const widget = await resolveRecipeExport(
+      '@happyvertical/smrt-reports/svelte',
+      'SavedReportsWidget',
+    );
+    expect(widget).toBe(PlannerSavedReportsWidget);
+    const roots = [
+      mountView(PlannerSavedReportsWidget),
+      mountView(PlannerReports),
+    ];
+    let href: string | null | undefined;
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      for (const target of roots) {
+        const card = target.querySelector(
+          '[data-smrt-component="SavedReportCard"]',
+        );
+        const link = card?.querySelector('a');
+        const description = card?.querySelector(
+          '.smrt-saved-report-card__line',
+        );
+        expect(link?.textContent).toBe(title);
+        href ??= link?.getAttribute('href');
+        expect(link?.getAttribute('href')).toBe(href);
+        expect(href).toContain(saved.id);
+        expect(description?.textContent).toContain(
+          locale === 'es' ? 'Facturas' : 'Invoices',
+        );
+      }
+      expect((await reports.client.get(saved.id)).spec).toEqual(saved.spec);
+    }
   });
 
   it('lists a saved report under Saved reports and runs it on its page', async () => {

@@ -168,6 +168,7 @@ export function describeRuntimeReportSourceFields(
       return {
         name: field.name,
         label: field.label,
+        ...(field.labelKey !== undefined ? { labelKey: field.labelKey } : {}),
         type: field.type,
         ...(field.format ? { format: field.format } : {}),
         ...(field.enum ? { enum: field.enum } : {}),

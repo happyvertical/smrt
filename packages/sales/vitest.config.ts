@@ -10,6 +10,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
     exclude: [
       ...configDefaults.exclude,
+      'src/i18n/__tests__/*.test.ts',
       'src/svelte/__tests__/lead-components.test.ts',
       'src/svelte/__tests__/seller-governance-components.test.ts',
     ],

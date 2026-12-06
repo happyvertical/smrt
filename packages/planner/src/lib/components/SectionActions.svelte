@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 // Planner actions on a navigation section in the shell's layout edit mode. A
 // section usually maps to one Options/Help group (direct icons); when it holds
 // several recipes' groups (Sales: Customers and Sales) a single gear opens a
@@ -25,13 +30,13 @@ let { label, groups }: SectionActionsProps = $props();
   <SectionIcons section={groups[0].id} label={groups[0].label} compact />
 {:else if groups.length > 1}
   <details class="smrt-section-actions__root" data-smrt-component="SectionActions">
-    <summary title={`${label} options and help`} aria-label={`${label} options and help`}>
+    <summary title={i18n.t(M["planner.copy.value1_options_and_help_2665da"], { value1: label })} aria-label={i18n.t(M["planner.copy.value1_options_and_help_2665da"], { value1: label })}>
       <Icon path={SETTINGS} size={16} />
     </summary>
     <ul>
       {#each groups as group (group.id)}
-        <li><a href={appHref(`/recipes/${group.id}/`)}>{group.label} options</a></li>
-        <li><a href={appHref(`/recipes/${group.id}/help/`)}>{group.label} help</a></li>
+        <li><a href={appHref(`/recipes/${group.id}/`)}>{group.label} {i18n.t(M["planner.copy.options_a793ab"])}</a></li>
+        <li><a href={appHref(`/recipes/${group.id}/help/`)}>{group.label} {i18n.t(M["planner.copy.help_106a58"])}</a></li>
       {/each}
     </ul>
   </details>

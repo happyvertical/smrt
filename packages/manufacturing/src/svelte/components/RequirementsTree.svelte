@@ -14,11 +14,13 @@
 
 import { Badge } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import type { RequirementLineView, RequirementTotalView } from '../types.js';
 import RequirementsTreeLevel from './RequirementsTreeLevel.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface RequirementsTreeProps {
   /** The top bill's lines, each with the lines walked below it. */
@@ -36,7 +38,10 @@ const showShort = $derived(
 );
 
 function quantity(value: number): string {
-  return String(Number(value.toFixed(6)));
+  return formatLocalizedNumber(value, {
+    locale: i18n.locale,
+    options: { maximumFractionDigits: 6 },
+  });
 }
 
 function componentText(name: string, skuCode: string): string {
@@ -120,12 +125,12 @@ function componentText(name: string, skuCode: string): string {
     border-collapse: collapse;
   }
   .smrt-requirements-tree__totals caption {
-    text-align: left;
+    text-align: start;
     font-weight: var(--smrt-typography-title-medium-weight, 500);
   }
   .smrt-requirements-tree__totals th,
   .smrt-requirements-tree__totals td {
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-requirements-tree__number {

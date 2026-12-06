@@ -58,7 +58,10 @@ export class Campaign extends SmrtObject {
   tenantId: string | null = null;
 
   /** Canonical commerce Customer that owns this campaign, when assigned. */
-  @field({ description: 'The customer this campaign is run for, if any.' })
+  @field({
+    description: 'The customer this campaign is run for, if any.',
+    descriptionKey: 'marketing.fields.campaign.customerid.description',
+  })
   @crossPackageRef('@happyvertical/smrt-commerce:Customer', {
     nullable: true,
     validate: true,
@@ -71,40 +74,55 @@ export class Campaign extends SmrtObject {
     requiredFor: 'identity',
     description:
       'A short reference of your own for this campaign, kept the same once it is in use.',
+    descriptionKey: 'marketing.fields.campaign.campaignkey.description',
   })
   campaignKey: string = '';
 
-  @field({ required: false, description: 'What the campaign is called.' })
+  @field({
+    required: false,
+    description: 'What the campaign is called.',
+    descriptionKey: 'marketing.fields.campaign.name.description',
+  })
   name: string = '';
 
   /** Open objective key such as `awareness` or `demand_generation`. */
   @field({
     description:
       'What the campaign is meant to achieve, such as awareness or new leads.',
+    descriptionKey: 'marketing.fields.campaign.objective.description',
   })
   objective: string = '';
 
   @field({
     description:
       'Where the campaign stands, from draft through active to completed and archived.',
+    descriptionKey: 'marketing.fields.campaign.status.description',
   })
   status: CampaignStatus = 'draft';
 
-  @field({ description: 'When the campaign starts.' })
+  @field({
+    description: 'When the campaign starts.',
+    descriptionKey: 'marketing.fields.campaign.startat.description',
+  })
   startAt: Date | null = null;
 
-  @field({ description: 'When the campaign ends.' })
+  @field({
+    description: 'When the campaign ends.',
+    descriptionKey: 'marketing.fields.campaign.endat.description',
+  })
   endAt: Date | null = null;
 
   /** Total campaign budget in integer cents. */
   @field({
     description: 'The total you plan to spend on the campaign, in cents.',
+    descriptionKey: 'marketing.fields.campaign.budgetcents.description',
   })
   budgetCents: number = 0;
 
   /** ISO 4217 currency for every campaign/channel amount. */
   @field({
     description: 'The currency every amount on this campaign is in.',
+    descriptionKey: 'marketing.fields.campaign.currency.description',
   })
   currency: string = 'USD';
 

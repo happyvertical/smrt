@@ -703,7 +703,7 @@ describe('runRuntimeReportInMemory parity with the SQL runner (#4100)', () => {
     expect(memory).toEqual(sql);
   });
 
-  it('describes an in-memory source like describeRuntimeReportSource', async () => {
+  it('matches operational source metadata while retaining explicit caption provenance', async () => {
     const { describeRuntimeReportSource } = await import(
       '../runtime-compiler.js'
     );
@@ -719,7 +719,37 @@ describe('runRuntimeReportInMemory parity with the SQL runner (#4100)', () => {
       [...fields].sort((a, b) => a.name.localeCompare(b.name));
     expect(memory.id).toBe(sql.id);
     expect(memory.label).toBe(sql.label);
-    expect(byName(memory.fields)).toEqual(byName(sql.fields));
+    // Presentation provenance is the one declared distinction: registry
+    // defaults are code-owned; caller-supplied memory schema is literal.
+    expect(byName(memory.fields)).toEqual(
+      byName(
+        sql.fields.map(
+          ({ labelKey: _labelKey, ...operational }) => operational,
+        ),
+      ),
+    );
+    expect(
+      memory.fields.every((field) => !Object.hasOwn(field, 'labelKey')),
+    ).toBe(true);
+    expect(
+      Object.fromEntries(
+        sql.fields.map(({ name, labelKey }) => [name, labelKey]),
+      ),
+    ).toEqual({
+      id: 'reports.fields.PmInvoice.id.label',
+      slug: 'reports.fields.PmInvoice.slug.label',
+      context: 'reports.fields.PmInvoice.context.label',
+      createdAt: 'reports.fields.PmInvoice.created_at.label',
+      updatedAt: 'reports.fields.PmInvoice.updated_at.label',
+      customerId: 'reports.fields.PmInvoice.customerId.label',
+      status: 'reports.fields.PmInvoice.status.label',
+      memo: 'reports.fields.PmInvoice.memo.label',
+      totalAmount: 'reports.fields.PmInvoice.totalAmount.label',
+      taxRate: 'reports.fields.PmInvoice.taxRate.label',
+      isPaid: 'reports.fields.PmInvoice.isPaid.label',
+      issuedAt: 'reports.fields.PmInvoice.issuedAt.label',
+      deletedAt: 'reports.fields.PmInvoice.deletedAt.label',
+    });
     // Time and grouping hints (#4100) agree too.
     expect(memory.defaultTimeField).toBe(sql.defaultTimeField);
     expect(sql.defaultTimeField).toBe('issuedAt');

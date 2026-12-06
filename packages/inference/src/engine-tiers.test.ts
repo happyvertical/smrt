@@ -12,6 +12,7 @@ import {
   validateModelId,
   weakestModel,
 } from './engine-tiers.js';
+import { AUTO_TIER } from './tier-request.js';
 
 describe('the default tier binding of an engine that is not an API key', () => {
   afterEach(() => config.reset());
@@ -55,19 +56,20 @@ describe('the default tier binding of an engine that is not an API key', () => {
   });
 
   it('leaves an API key to core and reads auto as the default tier', () => {
+    expect(AUTO_TIER).toBe('auto');
     expect(engineTierModel({ engine: 'api', tier: 'best' })).toBeUndefined();
-    expect(engineTierModel({ engine: 'claude-code', tier: 'auto' })).toBe(
+    expect(engineTierModel({ engine: 'claude-code', tier: AUTO_TIER })).toBe(
       'opus',
     );
     expect(
       engineTierModel({
         engine: 'claude-code',
-        tier: 'auto',
+        tier: AUTO_TIER,
         defaultTier: 'cheap',
       }),
     ).toBe('sonnet');
     config({ inference: { defaultTier: 'best' } });
-    expect(engineTierModel({ engine: 'codex', tier: 'auto' })).toBe(
+    expect(engineTierModel({ engine: 'codex', tier: AUTO_TIER })).toBe(
       'gpt-6-astra',
     );
   });

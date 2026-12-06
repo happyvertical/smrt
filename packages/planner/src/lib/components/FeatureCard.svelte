@@ -1,4 +1,15 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
+import { DEMO_MODE_LABEL } from '../features/demo.js';
+
+import { translatePlannerStock } from '../i18n/stock.js';
+
+const stock = (text: string) => translatePlannerStock(text, i18n.t);
+
 import { Badge, Disclosure } from '@happyvertical/smrt-ui';
 import { Switch } from '@happyvertical/smrt-ui/forms';
 import { type FeatureCard, optionList } from '../features/catalogue.ts';
@@ -31,44 +42,43 @@ const id = $derived(`feature-${card.id}`);
   <div class="smrt-feature-card__head" data-smrt-part="header">
     <h3>{card.label}</h3>
     {#if demo}
-      <Badge variant={demo.variant} size="sm" title={demo.meaning}>{demo.label}</Badge>
+      <Badge variant={demo.variant} size="sm" title={stock(demo.meaning)}>{stock(demo.label)}</Badge>
     {/if}
   </div>
   <p class="smrt-feature-card__summary" data-smrt-part="summary" id={`${id}-summary`}>{card.summary}</p>
   <p class="smrt-feature-card__meta" data-smrt-part="meta">
     {#if demo}
-      {demo.meaning}
+      {stock(demo.meaning)}
     {:else}
-      Demo status not reported for this feature.
+      {i18n.t(M["planner.copy.demo_status_not_reported_for_this_feature_68a496"])}
     {/if}
   </p>
 
   {#if card.agentAccess}
-    <p class="smrt-feature-card__meta smrt-feature-card__agent-access" data-smrt-part="meta">{card.agentAccess}</p>
+    <p class="smrt-feature-card__meta smrt-feature-card__agent-access" data-smrt-part="meta">{stock(card.agentAccess)}</p>
   {/if}
 
-  <h4>You get</h4>
-  <ul class="smrt-feature-card__plain" data-smrt-part="list" aria-label={`${card.label}: what you get`}>
+  <h4>{i18n.t(M["planner.copy.you_get_4cd8ef"])}</h4>
+  <ul class="smrt-feature-card__plain" data-smrt-part="list" aria-label={i18n.t(M["planner.copy.value1_what_you_get_88507e"], { value1: card.label })}>
     {#each card.gets as item (`${item.kind}:${item.label}`)}
       <li>
-        <span class="smrt-feature-card__kind" data-smrt-part="badge">{item.kindLabel}</span>
-        {item.label}{#if item.where}<span class="smrt-feature-card__meta smrt-feature-card__where" data-smrt-part="meta">({item.where})</span>{/if}
+        <span class="smrt-feature-card__kind" data-smrt-part="badge">{i18n.stock(item.kindLabel)}</span>
+        {item.label}{#if item.where}<span class="smrt-feature-card__meta smrt-feature-card__where" data-smrt-part="meta">({item.kind === 'shell-widget' ? stock(item.where) : item.where})</span>{/if}
       </li>
     {/each}
   </ul>
 
   {#if card.providers.length}
-    <h4>Needs</h4>
-    <ul class="smrt-feature-card__plain" data-smrt-part="list" aria-label={`${card.label}: providers`}>
+    <h4>{i18n.t(M["planner.copy.needs_5f9bbd"])}</h4>
+    <ul class="smrt-feature-card__plain" data-smrt-part="list" aria-label={i18n.t(M["planner.copy.value1_providers_9103d0"], { value1: card.label })}>
       {#each card.providers as provider (provider.id)}
         <li>
-          <span class="smrt-feature-card__kind" data-smrt-part="badge">{provider.kindLabel}</span>
-          {provider.required ? 'Required' : 'Optional'}: {optionList(provider.options)}.
+          <span class="smrt-feature-card__kind" data-smrt-part="badge">{i18n.stock(provider.kindLabel)}</span>
+          {provider.required ? i18n.t(M["planner.copy.required_4850b1"]) : i18n.t(M["planner.copy.optional_59be71"])}: {optionList(provider.options, 'or', i18n.locale)}.
           {#if provider.browserOptions.length}
             <span class="smrt-feature-card__meta" data-smrt-part="meta">
-              {optionList(provider.browserOptions, 'and')}
-              {provider.browserOptions.length === 1 ? 'runs' : 'run'} in the
-              browser with no key.
+              {optionList(provider.browserOptions, 'and', i18n.locale)}
+              {provider.browserOptions.length === 1 ? i18n.t(M["planner.copy.runs_1f64ff"]) : i18n.t(M["planner.copy.run_acba25"])} {i18n.t(M["planner.copy.in_the_browser_with_no_key_26c1b8"])}
             </span>
           {/if}
         </li>
@@ -76,25 +86,25 @@ const id = $derived(`feature-${card.id}`);
     </ul>
     {#if secrets.length}
       <p class="smrt-feature-card__meta" data-smrt-part="meta">
-        Secrets (names only):
+        {i18n.t(M["planner.copy.secrets_names_only_a2e153"])}
         {#each secrets as name, index (name)}<code>{name}</code>{index < secrets.length - 1 ? ', ' : ''}{/each}
       </p>
     {/if}
   {/if}
 
   {#if !on && alsoAdds.length}
-    <p class="smrt-feature-card__meta" data-smrt-part="meta">Also adds {alsoAdds.join(', ')}.</p>
+    <p class="smrt-feature-card__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.also_adds_9d9324"])} {alsoAdds.join(', ')}.</p>
   {/if}
 
   {#if why}
-    <Disclosure title={demo ? `Why ${demo.label}?` : 'Details'}>
+    <Disclosure title={demo ? i18n.t(M["planner.copy.why_value1_19dcab"], { value1: stock(demo.label) }) : i18n.t(M["planner.copy.details_45989d"])}>
       {#if demo?.reasons.length}
-        <ul class="smrt-feature-card__plain smrt-feature-card__reasons" data-smrt-part="list" aria-label={`${card.label}: reasons`}>
+        <ul class="smrt-feature-card__plain smrt-feature-card__reasons" data-smrt-part="list" aria-label={i18n.t(M["planner.copy.value1_reasons_9ce836"], { value1: card.label })}>
           {#each demo.reasons as reason (reason)}<li>{reason}</li>{/each}
         </ul>
       {/if}
       {#if card.ownMode && demo}
-        <p class="smrt-feature-card__meta" data-smrt-part="meta">On its own it would be {card.ownMode}; what it needs sets {demo.label}.</p>
+        <p class="smrt-feature-card__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.on_its_own_it_would_be_ed2476"])} {stock(DEMO_MODE_LABEL[card.ownMode])}{i18n.t(M["planner.copy.what_it_needs_sets_81d1d8"])} {stock(demo.label)}.</p>
       {/if}
       {#if card.packageNote}<p class="smrt-feature-card__meta" data-smrt-part="meta">{card.packageNote}</p>{/if}
     </Disclosure>
@@ -109,7 +119,7 @@ const id = $derived(`feature-${card.id}`);
       onchange={(event) => onchange(event.currentTarget.checked)}
     />
     {#if lockedBy.length}
-      <p class="smrt-feature-card__meta" data-smrt-part="meta" id={`${id}-locked`}>Stays on while {lockedBy.join(', ')} needs it.</p>
+      <p class="smrt-feature-card__meta" data-smrt-part="meta" id={`${id}-locked`}>{i18n.t(M["planner.copy.stays_on_while_52f861"])} {lockedBy.join(', ')} {i18n.t(M["planner.copy.needs_it_dc9fb6"])}</p>
     {/if}
   </div>
 </li>

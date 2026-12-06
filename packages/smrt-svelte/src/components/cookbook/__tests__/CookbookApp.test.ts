@@ -350,3 +350,41 @@ describe('CookbookApp', () => {
     });
   });
 });
+
+it('keeps the mounted WebMCP opt-out while mounting the assistant', async () => {
+  const registerTool = vi.fn();
+  Object.defineProperty(document, 'modelContext', {
+    value: { registerTool },
+    configurable: true,
+  });
+  const props = {
+    cookbook,
+    catalog,
+    sectionId: 'custom:shop',
+    assistant: {
+      component: AssistantFixture,
+      registry: createDataSurfaceRegistry(),
+      transport: {} as AssistantTransport,
+    },
+  };
+  try {
+    const view = render(Harness, { ...props, webmcp: { ui: false } });
+    await screen.findByTestId('assistant-dock');
+    expect.soft(registerTool).not.toHaveBeenCalled();
+    await view.rerender({ webmcp: { ui: { prefix: 'enabled_' } } });
+    await waitFor(() =>
+      expect(
+        registerTool.mock.calls.some(
+          ([tool]) => tool.name === 'enabled_list_form_controls',
+        ),
+      ).toBe(true),
+    );
+    const enabled = registerTool.mock.calls.find(
+      ([tool]) => tool.name === 'enabled_list_form_controls',
+    );
+    view.unmount();
+    expect(enabled?.[1].signal.aborted).toBe(true);
+  } finally {
+    Reflect.deleteProperty(document, 'modelContext');
+  }
+});

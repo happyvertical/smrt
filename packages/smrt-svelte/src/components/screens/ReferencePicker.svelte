@@ -4,7 +4,7 @@ import { FormGroup, Input, RelationInput } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n/strings.screens.js';
-import { screenRecordLabel } from './references.js';
+import { presentedReferenceLabel } from './references.js';
 import type {
   ScreenField,
   ScreenRecord,
@@ -13,6 +13,7 @@ import type {
 
 interface Props {
   field: ScreenField;
+  searchName: string;
   target?: ScreenReferenceSource;
   value?: string;
   disabled?: boolean;
@@ -20,6 +21,7 @@ interface Props {
 }
 let {
   field,
+  searchName,
   target,
   value = $bindable(''),
   disabled = false,
@@ -43,7 +45,7 @@ function options(rows: readonly ScreenRecord[]) {
   return rows.flatMap((row) => {
     const id = row[target?.definition.idField ?? 'id'];
     const label = target
-      ? screenRecordLabel(target.definition, row)
+      ? presentedReferenceLabel(target.definition, row, t)
       : undefined;
     return (typeof id === 'string' || typeof id === 'number') && label
       ? [{ id: String(id), label }]
@@ -73,7 +75,9 @@ async function search(next: string) {
 async function resolve(id: string) {
   const row = await target?.source.get?.(id).catch(() => undefined);
   const label =
-    row && target ? screenRecordLabel(target.definition, row) : undefined;
+    row && target
+      ? presentedReferenceLabel(target.definition, row, t)
+      : undefined;
   return { id, label: label ?? t(M['ui.screens.reference_unavailable']) };
 }
 </script>
@@ -92,7 +96,7 @@ async function resolve(id: string) {
     <RelationInput name={field.name} label={field.label} bind:value {disabled} {error}
       required={field.required} description={field.help ?? undefined} {search} {resolve}
       loadMore={() => page(query, offset, generation)} {hasMore}
-      placeholder={t(M['ui.screens.reference_search'], { name: field.label.toLowerCase() })}
+      placeholder={t(M['ui.screens.reference_search'], { name: searchName })}
       clearLabel={t(M['ui.screens.reference_clear'], { name: field.label })}
       loadingText={t(M['ui.screens.reference_loading'])}
       emptyText={t(M['ui.screens.reference_empty'])}

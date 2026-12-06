@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * Tree — recursive, selectable tree view (generalizes the workspace NavTree).
  *
@@ -28,8 +33,10 @@ const {
   selectedId,
   expanded: initialExpanded = [],
   onselect,
-  'aria-label': ariaLabel = 'Tree',
+  'aria-label': providedAriaLabel,
 }: Props = $props();
+
+const ariaLabel = $derived(providedAriaLabel ?? t('ui.tree.aria_label'));
 
 // Uncontrolled: seed once from the initial prop value.
 let expandedSet = $state(new Set(untrack(() => initialExpanded)));

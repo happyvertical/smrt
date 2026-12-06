@@ -34,14 +34,20 @@ const loadImageUploader = () => import('./components/ImageUploader.svelte');
 export default {
   packageName: '@happyvertical/smrt-images',
   displayName: 'Images',
+  displayNameKey: 'images.metadata.images',
   description:
     'Component previews for image acquisition, editing, and package UI states.',
+  descriptionKey:
+    'images.metadata.component_previews_for_image_acquisition_editing_and_package_ui_states',
   entries: [
     {
       id: 'image-uploader',
       title: 'Image Uploader',
+      titleKey: 'images.metadata.image_uploader',
       description:
         'Mock-safe uploader preview for local files and external image URLs.',
+      descriptionKey:
+        'images.metadata.mock_safe_uploader_preview_for_local_files_and_external_image_urls',
       loadComponent: loadImageUploader,
       order: 1,
       tags: ['uploader', 'images', 'media'],
@@ -52,14 +58,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'images.metadata.mock',
         },
       },
     },
     {
       id: 'image-editor',
       title: 'Image Editor',
+      titleKey: 'images.metadata.image_editor',
       description:
         'Editor controls for resizing, cropping, and AI-assisted image edits.',
+      descriptionKey:
+        'images.metadata.editor_controls_for_resizing_cropping_and_ai_assisted_image_edits',
       loadComponent: loadImageEditor,
       order: 2,
       tags: ['editor', 'images', 'media'],
@@ -70,6 +80,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'images.metadata.mock',
         },
       },
     },

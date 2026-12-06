@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import type { GlossaryEntry, HelpBlock, Inline } from '../recipes/help.ts';
 
 interface HelpViewProps {
@@ -67,10 +72,10 @@ const groups = $derived(
   {/each}
 
   {#if groups.length}
-    <section aria-label="Fields">
-      <svelte:element this={`h${level(0)}`}>Fields</svelte:element>
+    <section aria-label={i18n.t(M["planner.copy.fields_616f48"])}>
+      <svelte:element this={`h${level(0)}`}>{i18n.t(M["planner.copy.fields_616f48"])}</svelte:element>
       {#each groups as group (group.model)}
-        <section id={`${idPrefix}fields-${group.model}`} aria-label={`${group.model} fields`}>
+        <section id={`${idPrefix}fields-${group.model}`} aria-label={i18n.t(M["planner.copy.value1_fields_3ed901"], { value1: group.model })}>
           {#if groups.length > 1}<svelte:element this={`h${level(1)}`}>{group.model}</svelte:element>{/if}
           <dl>
             {#each group.entries as entry (entry.name)}

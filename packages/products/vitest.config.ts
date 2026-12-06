@@ -133,6 +133,7 @@ export default defineConfig(async () => {
     },
 
     resolve: {
+      conditions: ['browser'],
       alias: {
         '#lib': resolve(__dirname, 'src/lib'),
       },

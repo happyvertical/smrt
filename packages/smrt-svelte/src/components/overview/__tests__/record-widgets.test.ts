@@ -6,12 +6,16 @@ import { shopDefinitions } from '../../screens/__tests__/shop-fixtures.js';
 import { deriveScreenRelations } from '../../screens/relations.js';
 import { createWidgetRegistry } from '../registry.js';
 import type { OverviewOptions, WidgetLoadContext } from '../types.js';
+import LineItemsWidget from '../widgets/LineItemsWidget.svelte';
+import RecordTable from '../widgets/RecordTable.svelte';
 import RelatedWidget from '../widgets/RelatedWidget.svelte';
 import {
+  createLineItemsLoader,
   createRelatedLoader,
   relatedRelations,
   relatedTabOptions,
 } from '../widgets/record-loaders.js';
+import { resolveRecordColumns } from '../widgets/record-table.js';
 import { registerRecordWidgets } from '../widgets/record-widgets.js';
 
 const relations = deriveScreenRelations(shopDefinitions, '@acme/shop:Customer');
@@ -184,4 +188,127 @@ describe('RelatedWidget', () => {
     expect(screen.getByText('No related records yet.')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
+});
+
+it('keeps hidden and omitted child columns out of requests, rows, summaries and empty tables', async () => {
+  const policies = {
+    '@acme/shop:Order': {
+      objectRef: '@acme/shop:Order',
+      fields: {
+        number: { visibility: 'basic' as const },
+        totalAmount: { visibility: 'hidden' as const },
+      },
+    },
+    '@acme/shop:Payment': { objectRef: '@acme/shop:Payment', fields: {} },
+  };
+  const selected = deriveScreenRelations(
+    shopDefinitions,
+    '@acme/shop:Customer',
+    { policies },
+  );
+  const records = vi.fn((_options: OverviewOptions) => ({
+    rows: [
+      {
+        id: 'id',
+        title: 'Authorized record',
+        cells: {
+          number: 'Order 10',
+          totalAmount: 289900,
+          amount: 990000,
+          status: 'paid',
+        },
+      },
+    ],
+    columns: [{ key: 'totalAmount', label: 'Hidden amount', role: 'money' }],
+    summaries: { totalAmount: 289900, amount: 990000 },
+    href: '/related',
+  }));
+  const result = await createRelatedLoader({ relations: selected, records })(
+    {},
+    ctx,
+  );
+  const order = result.tabs.find((tab) => tab.key === 'Order-customerId')!;
+  const payment = result.tabs.find((tab) => tab.key === 'Payment-customerId')!;
+  expect
+    .soft(
+      records.mock.calls.map(([options]) => [options.model, options.columns]),
+    )
+    .toEqual([
+      ['@acme/shop:Order', 'number'],
+      ['@acme/shop:Payment', ''],
+    ]);
+  expect.soft(order.columns.map(({ key }) => key)).toEqual(['number']);
+  expect.soft(order.rows[0]?.cells).toEqual({ number: 'Order 10' });
+  expect.soft(order.summaries).toBeUndefined();
+  expect.soft(payment.columns).toEqual([]);
+  expect(payment.href).toBe('/related');
+  render(RelatedWidget, { data: result, locale: 'en-US', title: 'Related' });
+  expect(screen.queryByText('Hidden amount')).not.toBeInTheDocument();
+  expect(screen.queryByText('$2,899.00')).not.toBeInTheDocument();
+});
+
+it('keeps hidden line amounts out of the authorized line-items footer and fallback total', async () => {
+  const project = '@acme/shop:Order';
+  const lines = '@acme/shop:OrderLine';
+  const relations = deriveScreenRelations(shopDefinitions, project, {
+    policies: {
+      [lines]: {
+        objectRef: lines,
+        fields: {
+          description: { visibility: 'basic' },
+          amount: { visibility: 'hidden' },
+        },
+      },
+    },
+  });
+  const records = vi.fn((_options: OverviewOptions) => ({
+    rows: [
+      {
+        id: 'one',
+        title: 'Visible line',
+        cells: { description: 'Part A', amount: 912300 },
+      },
+    ],
+    columns: [{ key: 'amount', label: 'Hidden line amount', role: 'money' }],
+    summaries: { amount: 912300 },
+  }));
+  const data = await createLineItemsLoader({ relations, records })(
+    {},
+    {
+      ...ctx,
+      record: { model: project, id: 'o-1' },
+    },
+  );
+  expect(records).toHaveBeenCalledWith(
+    expect.objectContaining({
+      model: lines,
+      field: 'orderId',
+      filter: 'parent',
+      columns: 'description',
+    }),
+    expect.anything(),
+  );
+  expect(data.columns.map(({ key }) => key)).toEqual(['description']);
+  render(LineItemsWidget, { data, locale: 'en-US', title: 'Line items' });
+  expect(screen.getByText('Part A')).toBeInTheDocument();
+  expect(screen.queryByText('Hidden line amount')).not.toBeInTheDocument();
+  expect(screen.queryByText('$9,123.00')).not.toBeInTheDocument();
+});
+
+it('preserves an empty column caption and only substitutes a title for an absent raw cell', () => {
+  const columns = resolveRecordColumns(
+    ['state'],
+    [{ key: 'state', label: '', enum: ['active'], enumLabels: { active: '' } }],
+  );
+  expect(columns[0].label).toBe('');
+  render(RecordTable, {
+    locale: 'en-US',
+    columns,
+    rows: [
+      { id: 'present', title: 'Must stay hidden', cells: { state: 'active' } },
+      { id: 'absent', title: 'Fallback title' },
+    ],
+  });
+  expect(screen.queryByText('Must stay hidden')).not.toBeInTheDocument();
+  expect(screen.getByText('Fallback title')).toBeInTheDocument();
 });

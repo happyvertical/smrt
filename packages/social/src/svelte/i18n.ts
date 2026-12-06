@@ -20,4 +20,7 @@ export const M = defineMessages({
   'social.account_settings.confirm_body':
     'This lets {name} post publicly: approved posts will go live on {platform}. Turn it off at any time to stop posting.',
   'social.account_settings.cancel': 'Cancel',
+  'social.account_settings.mode_summary': 'Mode: {mode}',
+  'social.account_settings.blocked_mode_summary': 'Mode: {mode} (blocked)',
+  'social.account_settings.missing_permissions': 'Missing: {permissions}',
 });

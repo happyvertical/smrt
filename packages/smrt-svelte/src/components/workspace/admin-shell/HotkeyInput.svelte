@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { L } from '../../../i18n/strings.localization.js';
 import { M } from '../../../i18n/strings.workspace.js';
 import { formatHotkeyBinding } from './hotkeys.js';
 import type { ShellHotkeyBinding } from './types.js';
@@ -53,7 +54,7 @@ function handleKeydown(event: KeyboardEvent): void {
     onkeydown={handleKeydown}
     title={t(M['ui.hotkey_input.capture_title'])}
   >
-    {formatHotkeyBinding(value)}
+    {value ? formatHotkeyBinding(value) : t(L['ui.hotkey_input.off'])}
   </Button>
   {#if conflictsWith}
     <span class="smrt-hotkey-input__conflict" data-smrt-part="error">

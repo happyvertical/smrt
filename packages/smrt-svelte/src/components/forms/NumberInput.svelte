@@ -1,15 +1,17 @@
 <script lang="ts">
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
 import { M } from '../../i18n/strings.forms.js';
+import { L } from '../../i18n/strings.localization.js';
 import {
   type FieldDefinition,
   tryGetFormContext,
 } from '../../state/form-context.js';
 import { invalidStagedValue } from './prepare-field-value.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Field name */
@@ -164,15 +166,26 @@ $effect(() => {
         return label;
       },
       get description() {
-        let rangeDescription = '';
-        if (min !== undefined && max !== undefined) {
-          rangeDescription = ` (between ${min} and ${max})`;
-        } else if (min !== undefined) {
-          rangeDescription = ` (minimum ${min})`;
-        } else if (max !== undefined) {
-          rangeDescription = ` (maximum ${max})`;
-        }
-        return (description || 'A number') + rangeDescription;
+        const text = description || t(L['ui.field_description.numberinput']);
+        const formatBound = (bound: number) =>
+          formatLocalizedNumber(bound, { locale: i18n.locale });
+        if (min !== undefined && max !== undefined)
+          return t(L['ui.field_description.range'], {
+            description: text,
+            min: formatBound(min),
+            max: formatBound(max),
+          });
+        if (min !== undefined)
+          return t(L['ui.field_description.min'], {
+            description: text,
+            min: formatBound(min),
+          });
+        if (max !== undefined)
+          return t(L['ui.field_description.max'], {
+            description: text,
+            max: formatBound(max),
+          });
+        return text;
       },
       setValue: (v: unknown) => {
         if (v === null || v === undefined || v === '') {
@@ -264,9 +277,9 @@ function handleInput(e: Event) {
   {#if showInvalid}
     <div id={`${name}-error`} class="smrt-number-input__validation-error" data-smrt-part="error" role="alert">
       {#if min !== undefined && value !== null && value < min}
-        {t(M['ui.number_input.value_at_least'], { min })}
+        {t(M['ui.number_input.value_at_least'], { min: formatLocalizedNumber(min, {locale: i18n.locale}) })}
       {:else if max !== undefined && value !== null && value > max}
-        {t(M['ui.number_input.value_at_most'], { max })}
+        {t(M['ui.number_input.value_at_most'], { max: formatLocalizedNumber(max, {locale: i18n.locale}) })}
       {/if}
     </div>
   {/if}

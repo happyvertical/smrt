@@ -1,4 +1,5 @@
 import type { ChatModel } from '../assistant/transport.ts';
+import type { PlannerMessageReference } from '../i18n/translate.js';
 
 /*
  * A small OpenAI-compatible chat client for the browser.
@@ -277,6 +278,7 @@ export interface ConnectionResult {
  */
 export async function testConnection(
   options: OpenAIChatOptions,
+  onMessage?: (message: PlannerMessageReference) => void,
 ): Promise<ConnectionResult> {
   try {
     const chat = createOpenAIChat({ ...options, jsonMode: 'none' });
@@ -284,6 +286,12 @@ export async function testConnection(
       [{ role: 'user', content: 'Reply with the single word OK.' }],
       { maxTokens: 8, json: false },
     );
+    onMessage?.({
+      key: reply.trim()
+        ? 'planner.copy.connected_to_model_958cc7'
+        : 'planner.copy.connected_to_model_but_it_sent_an_empty_reply_84d60f',
+      vars: { model: options.model },
+    });
     return {
       ok: true,
       message: reply.trim()
@@ -291,6 +299,33 @@ export async function testConnection(
         : `Connected to ${options.model}, but it sent an empty reply.`,
     };
   } catch (error) {
+    const status = error instanceof EndpointError ? error.status : undefined;
+    onMessage?.(
+      status === 401 || status === 403
+        ? {
+            key: 'planner.copy.could_not_connect_the_endpoint_refused_the_key_status_8e970e',
+            vars: { status },
+          }
+        : status === 404
+          ? {
+              key: 'planner.copy.could_not_connect_the_endpoint_or_model_was_not_found_4_17755a',
+            }
+          : status === 429
+            ? {
+                key: 'planner.copy.could_not_connect_the_endpoint_is_rate_limiting_you_429_1ae7d5',
+              }
+            : status !== undefined
+              ? {
+                  key: 'planner.copy.could_not_connect_the_endpoint_answered_status_74399f',
+                  vars: { status },
+                }
+              : error instanceof EndpointError
+                ? {
+                    key: 'planner.copy.could_not_connect_detail_12743d',
+                    vars: { detail: error.message },
+                  }
+                : { key: 'planner.copy.could_not_connect_63306d' },
+    );
     return {
       ok: false,
       message:

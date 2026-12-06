@@ -33,6 +33,9 @@ export interface OverviewWidget {
   /** Column span, 1 to 4. */
   span: number;
   options: OverviewOptions;
+  /** Authored presentation provenance; rendered without changing stored title. */
+  titleKey?: string;
+  titleVariables?: Record<string, string | number>;
   version?: number;
 }
 
@@ -43,6 +46,9 @@ export interface OverviewDocument {
 
 /** A change to a widget that exists in the base document. */
 export interface OverviewWidgetPatch {
+  /** Null records an explicit custom title, even when it equals the default. */
+  titleKey?: string | null;
+  titleVariables?: Record<string, string | number> | null;
   span?: number;
   options?: OverviewOptions;
   version?: number;
@@ -119,8 +125,10 @@ export type WidgetOptionType =
 
 export interface WidgetOptionChoice {
   value: string;
-  /** Label text or an i18n key. */
+  /** Label text or a legacy i18n key. */
   label: string;
+  /** Explicit interface key; label remains the plain fallback. */
+  labelKey?: string;
 }
 
 /**
@@ -131,10 +139,13 @@ export interface WidgetOptionChoice {
 export interface WidgetOptionField {
   key: string;
   type: WidgetOptionType;
-  /** Label text or an i18n key. */
+  /** Label text or a legacy i18n key. */
   label: string;
+  /** Explicit interface key; label remains the plain fallback. */
+  labelKey?: string;
   /** Help text or an i18n key. */
   help?: string;
+  helpKey?: string;
   required?: boolean;
   default?: OverviewOptionValue;
   /** `integer` and `number` bounds. */
@@ -264,7 +275,10 @@ export interface WidgetOptionsEditorProps {
   definition: RegisteredWidget;
   initial: OverviewOptions;
   models?: readonly { value: string; label: string }[];
-  onsave: (options: OverviewOptions) => WidgetOptionIssue[] | null;
+  onsave: (
+    options: OverviewOptions,
+    edit?: { changedKeys: readonly string[] },
+  ) => WidgetOptionIssue[] | null;
   oncancel: () => void;
 }
 
@@ -272,10 +286,12 @@ export interface WidgetOptionsEditorProps {
 export interface WidgetDefinition<Data = unknown> {
   /** Lowercase kebab id, e.g. `metric`. */
   type: string;
-  /** Title text or an i18n key. */
+  /** Title text or a legacy i18n key. */
   title: string;
-  /** Short description or an i18n key (shown in the add list). */
+  titleKey?: string;
+  /** Short description or a legacy i18n key (shown in the add list). */
   description?: string;
+  descriptionKey?: string;
   /** Shell icon name drawn in the add list. */
   icon?: string;
   /** Option-schema version, a positive integer (default 1). */

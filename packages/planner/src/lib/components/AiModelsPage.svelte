@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 // The AI models page ("Set up your assistant"): the static app serves it at
 // `/ai/`, a mounted `Planner` at `#/ai/`. Both render this.
 import { aiState } from '../ai/instance.ts';
@@ -13,9 +18,9 @@ let { backHref }: AiModelsPageProps = $props();
 </script>
 
 <div class="smrt-ai-models-page__root" data-smrt-component="AiModelsPage">
-  <p class="smrt-ai-models-page__meta" data-smrt-part="meta"><a href={backHref}>Planner</a> / AI models</p>
-  <h1>Set up your assistant</h1>
-  <p class="smrt-ai-models-page__privacy" data-smrt-part="description">{aiState.privacyNote}</p>
+  <p class="smrt-ai-models-page__meta" data-smrt-part="meta"><a href={backHref}>{i18n.t(M["planner.copy.planner_38581d"])}</a> {i18n.t(M["planner.copy.ai_models_ae2bc7"])}</p>
+  <h1>{i18n.t(M["planner.copy.set_up_your_assistant_24f378"])}</h1>
+  <p class="smrt-ai-models-page__privacy" data-smrt-part="description">{aiState.privacyNoteFor(i18n.t)}</p>
   <AiSetup />
 </div>
 

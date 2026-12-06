@@ -1,0 +1,21 @@
+/** Spanish captions for exact fields selected by stock generated web screens. */
+export const screenFieldSpanishMessages = {
+  'video.fields.CharacterAsset.created_at.label': 'Fecha de creación',
+  'video.fields.CharacterAsset.updated_at.label': 'Fecha de actualización',
+  'video.fields.CharacterAsset.createdAt.label': 'Fecha de creación',
+  'video.fields.CharacterAsset.updatedAt.label': 'Fecha de actualización',
+  'video.fields.Character.created_at.label': 'Fecha de creación',
+  'video.fields.Character.updated_at.label': 'Fecha de actualización',
+  'video.fields.CompositeJob.created_at.label': 'Fecha de creación',
+  'video.fields.CompositeJob.updated_at.label': 'Fecha de actualización',
+  'video.fields.VideoComposition.created_at.label': 'Fecha de creación',
+  'video.fields.VideoComposition.updated_at.label': 'Fecha de actualización',
+  'video.fields.Performer.created_at.label': 'Fecha de creación',
+  'video.fields.Performer.updated_at.label': 'Fecha de actualización',
+  'video.fields.Scene.created_at.label': 'Fecha de creación',
+  'video.fields.Scene.updated_at.label': 'Fecha de actualización',
+  'video.fields.VideoShotCharacter.created_at.label': 'Fecha de creación',
+  'video.fields.VideoShotCharacter.updated_at.label': 'Fecha de actualización',
+  'video.fields.VideoWorkflow.created_at.label': 'Fecha de creación',
+  'video.fields.VideoWorkflow.updated_at.label': 'Fecha de actualización',
+} as const;

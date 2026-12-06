@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * SalesDashboard — CRM composition surface (#1924).
  *
@@ -51,43 +57,43 @@ const rate = $derived(winRate(opportunities));
 <div class="smrt-sales-dashboard__root" data-smrt-component="SalesDashboard">
   <dl class="smrt-sales-dashboard__tiles" data-smrt-part="group">
     <div class="smrt-sales-dashboard__tile" data-smrt-part="item">
-      <dt>Open opportunities</dt>
+      <dt>{t(B["sales.sales_dashboard.open_opportunities"])}</dt>
       <dd>{openCount}</dd>
     </div>
     <div class="smrt-sales-dashboard__tile" data-smrt-part="item">
-      <dt>Open pipeline value</dt>
+      <dt>{t(B["sales.sales_dashboard.open_pipeline_value"])}</dt>
       <dd>
         {#if totals.length === 0}
           —
         {:else}
           {#each totals as total (total.currency)}
             <span class="smrt-sales-dashboard__line" data-smrt-part="value">
-              {formatCents(total.amountCents, total.currency, locale)}
+              {formatCents(total.amountCents, total.currency, locale ?? i18n.locale)}
             </span>
           {/each}
         {/if}
       </dd>
     </div>
     <div class="smrt-sales-dashboard__tile" data-smrt-part="item">
-      <dt>Win rate</dt>
-      <dd>{rate === null ? '—' : formatPercent(rate, locale)}</dd>
+      <dt>{t(B["sales.sales_dashboard.win_rate"])}</dt>
+      <dd>{rate === null ? '—' : formatPercent(rate, locale ?? i18n.locale)}</dd>
     </div>
   </dl>
 
   {#if byStage.length > 0}
-    <section class="smrt-sales-dashboard__stages" data-smrt-part="group" aria-label="Pipeline value by stage">
-      <h3>Pipeline by stage</h3>
+    <section class="smrt-sales-dashboard__stages" data-smrt-part="group" aria-label={t(B["sales.sales_dashboard.pipeline_value_by_stage"])}>
+      <h3>{t(B["sales.sales_dashboard.pipeline_by_stage"])}</h3>
       <ul class="smrt-sales-dashboard__list" data-smrt-part="list">
         {#each byStage as stage (stage.stageId)}
           <li class="smrt-sales-dashboard__row" data-smrt-part="row">
             <span class="smrt-sales-dashboard__name" data-smrt-part="title">{stage.stageName}</span>
-            <span class="smrt-sales-dashboard__count" data-smrt-part="count">{stage.openCount} open</span>
+            <span class="smrt-sales-dashboard__count" data-smrt-part="count">{t(B[new Intl.PluralRules(locale ?? i18n.locale).select(stage.openCount) === 'one' ? 'sales.count.open_one' : 'sales.count.open_other'], {count:new Intl.NumberFormat(locale ?? i18n.locale).format(stage.openCount)})}</span>
             <span class="smrt-sales-dashboard__value" data-smrt-part="value">
               {#if stage.totals.length === 0}
                 —
               {:else}
                 {#each stage.totals as total, index (total.currency)}
-                  {index > 0 ? ' · ' : ''}{formatCents(total.amountCents, total.currency, locale)}
+                  {index > 0 ? ' · ' : ''}{formatCents(total.amountCents, total.currency, locale ?? i18n.locale)}
                 {/each}
               {/if}
             </span>
@@ -98,13 +104,13 @@ const rate = $derived(winRate(opportunities));
   {/if}
 
   {#if board}
-    <section aria-label="Pipeline board">
+    <section aria-label={t(B["sales.sales_dashboard.pipeline_board"])}>
       {@render board()}
     </section>
   {/if}
 
   {#if list}
-    <section aria-label="Lead list">
+    <section aria-label={t(B["sales.sales_dashboard.lead_list"])}>
       {@render list()}
     </section>
   {/if}

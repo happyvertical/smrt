@@ -94,7 +94,17 @@ ${statics}
         { key: 'limit', type: 'integer', label: 'Limit', min: 1, max: 20, default: 5 },
         { key: 'ratio', type: 'number', label: 'Ratio', min: 0, max: 1 },
         { key: 'compact', type: 'boolean', label: 'Compact', default: false },
-        { key: 'style', type: 'enum', label: 'Style', default: 'bar', choices: [{ value: 'bar', label: 'Bar' }, { value: 'line', label: 'Line' }] },
+        {
+          key: 'style',
+          type: 'enum',
+          label: 'Style',
+          default: 'bar',
+          choices: [
+            { value: 'bar', label: 'Bar chart', labelKey: 'app.sales.bar' },
+            { value: 'line', label: 'Line chart', labelKey: ' host.unknown ' },
+            { value: 'column', label: 'Column chart' },
+          ],
+        },
         { key: 'body', type: 'markdown', label: 'Body' },
       ],
       migrate: '@acme/shop/server#migrateSalesTotal',
@@ -153,11 +163,55 @@ ${statics}
       recipes: results.recipes,
     });
     expect(manifest.recipes?.[0].surfaces).toEqual(results.recipes[0].surfaces);
-    expect(manifest.recipes?.[0].surfaces?.[0]).toMatchObject({
-      options: expect.arrayContaining([
-        expect.objectContaining({ key: 'style', type: 'enum' }),
-      ]),
+    const manifestWidget = manifest.recipes?.[0].surfaces?.[0];
+    expect(
+      manifestWidget?.kind === 'widget'
+        ? manifestWidget.options?.find((option) => option.key === 'style')
+        : undefined,
+    ).toStrictEqual({
+      key: 'style',
+      type: 'enum',
+      label: 'Style',
+      default: 'bar',
+      choices: [
+        { value: 'bar', label: 'Bar chart', labelKey: 'app.sales.bar' },
+        { value: 'line', label: 'Line chart', labelKey: ' host.unknown ' },
+        { value: 'column', label: 'Column chart' },
+      ],
     });
+  });
+
+  it.each([
+    { kind: 'numeric', labelKey: 42 },
+    { kind: 'null', labelKey: null },
+    { kind: 'empty', labelKey: '' },
+    { kind: 'whitespace-only', labelKey: ' \t ' },
+  ])('rejects a $kind enum choice caption key', async ({ labelKey }) => {
+    write(
+      'src/recipes.ts',
+      RECIPE(
+        widget(`options: [{
+          key: 'style', type: 'enum', label: 'Style', default: 'line',
+          choices: [
+            { value: 'bar', label: 'Bar chart' },
+            { value: 'line', label: 'Line chart', labelKey: ${JSON.stringify(labelKey)} },
+          ],
+        }]`),
+      ),
+    );
+
+    const { results, resolved } = await scan();
+    expect(results.errors.map((error) => error.message)).toEqual([
+      'Recipe SalesRecipe: surfaces[0].options[0].choices[1].labelKey must be a non-empty string',
+    ]);
+    expect(results.recipes[0].surfaces).toBeUndefined();
+
+    const manifest = new ManifestAdapter().toManifest(resolved, {
+      packageName: '@acme/shop',
+      recipes: results.recipes,
+    });
+    expect(manifest.recipes?.[0]).toMatchObject({ id: 'shop.sales' });
+    expect(manifest.recipes?.[0].surfaces).toBeUndefined();
   });
 
   it('accepts a minimal widget and several widgets beside other surfaces', async () => {

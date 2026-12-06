@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { M as B } from '../../i18n/component-messages.js';
 import { Q } from '../quote-i18n.js';
 import type {
   QuoteDocumentKind,
@@ -37,10 +38,19 @@ let values = $state<QuoteDraftValues>({
     },
   ],
 });
-let message = $state('');
+type FeedbackKey =
+  | 'commerce.quote.demo_added'
+  | 'commerce.quote.demo_removed'
+  | 'commerce.quote.demo_rejected';
+
+let messageKey = $state<FeedbackKey>();
+let totalErrorKey = $state<(typeof Q)['commerce.quote.demo_error']>();
+const message = $derived(messageKey ? t(messageKey) : '');
+const errors = $derived<Record<string, string>>(
+  totalErrorKey ? { total: t(totalErrorKey) } : {},
+);
 let readonly = $state(false);
 let row = 1;
-let errors = $state<Record<string, string>>({});
 const previous = $derived<QuoteRevision>({
   id: 'revision-1',
   kind,
@@ -90,15 +100,15 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
       ...values.lines,
       { id: `line-${++row}`, description: '', quantity: '', unitRate: '' },
     ];
-    message = t(Q['commerce.quote.demo_added']);
+    messageKey = Q['commerce.quote.demo_added'];
   } else if (intent.startsWith('removeLine:')) {
     values.lines = values.lines.filter(
       (line) => line.id !== intent.slice('removeLine:'.length),
     );
-    message = t(Q['commerce.quote.demo_removed']);
+    messageKey = Q['commerce.quote.demo_removed'];
   } else {
-    errors = { total: t(Q['commerce.quote.demo_error']) };
-    message = t(Q['commerce.quote.demo_rejected']);
+    totalErrorKey = Q['commerce.quote.demo_error'];
+    messageKey = Q['commerce.quote.demo_rejected'];
   }
 }
 </script>

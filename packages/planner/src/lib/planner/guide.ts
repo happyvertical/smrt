@@ -1,6 +1,8 @@
 import type { ShellTargets } from '@happyvertical/smrt-svelte/workspace';
 import { highlightControl } from '@happyvertical/smrt-ui/forms';
 import { tick } from 'svelte';
+import { translatePlannerStock } from '../i18n/stock.js';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { BatchResult, PlanSnapshot } from './commands/index.ts';
 
 export type PlannerGuideControl =
@@ -95,9 +97,13 @@ export function guideHold(holdMs: unknown): number {
 }
 export function createPlannerGuide(options: {
   targets?: ShellTargets;
+  t?: PlannerTranslate;
+  hasMessage?: (key: string) => boolean;
   isMounted: () => boolean;
   revealMenu?: () => void;
 }): PlannerGuideHandle {
+  const t = options.t ?? english;
+  const stock = (text: string) => translatePlannerStock(text, t);
   let active: HTMLElement | undefined;
   let clearHighlight: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -129,18 +135,27 @@ export function createPlannerGuide(options: {
       // A host narrating the guide may hold it for as long as it speaks.
       const hold = guideHold(input.holdMs);
       if (input.kind === 'arrival' && arrivalShown)
-        return { ok: false, reason: 'Arrival guidance was already shown.' };
+        return {
+          ok: false,
+          reason: t('planner.copy.arrival_guidance_was_already_shown_72131c'),
+        };
       const request = ++ticket;
       const added =
         input.kind === 'addition'
           ? additionGuideTarget(input.before, input.result)
           : undefined;
       if (input.kind === 'addition' && !added)
-        return { ok: false, reason: 'No new visible menu item was added.' };
+        return {
+          ok: false,
+          reason: t('planner.copy.no_new_visible_menu_item_was_added_f069c3'),
+        };
       if (added) options.revealMenu?.();
       await tick();
       if (!options.isMounted() || request !== ticket)
-        return { ok: false, reason: 'Guidance is no longer active.' };
+        return {
+          ok: false,
+          reason: t('planner.copy.guidance_is_no_longer_active_dbca8f'),
+        };
       const control =
         PLANNER_GUIDE_CONTROLS[
           input.kind === 'control' ? input.control : 'edit'
@@ -152,28 +167,47 @@ export function createPlannerGuide(options: {
       if (!node)
         return {
           ok: false,
-          reason: 'The actual guide target is not available.',
+          reason: t(
+            'planner.copy.the_actual_guide_target_is_not_available_7f9ad6',
+          ),
         };
       clear();
       active = node;
       clearHighlight = highlightControl(node, hold, {
         presentation: 'spotlight',
-        dismissLabel: 'Dismiss guidance',
+        dismissLabel: t('planner.copy.dismiss_guidance_411f96'),
         onDismiss: dismiss,
       });
       if (request !== ticket)
-        return { ok: false, reason: 'The actual guide target is not visible.' };
+        return {
+          ok: false,
+          reason: t(
+            'planner.copy.the_actual_guide_target_is_not_visible_4c16f8',
+          ),
+        };
       if (input.kind === 'arrival') arrivalShown = true;
       node.addEventListener('click', dismiss, { once: true });
       document.addEventListener('keydown', onKey);
       timer = setTimeout(clear, hold);
+      // Resolve only explicit stock keys through the current request context.
+      const labelFor = ({
+        label,
+        labelKey,
+      }: {
+        label: string;
+        labelKey?: string;
+      }) => (labelKey && options.hasMessage?.(labelKey) ? t(labelKey) : label);
+      const sectionLabel = added ? labelFor(added.section) : undefined;
       return {
         ok: true,
         targetId: node.dataset.smrtTarget ?? targetId,
-        label: added?.section.label ?? control.label,
+        label: sectionLabel ?? stock(control.label),
         description: added
-          ? `Find ${added.item.label} under ${added.section.label} in the planner’s main menu.`
-          : control.description,
+          ? t(
+              'planner.copy.find_item_under_section_in_the_planner_s_main_menu_bca17b',
+              { item: labelFor(added.item), section: sectionLabel },
+            )
+          : stock(control.description),
       };
     },
   };

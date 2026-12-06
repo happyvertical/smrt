@@ -29,6 +29,7 @@ describe('development request components', () => {
         origin: 'managed-app',
       }),
     );
+    expect(onsubmit.mock.calls[0]?.[0]).not.toHaveProperty('title');
   });
 
   it('renders requester-scoped status without exposing another requester', () => {
@@ -54,7 +55,7 @@ describe('development request components', () => {
       },
     });
     expect(screen.getByText('Dark mode')).toBeInTheDocument();
-    expect(screen.getByText('planned')).toBeInTheDocument();
+    expect(screen.getByText('Planned')).toBeInTheDocument();
     expect(screen.queryByText('Private bug')).not.toBeInTheDocument();
   });
 

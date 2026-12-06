@@ -18,27 +18,45 @@ import { Message } from './Message';
   widenParentExposure: { api: ['create'] },
 })
 export class SlackMessage extends Message {
-  @field({ description: 'The identifier of the channel this message is in.' })
+  @field({
+    description: 'The identifier of the channel this message is in.',
+    descriptionKey: 'messages.fields.SlackMessage.channelId.description',
+  })
   channelId = '';
-  @field({ description: 'The name of the channel this message was posted in.' })
+  @field({
+    description: 'The name of the channel this message was posted in.',
+    descriptionKey: 'messages.fields.SlackMessage.channelName.description',
+  })
   channelName = '';
-  @field({ description: "The workspace's own reference for this message." })
+  @field({
+    description: "The workspace's own reference for this message.",
+    descriptionKey: 'messages.fields.SlackMessage.slackTs.description',
+  })
   slackTs = ''; // Slack message timestamp (unique ID)
   @field({
     description:
       "The workspace's own reference for the thread this message belongs to.",
+    descriptionKey: 'messages.fields.SlackMessage.slackThreadTs.description',
   })
   slackThreadTs = ''; // Thread parent timestamp
-  @field({ description: 'The reactions people added to this message.' })
+  @field({
+    description: 'The reactions people added to this message.',
+    descriptionKey: 'messages.fields.SlackMessage.reactions.description',
+  })
   reactions = ''; // JSON array of {name, count, users[]}
-  @field({ description: 'Whether this message was edited after posting.' })
+  @field({
+    description: 'Whether this message was edited after posting.',
+    descriptionKey: 'messages.fields.SlackMessage.isEdited.description',
+  })
   isEdited = false;
   @field({
     description: 'The kind of message, such as one from a person or a bot.',
+    descriptionKey: 'messages.fields.SlackMessage.messageType.description',
   })
   messageType = ''; // 'message', 'bot_message', etc.
   @field({
     description: 'The rich layout of the message as the workspace stores it.',
+    descriptionKey: 'messages.fields.SlackMessage.blocks.description',
   })
   blocks = ''; // JSON - Slack Block Kit blocks
 

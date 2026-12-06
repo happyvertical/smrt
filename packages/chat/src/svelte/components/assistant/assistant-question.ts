@@ -30,7 +30,15 @@ const MAX_OPTIONS = 50;
 const MAX_TEXT = 200;
 const MAX_KEYWORDS = 12;
 
+/** Named scalar variables for code-authored presentation templates. */
+export type AssistantQuestionVariables = Record<
+  string,
+  string | number | boolean | null
+>;
 export interface AssistantQuestionOption {
+  labelKey?: string;
+  hintKey?: string;
+  variables?: AssistantQuestionVariables;
   /** Stable value submitted for this option. */
   value: string;
   /** Short plain label. */
@@ -42,6 +50,8 @@ export interface AssistantQuestionOption {
 }
 
 export interface AssistantQuestionField {
+  labelKey?: string;
+  variables?: AssistantQuestionVariables;
   name: string;
   label: string;
   type: 'choice';
@@ -57,6 +67,9 @@ export interface AssistantQuestionField {
 export type AssistantQuestionAnswer = Record<string, string | string[]>;
 
 export interface AssistantQuestion {
+  promptKey?: string;
+  submitLabelKey?: string;
+  variables?: AssistantQuestionVariables;
   kind: typeof ASSISTANT_QUESTION_KIND;
   /** Stable within the conversation. */
   id: string;
@@ -83,6 +96,90 @@ const text = (value: unknown, max = MAX_TEXT): string | undefined =>
     ? value.trim()
     : undefined;
 
+/** Retain bounded optional presentation hints, never changing submitted values. */
+function presentationHints(raw: Record<string, unknown>) {
+  const hints: {
+    labelKey?: string;
+    hintKey?: string;
+    promptKey?: string;
+    submitLabelKey?: string;
+    variables?: AssistantQuestionVariables;
+  } = {};
+  for (const name of [
+    'labelKey',
+    'hintKey',
+    'promptKey',
+    'submitLabelKey',
+  ] as const) {
+    const key = text(raw[name]);
+    if (key) hints[name] = key;
+  }
+  if (
+    raw.variables &&
+    typeof raw.variables === 'object' &&
+    !Array.isArray(raw.variables)
+  ) {
+    const variables = Object.create(null) as AssistantQuestionVariables;
+    for (const [name, value] of Object.entries(raw.variables).slice(0, 20)) {
+      if (!text(name, 64)) continue;
+      if (
+        value === null ||
+        typeof value === 'boolean' ||
+        (typeof value === 'number' && Number.isFinite(value)) ||
+        (typeof value === 'string' && value.length <= 500)
+      )
+        variables[name] = value;
+    }
+    hints.variables = variables;
+  }
+  return hints;
+}
+
+/** Copy only presentation; stored content, IDs, defaults, values and keywords remain literal. */
+export function localizeAssistantQuestion(
+  question: AssistantQuestion,
+  t: (key: string, variables?: Record<string, unknown>) => string,
+): AssistantQuestion {
+  function resolve(
+    key: string | undefined,
+    fallback: string,
+    variables?: AssistantQuestionVariables,
+  ): string {
+    if (!key) return fallback;
+    const result = t(key, variables);
+    return result === key ? fallback : result;
+  }
+  return {
+    ...question,
+    prompt: resolve(question.promptKey, question.prompt, question.variables),
+    ...(question.submitLabelKey
+      ? {
+          submitLabel:
+            resolve(
+              question.submitLabelKey,
+              question.submitLabel ?? '',
+              question.variables,
+            ) || undefined,
+        }
+      : {}),
+    fields: question.fields.map((field) => ({
+      ...field,
+      label: resolve(field.labelKey, field.label, field.variables),
+      options: field.options.map((option) => ({
+        ...option,
+        label: resolve(option.labelKey, option.label, option.variables),
+        ...(option.hintKey
+          ? {
+              hint:
+                resolve(option.hintKey, option.hint ?? '', option.variables) ||
+                undefined,
+            }
+          : {}),
+      })),
+    })),
+  };
+}
+
 function parseOption(value: unknown): AssistantQuestionOption | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
@@ -94,6 +191,7 @@ function parseOption(value: unknown): AssistantQuestionOption | null {
     ? raw.keywords.flatMap((k) => text(k, 60) ?? []).slice(0, MAX_KEYWORDS)
     : [];
   return {
+    ...presentationHints(raw),
     value: optionValue,
     label,
     ...(hint ? { hint } : {}),
@@ -119,6 +217,7 @@ function parseField(value: unknown): AssistantQuestionField | null {
     Array.isArray(raw.default) ? raw.default : [raw.default]
   ).filter((v): v is string => typeof v === 'string' && values.has(v));
   return {
+    ...presentationHints(raw),
     name,
     label,
     type: 'choice',
@@ -145,6 +244,7 @@ export function parseAssistantQuestion(
   if (fields.length === 0) return null;
   const submitLabel = text(raw.submitLabel, 60);
   const question: AssistantQuestion = {
+    ...presentationHints(raw),
     kind: ASSISTANT_QUESTION_KIND,
     id,
     prompt,

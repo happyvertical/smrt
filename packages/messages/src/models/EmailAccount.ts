@@ -47,10 +47,15 @@ export function isMailAuthFailure(error: unknown): boolean {
   cli: { include: ['list', 'get'] },
 })
 export class EmailAccount extends Account {
-  @field({ description: 'The email address associated with this mailbox.' })
+  @field({
+    description: 'The email address associated with this mailbox.',
+    descriptionKey: 'messages.fields.EmailAccount.email.description',
+  })
   email = '';
   @field({
     description: 'The time in minutes between scheduled mailbox checks.',
+    descriptionKey:
+      'messages.fields.EmailAccount.syncIntervalMinutes.description',
   })
   syncIntervalMinutes = 60;
   /**
@@ -74,6 +79,7 @@ export class EmailAccount extends Account {
   @field({
     description:
       'Mail older than this date is not stored. Empty means the whole mailbox.',
+    descriptionKey: 'messages.fields.EmailAccount.backfillSince.description',
   })
   backfillSince: Date | null = null;
   /**
@@ -86,6 +92,7 @@ export class EmailAccount extends Account {
     readonly: true,
     description:
       'The backfill date the saved mailbox position was built under.',
+    descriptionKey: 'messages.fields.EmailAccount.cursorHorizon.description',
   })
   cursorHorizon: Date | null = null;
   /**
@@ -94,11 +101,15 @@ export class EmailAccount extends Account {
    * by the next successful run. A transient failure never changes
    * `connectionStatus`.
    */
-  @field({ description: 'Why the last mailbox check failed, if it did.' })
+  @field({
+    description: 'Why the last mailbox check failed, if it did.',
+    descriptionKey: 'messages.fields.EmailAccount.lastSyncError.description',
+  })
   lastSyncError: string | null = null;
   /** True when the last successful run stopped with more changes waiting. */
   @field({
     description: 'Whether more mail was still waiting after the last check.',
+    descriptionKey: 'messages.fields.EmailAccount.backlog.description',
   })
   backlog = false;
   /**
@@ -111,6 +122,7 @@ export class EmailAccount extends Account {
     readonly: true,
     description:
       'Whether an assistant may send from this mailbox on its own, or needs a person to approve each message first.',
+    descriptionKey: 'messages.fields.EmailAccount.agentSendPolicy.description',
   })
   agentSendPolicy: AgentSendPolicy | null = null;
 

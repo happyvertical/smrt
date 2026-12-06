@@ -1,10 +1,15 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import type { ContentEditorReference } from '../content-editor-form';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -48,7 +53,7 @@ function getReferenceLabel(reference: ContentEditorReference): string {
       reference?.url ||
       reference?.source ||
       reference?.id ||
-      'Reference',
+      uiText(L['content.content_references_panel.dynamic_1']),
   );
 }
 
@@ -108,7 +113,7 @@ function removeReference(id: string) {
               variant="ghost"
               type="button"
               class="reference-button"
-              onclick={() => removeReference(referenceId)}>Remove</Button>
+              onclick={() => removeReference(referenceId)}>{uiText(L["content.content_references_panel.copy_1"])}</Button>
           {/if}
         </div>
       {/each}
@@ -134,7 +139,7 @@ function removeReference(id: string) {
       variant="ghost"
       type="button"
       class="reference-button"
-      onclick={addReference}>Add</Button>
+      onclick={addReference}>{uiText(L["content.content_references_panel.copy_2"])}</Button>
   </div>
 
   {#if children}

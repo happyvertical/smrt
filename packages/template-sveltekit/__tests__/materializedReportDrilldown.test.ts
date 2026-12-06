@@ -27,7 +27,10 @@ describe('parseMaterializedReportDrilldown', () => {
     expect(parseMaterializedReportDrilldown(presentation)).toEqual(presentation);
   });
 
+  it('preserves optional host translation metadata without rewriting raw labels',()=>{const value={...presentation,selectedMeasure:{...presentation.selectedMeasure,labelKey:'commerce.report.total'},warnings:[{...presentation.warnings[0],messageKey:'commerce.warning.drift',messageVariables:{count:2}}]};expect(parseMaterializedReportDrilldown(value)).toEqual(value);});
   it.each([
+    [{...presentation,selectedMeasure:{...presentation.selectedMeasure,labelKey:12}}],
+    [{...presentation,warnings:[{...presentation.warnings[0],messageVariables:{count:Infinity}}]}],
     [{ ...presentation, currency: 'Canadian dollars' }],
     [{ ...presentation, contributors: [{ ...presentation.contributors[0], values: { taxMinor: 1.5 } }] }],
     [{ ...presentation, warnings: [{ code: 'unknown', kind: 'other', message: 'Unknown state.' }] }],

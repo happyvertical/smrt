@@ -360,14 +360,28 @@ describe('Connect AI browser transport', () => {
     expect(fetch).toHaveBeenCalledWith(
       '/api/connect-ai',
       expect.objectContaining({
+        method: 'POST',
         signal,
+        mode: 'same-origin',
         credentials: 'same-origin',
         cache: 'no-store',
         body: '{"action":"connect","tool":"codex"}',
       }),
     );
     fetch.mockResolvedValue(new Response('sk-secret', { status: 503 }));
-    await expect(client.state()).rejects.toThrow('Connect AI request failed.');
+    await expect(client.state(signal)).rejects.toThrow(
+      'Connect AI request failed.',
+    );
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/connect-ai',
+      expect.objectContaining({
+        method: 'GET',
+        signal,
+        mode: 'same-origin',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      }),
+    );
     expect(() =>
       createConnectAiClient({ endpoint: 'https://evil.test' }),
     ).toThrow('same-origin');
@@ -421,5 +435,25 @@ it('does not pretend to cancel when the auth SDK has no cancellation handle', as
   const { routes } = setup();
   expect((await routes.POST(event({ action: 'chatgpt-cancel' }))).status).toBe(
     409,
+  );
+});
+
+it('rejects unsupported path characters before creating a Connect AI transport', async () => {
+  const fetch = vi.fn(async () => new Response('{}'));
+  for (const endpoint of [
+    '/api' + String.fromCharCode(92) + 'connect-ai',
+    '/api/connect-ai' + String.fromCharCode(9),
+  ]) {
+    expect
+      .soft(() => createConnectAiClient({ endpoint, fetch }))
+      .toThrow('same-origin');
+  }
+  const options = { endpoint: '/api/connect-ai', fetch };
+  const transport = createConnectAiClient(options);
+  options.endpoint = '/other-route';
+  await transport.state();
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    '/api/connect-ai',
+    expect.objectContaining({ method: 'GET' }),
   );
 });

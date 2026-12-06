@@ -8,6 +8,7 @@
 
 import { Button } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import {
   type ExpiringQualificationView,
@@ -15,7 +16,8 @@ import {
   sortBySoonestExpiry,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface ExpiringQualificationsListProps {
   /** Qualifications close to expiry; the list sorts them soonest first. */
@@ -34,6 +36,13 @@ const sorted = $derived(sortBySoonestExpiry(items));
 function distance(daysUntilExpiry: number): string {
   const { key, days } = expiryDistance(daysUntilExpiry);
   return t(key, { days });
+}
+function calendarDate(value: string): string {
+  return formatLocalizedDate(value, {
+    locale: i18n.locale,
+    timeZone: 'UTC',
+    options: { year: 'numeric', month: 'short', day: 'numeric' },
+  });
 }
 </script>
 
@@ -62,7 +71,7 @@ function distance(daysUntilExpiry: number): string {
         </div>
         <div class="smrt-expiring-qualifications__when" data-smrt-part="meta">
           <span class="smrt-expiring-qualifications__distance" data-smrt-part="meta">{distance(item.daysUntilExpiry)}</span>
-          <span>{t(M['human_resources.expiring_qualifications_list.expires_on'], { date: item.expiresOn })}</span>
+          <span>{t(M['human_resources.expiring_qualifications_list.expires_on'], { date: calendarDate(item.expiresOn) })}</span>
         </div>
       </li>
     {/each}

@@ -5,6 +5,8 @@ import { defineMessages } from '@happyvertical/smrt-ui/i18n';
  * `manufacturing.<component>.<key>`.
  */
 export const M = defineMessages({
+  'manufacturing.production_run_status.unknown': 'Unknown status',
+
   'manufacturing.operation_list.caption': 'Operations',
   'manufacturing.operation_list.empty': 'No operations',
   'manufacturing.operation_list.code': 'Code',

@@ -42,6 +42,8 @@ export interface ShellHotkeyBinding {
 }
 
 export interface ShellPanelConfig {
+  /** Explicit message provenance; host-authored labels omit this key. */
+  labelKey?: string;
   edge: PanelEdge;
   scope: ShellScope;
   label: string;

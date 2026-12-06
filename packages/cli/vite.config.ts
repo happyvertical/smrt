@@ -14,7 +14,8 @@ export default defineConfig({
     lib: {
       // `app` is the side-effect-free `@happyvertical/smrt-cli/app` subpath;
       // `index` runs the CLI on import.
-      entry: { index: 'src/index.ts', app: 'src/app/index.ts' },
+      entry: {'i18n/catalogs': 'src/i18n/catalogs.ts', index: 'src/index.ts', app: 'src/app/index.ts', 'i18n/catalog': 'src/i18n/catalog.ts',
+'i18n/catalogs': 'src/i18n/catalogs.ts' },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,
     },
@@ -154,7 +155,8 @@ export default defineConfig({
     },
     declarations({
       packageDir: __dirname,
-      entries: { app: 'src/app/index.ts' },
+      entries: {'i18n/catalogs': 'src/i18n/catalogs.ts', app: 'src/app/index.ts', 'i18n/catalog': 'src/i18n/catalog.ts',
+'i18n/catalogs': 'src/i18n/catalogs.ts' },
     }),
   ],
   test: {

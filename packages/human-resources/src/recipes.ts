@@ -20,8 +20,10 @@ export class HumanResourcesPeopleRecipe extends SmrtRecipe {
   static id = 'human-resources.people';
   static help = './people.recipe.md';
   static label = 'Employees';
+  static labelKey = 'human_resources.recipes.human_resources.people.label';
   static summary =
     'Keep a record of who works for you and in what role. Only people can see it; agents cannot read it.';
+  static summaryKey = 'human_resources.recipes.human_resources.people.summary';
   static synonyms = [
     'hr',
     'human resources',
@@ -34,23 +36,37 @@ export class HumanResourcesPeopleRecipe extends SmrtRecipe {
   static section = {
     id: 'staff',
     label: 'Staff',
+    labelKey: 'human_resources.recipes.human_resources.people.section.label',
     icon: 'users',
     description: 'The people who work for you.',
+    descriptionKey:
+      'human_resources.recipes.human_resources.people.section.description',
   };
   static models = [Employment, EmploymentTerm];
   static nav = [
     {
       label: 'Employees',
+      labelKey:
+        'human_resources.recipes.human_resources.people.nav.employment.label',
       model: Employment,
       icon: 'users',
       description: 'Everyone who works for you, with their role and status.',
+      descriptionKey:
+        'human_resources.recipes.human_resources.people.nav.employment.description',
       noun: 'employee',
+      nounKey:
+        'human_resources.recipes.human_resources.people.nav.employment.noun',
     },
   ];
   static options = {
     Employment: {
       fields: {
-        profileId: { label: 'Person', order: 1 },
+        profileId: {
+          label: 'Person',
+          labelKey:
+            'human_resources.recipes.human_resources.people.options.employment.fields.profileid.label',
+          order: 1,
+        },
         employeeNumber: { order: 2 },
         position: { order: 3 },
         workerType: { order: 4 },
@@ -62,9 +78,24 @@ export class HumanResourcesPeopleRecipe extends SmrtRecipe {
     },
     EmploymentTerm: {
       fields: {
-        employmentId: { label: 'Person', order: 1 },
-        startedOn: { label: 'First day', order: 2 },
-        endedOn: { label: 'Last day', order: 3 },
+        employmentId: {
+          label: 'Person',
+          labelKey:
+            'human_resources.recipes.human_resources.people.options.employmentterm.fields.employmentid.label',
+          order: 1,
+        },
+        startedOn: {
+          label: 'First day',
+          labelKey:
+            'human_resources.recipes.human_resources.people.options.employmentterm.fields.startedon.label',
+          order: 2,
+        },
+        endedOn: {
+          label: 'Last day',
+          labelKey:
+            'human_resources.recipes.human_resources.people.options.employmentterm.fields.endedon.label',
+          order: 3,
+        },
         endReason: { order: 4 },
         tenantId: { visibility: 'hidden' },
       },
@@ -80,8 +111,12 @@ export class HumanResourcesQualificationsRecipe extends SmrtRecipe {
   static id = 'human-resources.qualifications';
   static help = './qualifications.recipe.md';
   static label = 'Qualifications';
+  static labelKey =
+    'human_resources.recipes.human_resources.qualifications.label';
   static summary =
     'Track the certificates and training your people hold, and when they run out. Only people can see it; agents cannot read it.';
+  static summaryKey =
+    'human_resources.recipes.human_resources.qualifications.summary';
   static synonyms = [
     'certifications',
     'certificates',
@@ -94,25 +129,41 @@ export class HumanResourcesQualificationsRecipe extends SmrtRecipe {
   static section = {
     id: 'staff',
     label: 'Staff',
+    labelKey:
+      'human_resources.recipes.human_resources.qualifications.section.label',
     icon: 'users',
     description: 'The people who work for you.',
+    descriptionKey:
+      'human_resources.recipes.human_resources.qualifications.section.description',
   };
   static models = [Qualification, HeldQualification];
   static nav = [
     {
       label: 'Qualifications',
+      labelKey:
+        'human_resources.recipes.human_resources.qualifications.nav.qualification.label',
       model: Qualification,
       icon: 'book',
       description:
         'The certificates, licences and training your people can hold.',
+      descriptionKey:
+        'human_resources.recipes.human_resources.qualifications.nav.qualification.description',
       noun: 'qualification',
+      nounKey:
+        'human_resources.recipes.human_resources.qualifications.nav.qualification.noun',
     },
     {
       label: 'Held qualifications',
+      labelKey:
+        'human_resources.recipes.human_resources.qualifications.nav.heldqualification.label',
       model: HeldQualification,
       icon: 'fileText',
       description: 'Who holds which qualification, and when it runs out.',
+      descriptionKey:
+        'human_resources.recipes.human_resources.qualifications.nav.heldqualification.description',
       noun: 'held qualification',
+      nounKey:
+        'human_resources.recipes.human_resources.qualifications.nav.heldqualification.noun',
     },
   ];
   static options = {
@@ -131,8 +182,18 @@ export class HumanResourcesQualificationsRecipe extends SmrtRecipe {
     },
     HeldQualification: {
       fields: {
-        qualificationId: { label: 'Qualification', order: 1 },
-        profileId: { label: 'Person', order: 2 },
+        qualificationId: {
+          label: 'Qualification',
+          labelKey:
+            'human_resources.recipes.human_resources.qualifications.options.heldqualification.fields.qualificationid.label',
+          order: 1,
+        },
+        profileId: {
+          label: 'Person',
+          labelKey:
+            'human_resources.recipes.human_resources.qualifications.options.heldqualification.fields.profileid.label',
+          order: 2,
+        },
         issuedOn: { order: 3 },
         expiresOn: { order: 4 },
         certificateNumber: { order: 5 },

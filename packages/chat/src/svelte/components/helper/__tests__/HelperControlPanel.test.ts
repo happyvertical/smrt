@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
+
+import type { I18nStore } from '@happyvertical/smrt-ui/i18n';
 import { render, screen, userEvent } from '@happyvertical/smrt-vitest/svelte';
+import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   HelperClient,
   HelperOffering,
   HelperSnapshot,
 } from '../../../../helper-preferences.js';
+import { messageCatalog } from '../../../../i18n/catalog.js';
+import Fixture from '../../assistant/__tests__/LocalizationFixture.svelte';
 import HelperControlPanel from '../HelperControlPanel.svelte';
 import {
   createHelperStyleRegistry,
@@ -69,6 +74,54 @@ const styles: HelperStyleDefinition[] = [
 }));
 
 describe('HelperControlPanel', () => {
+  it('switches explicitly hinted offerings while preserving host labels and identities', async () => {
+    const initial = snapshot();
+    initial.offerings[1] = {
+      ...initial.offerings[1],
+      labelKey: 'chat.helper.saved_photo_number',
+      labelVariables: { count: 2 },
+    };
+    const client: HelperClient = {
+      load: vi.fn(async () => initial),
+      save: vi.fn(async () => initial),
+      reset: vi.fn(async () => initial),
+    };
+    const localized = (locale: string) => ({
+      locale,
+      messages: Object.fromEntries(
+        messageCatalog.messages
+          .filter((row) => row.locale === locale)
+          .map((row) => [row.key, row.template]),
+      ),
+    });
+    let store!: I18nStore;
+    render(Fixture, {
+      props: {
+        view: HelperControlPanel,
+        viewProps: {
+          client,
+          registry: createHelperStyleRegistry(styles),
+          snapshot: initial,
+        },
+        snapshot: localized('en'),
+        onstore: (next) => {
+          store = next;
+        },
+      },
+    });
+    expect(
+      screen.getByRole('radio', { name: 'Saved photo helper 2' }),
+    ).toBeTruthy();
+    store.snapshot = localized('es');
+    await tick();
+    expect(
+      screen.getByRole('radio', { name: 'Ayudante fotográfico guardado 2' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Happy' })).toBeTruthy();
+    expect(initial.offerings[1].label).toBe('Saved photo');
+    expect(initial.offerings[1].id).toBe('photo:1');
+  });
+
   it('commits only the successful server snapshot', async () => {
     const initial: HelperSnapshot = {
       ...snapshot(),
@@ -467,4 +520,45 @@ describe('HelperControlPanel', () => {
     view.unmount();
     expect(photoDestroy).toHaveBeenCalledOnce();
   });
+});
+
+it('keeps a host save failure equal to a known success key literal in the real alert', async () => {
+  const failure = 'chat.helper.saved';
+  const initial = snapshot();
+  const client: HelperClient = {
+    load: async () => initial,
+    save: vi.fn().mockRejectedValue(new Error(failure)),
+    reset: async () => initial,
+  };
+  const localized = (locale: string) => ({
+    locale,
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((row) => row.locale === locale)
+        .map((row) => [row.key, row.template]),
+    ),
+  });
+  let store!: I18nStore;
+  render(Fixture, {
+    props: {
+      view: HelperControlPanel,
+      viewProps: {
+        client,
+        registry: createHelperStyleRegistry(styles),
+        snapshot: initial,
+      },
+      snapshot: localized('en'),
+      onstore: (next) => {
+        store = next;
+      },
+    },
+  });
+  await userEvent.type(screen.getByLabelText('Display name'), ' local');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(failure);
+  store.snapshot = localized('es');
+  await tick();
+  expect(alert).toHaveTextContent(failure);
+  expect(client.save).toHaveBeenCalledOnce();
 });

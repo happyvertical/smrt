@@ -1,4 +1,6 @@
 <script lang="ts">
+import { M as B } from '../../i18n/component-messages.js';
+
 /**
  * InvoiceActions - Status-based action buttons for invoices
  *
@@ -85,7 +87,7 @@ const canDelete = $derived(status === 'draft');
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M11.5 2.5l2 2-8 8H3.5v-2l8-8z" />
       </svg>
-      Edit
+      {t(B["commerce.invoice_actions.edit"])}
     </Button>
   {/if}
 
@@ -95,7 +97,7 @@ const canDelete = $derived(status === 'draft');
         <path d="M4 5V2h8v3M4 11h8M2 5h12v6H2z" />
         <path d="M4 11v3h8v-3" />
       </svg>
-      Print
+      {t(B["commerce.invoice_actions.print"])}
     </Button>
   {/if}
 
@@ -110,7 +112,7 @@ const canDelete = $derived(status === 'draft');
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M8 2v8M4 6l4-4 4 4M2 12v2h12v-2" />
       </svg>
-      Export
+      {t(B["commerce.invoice_actions.export"])}
     </Button>
   {/if}
 
@@ -120,7 +122,7 @@ const canDelete = $derived(status === 'draft');
         <path d="M3 4h10M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1M6 7v5M10 7v5" />
         <path d="M4 4l1 10h6l1-10" />
       </svg>
-      Delete
+      {t(B["commerce.invoice_actions.delete"])}
     </Button>
   {/if}
 </div>

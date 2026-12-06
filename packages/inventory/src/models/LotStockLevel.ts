@@ -62,7 +62,10 @@ export class LotStockLevel extends SmrtObject {
   lotId: string = '';
 
   /** Plain string reference to the Sku, copied from the movement. */
-  @field({ description: 'The item the lot is of.' })
+  @field({
+    description: 'The item the lot is of.',
+    descriptionKey: 'inventory.fields.lotstocklevel.skuid.description',
+  })
   skuId: string = '';
 
   /** Plain string reference to the {@link InventoryLocation}. */
@@ -70,6 +73,7 @@ export class LotStockLevel extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'Where the lot is kept.',
+    descriptionKey: 'inventory.fields.lotstocklevel.locationid.description',
   })
   locationId: string = '';
 
@@ -78,11 +82,16 @@ export class LotStockLevel extends SmrtObject {
     required: true,
     description:
       'The state of this stock: available, allocated, wip, qc_hold or damaged.',
+    descriptionKey: 'inventory.fields.lotstocklevel.state.description',
   })
   state: StockState = 'available';
 
   /** Current quantity of the lot in this state at this location. */
-  @field({ type: 'decimal', description: 'How many are on hand.' })
+  @field({
+    type: 'decimal',
+    description: 'How many are on hand.',
+    descriptionKey: 'inventory.fields.lotstocklevel.qty.description',
+  })
   qty: number = 0.0;
 
   constructor(options: LotStockLevelOptions = {}) {

@@ -44,11 +44,15 @@ export class ReferralProgram extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'A short name for the program, used in links and reports.',
+    descriptionKey: 'sales.fields.referralprogram.key.description',
   })
   key: string = '';
 
   /** Human-readable program name. */
-  @field({ description: 'What you call this program.' })
+  @field({
+    description: 'What you call this program.',
+    descriptionKey: 'sales.fields.referralprogram.name.description',
+  })
   name: string = '';
 
   /**
@@ -58,6 +62,7 @@ export class ReferralProgram extends SmrtObject {
    */
   @field({
     description: 'Whether the program is in draft, running or finished.',
+    descriptionKey: 'sales.fields.referralprogram.status.description',
   })
   status: ReferralProgramStatus = 'draft';
 

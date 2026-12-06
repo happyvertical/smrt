@@ -1,4 +1,11 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
+import { L } from './strings.js';
+
 interface Props {
   /** Connection status of the analytics property. */
   status: 'active' | 'inactive' | 'pending';
@@ -8,10 +15,10 @@ const { status }: Props = $props();
 
 const label = $derived(
   status === 'active'
-    ? 'Connected'
+    ? t(L['analytics.ui.connected'])
     : status === 'pending'
-      ? 'Pending'
-      : 'Disconnected',
+      ? t(L['analytics.ui.pending'])
+      : t(L['analytics.ui.disconnected']),
 );
 </script>
 

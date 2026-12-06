@@ -26,6 +26,7 @@ import {
   type AssistantQuestionAnswer,
   assistantQuestionDefaults,
   describeAssistantQuestionAnswer,
+  localizeAssistantQuestion,
   validateAssistantQuestionAnswer,
 } from './assistant-question.js';
 
@@ -50,6 +51,7 @@ const {
   disabled = false,
 }: Props = $props();
 const { t } = useI18n();
+const presentation = $derived(localizeAssistantQuestion(question, t));
 const RADIO_LIMIT = 6;
 const formId = $props.id();
 
@@ -114,14 +116,14 @@ async function submit() {
 >
   {#if answer}
     <p class="smrt-assistant-question-form__summary" data-smrt-part="summary" role="status">
-      <span class="smrt-assistant-question-form__prompt" data-smrt-part="field">{question.prompt}</span>
-      {describeAssistantQuestionAnswer(question, answer)}
+      <span class="smrt-assistant-question-form__prompt" data-smrt-part="field">{presentation.prompt}</span>
+      {describeAssistantQuestionAnswer(presentation, answer)}
     </p>
   {:else}
-    <Form onsubmit={submit} aria-label={question.prompt}>
-      <Fieldset legend={question.prompt} stack>
+    <Form onsubmit={submit} aria-label={presentation.prompt}>
+      <Fieldset legend={presentation.prompt} stack>
         {#snippet children()}
-          {#each question.fields as field (field.name)}
+          {#each presentation.fields as field (field.name)}
             {#if field.multiple}
               <Fieldset legend={field.label} stack>
                 {#snippet children()}
@@ -182,7 +184,7 @@ async function submit() {
       </Fieldset>
       <div class="smrt-assistant-question-form__actions" data-smrt-part="actions">
         <Button type="submit" disabled={disabled || submitting || !valid}>
-          {question.submitLabel ?? t(M['chat.assistant_question.submit'])}
+          {presentation.submitLabel ?? t(M['chat.assistant_question.submit'])}
         </Button>
       </div>
     </Form>

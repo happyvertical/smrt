@@ -35,13 +35,24 @@ export interface ContentGovernancePolicyOptions extends SmrtObjectOptions {
   cli: { skipApiCheck: true },
 })
 export class ContentGovernancePolicy extends SmrtObject {
-  @field({ required: true, requiredFor: 'identity' })
+  @field({
+    required: true,
+    requiredFor: 'identity',
+    labelKey: 'content.schema.ContentGovernancePolicy.key.label',
+  })
   key = '';
 
+  @field({ labelKey: 'content.schema.ContentGovernancePolicy.label.label' })
   label = '';
+  @field({ labelKey: 'content.schema.ContentGovernancePolicy.kind.label' })
   kind: ContentReviewKind = 'custom';
+  @field({
+    labelKey: 'content.schema.ContentGovernancePolicy.instructions.label',
+  })
   instructions = '';
+  @field({ labelKey: 'content.schema.ContentGovernancePolicy.enabled.label' })
   enabled = true;
+  @field({ labelKey: 'content.schema.ContentGovernancePolicy.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })

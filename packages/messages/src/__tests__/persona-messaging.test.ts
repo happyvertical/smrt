@@ -2,12 +2,15 @@ import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountCollection } from '../collections/AccountCollection.js';
 import { MessageCollection } from '../collections/MessageCollection.js';
+import { MailDraftError, MailDraftService } from '../mail-drafts.js';
 import { EmailAccount } from '../models/EmailAccount.js';
 import { MessagingEndpoint } from '../models/MessagingEndpoint.js';
 import { PersonaMessageRoute } from '../models/PersonaMessageRoute.js';
 import { TelegramAccount } from '../models/TelegramAccount.js';
 import {
+  MANAGE_MESSAGE_CREDENTIALS_PERMISSION,
   MANAGE_MESSAGE_ROUTES_PERMISSION,
   messagingPrincipalFromPermissions,
   SEND_MESSAGES_PERMISSION,
@@ -19,6 +22,7 @@ import {
 } from '../providers.js';
 import { MessagingSettingsService } from '../services/MessagingSettingsService.js';
 import { PersonaMessagingService } from '../services/PersonaMessagingService.js';
+import { messagingFeedbackPresentation } from '../svelte/feedback-provenance.js';
 
 describe('messaging provider contract', () => {
   it('publishes setup fields without credential values and reserves SMS', () => {
@@ -316,6 +320,134 @@ describe('PersonaMessagingService', () => {
     } finally {
       unregister();
     }
+  });
+
+  it('attaches presentation to authorized account refusals without changing stored accounts', async () => {
+    const tenantId = crypto.randomUUID();
+    const providerId = 'refusal-proof';
+    const unregister = registerMessagingProvider({
+      id: providerId,
+      label: 'Refusal fixture',
+      channel: 'sms',
+      available: true,
+      configurationFields: [],
+      credentialFields: [
+        {
+          id: 'credential',
+          label: 'Credential',
+          required: true,
+          type: 'password',
+        },
+      ],
+      endpointFields: [],
+    });
+    try {
+      await withTenant({ tenantId }, async () => {
+        const account = new EmailAccount({
+          db,
+          tenantId,
+          name: 'Original',
+          providerType: 'imap',
+        });
+        await account.initialize();
+        await account.save();
+        const collection = await AccountCollection.create({ db });
+        const before = (await collection.list({ where: { tenantId } })).map(
+          (row) => row.toJSON(),
+        );
+        const settings = new MessagingSettingsService({
+          db,
+          tenantId,
+          principal: messagingPrincipalFromPermissions(
+            [MANAGE_MESSAGE_CREDENTIALS_PERMISSION],
+            { tenantId },
+          ),
+          resolvePersonaTenantId: async () => tenantId,
+        });
+        const input = { name: 'Rejected edit', configuration: {} };
+        const cases = [
+          [
+            { ...input, id: account.id, providerId: 'imap' },
+            "Provider 'imap' is not available.",
+            'messages.feedback.provider_unavailable',
+          ],
+          [
+            { ...input, providerId: 'unregistered-r34' },
+            "Unknown messaging provider 'unregistered-r34'.",
+            'messages.feedback.unknown_provider',
+          ],
+          [
+            { ...input, providerId },
+            'Credentials are required for new Refusal fixture accounts.',
+            'messages.feedback.new_account_credentials_required',
+          ],
+        ] as const;
+        for (const [payload, message, key] of cases) {
+          const cause = await settings
+            .saveAccount(payload)
+            .catch((error: unknown) => error);
+          expect(cause).toBeInstanceOf(Error);
+          if (!(cause instanceof Error))
+            throw new Error('Expected service refusal');
+          expect(cause.message).toBe(message);
+          expect(cause.name).toBe('Error');
+          expect(messagingFeedbackPresentation(cause)).toMatchObject({
+            kind: 'template',
+            key,
+          });
+          expect(JSON.stringify(cause)).toBe('{}');
+        }
+        const cause = await settings
+          .saveAccount({
+            ...input,
+            providerId,
+            configuration: { unknown: 'fixture-value' },
+          })
+          .catch((error: unknown) => error);
+        if (!(cause instanceof Error))
+          throw new Error('Expected service refusal');
+        expect(cause.message).toBe("Unknown configuration field 'unknown'.");
+        expect(messagingFeedbackPresentation(cause)).toEqual({
+          kind: 'unknown-field',
+          group: 'configuration',
+          fieldId: 'unknown',
+        });
+        expect(
+          (await collection.list({ where: { tenantId } })).map((row) =>
+            row.toJSON(),
+          ),
+        ).toEqual(before);
+      });
+    } finally {
+      unregister();
+    }
+  });
+
+  it('preserves owned draft error status and leaves a caller-created lookalike literal', async () => {
+    const result = await new MailDraftService({ db })
+      .submit(crypto.randomUUID())
+      .catch((cause: unknown) => cause);
+    expect(result).toBeInstanceOf(MailDraftError);
+    if (!(result instanceof MailDraftError))
+      throw new Error('Expected a draft error');
+    expect(result).toMatchObject({
+      name: 'MailDraftError',
+      message: 'Draft not found.',
+      status: 404,
+    });
+    expect(messagingFeedbackPresentation(result)).toMatchObject({
+      kind: 'template',
+      key: 'messages.feedback.draft_not_found',
+    });
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      name: 'MailDraftError',
+      status: 404,
+    });
+    expect(
+      messagingFeedbackPresentation(
+        new MailDraftError(result.message, result.status),
+      ),
+    ).toBeUndefined();
   });
 
   it('rejects receive-only accounts when saving an outbound route', async () => {

@@ -1,8 +1,14 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { AssetGrid } from '@happyvertical/smrt-assets/svelte';
 import { FilePicker } from '@happyvertical/smrt-ui/forms';
 import type { ComponentProps } from 'svelte';
 import type { ModelRecord } from '../data/source.ts';
+import { plannerCount } from '../i18n/count.js';
 import { GALLERY_RECIPE, type ProductImage } from '../products/media.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 
@@ -25,7 +31,7 @@ function gridAssets(list: readonly ProductImage[]): GridAsset[] {
     (image) =>
       ({
         id: image.id,
-        name: image.name,
+        name: image.nameKey ? i18n.t(image.nameKey) : image.name,
         sourceUri: image.sourceUri,
         mimeType: image.mimeType,
         description: image.description,
@@ -40,15 +46,15 @@ function toggle(asset: GridAsset) {
 }
 
 const nameOf = (product: ModelRecord) =>
-  String(product.name ?? 'Untitled product');
+  String(product.name ?? i18n.t(M['planner.copy.untitled_product_6b2a3e']));
 </script>
 
-<section class="smrt-product-media__root" aria-label="Product images" data-smrt-component="ProductMedia">
+<section class="smrt-product-media__root" aria-label={i18n.t(M["planner.copy.product_images_b65675"])} data-smrt-component="ProductMedia">
   <div class="smrt-product-media__heading" data-smrt-part="header">
-    <h3>Product images</h3>
-    <p>Images stay in this browser demo and are linked through ProductAsset.</p>
+    <h3>{i18n.t(M["planner.copy.product_images_b65675"])}</h3>
+    <p>{i18n.t(M["planner.copy.images_stay_in_this_browser_demo_and_are_linked_through_3800a9"])}</p>
     {#if !gallery}
-      <p>Add the Asset library recipe to show the product gallery.</p>
+      <p>{i18n.t(M["planner.copy.add_the_asset_library_recipe_to_show_the_product_galler_2aa395"])}</p>
     {/if}
   </div>
 
@@ -67,12 +73,11 @@ const nameOf = (product: ModelRecord) =>
           />
         {:else}
           <span class="smrt-product-media__count" data-smrt-part="count">
-            {productImages.length}
-            {productImages.length === 1 ? 'image' : 'images'}
+            {plannerCount(productImages.length, 'images', i18n.locale, i18n.t)}
           </span>
         {/if}
         <FilePicker
-          label={`Add image for ${nameOf(product)}`}
+          label={i18n.t(M["planner.copy.add_image_for_value1_e0c780"], { value1: nameOf(product) })}
           accept="image/*"
           onchangefiles={(files) => {
             if (files[0]) onselect(product, files[0]);

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../../i18n/strings.js';
+import { usePlannerI18n } from '../../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { onMount } from 'svelte';
 import Planner from '../Planner.svelte';
 import {
@@ -49,19 +54,19 @@ onMount(() => {
   };
 });
 </script>
-{#if session.error}<p role="alert" data-smrt-component="HostPlanner">{session.error}</p>{/if}
+{#if session.error}<p role="alert" data-smrt-component="HostPlanner">{session.errorFor(i18n.t, i18n.locale)}</p>{/if}
 {#if session.preservedDraft}
-  <details data-smrt-component="HostPlanner"><summary>Preserved edit</summary><textarea readonly value={JSON.stringify(session.preservedDraft, null, 2)} aria-label="Preserved cookbook edit"></textarea></details>
-  <button type="button" onclick={() => session.dismissPreservedDraft()} data-smrt-component="HostPlanner">Dismiss preserved edit</button>
+  <details data-smrt-component="HostPlanner"><summary>{i18n.t(M["planner.copy.preserved_edit_ed0aa9"])}</summary><textarea readonly value={JSON.stringify(session.preservedDraft, null, 2)} aria-label={i18n.t(M["planner.copy.preserved_cookbook_edit_49e8f3"])}></textarea></details>
+  <button type="button" onclick={() => session.dismissPreservedDraft()} data-smrt-component="HostPlanner">{i18n.t(M["planner.copy.dismiss_preserved_edit_b30db5"])}</button>
 {/if}
 {#if session.retryable}
-  <button disabled={session.busy} onclick={() => session.retry()} data-smrt-component="HostPlanner">Retry same edit</button>
+  <button disabled={session.busy} onclick={() => session.retry()} data-smrt-component="HostPlanner">{i18n.t(M["planner.copy.retry_same_edit_855d05"])}</button>
 {/if}
 {#if session.current}
   <fieldset disabled={session.locked} aria-busy={session.busy} data-smrt-component="HostPlanner">
     <Planner persistence="host" themeControls={true} />
   </fieldset>
-{:else}<p role="status" data-smrt-component="HostPlanner">Waiting for a Kitchen plan…</p>{/if}
+{:else}<p role="status" data-smrt-component="HostPlanner">{i18n.t(M["planner.copy.waiting_for_a_kitchen_plan_a5709a"])}</p>{/if}
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {

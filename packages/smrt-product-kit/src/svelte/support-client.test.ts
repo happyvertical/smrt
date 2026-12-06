@@ -10,11 +10,14 @@ import {
   SUPPORT_TIMESTAMP_HEADER,
   verifySupportSignature,
 } from '@happyvertical/smrt-support-contract';
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { render, screen, userEvent } from '@happyvertical/smrt-vitest/svelte';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
+import { messageCatalog } from '../i18n/catalog.js';
 import { createSupportHandler } from '../support/handler.js';
 import { createInMemorySupportClient } from '../support/testing.js';
+import LocalizedSupport from './__tests__/localized-support-harness.svelte';
 import {
   createMemoryTokenStore,
   createSupportApi,
@@ -128,6 +131,20 @@ const flush = async () => {
   }
 };
 
+function snapshot(locale: 'en' | 'es', edits: Record<string, string> = {}) {
+  return {
+    locale,
+    messages: {
+      ...Object.fromEntries(
+        messageCatalog.messages
+          .filter((entry) => entry.locale === locale)
+          .map((entry) => [entry.key, entry.template]),
+      ),
+      ...edits,
+    },
+  };
+}
+
 describe('support Svelte client against the real kit handlers', () => {
   it('submits a report with a screenshot and diagnostics, then shows it with its reply', async () => {
     const { work, api, browser } = createApp();
@@ -136,8 +153,11 @@ describe('support Svelte client against the real kit handlers', () => {
       submitted.push(r.caseNumber);
     };
     const submitted: string[] = [];
-    render(ReportProblem, {
+    const store = createI18nContext(snapshot('en'));
+    render(LocalizedSupport, {
       props: {
+        view: 'report',
+        store,
         api,
         clientInfo: { version: '1.2.3', platform: 'web' },
         diagnosticsExtra: () => ({ route: '/settings' }),
@@ -165,6 +185,23 @@ describe('support Svelte client against the real kit handlers', () => {
 
     expect(screen.getByRole('status').textContent).toContain('Thanks');
     expect(submitted).toHaveLength(1);
+    const [caseNumber] = submitted;
+    expect(caseNumber).toBeTruthy();
+    const sentCount = browser.length;
+    for (const [locale, prefix] of [
+      ['es', 'Tu caso:'],
+      ['en', 'Your case:'],
+    ] as const) {
+      store.snapshot = snapshot(locale, {
+        'product_kit.report.confirmation': `${prefix} {caseNumber}`,
+      });
+      await tick();
+      expect(screen.getByRole('status').textContent).toBe(
+        `${prefix} ${caseNumber}`,
+      );
+      expect(submitted).toEqual([caseNumber]);
+      expect(browser).toHaveLength(sentCount);
+    }
 
     // Work received the screenshot, the diagnostics and the version, signed.
     const posted = work.upstream.filter((c) => c.method === 'POST');
@@ -228,20 +265,156 @@ describe('support Svelte client against the real kit handlers', () => {
 
   it('shows an error and keeps the text when the kit is not configured', async () => {
     const handler = createSupportHandler({ env: {} });
+    const responses: Array<{ status: number; body: unknown }> = [];
     const api = createSupportApi({
       tokenStore: createMemoryTokenStore(),
-      fetch: async (input, init) =>
-        (await handler(
+      fetch: async (input, init) => {
+        const response = await handler(
           new Request(new URL(String(input), 'https://app.test'), init),
-        )) as Response,
+        );
+        if (!response) throw new Error('Expected support route');
+        responses.push({
+          status: response.status,
+          body: await response.clone().json(),
+        });
+        return response;
+      },
     });
     render(ReportProblem, { props: { api } });
     const box = screen.getByLabelText('What happened?') as HTMLTextAreaElement;
     await userEvent.type(box, 'Please keep this text.');
     await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
     await flush();
-    expect(screen.getByRole('alert').textContent).toMatch(/not configured/i);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Support is temporarily unavailable. Try again later.',
+    );
     expect(box.value).toBe('Please keep this text.');
+    expect(responses).toEqual([
+      {
+        status: 503,
+        body: {
+          error: 'Support is not configured',
+          code: 'support_unavailable',
+        },
+      },
+    ]);
+    expect(
+      screen.getByRole('button', { name: 'Send report' }),
+    ).not.toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(responses).toHaveLength(2);
+    expect(box.value).toBe('Please keep this text.');
+  });
+
+  it.each([
+    { view: 'report', english: 'Support team maintenance.' },
+    { view: 'requests', english: 'Sign in to continue.' },
+  ] as const)('updates an edited $view alert without making another request', async ({
+    view,
+    english,
+  }) => {
+    const handler = createSupportHandler({ env: {} });
+    const responses: Array<{ status: number; body: unknown }> = [];
+    const api = createSupportApi({
+      tokenStore: createMemoryTokenStore(),
+      fetch: async (input, init) => {
+        const response = await handler(
+          new Request(new URL(String(input), 'https://app.test'), init),
+        );
+        if (!response) throw new Error('Expected support route');
+        responses.push({
+          status: response.status,
+          body: await response.clone().json(),
+        });
+        return response;
+      },
+    });
+    const key = 'product_kit.error.support_unavailable';
+    const spanish = 'El equipo de soporte está haciendo mantenimiento.';
+    const store = createI18nContext(snapshot('en', { [key]: english }));
+    const heading = 'product_kit.my_requests.my_requests';
+    render(LocalizedSupport, { props: { api, heading, store, view } });
+    const text = 'Keep this host-authored draft.';
+    if (view === 'report') {
+      await userEvent.type(screen.getByLabelText('What happened?'), text);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Send report' }),
+      );
+    }
+    await flush();
+    expect(screen.getByRole('alert').textContent).toBe(english);
+    for (const [locale, alert] of [
+      ['es', spanish],
+      ['en', english],
+    ] as const) {
+      store.snapshot = snapshot(locale, { [key]: alert });
+      await tick();
+      expect.soft(screen.getByRole('alert').textContent).toBe(alert);
+      expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
+      if (view === 'report')
+        expect(screen.getByRole('textbox')).toHaveValue(text);
+      expect(responses).toEqual([
+        {
+          status: 503,
+          body: {
+            error: 'Support is not configured',
+            code: 'support_unavailable',
+          },
+        },
+      ]);
+    }
+  });
+
+  it('keeps unknown support and transport errors on their existing generic paths', async () => {
+    const opaque = {
+      code: 'product_kit.error.support_unavailable',
+      error: 'Sign in to continue.',
+    };
+    let requests = 0;
+    const api = createSupportApi({
+      fetch: async () => {
+        requests++;
+        if (requests === 1) return Response.json(opaque, { status: 502 });
+        throw new Error(opaque.error);
+      },
+    });
+    const store = createI18nContext(snapshot('es'));
+    const { unmount } = render(LocalizedSupport, {
+      props: { api, store, view: 'requests' },
+    });
+    await flush();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'La solicitud de soporte ha fallado. Vuelve a intentarlo.',
+    );
+    unmount();
+    render(LocalizedSupport, { props: { api, store, view: 'requests' } });
+    await flush();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'No se han podido cargar tus solicitudes.',
+    );
+    expect(requests).toBe(2);
+  });
+
+  it('retires only the unused confirmation fragments from the owning catalog', () => {
+    const retired = [
+      'product_kit.report_problem.thanks_your_report_is',
+      'product_kit.report_problem.you_can_follow_it_under_my_requests',
+    ];
+    expect(
+      messageCatalog.messages.filter(({ key }) => retired.includes(key)),
+    ).toEqual([]);
+    expect(
+      messageCatalog.messages
+        .filter(({ key }) => key === 'product_kit.report.confirmation')
+        .map(({ locale, template }) => [
+          locale,
+          template.includes('{caseNumber}'),
+        ]),
+    ).toEqual([
+      ['en', true],
+      ['es', true],
+    ]);
   });
 
   it('honours a custom base path', async () => {

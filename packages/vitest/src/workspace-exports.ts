@@ -26,6 +26,7 @@ function exportRuntimeTarget(value: unknown): string | null {
 function sourceForExportTarget(
   packageRoot: string,
   target: string,
+  subpath?: string,
 ): string | null {
   const match = /^\.\/dist\/(.+?)\.(?:m?js)$/.exec(target);
   if (!match) return null;
@@ -38,6 +39,22 @@ function sourceForExportTarget(
     ]) {
       const path = join(packageRoot, candidate);
       if (existsSync(path)) return path;
+    }
+  }
+  // Some builds relocate their public entries (e.g. dist/lib/i18n from
+  // src/i18n, or dist/host/i18n from host/i18n). Only consult the declared
+  // public subpath after the output-layout conventions have been exhausted.
+  if (subpath?.startsWith('./') && !subpath.includes('..')) {
+    const entry = subpath.slice(2).replace(/\.m?js$/, '');
+    for (const base of ['src', 'src/lib', '']) {
+      for (const candidate of [
+        `${entry}.ts`,
+        `${entry}.svelte.ts`,
+        `${entry}/index.ts`,
+      ]) {
+        const path = join(packageRoot, base, candidate);
+        if (existsSync(path)) return path;
+      }
     }
   }
   return null;
@@ -75,7 +92,7 @@ export function getWorkspaceExportSources(
     entries.push({
       subpath,
       target,
-      source: sourceForExportTarget(packageRoot, target),
+      source: sourceForExportTarget(packageRoot, target, subpath),
     });
   }
   return entries;
@@ -141,7 +158,7 @@ export function resolveWorkspaceExportSource(
 ): string | null {
   const concrete = workspaceExportTarget(packageRoot, subpath);
   if (!concrete) return null;
-  const jsSource = sourceForExportTarget(packageRoot, concrete);
+  const jsSource = sourceForExportTarget(packageRoot, concrete, subpath);
   if (jsSource) return jsSource;
   const asset = /^\.\/dist\/(.+)$/.exec(concrete);
   if (asset && !/\.m?js$/.test(concrete)) {

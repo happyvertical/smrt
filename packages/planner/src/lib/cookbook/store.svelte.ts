@@ -4,6 +4,8 @@ import {
   type ShellLayout,
 } from '@happyvertical/smrt-svelte/workspace/layout';
 import { setSamplePricing, setSampleTaxRate } from '../data/packs.ts';
+import { M } from '../i18n/strings.js';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { workspaceStorage } from '../planner/workspace-storage.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import {
@@ -170,13 +172,24 @@ export class CookbookStore {
    * version does not know (they are kept, not applied), or ''.
    */
   get unavailableNotice(): string {
+    return this.presentUnavailableNotice(english, 'en');
+  }
+
+  presentUnavailableNotice(t: PlannerTranslate, locale: string): string {
     const ids = [
       ...recipeState.unavailableRecipes,
       ...recipeState.unavailableFeatures,
     ];
     if (!ids.length) return '';
-    const n = ids.length;
-    return `${n} ${n === 1 ? 'recipe' : 'recipes'} in this cookbook ${n === 1 ? "isn't" : "aren't"} available in this version: ${ids.join(', ')}. They are kept when you save or export.`;
+    return t(
+      ids.length === 1
+        ? M['planner.cookbook.hydration.unavailable_one']
+        : M['planner.cookbook.hydration.unavailable_many'],
+      {
+        count: new Intl.NumberFormat(locale).format(ids.length),
+        ids: ids.join(', '),
+      },
+    );
   }
 
   /** Remove the unavailable ids from the cookbook, on the visitor's say. */
@@ -241,22 +254,28 @@ export class CookbookStore {
   hydrate(
     search: string,
     storage: Storage | null = workspaceStorage(),
+    t: PlannerTranslate = english,
   ): boolean {
     this.storage = storage;
-    const outcome = loadCookbook(storage);
+    const outcome = loadCookbook(storage, t);
     if (outcome.status === 'loaded') this.previousKept = outcome.previousKept;
     // What the visitor chose a moment ago (before the first navigation settled)
     // wins over what was saved; the next save keeps it.
     if (outcome.status === 'loaded' && !this.replacedBeforeLoad) {
       this.apply(outcome.cookbook);
       if (outcome.dropped?.length) {
-        this.loadNotice = `Some saved page customisations could not be used and were removed: ${outcome.dropped.join(' ')}`;
+        this.loadNotice = t(M['planner.cookbook.hydration.dropped'], {
+          details: outcome.dropped.join(' '),
+        });
       }
     } else if (outcome.status === 'unreadable') {
       this.saveBlocked = !outcome.keptAside;
-      this.loadNotice = outcome.keptAside
-        ? `The saved cookbook could not be read (${outcome.reason}) and was kept aside; starting empty.`
-        : `The saved cookbook could not be read (${outcome.reason}). Starting empty without overwriting it; import or reset to save again.`;
+      this.loadNotice = t(
+        outcome.keptAside
+          ? M['planner.cookbook.hydration.backed_up']
+          : M['planner.cookbook.hydration.backup_refused'],
+        { reason: outcome.reason },
+      );
     }
 
     let migrated = false;

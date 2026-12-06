@@ -13,6 +13,7 @@ import {
   type InferenceTranscriptsConfig,
   mergeInferenceConfigs,
 } from '@happyvertical/smrt-core';
+import { withInferencePresentation } from '../i18n/presentation.js';
 import {
   APP_INFERENCE_SCOPE_ID,
   type InferenceOverride,
@@ -120,11 +121,14 @@ export function unreadableFusionIssue(name: string): {
   code: 'fusion-invalid';
   message: string;
 } {
-  return {
-    path: `fusion:${name}`,
-    code: 'fusion-invalid',
-    message: `app row fusion:${name} cannot be read (not a JSON object, or a credential-shaped member); fix or remove it`,
-  };
+  return withInferencePresentation(
+    {
+      path: `fusion:${name}`,
+      code: 'fusion-invalid',
+      message: `app row fusion:${name} cannot be read (not a JSON object, or a credential-shaped member); fix or remove it`,
+    },
+    'message',
+  );
 }
 
 /** The raw rows of the app scope and (with a tenant) one tenant scope. */

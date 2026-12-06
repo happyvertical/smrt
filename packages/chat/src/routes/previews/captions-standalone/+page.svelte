@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../svelte/strings.js';
+
+const { t } = useI18n();
+
 import { Checkbox } from '@happyvertical/smrt-ui/forms';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { page } from '$app/state';
@@ -17,11 +22,11 @@ let short = $state(false);
 let mounted = $state(true);
 </script>
 
-<svelte:head><title>Standalone caption containment</title></svelte:head>
+<svelte:head><title>{t(L['chat.page.standalone_caption_containment'])}</title></svelte:head>
 
 {#if tall}
-  <Checkbox bind:checked={mounted} label="Caption mounted" />
-  <Button onclick={() => short = true}>Short caption</Button>
+  <Checkbox bind:checked={mounted} label={t(L['chat.page.caption_mounted'])} />
+  <Button onclick={() => short = true}>{t(L['chat.page.short_caption'])}</Button>
 {/if}
 {#if mounted}
   {#if page.url.searchParams.get('speaker') === 'spoken'}

@@ -20,17 +20,21 @@ export type MessagingProviderFieldType =
 export interface MessagingProviderField {
   id: string;
   label: string;
+  /** Optional shipped interface key; host-owned labels remain literal when absent. */
+  labelKey?: string;
   type: MessagingProviderFieldType;
   required?: boolean;
   description?: string;
   placeholder?: string;
-  options?: Array<{ value: string; label: string }>;
+  options?: Array<{ value: string; label: string; labelKey?: string }>;
 }
 
 /** Public setup contract. Credential values are never represented here. */
 export interface MessagingProviderDefinition {
   id: string;
   label: string;
+  /** Optional shipped interface key; host-owned labels remain literal when absent. */
+  labelKey?: string;
   channel: MessagingChannel;
   available: boolean;
   configurationFields: MessagingProviderField[];
@@ -119,25 +123,62 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
   builtinsRegistered = true;
 
   const emailEndpoint: MessagingProviderField[] = [
-    { id: 'email', label: 'Email address', type: 'email', required: true },
+    {
+      id: 'email',
+      label: 'Email address',
+      labelKey: 'messages.provider.email_address',
+      type: 'email',
+      required: true,
+    },
   ];
   const serverConfiguration: MessagingProviderField[] = [
-    { id: 'email', label: 'From address', type: 'email', required: true },
-    { id: 'host', label: 'Mail server', type: 'string', required: true },
-    { id: 'port', label: 'Port', type: 'number', required: true },
+    {
+      id: 'email',
+      label: 'From address',
+      labelKey: 'messages.provider.from_address',
+      type: 'email',
+      required: true,
+    },
+    {
+      id: 'host',
+      label: 'Mail server',
+      labelKey: 'messages.provider.mail_server',
+      type: 'string',
+      required: true,
+    },
+    {
+      id: 'port',
+      label: 'Port',
+      labelKey: 'messages.provider.port',
+      type: 'number',
+      required: true,
+    },
     {
       id: 'secure',
       label: 'Use TLS',
+      labelKey: 'messages.provider.use_tls',
       type: 'select',
       options: [
-        { value: 'true', label: 'Yes' },
-        { value: 'false', label: 'No' },
+        { value: 'true', label: 'Yes', labelKey: 'messages.provider.yes' },
+        { value: 'false', label: 'No', labelKey: 'messages.provider.no' },
       ],
     },
   ];
   const passwordCredentials: MessagingProviderField[] = [
-    { id: 'username', label: 'Username', type: 'string', required: true },
-    { id: 'password', label: 'Password', type: 'password', required: true },
+    {
+      id: 'username',
+      label: 'Username',
+      labelKey: 'messages.provider.username',
+      type: 'string',
+      required: true,
+    },
+    {
+      id: 'password',
+      label: 'Password',
+      labelKey: 'messages.provider.password',
+      type: 'password',
+      required: true,
+    },
   ];
 
   for (const id of ['smtp', 'imap', 'pop3'] as const) {
@@ -160,16 +201,44 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
   registerBuiltinMessagingProvider({
     id: 'jmap',
     label: 'JMAP',
+    labelKey: 'messages.provider.jmap',
     channel: 'email',
     available: false,
     configurationFields: [
-      { id: 'email', label: 'Mailbox address', type: 'email', required: true },
-      { id: 'url', label: 'Mail server URL', type: 'string', required: true },
+      {
+        id: 'email',
+        label: 'Mailbox address',
+        labelKey: 'messages.provider.mailbox_address',
+        type: 'email',
+        required: true,
+      },
+      {
+        id: 'url',
+        label: 'Mail server URL',
+        labelKey: 'messages.provider.mail_server_url',
+        type: 'string',
+        required: true,
+      },
     ],
     credentialFields: [
-      { id: 'username', label: 'Username', type: 'string' },
-      { id: 'password', label: 'Password', type: 'password' },
-      { id: 'token', label: 'Access token', type: 'password' },
+      {
+        id: 'username',
+        label: 'Username',
+        labelKey: 'messages.provider.username',
+        type: 'string',
+      },
+      {
+        id: 'password',
+        label: 'Password',
+        labelKey: 'messages.provider.password',
+        type: 'password',
+      },
+      {
+        id: 'token',
+        label: 'Access token',
+        labelKey: 'messages.provider.access_token',
+        type: 'password',
+      },
     ],
     endpointFields: emailEndpoint,
   });
@@ -177,31 +246,46 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
   registerBuiltinMessagingProvider({
     id: 'gmail',
     label: 'Gmail',
+    labelKey: 'messages.provider.gmail',
     channel: 'email',
     available: true,
     configurationFields: [
-      { id: 'email', label: 'From address', type: 'email', required: true },
+      {
+        id: 'email',
+        label: 'From address',
+        labelKey: 'messages.provider.from_address',
+        type: 'email',
+        required: true,
+      },
     ],
     credentialFields: [
       {
         id: 'clientId',
         label: 'OAuth client ID',
+        labelKey: 'messages.provider.oauth_client_id',
         type: 'string',
         required: true,
       },
       {
         id: 'clientSecret',
         label: 'OAuth client secret',
+        labelKey: 'messages.provider.oauth_client_secret',
         type: 'password',
         required: true,
       },
       {
         id: 'refreshToken',
         label: 'OAuth refresh token',
+        labelKey: 'messages.provider.oauth_refresh_token',
         type: 'password',
         required: true,
       },
-      { id: 'accessToken', label: 'OAuth access token', type: 'password' },
+      {
+        id: 'accessToken',
+        label: 'OAuth access token',
+        labelKey: 'messages.provider.oauth_access_token',
+        type: 'password',
+      },
     ],
     endpointFields: emailEndpoint,
   });
@@ -209,33 +293,67 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
   registerBuiltinMessagingProvider({
     id: 'zulip',
     label: 'Zulip',
+    labelKey: 'messages.provider.zulip',
     channel: 'zulip',
     available: true,
     configurationFields: [
-      { id: 'site', label: 'Zulip site URL', type: 'url', required: true },
-      { id: 'email', label: 'Bot email', type: 'email', required: true },
+      {
+        id: 'site',
+        label: 'Zulip site URL',
+        labelKey: 'messages.provider.zulip_site_url',
+        type: 'url',
+        required: true,
+      },
+      {
+        id: 'email',
+        label: 'Bot email',
+        labelKey: 'messages.provider.bot_email',
+        type: 'email',
+        required: true,
+      },
     ],
     credentialFields: [
-      { id: 'apiKey', label: 'Bot API key', type: 'password', required: true },
+      {
+        id: 'apiKey',
+        label: 'Bot API key',
+        labelKey: 'messages.provider.bot_api_key',
+        type: 'password',
+        required: true,
+      },
     ],
     endpointFields: [
       {
         id: 'type',
         label: 'Destination type',
+        labelKey: 'messages.provider.destination_type',
         type: 'select',
         required: true,
         options: [
-          { value: 'stream', label: 'Stream' },
-          { value: 'private', label: 'Private message' },
+          {
+            value: 'stream',
+            label: 'Stream',
+            labelKey: 'messages.provider.stream',
+          },
+          {
+            value: 'private',
+            label: 'Private message',
+            labelKey: 'messages.provider.private_message',
+          },
         ],
       },
       {
         id: 'to',
         label: 'Stream or recipient',
+        labelKey: 'messages.provider.stream_or_recipient',
         type: 'string',
         required: true,
       },
-      { id: 'topic', label: 'Topic', type: 'string' },
+      {
+        id: 'topic',
+        label: 'Topic',
+        labelKey: 'messages.provider.topic',
+        type: 'string',
+      },
     ],
     createSender: async (account) => new ZulipSender(account),
   });
@@ -243,15 +361,33 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
   registerBuiltinMessagingProvider({
     id: 'telegram',
     label: 'Telegram',
+    labelKey: 'messages.provider.telegram',
     channel: 'telegram',
     available: true,
     configurationFields: [],
     credentialFields: [
-      { id: 'botToken', label: 'Bot token', type: 'password', required: true },
+      {
+        id: 'botToken',
+        label: 'Bot token',
+        labelKey: 'messages.provider.bot_token',
+        type: 'password',
+        required: true,
+      },
     ],
     endpointFields: [
-      { id: 'chatId', label: 'Chat ID', type: 'string', required: true },
-      { id: 'threadId', label: 'Topic/thread ID', type: 'number' },
+      {
+        id: 'chatId',
+        label: 'Chat ID',
+        labelKey: 'messages.provider.chat_id',
+        type: 'string',
+        required: true,
+      },
+      {
+        id: 'threadId',
+        label: 'Topic/thread ID',
+        labelKey: 'messages.provider.topic_thread_id',
+        type: 'number',
+      },
     ],
     createSender: async (account) => new TelegramSender(account),
   });
@@ -259,6 +395,7 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
   registerBuiltinMessagingProvider({
     id: 'sms',
     label: 'SMS (provider required)',
+    labelKey: 'messages.provider.sms_provider_required',
     channel: 'sms',
     available: false,
     configurationFields: [],
@@ -267,6 +404,7 @@ export function ensureBuiltinMessagingProvidersRegistered(): void {
       {
         id: 'phoneNumber',
         label: 'Phone number',
+        labelKey: 'messages.provider.phone_number',
         type: 'string',
         required: true,
       },

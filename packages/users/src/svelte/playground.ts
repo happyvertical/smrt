@@ -60,12 +60,16 @@ const loadUserMenu = () => import('./components/UserMenu.svelte');
 
 export default {
   packageName: '@happyvertical/smrt-users',
+  displayNameKey: 'users.metadata.displayName',
+  descriptionKey: 'users.metadata.description',
   displayName: USERS_MODULE_META.displayName,
   description: USERS_MODULE_META.description,
   moduleMeta: USERS_MODULE_META,
   entries: [
     {
       id: 'user-list',
+      titleKey: 'users.playground.user-list.title',
+      descriptionKey: 'users.playground.user-list.description',
       title: 'User List',
       description:
         'Role-aware list of users with selection and profile display.',
@@ -79,11 +83,14 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'users.playground.mock',
         },
       },
     },
     {
       id: 'user-form',
+      titleKey: 'users.playground.user-form.title',
+      descriptionKey: 'users.playground.user-form.description',
       title: 'User Form',
       description: 'Create and edit form for user records and account status.',
       loadComponent: loadUserForm,
@@ -97,11 +104,14 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'users.playground.mock',
         },
       },
     },
     {
       id: 'invite-user-modal',
+      titleKey: 'users.playground.invite-user-modal.title',
+      descriptionKey: 'users.playground.invite-user-modal.description',
       title: 'Invite User Modal',
       description:
         'Invitation flow for adding a tenant member with a role assignment.',
@@ -117,11 +127,14 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'users.playground.mock',
         },
       },
     },
     {
       id: 'user-menu',
+      titleKey: 'users.playground.user-menu.title',
+      descriptionKey: 'users.playground.user-menu.description',
       title: 'User Menu',
       description:
         'Authenticated account menu for profile, settings, and sign-out actions.',
@@ -136,6 +149,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'users.playground.mock',
         },
       },
     },

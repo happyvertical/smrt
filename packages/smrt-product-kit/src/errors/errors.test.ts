@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../i18n/catalog.js';
 import {
   createHandleClientError,
   initBrowserErrorReporting,
@@ -80,6 +81,80 @@ describe('no-op when unset', () => {
     );
     expect(sdk.init).not.toHaveBeenCalled();
     expect(sdk.captureException).not.toHaveBeenCalled();
+  });
+});
+
+describe('browser hook display fallbacks', () => {
+  it('translates only owned stock fallbacks with the current explicit translator', () => {
+    const captureWithId = vi.fn((_error: unknown) => 'reported-id');
+    const error = new Error('Exception data is not page copy');
+    let locale = 'es';
+    const translate = vi.fn(
+      (key: string) =>
+        messageCatalog.messages.find(
+          (entry) => entry.locale === locale && entry.key === key,
+        )?.template,
+    );
+    const handle = createHandleClientError({ captureWithId }, translate);
+
+    for (const message of ['', 'Private upstream 404 diagnostic']) {
+      expect.soft(handle({ status: 404, message, error })).toEqual({
+        message: 'No se encontró la página',
+      });
+    }
+    expect(captureWithId).not.toHaveBeenCalled();
+    expect.soft(handle({ status: 500, message: '', error })).toEqual({
+      message: 'Se produjo un error inesperado',
+      errorId: 'reported-id',
+    });
+    expect
+      .soft(translate.mock.calls)
+      .toEqual([
+        ['product_kit.browser_error.not_found'],
+        ['product_kit.browser_error.not_found'],
+        ['product_kit.browser_error.unexpected'],
+      ]);
+    translate.mockClear();
+
+    for (const message of [
+      'product_kit.browser_error.not_found',
+      'An unexpected error occurred',
+      '  Custom page copy  ',
+    ]) {
+      expect(handle({ status: 500, message, error })).toEqual({
+        message,
+        errorId: 'reported-id',
+      });
+    }
+    expect(translate).not.toHaveBeenCalled();
+    expect(captureWithId.mock.calls).toEqual([
+      [error],
+      [error],
+      [error],
+      [error],
+    ]);
+    locale = 'en';
+    expect(handle({ status: 404, message: 'Still private', error })).toEqual({
+      message: 'Not found',
+    });
+  });
+
+  it('keeps the legacy canned 404 and missing-message results', () => {
+    const captureWithId = vi.fn((_error: unknown) => undefined);
+    const error = new Error('Do not display');
+    for (const translate of [undefined, () => undefined]) {
+      const handle = createHandleClientError({ captureWithId }, translate);
+      expect(handle({ status: 404, message: 'Do not promote', error })).toEqual(
+        {
+          message: 'Not found',
+        },
+      );
+      expect(handle({ status: 400, message: '', error })).toEqual({
+        message: 'An unexpected error occurred',
+        errorId: undefined,
+      });
+    }
+    expect(captureWithId.mock.calls).toEqual([[error], [error]]);
   });
 });
 

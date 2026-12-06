@@ -139,3 +139,9 @@ platform. YouTube, Facebook Pages and Threads providers are not built yet.
 - `@happyvertical/smrt-content` -- content models
 - `@happyvertical/smrt-tenancy` -- multi-tenant scoping
 - `@happyvertical/smrt-video` -- video content references
+
+## Localization
+
+The pure `@happyvertical/smrt-social/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
+
+The catalog also exports pure `fieldEnglishMessages` and `fieldSpanishMessages` for code-owned generated model labels and declared help. Keys use the owning npm identity and exact concrete class/field case (`social.fields.ClassName.fieldName.label` and `.description`). This display metadata does not change model values, schema defaults, or stored content; explicit/custom presentation keys retain priority in the generated-field renderer.

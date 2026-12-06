@@ -17,34 +17,50 @@ export class StockRecipe extends SmrtRecipe {
   static id = 'inventory.stock';
   static help = './stock.recipe.md';
   static label = 'Inventory';
+  static labelKey = 'inventory.recipes.inventory';
   static summary = 'Keep count of how many of each product you have.';
+  static summaryKey =
+    'inventory.recipes.keep_count_of_how_many_of_each_product_you_have';
   static synonyms = ['stock', 'quantity', 'on hand'];
   static section = {
     id: 'catalog',
     label: 'Catalog',
+    labelKey: 'inventory.recipes.catalog',
     icon: 'package',
     description: 'Products, ingredients and the stock you hold.',
+    descriptionKey:
+      'inventory.recipes.products_ingredients_and_the_stock_you_hold',
   };
   static models = [StockLevel, InventoryLocation, StockMovement];
   static nav = [
     {
       label: 'Stock levels',
+      labelKey: 'inventory.recipes.stock_levels',
       model: StockLevel,
       icon: 'archive',
       description: 'How much of each item you have on hand right now.',
+      descriptionKey:
+        'inventory.recipes.how_much_of_each_item_you_have_on_hand_right_now',
       noun: 'stock entry',
+      nounKey: 'inventory.recipes.stock_entry',
     },
     {
       label: 'Locations',
+      labelKey: 'inventory.recipes.locations',
       model: InventoryLocation,
       icon: 'home',
       description: 'The places you keep stock, like shelves, rooms or vans.',
+      descriptionKey:
+        'inventory.recipes.the_places_you_keep_stock_like_shelves_rooms_or_vans',
     },
     {
       label: 'Stock movements',
+      labelKey: 'inventory.recipes.stock_movements',
       model: StockMovement,
       icon: 'truck',
       description: 'Every time stock came in, went out or moved.',
+      descriptionKey:
+        'inventory.recipes.every_time_stock_came_in_went_out_or_moved',
     },
   ];
   static requiresAny = [['products.simple', 'products.clothing']];

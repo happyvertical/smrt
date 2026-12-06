@@ -4,6 +4,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { createDevCharacterPersistenceClient } from '../../dev-character-persistence-client.js';
 import type { HelperOffering } from '../../helper-preferences.js';
 import { M } from '../../svelte/i18n.messages.js';
+import { L } from '../../svelte/strings.js';
 
 interface Props {
   /** Receives the server-authorized offering just saved by this setup. */
@@ -19,10 +20,13 @@ async function saveSetup(setup: Parameters<typeof persistence.save>[0]) {
   const latest = (await persistence.list()).find(
     (entry) => entry.assetId === saved.assetId,
   );
-  if (!latest) throw new Error('Saved photo helper is unavailable.');
+  if (!latest)
+    throw new Error(
+      t(L['chat.devphotohelpersetup.saved_photo_helper_is_unavailable']),
+    );
   onsaved({
     id: `photo:${latest.assetId}`,
-    label: latest.name || 'Saved photo helper',
+    label: latest.name || t(L['chat.devphotohelpersetup.saved_photo_helper']),
     styleId: 'photo-cutout',
     source: 'saved',
     assetId: latest.assetId,

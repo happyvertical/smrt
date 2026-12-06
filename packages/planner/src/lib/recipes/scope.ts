@@ -58,9 +58,9 @@ export function scopePreset(
 /**
  * A model page's menu words: the label its menu entry shows (the layout's
  * rename, a cookbook's or the visitor's, else the added recipe entry's own)
- * and its declared New noun. `heading` is that label unless it only repeats
- * the model's name. The static app reads the rendered menu (`ModelPage`); the
- * mount, outside the shell's context, reads the same sources here.
+ * and its declared New noun. An explicit recipe or host label owns the heading,
+ * including empty or equal-English text. Generated features have no such entry
+ * and use the model's authored plural. The static app uses the same provenance.
  */
 export function menuEntryWords(
   model: { id: string; name: string },
@@ -72,17 +72,14 @@ export function menuEntryWords(
   layout:
     | { items?: Record<string, { label?: string } | undefined> }
     | undefined,
-  humanize: (name: string) => string,
+  _humanize: (name: string) => string,
 ): { label?: string; heading?: string; noun?: string } {
   const entry = added.find((e) => e.model.id === model.id && e.key === view);
-  const label = layout?.items?.[itemId]?.label?.trim() || entry?.label;
-  if (!label) return {};
+  const label = layout?.items?.[itemId]?.label ?? entry?.label;
+  if (label === undefined) return {};
   return {
     label,
-    heading:
-      label.toLowerCase() === humanize(model.name).toLowerCase()
-        ? undefined
-        : label,
-    ...(entry?.noun ? { noun: entry.noun } : {}),
+    heading: label,
+    ...(entry?.noun !== undefined ? { noun: entry.noun } : {}),
   };
 }

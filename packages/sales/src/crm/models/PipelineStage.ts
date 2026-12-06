@@ -46,7 +46,10 @@ export class PipelineStage extends SmrtObject {
   tenantId: string | null = null;
 
   /** Owning pipeline. Required. */
-  @field({ description: 'The pipeline this stage belongs to.' })
+  @field({
+    description: 'The pipeline this stage belongs to.',
+    descriptionKey: 'sales.fields.pipelinestage.pipelineid.description',
+  })
   @foreignKey('PipelineDefinition', { required: true, requiredFor: 'identity' })
   pipelineId: string = '';
 
@@ -58,15 +61,22 @@ export class PipelineStage extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'A short code for the stage.',
+    descriptionKey: 'sales.fields.pipelinestage.key.description',
   })
   key: string = '';
 
   /** Human-readable stage name shown on board columns. */
-  @field({ description: 'What the stage is called.' })
+  @field({
+    description: 'What the stage is called.',
+    descriptionKey: 'sales.fields.pipelinestage.name.description',
+  })
   name: string = '';
 
   /** Ordering within the pipeline (ascending). Seeded in steps of 10. */
-  @field({ description: 'Where it comes in the pipeline.' })
+  @field({
+    description: 'Where it comes in the pipeline.',
+    descriptionKey: 'sales.fields.pipelinestage.sortorder.description',
+  })
   sortOrder: number = 0;
 
   /**
@@ -75,18 +85,21 @@ export class PipelineStage extends SmrtObject {
    */
   @field({
     description: 'How likely a deal at this stage is to close, as a decimal.',
+    descriptionKey: 'sales.fields.pipelinestage.probability.description',
   })
   probability: number = 0.0;
 
   /** Terminal flag: moving an opportunity here closes it as `won`. */
   @field({
     description: 'Whether reaching this stage closes the deal as won.',
+    descriptionKey: 'sales.fields.pipelinestage.iswon.description',
   })
   isWon: boolean = false;
 
   /** Terminal flag: moving an opportunity here closes it as `lost`. */
   @field({
     description: 'Whether reaching this stage closes the deal as lost.',
+    descriptionKey: 'sales.fields.pipelinestage.islost.description',
   })
   isLost: boolean = false;
 

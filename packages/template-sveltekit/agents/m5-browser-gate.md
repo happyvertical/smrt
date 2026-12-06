@@ -43,6 +43,13 @@ presented as WebMCP execution.
   per-file floors for the split `cookbookHost.part*` and `cookbookApply.<name>`
   files. A test that connects to the database must carry the
   `.postgres.optional` name.
+- `template-3` runs its default Vitest files, then its DOM files through the
+  existing `vitest.dom.config.ts`, sequentially so their Kit stub setup and
+  teardown cannot overlap. DOM execution keeps that config's jsdom environment
+  and serial file mode. Both invocations report actual executed files under the
+  same `template` suite and sticky `vitest` exit status; the five parts, schema
+  and verdict are unchanged. The complete inventory still requires every DOM
+  file exactly once; planning a file is never evidence that it ran.
 - Tracing, video, and screenshots stay off: onboarding carries a single-use
   bootstrap token in a URL.
 - `m5-part-<id>.json` and `m5-gate-summary.json` are the only files the gate

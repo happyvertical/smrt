@@ -1,0 +1,146 @@
+/** Spanish labels and authored help for stock field-policy controls. */
+export const fieldSpanishMessages = {
+  'ingestion.fields.IntakeItem.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeItem.sourceId.label': 'Fuente',
+  'ingestion.fields.IntakeItem.sourceVersion.label': 'Versión de la fuente',
+  'ingestion.fields.IntakeItem.deliveryKey.label': 'Clave de entrega',
+  'ingestion.fields.IntakeItem.payloadDigest.label': 'Huella del contenido',
+  'ingestion.fields.IntakeItem.scopeDigest.label': 'Huella del ámbito',
+  'ingestion.fields.IntakeItem.receiptState.label': 'Estado de recepción',
+  'ingestion.fields.IntakeItem.processingState.label':
+    'Estado del procesamiento',
+  'ingestion.fields.IntakeItem.visibility.label': 'Visibilidad',
+  'ingestion.fields.IntakeItem.receiptVersion.label': 'Versión de recepción',
+  'ingestion.fields.IntakeItem.analysisRevision.label': 'Revisión del análisis',
+  'ingestion.fields.IntakeItem.fence.label': 'Versión de exclusión',
+  'ingestion.fields.IntakeItem.leaseToken.label': 'Token de reserva',
+  'ingestion.fields.IntakeItem.leaseUntil.label': 'Caducidad de la reserva',
+  'ingestion.fields.IntakeItem.expiresAt.label': 'Fecha de caducidad',
+  'ingestion.fields.IntakeItem.replayUntil.label': 'Límite de repetición',
+  'ingestion.fields.IntakeItem.cancelled.label': 'Cancelado',
+  'ingestion.fields.IntakeItem.traceId.label': 'ID de seguimiento',
+  'ingestion.fields.IntakeItem.submitterId.label': 'Remitente',
+  'ingestion.fields.IntakeItem.ownerKey.label': 'Clave del propietario',
+  'ingestion.fields.IntakeItem.data.label': 'Datos',
+  'ingestion.fields.IntakeEvidence.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeEvidence.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeEvidence.partId.label': 'ID de parte',
+  'ingestion.fields.IntakeEvidence.parentEvidenceId.label':
+    'Evidencia superior',
+  'ingestion.fields.IntakeEvidence.assetId.label': 'Recurso',
+  'ingestion.fields.IntakeEvidence.state.label': 'Estado',
+  'ingestion.fields.IntakeEvidence.contentHash.label': 'Huella del contenido',
+  'ingestion.fields.IntakeEvidence.byteLength.label': 'Tamaño (bytes)',
+  'ingestion.fields.IntakeEvidence.mediaType.label': 'Tipo de medio',
+  'ingestion.fields.IntakeEvidence.sourceUri.label': 'URI de la fuente',
+  'ingestion.fields.IntakeEvidence.data.label': 'Datos',
+  'ingestion.fields.IntakeAnalysis.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeAnalysis.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeAnalysis.revision.label': 'Revisión',
+  'ingestion.fields.IntakeAnalysis.fence.label': 'Versión de exclusión',
+  'ingestion.fields.IntakeAnalysis.attemptNumber.label': 'Número de intento',
+  'ingestion.fields.IntakeAnalysis.currentAttemptId.label': 'Intento actual',
+  'ingestion.fields.IntakeAnalysis.state.label': 'Estado',
+  'ingestion.fields.IntakeAnalysis.inputDigest.label': 'Huella de entrada',
+  'ingestion.fields.IntakeAnalysis.data.label': 'Datos',
+  'ingestion.fields.IntakeAnalysisAttempt.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeAnalysisAttempt.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeAnalysisAttempt.analysisId.label': 'Análisis',
+  'ingestion.fields.IntakeAnalysisAttempt.attemptNumber.label':
+    'Número de intento',
+  'ingestion.fields.IntakeAnalysisAttempt.fence.label': 'Versión de exclusión',
+  'ingestion.fields.IntakeAnalysisAttempt.state.label': 'Estado',
+  'ingestion.fields.IntakeAnalysisAttempt.leaseToken.label': 'Token de reserva',
+  'ingestion.fields.IntakeAnalysisAttempt.leaseUntil.label':
+    'Caducidad de la reserva',
+  'ingestion.fields.IntakeAnalysisAttempt.outputDigest.label':
+    'Huella de salida',
+  'ingestion.fields.IntakeAnalysisAttempt.safeError.label':
+    'Mensaje de error seguro',
+  'ingestion.fields.IntakeAnalysisAttempt.confidence.label': 'Confianza',
+  'ingestion.fields.IntakeAnalysisAttempt.data.label': 'Datos',
+  'ingestion.fields.IntakePlan.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakePlan.itemId.label': 'Elemento',
+  'ingestion.fields.IntakePlan.planKey.label': 'Clave del plan',
+  'ingestion.fields.IntakePlan.revision.label': 'Revisión',
+  'ingestion.fields.IntakePlan.digest.label': 'Huella',
+  'ingestion.fields.IntakePlan.data.label': 'Datos',
+  'ingestion.fields.IntakeAction.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeAction.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeAction.actionKey.label': 'Clave de acción',
+  'ingestion.fields.IntakeAction.state.label': 'Estado',
+  'ingestion.fields.IntakeAction.proposalRevision.label':
+    'Revisión de la propuesta',
+  'ingestion.fields.IntakeAction.reviewVersion.label': 'Versión de revisión',
+  'ingestion.fields.IntakeAction.executionAttempt.label':
+    'Intento de ejecución',
+  'ingestion.fields.IntakeAction.fence.label': 'Versión de exclusión',
+  'ingestion.fields.IntakeAction.resultDigest.label': 'Huella del resultado',
+  'ingestion.fields.IntakeAction.data.label': 'Datos',
+  'ingestion.fields.IntakeProposal.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeProposal.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeProposal.actionId.label': 'Acción',
+  'ingestion.fields.IntakeProposal.analysisId.label': 'Análisis',
+  'ingestion.fields.IntakeProposal.analysisAttemptId.label':
+    'Intento de análisis',
+  'ingestion.fields.IntakeProposal.revision.label': 'Revisión',
+  'ingestion.fields.IntakeProposal.bindingHash.label': 'Huella de vinculación',
+  'ingestion.fields.IntakeProposal.data.label': 'Datos',
+  'ingestion.fields.IntakeReviewDecision.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeReviewDecision.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeReviewDecision.actionId.label': 'Acción',
+  'ingestion.fields.IntakeReviewDecision.proposalId.label': 'Propuesta',
+  'ingestion.fields.IntakeReviewDecision.reviewVersion.label':
+    'Versión de revisión',
+  'ingestion.fields.IntakeReviewDecision.bindingHash.label':
+    'Huella de vinculación',
+  'ingestion.fields.IntakeReviewDecision.decision.label': 'Decisión',
+  'ingestion.fields.IntakeReviewDecision.data.label': 'Datos',
+  'ingestion.fields.IntakeExecution.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeExecution.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeExecution.actionId.label': 'Acción',
+  'ingestion.fields.IntakeExecution.attemptNumber.label': 'Número de intento',
+  'ingestion.fields.IntakeExecution.fence.label': 'Versión de exclusión',
+  'ingestion.fields.IntakeExecution.state.label': 'Estado',
+  'ingestion.fields.IntakeExecution.bindingHash.label': 'Huella de vinculación',
+  'ingestion.fields.IntakeExecution.resultDigest.label': 'Huella del resultado',
+  'ingestion.fields.IntakeExecution.idempotencyKey.label':
+    'Clave de idempotencia',
+  'ingestion.fields.IntakeExecution.data.label': 'Datos',
+  'ingestion.fields.IntakeFeedback.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeFeedback.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeFeedback.requestKey.label': 'Clave de solicitud',
+  'ingestion.fields.IntakeFeedback.supersedesId.label': 'Sustituye a',
+  'ingestion.fields.IntakeFeedback.kind.label': 'Clase',
+  'ingestion.fields.IntakeFeedback.data.label': 'Datos',
+  'ingestion.fields.IntakeDispatch.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeDispatch.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeDispatch.stage.label': 'Etapa',
+  'ingestion.fields.IntakeDispatch.revision.label': 'Revisión',
+  'ingestion.fields.IntakeDispatch.state.label': 'Estado',
+  'ingestion.fields.IntakeDispatch.jobId.label': 'Trabajo',
+  'ingestion.fields.IntakeDispatch.deliveries.label': 'Entregas',
+  'ingestion.fields.IntakeDispatch.data.label': 'Datos',
+  'ingestion.fields.IntakeDisposition.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeDisposition.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeDisposition.requestKey.label': 'Clave de solicitud',
+  'ingestion.fields.IntakeDisposition.disposition.label': 'Resolución',
+  'ingestion.fields.IntakeDisposition.data.label': 'Datos',
+  'ingestion.fields.IntakeDeletion.confidentialScopeId.label':
+    'Ámbito confidencial',
+  'ingestion.fields.IntakeDeletion.itemId.label': 'Elemento',
+  'ingestion.fields.IntakeDeletion.state.label': 'Estado',
+  'ingestion.fields.IntakeDeletion.data.label': 'Datos',
+} as const;

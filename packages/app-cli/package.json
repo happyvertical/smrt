@@ -12,6 +12,11 @@
     },
     "./mcp-bridge": {
       "default": "./dist/bin/smrt-mcp-bridge.mjs"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "bin": {

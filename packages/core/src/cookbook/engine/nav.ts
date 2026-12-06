@@ -3,6 +3,9 @@ import type { EngineCatalog, EngineModel } from './types.js';
 
 /** A menu entry after the layout is applied. */
 export interface NavItem {
+  /** Shipped label provenance for an explicit recipe or factory caption. */
+  labelKey?: string;
+  defaultLabelKey?: string;
   id: string;
   label: string;
   defaultLabel: string;
@@ -11,6 +14,10 @@ export interface NavItem {
 }
 
 export interface NavSection {
+  /** Shipped label provenance; absent for explicit user section names. */
+  labelKey?: string;
+  /** Immutable origin of the generated default, retained after a custom rename. */
+  defaultLabelKey?: string;
   /** `section:<id>`, or the id of a custom section. */
   id: string;
   label: string;
@@ -21,7 +28,11 @@ export interface NavSection {
 }
 
 /** The section that holds feature models no recipe covers. */
-export const FEATURE_SECTION = { id: 'more', label: 'More' } as const;
+export const FEATURE_SECTION = {
+  id: 'more',
+  label: 'More',
+  labelKey: 'ui.cookbook.features_label',
+} as const;
 
 const QUALIFIED = /^@[^/]+\/(?:smrt-)?([^:]+):(.+)$/;
 
@@ -55,10 +66,14 @@ export const modelLabel = (catalog: EngineCatalog, id: string): string =>
   humanize(modelParts(catalog, id).name);
 
 interface RawSection {
+  labelKey?: string;
   id: string;
   label: string;
-  items: { id: string; label: string; icon: string }[];
+  items: { id: string; label: string; labelKey?: string; icon: string }[];
 }
+
+const authoredLabelKey = (key: unknown): string | undefined =>
+  typeof key === 'string' && key.trim() ? key : undefined;
 
 /** The menu a document generates, before its layout. */
 function generated(
@@ -73,11 +88,14 @@ function generated(
     const suggested = recipe.section ?? {
       id: recipe.group?.id ?? recipe.id,
       label: recipe.group?.label ?? recipe.label,
+      labelKey:
+        recipe.group?.label == null ? recipe.labelKey : recipe.group.labelKey,
     };
     const id = `section:${suggested.id}`;
     const section = sections.get(id) ?? {
       id,
       label: suggested.label,
+      labelKey: authoredLabelKey(suggested.labelKey),
       items: [],
     };
     for (const entry of recipe.nav) {
@@ -87,6 +105,7 @@ function generated(
         section.items.push({
           id: itemId,
           label: entry.label,
+          labelKey: authoredLabelKey(entry.labelKey),
           icon: entry.icon ?? 'fileText',
         });
       }
@@ -102,10 +121,21 @@ function generated(
     out.push({
       id: `section:${FEATURE_SECTION.id}`,
       label: FEATURE_SECTION.label,
+      labelKey: FEATURE_SECTION.labelKey,
       items: features.map((id) => {
         const { packageId, name } = modelParts(catalog, id);
+        const model = catalog.models.find((model) => model.id === id);
+        const labelKey =
+          typeof model?.labelKey === 'string' && model.labelKey.trim()
+            ? model.labelKey
+            : undefined;
+        const customList =
+          doc.models?.packageName === id.split(':')[0]
+            ? doc.models.lists[name]
+            : undefined;
         return {
           id: navItemId(packageId, name),
+          ...(!customList && labelKey ? { labelKey } : {}),
           label:
             doc.models?.packageName === id.split(':')[0]
               ? (doc.models.lists[name]?.label ?? humanize(name))
@@ -146,12 +176,18 @@ export function buildNav(
     id: s.id,
     label: s.label,
     defaultLabel: s.label,
+    ...(s.labelKey
+      ? { labelKey: s.labelKey, defaultLabelKey: s.labelKey }
+      : {}),
     custom: false,
     hidden: false,
     items: s.items.map((i) => ({
       id: i.id,
       label: i.label,
       defaultLabel: i.label,
+      ...(i.labelKey
+        ? { labelKey: i.labelKey, defaultLabelKey: i.labelKey }
+        : {}),
       icon: layout?.items?.[i.id]?.icon ?? i.icon,
       hidden: false,
     })),
@@ -178,12 +214,18 @@ export function buildNav(
   const hidden = new Set(layout?.hidden ?? []);
   for (const section of sections) {
     const label = layout?.sections?.[section.id]?.label?.trim();
-    if (label && !section.custom) section.label = label;
+    if (label && !section.custom) {
+      section.label = label;
+      delete section.labelKey;
+    }
     section.hidden = hidden.has(section.id);
     section.items = order(section.items, layout?.itemOrder?.[section.id]);
     for (const item of section.items) {
       const own = layout?.items?.[item.id]?.label?.trim();
-      if (own) item.label = own;
+      if (own) {
+        item.label = own;
+        delete item.labelKey;
+      }
       item.hidden = hidden.has(item.id);
     }
   }
@@ -218,7 +260,7 @@ const compact = (layout: CookbookLayout): CookbookLayout | undefined => {
   return Object.keys(out).length > 1 ? out : undefined;
 };
 
-/** A section rename; blank or the default label removes the override. */
+/** A section rename; blank restores defaults. Keyed defaults preserve explicit copy. */
 export function withSectionRenamed(
   layout: CookbookLayout | undefined,
   section: NavSection,
@@ -237,7 +279,8 @@ export function withSectionRenamed(
   }
   const sections = { ...(base.sections ?? {}) };
   const entry = { ...(sections[section.id] ?? {}) };
-  if (!clean || clean === section.defaultLabel) delete entry.label;
+  if (!clean || (clean === section.defaultLabel && !section.defaultLabelKey))
+    delete entry.label;
   else entry.label = clean;
   if (Object.keys(entry).length) sections[section.id] = entry;
   else delete sections[section.id];
@@ -245,7 +288,7 @@ export function withSectionRenamed(
   return compact(base);
 }
 
-/** An item rename; `null`, blank or the default label removes the override. */
+/** An item rename; null/blank restores defaults. Keyed defaults preserve explicit copy. */
 export function withItemRenamed(
   layout: CookbookLayout | undefined,
   item: NavItem,
@@ -257,7 +300,8 @@ export function withItemRenamed(
   const clean = label?.trim() ?? '';
   const items = { ...(base.items ?? {}) };
   const entry = { ...(items[item.id] ?? {}) };
-  if (!clean || clean === item.defaultLabel) delete entry.label;
+  if (!clean || (clean === item.defaultLabel && !item.defaultLabelKey))
+    delete entry.label;
   else entry.label = clean;
   if (Object.keys(entry).length) items[item.id] = entry;
   else delete items[item.id];
