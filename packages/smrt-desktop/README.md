@@ -823,8 +823,15 @@ The consumer build clears updater settings from the wrapper template. It
 embeds the product key and either the one configured endpoint for macOS or
 Windows, or an empty endpoint list when the field is omitted or the target is
 Linux. Updater artifact generation stays off for unsigned builds. This
-configuration prepares the Tauri build plan. The installed updater client and
-signed multi-version verification are tracked in #5955.
+configuration enables **Check for Updates…** in the native macOS tray for an
+installed app. A check compares the current version with the HTTPS feed and
+asks before downloading an update. The native updater verifies the package
+against the product’s key and the signed version before stopping the companion,
+replacing the app bundle and relaunching from the same location. Releases
+signed manually with the pinned Tauri CLI must use `signer sign --app-version`
+with the version announced by the feed. Leave the endpoint unset for apps
+without a feed. Windows retains the build configuration for future client
+support.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
