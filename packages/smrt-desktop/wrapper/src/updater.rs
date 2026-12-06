@@ -187,7 +187,10 @@ async fn check_once(app: &AppHandle) {
 }
 
 async fn check_message(app: &AppHandle, message: &str, level: MessageLevel) {
-    if app.state::<Wrapper>().lifecycle() != Lifecycle::CheckingForUpdate {
+    if !matches!(
+        app.state::<Wrapper>().lifecycle(),
+        Lifecycle::CheckingForUpdate | Lifecycle::RepairRequired
+    ) {
         return;
     }
     let Some(window) = product_window(app) else {

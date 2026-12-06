@@ -45,6 +45,8 @@ struct TrayUi {
     tray: TrayIcon<Wry>,
     status: MenuItem<Wry>,
     retry: MenuItem<Wry>,
+    #[cfg(target_os = "macos")]
+    update: Option<MenuItem<Wry>>,
 }
 
 #[derive(Default)]
@@ -63,6 +65,8 @@ pub(crate) enum Lifecycle {
     CheckingForUpdate,
     #[cfg(target_os = "macos")]
     InstallingUpdate,
+    #[cfg(target_os = "macos")]
+    RepairRequired,
     Quitting,
 }
 
@@ -105,6 +109,18 @@ impl Wrapper {
     #[cfg(target_os = "macos")]
     pub(crate) fn transition(&self, from: Lifecycle, to: Lifecycle) -> bool {
         locked(&self.lifecycle).transition(from, to)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn record_restore_failure(&self, error: &tauri_plugin_updater::Error) -> bool {
+        if !matches!(
+            error,
+            tauri_plugin_updater::Error::PreviousAppNotRestored(_)
+        ) {
+            return false;
+        }
+        self.transition(Lifecycle::InstallingUpdate, Lifecycle::RepairRequired);
+        true
     }
 }
 
@@ -319,6 +335,12 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
             let _ = ui.status.set_text(&status);
             let _ = ui.retry.set_enabled(retryable);
             let _ = ui.tray.set_tooltip(Some(&status));
+            #[cfg(target_os = "macos")]
+            if wrapper.lifecycle() == Lifecycle::RepairRequired {
+                if let Some(update) = &ui.update {
+                    let _ = update.set_enabled(false);
+                }
+            }
         }
         let Some(target) = ready_url else { return };
         let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
@@ -393,15 +415,13 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&status, &open, &retry, &separator])?;
     #[cfg(target_os = "macos")]
-    if updater::configured(app) {
-        menu.append(&MenuItem::with_id(
-            app,
-            TRAY_UPDATE,
-            "Check for Updates…",
-            true,
-            None::<&str>,
-        )?)?;
-    }
+    let update = if updater::configured(app) {
+        let item = MenuItem::with_id(app, TRAY_UPDATE, "Check for Updates…", true, None::<&str>)?;
+        menu.append(&item)?;
+        Some(item)
+    } else {
+        None
+    };
     menu.append(&quit)?;
     let tray = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY_ICON)?)
@@ -430,6 +450,8 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
         tray,
         status,
         retry,
+        #[cfg(target_os = "macos")]
+        update,
     })
 }
 
@@ -479,10 +501,10 @@ pub(crate) fn install_update(
 
     match update.install(bytes) {
         Ok(()) => return Ok(()),
-        Err(tauri_plugin_updater::Error::PreviousAppNotRestored(_)) => {
-            publish(app, "Companion unavailable".into(), false, None);
+        Err(error) if wrapper.record_restore_failure(&error) => {
+            publish(app, "Reinstall required".into(), false, None);
             return Err(
-                "The previous app could not be restored. Reinstall the app before trying again.",
+                "The previous app could not be restored. Quit and manually reinstall the app.",
             );
         }
         Err(_) => {}
@@ -945,8 +967,31 @@ mod tests {
         assert!(wrapper.transition(CheckingForUpdate, InstallingUpdate));
         assert!(!wrapper.transition(Running, CheckingForUpdate));
         assert!(!wrapper.start_quit());
+        let error = tauri_plugin_updater::Error::Io(io::Error::other("replace failed"));
+        assert!(!wrapper.record_restore_failure(&error));
         assert!(wrapper.transition(InstallingUpdate, CheckingForUpdate));
         assert!(wrapper.start_quit());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn failed_bundle_restore_blocks_further_updates_and_allows_quit_without_a_companion() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        let error = tauri_plugin_updater::Error::PreviousAppNotRestored("previous.app".into());
+        assert!(wrapper.record_restore_failure(&error));
+        assert_eq!(wrapper.lifecycle(), RepairRequired);
+        // Neither an already-dispatched check nor finishing and dismissing the
+        // native error dialog may return to the runnable state.
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.transition(InstallingUpdate, CheckingForUpdate));
+        assert!(!wrapper.transition(CheckingForUpdate, Running));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(locked(&wrapper.supervisor).is_none());
+        assert!(wrapper.start_quit());
+        assert_eq!(wrapper.lifecycle(), Quitting);
     }
 
     #[test]

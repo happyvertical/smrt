@@ -830,8 +830,10 @@ against the product’s key and the signed version before stopping the companion
 replacing the app bundle and relaunching from the same location. Releases
 signed manually with the pinned Tauri CLI must use `signer sign --app-version`
 with the version announced by the feed. Leave the endpoint unset for apps
-without a feed. Windows retains the build configuration for future client
-support.
+without a feed. If a failed replacement cannot restore the previous macOS
+bundle, the tray disables update checks. Quit and manually reinstall the app
+from its normal distribution channel. Windows retains the build configuration
+for future client support.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
