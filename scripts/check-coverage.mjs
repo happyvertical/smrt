@@ -75,6 +75,7 @@ export const TIERS = {
   'app-cli': 'T3',
   'assets-ergot': 'T3',
   'assets-local': 'T3',
+  budgets: 'T3',
   events: 'T3',
   facts: 'T3',
   features: 'T3',
