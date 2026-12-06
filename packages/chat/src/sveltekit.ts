@@ -956,6 +956,36 @@ function parseArray(value: unknown): unknown[] {
 }
 
 const SESSION_THREAD_SCOPES_FIELD = '__threadContextScopes';
+const MAX_SESSION_SCOPE_SAVE_ATTEMPTS = 8;
+
+async function persistThreadScopeWithRetry(
+  reloadSession: () => Promise<AgentSession | null>,
+  fallbackSession: AgentSession,
+  createdThread: ChatThread,
+  scope: AssistantThreadContextScope,
+): Promise<void> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < MAX_SESSION_SCOPE_SAVE_ATTEMPTS; attempt++) {
+    const freshSession = (await reloadSession()) ?? fallbackSession;
+    const existingScopes = readThreadContextScopes(freshSession);
+    try {
+      await freshSession.updateSessionContext({
+        [SESSION_THREAD_SCOPES_FIELD]: {
+          ...existingScopes,
+          [String(createdThread.id)]: scope,
+        },
+      });
+      return;
+    } catch (error) {
+      lastError = error;
+      if ((error as { code?: unknown })?.code !== 'RUNTIME_REVISION_CONFLICT') {
+        break;
+      }
+    }
+  }
+  await createdThread.delete().catch(() => {});
+  throw lastError;
+}
 
 function readThreadContextScopes(
   session: AgentSession | null,
@@ -2222,14 +2252,12 @@ export function mountAssistantRoutes(
           title,
         });
         if (parsedScope.scope) {
-          const freshSession = (await findSession(chat, principal)) ?? session;
-          const existingScopes = readThreadContextScopes(freshSession);
-          await freshSession.updateSessionContext({
-            [SESSION_THREAD_SCOPES_FIELD]: {
-              ...existingScopes,
-              [String(createdThread.id)]: parsedScope.scope,
-            },
-          });
+          await persistThreadScopeWithRetry(
+            () => findSession(chat, principal),
+            session,
+            createdThread,
+            parsedScope.scope,
+          );
         }
         return { thread: createdThread, scope: parsedScope.scope };
       },

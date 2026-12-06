@@ -1559,5 +1559,125 @@ describe('AssistantDock (mounted component)', () => {
         },
       });
     });
+
+    it('recovers via Retry after transient load failure on single-mode requestedThreadId and ignores startup finishing after requestedThreadId arrives', async () => {
+      // 1) Transient openThread failure on requestedThreadId recovers on Retry instead of stalling.
+      const retryTransport = createInMemoryAssistantTransport();
+      const target = await retryTransport.createThread('Target Thread');
+      await retryTransport.sendMessage({
+        threadId: target.id,
+        content: 'Recovered single-mode reply',
+        clientRequestId: 'retry-1',
+      });
+      const origLoadMessages = retryTransport.loadMessages.bind(retryTransport);
+      let failOnce = true;
+      vi.spyOn(retryTransport, 'loadMessages').mockImplementation(
+        async (threadId) => {
+          if (failOnce) {
+            failOnce = false;
+            throw new Error('Transient load failure');
+          }
+          return await origLoadMessages(threadId);
+        },
+      );
+      const onthreadopen = vi.fn();
+
+      const retryView = render(AssistantDock, {
+        props: {
+          transport: retryTransport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: target.id,
+          onthreadopen,
+        },
+      });
+
+      const retryBtn = await screen.findByRole('button', {
+        name: /Try again/i,
+      });
+      await userEvent.click(retryBtn);
+
+      expect(
+        await screen.findByText('Recovered single-mode reply'),
+      ).toBeInTheDocument();
+      expect(onthreadopen).toHaveBeenCalledWith(target.id);
+      retryView.unmount();
+
+      // 2) A requestedThreadId supplied while automatic single-mode createThread is in flight is not overridden.
+      const deferredTransport = createInMemoryAssistantTransport();
+      const requested =
+        await deferredTransport.createThread('Requested Thread');
+      await deferredTransport.sendMessage({
+        threadId: requested.id,
+        content: 'Requested thread wins over deferred startup',
+        clientRequestId: 'req-wins-1',
+      });
+      let firstList = true;
+      const origList = deferredTransport.listThreads.bind(deferredTransport);
+      vi.spyOn(deferredTransport, 'listThreads').mockImplementation(
+        async () => {
+          if (firstList) {
+            firstList = false;
+            return [];
+          }
+          return await origList();
+        },
+      );
+      const origCreate =
+        deferredTransport.createThread!.bind(deferredTransport);
+      let resolveCreate!: (
+        thread: Awaited<ReturnType<typeof origCreate>>,
+      ) => void;
+      vi.spyOn(deferredTransport, 'createThread').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveCreate = resolve;
+          }),
+      );
+
+      const deferredRegistry = createDataSurfaceRegistry();
+      const deferredOnOpen = vi.fn();
+      let deferredCtrl: AssistantDockController | undefined;
+      const deferredView = render(AssistantDock, {
+        props: {
+          transport: deferredTransport,
+          registry: deferredRegistry,
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: null,
+          onthreadopen: deferredOnOpen,
+          oncontroller: (ctrl) => {
+            deferredCtrl = ctrl;
+          },
+        },
+      });
+
+      await vi.waitFor(() => {
+        expect(resolveCreate).toBeDefined();
+      });
+
+      await deferredView.rerender({
+        transport: deferredTransport,
+        registry: deferredRegistry,
+        contextMode: 'server',
+        conversations: 'single',
+        requestedThreadId: requested.id,
+        onthreadopen: deferredOnOpen,
+        oncontroller: (ctrl) => {
+          deferredCtrl = ctrl;
+        },
+      });
+
+      const createdStartupThread = await origCreate('Conversation');
+      resolveCreate(createdStartupThread);
+
+      expect(
+        await screen.findByText('Requested thread wins over deferred startup'),
+      ).toBeInTheDocument();
+      expect(deferredCtrl?.activeThreadId).toBe(requested.id);
+      expect(deferredOnOpen).toHaveBeenCalledWith(requested.id);
+      deferredView.unmount();
+    });
   });
 });

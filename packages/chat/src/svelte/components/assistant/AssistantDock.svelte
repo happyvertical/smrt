@@ -485,6 +485,33 @@ let handledRequestedThreadKey: {
   registry: DataSurfaceRegistry;
   threadId: string;
 } | null = null;
+async function openRequestedThread(
+  target: string,
+  currentTransport: AssistantTransport,
+  currentRegistry: DataSurfaceRegistry,
+) {
+  if (!controller.threads.some((candidate) => candidate.id === target)) {
+    await controller.loadThreads();
+    if (controller.error) return;
+  }
+  if (
+    transport !== currentTransport ||
+    registry !== currentRegistry ||
+    requestedThreadId !== target
+  ) {
+    return;
+  }
+  await controller.openThread(target);
+  if (
+    transport === currentTransport &&
+    registry === currentRegistry &&
+    requestedThreadId === target &&
+    controller.activeThreadId === target
+  ) {
+    onthreadopen?.(target);
+  }
+}
+
 $effect(() => {
   const target = requestedThreadId;
   if (!target) {
@@ -506,27 +533,9 @@ $effect(() => {
     registry: currentRegistry,
     threadId: target,
   };
-  void untrack(async () => {
-    if (!controller.threads.some((candidate) => candidate.id === target)) {
-      await controller.loadThreads();
-    }
-    if (
-      transport !== currentTransport ||
-      registry !== currentRegistry ||
-      requestedThreadId !== target
-    ) {
-      return;
-    }
-    await controller.openThread(target);
-    if (
-      transport === currentTransport &&
-      registry === currentRegistry &&
-      requestedThreadId === target &&
-      controller.activeThreadId === target
-    ) {
-      onthreadopen?.(target);
-    }
-  });
+  void untrack(() =>
+    openRequestedThread(target, currentTransport, currentRegistry),
+  );
 });
 
 const attentionRequired = $derived(
@@ -617,6 +626,7 @@ function mostRecentThreadId(): string | undefined {
 }
 
 async function startConversation(fresh = false) {
+  if (!fresh && requestedThreadId) return;
   const current = transport;
   bootstrapTransport = current;
   try {
@@ -628,7 +638,7 @@ async function startConversation(fresh = false) {
       }
       threadId = (await controller.createThread(SINGLE_THREAD_TITLE)).id;
     }
-    if (transport !== current) return;
+    if (transport !== current || (!fresh && requestedThreadId)) return;
     await controller.openThread(threadId);
   } catch {
     // createThread already recorded the failure on controller.error.
@@ -639,9 +649,28 @@ async function startConversation(fresh = false) {
 
 async function retryConversation() {
   controller.setError(null);
+  const target = requestedThreadId;
+  const currentTransport = transport;
+  const currentRegistry = registry;
+  if (target) {
+    handledRequestedThreadKey = {
+      transport: currentTransport,
+      registry: currentRegistry,
+      threadId: target,
+    };
+  }
   // Reload first: a failed list must not be mistaken for "no thread yet".
   await controller.loadThreads();
-  // A successful load re-arms the effect below.
+  if (
+    target &&
+    !controller.error &&
+    transport === currentTransport &&
+    registry === currentRegistry &&
+    requestedThreadId === target
+  ) {
+    await openRequestedThread(target, currentTransport, currentRegistry);
+  }
+  // Otherwise, a successful load re-arms the single-mode effect below.
 }
 
 $effect(() => {
