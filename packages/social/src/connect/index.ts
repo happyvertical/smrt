@@ -30,3 +30,10 @@ export {
   X_TOKEN_URL,
   xConnectProvider,
 } from './x.js';
+export {
+  YOUTUBE_AUTHORIZE_URL,
+  YOUTUBE_CHANNELS_URL,
+  YOUTUBE_DEFAULT_SCOPES,
+  YOUTUBE_TOKEN_URL,
+  youtubeConnectProvider,
+} from './youtube.js';

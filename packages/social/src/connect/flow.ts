@@ -283,6 +283,26 @@ export async function completeSocialConnect(
       limit: 1,
     });
 
+    // Preserve an existing stored refreshToken if the provider omits it on a
+    // reconnect (e.g. Google OAuth), and reject connections that still lack a
+    // refresh token when the provider requires one for background publishing.
+    let effectiveTokens = tokens;
+    if (!effectiveTokens.refreshToken && existing) {
+      const prior = await existing.getCredentials().catch(() => null);
+      if (typeof prior?.refreshToken === 'string' && prior.refreshToken) {
+        effectiveTokens = {
+          ...effectiveTokens,
+          refreshToken: prior.refreshToken,
+        };
+      }
+    }
+    if (provider.requiresRefreshToken && !effectiveTokens.refreshToken) {
+      throw new SocialConnectError(
+        'token_exchange_failed',
+        `${provider.label} did not return a refresh token.`,
+      );
+    }
+
     const account =
       existing ??
       (await accounts.create({
@@ -293,6 +313,7 @@ export async function completeSocialConnect(
             `@${profile.username}`,
           ),
         platform: provider.platform,
+        publishMode: 'dry_run',
         tenantId,
       }));
     const created = !existing;
@@ -300,18 +321,21 @@ export async function completeSocialConnect(
     account.platformUserId = profile.id;
     account.platformUsername = profile.username;
     account.platformUrl = profile.url ?? null;
-    account.tokenExpiresAt = tokens.expiresAt ?? null;
-    account.scopes = tokens.scopes.length ? tokens.scopes : stored.scopes;
+    account.tokenExpiresAt = effectiveTokens.expiresAt ?? null;
+    account.scopes = effectiveTokens.scopes.length
+      ? effectiveTokens.scopes
+      : stored.scopes;
     account.missingPermissions = [];
     account.status = 'connected';
     account.errorMessage = null;
     account.isActive = true;
-    // publishMode stays as-is: new accounts start in the platform default
-    // (dry_run for X); a reconnect never widens an existing account.
+    // publishMode stays as-is: newly connected accounts start in 'dry_run'
+    // (safest default regardless of SocialPlatformSetup.defaultPublishMode);
+    // a reconnect never widens an existing account.
 
     // setCredentials stores the payload in smrt-secrets and saves the account.
     await account.setCredentials(
-      provider.toCredentials(tokens, profile, client),
+      provider.toCredentials(effectiveTokens, profile, client),
       { description: `${provider.label} credentials for @${profile.username}` },
     );
     return { account, created };
