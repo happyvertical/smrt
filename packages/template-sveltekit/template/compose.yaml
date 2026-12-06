@@ -73,7 +73,7 @@ services:
       database:
         condition: service_healthy
   database:
-    image: postgres:18-alpine@sha256:6c538e7206ea40ff740ef27883529390a690b6ead6ba96b44c67a9f7c638e8fd
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     environment:
       POSTGRES_DB: smrt_app
       POSTGRES_USER: smrt_app

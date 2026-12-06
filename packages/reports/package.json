@@ -85,15 +85,15 @@
   "devDependencies": {
     "@happyvertical/smrt-scanner": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@types/node": "24.13.6",
+    "@types/node": "26.6.11",
     "typescript": "6.0.3",
     "vite": "8.1.6",
     "vitest": "4.1.10",
-    "@sveltejs/package": "^2.5.8",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/svelte": "^5.4.2",
-    "svelte-check": "^4.7.6",
-    "svelte": "^5.57.1"
+    "svelte-check": "^4.7.9",
+    "svelte": "^5.60.2"
   },
   "keywords": [
     "ai",
