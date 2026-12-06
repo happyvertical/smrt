@@ -668,7 +668,7 @@ cargo test --locked
   empty data directory: ready origin in the log, window opened on origin plus
   `ownerClaimRoute`, health 200, data directory created, the owner link
   answering `403` without the launch secret (and for a wrong secret and a
-  foreign `Host`), no secret or token in the wrapper log, an orderly quit and no sidecar left. The local runtime now
+  foreign `Host`), `/setup` answering 200 with reopen guidance, a signed-out `/` that answers 200 with the same page check or redirects (302, 303 or 307) to exactly `/setup` as cookbook-template apps do (smrt#5764), no secret or token in the wrapper log, an orderly quit and no sidecar left. The local runtime now
   opens its database on Windows through `@happyvertical/sql`'s
   `windowsCustody.verify` (smrt#4837), so the Windows leg can pass, but no green
   `windows-latest` run is recorded yet; the Windows and Linux legs stay
