@@ -211,6 +211,10 @@
     "kind": "interface",
     "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
   },
+  "roadmaps": {
+    "kind": "interface",
+    "reason": "Library-authored package and model presentation is explicitly cataloged in English and Spanish; item titles, notes, evidence, group names, template text, IDs, filters and model records remain supplied content."
+  },
   "sales": {
     "kind": "interface",
     "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."

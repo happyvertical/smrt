@@ -140,6 +140,11 @@
     "@happyvertical/smrt-properties:Property",
     "@happyvertical/smrt-properties:Zone",
     "@happyvertical/smrt-reports:RuntimeReport",
+    "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+    "@happyvertical/smrt-roadmaps:RoadmapChange",
+    "@happyvertical/smrt-roadmaps:RoadmapGroup",
+    "@happyvertical/smrt-roadmaps:RoadmapItem",
+    "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
     "@happyvertical/smrt-sales:Agreement",
     "@happyvertical/smrt-sales:AttributionException",
     "@happyvertical/smrt-sales:AttributionPolicy",
@@ -9423,6 +9428,264 @@
       "synthetic": false
     },
     {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+      "field": "blockedByItemId",
+      "labelKey": "roadmaps.fields.RoadmapBlocker.blockedByItemId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+      "field": "itemId",
+      "labelKey": "roadmaps.fields.RoadmapBlocker.itemId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+      "field": "metaId",
+      "labelKey": "roadmaps.fields.RoadmapBlocker.metaId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+      "field": "metaType",
+      "labelKey": "roadmaps.fields.RoadmapBlocker.metaType.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "action",
+      "labelKey": "roadmaps.fields.RoadmapChange.action.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "actorId",
+      "labelKey": "roadmaps.fields.RoadmapChange.actorId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "actorKind",
+      "labelKey": "roadmaps.fields.RoadmapChange.actorKind.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "fromValue",
+      "labelKey": "roadmaps.fields.RoadmapChange.fromValue.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "itemId",
+      "labelKey": "roadmaps.fields.RoadmapChange.itemId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "metaId",
+      "labelKey": "roadmaps.fields.RoadmapChange.metaId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "metaType",
+      "labelKey": "roadmaps.fields.RoadmapChange.metaType.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "note",
+      "labelKey": "roadmaps.fields.RoadmapChange.note.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "occurredAt",
+      "labelKey": "roadmaps.fields.RoadmapChange.occurredAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+      "field": "toValue",
+      "labelKey": "roadmaps.fields.RoadmapChange.toValue.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "key",
+      "labelKey": "roadmaps.fields.RoadmapGroup.key.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "metaId",
+      "labelKey": "roadmaps.fields.RoadmapGroup.metaId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "metaType",
+      "labelKey": "roadmaps.fields.RoadmapGroup.metaType.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "name",
+      "labelKey": "roadmaps.fields.RoadmapGroup.name.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "role",
+      "labelKey": "roadmaps.fields.RoadmapGroup.role.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "sortOrder",
+      "labelKey": "roadmaps.fields.RoadmapGroup.sortOrder.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "evidence",
+      "labelKey": "roadmaps.fields.RoadmapItem.evidence.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "groupKey",
+      "labelKey": "roadmaps.fields.RoadmapItem.groupKey.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "isMilestone",
+      "labelKey": "roadmaps.fields.RoadmapItem.isMilestone.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "lastActorId",
+      "labelKey": "roadmaps.fields.RoadmapItem.lastActorId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "lastActorKind",
+      "labelKey": "roadmaps.fields.RoadmapItem.lastActorKind.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "metaId",
+      "labelKey": "roadmaps.fields.RoadmapItem.metaId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "metaType",
+      "labelKey": "roadmaps.fields.RoadmapItem.metaType.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "needsOwnerSignOff",
+      "labelKey": "roadmaps.fields.RoadmapItem.needsOwnerSignOff.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "role",
+      "labelKey": "roadmaps.fields.RoadmapItem.role.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "signOffState",
+      "labelKey": "roadmaps.fields.RoadmapItem.signOffState.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "sortOrder",
+      "labelKey": "roadmaps.fields.RoadmapItem.sortOrder.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "status",
+      "labelKey": "roadmaps.fields.RoadmapItem.status.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "summary",
+      "labelKey": "roadmaps.fields.RoadmapItem.summary.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "templateItemKey",
+      "labelKey": "roadmaps.fields.RoadmapItem.templateItemKey.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "templateKey",
+      "labelKey": "roadmaps.fields.RoadmapItem.templateKey.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "title",
+      "labelKey": "roadmaps.fields.RoadmapItem.title.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "waitingNote",
+      "labelKey": "roadmaps.fields.RoadmapItem.waitingNote.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "waitingOwner",
+      "labelKey": "roadmaps.fields.RoadmapItem.waitingOwner.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+      "field": "completed",
+      "labelKey": "roadmaps.fields.RoadmapWorkLink.completed.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+      "field": "completedAt",
+      "labelKey": "roadmaps.fields.RoadmapWorkLink.completedAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+      "field": "externalId",
+      "labelKey": "roadmaps.fields.RoadmapWorkLink.externalId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+      "field": "externalType",
+      "labelKey": "roadmaps.fields.RoadmapWorkLink.externalType.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+      "field": "itemId",
+      "labelKey": "roadmaps.fields.RoadmapWorkLink.itemId.label",
+      "synthetic": false
+    },
+    {
       "objectRef": "@happyvertical/smrt-sales:Agreement",
       "field": "amendmentPredecessorEnd",
       "labelKey": "sales.fields.Agreement.amendmentPredecessorEnd.label",
@@ -15957,6 +16220,11 @@
     "@happyvertical/smrt-reports:SmrtReportRun",
     "@happyvertical/smrt-reports:SmrtReportSchedule",
     "@happyvertical/smrt-reports:SmrtReportWatermark",
+    "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+    "@happyvertical/smrt-roadmaps:RoadmapChange",
+    "@happyvertical/smrt-roadmaps:RoadmapGroup",
+    "@happyvertical/smrt-roadmaps:RoadmapItem",
+    "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
     "@happyvertical/smrt-sales:Agreement",
     "@happyvertical/smrt-sales:AttributionException",
     "@happyvertical/smrt-sales:AttributionPolicy",
@@ -16246,6 +16514,11 @@
     "@happyvertical/smrt-reports:SmrtReportRun",
     "@happyvertical/smrt-reports:SmrtReportSchedule",
     "@happyvertical/smrt-reports:SmrtReportWatermark",
+    "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+    "@happyvertical/smrt-roadmaps:RoadmapChange",
+    "@happyvertical/smrt-roadmaps:RoadmapGroup",
+    "@happyvertical/smrt-roadmaps:RoadmapItem",
+    "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
     "@happyvertical/smrt-sales:Agreement",
     "@happyvertical/smrt-sales:AttributionException",
     "@happyvertical/smrt-sales:AttributionPolicy",
@@ -16819,6 +17092,12 @@
       "packageName": "@happyvertical/smrt-reports",
       "labelKey": "reports.package.label",
       "descriptionKey": "reports.package.description"
+    },
+    {
+      "id": "roadmaps",
+      "packageName": "@happyvertical/smrt-roadmaps",
+      "labelKey": "roadmaps.package.label",
+      "descriptionKey": "roadmaps.package.description"
     },
     {
       "id": "sales",

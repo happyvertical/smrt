@@ -1096,6 +1096,15 @@
       "@happyvertical/smrt-reports/svelte": [
         "./packages/reports/src/svelte/index.ts"
       ],
+      "@happyvertical/smrt-roadmaps": [
+        "./packages/roadmaps/src/index.ts"
+      ],
+      "@happyvertical/smrt-roadmaps/i18n/catalog": [
+        "./packages/roadmaps/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-roadmaps/i18n/catalogs": [
+        "./packages/roadmaps/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-sales": [
         "./packages/sales/src/index.ts"
       ],

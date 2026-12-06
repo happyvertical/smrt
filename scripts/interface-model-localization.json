@@ -171,7 +171,7 @@
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:AgentSession",
     "sourcePath": "packages/chat/src/models/AgentSession.ts",
-    "sourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b",
+    "sourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24",
     "labelKey": "chat.models.AgentSession.label",
     "descriptionKey": "chat.models.AgentSession.description"
   },
@@ -211,7 +211,7 @@
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:ChatThread",
     "sourcePath": "packages/chat/src/models/ChatThread.ts",
-    "sourceSha256": "43a90c12f5be190705dad00d6f8de494ab3c4929a0a07ac8fd14443e7c17af49",
+    "sourceSha256": "be2f9893e49166b36224ec51ede5271d04a36ba181b097546b3736e3ebbf4734",
     "labelKey": "chat.models.ChatThread.label",
     "descriptionKey": "chat.models.ChatThread.description"
   },
@@ -1558,6 +1558,46 @@
     "sourceSha256": "7b5c72be571be0c52af646ffb22fac07defbeb297d26439c2ef0a6fa135a26e4",
     "labelKey": "reports.models.SmrtReportWatermark.label",
     "descriptionKey": null
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapBlocker.ts",
+    "sourceSha256": "196a8e33e588fb8c50984fa49814d6792083259fc9bc50739cbe67295db49dce",
+    "labelKey": "roadmaps.models.RoadmapBlocker.label",
+    "descriptionKey": "roadmaps.models.RoadmapBlocker.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapChange.ts",
+    "sourceSha256": "da5b3368b94956a82833f7095c9703f4be8f283dfe948080d4131e0f16300885",
+    "labelKey": "roadmaps.models.RoadmapChange.label",
+    "descriptionKey": "roadmaps.models.RoadmapChange.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
+    "sourceSha256": "94fdba8c4fcb69164ab8c69ad5381887f9bedcfb9d5808657781d9ed1e6c722c",
+    "labelKey": "roadmaps.models.RoadmapGroup.label",
+    "descriptionKey": "roadmaps.models.RoadmapGroup.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
+    "sourceSha256": "130bb597e8c7721a94f70597720bddc5528cb1c19e229c6bb95d9811bff2174c",
+    "labelKey": "roadmaps.models.RoadmapItem.label",
+    "descriptionKey": "roadmaps.models.RoadmapItem.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
+    "sourceSha256": "ffcd82f9e5a09fa9fb6b06d7dc00679d960029975f7b20355a0913d1d909e796",
+    "labelKey": "roadmaps.models.RoadmapWorkLink.label",
+    "descriptionKey": "roadmaps.models.RoadmapWorkLink.description"
   },
   {
     "package": "sales",

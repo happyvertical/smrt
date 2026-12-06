@@ -90,6 +90,7 @@ export const TIERS = {
   projects: 'T3',
   prompts: 'T3',
   properties: 'T3',
+  roadmaps: 'T3',
   sites: 'T3',
   'smrt-dev-mcp': 'T3',
   'smrt-mobile-contract': 'T3',
