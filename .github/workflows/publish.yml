@@ -965,14 +965,15 @@ jobs:
           RELEASE_NOTES="${RELEASE_NOTES} separate best-effort follow-up; see"
           RELEASE_NOTES="${RELEASE_NOTES} the Mirror Release to npmjs job of"
           RELEASE_NOTES="${RELEASE_NOTES} this run for its result."
-          RELEASE_NOTES="${RELEASE_NOTES}"$'\n\n'"Full Changelog: "
-          RELEASE_NOTES="${RELEASE_NOTES}https://github.com/"
-          RELEASE_NOTES="${RELEASE_NOTES}${GITHUB_REPOSITORY}/compare/"
-          RELEASE_NOTES="${RELEASE_NOTES}v$PREVIOUS_VERSION...v$RELEASE_VERSION"
 
+          # --generate-notes appends the merged pull requests (grouped by
+          # label) and the compare link since the previous release, below the
+          # package note, so each release says what changed (#6004).
           gh release create "v$RELEASE_VERSION" \
             --title "v$RELEASE_VERSION" \
             --notes "$RELEASE_NOTES" \
+            --generate-notes \
+            --notes-start-tag "v$PREVIOUS_VERSION" \
             --latest
 
   publish-release:
@@ -1226,14 +1227,15 @@ jobs:
           RELEASE_NOTES="${RELEASE_NOTES} separate best-effort follow-up; see"
           RELEASE_NOTES="${RELEASE_NOTES} the Mirror Release to npmjs job of"
           RELEASE_NOTES="${RELEASE_NOTES} this run for its result."
-          RELEASE_NOTES="${RELEASE_NOTES}"$'\n\n'"Full Changelog: "
-          RELEASE_NOTES="${RELEASE_NOTES}https://github.com/"
-          RELEASE_NOTES="${RELEASE_NOTES}${GITHUB_REPOSITORY}/compare/"
-          RELEASE_NOTES="${RELEASE_NOTES}v$PREVIOUS_VERSION...v$RELEASE_VERSION"
 
+          # --generate-notes appends the merged pull requests (grouped by
+          # label) and the compare link since the previous release, below the
+          # package note, so each release says what changed (#6004).
           gh release create "v$RELEASE_VERSION" \
             --title "v$RELEASE_VERSION" \
             --notes "$RELEASE_NOTES" \
+            --generate-notes \
+            --notes-start-tag "v$PREVIOUS_VERSION" \
             --latest
 
   # A release is complete once it is on the primary. Mirroring it to npmjs is
