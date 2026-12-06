@@ -267,4 +267,31 @@ describe('accountMenu={{ compact: true }} and single-row leftSidebar.footer', ()
       view.unmount();
     }
   });
+
+  it('reserves zero floating space when header={false}, right edge is disabled, and floating layout trigger is none', async () => {
+    await renderHarness({
+      header: false,
+      layoutEditing: { floating: true, trigger: 'none' },
+      config: { left: { initial: 'expanded' }, right: false },
+    });
+    expect(
+      container.querySelector('[data-testid="layout-edit-toggle"]'),
+    ).toBeNull();
+    const shell = container.querySelector<HTMLElement>('.smrt-admin-shell');
+    expect(
+      shell?.style
+        .getPropertyValue('--smrt-shell-floating-reserve-main')
+        .trim(),
+    ).toBe('0px');
+    expect(
+      shell?.style
+        .getPropertyValue('--smrt-shell-floating-reserve-inline')
+        .trim(),
+    ).toBe('0px');
+    expect(
+      shell?.style
+        .getPropertyValue('--smrt-shell-floating-reserve-block')
+        .trim(),
+    ).toBe('0px');
+  });
 });

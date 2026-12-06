@@ -250,6 +250,19 @@ const paletteLayers = $derived(
   groups.filter((group) => group.items.length > 0),
 );
 
+const paletteRootItems = $derived(
+  navPresentation === 'palette'
+    ? items.filter((item) =>
+        Boolean(
+          item.children?.length ||
+            item.action ||
+            item.kind === 'project' ||
+            item.kind === 'context',
+        ),
+      )
+    : [],
+);
+
 function hasSubLayerContent(item: ShellNavItem): boolean {
   return Boolean(
     item.kind === 'project' ||
@@ -554,13 +567,18 @@ function layerPanelId(id: string): string {
       </div>
     {/if}
 
-    {#if paletteLayers.length > 0}
+    {#if paletteLayers.length > 0 || (paletteRootItems.length > 0 && !collapsed)}
       <div
         class="smrt-tenant-nav__layers"
         role="group"
         aria-label={t(M['ui.tenant_nav.layers_label'])}
         data-smrt-part="layers"
       >
+        {#if paletteRootItems.length > 0 && !collapsed}
+          <div class="smrt-tenant-nav__layer-items" data-smrt-part="list">
+            {@render navItems(paletteRootItems)}
+          </div>
+        {/if}
         {#each paletteLayers as group (groupId(group))}
           {@const gid = groupId(group)}
           {@const href = groupHref(group)}

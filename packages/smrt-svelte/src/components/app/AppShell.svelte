@@ -438,6 +438,7 @@ const layoutFloating = $derived(
 const layoutTriggerHidden = $derived(
   typeof layoutEditing === 'object' && layoutEditing.trigger === 'none',
 );
+const floatingTriggerShown = $derived(layoutFloating && !layoutTriggerHidden);
 const SHELL_LAYOUT_EDIT_ITEM_ID = 'item:layout-edit';
 // The shell itself sits above its Provider: seed its own request-local reader
 // synchronously as well, so shell labels translate on the first SSR render.
@@ -831,7 +832,7 @@ const providerUser = $derived(user as unknown as User | null);
 // the right sidebar (header hidden) or the top of main (neither); reserve that room so it covers no
 // control. AdminShell reads these custom properties.
 const floatingReserve = $derived.by(() => {
-  if (!layoutFloating) return undefined;
+  if (!floatingTriggerShown) return undefined;
   const size = 'calc(2.75rem + var(--smrt-spacing-3))';
   const headerShown = headerEnabled && shell.isRegionVisible('header');
   // Header hidden: the button sits over whichever region is topmost at the
@@ -1344,7 +1345,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
       {#if editing}
         <div class="smrt-layout-live" aria-live="assertive" aria-atomic="true" data-smrt-part="status">{slotSortable.announcement}</div>
       {/if}
-      {#if layoutFloating && !layoutTriggerHidden}
+      {#if floatingTriggerShown}
         {@render layoutToggle()}
       {/if}
       {#if dock}

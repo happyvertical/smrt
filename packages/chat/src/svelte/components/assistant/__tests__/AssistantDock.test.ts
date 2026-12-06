@@ -1494,5 +1494,70 @@ describe('AssistantDock (mounted component)', () => {
         expect(onthreadopen).toHaveBeenCalledWith(existing.id);
       });
     });
+
+    it('keeps requestedThreadId active in single mode over automatic startup and bounds long scope-derived titles', async () => {
+      const transport = createInMemoryAssistantTransport();
+      const older = await transport.createThread('Older thread');
+      await transport.sendMessage({
+        threadId: older.id,
+        content: 'Older thread reply',
+        clientRequestId: 'old-1',
+      });
+      const newer = await transport.createThread('Newer thread');
+      await transport.sendMessage({
+        threadId: newer.id,
+        content: 'Newer thread reply',
+        clientRequestId: 'new-1',
+      });
+      const onthreadopen = vi.fn();
+
+      render(AssistantDock, {
+        props: {
+          transport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          conversations: 'single',
+          requestedThreadId: older.id,
+          onthreadopen,
+        },
+      });
+
+      expect(await screen.findByText('Older thread reply')).toBeInTheDocument();
+      expect(screen.queryByText('Newer thread reply')).not.toBeInTheDocument();
+      expect(onthreadopen).toHaveBeenCalledWith(older.id);
+
+      // Long valid contextScope.label (>200 chars) derives a <=200-char title while keeping full scope label.
+      const multiTransport = createInMemoryAssistantTransport();
+      const createSpy = vi.spyOn(multiTransport, 'createThread');
+      const longLabel = `Case ${'x'.repeat(245)}`;
+      const controllerRef: { current?: AssistantDockController } = {};
+      render(AssistantDock, {
+        props: {
+          transport: multiTransport,
+          registry: createDataSurfaceRegistry(),
+          contextMode: 'server',
+          oncontroller: (ctrl) => {
+            controllerRef.current = ctrl;
+          },
+          createThreadOptions: {
+            contextScope: {
+              sectionId: 'support',
+              label: longLabel,
+            },
+          },
+        },
+      });
+
+      const newButtons = await screen.findAllByRole('button', {
+        name: /New conversation/i,
+      });
+      await userEvent.click(newButtons[newButtons.length - 1]);
+      expect(createSpy).toHaveBeenCalledWith(longLabel.slice(0, 200), {
+        contextScope: {
+          sectionId: 'support',
+          label: longLabel,
+        },
+      });
+    });
   });
 });

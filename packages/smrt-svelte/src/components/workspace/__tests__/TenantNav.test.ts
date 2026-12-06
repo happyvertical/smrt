@@ -918,5 +918,59 @@ describe('TenantNav', () => {
         unmount(treeComp);
       }
     });
+
+    it('preserves top-level item child links and actions when switching from contextual-tree to palette', () => {
+      const items = [
+        {
+          id: 'project:top',
+          href: '/projects/top',
+          label: 'Top Project',
+          icon: 'folder',
+          kind: 'project' as const,
+          action: {
+            href: '/questions?project=top',
+            label: 'Top Project questions',
+            badge: 3,
+          },
+          children: [
+            {
+              id: 'chat:top-1',
+              href: '/projects/top?thread=1',
+              label: 'Top Thread',
+              kind: 'session' as const,
+            },
+          ],
+        },
+      ];
+      const paletteComp = mount(TenantNav, {
+        target: container,
+        props: {
+          navPresentation: 'palette',
+          currentHref: '/projects/top',
+          items,
+        },
+      });
+      try {
+        expect(
+          container.querySelector(
+            '.smrt-tenant-nav__tool[href="/projects/top"]',
+          ),
+        ).not.toBeNull();
+        expect(
+          container.querySelector('a[aria-label="Top Project questions"]'),
+        ).not.toBeNull();
+        const toggle = container.querySelector(
+          'button[aria-label="Expand Top Project"]',
+        ) as HTMLButtonElement;
+        expect(toggle).not.toBeNull();
+        fireEvent.click(toggle);
+        flushSync();
+        expect(
+          container.querySelector('a[href="/projects/top?thread=1"]'),
+        ).not.toBeNull();
+      } finally {
+        unmount(paletteComp);
+      }
+    });
   });
 });

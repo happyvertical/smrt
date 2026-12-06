@@ -5645,5 +5645,24 @@ describe('mountAssistantRoutes', () => {
       body: { title: 'Bad scope', contextScope: ['not-an-object'] },
     });
     expect(badScope.status).toBe(400);
+
+    // Parallel scoped creates for the same existing session keep every thread's scope.
+    const scopeA = { sectionId: 'sales', parentId: 'deal-1', label: 'Deal 1' };
+    const scopeB = {
+      sectionId: 'support',
+      parentId: 'case-2',
+      label: 'Case 2',
+    };
+    const [parallelA, parallelB] = await Promise.all([
+      transport.createThread('Parallel A', { contextScope: scopeA }),
+      transport.createThread('Parallel B', { contextScope: scopeB }),
+    ]);
+    expect(parallelA.contextScope).toEqual(scopeA);
+    expect(parallelB.contextScope).toEqual(scopeB);
+
+    const listedAfterParallel = await transport.listThreads();
+    const byId = new Map(listedAfterParallel.map((t) => [t.id, t]));
+    expect(byId.get(parallelA.id)?.contextScope).toEqual(scopeA);
+    expect(byId.get(parallelB.id)?.contextScope).toEqual(scopeB);
   });
 });

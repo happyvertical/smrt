@@ -645,7 +645,7 @@ async function retryConversation() {
 }
 
 $effect(() => {
-  if (conversations !== 'single') return;
+  if (conversations !== 'single' || requestedThreadId) return;
   if (
     controller.threadsLoading ||
     controller.activeThreadId ||
@@ -714,10 +714,15 @@ async function handleCreateThread() {
   closeThreads();
   try {
     const createOpts = resolvedCreateThreadOptions();
-    const title =
+    const rawTitle = (
       defaultThreadTitle ||
       createOpts?.contextScope?.label ||
-      t(L['chat.assistantdock.new_conversation']);
+      ''
+    )
+      .trim()
+      .slice(0, 200)
+      .trim();
+    const title = rawTitle || t(L['chat.assistantdock.new_conversation']);
     const thread = await controller.createThread(title, createOpts);
     await controller.openThread(thread.id);
     if (controller.activeThreadId === thread.id) {

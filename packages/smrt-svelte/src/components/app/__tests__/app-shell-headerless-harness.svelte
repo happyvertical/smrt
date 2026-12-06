@@ -33,7 +33,11 @@ let {
   dockToggles?: DockToggle[];
   layoutEditing?:
     | boolean
-    | { slot?: 'leftSidebar.footer' | 'header.end'; floating?: boolean };
+    | {
+        slot?: 'leftSidebar.footer' | 'header.end';
+        floating?: boolean;
+        trigger?: 'button' | 'none';
+      };
   edgeToggles?: boolean | Record<string, boolean>;
   phoneTabBar?: boolean;
   config?: ShellPanelDefaults;

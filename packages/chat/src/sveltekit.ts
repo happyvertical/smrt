@@ -973,6 +973,30 @@ function readThreadContextScopes(
   return out;
 }
 
+const sessionScopeLocks = new Map<string, Promise<void>>();
+
+async function withSessionScopeLock<T>(
+  key: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const prev = sessionScopeLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current);
+  sessionScopeLocks.set(key, chained);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (sessionScopeLocks.get(key) === chained) {
+      sessionScopeLocks.delete(key);
+    }
+  }
+}
+
 /** Map a persisted thread to the wire. */
 export function toAssistantThreadWire(
   thread: ChatThread,
@@ -2177,33 +2201,40 @@ export function mountAssistantRoutes(
     const { principal } = context;
     const chat = await chatFor(context);
     const allowedTools = await allowedToolsFor(context);
-    const { session } = await chat.createAgentSession({
-      tenantId: principal.tenantId,
-      agentId,
-      actorProfileId: principal.profileId,
-      allowedTools,
-      sessionKey: dockSessionKey,
-    });
-    if (!session.chatRoomId) throw new Error('Assistant session has no room');
-    const thread = await chat.startThread({
-      tenantId: principal.tenantId,
-      roomId: session.chatRoomId,
-      actorProfileId: principal.profileId,
-      title,
-    });
-    if (parsedScope.scope) {
-      const existingScopes = readThreadContextScopes(session);
-      await session.updateSessionContext({
-        [SESSION_THREAD_SCOPES_FIELD]: {
-          ...existingScopes,
-          [String(thread.id)]: parsedScope.scope,
-        },
-      });
-    }
-    return json(
-      { thread: toAssistantThreadWire(thread, parsedScope.scope) },
-      201,
+    const scopeLockKey = `${principal.tenantId}:${agentId}:${principal.profileId}:${dockSessionKey ?? ''}`;
+    const { thread, scope } = await withSessionScopeLock(
+      scopeLockKey,
+      async () => {
+        const { session } = await chat.createAgentSession({
+          tenantId: principal.tenantId,
+          agentId,
+          actorProfileId: principal.profileId,
+          allowedTools,
+          sessionKey: dockSessionKey,
+        });
+        if (!session.chatRoomId) {
+          throw new Error('Assistant session has no room');
+        }
+        const createdThread = await chat.startThread({
+          tenantId: principal.tenantId,
+          roomId: session.chatRoomId,
+          actorProfileId: principal.profileId,
+          title,
+        });
+        if (parsedScope.scope) {
+          const freshSession = (await findSession(chat, principal)) ?? session;
+          const existingScopes = readThreadContextScopes(freshSession);
+          await freshSession.updateSessionContext({
+            [SESSION_THREAD_SCOPES_FIELD]: {
+              ...existingScopes,
+              [String(createdThread.id)]: parsedScope.scope,
+            },
+          });
+        }
+        return { thread: createdThread, scope: parsedScope.scope };
+      },
     );
+    return json({ thread: toAssistantThreadWire(thread, scope) }, 201);
   };
 
   const loadMessages = async (
