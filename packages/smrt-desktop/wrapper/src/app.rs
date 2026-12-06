@@ -25,11 +25,15 @@ use crate::process::{
 };
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
+#[cfg(target_os = "macos")]
+use crate::updater;
 
 pub(crate) const MAIN_WINDOW: &str = "main";
 const CLOUD_WINDOW: &str = "cloud";
 const TRAY_OPEN: &str = "smrt-desktop:show-window";
 const TRAY_RETRY: &str = "smrt-desktop:restart-companion";
+#[cfg(target_os = "macos")]
+const TRAY_UPDATE: &str = "smrt-desktop:check-for-updates";
 const TRAY_QUIT: &str = "smrt-desktop:quit";
 const LOG_FILE: &str = "supervisor.log";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/32x32.png");
@@ -41,23 +45,82 @@ struct TrayUi {
     tray: TrayIcon<Wry>,
     status: MenuItem<Wry>,
     retry: MenuItem<Wry>,
+    #[cfg(target_os = "macos")]
+    update: Option<MenuItem<Wry>>,
 }
 
 #[derive(Default)]
-struct Wrapper {
+pub(crate) struct Wrapper {
     supervisor: Mutex<Option<Supervisor>>,
     tray: Mutex<Option<TrayUi>>,
-    quitting: AtomicBool,
+    lifecycle: Mutex<Lifecycle>,
     shown_once: AtomicBool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Lifecycle {
+    #[default]
+    Running,
+    #[cfg(target_os = "macos")]
+    CheckingForUpdate,
+    #[cfg(target_os = "macos")]
+    InstallingUpdate,
+    #[cfg(target_os = "macos")]
+    RepairRequired,
+    Quitting,
+}
+
+impl Lifecycle {
+    fn start_quit(&mut self) -> bool {
+        match self {
+            Self::Quitting => return false,
+            #[cfg(target_os = "macos")]
+            Self::InstallingUpdate => return false,
+            _ => {}
+        }
+        *self = Self::Quitting;
+        true
+    }
+
+    #[cfg(target_os = "macos")]
+    fn transition(&mut self, from: Self, to: Self) -> bool {
+        if *self != from {
+            return false;
+        }
+        *self = to;
+        true
+    }
 }
 
 impl Wrapper {
     fn is_quitting(&self) -> bool {
-        self.quitting.load(Ordering::SeqCst)
+        *locked(&self.lifecycle) == Lifecycle::Quitting
     }
 
     fn start_quit(&self) -> bool {
-        !self.quitting.swap(true, Ordering::SeqCst)
+        locked(&self.lifecycle).start_quit()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn lifecycle(&self) -> Lifecycle {
+        *locked(&self.lifecycle)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn transition(&self, from: Lifecycle, to: Lifecycle) -> bool {
+        locked(&self.lifecycle).transition(from, to)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn record_restore_failure(&self, error: &tauri_plugin_updater::Error) -> bool {
+        if !matches!(
+            error,
+            tauri_plugin_updater::Error::PreviousAppNotRestored(_)
+        ) {
+            return false;
+        }
+        self.transition(Lifecycle::InstallingUpdate, Lifecycle::RepairRequired);
+        true
     }
 }
 
@@ -65,6 +128,8 @@ impl Wrapper {
 enum TrayAction {
     ShowWindow,
     RestartCompanion,
+    #[cfg(target_os = "macos")]
+    CheckForUpdates,
     Quit,
 }
 
@@ -73,6 +138,8 @@ impl TrayAction {
         match id {
             TRAY_OPEN => Some(Self::ShowWindow),
             TRAY_RETRY => Some(Self::RestartCompanion),
+            #[cfg(target_os = "macos")]
+            TRAY_UPDATE => Some(Self::CheckForUpdates),
             TRAY_QUIT => Some(Self::Quit),
             _ => None,
         }
@@ -226,17 +293,19 @@ impl ManagedChild for TauriChild {
     }
 }
 
-fn show_product_window(app: &AppHandle) {
+pub(crate) fn product_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    app.get_webview_window(MAIN_WINDOW)
+        .or_else(|| app.get_webview_window(CLOUD_WINDOW))
+}
+
+pub(crate) fn show_product_window(app: &AppHandle) {
     if app
         .try_state::<Wrapper>()
         .is_some_and(|wrapper| wrapper.is_quitting())
     {
         return;
     }
-    if let Some(window) = app
-        .get_webview_window(MAIN_WINDOW)
-        .or_else(|| app.get_webview_window(CLOUD_WINDOW))
-    {
+    if let Some(window) = product_window(app) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -266,6 +335,12 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
             let _ = ui.status.set_text(&status);
             let _ = ui.retry.set_enabled(retryable);
             let _ = ui.tray.set_tooltip(Some(&status));
+            #[cfg(target_os = "macos")]
+            if wrapper.lifecycle() == Lifecycle::RepairRequired {
+                if let Some(update) = &ui.update {
+                    let _ = update.set_enabled(false);
+                }
+            }
         }
         let Some(target) = ready_url else { return };
         let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
@@ -338,7 +413,16 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
     let retry = MenuItem::with_id(app, TRAY_RETRY, "Restart", false, None::<&str>)?;
     let quit = MenuItem::with_id(app, TRAY_QUIT, "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&status, &open, &retry, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&status, &open, &retry, &separator])?;
+    #[cfg(target_os = "macos")]
+    let update = if updater::configured(app) {
+        let item = MenuItem::with_id(app, TRAY_UPDATE, "Check for Updates…", true, None::<&str>)?;
+        menu.append(&item)?;
+        Some(item)
+    } else {
+        None
+    };
+    menu.append(&quit)?;
     let tray = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY_ICON)?)
         .tooltip("Starting\u{2026}")
@@ -355,6 +439,8 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
                         }
                     }
                 }
+                #[cfg(target_os = "macos")]
+                Some(TrayAction::CheckForUpdates) => updater::check(app),
                 Some(TrayAction::Quit) => begin_quit(app),
                 None => {}
             },
@@ -364,6 +450,8 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
         tray,
         status,
         retry,
+        #[cfg(target_os = "macos")]
+        update,
     })
 }
 
@@ -392,6 +480,46 @@ fn stop_supervisor(app: &AppHandle) {
     if let Some(supervisor) = supervisor {
         supervisor.shutdown();
     }
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn install_update(
+    app: &AppHandle,
+    update: tauri_plugin_updater::Update,
+    bytes: Vec<u8>,
+) -> Result<(), &'static str> {
+    let wrapper = app.state::<Wrapper>();
+    let supervisor = locked(&wrapper.supervisor).take();
+    if let Some(previous) = &supervisor {
+        if !previous.shutdown_confirmed() {
+            *locked(&wrapper.supervisor) = supervisor;
+            return Err(
+                "The companion could not be stopped. Quit and reopen the app before trying again.",
+            );
+        }
+    }
+
+    match update.install(bytes) {
+        Ok(()) => return Ok(()),
+        Err(error) if wrapper.record_restore_failure(&error) => {
+            publish(app, "Reinstall required".into(), false, None);
+            return Err(
+                "The previous app could not be restored. Quit and manually reinstall the app.",
+            );
+        }
+        Err(_) => {}
+    }
+
+    if let Some(previous) = supervisor {
+        match previous.restart_stopped() {
+            Ok(restarted) => *locked(&wrapper.supervisor) = Some(restarted),
+            Err(_) => {
+                publish(app, "Companion unavailable".into(), false, None);
+                return Err("The update could not be installed and the companion could not restart. Quit and reopen the app.");
+            }
+        }
+    }
+    Err("The update could not be installed. You can try again later.")
 }
 
 fn build_local_window(
@@ -661,11 +789,15 @@ pub fn run() {
         builder =
             builder.register_uri_scheme_protocol("smrt-document", crate::document_ui::protocol);
     }
+    // Must be registered first. A second launch focuses the first window.
+    builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        show_product_window(app);
+    }));
+    #[cfg(target_os = "macos")]
+    if let Some(updater) = updater::native_plugin(context.config()) {
+        builder = builder.plugin(updater);
+    }
     let app = builder
-        // Must be registered first. A second launch focuses the first window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_product_window(app);
-        }))
         .plugin(tauri_plugin_shell::init())
         .setup(move |app| setup(app, cloud))
         .on_window_event(|window, event| {
@@ -799,6 +931,67 @@ mod tests {
         assert_eq!(admitted, 1);
         assert!(wrapper.is_quitting());
         assert!(!wrapper.start_quit());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn tray_update_is_a_distinct_native_action() {
+        assert_eq!(
+            TrayAction::from_menu_id(TRAY_UPDATE),
+            Some(TrayAction::CheckForUpdates)
+        );
+        assert_eq!(TrayAction::from_menu_id("plugin:updater|check"), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn cancel_or_check_failure_allows_another_check_and_quit_cancels_install() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, Running));
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.start_quit());
+        assert!(!wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        assert!(!wrapper.transition(CheckingForUpdate, Running));
+        assert_eq!(wrapper.lifecycle(), Quitting);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_admitted_install_owns_shutdown_and_failure_reenables_quit() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.start_quit());
+        let error = tauri_plugin_updater::Error::Io(io::Error::other("replace failed"));
+        assert!(!wrapper.record_restore_failure(&error));
+        assert!(wrapper.transition(InstallingUpdate, CheckingForUpdate));
+        assert!(wrapper.start_quit());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn failed_bundle_restore_blocks_further_updates_and_allows_quit_without_a_companion() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        let error = tauri_plugin_updater::Error::PreviousAppNotRestored("previous.app".into());
+        assert!(wrapper.record_restore_failure(&error));
+        assert_eq!(wrapper.lifecycle(), RepairRequired);
+        // Neither an already-dispatched check nor finishing and dismissing the
+        // native error dialog may return to the runnable state.
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.transition(InstallingUpdate, CheckingForUpdate));
+        assert!(!wrapper.transition(CheckingForUpdate, Running));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(locked(&wrapper.supervisor).is_none());
+        assert!(wrapper.start_quit());
+        assert_eq!(wrapper.lifecycle(), Quitting);
     }
 
     #[test]
