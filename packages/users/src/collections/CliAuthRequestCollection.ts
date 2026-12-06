@@ -44,6 +44,11 @@ export interface ApprovedCliAuthRequestSnapshot {
   userId: string;
 }
 
+interface ConsumedDeviceEnrollment {
+  sessionId: string;
+  expiresAt: Date;
+}
+
 class CliAuthApprovalLostError extends Error {}
 
 export class CliAuthEnrollmentAuthorityError extends Error {}
@@ -238,12 +243,21 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
    * The conditional update is the arbiter: concurrent exchangers may observe
    * the same candidate, but only one can change `approved` to `consumed` while
    * matching the same session id. The winning transaction returns the token
-   * from its locked candidate and clears it from durable storage.
+   * from its locked candidate and clears it from durable storage. Restricted
+   * exchanges also return the session's persisted expiry from the same update.
    */
   async consumeApprovedSession(
     deviceCodeHash: string,
+    enrollmentIntent?: null,
+  ): Promise<string | null>;
+  async consumeApprovedSession(
+    deviceCodeHash: string,
+    enrollmentIntent: string,
+  ): Promise<ConsumedDeviceEnrollment | null>;
+  async consumeApprovedSession(
+    deviceCodeHash: string,
     enrollmentIntent: string | null = null,
-  ): Promise<string | null> {
+  ): Promise<string | ConsumedDeviceEnrollment | null> {
     const transaction = this.db.transaction?.bind(this.db);
     if (!transaction) {
       throw new Error(
@@ -284,18 +298,37 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
         typeof candidate?.session_id === 'string' ? candidate.session_id : null;
       if (!id || !sessionId) return null;
 
+      const returning =
+        enrollmentIntent === null
+          ? 'id'
+          : 'id, (SELECT expires_at FROM sessions WHERE sessions.id = ?) AS session_expires_at';
       const consumed = await tx.query(
         `UPDATE ${this.tableName}
          SET status = 'consumed', session_id = NULL, updated_at = ?
          WHERE id = ? AND status = 'approved' AND session_id = ?
            AND ${scope.predicate}
-         RETURNING id`,
+         RETURNING ${returning}`,
         new Date().toISOString(),
         id,
         sessionId,
         ...scope.values,
+        ...(enrollmentIntent === null ? [] : [sessionId]),
       );
-      return consumed.rows?.length === 1 ? sessionId : null;
+      if (consumed.rows?.length !== 1) return null;
+      if (enrollmentIntent === null) return sessionId;
+
+      const rawExpiry = consumed.rows[0]?.session_expires_at;
+      const expiresAt =
+        rawExpiry instanceof Date
+          ? rawExpiry
+          : new Date(typeof rawExpiry === 'string' ? rawExpiry : Number.NaN);
+      if (!Number.isFinite(expiresAt.getTime())) {
+        // Roll back consumption if the database cannot return a valid expiry.
+        throw new Error(
+          'Device enrollment exchange did not return a valid expiry.',
+        );
+      }
+      return { sessionId, expiresAt };
     });
   }
 

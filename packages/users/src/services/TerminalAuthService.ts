@@ -657,25 +657,29 @@ export class TerminalAuthService {
     // after approval but after `expiresAt`. Check this before TTL expiry so
     // freshly minted sessions don't get orphaned.
     if (request.status === 'approved' && request.sessionId) {
-      const accessToken = await this.requestCollection.consumeApprovedSession(
-        deviceCodeHash,
-        request.enrollmentIntent,
-      );
+      if (request.enrollmentIntent !== null) {
+        const consumed = await this.requestCollection.consumeApprovedSession(
+          deviceCodeHash,
+          request.enrollmentIntent,
+        );
+        if (!consumed) return { status: 'expired' };
+        return {
+          accessToken: consumed.sessionId,
+          expiresIn: Math.max(
+            0,
+            Math.floor((consumed.expiresAt.getTime() - Date.now()) / 1000),
+          ),
+          status: 'approved',
+          tokenType: 'Bearer',
+        };
+      }
+
+      const accessToken =
+        await this.requestCollection.consumeApprovedSession(deviceCodeHash);
       if (!accessToken) return { status: 'expired' };
       return {
         accessToken,
-        expiresIn:
-          enrollment && request.approvedAt
-            ? Math.max(
-                0,
-                Math.floor(
-                  (new Date(request.approvedAt).getTime() +
-                    this.sessionTtlSeconds * 1000 -
-                    Date.now()) /
-                    1000,
-                ),
-              )
-            : this.sessionTtlSeconds,
+        expiresIn: this.sessionTtlSeconds,
         status: 'approved',
         tokenType: 'Bearer',
       };

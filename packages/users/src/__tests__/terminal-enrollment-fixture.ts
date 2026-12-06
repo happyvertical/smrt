@@ -493,6 +493,64 @@ export async function exerciseDeviceEnrollment(
     terminal.exchangeDeviceEnrollmentCode(revokedBeforeExchange.deviceCode),
   ).resolves.toEqual({ status: 'expired' });
 
+  for (const observerTtl of [5, 3600]) {
+    const observer = await TerminalAuthService.create({
+      ...terminalOptions,
+      deviceEnrollmentAudience: audience,
+      sessionTtlSeconds: observerTtl,
+    });
+    const lifetimeGrant = await start();
+    await terminal.approveDeviceEnrollment(browser, {
+      userCode: lifetimeGrant.userCode,
+      deviceId,
+    });
+    const stored = await requests.findByUserCode(lifetimeGrant.userCode);
+    if (!stored?.sessionId) throw new Error('Expected the approved session.');
+
+    // Give the row a deadline distinguishable from both the issuer and observer
+    // settings. The response must be based on this persisted value.
+    const expiry = new Date(Date.now() + 45_000);
+    await sessionRows.db.query(
+      'UPDATE sessions SET expires_at = ? WHERE id = ?',
+      expiry.toISOString(),
+      stored.sessionId,
+    );
+    const before = Date.now();
+    const result = await observer.exchangeDeviceEnrollmentCode(
+      lifetimeGrant.deviceCode,
+    );
+    const after = Date.now();
+    if (result.status !== 'approved')
+      throw new Error('Expected a valid device exchange.');
+    expect
+      .soft(result.expiresIn, `observer TTL ${observerTtl}`)
+      .toBeGreaterThanOrEqual(Math.floor((expiry.getTime() - after) / 1000));
+    expect
+      .soft(result.expiresIn, `observer TTL ${observerTtl}`)
+      .toBeLessThanOrEqual(Math.floor((expiry.getTime() - before) / 1000));
+    await expect(
+      observer.exchangeDeviceEnrollmentCode(lifetimeGrant.deviceCode),
+    ).resolves.toEqual({ status: 'expired' });
+
+    // The pre-existing terminal contract still reports the polling service's
+    // configured TTL and the same response shape.
+    const ordinary = await terminal.createRequest(origin);
+    codes.push(ordinary.userCode);
+    await terminal.approveRequest({
+      userCode: ordinary.userCode,
+      user: { id: userId, email: '' },
+      tenantId,
+    });
+    await expect(
+      observer.exchangeDeviceCode(ordinary.deviceCode),
+    ).resolves.toEqual({
+      status: 'approved',
+      tokenType: 'Bearer',
+      accessToken: expect.any(String),
+      expiresIn: observerTtl,
+    });
+  }
+
   const expires = await start();
   const replacementScope = await terminal.approveDeviceEnrollment(browser, {
     userCode: expires.userCode,
