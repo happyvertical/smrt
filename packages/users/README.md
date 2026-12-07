@@ -425,11 +425,18 @@ the downstream chain runs exactly once.
 A session bound to a tenant loads only while its user holds an active
 membership there, direct or inherited from an ancestor (#6044). Otherwise
 `loadSessionContext` returns `null`, the hook leaves `event.locals` signed out,
-and nothing is renewed. The session row and cookie are kept: it loads again if
-the membership returns, `switchSessionTenant` can still move it to a tenant the
-user belongs to, and sign-out still revokes it. `isSessionTenantRefused()` tells
-this apart from an invalid session. Mint tenant sessions only for members:
-ancestor-read permissions alone do not carry a session tenant.
+and nothing is renewed. `isSessionTenantRefused()` tells this apart from an
+invalid session. Mint tenant sessions only for members: ancestor-read
+permissions alone do not carry a session tenant.
+
+Removing or suspending a `Membership` (deleting it, saving any status but
+active, or moving it) also revokes that person's sessions for that tenant,
+non-expiring and layered ones included, so a re-invite or reactivation never
+revives them. Their other tenants' sessions are untouched. Loss that does not
+write that membership (raw SQL, an inheriting ancestor role's descendant
+sessions) keeps the row and cookie: it loads again if access returns,
+`switchSessionTenant` can still move it to a tenant the user belongs to, and
+sign-out still revokes it.
 
 ### Session lifetimes
 

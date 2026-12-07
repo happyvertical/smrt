@@ -59,6 +59,7 @@ describe(`owner tool holds over the canonical approval ledger (${databaseType})`
       url: ':memory:',
       classes: [
         '@happyvertical/smrt-users:User',
+        '@happyvertical/smrt-users:Session',
         '@happyvertical/smrt-users:Role',
         '@happyvertical/smrt-users:Membership',
         '@happyvertical/smrt-users:Tenant',

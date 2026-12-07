@@ -239,8 +239,10 @@ export class SessionService {
    * A session bound to a tenant also loads as null while its user (or, for a
    * layered session, its parent's user) holds no active membership there,
    * direct or inherited from an ancestor (#6044). Nothing is recorded or
-   * renewed for it and the stored row is kept, so it validates again if the
-   * membership returns. It deliberately does not load without a tenant:
+   * renewed for it. Removing or suspending a `Membership` also revokes the
+   * sessions of that tenant for good; this check is the backstop for any other
+   * loss, whose sessions validate again if access returns. It deliberately
+   * does not load without a tenant:
    * optional tenant scoping does not filter when there is no tenant context.
    * Use {@link isSessionTenantRefused} to tell this from an invalid session.
    */
@@ -367,20 +369,27 @@ export class SessionService {
   }
 
   /**
-   * Whether a stored, unexpired session is refused because its tenant (or its
-   * parent's) is no longer covered by an active or inherited membership. For
-   * callers that must not treat such a caller as anonymous. Records no
-   * activity.
+   * Whether a stored, unexpired session (live, or revoked when the membership
+   * ended) belongs to a tenant (or has a parent in one) that is no longer
+   * covered by an active or inherited membership. For callers that must not
+   * treat such a caller as anonymous. Records no activity.
    */
   async isSessionTenantRefused(sessionId: string): Promise<boolean> {
-    const session = await this.sessionCollection.findValidSession(sessionId);
+    const session = await this.unexpiredSession(sessionId);
     if (!session) return false;
     if (!(await this.holdsTenant(session))) return true;
     if (!session.isLayered()) return false;
-    const parent = await this.sessionCollection.findValidSession(
+    const parent = await this.unexpiredSession(
       session.parentSessionId as string,
     );
     return parent !== null && !(await this.holdsTenant(parent));
+  }
+
+  private async unexpiredSession(sessionId: string): Promise<Session | null> {
+    const live = await this.sessionCollection.findValidSession(sessionId);
+    if (live) return live;
+    const stored = await this.sessionCollection.get(sessionId);
+    return stored?.isRevoked() && !stored.isExpired() ? stored : null;
   }
 
   /** Whether the session names no tenant, or one its user holds. */

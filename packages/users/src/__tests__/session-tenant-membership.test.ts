@@ -157,12 +157,21 @@ describe('session tenant requires membership (#6044)', () => {
     });
   });
 
-  it('loads again when the membership returns', async () => {
+  // A write that bypasses the model revokes nothing: the load check is what
+  // refuses it, and only while access is gone.
+  it('refuses, then loads again, after a loss written around the model', async () => {
     const service = await SessionService.create(options);
     const id = await service.createSession(userId, tenantId);
-    await setStatus('suspended');
+    const write = (status: string) =>
+      memberships.db.query(
+        'UPDATE memberships SET status = ? WHERE id = ?',
+        status,
+        membershipId,
+      );
+    await write('suspended');
     expect(await service.loadSessionContext(id)).toBeNull();
-    await setStatus('active');
+    expect(await service.isSessionTenantRefused(id)).toBe(true);
+    await write('active');
     expect((await service.loadSessionContext(id))?.tenantId).toBe(tenantId);
     expect(await service.isSessionTenantRefused(id)).toBe(false);
   });

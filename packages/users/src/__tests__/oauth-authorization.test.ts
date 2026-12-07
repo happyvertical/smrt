@@ -692,8 +692,8 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       resource,
     });
     const request = await server.parseAuthorizationRequest(params);
-    const issue = async () => {
-      const approved = await authorization.approve(server, request, sessionId);
+    const issue = async (as = sessionId) => {
+      const approved = await authorization.approve(server, request, as);
       return server.token(
         new URLSearchParams({
           grant_type: 'authorization_code',
@@ -831,7 +831,15 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     ).rejects.toThrow();
     f.membership.status = MembershipStatus.ACTIVE;
     await f.membership.save();
-    const tokens = await f.issue();
+    // Suspension revoked the session for good (#6044): sign in again.
+    await expect(f.issue()).rejects.toThrow('Authorization denied');
+    const tokens = await f.issue(
+      await f.sessions.createSession(
+        f.user.id as string,
+        f.tenant.id as string,
+        { authMethod: 'magic-link' },
+      ),
+    );
     const payload = await f.server.verifyAccessToken(
       tokens.access_token,
       resource,
