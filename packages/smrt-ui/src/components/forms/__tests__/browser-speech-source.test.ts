@@ -1,0 +1,121 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DictationError } from '../audio-capture.js';
+import {
+  createBrowserSpeechSource,
+  isBrowserSpeechSupported,
+} from '../browser-speech-source.js';
+
+interface FakeRecognition {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onresult: ((event: unknown) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  abort: ReturnType<typeof vi.fn>;
+}
+
+function clearSpeechGlobals() {
+  delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
+  delete (window as { webkitSpeechRecognition?: unknown })
+    .webkitSpeechRecognition;
+}
+
+describe('browser-speech-source', () => {
+  afterEach(() => {
+    clearSpeechGlobals();
+  });
+
+  it('reports unsupported when no SpeechRecognition global is present', () => {
+    clearSpeechGlobals();
+    expect(isBrowserSpeechSupported()).toBe(false);
+
+    const provide = createBrowserSpeechSource();
+    expect(() => provide()).toThrow(DictationError);
+    try {
+      provide();
+    } catch (error) {
+      expect(error).toBeInstanceOf(DictationError);
+      expect((error as DictationError).dictationKind).toBe('unsupported');
+    }
+  });
+
+  it('detects standard and webkit-prefixed SpeechRecognition', () => {
+    clearSpeechGlobals();
+    (window as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
+      class {};
+    expect(isBrowserSpeechSupported()).toBe(true);
+  });
+
+  it('wires start, stop, results, errors, and end events on SpeechRecognition', async () => {
+    let instance!: FakeRecognition;
+    class MockSpeechRecognition {
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onresult: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      start = vi.fn(() => {
+        this.onstart?.();
+      });
+      stop = vi.fn(() => {
+        this.onend?.();
+      });
+      abort = vi.fn();
+
+      constructor() {
+        instance = this;
+      }
+    }
+
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition =
+      MockSpeechRecognition;
+
+    const source = await createBrowserSpeechSource({
+      defaultLanguage: 'fr-CA',
+    })();
+
+    const starts = vi.fn();
+    const ends = vi.fn();
+    const results: Array<{ text: string; isFinal: boolean }> = [];
+    const errors: Array<Error & { speechError?: string }> = [];
+
+    source.onStart?.(starts);
+    source.onEnd(ends);
+    source.onResult((r) => results.push(r));
+    source.onError((e) => errors.push(e as Error & { speechError?: string }));
+
+    await source.start({ continuous: true, interimResults: true });
+    expect(instance.lang).toBe('fr-CA');
+    expect(instance.continuous).toBe(true);
+    expect(instance.interimResults).toBe(true);
+    expect(starts).toHaveBeenCalledTimes(1);
+
+    instance.onresult?.({
+      resultIndex: 0,
+      results: {
+        length: 2,
+        0: { isFinal: false, length: 1, 0: { transcript: 'hel' } },
+        1: { isFinal: true, length: 1, 0: { transcript: 'hello world' } },
+      },
+    });
+
+    expect(results).toEqual([
+      { text: 'hel', isFinal: false },
+      { text: 'hello world', isFinal: true },
+    ]);
+
+    instance.onerror?.({ error: 'network', message: 'offline' });
+    expect(errors).toHaveLength(1);
+    expect(errors[0].speechError).toBe('network');
+
+    await source.stop();
+    expect(instance.stop).toHaveBeenCalledTimes(1);
+    expect(ends).toHaveBeenCalledTimes(1);
+  });
+});
