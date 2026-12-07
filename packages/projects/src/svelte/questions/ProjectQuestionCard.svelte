@@ -72,7 +72,8 @@ const uid = $props.id();
 // The newest version this card knows: replaced when the parent sends another.
 let record = $derived(question);
 let busy = $state(false);
-let failure = $state<{ code: string; detail: string } | null>(null);
+// Only the code is shown: a server message can carry a host callback's text.
+let failure = $state('');
 let selected = $state('');
 let text = $state('');
 let note = $state('');
@@ -92,7 +93,7 @@ $effect(() => {
     selected = '';
     text = '';
     note = '';
-    failure = null;
+    failure = '';
     historyOpen = false;
   });
 });
@@ -137,7 +138,7 @@ async function run(
   if (!active || busy) return false;
   const id = record.id;
   busy = true;
-  failure = null;
+  failure = '';
   try {
     const result = await call(active.client);
     if (record.id !== id) return false;
@@ -148,10 +149,7 @@ async function run(
   } catch (error) {
     if (record.id !== id) return false;
     const code = errorCode(error);
-    failure = {
-      code,
-      detail: code === 'invalid' ? (error as Error).message : '',
-    };
+    failure = code;
     if (code === 'conflict') await reload(active, id);
     return false;
   } finally {
@@ -236,7 +234,7 @@ async function loadHistory() {
     const result = await active.client.history({ questionId: id });
     if (record.id === id && record.revision === at) history = result.entries;
   } catch (error) {
-    if (record.id === id) failure = { code: errorCode(error), detail: '' };
+    if (record.id === id) failure = errorCode(error);
   }
 }
 </script>
@@ -299,9 +297,8 @@ async function loadHistory() {
   {/if}
 
   {#if failure}
-    <Alert variant={failure.code === 'conflict' ? 'warning' : 'error'}>
-      <span>{errorLabel(t, failure.code)}</span>
-      {#if failure.detail}<span>{failure.detail}</span>{/if}
+    <Alert variant={failure === 'conflict' ? 'warning' : 'error'}>
+      <span>{errorLabel(t, failure)}</span>
     </Alert>
   {/if}
 

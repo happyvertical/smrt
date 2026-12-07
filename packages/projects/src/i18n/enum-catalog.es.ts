@@ -173,7 +173,7 @@ export const enumSpanishMessages = {
   'projects.fields.AssistanceRequestEvent.resultingClassification.values.both.label':
     'Ambos',
   'projects.fields.ProjectQuestionEffect.answeredByType.values.user.label':
-    'Persona usuaria',
+    'Usuario',
   'projects.fields.ProjectQuestionEffect.answeredByType.values.agent.label':
     'Agente',
   'projects.fields.ProjectQuestionEffect.answeredByType.values.system.label':
@@ -189,7 +189,7 @@ export const enumSpanishMessages = {
   'projects.fields.ProjectWaitingItem.urgency.values.normal.label': 'Normal',
   'projects.fields.ProjectWaitingItem.urgency.values.low.label': 'Baja',
   'projects.fields.ProjectWaitingItem.raisedByType.values.user.label':
-    'Persona usuaria',
+    'Usuario',
   'projects.fields.ProjectWaitingItem.raisedByType.values.agent.label':
     'Agente',
   'projects.fields.ProjectWaitingItem.raisedByType.values.system.label':

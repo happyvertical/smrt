@@ -6190,7 +6190,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.fields.ProjectQuestionEffect.answeredByType.values.user.label',
       locale: 'es',
-      template: 'Persona usuaria',
+      template: 'Usuario',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -6388,7 +6388,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.fields.ProjectWaitingItem.raisedByType.values.user.label',
       locale: 'es',
-      template: 'Persona usuaria',
+      template: 'Usuario',
       packageName: '@happyvertical/smrt-projects',
     },
     {
