@@ -422,6 +422,25 @@ without `postgresRls` the request continues once with empty locals; with
 including SvelteKit `redirect()` from a later handle — propagate unchanged and
 the downstream chain runs exactly once.
 
+### Scoping a terminal approval
+
+The approver's host decides, on the server, what the terminal may do:
+
+```ts
+mountTerminalLoginPage({
+  db,
+  resolveUser: (event) => event.locals.user,
+  resolveTenantId: (event) => event.locals.tenantId,
+  resolvePermissionCeiling: () => ['assets.read'], // only ever narrows
+  resolveSessionTtlSeconds: () => 3600, // hard end, at most sessionTtlSeconds
+});
+```
+
+`TerminalAuthService.approveRequest` takes the same `permissionCeiling` and
+`sessionTtlSeconds`, plus `approverSessionId` so a ceilinged session cannot
+approve a wider one. Loaded bearer sessions report `permissionCeiling` (`null`
+when unscoped).
+
 ### OIDC login with Kanidm or Dex
 
 Kanidm and Dex both work through the generic s-m-r-t OIDC flow. Configure one or

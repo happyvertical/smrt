@@ -6,11 +6,16 @@
 
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { UsersCliAuthRequest } from '../models/CliAuthRequest.js';
+import { SESSION_DATA_KEYS } from '../models/Session.js';
 import { SessionCollection } from './SessionCollection.js';
 
 export interface ApprovePendingCliAuthRequestInput {
   approvedBy: string;
+  /** Hard lifetime: also stored as the session's absolute expiry. */
+  hardTtlSeconds?: number;
   ipAddress?: string;
+  /** Validated by the caller; written with the session row (#5927). */
+  permissionCeiling?: string[];
   sessionTtlSeconds: number;
   tenantId: string;
   userAgent?: string;
@@ -57,6 +62,19 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
           data: {
             approvedBy: input.approvedBy,
             kind: 'terminal',
+            ...(input.permissionCeiling === undefined
+              ? {}
+              : {
+                  [SESSION_DATA_KEYS.permissionCeiling]:
+                    input.permissionCeiling,
+                }),
+            ...(input.hardTtlSeconds === undefined
+              ? {}
+              : {
+                  [SESSION_DATA_KEYS.absoluteExpiresAt]: new Date(
+                    Date.now() + input.hardTtlSeconds * 1000,
+                  ).toISOString(),
+                }),
           },
           ipAddress: input.ipAddress,
           tenantId: input.tenantId,

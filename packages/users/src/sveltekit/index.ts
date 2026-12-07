@@ -1396,6 +1396,23 @@ export interface MountTerminalLoginPageOptions
   resolveTenantId: (event: SvelteKitRequestEvent) => string | null | undefined;
   /** Query-string parameter holding the user code on the page URL. */
   codeQueryParam?: string;
+  /**
+   * Permission ceiling for the approved session (#5927). Decide it on the
+   * server; `form` is there so a choice the page offered can be mapped to
+   * slugs, never copied. `undefined` means no ceiling beyond the approver's.
+   */
+  resolvePermissionCeiling?: (
+    event: SvelteKitRequestEvent,
+    form: FormData,
+  ) => string[] | undefined | Promise<string[] | undefined>;
+  /**
+   * Hard lifetime for the approved session, at most `sessionTtlSeconds`.
+   * `undefined` means the configured lifetime.
+   */
+  resolveSessionTtlSeconds?: (
+    event: SvelteKitRequestEvent,
+    form: FormData,
+  ) => number | undefined | Promise<number | undefined>;
 }
 
 export interface MountedTerminalLoginPage {
@@ -1459,7 +1476,20 @@ export function mountTerminalLoginPage(
 
       try {
         const service = await getOrCreateTerminalAuthService(options);
+        const approverSessionId = event.locals?.sessionId;
         const approveInput: ApproveCliAuthRequestInput = {
+          approverSessionId:
+            typeof approverSessionId === 'string' && approverSessionId
+              ? approverSessionId
+              : undefined,
+          permissionCeiling: await options.resolvePermissionCeiling?.(
+            event,
+            formData,
+          ),
+          sessionTtlSeconds: await options.resolveSessionTtlSeconds?.(
+            event,
+            formData,
+          ),
           ipAddress: event.getClientAddress?.(),
           tenantId: tenantId ?? null,
           user: {

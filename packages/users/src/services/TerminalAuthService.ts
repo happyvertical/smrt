@@ -24,6 +24,7 @@ import {
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
 import { UsersCliAuthRequestCollection } from '../collections/CliAuthRequestCollection.js';
+import { SessionCollection } from '../collections/SessionCollection.js';
 import type {
   CliAuthRequestStatus,
   UsersCliAuthRequest,
@@ -141,6 +142,41 @@ export interface ApproveCliAuthRequestInput {
   tenantId: string | null | undefined;
   ipAddress?: string;
   userAgent?: string;
+  /**
+   * Permission slugs the minted session is limited to (#5927). The session's
+   * resolved permissions are intersected with it on every load, so it only
+   * ever narrows the approver; `[]` grants nothing. Omit for no ceiling.
+   * Server-chosen: never copy client input. `null` or any other shape is
+   * refused. Stored in the transaction that mints the session.
+   */
+  permissionCeiling?: string[];
+  /**
+   * Hard lifetime of this one session, in whole seconds: it ends then however
+   * much it is used. At most the service's `sessionTtlSeconds`. Omit for the
+   * service lifetime.
+   */
+  sessionTtlSeconds?: number;
+  /**
+   * Id of the session the approver is signed in with, from the server's own
+   * session state. Its ceiling bounds the new session, so a ceilinged session
+   * cannot approve itself a wider one. A dead or foreign id refuses the
+   * approval. `mountTerminalLoginPage` passes it.
+   */
+  approverSessionId?: string;
+}
+
+/** A copy of a well-formed ceiling; anything else but `undefined` throws. */
+function parseCeiling(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !Array.isArray(value) ||
+    !value.every((slug) => typeof slug === 'string' && slug.trim() !== '')
+  ) {
+    throw new TerminalAuthError(
+      'The terminal permission ceiling must be a list of permission slugs.',
+    );
+  }
+  return [...new Set(value as string[])];
 }
 
 function base64url(bytes: Buffer): string {
@@ -170,6 +206,7 @@ export class TerminalAuthService {
   private readonly approveQueuesByUser = new Map<string, Promise<void>>();
   private loginLimiter!: LoginAttemptLimiter;
   private requestCollection!: UsersCliAuthRequestCollection;
+  private sessionCollection!: SessionCollection;
   private sessionService!: SessionService;
 
   constructor(options: TerminalAuthServiceOptions) {
@@ -208,6 +245,7 @@ export class TerminalAuthService {
     this.requestCollection = await UsersCliAuthRequestCollection.create(
       this.options,
     );
+    this.sessionCollection = await SessionCollection.create(this.options);
     this.sessionService = await SessionService.create({
       ...this.options,
       autoExtend: this.options.sessionAutoExtend ?? true,
@@ -317,6 +355,14 @@ export class TerminalAuthService {
     }
     const userId = input.user.id;
     const tenantId = input.tenantId;
+    // Refuse a malformed scope before anything is reserved or written.
+    const requestedCeiling = parseCeiling(input.permissionCeiling);
+    const hardTtlSeconds = this.parseApprovalTtl(input.sessionTtlSeconds);
+    const permissionCeiling = await this.boundByApprover(
+      requestedCeiling,
+      input.approverSessionId,
+      userId,
+    );
 
     return await this.withSerializedApprove(userId, async () => {
       // The limiter is the cross-replica arbiter (#3273), keyed on the
@@ -367,8 +413,10 @@ export class TerminalAuthService {
 
         const approved = await this.requestCollection.approvePendingRequest({
           approvedBy: input.user.email ?? userId,
+          hardTtlSeconds,
           ipAddress: input.ipAddress,
-          sessionTtlSeconds: this.sessionTtlSeconds,
+          permissionCeiling,
+          sessionTtlSeconds: hardTtlSeconds ?? this.sessionTtlSeconds,
           tenantId,
           userAgent: input.userAgent,
           userCode: input.userCode,
@@ -400,6 +448,46 @@ export class TerminalAuthService {
         await lease[settle]().catch(() => undefined);
       }
     });
+  }
+
+  private parseApprovalTtl(value: unknown): number | undefined {
+    if (value === undefined) return undefined;
+    if (
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value <= 0 ||
+      value > this.sessionTtlSeconds
+    ) {
+      throw new TerminalAuthError(
+        'The terminal session lifetime must be a positive number of seconds no longer than the configured lifetime.',
+      );
+    }
+    return value;
+  }
+
+  /**
+   * The requested ceiling intersected with the approving session's own. Reads
+   * the row only: no activity is recorded on the approver's session.
+   */
+  private async boundByApprover(
+    requested: string[] | undefined,
+    approverSessionId: string | undefined,
+    userId: string,
+  ): Promise<string[] | undefined> {
+    if (approverSessionId === undefined) return requested;
+    const approver = approverSessionId
+      ? await this.sessionCollection.findValidSession(approverSessionId)
+      : null;
+    if (!approver || approver.userId !== userId) {
+      throw new TerminalAuthError(
+        'An authenticated tenant session is required.',
+      );
+    }
+    const own = approver.getPermissionCeiling();
+    if (own === null) return requested;
+    return requested === undefined
+      ? own
+      : requested.filter((slug) => own.includes(slug));
   }
 
   /**
@@ -453,9 +541,13 @@ export class TerminalAuthService {
       const accessToken =
         await this.requestCollection.consumeApprovedSession(deviceCodeHash);
       if (!accessToken) return { status: 'expired' };
+      const session = await this.sessionCollection.get(accessToken);
+      const cap = session?.getAbsoluteExpiry();
       return {
         accessToken,
-        expiresIn: this.sessionTtlSeconds,
+        expiresIn: cap
+          ? Math.max(0, Math.round((cap.getTime() - Date.now()) / 1000))
+          : this.sessionTtlSeconds,
         status: 'approved',
         tokenType: 'Bearer',
       };

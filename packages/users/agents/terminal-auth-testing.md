@@ -43,3 +43,18 @@ approval remain unchanged. `terminal-approval-errors.test.ts` proves both
 service failure points using synthetic private data, preserves typed refusals,
 and checks unauthenticated and missing-code denials before service access.
 This projection changes no database or approval transaction behavior.
+
+## Scoped approval (#5927)
+
+`approveRequest` accepts a server-chosen `permissionCeiling`, a shorter hard
+`sessionTtlSeconds` (stored as `data.absoluteExpiresAt`) and the
+`approverSessionId`. All are validated before the limiter or any write, and are
+stored by the single insert inside the approval transaction. The ceiling is
+intersected with the approving session's own; the runtime intersection with the
+person's permissions means it can only narrow. The first approval of a code
+wins: re-approving never rescopes. `mountTerminalLoginPage` takes
+`resolvePermissionCeiling` / `resolveSessionTtlSeconds` and passes
+`locals.sessionId` as the approver. Without a resolver an approval from an
+unceilinged session is unscoped, as before; a host that requires scoped
+terminals must also refuse ceiling-less sessions on its own routes.
+Coverage: `terminal-approval-scope.test.ts` (SQLite).
