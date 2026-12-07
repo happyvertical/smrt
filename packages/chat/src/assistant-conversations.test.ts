@@ -551,6 +551,20 @@ describe.each([
     expect(await questions(routes, id)).toBe(5);
   });
 
+  it('accepts a send once a stopped turn has settled', async () => {
+    const { ai, open, running } = gated();
+    const routes = mount({ ai });
+    const id = await conversation(routes);
+    const stopped = await rest(routes, ada, 'POST', `threads/${id}/messages`, {
+      content: 'Stop me',
+      clientRequestId: 'stopped',
+    });
+    await running;
+    await stopped.body?.cancel();
+    open();
+    await vi.waitFor(() => sendVia('MCP', routes, id, 'Again'));
+  });
+
   it('accepts one of two concurrent sends', async () => {
     const routes = mount();
     const id = await conversation(routes);
