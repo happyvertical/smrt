@@ -839,6 +839,9 @@ importers:
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
+      '@happyvertical/smrt-budgets':
+        specifier: workspace:*
+        version: link:../budgets
       '@happyvertical/smrt-chat':
         specifier: workspace:*
         version: link:../chat
@@ -944,6 +947,9 @@ importers:
       '@happyvertical/smrt-reports':
         specifier: workspace:*
         version: link:../reports
+      '@happyvertical/smrt-roadmaps':
+        specifier: workspace:*
+        version: link:../roadmaps
       '@happyvertical/smrt-sales':
         specifier: workspace:*
         version: link:../sales
