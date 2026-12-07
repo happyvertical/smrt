@@ -1373,23 +1373,44 @@ function parseJsTokenTree(stripped: string): JsNode[] {
       continue;
     }
 
-    if (ch === '=' && stripped[index + 1] === '>') {
-      currentList().push({ kind: 'punct', value: '=>', offset: index });
-      index += 2;
+    const three = stripped.slice(index, index + 3);
+    if (
+      three === '===' ||
+      three === '!==' ||
+      three === '&&=' ||
+      three === '||=' ||
+      three === '??=' ||
+      three === '**=' ||
+      three === '<<=' ||
+      three === '>>='
+    ) {
+      currentList().push({ kind: 'punct', value: three, offset: index });
+      index += 3;
       continue;
     }
 
+    const two = stripped.slice(index, index + 2);
     if (
-      (ch === '+' && stripped[index + 1] === '+') ||
-      (ch === '-' && stripped[index + 1] === '-') ||
-      (ch === '&' && stripped[index + 1] === '&') ||
-      (ch === '|' && stripped[index + 1] === '|')
+      two === '=>' ||
+      two === '++' ||
+      two === '--' ||
+      two === '&&' ||
+      two === '||' ||
+      two === '??' ||
+      two === '==' ||
+      two === '!=' ||
+      two === '<=' ||
+      two === '>=' ||
+      two === '+=' ||
+      two === '-=' ||
+      two === '*=' ||
+      two === '/=' ||
+      two === '%=' ||
+      two === '**' ||
+      two === '<<' ||
+      two === '>>'
     ) {
-      currentList().push({
-        kind: 'punct',
-        value: stripped.slice(index, index + 2),
-        offset: index,
-      });
+      currentList().push({ kind: 'punct', value: two, offset: index });
       index += 2;
       continue;
     }
@@ -1850,130 +1871,81 @@ const NO_ENV_SCOPE: CallbackEnvScope = {
   shadowed: new Set(),
 };
 
-function collectDeclaredNamesInTokens(tokens: readonly JsNode[]): Set<string> {
-  const names = new Set<string>();
-  for (let i = 0; i < tokens.length; i += 1) {
-    const tok = tokens[i];
-    if (tok.kind === 'ident') {
-      if (tok.value === 'const' || tok.value === 'let' || tok.value === 'var') {
-        const target = tokens[i + 1];
-        if (target?.kind === 'ident') {
-          names.add(target.value);
-        } else if (target?.kind === 'group' && target.open === '{') {
-          for (const entry of splitByComma(target.children)) {
-            const colon = entry.findIndex((t) => isPunct(t, ':'));
-            const bound = colon !== -1 ? entry[colon + 1] : entry[0];
-            if (bound?.kind === 'ident') names.add(bound.value);
-          }
-        }
-        continue;
-      }
-      if (tok.value === 'function') {
-        const fnName = tokens[i + 1];
-        if (fnName?.kind === 'ident') {
-          names.add(fnName.value);
-        }
-        continue;
-      }
-      const nextTok = tokens[i + 1];
-      const isAssign =
-        nextTok?.kind === 'punct' &&
-        (nextTok.value === '=' ||
-          (nextTok.value.endsWith('=') &&
-            nextTok.value !== '==' &&
-            nextTok.value !== '===' &&
-            nextTok.value !== '!=' &&
-            nextTok.value !== '!=='));
-      if (isAssign && !isPunct(tokens[i - 1], '.')) {
-        names.add(tok.value);
+const ASSIGN_OPERATORS = new Set([
+  '=',
+  '+=',
+  '-=',
+  '*=',
+  '/=',
+  '%=',
+  '**=',
+  '<<=',
+  '>>=',
+  '&&=',
+  '||=',
+  '??=',
+]);
+
+function isAssignOrUpdateAfter(tok: JsNode | undefined): boolean {
+  return (
+    tok?.kind === 'punct' &&
+    (ASSIGN_OPERATORS.has(tok.value) ||
+      tok.value === '++' ||
+      tok.value === '--')
+  );
+}
+
+function isPrefixMutatorBefore(tok: JsNode | undefined): boolean {
+  if (!tok) return false;
+  if (tok.kind === 'punct') {
+    return tok.value === '++' || tok.value === '--';
+  }
+  return tok.kind === 'ident' && tok.value === 'delete';
+}
+
+function collectPatternBoundNamesIterative(
+  patternNode: JsNode | undefined,
+  tick: () => boolean,
+): string[] {
+  if (!patternNode) return [];
+  const bound: string[] = [];
+  const stack: JsNode[] = [patternNode];
+  while (stack.length > 0) {
+    if (!tick()) return bound;
+    const cur = stack.pop();
+    if (!cur) break;
+    if (cur.kind === 'ident') {
+      bound.push(cur.value);
+      continue;
+    }
+    if (cur.kind === 'group' && cur.open === '{') {
+      for (const field of splitByComma(cur.children)) {
+        if (field.length === 0) continue;
+        const eqIdx = field.findIndex((t) => isPunct(t, '='));
+        const lhs = eqIdx === -1 ? field : field.slice(0, eqIdx);
+        const colonIdx = lhs.findIndex((t) => isPunct(t, ':'));
+        const target = colonIdx !== -1 ? lhs[colonIdx + 1] : lhs[0];
+        if (target) stack.push(target);
       }
       continue;
     }
-    if (tok.kind === 'group' && tok.open === '{') {
-      for (const nested of collectDeclaredNamesInTokens(tok.children)) {
-        names.add(nested);
+    if (cur.kind === 'group' && cur.open === '[') {
+      for (const elem of splitByComma(cur.children)) {
+        if (elem.length === 0) continue;
+        const eqIdx = elem.findIndex((t) => isPunct(t, '='));
+        const lhs = eqIdx === -1 ? elem : elem.slice(0, eqIdx);
+        const target =
+          lhs.length >= 4 &&
+          isPunct(lhs[0], '.') &&
+          isPunct(lhs[1], '.') &&
+          isPunct(lhs[2], '.')
+            ? lhs[3]
+            : lhs[0];
+        if (target) stack.push(target);
       }
     }
   }
-  return names;
-}
-
-function extractCallbackEnvScope(
-  rawParamTokens: readonly JsNode[],
-  bodyTokens: readonly JsNode[],
-  isBlockBody: boolean,
-): CallbackEnvScope {
-  let paramTokens = rawParamTokens;
-  if (isIdent(paramTokens[0], 'async')) {
-    paramTokens = paramTokens.slice(1);
-  }
-  if (
-    paramTokens.length >= 1 &&
-    paramTokens[0].kind === 'group' &&
-    paramTokens[0].open === '('
-  ) {
-    paramTokens = paramTokens[0].children;
-  }
-
-  const firstParam = splitByComma(paramTokens)[0] ?? [];
-  let commandIdent: string | null = null;
-  let envIdent: string | null = null;
-  const paramDeclared = new Set<string>();
-
-  for (const part of splitByComma(paramTokens)) {
-    if (isIdent(part[0])) paramDeclared.add(part[0].value);
-    else if (part[0]?.kind === 'group' && part[0].open === '{') {
-      for (const field of splitByComma(part[0].children)) {
-        const colon = field.findIndex((t) => isPunct(t, ':'));
-        const bound = colon !== -1 ? field[colon + 1] : field[0];
-        if (isIdent(bound)) paramDeclared.add(bound.value);
-      }
-    }
-  }
-
-  if (
-    firstParam.length >= 1 &&
-    firstParam[0].kind === 'group' &&
-    firstParam[0].open === '{'
-  ) {
-    for (const field of splitByComma(firstParam[0].children)) {
-      if (field.length === 0) continue;
-      const eqIdx = field.findIndex((t) => isPunct(t, '='));
-      const lhs = eqIdx === -1 ? field : field.slice(0, eqIdx);
-      const colonIdx = lhs.findIndex((t) => isPunct(t, ':'));
-      if (colonIdx === -1 && lhs.length === 1 && isIdent(lhs[0], 'command')) {
-        commandIdent = 'command';
-      } else if (
-        colonIdx === 1 &&
-        isIdent(lhs[0], 'command') &&
-        isIdent(lhs[2])
-      ) {
-        commandIdent = lhs[2].value;
-      }
-    }
-  } else if (firstParam.length >= 1 && isIdent(firstParam[0])) {
-    const candidate = firstParam[0].value;
-    if (
-      firstParam.length === 1 ||
-      isPunct(firstParam[1], ':') ||
-      isPunct(firstParam[1], '=')
-    ) {
-      envIdent = candidate;
-    }
-  }
-
-  const bodyShadowed = isBlockBody
-    ? collectDeclaredNamesInTokens(bodyTokens)
-    : new Set<string>();
-  if (commandIdent && bodyShadowed.has(commandIdent)) {
-    commandIdent = null;
-  }
-  if (envIdent && bodyShadowed.has(envIdent)) {
-    envIdent = null;
-  }
-
-  const shadowed = new Set<string>([...paramDeclared, ...bodyShadowed]);
-  return { commandIdent, envIdent, shadowed };
+  return bound;
 }
 
 function stripTsTypeAssertions(tokens: readonly JsNode[]): readonly JsNode[] {
@@ -2208,30 +2180,25 @@ class ViteConfigAnalyzer {
     };
 
     let opStart = -1;
-    let opLen = 0;
     let opStr = '';
     for (let i = 0; i < tokens.length; i += 1) {
       const curTok = tokens[i];
       if (
-        (isPunct(curTok, '=') || isPunct(curTok, '!')) &&
-        isPunct(tokens[i + 1], '=')
+        curTok.kind === 'punct' &&
+        (curTok.value === '===' ||
+          curTok.value === '!==' ||
+          curTok.value === '==' ||
+          curTok.value === '!=')
       ) {
-        if (isPunct(tokens[i + 2], '=')) {
-          opStart = i;
-          opLen = 3;
-          opStr = `${curTok.value}==`;
-        } else {
-          opStart = i;
-          opLen = 2;
-          opStr = `${curTok.value}=`;
-        }
+        opStart = i;
+        opStr = curTok.value;
         break;
       }
     }
     if (opStart === -1) return 'unknown';
 
     const lhs = stripTsTypeAssertions(tokens.slice(0, opStart));
-    const rhs = stripTsTypeAssertions(tokens.slice(opStart + opLen));
+    const rhs = stripTsTypeAssertions(tokens.slice(opStart + 1));
 
     let comparedLiteral: string | null = null;
     if (isCommandRef(lhs) && rhs.length === 1 && rhs[0].kind === 'string') {
@@ -2260,14 +2227,186 @@ class ViteConfigAnalyzer {
     return val;
   }
 
+  private extractCallbackEnvScope(
+    rawParamTokens: readonly JsNode[],
+    bodyTokens: readonly JsNode[],
+  ): CallbackEnvScope {
+    if (this.budgetExceeded || !this.tick()) return NO_ENV_SCOPE;
+    let paramTokens = rawParamTokens;
+    if (isIdent(paramTokens[0], 'async')) {
+      paramTokens = paramTokens.slice(1);
+    }
+    if (
+      paramTokens.length >= 1 &&
+      paramTokens[0].kind === 'group' &&
+      paramTokens[0].open === '('
+    ) {
+      paramTokens = paramTokens[0].children;
+    }
+
+    const firstParam = splitByComma(paramTokens)[0] ?? [];
+    let commandIdent: string | null = null;
+    let envIdent: string | null = null;
+    const paramDeclared = new Set<string>();
+
+    for (const part of splitByComma(paramTokens)) {
+      if (part.length === 0) continue;
+      for (const name of collectPatternBoundNamesIterative(part[0], () =>
+        this.tick(),
+      )) {
+        paramDeclared.add(name);
+      }
+    }
+
+    if (
+      firstParam.length >= 1 &&
+      firstParam[0].kind === 'group' &&
+      firstParam[0].open === '{'
+    ) {
+      for (const field of splitByComma(firstParam[0].children)) {
+        if (field.length === 0) continue;
+        const eqIdx = field.findIndex((t) => isPunct(t, '='));
+        const lhs = eqIdx === -1 ? field : field.slice(0, eqIdx);
+        const colonIdx = lhs.findIndex((t) => isPunct(t, ':'));
+        if (colonIdx === -1 && lhs.length === 1 && isIdent(lhs[0], 'command')) {
+          commandIdent = 'command';
+        } else if (
+          colonIdx === 1 &&
+          isIdent(lhs[0], 'command') &&
+          isIdent(lhs[2])
+        ) {
+          commandIdent = lhs[2].value;
+        }
+      }
+    } else if (firstParam.length >= 1 && isIdent(firstParam[0])) {
+      const candidate = firstParam[0].value;
+      if (
+        firstParam.length === 1 ||
+        isPunct(firstParam[1], ':') ||
+        isPunct(firstParam[1], '=')
+      ) {
+        envIdent = candidate;
+      }
+    }
+
+    // Iteratively scan `bodyTokens` (across `{`, `(`, `[` groups, charged to
+    // the analyzer's step budget) for shadowing declarations, direct variable
+    // writes (`command = ...`), and member mutations (`env.command = ...`,
+    // `env['command'] = ...`, `delete env.command`, `Object.assign(env, ...)`).
+    const bodyShadowed = new Set<string>();
+    let envCommandMutated = false;
+    const worklist: Array<readonly JsNode[]> = [bodyTokens];
+
+    while (worklist.length > 0) {
+      if (!this.tick()) return NO_ENV_SCOPE;
+      const curList = worklist.pop() ?? [];
+      for (let i = 0; i < curList.length; i += 1) {
+        if (!this.tick()) return NO_ENV_SCOPE;
+        const tok = curList[i];
+        if (tok.kind === 'group') {
+          worklist.push(tok.children);
+          continue;
+        }
+        if (tok.kind !== 'ident') continue;
+
+        if (
+          tok.value === 'const' ||
+          tok.value === 'let' ||
+          tok.value === 'var'
+        ) {
+          for (const name of collectPatternBoundNamesIterative(
+            curList[i + 1],
+            () => this.tick(),
+          )) {
+            bodyShadowed.add(name);
+          }
+          continue;
+        }
+
+        if (tok.value === 'function' || tok.value === 'class') {
+          const next = curList[i + 1];
+          if (next?.kind === 'ident') {
+            bodyShadowed.add(next.value);
+          }
+          continue;
+        }
+
+        // Direct write / increment on bare identifier (`command = ...`, `++command`, `command++`)
+        if (!isPunct(curList[i - 1], '.')) {
+          if (
+            isAssignOrUpdateAfter(curList[i + 1]) ||
+            isPrefixMutatorBefore(curList[i - 1])
+          ) {
+            bodyShadowed.add(tok.value);
+          }
+        }
+
+        // Member write / delete / Object.assign mutation on tracked `envIdent`
+        if (
+          envIdent !== null &&
+          tok.value === envIdent &&
+          !isPunct(curList[i - 1], '.')
+        ) {
+          // `env.command = ...`, `++env.command`, `delete env.command`
+          if (
+            isPunct(curList[i + 1], '.') &&
+            isIdent(curList[i + 2], 'command') &&
+            (isAssignOrUpdateAfter(curList[i + 3]) ||
+              isPrefixMutatorBefore(curList[i - 1]))
+          ) {
+            envCommandMutated = true;
+          }
+          // `env['command'] = ...` or `env[k] = ...` or `delete env[...]`
+          const bracket = curList[i + 1];
+          if (
+            bracket?.kind === 'group' &&
+            bracket.open === '[' &&
+            (isAssignOrUpdateAfter(curList[i + 2]) ||
+              isPrefixMutatorBefore(curList[i - 1]))
+          ) {
+            envCommandMutated = true;
+          }
+        }
+
+        // `Object.assign(env, ...)` / `Object.defineProperty(env, ...)` / `Reflect.set(env, ...)`
+        if (
+          envIdent !== null &&
+          (tok.value === 'Object' || tok.value === 'Reflect') &&
+          isPunct(curList[i + 1], '.') &&
+          curList[i + 2]?.kind === 'ident' &&
+          curList[i + 3]?.kind === 'group' &&
+          (curList[i + 3] as JsGroupNode).open === '('
+        ) {
+          const firstArg = splitByComma(
+            (curList[i + 3] as JsGroupNode).children,
+          )[0];
+          if (firstArg?.length === 1 && isIdent(firstArg[0], envIdent)) {
+            envCommandMutated = true;
+          }
+        }
+      }
+    }
+
+    if (this.budgetExceeded) return NO_ENV_SCOPE;
+    if (commandIdent && bodyShadowed.has(commandIdent)) {
+      commandIdent = null;
+    }
+    if (envIdent && (bodyShadowed.has(envIdent) || envCommandMutated)) {
+      envIdent = null;
+    }
+
+    const shadowed = new Set<string>([...paramDeclared, ...bodyShadowed]);
+    return { commandIdent, envIdent, shadowed };
+  }
+
   private invokeConfigCallback(
     callable: NonNullable<AbstractVal['callable']>,
   ): AbstractVal {
-    const envScope = extractCallbackEnvScope(
+    const envScope = this.extractCallbackEnvScope(
       callable.params,
       callable.body,
-      callable.isBlockBody,
     );
+    if (this.budgetExceeded) return UNKNOWN_VAL;
     const visiting = new Set<string>();
     return callable.isBlockBody
       ? (this.evalFunctionBody(callable.body, envScope, visiting, 1).value ??

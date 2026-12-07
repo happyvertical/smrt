@@ -78,6 +78,20 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(stripped).toContain("const b = '**/.smrt/**';");
       expect(stripped).not.toContain('comment');
     });
+
+    it('preserves exact byte offsets across interpolated template literals', () => {
+      const openExpr = `$${'{'}`;
+      const input = [
+        'const dir = ".smrt";',
+        `const banner = \`watching ${openExpr}dir}/${openExpr}dir === ".smrt" ? "all" : "sub"}\`; // trailing`,
+        'const callSite = smrtPlugin();',
+      ].join('\n');
+      const stripped = stripJsCommentsPreservingLines(input);
+      expect(stripped.length).toBe(input.length);
+      expect(stripped.indexOf('smrtPlugin()')).toBe(
+        input.indexOf('smrtPlugin()'),
+      );
+    });
   });
 
   describe('design/kitchen-sink-route', () => {
@@ -778,6 +792,82 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(
         stickyParsed.findings.map((item: { code: string }) => item.code),
       ).toContain('design/smrt-vite-watch-loop');
+    });
+
+    it('handles guarded block-bodied command comparisons, mutated env.command properties, deeply nested callback braces, and post-template line offsets', async () => {
+      // 1. Block-bodied `if (command === 'serve') return guarded; return buildOnly;` is NOT mistaken for reassignment.
+      const guardedBlockDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig(({ command }) => {',
+          "  const isServe = command === 'serve';",
+          '  void isServe;',
+          "  if (command === 'serve') {",
+          '    return { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } };',
+          '  }',
+          '  return { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const guardedBlockParsed = JSON.parse(
+        await reviewSmrtProject({ directory: guardedBlockDir }),
+      );
+      expect(
+        guardedBlockParsed.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
+
+      // 2. Mutating `env.command = 'build'` invalidates ConfigEnv narrowing and flags the unguarded dev path.
+      const openExpr = `$${'{'}`;
+      const mutatedEnvPropDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig((env) => {',
+          `  const label = \`${openExpr}env.mode}-${openExpr}env.command}\`;`,
+          '  void label;',
+          "  env.command = 'build';",
+          "  return env.command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const mutatedEnvPropParsed = JSON.parse(
+        await reviewSmrtProject({ directory: mutatedEnvPropDir }),
+      );
+      const mutatedFinding = mutatedEnvPropParsed.findings.find(
+        (item: { code: string }) => item.code === 'design/smrt-vite-watch-loop',
+      );
+      expect(mutatedFinding).toBeDefined();
+      // Line 9 is the first `smrtPlugin()` call AFTER the line-5 `${...}` template interpolation!
+      expect(mutatedFinding.file).toBe('vite.config.ts:9');
+
+      // 3. Deeply nested object braces inside a block-bodied callback are scanned iteratively without stack overflow.
+      const nestedBraces = `${'{ a: '.repeat(1800)}1${' }'.repeat(1800)}`;
+      const deepBraceCallbackFindings = findDesignStandardViolations(
+        [
+          {
+            path: '/project/vite.config.ts',
+            packageDir: '/project',
+            content: [
+              "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+              "import { defineConfig } from 'vite';",
+              'export default defineConfig(({ command }) => {',
+              `  const junk = ${nestedBraces};`,
+              '  void junk;',
+              "  if (command === 'build') return { plugins: [smrtPlugin()], server: { watch: null } };",
+              '  return { plugins: [smrtPlugin()] };',
+              '});',
+            ].join('\n'),
+          },
+        ],
+        '/project',
+      );
+      expect(deepBraceCallbackFindings).toHaveLength(1);
+      expect(deepBraceCallbackFindings[0]?.file).toBe('vite.config.ts:6');
     });
   });
 
