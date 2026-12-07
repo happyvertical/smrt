@@ -159907,6 +159907,15 @@
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
+          "sourceSha256": "f665623d0f64f8df6d7dcea543fc3b03e378da0d65f4ad0ddb079bfaf8f57ba1",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f38dc2f44.",
+            "literals": []
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
           "sourceSha256": "edc4efa53b4a72daa8b93389bddd2d50900226d4a80df13e23eba7af0004e585",
           "details": {
             "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f38dc2f44.",
@@ -159917,7 +159926,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "edc4efa53b4a72daa8b93389bddd2d50900226d4a80df13e23eba7af0004e585"
+      "currentSourceSha256": "f665623d0f64f8df6d7dcea543fc3b03e378da0d65f4ad0ddb079bfaf8f57ba1"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderSettings.svelte",

@@ -44,6 +44,11 @@ let baseUrl = $state('');
 let apiKey = $state('');
 
 const choice = $derived(providers.find((entry) => entry.id === provider));
+// A stored key stays only with the provider it was saved for.
+const keyRequired = $derived(
+  !!choice?.requiresApiKey &&
+    !(current?.hasApiKey && current.provider === provider),
+);
 
 $effect(() => {
   const stored = current;
@@ -116,6 +121,7 @@ function submit() {
           bind:value={apiKey}
           autocomplete="off"
           interaction={false}
+          required={keyRequired}
           disabled={busy}
         />
       {/if}

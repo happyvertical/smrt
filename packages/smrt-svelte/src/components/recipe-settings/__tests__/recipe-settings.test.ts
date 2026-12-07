@@ -103,6 +103,8 @@ describe('recipe settings panels', () => {
     const key = screen.getByLabelText(/API key/) as HTMLInputElement;
     expect(key.type).toBe('password');
     expect(key.value).toBe('');
+    // A key is stored for this provider, so none has to be typed again.
+    expect(key.required).toBe(false);
     await userEvent.type(key, SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(call).toHaveBeenLastCalledWith('setMine', {
