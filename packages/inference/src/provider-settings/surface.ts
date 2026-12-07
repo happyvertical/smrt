@@ -72,14 +72,22 @@ const invalid = (message: string) => new OperationError('invalid', message);
 
 /** The wire provider and endpoint a stored binding names. */
 function endpointOf(config: InferenceProviderConfig) {
-  if (config.preset)
-    return config.preset === 'openrouter'
-      ? {
-          choice: 'openrouter',
-          wire: 'openai',
-          baseUrl: VENDOR_BASE_URLS.openrouter,
-        }
-      : { choice: config.preset, wire: 'openai', baseUrl: null };
+  if (config.preset) {
+    // A stored binding's own endpoint wins over the preset's, as at use.
+    const own = normalizeInferenceBaseUrl(config.baseUrl);
+    const vendor = normalizeInferenceBaseUrl(VENDOR_BASE_URLS.openrouter);
+    if (config.preset === 'openrouter' && (!config.baseUrl || own === vendor))
+      return {
+        choice: 'openrouter',
+        wire: 'openai',
+        baseUrl: VENDOR_BASE_URLS.openrouter,
+      };
+    return {
+      choice: config.baseUrl ? OPENAI_COMPATIBLE_PROVIDER : config.preset,
+      wire: 'openai',
+      baseUrl: own,
+    };
+  }
   if (!config.provider) return null;
   const baseUrl = normalizeInferenceBaseUrl(config.baseUrl);
   const provider = config.provider;

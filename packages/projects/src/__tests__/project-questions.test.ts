@@ -781,6 +781,85 @@ describe.each([
     await again;
   });
 
+  it('refuses a write naming a revision made after it was authorized', async () => {
+    const other = await service();
+    let questionId = '';
+    let moved = false;
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({
+      onAnswer,
+      // Another writer changes the question while this call is authorized.
+      authorize: async ({ action }) => {
+        if (action !== 'list' && questionId && !moved) {
+          moved = true;
+          await other.assign(agent, {
+            questionId,
+            expectedRevision: 1,
+            owner: { type: 'agent', id: 'agent-2' },
+          });
+        }
+        return true;
+      },
+    });
+    for (const write of [
+      (id: string) => questions.answer(owner, choose(id, 2)),
+      (id: string) =>
+        questions.dismiss(owner, {
+          questionId: id,
+          expectedRevision: 2,
+          note: 'n',
+        }),
+      (id: string) =>
+        questions.assign(owner, {
+          questionId: id,
+          expectedRevision: 2,
+          owner: null,
+        }),
+    ]) {
+      questionId = '';
+      const { question } = await approve(other);
+      questionId = question.id;
+      moved = false;
+      await expect(write(question.id)).rejects.toSatisfy(
+        (error) => projectQuestionErrorCode(error) === 'conflict',
+      );
+      expect(await other.get(owner, question.id)).toMatchObject({
+        status: 'open',
+        revision: 2,
+      });
+    }
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('returns the committed answer when it cannot be read back', async () => {
+    const questions = await service({ onAnswer: async () => {} });
+    const { question } = await approve(questions);
+    const internal = questions as unknown as {
+      record: (...args: unknown[]) => Promise<unknown>;
+    };
+    const read = internal.record.bind(questions);
+    const broken = vi
+      .spyOn(internal, 'record')
+      // The third read is the one after the effect has run.
+      .mockImplementationOnce(read)
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(new Error('database went away'));
+    const answered = await questions.answer(owner, choose(question.id));
+    broken.mockRestore();
+    expect(answered).toMatchObject({
+      replay: false,
+      question: {
+        status: 'answered',
+        revision: 2,
+        selectedOptionId: 'approve',
+        effect: { status: 'pending' },
+      },
+    });
+    expect((await questions.get(owner, question.id)).effect?.status).toBe(
+      'done',
+    );
+  });
+
   it('returns the committed answer when the effect cannot be run', async () => {
     const onAnswer = vi.fn(async () => {});
     const questions = await service({ onAnswer });

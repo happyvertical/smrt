@@ -321,14 +321,15 @@ export class ProjectQuestionsService {
   ): Promise<{ question: ProjectQuestionRecord; replay: boolean }> {
     this.enter(context);
     const question = await this.load(context, input.questionId);
-    const subject = await this.subject(question);
+    const before = await this.record(question);
     const selectedOptionId = input.selectedOptionId || undefined;
     await this.require({
       ...context,
       action: 'answer',
-      question: subject,
+      question: subjectOf(before),
       selectedOptionId,
     });
+    requireSeenRevision(question, input.expectedRevision);
     const option = selectedOptionId
       ? question.getOptions().find((entry) => entry.id === selectedOptionId)
       : undefined;
@@ -413,7 +414,39 @@ export class ProjectQuestionsService {
         });
       }
     }
-    return { question: await this.record(answered), replay };
+    try {
+      return { question: await this.record(answered), replay };
+    } catch (error) {
+      if (replay) throw error;
+      logger.error('Committed project question answer could not be reread', {
+        questionId: input.questionId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return {
+        replay,
+        question: {
+          ...before,
+          status: answered.status,
+          revision: Number(answered.revision),
+          selectedOptionId: answered.selectedOptionId,
+          answer: answered.answer,
+          answerMedia: answered.getAnswerMedia(),
+          answeredAt: iso(answered.answeredAt),
+          // Unconfirmed: a later read reports what the effect actually did.
+          effect: effectId
+            ? {
+                id: effectId,
+                status: 'pending',
+                running: false,
+                attempts: 0,
+                selectedOptionId: answered.selectedOptionId,
+                lastError: '',
+                completedAt: null,
+              }
+            : null,
+        },
+      };
+    }
   }
 
   /** Run a failed or never-finished effect again, on explicit request. */
@@ -452,6 +485,7 @@ export class ProjectQuestionsService {
       action: 'dismiss',
       question: await this.subject(question),
     });
+    requireSeenRevision(question, input.expectedRevision);
     if (typeof input.note !== 'string')
       throw new TypeError('A note is required.');
     return this.record(
@@ -482,6 +516,7 @@ export class ProjectQuestionsService {
       action: 'reopen',
       question: await this.subject(question),
     });
+    requireSeenRevision(question, input.expectedRevision);
     return this.record(
       await this.governance.reopenQuestion(
         {
@@ -546,6 +581,7 @@ export class ProjectQuestionsService {
       question: await this.subject(question),
       owner: input.owner,
     });
+    requireSeenRevision(question, input.expectedRevision);
     return this.record(
       await this.governance.assignQuestion({
         ...scopeOf(question),
@@ -685,16 +721,7 @@ export class ProjectQuestionsService {
   private async subject(
     question: ProjectQuestion,
   ): Promise<ProjectQuestionSubject> {
-    const record = await this.record(question);
-    return {
-      id: record.id,
-      target: record.target,
-      status: record.status,
-      visibility: record.visibility,
-      owner: record.owner,
-      askedBy: record.askedBy,
-      waiting: record.waiting !== null,
-    };
+    return subjectOf(await this.record(question));
   }
 
   private async askOptions(
@@ -1002,6 +1029,30 @@ async function lockEffects(
 function managing(context: ProjectQuestionContext): ProjectGovernanceActor {
   // The host's authorizer has already decided; governance only records who.
   return { type: context.actor.type, id: context.actor.id, canManage: true };
+}
+
+function subjectOf(record: ProjectQuestionRecord): ProjectQuestionSubject {
+  return {
+    id: record.id,
+    target: record.target,
+    status: record.status,
+    visibility: record.visibility,
+    owner: record.owner,
+    askedBy: record.askedBy,
+    waiting: record.waiting !== null,
+  };
+}
+
+/**
+ * Authorization saw `question` as loaded, before the write locks it. A caller
+ * naming a later revision would write a state that was never authorized.
+ */
+function requireSeenRevision(
+  question: ProjectQuestion,
+  expected: number,
+): void {
+  if (Number.isSafeInteger(expected) && expected > Number(question.revision))
+    throw new ProjectGovernanceConflictError();
 }
 
 function scopeOf(question: ProjectQuestion) {

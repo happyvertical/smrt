@@ -8,6 +8,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { ProjectQuestionsClientError } from '../client.js';
 import ProjectQuestionCard from '../ProjectQuestionCard.svelte';
+import ProjectQuestionList from '../ProjectQuestionList.svelte';
 import ProjectQuestionReviewModal from '../ProjectQuestionReviewModal.svelte';
 import ProjectQuestionStepper from '../ProjectQuestionStepper.svelte';
 import ProjectWaitingList from '../ProjectWaitingList.svelte';
@@ -215,6 +216,27 @@ describe('ProjectWaitingList', () => {
     await screen.findByText('Nothing is waiting on you');
     render(ProjectWaitingList);
     await screen.findByText('Questions are not set up for this application.');
+  });
+});
+
+describe('ProjectQuestionList', () => {
+  it('skips nothing when loading more after a card was answered', async () => {
+    const client = fakeClient([question('a')]);
+    client.list.mockResolvedValueOnce({ items: [question('a')], total: 3 });
+    client.list.mockResolvedValueOnce({ items: [question('b')], total: 2 });
+    render(ProjectQuestionList, {
+      props: { host: hostOf(client), pageSize: 1 },
+    });
+    await screen.findByText('Prompt a');
+    await userEvent.click(screen.getByLabelText(/Do a/));
+    await userEvent.click(button('Save answer'));
+    await userEvent.click(button('Load more'));
+    expect(client.list).toHaveBeenLastCalledWith({
+      status: 'pending',
+      limit: 1,
+      offset: 0,
+    });
+    await screen.findByText('Prompt b');
   });
 });
 

@@ -333,6 +333,25 @@ describe('session lifetimes (#6027)', () => {
     expect(stale.locals).toMatchObject({ user: null });
   });
 
+  it('re-sends the cookie of a short lifetime before it runs out', async () => {
+    const ttl = 600;
+    const id = await createSessionCookie(event(), userId, tenantId, {
+      ...options,
+      ttl,
+    });
+    const handle = createSessionHandler({ ...options, ttl, renewOnUse: true });
+    const use = async () => {
+      const request = event(id);
+      await handle({ event: request, resolve: async () => new Response() });
+      return request.set.length;
+    };
+    expect(await use()).toBe(1);
+    pass(30);
+    expect(await use()).toBe(0);
+    pass(60);
+    expect(await use()).toBe(1);
+  });
+
   it('caps the cookie of a non-expiring session at the browser limit', async () => {
     const e = event();
     const ttl: SessionTtl = 'never';

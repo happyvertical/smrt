@@ -17,6 +17,7 @@ import ProjectQuestionCard from './ProjectQuestionCard.svelte';
 import ProjectQuestionReviewModal from './ProjectQuestionReviewModal.svelte';
 import ProjectQuestionTools from './ProjectQuestionTools.svelte';
 import { errorLabel } from './presentation.js';
+import { isPendingQuestion } from './review-session.js';
 import { Q } from './strings.js';
 import type {
   ProjectQuestionListInput,
@@ -78,7 +79,7 @@ async function load(more = false) {
     const result = await active.client.list({
       ...query,
       limit: more ? size : Math.min(Math.max(items.length, size), 200),
-      offset: more ? items.length : 0,
+      offset: more ? items.filter(matches).length : 0,
     });
     if (mine !== sequence) return;
     const known = new Set(items.map((item) => item.id));
@@ -111,9 +112,19 @@ $effect(() => {
   untrack(() => void load());
 });
 
+/** Whether the server still returns this item under the current filter. */
+function matches(item: ProjectQuestionRecord): boolean {
+  if (status === 'all') return true;
+  return status === 'pending'
+    ? isPendingQuestion(item)
+    : item.status === status;
+}
+
 // A changed question stays where it is until the next load, so the person sees
 // the result and can undo it.
 function changed(question: ProjectQuestionRecord) {
+  const known = items.find((item) => item.id === question.id);
+  if (known) total += Number(matches(question)) - Number(matches(known));
   items = items.map((item) => (item.id === question.id ? question : item));
 }
 </script>
@@ -158,7 +169,7 @@ function changed(question: ProjectQuestionRecord) {
         </li>
       {/each}
     </ul>
-    {#if items.length < total}
+    {#if items.filter(matches).length < total}
       <div>
         <Button type="button" variant="secondary" onclick={() => load(true)}>
           {t(Q['projects.questions.load_more'])}

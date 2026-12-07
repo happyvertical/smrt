@@ -18,7 +18,7 @@ import {
 } from '@happyvertical/smrt-core/operation-surface';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { Secret, SecretAuditLog, TenantKey } from '@happyvertical/smrt-secrets';
-import { enableTenancy } from '@happyvertical/smrt-tenancy';
+import { enableTenancy, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -300,6 +300,27 @@ for (const type of ['sqlite', 'pglite'] as const)
         expect(rows.length, table).toBeGreaterThan(0);
         expect(JSON.stringify(rows), table).not.toContain(SENTINEL);
       }
+    });
+
+    it('keeps a preset binding’s key with the endpoint it names', async () => {
+      const s = surface({ allowedBaseUrls: [LOCAL] });
+      const alice = person(A, ALICE);
+      await withTenant({ tenantId: A, userId: ALICE }, () =>
+        resolver.write('user', {
+          preset: 'openrouter',
+          baseUrl: LOCAL,
+          model: 'm',
+          apiKey: SENTINEL,
+        }),
+      );
+      expect(await s.invoke('get', alice)).toMatchObject({
+        mine: { provider: 'openai-compatible', baseUrl: LOCAL },
+      });
+      await s.invoke('testMine', alice);
+      expect(probes.at(-1)?.url.startsWith(LOCAL)).toBe(true);
+      await expect(
+        s.invoke('setMine', alice, { provider: 'openrouter', model: 'm' }),
+      ).rejects.toMatchObject({ code: 'invalid' });
     });
 
     it('isolates tenants and users, and keeps a key with its endpoint', async () => {

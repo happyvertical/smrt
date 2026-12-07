@@ -155818,12 +155818,20 @@
               "(no new user-facing copy in this change)"
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6027,
+          "sourceSha256": "ee064f4fb4f58f14c9499ae16e012df18d183e00a3eecc82dcc739a0ce24241f",
+          "details": {
+            "review": "Read the diff since the previous receipt: review fixes to behaviour only (any new string is a server log message). No interface copy added or changed."
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f30184ecb398734db357e06079eeb2ea91d82b7b237ae176a113eb500eeb160b"
+      "currentSourceSha256": "ee064f4fb4f58f14c9499ae16e012df18d183e00a3eecc82dcc739a0ce24241f"
     },
     {
       "path": "packages/users/src/sveltekit/resource-list-handler.ts",
@@ -159159,12 +159167,20 @@
               "Request key must be text of at most 200 characters."
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "cefb63ea6fd84d8e7b1f2bb7e48c08b43d7c15e906df9f58df7f5f50d89dc8b0",
+          "details": {
+            "review": "Read the diff since the previous receipt: review fixes to behaviour only (any new string is a server log message). No interface copy added or changed."
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "f36a6fde6ff2dbb4eed2e644f9eb6d02dd44031324247036b9f692e1c55dd1e9"
+      "currentSourceSha256": "cefb63ea6fd84d8e7b1f2bb7e48c08b43d7c15e906df9f58df7f5f50d89dc8b0"
     },
     {
       "path": "packages/projects/src/questions/surface.ts",
@@ -159288,12 +159304,20 @@
             "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
             "literals": []
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "32dc38199c87bae75f800e79d13e0c7e18520271f3392ede3b669c71aa7a6f2b",
+          "details": {
+            "review": "Read the diff since the previous receipt: review fixes to behaviour only (any new string is a server log message). No interface copy added or changed."
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "0d2c4b4112fd98eaaaec10da646d4ce36a2164bcbe5f571cba4bd089225eced5"
+      "currentSourceSha256": "32dc38199c87bae75f800e79d13e0c7e18520271f3392ede3b669c71aa7a6f2b"
     },
     {
       "path": "packages/projects/src/svelte/questions/ProjectQuestionMediaPreview.svelte",
@@ -160193,12 +160217,20 @@
               "Inference settings operation failed"
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "be78ddd5dfb26dedcf48f7435d2ac717266da86eb0fc7489298333875fb2b329",
+          "details": {
+            "review": "Read the diff since the previous receipt: review fixes to behaviour only (any new string is a server log message). No interface copy added or changed."
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "5ebc786678d87ba4a3392a4fcd59325d39f493864044667de434a165224fd8ec"
+      "currentSourceSha256": "be78ddd5dfb26dedcf48f7435d2ac717266da86eb0fc7489298333875fb2b329"
     },
     {
       "path": "packages/inference/src/recipes.ts",

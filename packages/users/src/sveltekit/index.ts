@@ -334,7 +334,10 @@ export interface CompleteOidcLoginResult extends OidcLoginResult {
   sessionId: string;
 }
 
-/** Shortest gap between two renewals of one session's cookie. */
+/**
+ * Longest wait between two renewals of one session's cookie. A short lifetime
+ * waits a tenth of itself, so an active browser never outlives its cookie.
+ */
 const COOKIE_RENEW_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
@@ -373,9 +376,13 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
   // When each session's cookie was last re-sent by this process. Re-sending on
   // every response would widen the race with a tenant switch or sign-out.
   const renewedCookies = new Map<string, number>();
+  const renewInterval =
+    ttl === 'never'
+      ? COOKIE_RENEW_INTERVAL_MS
+      : Math.min(COOKIE_RENEW_INTERVAL_MS, ttl * 100);
   const cookieDue = (id: string): boolean => {
     const now = Date.now();
-    if (now - (renewedCookies.get(id) ?? 0) < COOKIE_RENEW_INTERVAL_MS) {
+    if (now - (renewedCookies.get(id) ?? 0) < renewInterval) {
       return false;
     }
     if (renewedCookies.size >= 10_000) renewedCookies.clear();
