@@ -44,11 +44,13 @@ let baseUrl = $state('');
 let apiKey = $state('');
 
 const choice = $derived(providers.find((entry) => entry.id === provider));
-// A stored key stays only with the provider it was saved for.
-const keyRequired = $derived(
-  !!choice?.requiresApiKey &&
-    !(current?.hasApiKey && current.provider === provider),
+// A stored key stays only with the provider and address it was saved for.
+const keyKept = $derived(
+  !!current?.hasApiKey &&
+    current.provider === provider &&
+    (!choice?.baseUrls || (baseUrl || choice.baseUrls[0]) === current.baseUrl),
 );
+const keyRequired = $derived(!!choice?.requiresApiKey && !keyKept);
 
 $effect(() => {
   const stored = current;
@@ -114,7 +116,11 @@ function submit() {
           autocomplete="off"
           disabled={busy}
         />
-        <label for="{uid}-key">{t(M['ui.recipe_settings.api_key'])}</label>
+        <label for="{uid}-key">
+          {keyKept
+            ? t(M['ui.recipe_settings.api_key'])
+            : t(M['ui.recipe_settings.new_api_key'])}
+        </label>
         <Input
           id="{uid}-key"
           type="password"

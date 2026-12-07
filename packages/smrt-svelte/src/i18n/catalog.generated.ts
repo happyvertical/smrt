@@ -3938,6 +3938,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your AI provider',
     },
     {
+      key: 'ui.recipe_settings.new_api_key',
+      locale: 'en',
+      template: 'API key',
+    },
+    {
       key: 'ui.recipe_settings.no_key',
       locale: 'en',
       template: 'No key is stored.',

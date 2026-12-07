@@ -207,6 +207,10 @@ project's dependencies that export one, validates with `validateCookbook` from
 core; smrt-svelte does not, `validate` can be injected), and throws one error
 listing every problem, including a recipe no installed package declares.
 
+`loadCookbookCatalogs(app)` returns the message catalogs of smrt-ui,
+smrt-svelte and each installed package the cookbook's recipes and models come
+from. Without them navigation and panel captions stay English.
+
 ## Not done here
 
 - **Policy editing settings** remain host-owned; pass `settingsHref`. The shell

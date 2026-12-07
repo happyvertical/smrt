@@ -105,6 +105,7 @@ describe('recipe settings panels', () => {
     expect(key.value).toBe('');
     // A key is stored for this provider, so none has to be typed again.
     expect(key.required).toBe(false);
+    expect(screen.getByText(/leave empty to keep the stored one/)).toBeTruthy();
     await userEvent.type(key, SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(call).toHaveBeenLastCalledWith('setMine', {
@@ -137,6 +138,22 @@ describe('recipe settings panels', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Do not allow' }));
     await denied;
     expect(call).toHaveBeenCalledTimes(4);
+    view.unmount();
+  });
+
+  it('offers to keep a key only where one is stored', async () => {
+    const call = vi.fn(async () => ({
+      ...inference,
+      mine: null,
+      tenant: null,
+      effective: 'application',
+    }));
+    const view = render(InferenceProviderSettings, {
+      host: { call, can: (name: string) => !name.endsWith('Tenant') },
+    });
+    const key = (await screen.findByLabelText('API key')) as HTMLInputElement;
+    expect(key.required).toBe(true);
+    expect(screen.queryByText(/keep the stored one/)).toBeNull();
     view.unmount();
   });
 });

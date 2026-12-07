@@ -27,6 +27,7 @@ export const M = defineMessages({
   'ui.recipe_settings.base_url': 'Server address',
   'ui.recipe_settings.model': 'Model',
   'ui.recipe_settings.api_key': 'API key (leave empty to keep the stored one)',
+  'ui.recipe_settings.new_api_key': 'API key',
   'ui.recipe_settings.key_stored': 'A key is stored.',
   'ui.recipe_settings.no_key': 'No key is stored.',
   'ui.recipe_settings.not_set': 'No provider is saved here.',
