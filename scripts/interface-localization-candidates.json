@@ -38761,6 +38761,153 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ]
+    },
+    {
+      "path": "packages/core/src/operation-surface.ts",
+      "owner": "core-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/i18n/recipe-messages.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/models.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/endpoints.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/operations.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/surface.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/recipes.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/recipe-messages.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/recipes.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching/operations.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching/surface.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderForm.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderSettings.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/LanguageSwitchSettings.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/OperationTools.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/index.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/tool-owner.svelte.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/types.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.recipe-settings.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     }
   ]
 }
