@@ -114,7 +114,10 @@ pub(crate) fn verify_package(
     executable: &Path,
 ) -> Result<VerifiedUpdate, ()> {
     update.verify(&bytes).map_err(|_| ())?;
-    bundle::verify(&bytes, id, &update.version, executable).map_err(|_| ())?;
+    bundle::verify(&bytes, id, &update.version, executable).map_err(|_error| {
+        #[cfg(test)]
+        eprintln!("updater bundle preflight: {_error}");
+    })?;
     Ok(VerifiedUpdate { update, bytes })
 }
 

@@ -196,7 +196,7 @@ jobs:
         env:
           SMRT_NATIVE_UPDATER_PROOF: '1'
           CARGO_PROFILE_TEST_DEBUG: '0'
-        run: cargo test --locked --test native-updater
+        run: cargo test --locked --lib --test native-updater
 
       # No product bundle exists in this repository, so there is no
       # externalBin, no resources and nothing to package: the wrapper is

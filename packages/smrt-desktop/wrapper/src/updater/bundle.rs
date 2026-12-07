@@ -69,11 +69,12 @@ impl BundleInfo {
     }
 }
 
+fn incompatible(reason: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, reason)
+}
+
 fn invalid() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        "incompatible application bundle",
-    )
+    incompatible("incompatible application bundle")
 }
 
 pub(super) fn verify(bytes: &[u8], id: &str, version: &str, executable: &Path) -> io::Result<()> {
@@ -104,7 +105,7 @@ pub(super) fn verify(bytes: &[u8], id: &str, version: &str, executable: &Path) -
     let host = crate::env::macos_product_version()
         .as_deref()
         .and_then(parse_macos_version)
-        .ok_or_else(invalid)?;
+        .ok_or_else(|| incompatible("could not determine the running macOS version"))?;
     verify_in(
         bytes,
         id,
@@ -254,15 +255,20 @@ fn verify_in(
         return Err(invalid());
     }
     let info: BundleInfo = plist::from_file(plist_path).map_err(|_| invalid())?;
-    if info.id != id
-        || info.version != version
-        || OsStr::new(&info.executable) != executable
-        || !info.supports_host(cpu, host)
-    {
-        return Err(invalid());
+    if info.id != id || info.version != version || OsStr::new(&info.executable) != executable {
+        return Err(incompatible(
+            "bundle identity, version, or executable name differs",
+        ));
+    }
+    if !info.supports_host(cpu, host) {
+        return Err(incompatible(
+            "bundle deployment metadata is incompatible with the running macOS version",
+        ));
     }
     if !compatible_executable(&fs::read(binary_path)?, cpu, host) {
-        return Err(invalid());
+        return Err(incompatible(
+            "primary executable is incompatible with this Mac",
+        ));
     }
     Ok(())
 }

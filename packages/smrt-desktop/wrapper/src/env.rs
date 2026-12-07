@@ -12,27 +12,31 @@ use std::path::{Path, PathBuf};
 
 use crate::manifest::SidecarManifest;
 
-/// Read the actual running macOS product version directly from the kernel.
+/// Read the actual running macOS version for updater deployment checks.
 #[cfg(target_os = "macos")]
 pub(crate) fn macos_product_version() -> Option<String> {
-    let mut value = [0u8; 32];
-    let mut size = value.len();
-    // SAFETY: The output buffer and its length are live. A null new-value
-    // pointer makes this a read-only query, independent of process environment.
-    let status = unsafe {
-        libc::sysctlbyname(
-            c"kern.osproductversion".as_ptr(),
-            value.as_mut_ptr().cast(),
-            &mut size,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if status != 0 {
-        return None;
+    #[derive(serde::Deserialize)]
+    struct SystemVersion {
+        #[serde(rename = "ProductVersion")]
+        product_version: String,
     }
-    let product = std::ffi::CStr::from_bytes_with_nul(value.get(..size)?).ok()?;
-    product.to_str().ok().map(str::to_owned)
+
+    // Compatibility mode can redirect both kern.osproductversion and
+    // SystemVersion.plist to report 10.16. The platform alias bypasses that
+    // redirect. Where it is absent, accept only the modern version range;
+    // the desktop sidecar on both architectures requires macOS 13.5 or later.
+    [
+        "/System/Library/CoreServices/.SystemVersionPlatform.plist",
+        "/System/Library/CoreServices/SystemVersion.plist",
+    ]
+    .into_iter()
+    .find_map(|path| {
+        let version = plist::from_file::<_, SystemVersion>(path)
+            .ok()?
+            .product_version;
+        let major = version.split('.').next()?.parse::<u16>().ok()?;
+        (major >= 11).then_some(version)
+    })
 }
 
 /// The reserved environment name that carries the launch secret to the sidecar.
