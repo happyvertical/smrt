@@ -69,3 +69,10 @@ approval, local AI protection) are part of the one inference settings surface,
 `InferenceSettingsPanel` in `@happyvertical/smrt-inference/svelte` (#5005).
 Which model answers is the tier binding's choice, not a setting here.
 
+## Recipe settings panels (#6018)
+
+`./recipe-settings` exports `LanguageSwitchSettings` and
+`InferenceProviderSettings`. Each takes a `host` (`call`, optional `can`,
+`onchange`, `agentTools`, `confirmToolWrite`) and draws nothing without one.
+While mounted it registers its operations as WebMCP tools calling the same
+`host.call`; writes wait for the person, with secrets redacted.
