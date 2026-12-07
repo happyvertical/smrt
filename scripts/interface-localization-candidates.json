@@ -38474,6 +38474,293 @@
       "sourceTags": [
         "main-cc0efb2-reconciliation"
       ]
+    },
+    {
+      "path": "packages/core/src/manifest/package-entry.ts",
+      "owner": "core-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/collections/ProjectQuestionEffects.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/collections/ProjectWaitingItems.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/cli.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/media.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/operations.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/register.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/service.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/surface.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/types.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/waiting-details.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionCard.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionList.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionMediaPreview.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionModelPreview.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionReviewModal.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionStepper.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionTools.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectWaitingList.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/actions.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/badges.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/changes.svelte.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/client.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/glb-parser.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/host.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/index.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/presentation.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/review-session.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/safe-url.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/strings.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tool-owner.svelte.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tools.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/types.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookRoutePage.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookSettingsPanels.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookSurface.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/badges.ts",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/users/src/sveltekit/account-session-handlers.ts",
+      "owner": "users-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     }
   ]
 }

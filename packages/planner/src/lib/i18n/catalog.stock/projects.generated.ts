@@ -3177,6 +3177,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.questions.agent_confirm_allow',
+      locale: 'en',
+      template: 'Allow',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.agent_confirm_deny',
+      locale: 'en',
+      template: 'Do not allow',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.agent_confirm_message',
+      locale: 'en',
+      template: 'An agent in this page wants to make this change as you.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.agent_confirm_title',
+      locale: 'en',
+      template: 'Allow this agent action?',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.questions.answer',
       locale: 'en',
       template: 'Answer',
@@ -3361,6 +3385,48 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.questions.history_superseded',
       locale: 'en',
       template: 'Superseded',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_empty',
+      locale: 'en',
+      template: 'No questions to show',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter',
+      locale: 'en',
+      template: 'Show',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_all',
+      locale: 'en',
+      template: 'All',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_answered',
+      locale: 'en',
+      template: 'Answered',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_pending',
+      locale: 'en',
+      template: 'Needs an answer',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_title',
+      locale: 'en',
+      template: 'Questions',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -3719,9 +3785,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting',
+      locale: 'en',
+      template: 'Ask and answer questions, and see what is waiting on you.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.recipe.bigger_jobs_broken_into_steps_you_can_follow',
       locale: 'en',
       template: 'Bigger jobs broken into steps you can follow.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.decisions_that_come_with_a_recommendation',
+      locale: 'en',
+      template: 'Decisions that come with a recommendation.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.every_question_and_its_answer',
+      locale: 'en',
+      template: 'Every question and its answer.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.inbox',
+      locale: 'en',
+      template: 'Inbox',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -3734,6 +3824,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.recipe.labels',
       locale: 'en',
       template: 'Labels',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.open_questions',
+      locale: 'en',
+      template: 'Open questions',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -3755,6 +3851,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.recipe.questions',
+      locale: 'en',
+      template: 'Questions',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+      locale: 'en',
+      template: 'Questions and decisions waiting for an answer.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.questions_for_you',
+      locale: 'en',
+      template: 'Questions for you',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.recipe.tags_to_sort_your_projects_and_issues_your_way',
       locale: 'en',
       template: 'Tags to sort your projects and issues your way.',
@@ -3765,6 +3879,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Track projects and the issues, labels and comments inside them.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.waiting',
+      locale: 'en',
+      template: 'Waiting',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.waiting_on_you',
+      locale: 'en',
+      template: 'Waiting on you',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -7516,6 +7642,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.questions.agent_confirm_allow',
+      locale: 'es',
+      template: 'Permitir',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.agent_confirm_deny',
+      locale: 'es',
+      template: 'No permitir',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.agent_confirm_message',
+      locale: 'es',
+      template:
+        'Un agente en esta página quiere hacer este cambio en su nombre.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.agent_confirm_title',
+      locale: 'es',
+      template: '¿Permitir esta acción del agente?',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.questions.answer',
       locale: 'es',
       template: 'Respuesta',
@@ -7700,6 +7851,48 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.questions.history_superseded',
       locale: 'es',
       template: 'Reemplazada',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_empty',
+      locale: 'es',
+      template: 'No hay preguntas que mostrar',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter',
+      locale: 'es',
+      template: 'Mostrar',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_all',
+      locale: 'es',
+      template: 'Todas',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_answered',
+      locale: 'es',
+      template: 'Respondidas',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_dismissed',
+      locale: 'es',
+      template: 'Descartadas',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_filter_pending',
+      locale: 'es',
+      template: 'Esperan respuesta',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.questions.list_title',
+      locale: 'es',
+      template: 'Preguntas',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -8059,9 +8252,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting',
+      locale: 'es',
+      template: 'Haga y responda preguntas, y vea qué está pendiente de usted.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.recipe.bigger_jobs_broken_into_steps_you_can_follow',
       locale: 'es',
       template: 'Trabajos grandes divididos en pasos que puedes seguir.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.decisions_that_come_with_a_recommendation',
+      locale: 'es',
+      template: 'Decisiones que llegan con una recomendación.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.every_question_and_its_answer',
+      locale: 'es',
+      template: 'Todas las preguntas y sus respuestas.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.inbox',
+      locale: 'es',
+      template: 'Bandeja de entrada',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -8074,6 +8291,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.recipe.labels',
       locale: 'es',
       template: 'Etiquetas',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.open_questions',
+      locale: 'es',
+      template: 'Preguntas abiertas',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -8095,6 +8318,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.recipe.questions',
+      locale: 'es',
+      template: 'Preguntas',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+      locale: 'es',
+      template: 'Preguntas y decisiones que esperan una respuesta.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.questions_for_you',
+      locale: 'es',
+      template: 'Preguntas para usted',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.recipe.tags_to_sort_your_projects_and_issues_your_way',
       locale: 'es',
       template:
@@ -8106,6 +8347,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Haz seguimiento de los proyectos y sus incidencias, etiquetas y comentarios.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.waiting',
+      locale: 'es',
+      template: 'Pendientes',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.recipe.waiting_on_you',
+      locale: 'es',
+      template: 'Pendientes de usted',
       packageName: '@happyvertical/smrt-projects',
     },
     {
