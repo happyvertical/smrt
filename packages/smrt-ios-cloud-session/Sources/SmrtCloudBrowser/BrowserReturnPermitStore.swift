@@ -19,12 +19,11 @@ struct AuthorizedBrowserReturnStore: BrowserReturnStore {
     }
 
     func read() throws -> PendingBrowserReturn? {
-        guard var record = try records.read() else { return nil }
-        if record.phase == .awaitingReturn, try permits.read() != permit(for: record) {
-            record.phase = .restartRequired
-            record.stateDigest = nil
-        }
-        return record
+        try records.read()
+    }
+
+    func authorizesRecovery(of record: PendingBrowserReturn) throws -> Bool {
+        try permits.read() == permit(for: record)
     }
 
     func write(_ record: PendingBrowserReturn?) throws {
@@ -34,7 +33,7 @@ struct AuthorizedBrowserReturnStore: BrowserReturnStore {
             return
         }
 
-        if let record, record.phase == .returning, try permits.read() != permit(for: record) {
+        if let record, record.phase == .returning, try !authorizesRecovery(of: record) {
             throw PermitError.unavailable
         }
 

@@ -35,7 +35,12 @@ struct PendingBrowserReturn: Codable {
 
 protocol BrowserReturnStore {
     func read() throws -> PendingBrowserReturn?
+    func authorizesRecovery(of record: PendingBrowserReturn) throws -> Bool
     func write(_ record: PendingBrowserReturn?) throws
+}
+
+extension BrowserReturnStore {
+    func authorizesRecovery(of record: PendingBrowserReturn) throws -> Bool { false }
 }
 
 struct FileBrowserReturnStore: BrowserReturnStore {
@@ -102,23 +107,39 @@ struct BrowserReturnFlow {
         self.configuration = configuration
         self.store = store
         do {
-            let saved = try store.read()
+            guard let saved = try store.read() else {
+                status = .idle
+                return
+            }
             record = saved
-            switch saved {
-            case nil: status = .idle
-            case let saved? where saved.phase == .awaitingReturn
-                && saved.handoffAt != nil && saved.stateDigest?.count == 32
-                && saved.isLive(configuration: configuration, now: now):
+            status = .restartRequired
+            guard saved.phase == .awaitingReturn else { return }
+
+            // A readable file can expose expiry or clock rollback even when
+            // the independent permit cannot be read. Disarm before consulting it.
+            guard saved.handoffAt != nil, saved.stateDigest?.count == 32,
+                  saved.isLive(configuration: configuration, now: now) else {
+                fail()
+                return
+            }
+            if try store.authorizesRecovery(of: saved) {
                 status = .awaitingReturn
-            default:
-                status = .restartRequired
-                if saved?.phase == .awaitingReturn {
-                    fail()
-                }
+            } else {
+                record?.stateDigest = nil
             }
         } catch {
             status = .storageUnavailable
+            // Preserve only the pending metadata needed to disarm the file.
+            record?.stateDigest = nil
         }
+    }
+
+    private var hasUnreadablePermit: Bool {
+        status == .storageUnavailable && record?.phase == .awaitingReturn
+    }
+
+    var tracksExpiry: Bool {
+        [.starting, .awaitingReturn, .finishing].contains(status) || hasUnreadablePermit
     }
 
     mutating func start(now: Date) -> Bool {
@@ -171,8 +192,7 @@ struct BrowserReturnFlow {
     }
 
     mutating func expire(now: Date) {
-        guard status == .starting || status == .awaitingReturn || status == .finishing,
-              let record, !record.isLive(configuration: configuration, now: now) else { return }
+        guard tracksExpiry, let record, !record.isLive(configuration: configuration, now: now) else { return }
         fail()
     }
 
@@ -185,6 +205,12 @@ struct BrowserReturnFlow {
     mutating func completed() {
         guard status == .finishing else { return }
         _ = persist(nil, then: .idle)
+    }
+
+    mutating func cancel() -> Bool {
+        guard status == .starting || status == .awaitingReturn || hasUnreadablePermit else { return false }
+        fail()
+        return true
     }
 
     mutating func fail() {

@@ -97,14 +97,9 @@ public final class CloudBrowserSession: NSObject, ObservableObject, WKNavigation
     /// Explicit native cancellation. The shell must surface storageUnavailable
     /// if cancellation could not commit.
     public func cancelSignIn() {
-        switch flow.status {
-        case .starting, .awaitingReturn:
-            flow.fail()
-            resetNavigation()
-            publish()
-        default:
-            break
-        }
+        guard flow.cancel() else { return }
+        resetNavigation()
+        publish()
     }
 
     /// Rechecks elapsed time after foregrounding without canceling a live flow.
@@ -163,8 +158,7 @@ public final class CloudBrowserSession: NSObject, ObservableObject, WKNavigation
 
     private func scheduleExpiry() {
         expiryTask?.cancel()
-        guard let record = flow.record,
-              [.starting, .awaitingReturn, .finishing].contains(flow.status) else {
+        guard let record = flow.record, flow.tracksExpiry else {
             expiryTask = nil
             return
         }
