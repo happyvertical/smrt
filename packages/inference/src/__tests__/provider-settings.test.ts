@@ -38,6 +38,7 @@ const ALICE = '33333333-3333-4333-8333-333333333333';
 const BOB = '44444444-4444-4444-8444-444444444444';
 const SENTINEL = 'zz-SENTINEL-key-9f8e7d6c5b4a';
 const LOCAL = 'http://inference.internal:11434/v1';
+const VENDOR = 'https://api.anthropic.com';
 const person = (tenantId: string, id: string): OperationContext => ({
   tenantId,
   actor: { type: 'user', id },
@@ -374,6 +375,58 @@ for (const type of ['sqlite', 'pglite'] as const)
         );
       expect(await at([])).toMatchObject({ unavailable: 'unconfigured' });
       expect((await at([LOCAL])).target.baseUrl).toBe(LOCAL);
+    });
+
+    it('re-checks the provider and the hosted label when a binding is used', async () => {
+      const { withTenant } = await import('@happyvertical/smrt-tenancy');
+      const GATEWAY = 'https://gateway.example.test/v1';
+      const use = async (
+        config: Record<string, unknown>,
+        hostedBaseUrls: string[] = [],
+      ) => {
+        await withTenant({ tenantId: A }, () =>
+          resolver.write('tenant', { model: 'm', apiKey: 'k', ...config }),
+        );
+        return resolveInference(
+          { tier: 'good', tenantId: A },
+          {
+            resolver: guardInferenceEndpoints(resolver, [LOCAL], {
+              hostedBaseUrls,
+            }),
+          },
+        );
+      };
+      const refused = { unavailable: 'unconfigured' };
+      // A vendor is accepted only with its own endpoint.
+      for (const [provider, baseUrl] of [
+        ['anthropic', LOCAL],
+        ['anthropic', 'https://api.openai.com/v1'],
+        ['gemini', 'https://api.anthropic.com'],
+        ['openai', 'https://api.anthropic.com'],
+        ['openai', GATEWAY],
+      ])
+        expect(await use({ provider, baseUrl })).toMatchObject(refused);
+      expect(
+        (await use({ provider: 'anthropic', baseUrl: VENDOR })).target.baseUrl,
+      ).toBe(VENDOR);
+      const hosted = {
+        provider: 'openai',
+        baseUrl: GATEWAY,
+        source: 'hosted',
+        mode: 'hosted',
+      };
+      expect(await use(hosted)).toMatchObject(refused);
+      expect((await use(hosted, [GATEWAY])).target.baseUrl).toBe(GATEWAY);
+      // The hosted list opens nothing for an ordinary binding.
+      expect(
+        await use({ provider: 'openai', baseUrl: GATEWAY }, [GATEWAY]),
+      ).toMatchObject(refused);
+    });
+
+    it('treats a connection test as a write, so an agent asks first', () => {
+      for (const operation of INFERENCE_SETTINGS_OPERATIONS)
+        if (operation.name.startsWith('test'))
+          expect(operation.effect).toBe('write');
     });
 
     it('fails closed for every operation and never touches a managed key', async () => {

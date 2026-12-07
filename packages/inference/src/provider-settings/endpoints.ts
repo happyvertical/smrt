@@ -54,8 +54,12 @@ export function normalizeInferenceBaseUrl(value: unknown): string | null {
 export interface InferenceEndpointPolicy {
   /** Operator-allowed OpenAI-compatible base URLs. */
   baseUrls: readonly string[];
-  /** Whether stored settings may connect to `baseUrl`. */
-  allows(baseUrl: unknown): boolean;
+  /**
+   * Whether stored settings may connect `provider` to `baseUrl`. A vendor
+   * provider uses its own endpoint; only the OpenAI wire also takes the
+   * operator's listed base URLs (and OpenRouter's, which its preset uses).
+   */
+  allows(baseUrl: unknown, provider: unknown): boolean;
   choices(): InferenceProviderChoice[];
 }
 
@@ -71,17 +75,23 @@ export function createInferenceEndpointPolicy(
       );
     return normalized;
   });
-  const allowed = new Set([
-    ...Object.values(VENDOR_BASE_URLS).map(
-      (url) => normalizeInferenceBaseUrl(url) as string,
-    ),
-    ...baseUrls,
-  ]);
+  const operator = new Set(baseUrls);
+  const vendor = (id: InferenceVendorId) =>
+    normalizeInferenceBaseUrl(VENDOR_BASE_URLS[id]) as string;
   return {
     baseUrls,
-    allows(baseUrl) {
+    allows(baseUrl, provider) {
       const normalized = normalizeInferenceBaseUrl(baseUrl);
-      return normalized !== null && allowed.has(normalized);
+      if (normalized === null || typeof provider !== 'string' || !provider)
+        return false;
+      if (provider === 'openai')
+        return (
+          normalized === vendor('openai') ||
+          normalized === vendor('openrouter') ||
+          operator.has(normalized)
+        );
+      if (isInferenceVendorId(provider)) return normalized === vendor(provider);
+      return operator.has(normalized);
     },
     choices() {
       const choices: InferenceProviderChoice[] = (
@@ -100,16 +110,25 @@ export function createInferenceEndpointPolicy(
 }
 
 /**
- * Re-check the policy when a stored binding is used, so a row written by
- * another path, or before the operator narrowed the list, is not called.
+ * Re-check the policy when a stored user or tenant binding is used, so one
+ * written by another path, or before the operator narrowed the list, is not
+ * called. Application config and override rows are the operator's own and are
+ * not re-checked.
  * Register the returned resolver:
  * `registerUserInferenceResolver(guardInferenceEndpoints(resolver, urls))`.
  */
 export function guardInferenceEndpoints(
   resolver: UserInferenceResolver,
   allowedBaseUrls: readonly string[] = [],
+  options: {
+    /** The operator's hosted gateway endpoints; never offered as choices. */
+    hostedBaseUrls?: readonly string[];
+  } = {},
 ): UserInferenceResolver {
   const policy = createInferenceEndpointPolicy(allowedBaseUrls);
+  const hosted = new Set(
+    createInferenceEndpointPolicy(options.hostedBaseUrls).baseUrls,
+  );
   return {
     ...resolver,
     async resolve(request, context) {
@@ -118,8 +137,19 @@ export function guardInferenceEndpoints(
       if (
         !resolution ||
         resolution.unavailable ||
-        (resolution.mode !== 'byo' && resolution.mode !== 'local') ||
-        policy.allows(resolution.target.baseUrl)
+        (resolution.mode !== 'byo' &&
+          resolution.mode !== 'local' &&
+          resolution.mode !== 'hosted')
+      )
+        return resolution;
+      const { baseUrl, provider } = resolution.target;
+      const normalized = normalizeInferenceBaseUrl(baseUrl);
+      // A stored `hosted` label is not proof: the endpoint must be one too.
+      if (
+        (resolution.mode === 'hosted' &&
+          normalized !== null &&
+          hosted.has(normalized)) ||
+        policy.allows(baseUrl, provider)
       )
         return resolution;
       return {

@@ -133,7 +133,8 @@ const operations = ({
     tool: `inference_settings_test_${slug}`,
     description: `Check that ${whose} stored provider answers with its key.`,
     permission,
-    effect: 'read',
+    // Sends the stored key out, so an agent asks the person first.
+    effect: 'write',
     idempotent: true,
     openWorld: true,
     http: { method: 'POST', path: `/inference-settings/${slug}/test` },

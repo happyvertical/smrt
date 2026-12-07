@@ -110,7 +110,7 @@ function view(
     baseUrl:
       endpoint?.choice === OPENAI_COMPATIBLE_PROVIDER ? endpoint.baseUrl : null,
     hasApiKey: hasKey(config),
-    usable: !!endpoint && policy.allows(endpoint.baseUrl),
+    usable: !!endpoint && policy.allows(endpoint.baseUrl, endpoint.wire),
     managed: config.source === 'hosted',
     off: config.mode === 'off',
   };
@@ -244,7 +244,7 @@ export function createInferenceSettingsSurface(
     const endpoint = config ? endpointOf(config) : null;
     if (!config || !endpoint)
       throw new OperationError('not_found', 'No provider is saved.');
-    if (!endpoint.baseUrl || !policy.allows(endpoint.baseUrl))
+    if (!endpoint.baseUrl || !policy.allows(endpoint.baseUrl, endpoint.wire))
       throw invalid('That endpoint is not allowed by this application.');
     // Vendors list models under a versioned path their SDK adds itself.
     const probeBase =

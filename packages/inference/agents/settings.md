@@ -151,10 +151,15 @@ permit})`; operations in `./provider-settings/operations`; permissions
   `SMRT_SECRET_MASTER_KEY` required) and are never returned. Env-variable key
   references are not offered: a tenant could point one at server secrets.
 - Endpoints are the vendors' own plus exact operator-listed base URLs. Register
-  `guardInferenceEndpoints(resolver, urls)` so rows written by other paths are
-  re-checked when used.
+  `guardInferenceEndpoints(resolver, urls)` so user and tenant bindings written
+  by other paths are re-checked when used.
 - No application scope. A stored key stays only with the endpoint it was saved
   for. Platform-managed (`source: 'hosted'`) configs cannot be changed. Tier
   bindings and a stored `off` mode survive a save.
-- Do not use `createInferenceSettingsHost().settingsService()` for tenant
-  admins: it lets any holder of `inference.customize` write application scope.
+- `createInferenceSettingsHost().settingsService()` writes tenant scope for
+  the session's tenant. Application scope also needs the host's
+  `applicationScope(session)` to answer `true` (operator only; absent refuses).
+  Never derive it from a permission a tenant role can hold.
+- The guard re-checks `hosted` bindings too: pass the gateway in
+  `guardInferenceEndpoints(resolver, urls, { hostedBaseUrls })`. A vendor
+  provider is accepted only with its own endpoint.
