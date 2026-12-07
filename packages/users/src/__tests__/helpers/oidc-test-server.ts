@@ -35,6 +35,8 @@ export interface OidcTestServerOptions {
   userInfoEmailVerified?: boolean;
   /** `hd` returned by userinfo only (never in the ID token). */
   userInfoHostedDomain?: string;
+  /** `groups` claim stamped into the ID token (omitted when unset). */
+  idTokenGroups?: string[];
   /** Reject an authorization code the second time it is exchanged. */
   singleUseCodes?: boolean;
 }
@@ -336,6 +338,7 @@ export async function startOidcServer(
       if (authTime !== undefined) {
         idTokenClaims.auth_time = authTime;
       }
+      if (options.idTokenGroups) idTokenClaims.groups = options.idTokenGroups;
       if (hostedDomain !== undefined) {
         idTokenClaims.hd = hostedDomain;
       }
