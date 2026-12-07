@@ -56,9 +56,10 @@ import { MANIFEST_TIMESTAMP } from '../scanner/types.js';
 import { generateClientModule } from '../vite-plugin/generated-client.js';
 import type { SmrtPluginApi } from '../vite-plugin/index.js';
 import { createDevNativeSsrModules } from '../vite-plugin/native-ssr.js';
-import type {
-  SmrtConfigEnv,
-  SmrtVitePlugin,
+import {
+  type SmrtConfigEnv,
+  type SmrtVitePlugin,
+  smrtWatchIgnoreConfig,
 } from '../vite-plugin/plugin-contract.js';
 import {
   clearGeneratedSvelteKitRouteFiles,
@@ -1206,6 +1207,7 @@ export function smrtConsumer(
           }
         }
         return {
+          ...smrtWatchIgnoreConfig(userConfig),
           // This applies only to SSR. Client and Svelte-component builds still
           // compile provider exports normally, while Node keeps provider JS and
           // every shared SMRT runtime dependency in one pnpm package context.

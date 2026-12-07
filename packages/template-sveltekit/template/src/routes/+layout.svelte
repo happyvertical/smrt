@@ -35,6 +35,8 @@
   currentHref={page.url.pathname}
   runtimeDiagnostics={data.session.authenticated}
   settingsHref="/settings"
+  header={false}
+  accountMenu={{ compact: true, theme: true }}
   edgeToggles={{ left: true }}
   config={{ left: { initial: 'expanded' } }}
   user={data.session.user}

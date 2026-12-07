@@ -10,7 +10,7 @@ deterministic SMRT ecosystem knowledge, and portable agent workflows.
 | `generate-smrt-class` | Generates `@smrt()` class with fields, decorator config, imports |
 | `harden-smrt-class` | Suggests (and, with `write: true`, writes into app code) a same-named subclass overriding fields; never touches a database (#4936) |
 | `introspect-project` | Scans project directory for SMRT objects; compact summary by default, `detail: 'full'` for field/schema/method detail |
-| `review-smrt-project` | Advisory downstream ecosystem alignment review for dependencies, storage, app shell, auth/tenancy, manifest generation, and intent-driven hand-rolled-equivalent detection (#4690) |
+| `review-smrt-project` | Advisory downstream alignment review: dependencies, storage, shell, auth/tenancy, manifests, design standard (#6000), and intent duplicate detection (#4690) |
 | `reflect-knowledge` | Reports deterministic SMRT + HappyVertical SDK knowledge coverage and freshness |
 | `reflect-domain-knowledge` | Reports downstream/domain artifact coverage and freshness |
 | `check-knowledge-freshness` | Runs deterministic agent-doc and stale-reference checks |
