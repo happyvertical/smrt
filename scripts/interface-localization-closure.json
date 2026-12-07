@@ -11403,6 +11403,15 @@
       "rationale": "Server-only // The shell's Inference settings, server side: the one smrt-inference host // (secret store sealed under the runtime's master key, the user resolver keys // are written through, the settings service), its registration for every // inference call in this process, and the owner-only helpers the // `/settings/inference` route calls. The ass. Protocol/permission/provider/migration/transaction metadata and owner-provided errors remain canonical. UI-specific standard unavailable/actions and owner-safe generic failure sentences are translated by the client catalog projection; provider/domain narratives remain literal.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "9827d360ebb1469d157aa106cc5472da69896dca1be369aec6e2594528ff1d96",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "shell",
           "preparedHead": "ce0ae93acf326339d86ab86884a75507516c56f7",
@@ -11432,7 +11441,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "020ed1ee91c3806e678f4ed57c8e334c2da71c8f1acec3f937db5302dc7b51d7"
+      "currentSourceSha256": "9827d360ebb1469d157aa106cc5472da69896dca1be369aec6e2594528ff1d96"
     },
     {
       "path": "packages/app-shell/src/lib/server/limit-notices.ts",
@@ -54765,6 +54774,15 @@
       "rationale": "inferenceSettingsFailure accepts request-local translation for fixed refusals and recognized binding errors. Structured InferenceSettingsConfigError issues are translated before flattening while issue arrays/codes remain unchanged. Unknown Error messages stay raw unless they match explicitly known own presentation vocabulary. Host sessions/keys are unaffected. This exact source is byte-equivalent to reviewed terminal endpoint f3d2f1a7e57b297f56ae11a4d4726d397cfa5fd7; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "220201e9f450847d27ab18a6fa77381ef8d58c8d5a2b262f0ac1cd4e64517ebe",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "inference",
           "preparedHead": null,
@@ -54812,7 +54830,7 @@
       "sourceTags": [
         "reachable-helper-provenance"
       ],
-      "currentSourceSha256": "fd45e702938ae144d53495ec853421d9dc76fdfce622b0408c98c2423d488f4d"
+      "currentSourceSha256": "220201e9f450847d27ab18a6fa77381ef8d58c8d5a2b262f0ac1cd4e64517ebe"
     },
     {
       "path": "packages/inference/src/settings/key-store.ts",
@@ -147930,6 +147948,15 @@
       "rationale": "The Cookbook model loader resolves the three known route failures through the existing request or parent snapshot. Anonymous requests preserve the 303-before-parent contract, and enabled model controls preserve identity.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "1c0715ac0b4da058c202b276c44aea7dd6bbebd8a2e76eef3f92c50b977e0751",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "shell",
           "preparedHead": "ce0ae93acf326339d86ab86884a75507516c56f7",
@@ -147980,7 +148007,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c04cc7da3f91a4e6c2bf10e4f76681784eadcb43a4faf68bb55dd3cecbff1f45"
+      "currentSourceSha256": "1c0715ac0b4da058c202b276c44aea7dd6bbebd8a2e76eef3f92c50b977e0751"
     },
     {
       "path": "packages/template-sveltekit/host/workflow-runs.ts",
@@ -149213,6 +149240,15 @@
       "rationale": "Native fixed-message source/rendering context needed by authored fix binding; original witness is not claimed translated.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "78f415a9dc41a9c9e59e540df264283340c97881a7659a54f544a0cc78794c47",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -149237,7 +149273,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "98679af192f9d758ed1b0bae05d014d3285533629f9e8c6b8f989d12540be75d"
+      "currentSourceSha256": "78f415a9dc41a9c9e59e540df264283340c97881a7659a54f544a0cc78794c47"
     },
     {
       "path": "packages/template-sveltekit/template/src/params.ts",
@@ -159917,6 +159953,15 @@
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
+          "sourceSha256": "5bd516bf20d17565640503d46da497ea319f1c6b858a6034822ceab8d4db3071",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
           "sourceSha256": "aa85fa1724abf7504553d631f675992f48de8ec8c5a2b97fe492d079ed8acc86",
           "details": {
             "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f38dc2f44.",
@@ -159930,7 +159975,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "aa85fa1724abf7504553d631f675992f48de8ec8c5a2b97fe492d079ed8acc86"
+      "currentSourceSha256": "5bd516bf20d17565640503d46da497ea319f1c6b858a6034822ceab8d4db3071"
     },
     {
       "path": "packages/inference/src/provider-settings/operations.ts",
@@ -159938,6 +159983,15 @@
       "classification": "protocol",
       "rationale": "Operation, tool, CLI, permission and recipe metadata plus API error messages; canonical wire grammar, not stock captions. Recipe labels carry labelKey translations.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "bd58c47402162c26418a08e21c9198fd4e6bd93cc6d08b167e0b2ff40c438e0e",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
@@ -159960,7 +160014,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "437c54aa5bc14fd681dcd28181bbf4cc2f01ada1b229ecd8d10fefc4cb6bad94"
+      "currentSourceSha256": "bd58c47402162c26418a08e21c9198fd4e6bd93cc6d08b167e0b2ff40c438e0e"
     },
     {
       "path": "packages/inference/src/provider-settings/surface.ts",
@@ -159968,6 +160022,15 @@
       "classification": "protocol",
       "rationale": "Operation, tool, CLI, permission and recipe metadata plus API error messages; canonical wire grammar, not stock captions. Recipe labels carry labelKey translations.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "5ebc786678d87ba4a3392a4fcd59325d39f493864044667de434a165224fd8ec",
+          "details": {
+            "review": "Read the change since adbda1697a^: access rules and developer comments, no interface captions.",
+            "literals": []
+          }
+        },
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
@@ -159996,7 +160059,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "96004c3b8e903f3146bbb644ed0562aac35621a9ccb61e41532b7f62678675d9"
+      "currentSourceSha256": "5ebc786678d87ba4a3392a4fcd59325d39f493864044667de434a165224fd8ec"
     },
     {
       "path": "packages/inference/src/recipes.ts",
