@@ -12,7 +12,7 @@ use serde_json::json;
 use tauri::Manager;
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::app::{install_update, Lifecycle, Wrapper};
+use crate::app::{desktop_context, install_update, Lifecycle, Wrapper};
 use crate::health::{loopback_addr, probe_once};
 use crate::log::Logger;
 use crate::manifest::SidecarManifest;
@@ -217,7 +217,7 @@ fn alive(pid: u32) -> bool {
 }
 
 fn verify_and_install(root: &Path) {
-    let mut context = tauri::generate_context!();
+    let mut context = desktop_context();
     context.package_info_mut().version = OLD.parse().unwrap();
     context.config_mut().identifier = ID.into();
     context.config_mut().plugins.0.insert(

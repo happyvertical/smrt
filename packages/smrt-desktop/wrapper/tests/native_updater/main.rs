@@ -6,9 +6,6 @@
 )]
 
 #[cfg(target_os = "macos")]
-pub use smrt_desktop_wrapper::{env, health, log, manifest, port, process, shutdown, signals};
-
-#[cfg(target_os = "macos")]
 #[path = "../../src/app.rs"]
 mod app;
 #[cfg(target_os = "macos")]
@@ -21,7 +18,31 @@ mod document_ui;
 #[path = "../../src/documents.rs"]
 mod documents;
 #[cfg(target_os = "macos")]
+#[path = "../../src/env.rs"]
+mod env;
+#[cfg(target_os = "macos")]
+#[path = "../../src/health.rs"]
+mod health;
+#[cfg(target_os = "macos")]
+#[path = "../../src/log.rs"]
+mod log;
+#[cfg(target_os = "macos")]
+#[path = "../../src/manifest.rs"]
+mod manifest;
+#[cfg(target_os = "macos")]
+#[path = "../../src/port.rs"]
+mod port;
+#[cfg(target_os = "macos")]
+#[path = "../../src/process.rs"]
+mod process;
+#[cfg(target_os = "macos")]
 mod scenario;
+#[cfg(target_os = "macos")]
+#[path = "../../src/shutdown.rs"]
+mod shutdown;
+#[cfg(target_os = "macos")]
+#[path = "../../src/signals.rs"]
+mod signals;
 #[cfg(target_os = "macos")]
 #[path = "../../src/supervisor.rs"]
 mod supervisor;

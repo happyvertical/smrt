@@ -783,11 +783,15 @@ fn cloud_launch(
 }
 
 /// Run the desktop wrapper.
+pub(crate) fn desktop_context() -> tauri::Context<Wry> {
+    tauri::generate_context!()
+}
+
 pub fn run() {
     // Before any other thread exists, so every thread inherits the mask.
     block_termination_signals();
     install_panic_hook();
-    let context = tauri::generate_context!();
+    let context = desktop_context();
     let cloud = match cloud_launch(context.config()) {
         Ok(cloud) => cloud,
         Err(error) => {
