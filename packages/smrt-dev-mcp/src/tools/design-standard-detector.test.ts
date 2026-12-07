@@ -1,13 +1,30 @@
 // Unit and CLI integration tests for Application Design Standard static review
 // rules in `@happyvertical/smrt-dev-mcp` (happyvertical/smrt#6000).
 
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stripJsCommentsPreservingLines } from './design-standard-detector.js';
+import {
+  findDesignStandardViolations,
+  stripJsCommentsPreservingLines,
+} from './design-standard-detector.js';
 import { renderReviewSummary, runReviewCli } from './review-cli.js';
 import { reviewSmrtProject } from './review-smrt-project.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const builtCoreGuardPath = resolve(
+  here,
+  '..',
+  '..',
+  '..',
+  'core',
+  'dist',
+  'vite-plugin',
+  'plugin-contract.js',
+);
 
 const tempDirs: string[] = [];
 
@@ -115,6 +132,30 @@ describe('Application Design Standard review rules (#6000)', () => {
       ).toEqual([5, 6, 7, 8]);
     });
 
+    it('detects unquoted Svelte method=post / method=POST attributes and expressions containing >', async () => {
+      const dir = await createTempConsumer({
+        'src/routes/unquoted/+page.svelte': [
+          '<form data-wide={count > 0} method=post action=?/one><button>1</button></form>',
+          '<form method=POST action=?/two><button>2</button></form>',
+          '<Form method=post action="?/three"><button>3</button></Form>',
+          '<form method={' +
+            "'POST'" +
+            '} action={count > 1 ? "?/four" : "?/five"}><button>4</button></form>',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const finding = parsed.findings.find(
+        (item: { code: string }) => item.code === 'design/kitchen-sink-route',
+      );
+
+      expect(finding).toBeDefined();
+      expect(finding.evidence).toHaveLength(4);
+      expect(
+        finding.evidence.map((entry: { line: number }) => entry.line),
+      ).toEqual([1, 2, 3, 4]);
+    });
+
     it('allows single-job +page.svelte files at <=400 lines and <=3 distinct POST actions', async () => {
       const lines = [
         ...Array.from({ length: 397 }, (_, idx) => `<p>Line ${idx + 1}</p>`),
@@ -219,8 +260,31 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(finding.file).toBe('vite.config.ts:5');
     });
 
-    it('passes when vite.config.ts explicitly ignores **/.smrt/** in server.watch.ignored', async () => {
+    it('still flags vite.config.ts when server.watch.ignored excludes an unrelated folder and .smrt appears elsewhere in config', async () => {
       const dir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          "  server: { watch: { ignored: ['**/tmp-cache/**'] } },",
+          '  define: { __MANIFEST_PATH__: JSON.stringify(".smrt/manifest.json") },',
+          '});',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const finding = parsed.findings.find(
+        (item: { code: string }) => item.code === 'design/smrt-vite-watch-loop',
+      );
+
+      expect(finding).toBeDefined();
+      expect(finding.file).toBe('vite.config.ts:5');
+    });
+
+    it('passes when vite.config.ts explicitly ignores **/.smrt/** in server.watch.ignored (inline or const ref)', async () => {
+      const inlineDir = await createTempConsumer({
         'vite.config.ts': [
           "import { sveltekit } from '@sveltejs/kit/vite';",
           "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
@@ -232,13 +296,38 @@ describe('Application Design Standard review rules (#6000)', () => {
         ].join('\n'),
       });
 
-      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
-      const codes = parsed.findings.map((item: { code: string }) => item.code);
+      const inlineParsed = JSON.parse(
+        await reviewSmrtProject({ directory: inlineDir }),
+      );
+      expect(
+        inlineParsed.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
 
-      expect(codes).not.toContain('design/smrt-vite-watch-loop');
+      const constDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          "const WATCH_IGNORES = ['**/tmp/**', '**/.smrt/**'];",
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          '  server: { watch: { ignored: WATCH_IGNORES } },',
+          '});',
+        ].join('\n'),
+      });
+
+      const constParsed = JSON.parse(
+        await reviewSmrtProject({ directory: constDir }),
+      );
+      expect(
+        constParsed.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
     });
 
-    it('passes when installed @happyvertical/smrt-core already carries the automatic **/.smrt/** guard', async () => {
+    it('passes when installed @happyvertical/smrt-core ships the real packed dist/vite-plugin/plugin-contract.js guard', async () => {
+      const realBuiltGuardJs = readFileSync(builtCoreGuardPath, 'utf-8');
+      expect(realBuiltGuardJs).toContain('**/.smrt/**');
+
       const dir = await createTempConsumer({
         'vite.config.ts': [
           "import { sveltekit } from '@sveltejs/kit/vite';",
@@ -248,14 +337,62 @@ describe('Application Design Standard review rules (#6000)', () => {
           '  plugins: [sveltekit(), smrtPlugin()],',
           '});',
         ].join('\n'),
-        'node_modules/@happyvertical/smrt-core/dist/vite-plugin.js':
-          "export const SMRT_VITE_WATCH_IGNORE = '**/.smrt/**';\n",
+        'node_modules/@happyvertical/smrt-core/dist/vite-plugin/plugin-contract.js':
+          realBuiltGuardJs,
       });
 
       const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
       const codes = parsed.findings.map((item: { code: string }) => item.code);
 
       expect(codes).not.toContain('design/smrt-vite-watch-loop');
+    });
+  });
+
+  describe('linear scaling on large generated Svelte routes', () => {
+    it('scans a 6000-line route with hundreds of POST forms and @media blocks in linear time', () => {
+      const formLines = Array.from(
+        { length: 200 },
+        (_, i) =>
+          `<form method=post action="?/act${i}"><button>Run ${i}</button></form>`,
+      );
+      const fillerLines = Array.from(
+        { length: 5500 },
+        (_, i) => `<div>Row ${i}</div>`,
+      );
+      const mediaRules = Array.from(
+        { length: 200 },
+        (_, i) =>
+          `  @media (max-width: ${40 + (i % 20)}rem) { .c${i} { display: block; } }`,
+      );
+      const bigSvelte = [
+        ...fillerLines,
+        ...formLines,
+        '<style>',
+        '  @container (min-width: 34rem) { .grid { display: grid; } }',
+        ...mediaRules,
+        '</style>',
+      ].join('\n');
+
+      const started = performance.now();
+      const findings = findDesignStandardViolations(
+        [
+          {
+            path: '/project/src/routes/huge/+page.svelte',
+            packageDir: '/project',
+            content: bigSvelte,
+          },
+        ],
+        '/project',
+      );
+      const elapsedMs = performance.now() - started;
+
+      expect(findings.map((item) => item.code)).toEqual([
+        'design/kitchen-sink-route',
+        'design/container-media-override',
+      ]);
+      expect(findings[0]?.evidence).toHaveLength(201);
+      expect(findings[1]?.evidence).toHaveLength(200);
+      expect(elapsedMs).toBeLessThan(250);
     });
   });
 
@@ -296,6 +433,42 @@ describe('Application Design Standard review rules (#6000)', () => {
         expect(strictExit).toBe(1);
       } finally {
         stdout.mockRestore();
+      }
+    });
+
+    it('renders design-standard findings in --format summary even when intent index is missing while retaining exit code 2', async () => {
+      const emptyPkgRoot = await createTempConsumer({});
+      const dir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({ plugins: [sveltekit(), smrtPlugin()] });',
+        ].join('\n'),
+      });
+
+      let capturedSummary = '';
+      const stdout = vi
+        .spyOn(process.stdout, 'write')
+        .mockImplementation((chunk) => {
+          capturedSummary += String(chunk);
+          return true;
+        });
+      const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      try {
+        const code = await runReviewCli(
+          ['--directory', dir, '--format', 'summary'],
+          { packageRoot: emptyPkgRoot },
+        );
+        expect(code).toBe(2);
+        expect(capturedSummary).toContain(
+          'Intent index not found; duplicate detection did not run.',
+        );
+        expect(capturedSummary).toContain('### Application design standard');
+        expect(capturedSummary).toContain('`design/smrt-vite-watch-loop`');
+      } finally {
+        stdout.mockRestore();
+        stderr.mockRestore();
       }
     });
   });

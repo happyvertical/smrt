@@ -41,38 +41,70 @@ function toPosixPath(filePath: string): string {
   return filePath.replace(/\\/g, '/');
 }
 
-function lineNumberAt(content: string, offset: number): number {
-  let line = 1;
-  const end = Math.min(offset, content.length);
-  for (let index = 0; index < end; index += 1) {
-    if (content.charCodeAt(index) === 10) line += 1;
-  }
-  return line;
-}
+/**
+ * Precomputed 0-based start offsets of each 1-based line in `content`.
+ * Built in one linear `O(N)` pass; lookups use `O(log L)` binary search (or an
+ * `O(1)` amortized forward hint) so multi-match files never degrade to `O(N^2)`.
+ */
+export class LineIndex {
+  private readonly lineStarts: number[];
+  readonly logicalLines: number;
 
-function countLogicalLines(content: string): number {
-  if (content.length === 0) return 0;
-  const normalized = content.replace(/\r\n/g, '\n');
-  const lines = normalized.split('\n');
-  return lines.length > 0 && lines[lines.length - 1] === ''
-    ? lines.length - 1
-    : lines.length;
+  constructor(content: string) {
+    const starts = [0];
+    for (let index = 0; index < content.length; index += 1) {
+      if (content.charCodeAt(index) === 10) {
+        starts.push(index + 1);
+      }
+    }
+    this.lineStarts = starts;
+    if (content.length === 0) {
+      this.logicalLines = 0;
+    } else if (content.charCodeAt(content.length - 1) === 10) {
+      this.logicalLines = starts.length - 1;
+    } else {
+      this.logicalLines = starts.length;
+    }
+  }
+
+  lineAt(offset: number): number {
+    const clamped = Math.max(0, offset);
+    let low = 0;
+    let high = this.lineStarts.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >>> 1;
+      if (this.lineStarts[mid] <= clamped) {
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return Math.max(1, low);
+  }
 }
 
 function blankPreservingNewlines(segment: string): string {
   return segment.replace(/[^\n]/g, ' ');
 }
 
-/**
- * Strips HTML comments, `<script>` blocks, and `<style>` blocks from a Svelte
- * file while preserving exact byte offsets and newline positions for template
- * markup scanning.
- */
-function isolateSvelteTemplateMarkup(content: string): string {
-  return content
-    .replace(/<!--[\s\S]*?-->/g, blankPreservingNewlines)
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, blankPreservingNewlines)
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, blankPreservingNewlines);
+function blankSpecialBlocks(
+  content: string,
+  options: { scripts: boolean; styles: boolean },
+): string {
+  let result = content.replace(/<!--[\s\S]*?-->/g, blankPreservingNewlines);
+  if (options.scripts) {
+    result = result.replace(
+      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+      blankPreservingNewlines,
+    );
+  }
+  if (options.styles) {
+    result = result.replace(
+      /<style\b[^>]*>[\s\S]*?<\/style>/gi,
+      blankPreservingNewlines,
+    );
+  }
+  return result;
 }
 
 /**
@@ -138,37 +170,237 @@ export function stripJsCommentsPreservingLines(source: string): string {
   return out.join('');
 }
 
+interface ParsedFormAttribute {
+  kind: 'literal' | 'expression';
+  value: string;
+}
+
+function isAttrNameChar(ch: string): boolean {
+  return (
+    ch !== '' &&
+    ch !== ' ' &&
+    ch !== '\t' &&
+    ch !== '\n' &&
+    ch !== '\r' &&
+    ch !== '=' &&
+    ch !== '>' &&
+    ch !== '/' &&
+    ch !== '{' &&
+    ch !== '"' &&
+    ch !== "'"
+  );
+}
+
+function skipBracedExpression(markup: string, start: number): number {
+  let index = start;
+  let depth = 0;
+  let quote: "'" | '"' | '`' | null = null;
+  while (index < markup.length) {
+    const ch = markup[index];
+    if (quote !== null) {
+      if (ch === '\\' && index + 1 < markup.length) {
+        index += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      index += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      index += 1;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth <= 0) return index + 1;
+    }
+    index += 1;
+  }
+  return index;
+}
+
+interface ScannedFormTag {
+  offset: number;
+  endOffset: number;
+  attributes: Map<string, ParsedFormAttribute>;
+}
+
+/**
+ * Linear Svelte `<form ...>` / `<Form ...>` open-tag scanner. Supports quoted
+ * (`method="POST"`), unquoted (`method=post`), and braced (`method={'POST'}`)
+ * attributes, as well as `{...spread}` attributes containing `>`.
+ */
+function scanFormOpenTagAt(
+  markup: string,
+  tagStart: number,
+): ScannedFormTag | null {
+  const afterOpen = tagStart + 1;
+  const tagName = markup.slice(afterOpen, afterOpen + 4);
+  if (tagName !== 'form' && tagName !== 'Form') return null;
+
+  const boundary = markup[afterOpen + 4] ?? '';
+  if (
+    boundary !== ' ' &&
+    boundary !== '\t' &&
+    boundary !== '\n' &&
+    boundary !== '\r' &&
+    boundary !== '>' &&
+    boundary !== '/'
+  ) {
+    return null;
+  }
+
+  const attributes = new Map<string, ParsedFormAttribute>();
+  let index = afterOpen + 4;
+
+  while (index < markup.length) {
+    while (index < markup.length && /\s/.test(markup[index])) index += 1;
+    if (index >= markup.length) return null;
+
+    const ch = markup[index];
+    if (ch === '>') {
+      return { offset: tagStart, endOffset: index + 1, attributes };
+    }
+    if (ch === '/' && markup[index + 1] === '>') {
+      return { offset: tagStart, endOffset: index + 2, attributes };
+    }
+    if (ch === '{') {
+      index = skipBracedExpression(markup, index);
+      continue;
+    }
+
+    const nameStart = index;
+    while (index < markup.length && isAttrNameChar(markup[index])) index += 1;
+    if (index === nameStart) {
+      index += 1;
+      continue;
+    }
+    const attrName = markup.slice(nameStart, index).toLowerCase();
+
+    while (index < markup.length && /\s/.test(markup[index])) index += 1;
+    if (markup[index] !== '=') {
+      attributes.set(attrName, { kind: 'literal', value: '' });
+      continue;
+    }
+    index += 1; // skip '='
+    while (index < markup.length && /\s/.test(markup[index])) index += 1;
+    if (index >= markup.length) return null;
+
+    const valStartChar = markup[index];
+    if (valStartChar === '"' || valStartChar === "'") {
+      const quote = valStartChar;
+      index += 1;
+      const valueStart = index;
+      while (index < markup.length && markup[index] !== quote) index += 1;
+      attributes.set(attrName, {
+        kind: 'literal',
+        value: markup.slice(valueStart, index),
+      });
+      if (index < markup.length) index += 1;
+      continue;
+    }
+
+    if (valStartChar === '{') {
+      const exprEnd = skipBracedExpression(markup, index);
+      const inner = markup
+        .slice(index + 1, Math.max(index + 1, exprEnd - 1))
+        .trim();
+      const quotedLiteral =
+        (inner.startsWith("'") &&
+          inner.endsWith("'") &&
+          !inner.slice(1, -1).includes("'")) ||
+        (inner.startsWith('"') &&
+          inner.endsWith('"') &&
+          !inner.slice(1, -1).includes('"'))
+          ? inner.slice(1, -1)
+          : null;
+      attributes.set(
+        attrName,
+        quotedLiteral !== null
+          ? { kind: 'literal', value: quotedLiteral }
+          : { kind: 'expression', value: inner },
+      );
+      index = exprEnd;
+      continue;
+    }
+
+    const unquotedStart = index;
+    while (
+      index < markup.length &&
+      !/[\s>"'`=]/.test(markup[index]) &&
+      !(markup[index] === '/' && markup[index + 1] === '>')
+    ) {
+      if (markup[index] === '{') {
+        index = skipBracedExpression(markup, index);
+      } else {
+        index += 1;
+      }
+    }
+    attributes.set(attrName, {
+      kind: 'literal',
+      value: markup.slice(unquotedStart, index),
+    });
+  }
+
+  return null;
+}
+
 interface PostFormBlock {
   actionKey: string;
   actionLabel: string;
   line: number;
 }
 
-function extractDistinctPostForms(content: string): PostFormBlock[] {
-  const markup = isolateSvelteTemplateMarkup(content);
+function extractDistinctPostForms(
+  content: string,
+  lineIndex: LineIndex,
+): PostFormBlock[] {
+  const markup = blankSpecialBlocks(content, { scripts: true, styles: true });
   const distinct = new Map<string, PostFormBlock>();
-  const formTagPattern = /<(?:form|Form)\b([^>]*)>/g;
   let unnamedIndex = 0;
+  let cursor = 0;
 
-  for (const match of markup.matchAll(formTagPattern)) {
-    const attrs = match[1] ?? '';
-    const isPost =
-      /\bmethod\s*=\s*(?:["']post["']|\{\s*["']post["']\s*\})/i.test(attrs);
-    if (!isPost) continue;
+  while (cursor < markup.length) {
+    const openIdx = markup.indexOf('<', cursor);
+    if (openIdx === -1) break;
 
-    const line = lineNumberAt(content, match.index ?? 0);
-    const literalAction = /\baction\s*=\s*["']([^"']+)["']/i.exec(attrs);
-    const dynamicAction = /\baction\s*=\s*\{([^}]+)\}/i.exec(attrs);
+    const nextChar = markup[openIdx + 1];
+    if (nextChar !== 'f' && nextChar !== 'F') {
+      cursor = openIdx + 1;
+      continue;
+    }
+
+    const parsed = scanFormOpenTagAt(markup, openIdx);
+    if (!parsed) {
+      cursor = openIdx + 1;
+      continue;
+    }
+    cursor = parsed.endOffset;
+
+    const methodAttr = parsed.attributes.get('method');
+    if (
+      methodAttr?.kind !== 'literal' ||
+      methodAttr.value.trim().toLowerCase() !== 'post'
+    ) {
+      continue;
+    }
+
+    const line = lineIndex.lineAt(parsed.offset);
+    const actionAttr = parsed.attributes.get('action');
 
     let actionKey: string;
     let actionLabel: string;
-    if (literalAction) {
-      actionKey = `literal:${literalAction[1].trim()}`;
-      actionLabel = literalAction[1].trim();
-    } else if (dynamicAction) {
-      const expr = dynamicAction[1].trim();
-      actionKey = `expr:${expr}`;
-      actionLabel = `{${expr}}`;
+    if (actionAttr && actionAttr.value.trim() !== '') {
+      const trimmed = actionAttr.value.trim();
+      if (actionAttr.kind === 'literal') {
+        actionKey = `literal:${trimmed}`;
+        actionLabel = trimmed;
+      } else {
+        actionKey = `expr:${trimmed}`;
+        actionLabel = `{${trimmed}}`;
+      }
     } else {
       unnamedIndex += 1;
       actionKey = `default:${unnamedIndex}`;
@@ -198,8 +430,9 @@ export function findKitchenSinkRoutes(
     if (!PAGE_ROUTE_FILENAME.test(basename(file.path))) continue;
 
     const relPath = toPosixPath(relative(projectPath, file.path));
-    const lineCount = countLogicalLines(file.content);
-    const postForms = extractDistinctPostForms(file.content);
+    const lineIndex = new LineIndex(file.content);
+    const lineCount = lineIndex.logicalLines;
+    const postForms = extractDistinctPostForms(file.content, lineIndex);
 
     const exceedsLines = lineCount > MAX_SINGLE_JOB_ROUTE_LINES;
     const exceedsForms = postForms.length > MAX_SINGLE_JOB_POST_FORMS;
@@ -252,6 +485,9 @@ export function findKitchenSinkRoutes(
   return findings;
 }
 
+const MEDIA_MAX_WIDTH_HEADER =
+  /\(\s*(?:max-(?:width|inline-size)\s*:|(?:width|inline-size)\s*<=?)/i;
+
 /**
  * `design/container-media-override`: flags `<style>` blocks that declare
  * `@media (max-width: ...)` (or width `<=` range overrides) after `@container`
@@ -264,18 +500,17 @@ export function findContainerMediaOverrides(
 ): DesignStandardFinding[] {
   const findings: DesignStandardFinding[] = [];
   const styleBlockPattern = /(<style\b[^>]*>)([\s\S]*?)<\/style>/gi;
-  const mediaMaxWidthPattern =
-    /@media\b[^{]*\(\s*(?:max-(?:width|inline-size)\s*:|(?:width|inline-size)\s*<=?)/gi;
 
   for (const file of sourceFiles) {
     if (!file.path.endsWith('.svelte')) continue;
 
+    const uncommentedHtml = blankSpecialBlocks(file.content, {
+      scripts: true,
+      styles: false,
+    });
     const relPath = toPosixPath(relative(projectPath, file.path));
-    const uncommentedHtml = file.content.replace(
-      /<!--[\s\S]*?-->/g,
-      blankPreservingNewlines,
-    );
     const evidence: DesignStandardEvidence[] = [];
+    let lineIndex: LineIndex | null = null;
 
     for (const styleMatch of uncommentedHtml.matchAll(styleBlockPattern)) {
       const openTag = styleMatch[1] ?? '';
@@ -289,22 +524,34 @@ export function findContainerMediaOverrides(
       const containerMatch = /@container\b/i.exec(cleanCss);
       if (!containerMatch) continue;
 
-      const containerOffset = cssStartOffset + containerMatch.index;
-      const containerLine = lineNumberAt(file.content, containerOffset);
-
-      for (const mediaMatch of cleanCss.matchAll(mediaMaxWidthPattern)) {
-        const mediaLocalIndex = mediaMatch.index ?? 0;
-        if (mediaLocalIndex <= containerMatch.index) continue;
-
-        const mediaLine = lineNumberAt(
-          file.content,
-          cssStartOffset + mediaLocalIndex,
-        );
-        evidence.push({
-          filePath: relPath,
-          line: mediaLine,
-          detail: `@media max-width override appears after @container rule at line ${containerLine}, clobbering container-query responsiveness in split panes and docked shells.`,
-        });
+      let searchFrom = containerMatch.index + containerMatch[0].length;
+      while (searchFrom < cleanCss.length) {
+        const atIdx = cleanCss.indexOf('@', searchFrom);
+        if (atIdx === -1) break;
+        const headSlice = cleanCss.slice(atIdx, atIdx + 7);
+        if (
+          headSlice.toLowerCase().startsWith('@media') &&
+          !/[A-Za-z0-9_-]/.test(cleanCss[atIdx + 6] ?? '')
+        ) {
+          const braceIdx = cleanCss.indexOf('{', atIdx + 6);
+          const headerEnd = braceIdx === -1 ? cleanCss.length : braceIdx;
+          const mediaHeader = cleanCss.slice(atIdx + 6, headerEnd);
+          if (MEDIA_MAX_WIDTH_HEADER.test(mediaHeader)) {
+            lineIndex ??= new LineIndex(file.content);
+            const containerLine = lineIndex.lineAt(
+              cssStartOffset + containerMatch.index,
+            );
+            const mediaLine = lineIndex.lineAt(cssStartOffset + atIdx);
+            evidence.push({
+              filePath: relPath,
+              line: mediaLine,
+              detail: `@media max-width override appears after @container rule at line ${containerLine}, clobbering container-query responsiveness in split panes and docked shells.`,
+            });
+          }
+          searchFrom = headerEnd + 1;
+        } else {
+          searchFrom = atIdx + 1;
+        }
       }
     }
 
@@ -328,22 +575,25 @@ export function findContainerMediaOverrides(
   return findings;
 }
 
+const INSTALLED_CORE_WATCH_GUARD_CANDIDATES = [
+  join('dist', 'vite-plugin', 'plugin-contract.js'),
+  join('dist', 'vite-plugin', 'index.js'),
+  join('dist', 'vite-plugin.js'),
+  join('dist', 'plugin-contract.js'),
+  join('dist', 'index.js'),
+];
+
 function hasInstalledSmrtWatchGuard(
   packageDir: string,
   projectPath: string,
 ): boolean {
   const roots =
     packageDir === projectPath ? [packageDir] : [packageDir, projectPath];
-  const guardCandidates = [
-    join('dist', 'vite-plugin.js'),
-    join('dist', 'plugin-contract.js'),
-    join('dist', 'index.js'),
-  ];
 
   for (const root of roots) {
     const coreDir = join(root, 'node_modules', '@happyvertical', 'smrt-core');
     if (!existsSync(coreDir)) continue;
-    for (const relCandidate of guardCandidates) {
+    for (const relCandidate of INSTALLED_CORE_WATCH_GUARD_CANDIDATES) {
       const candidatePath = join(coreDir, relCandidate);
       if (!existsSync(candidatePath)) continue;
       try {
@@ -355,6 +605,166 @@ function hasInstalledSmrtWatchGuard(
     }
   }
 
+  return false;
+}
+
+/**
+ * Slices a balanced `{ ... }`, `[ ... ]`, or `( ... )` block starting at
+ * `openIndex` in comment-stripped JS/TS code while respecting string literals.
+ */
+function sliceBalancedGroup(
+  stripped: string,
+  openIndex: number,
+): string | null {
+  const openChar = stripped[openIndex];
+  const closeChar =
+    openChar === '{'
+      ? '}'
+      : openChar === '['
+        ? ']'
+        : openChar === '('
+          ? ')'
+          : null;
+  if (!closeChar) return null;
+
+  let depth = 0;
+  let quote: "'" | '"' | '`' | null = null;
+  for (let index = openIndex; index < stripped.length; index += 1) {
+    const ch = stripped[index];
+    if (quote !== null) {
+      if (ch === '\\' && index + 1 < stripped.length) {
+        index += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === openChar) depth += 1;
+    else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) return stripped.slice(openIndex, index + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * Extracts a property value expression (`key: <expr>`) at top-level or nested
+ * object literal boundaries in comment-stripped JS/TS source.
+ */
+function extractPropertyValues(
+  stripped: string,
+  propertyName: string,
+): string[] {
+  const values: string[] = [];
+  const propPattern = new RegExp(
+    `(?:^|[{,\\s])(?:['"]${propertyName}['"]|\\b${propertyName}\\b)\\s*:\\s*`,
+    'g',
+  );
+
+  for (const match of stripped.matchAll(propPattern)) {
+    let valStart = (match.index ?? 0) + match[0].length;
+    while (valStart < stripped.length && /\s/.test(stripped[valStart])) {
+      valStart += 1;
+    }
+    if (valStart >= stripped.length) continue;
+
+    const lead = stripped[valStart];
+    if (lead === '{' || lead === '[' || lead === '(') {
+      const group = sliceBalancedGroup(stripped, valStart);
+      if (group !== null) values.push(group);
+      continue;
+    }
+
+    let index = valStart;
+    let quote: "'" | '"' | '`' | null = null;
+    let depth = 0;
+    while (index < stripped.length) {
+      const ch = stripped[index];
+      if (quote !== null) {
+        if (ch === '\\' && index + 1 < stripped.length) {
+          index += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        index += 1;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        quote = ch;
+        index += 1;
+        continue;
+      }
+      if (ch === '{' || ch === '[' || ch === '(') depth += 1;
+      else if (ch === '}' || ch === ']' || ch === ')') {
+        if (depth === 0) break;
+        depth -= 1;
+      } else if (ch === ',' && depth === 0) {
+        break;
+      }
+      index += 1;
+    }
+    values.push(stripped.slice(valStart, index).trim());
+  }
+
+  return values;
+}
+
+function resolveIdentifierInitializer(
+  stripped: string,
+  identifier: string,
+): string | null {
+  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(identifier)) return null;
+  const declPattern = new RegExp(
+    `\\b(?:const|let|var)\\s+${identifier}\\b[^=]*=\\s*`,
+  );
+  const match = declPattern.exec(stripped);
+  if (!match) return null;
+
+  let start = match.index + match[0].length;
+  while (start < stripped.length && /\s/.test(stripped[start])) start += 1;
+  const lead = stripped[start];
+  if (lead === '[' || lead === '{' || lead === '(') {
+    return sliceBalancedGroup(stripped, start);
+  }
+  const lineEnd = stripped.indexOf('\n', start);
+  return stripped.slice(start, lineEnd === -1 ? stripped.length : lineEnd);
+}
+
+function exprExcludesSmrtDir(expr: string, fullStripped: string): boolean {
+  if (/['"`/][^'"`\n]*\.smrt(?:\/|\*|\b|['"`])/i.test(expr)) return true;
+  const identMatches = expr.match(/\b[A-Za-z_$][A-Za-z0-9_$]*\b/g) ?? [];
+  for (const ident of identMatches) {
+    if (
+      ident === 'true' ||
+      ident === 'false' ||
+      ident === 'null' ||
+      ident === 'undefined'
+    ) {
+      continue;
+    }
+    const resolved = resolveIdentifierInitializer(fullStripped, ident);
+    if (resolved && /['"`/][^'"`\n]*\.smrt(?:\/|\*|\b|['"`])/i.test(resolved)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function viteConfigExcludesSmrtFromWatcher(stripped: string): boolean {
+  const watchValues = extractPropertyValues(stripped, 'watch');
+  for (const watchExpr of watchValues) {
+    if (watchExpr === 'null') return true;
+    if (!watchExpr.startsWith('{')) continue;
+    const ignoredValues = extractPropertyValues(watchExpr, 'ignored');
+    for (const ignoredExpr of ignoredValues) {
+      if (exprExcludesSmrtDir(ignoredExpr, stripped)) return true;
+    }
+  }
   return false;
 }
 
@@ -382,24 +792,23 @@ export function findSmrtViteWatchLoops(
     if (!pluginCall) continue;
 
     // Library builds do not run a SvelteKit/app dev watcher loop.
+    if (/\bcreatePackageConfig\s*\(/.test(stripped)) continue;
+    const buildBlocks = extractPropertyValues(stripped, 'build');
     if (
-      /\bcreatePackageConfig\s*\(/.test(stripped) ||
-      /\bbuild\s*:\s*\{[\s\S]*?\blib\s*:/.test(stripped)
+      buildBlocks.some(
+        (block) =>
+          block.startsWith('{') &&
+          extractPropertyValues(block, 'lib').some((val) => val !== 'false'),
+      )
     ) {
       continue;
     }
 
-    const explicitlyDisabledWatch = /\bwatch\s*:\s*null\b/.test(stripped);
-    const explicitlyIgnoresSmrt =
-      /\bwatch\s*:\s*\{[\s\S]*?\.smrt\b/.test(stripped) ||
-      (/\bignored\b/.test(stripped) &&
-        /['"`/][^'"`\n]*\.smrt\b/.test(stripped));
-    if (explicitlyDisabledWatch || explicitlyIgnoresSmrt) continue;
-
+    if (viteConfigExcludesSmrtFromWatcher(stripped)) continue;
     if (hasInstalledSmrtWatchGuard(file.packageDir, projectPath)) continue;
 
     const relPath = toPosixPath(relative(projectPath, file.path));
-    const callLine = lineNumberAt(file.content, pluginCall.index);
+    const callLine = new LineIndex(file.content).lineAt(pluginCall.index);
     const pluginName = pluginCall[1];
 
     findings.push({
