@@ -73,7 +73,7 @@ describe('default stand-in readiness (#4864)', () => {
   it('still requires a named module for providers without a default', async () => {
     const probe = createProviderReadinessProbe(
       'assets',
-      context('s3-compatible'),
+      context('vault-store'),
       {
         environment: {},
       },

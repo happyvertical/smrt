@@ -13,6 +13,7 @@ import { readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkS3Readiness } from './s3-readiness.js';
 
 /** Provider components with a readiness module setting. */
 export type ReadinessComponent = 'authentication' | 'assets' | 'secrets';
@@ -28,6 +29,7 @@ export const PROVIDER_READINESS_SETTINGS: Readonly<
 
 const BUILTIN_LOCAL_FILES = 'builtin:local-files';
 const BUILTIN_ENVIRONMENT_SECRETS = 'builtin:environment-secrets';
+const BUILTIN_S3_STORAGE = 'builtin:s3-compatible-storage';
 
 /**
  * Readiness modules used when `SMRT_*_READINESS_MODULE` is unset, keyed by the
@@ -39,14 +41,21 @@ const BUILTIN_ENVIRONMENT_SECRETS = 'builtin:environment-secrets';
  * store, so list the variables that must be present in
  * `SMRT_SECRETS_REQUIRED`. Providers without a default (an external secret
  * store) name their own module through the setting; any
- * `SMRT_*_READINESS_MODULE` also accepts the `builtin:local-files` and
- * `builtin:environment-secrets` specifiers.
+ * `SMRT_*_READINESS_MODULE` also accepts the `builtin:local-files`,
+ * `builtin:environment-secrets` and `builtin:s3-compatible-storage`
+ * specifiers. The S3 default (`s3-compatible`, `managed-object-storage`) reads
+ * `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID` and
+ * `S3_SECRET_ACCESS_KEY` and round-trips a probe object.
  */
 const DEFAULT_READINESS_MODULES: Readonly<
   Record<ReadinessComponent, Readonly<Record<string, string>>>
 > = Object.freeze({
   authentication: { password: '@happyvertical/smrt-users' },
-  assets: { 'local-files': BUILTIN_LOCAL_FILES },
+  assets: {
+    'local-files': BUILTIN_LOCAL_FILES,
+    's3-compatible': BUILTIN_S3_STORAGE,
+    'managed-object-storage': BUILTIN_S3_STORAGE,
+  },
   secrets: {
     environment: BUILTIN_ENVIRONMENT_SECRETS,
     managed: BUILTIN_ENVIRONMENT_SECRETS,
@@ -226,6 +235,9 @@ export function createProviderReadinessProbe(
       DEFAULT_READINESS_MODULES[component]?.[context.provider];
     if (specifier === BUILTIN_LOCAL_FILES) {
       return checkLocalFilesReadiness(environment);
+    }
+    if (specifier === BUILTIN_S3_STORAGE) {
+      return checkS3Readiness(environment);
     }
     if (specifier === BUILTIN_ENVIRONMENT_SECRETS) {
       return checkEnvironmentSecretsReadiness(environment);

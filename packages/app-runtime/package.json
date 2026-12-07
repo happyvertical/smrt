@@ -81,6 +81,7 @@
   },
   "dependencies": {
     "@happyvertical/encryption": "catalog:",
+    "@happyvertical/files": "catalog:",
     "@happyvertical/smrt-approvals": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
