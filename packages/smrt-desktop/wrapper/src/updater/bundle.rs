@@ -444,6 +444,9 @@ fn thin_executable(
 
     // dyld resolves LC_MAIN relative to the preferred __TEXT load address.
     let address = text_base?.checked_add(entry_point?)?;
+    if cpu == macho::CPU_TYPE_ARM64 && !address.is_multiple_of(4) {
+        return None;
+    }
     file_backed_entry(&file, address, bytes.len() as u64)?;
     Some(subtype)
 }
@@ -699,7 +702,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_entry_without_file_backed_executable_code() {
+    fn rejects_an_invalid_arm64_entry_mapping_or_alignment() {
         let native = arm64();
         let file = MachOFile64::<LittleEndian>::parse(native.as_slice()).unwrap();
         let mut commands = file.macho_load_commands().unwrap();
@@ -716,7 +719,8 @@ mod tests {
             }
         }
         let text = text_segment.unwrap();
-        let entry = entry.unwrap();
+        let entry =
+            entry.unwrap() + std::mem::offset_of!(macho::EntryPointCommand<LittleEndian>, entryoff);
         let mutations = [
             (
                 text + std::mem::offset_of!(macho::SegmentCommand64<LittleEndian>, filesize),
@@ -726,10 +730,7 @@ mod tests {
                 text + std::mem::offset_of!(macho::SegmentCommand64<LittleEndian>, initprot),
                 4,
             ),
-            (
-                entry + std::mem::offset_of!(macho::EntryPointCommand<LittleEndian>, entryoff),
-                8,
-            ),
+            (entry, 8),
         ];
         for (offset, width) in mutations {
             let mut malformed = native.clone();
@@ -740,6 +741,14 @@ mod tests {
                 TEST_HOST
             ));
         }
+        // The next byte is still file backed but cannot hold an A64 instruction entry.
+        let mut misaligned = native;
+        misaligned[entry] |= 1;
+        assert!(!compatible_executable(
+            &misaligned,
+            macho::CPU_TYPE_ARM64,
+            TEST_HOST
+        ));
     }
 
     #[test]
