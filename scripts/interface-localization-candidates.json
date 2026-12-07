@@ -38908,6 +38908,69 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ]
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
+      "owner": "planner-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-operations.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-surface.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/svelte/props.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/SupportCenter.svelte",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/call.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/index.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/types.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.support.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     }
   ]
 }

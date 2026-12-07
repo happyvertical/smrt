@@ -70937,6 +70937,17 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "f299670b7a82f4bb0a1511f59ff4e7ebe01fc2b1ea51abc436217974988b8e32",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "fffd7319b20d7a4b2232045262d44afc9156b3caff297f66ed13ba1eb5804e08",
           "details": {
@@ -71041,7 +71052,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "fffd7319b20d7a4b2232045262d44afc9156b3caff297f66ed13ba1eb5804e08"
+      "currentSourceSha256": "f299670b7a82f4bb0a1511f59ff4e7ebe01fc2b1ea51abc436217974988b8e32"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -72134,6 +72145,17 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "74fb61794950c3a7c6eb88e3121b31b54eb7ea88cd3c40743b86bcc4f6b49e71",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "2b7da9f4bc8086b2634df024f4ffa7328237876adc040eb73cf847b6ed2ba5ab",
           "details": {
@@ -72180,7 +72202,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "2b7da9f4bc8086b2634df024f4ffa7328237876adc040eb73cf847b6ed2ba5ab"
+      "currentSourceSha256": "74fb61794950c3a7c6eb88e3121b31b54eb7ea88cd3c40743b86bcc4f6b49e71"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -92956,6 +92978,15 @@
       "rationale": "Documentation explaining catalog composition, explicit locale/time-zone options, and metadata-key authoring; prose is repository documentation. Actual-main documentation or the tracked owning localization-guide relocation is preserved; this does not change canonical generated policy or increase the instruction-chain budget.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "36006b9b1a269059a38120c7c080efa98d8417b6d0a97258c263c9022710631a",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "shell",
           "preparedHead": "ce0ae93acf326339d86ab86884a75507516c56f7",
@@ -92984,7 +93015,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "7859fa053f23dcbd8d45b7cb42d8efc15330914a7651c5b07edc3e500ea86f2a"
+      "currentSourceSha256": "36006b9b1a269059a38120c7c080efa98d8417b6d0a97258c263c9022710631a"
     },
     {
       "path": "packages/smrt-product-kit/package.json",
@@ -92992,6 +93023,15 @@
       "classification": "no-copy",
       "rationale": "Configuration/export/type-only surface ; reviewed current source contains no rendered interface sentence. Source literals configure module paths, build/SSR behavior or numeric limits. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. Actual main package versions, public Kit APIs and the declared pure catalog export/build edges are reconciled. The production graph remains acyclic and imports pure owning catalogs only; English/Spanish contents are separately checked at built public entries.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "ea47aa9b90cf95b2ec93a6321ee7ff9802233018009c8d1e848b1f71acf40de9",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "shell",
@@ -93042,7 +93082,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "551fe2434ee98cde6858b7f9c6f1d8cddbd321190f9837b6b3b30d6f7509ca4f"
+      "currentSourceSha256": "ea47aa9b90cf95b2ec93a6321ee7ff9802233018009c8d1e848b1f71acf40de9"
     },
     {
       "path": "packages/smrt-product-kit/src/analytics/enable.ts",
@@ -93234,6 +93274,15 @@
       "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "90cafd268fe9de91d7c93af80e3a45460af6eff6b7403d0d9b0c39510e2faa61",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Pure catalog table/production graph proof",
           "checks": [
             "scripts/check-message-catalog-node.mjs",
@@ -93245,7 +93294,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "b0a84bad3f435f69361a806bd1cde81d162c68f2b6c251676dd967e1fce2555c"
+      "currentSourceSha256": "90cafd268fe9de91d7c93af80e3a45460af6eff6b7403d0d9b0c39510e2faa61"
     },
     {
       "path": "packages/smrt-product-kit/src/i18n/messages.ts",
@@ -93374,6 +93423,15 @@
       "rationale": "The package catalog and active context supply visible text, accessibility labels, placeholders, default text, and error messages; dynamic user/schema values remain data. Static markup audit leaves only literal URLs, TypeDoc/REST/MCP/CLI identifiers and pnpm command text.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "80d881c607c6a6f3d0b2eabe60d72fcf83096d611e7e3891306c2ac817b79896",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "shell",
           "preparedHead": "ce0ae93acf326339d86ab86884a75507516c56f7",
@@ -93399,7 +93457,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6e9f25513a44f429f28a4d9162a152b2edad8305c5e766a9d7fa5bc8f1bb65de"
+      "currentSourceSha256": "80d881c607c6a6f3d0b2eabe60d72fcf83096d611e7e3891306c2ac817b79896"
     },
     {
       "path": "packages/smrt-product-kit/src/svelte/ReportProblem.svelte",
@@ -93407,6 +93465,15 @@
       "classification": "translated",
       "rationale": "The package catalog and active context supply visible text, accessibility labels, placeholders, default text, and error messages; dynamic user/schema values remain data. Static markup audit leaves only literal URLs, TypeDoc/REST/MCP/CLI identifiers and pnpm command text. The bounded full-validation repair preserves this presentation/data classification: standards tokens, layers, public Button usage, complete canonical catalog assembly or the existing runtime cache integrity reason change only their owning implementation; no message key/template, raw record, authorization, or requiredness is weakened.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "aa28327f95bda5583140d62bb6671f9f9fbebbeaa9b5b1ed5723804c8adf440b",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "shell",
@@ -93446,7 +93513,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "3895662afb72796582da90ebeb0f62256136382e97cbc79589cbf2d7c090c7eb"
+      "currentSourceSha256": "aa28327f95bda5583140d62bb6671f9f9fbebbeaa9b5b1ed5723804c8adf440b"
     },
     {
       "path": "packages/smrt-product-kit/src/svelte/api.ts",
@@ -93454,6 +93521,15 @@
       "classification": "protocol",
       "rationale": "SupportApi is the browser wire client. Category/status IDs, URLs and error codes remain stable; the owned components map categories, status and SupportClientError codes through their localized presentation layer instead of rendering transport error text.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "681c91cc462452e87938bc2ecd97500352d4f43ac0595d9bdae5c61997783c47",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "shell",
@@ -93478,7 +93554,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2ca745d5dd27634d1cddecf45e80e10deca54e0b3222ed883ebe3bb47400a4aa"
+      "currentSourceSha256": "681c91cc462452e87938bc2ecd97500352d4f43ac0595d9bdae5c61997783c47"
     },
     {
       "path": "packages/smrt-product-kit/src/svelte/diagnostics.ts",
@@ -93514,6 +93590,15 @@
       "rationale": "Configuration/export/type-only surface ; reviewed current source contains no rendered interface sentence. Source literals configure module paths, build/SSR behavior or numeric limits.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "fcd88e9594b62fec94251ff5c9bfc166d2e9e0a9fcc58d9ea8c2994d0c469129",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "shell",
           "preparedHead": "ce0ae93acf326339d86ab86884a75507516c56f7",
@@ -93528,7 +93613,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "d0bbe65d2c389e1a06f51045e1517df9edfa9fa303e27ffef380f8522d2de7c6"
+      "currentSourceSha256": "fcd88e9594b62fec94251ff5c9bfc166d2e9e0a9fcc58d9ea8c2994d0c469129"
     },
     {
       "path": "packages/smrt-product-kit/src/svelte/localization.ts",
@@ -93573,6 +93658,15 @@
       "rationale": "Configuration/export/type-only surface ; reviewed current source contains no rendered interface sentence. Source literals configure module paths, build/SSR behavior or numeric limits. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "f7f78dd854b159a19de7ba46601d785845c28203c7627408d7a6172b497575ee",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "shell",
           "preparedHead": "ce0ae93acf326339d86ab86884a75507516c56f7",
@@ -93595,7 +93689,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "46146670bfab2ca9b358dca40a2c89e7f51acc654dbc535364ed17d50a0f0ff2"
+      "currentSourceSha256": "f7f78dd854b159a19de7ba46601d785845c28203c7627408d7a6172b497575ee"
     },
     {
       "path": "packages/smrt-svelte/playground/src/routes/admin-shell-activity-feed/+page.svelte",
@@ -118235,6 +118329,18 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "ebab510fdf212c096d2c647422b38d05c834ecb0a507352a10070e97903be689",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "Un asistente quiere contactar con soporte",
+              "Revise lo que enviará."
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "17e3742d8f64fef943bdc5aca18a97de61727ae4653983b2b782aadcdb76bf0e",
           "details": {
@@ -118374,7 +118480,7 @@
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "17e3742d8f64fef943bdc5aca18a97de61727ae4653983b2b782aadcdb76bf0e"
+      "currentSourceSha256": "ebab510fdf212c096d2c647422b38d05c834ecb0a507352a10070e97903be689"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.generated.ts",
@@ -118382,6 +118488,17 @@
       "classification": "generated",
       "rationale": "Normal scoped generator output for owning English source inventory; new semantic Resources key and unchanged preexisting English defaults. Spanish counterpart parity verified by current public leaf composition. Current inventory is produced by the normal owning generate-message-catalogs.mjs smrt-svelte command after the accepted two-key source freeze, not hand patched; full current source/public EN/ES value proof remains required.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "6e5f00504078881e31232ef08dc88d66d3841d95e50a5c1366fe9e776fec10d2",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
@@ -118509,7 +118626,7 @@
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "b95731434688b128c89732b8a7dc2df436759a9d598063009d320107c95c5501"
+      "currentSourceSha256": "6e5f00504078881e31232ef08dc88d66d3841d95e50a5c1366fe9e776fec10d2"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.ts",
@@ -118589,6 +118706,15 @@
       "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "02b9688b68b567d3c4e2e2e1e342ab9e98c8ff22d9390c893c4b5f7b31840207",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Pure catalog table/production graph proof",
           "checks": [
             "scripts/check-message-catalog-node.mjs",
@@ -118600,7 +118726,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "32a29091abd0d924b837a5d3e49e60f1535b05cdd63e0342ff1993ca9b0ff7ce"
+      "currentSourceSha256": "02b9688b68b567d3c4e2e2e1e342ab9e98c8ff22d9390c893c4b5f7b31840207"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/server.ts",
@@ -159555,6 +159681,15 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "e9f9b272a242f92b4f90b427ce816b8cdbbdb1e90ceac68e2b8adbe52bfb84bb",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "b4ef83c662c4506837dd84b9f9d2a4f3d779e1a4b2be1985583cf81ed68de218",
           "details": {
@@ -159592,7 +159727,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "b4ef83c662c4506837dd84b9f9d2a4f3d779e1a4b2be1985583cf81ed68de218"
+      "currentSourceSha256": "e9f9b272a242f92b4f90b427ce816b8cdbbdb1e90ceac68e2b8adbe52bfb84bb"
     },
     {
       "path": "packages/inference/src/i18n/recipe-messages.ts",
@@ -159978,6 +160113,15 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "f39f504e6d2c600bc4bb85c196467a09ea90dd8e8866316df5eaf8e11276f4fe",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "6085a6ef02be39c03e86e4b36350ec50ed0128b52ecd34db8449d851ba3283f6",
           "details": {
@@ -159989,7 +160133,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "6085a6ef02be39c03e86e4b36350ec50ed0128b52ecd34db8449d851ba3283f6"
+      "currentSourceSha256": "f39f504e6d2c600bc4bb85c196467a09ea90dd8e8866316df5eaf8e11276f4fe"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/index.ts",
@@ -160041,6 +160185,15 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "80d5f53c9aea480f07d274a46dcb38b3da148b197abfb492a9168199c8b44855",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "fa706d0a60008a23ea05e90167ccccbeb06ff1d73c697f6c6e1b1b3c2f835647",
           "details": {
@@ -160052,7 +160205,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "fa706d0a60008a23ea05e90167ccccbeb06ff1d73c697f6c6e1b1b3c2f835647"
+      "currentSourceSha256": "80d5f53c9aea480f07d274a46dcb38b3da148b197abfb492a9168199c8b44855"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/strings.recipe-settings.ts",
@@ -160101,6 +160254,216 @@
         "current-owned-interface-or-metadata-addition"
       ],
       "currentSourceSha256": "4cffc311b5491e80d9c8d2109adcc73c8ba171df87fc9ea4cef29c6d978bb730"
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
+      "owner": "planner-6019",
+      "classification": "generated",
+      "rationale": "Regenerated inventory of the owning catalogs; no hand-written captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "df66be3b847d1ae87686d3a386b32a79747a7ac02cae8b77521c50b3b61009bd",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "df66be3b847d1ae87686d3a386b32a79747a7ac02cae8b77521c50b3b61009bd"
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-operations.ts",
+      "owner": "smrt-product-kit-6019",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "1eb50be490faeeae1eb3c1bd2e8809ec1d022db0a240b02e39a80f256dcb9d33",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "Whether this application accepts support requests.",
+              "List your own support requests and their status.",
+              "Read one of your own support requests and its replies.",
+              "Report a problem or ask support a question.",
+              "Repeat it to send the same report only once.",
+              "Reply on one of your own support requests.",
+              "Repeat it to send the same reply only once."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "1eb50be490faeeae1eb3c1bd2e8809ec1d022db0a240b02e39a80f256dcb9d33"
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-surface.ts",
+      "owner": "smrt-product-kit-6019",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "d85953b88392a82f3aa7403fda180b93a716dcb7f6f142b5214ee02e00b49add",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "Support is not configured",
+              "Support requests belong to a signed-in person.",
+              "Support request failed",
+              "Not found",
+              "Sign in to continue.",
+              "The request body must be application/json.",
+              "Request body must be a JSON object"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "d85953b88392a82f3aa7403fda180b93a716dcb7f6f142b5214ee02e00b49add"
+    },
+    {
+      "path": "packages/smrt-product-kit/src/svelte/props.ts",
+      "owner": "smrt-product-kit-6019",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "29702ed5306f329d1f72d5273ee32d6c2294246c3b6559d5a12a20c77deeaecf",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "29702ed5306f329d1f72d5273ee32d6c2294246c3b6559d5a12a20c77deeaecf"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/SupportCenter.svelte",
+      "owner": "smrt-svelte-6019",
+      "classification": "translated",
+      "rationale": "Visible captions come from the owning catalogs with Spanish entries; no new literal interface text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "f17ec7a6128fd8dd25be12f62723b059b1ac0c6d35c95ca3d1f5052c42e4e624",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "f17ec7a6128fd8dd25be12f62723b059b1ac0c6d35c95ca3d1f5052c42e4e624"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/call.ts",
+      "owner": "smrt-svelte-6019",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "b9849b1bcb4ac734d6aa7d1dd87d04e2f12468a2e98ab7bf593f829f69c588cd",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "b9849b1bcb4ac734d6aa7d1dd87d04e2f12468a2e98ab7bf593f829f69c588cd"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/index.ts",
+      "owner": "smrt-svelte-6019",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "32eb8af21130048a1b03ff4fdda6ed02767baa86fd8d923fbbab6c7dfa315100",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "32eb8af21130048a1b03ff4fdda6ed02767baa86fd8d923fbbab6c7dfa315100"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/types.ts",
+      "owner": "smrt-svelte-6019",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "534abb36c357ce90e2cc4770a080d24e5736e802e27931ed15e5f48a77e5af24",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "534abb36c357ce90e2cc4770a080d24e5736e802e27931ed15e5f48a77e5af24"
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.support.ts",
+      "owner": "smrt-svelte-6019",
+      "classification": "translated",
+      "rationale": "Visible captions come from the owning catalogs with Spanish entries; no new literal interface text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "e98e8e9719703f6eff3fd7f3ff311bf9a75e093354b9545606fb944000da3d7c",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "An assistant wants to contact support",
+              "Check what it will send."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "e98e8e9719703f6eff3fd7f3ff311bf9a75e093354b9545606fb944000da3d7c"
     }
   ]
 }
