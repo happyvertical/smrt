@@ -85,6 +85,7 @@ describe('renderAgentsBlock', () => {
     expect(BLOCK).toContain('@happyvertical/smrt-cli@1.2.3');
     expect(BLOCK).toContain('`.agents/smrt-framework.md`');
     expect(BLOCK).toContain('`.agents/smrt-knowledge/intents/index.md`');
+    expect(BLOCK).toContain('Application design standard');
     expect(BLOCK).toContain('happyvertical/smrt');
     expect(BLOCK).toContain('framework first, no glue');
     expect(BLOCK).toContain('`smrt docs:agents`');

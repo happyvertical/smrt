@@ -43,7 +43,8 @@ async function saveEdits(next: Cookbook) {
     settingsHref="/settings"
     user={data.session.user}
     onSignOut={signOut}
-    accountMenu={{ theme: true }}
+    header={false}
+    accountMenu={{ compact: true, theme: true }}
     edgeToggles={{ left: true }}
     config={{ left: { initial: 'expanded' } }}
     assistant={data.session.authenticated ? assistant : undefined}
