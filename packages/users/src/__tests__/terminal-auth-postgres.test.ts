@@ -115,6 +115,7 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     const approvals = await Promise.all(
       Array.from({ length: 8 }, () =>
         service.approveRequest({
+          withoutApproverSession: true,
           userCode: started.userCode,
           user: { id: userId, email: user.email },
           tenantId,
@@ -164,6 +165,7 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     const attackResults = await Promise.allSettled(
       Array.from({ length: 10 }, (_, index) =>
         (index % 2 === 0 ? limitedA : limitedB).approveRequest({
+          withoutApproverSession: true,
           userCode: 'BOGUS-PARALLEL-CODE',
           user: { id: attackerId, email: attacker.email },
           tenantId,

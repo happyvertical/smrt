@@ -194,6 +194,7 @@ export {
   generateSessionId,
   isServicePrincipalKind,
   MAX_SESSION_COOKIE_MAX_AGE,
+  MAX_SESSION_TTL_SECONDS,
   MAX_TENANT_HIERARCHY_DEPTH,
   MagicLinkToken,
   Membership,

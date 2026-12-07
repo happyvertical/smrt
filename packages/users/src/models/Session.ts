@@ -78,6 +78,30 @@ export const SESSION_NEVER_EXPIRES_AT = '9999-12-31T00:00:00.000Z';
 /** Longest cookie lifetime browsers honour (400 days). */
 export const MAX_SESSION_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 
+/** Longest numeric lifetime a configuration may name: 10 years. */
+export const MAX_SESSION_TTL_SECONDS = 10 * 365 * 24 * 60 * 60;
+
+/**
+ * Refuse a configured lifetime that is not `'never'` or a whole number of
+ * seconds from 1 to {@link MAX_SESSION_TTL_SECONDS}. For service and handler
+ * options, so a bad value fails at construction instead of at sign-in.
+ */
+export function assertSessionTtlConfig(
+  value: unknown,
+  name: string,
+): asserts value is SessionTtl {
+  if (value === SESSION_NEVER_EXPIRES) return;
+  if (
+    !Number.isInteger(value) ||
+    (value as number) < 1 ||
+    (value as number) > MAX_SESSION_TTL_SECONDS
+  ) {
+    throw new Error(
+      `${name} must be a whole number of seconds from 1 to ${MAX_SESSION_TTL_SECONDS}, or '${SESSION_NEVER_EXPIRES}'.`,
+    );
+  }
+}
+
 /** Refuse a lifetime that is neither `'never'` nor a finite number. */
 export function assertSessionTtl(ttl: SessionTtl): void {
   if (ttl !== SESSION_NEVER_EXPIRES && !Number.isFinite(Number(ttl))) {

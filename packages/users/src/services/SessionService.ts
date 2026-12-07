@@ -13,6 +13,7 @@ import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { Membership } from '../models/Membership.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
   SESSION_NEVER_EXPIRES,
@@ -181,7 +182,11 @@ export class SessionService {
 
   constructor(options: SessionServiceOptions) {
     this.options = options;
-    this.defaultTTL = options.defaultTTL ?? DEFAULT_SESSION_TTL;
+    this.defaultTTL =
+      options.defaultTTL === undefined
+        ? DEFAULT_SESSION_TTL
+        : options.defaultTTL;
+    assertSessionTtlConfig(this.defaultTTL, 'defaultTTL');
     this.autoExtend = options.autoExtend ?? false;
   }
 
@@ -353,6 +358,11 @@ export class SessionService {
    */
   async refreshSession(sessionId: string): Promise<boolean> {
     return this.sessionCollection.touch(sessionId, true, this.defaultTTL);
+  }
+
+  /** Whether the stored session still validates. Records no activity. */
+  async isSessionLive(sessionId: string): Promise<boolean> {
+    return (await this.sessionCollection.findValidSession(sessionId)) !== null;
   }
 
   /**

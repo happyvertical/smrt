@@ -11,6 +11,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SessionCollection } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import {
@@ -91,6 +92,15 @@ describe('terminal-auth SvelteKit handlers', () => {
     }
   });
 
+  async function browserSessionId(userId: string): Promise<string> {
+    const sessions = await SessionCollection.create({ db: options.db });
+    const session = await sessions.createSession({
+      userId,
+      authMethod: 'password',
+    });
+    return session.id as string;
+  }
+
   it('start handler returns 201 with device code, user code, and verification url', async () => {
     const start = createTerminalAuthStartHandler({
       ...options,
@@ -152,6 +162,7 @@ describe('terminal-auth SvelteKit handlers', () => {
         locals: {
           user: { id: user.id!, email: user.email },
           tenantId: 'tenant-1',
+          sessionId: await browserSessionId(user.id!),
         },
       }),
     );
@@ -200,6 +211,7 @@ describe('terminal-auth SvelteKit handlers', () => {
         locals: {
           user: { id: user.id!, email: user.email },
           tenantId: 'tenant-1',
+          sessionId: await browserSessionId(user.id!),
         },
       }),
     );
@@ -252,6 +264,7 @@ describe('terminal-auth SvelteKit handlers', () => {
         locals: {
           user: { id: user.id!, email: user.email },
           tenantId: 'tenant-1',
+          sessionId: await browserSessionId(user.id!),
         },
       }),
     );

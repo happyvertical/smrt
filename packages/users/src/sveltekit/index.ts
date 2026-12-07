@@ -32,6 +32,7 @@ import type {
   OidcProfileResolver,
 } from '../collections/UserCollection.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   MAX_SESSION_COOKIE_MAX_AGE,
   SESSION_NEVER_EXPIRES,
@@ -364,12 +365,13 @@ const COOKIE_RENEW_INTERVAL_MS = 60 * 60 * 1000;
  */
 export function createSessionHandler(options: SessionHandlerOptions): Handle {
   const cookieName = options.cookieName ?? 'sid';
-  const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+  const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+  // Here, not in the lazy service: its failure would read as "signed out".
+  assertSessionTtlConfig(ttl, 'ttl');
   const skipPaths = options.skipPaths ?? [];
 
   // When each session's cookie was last re-sent by this process. Re-sending on
-  // every response would let one in flight across a tenant switch put the old,
-  // revoked id back.
+  // every response would widen the race with a tenant switch or sign-out.
   const renewedCookies = new Map<string, number>();
   const cookieDue = (id: string): boolean => {
     const now = Date.now();
@@ -444,6 +446,7 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
           }
 
           // Before `resolve`, so a sign-out or tenant switch downstream wins.
+          let renewed = false;
           const { expiresAt, parent } = context.session ?? {};
           if (
             options.renewOnUse === true &&
@@ -460,10 +463,21 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
               sameSite: options.cookieSameSite ?? 'lax',
               maxAge: cookieMaxAgeUntil(expiresAt),
             });
+            renewed = true;
           }
 
           resolveStarted = true;
-          return resolve(event);
+          const response = await resolve(event);
+          if (!renewed || !sessionId) return response;
+          // Revoked or rotated while this request ran (here or in another
+          // request): never hand the dead id back to the browser. A failed
+          // check drops the renewal too.
+          const live = await service
+            .isSessionLive(sessionId)
+            .catch(() => false);
+          return live
+            ? response
+            : withoutSetCookie(response, `${cookieName}=${sessionId};`);
         },
       );
     } catch (error) {
@@ -504,6 +518,21 @@ export interface CreateSessionCookieOptions {
   authMethod?: SessionAuthMethod | null;
   /** Parent session for a layered session (#3276). */
   parentSessionId?: string | null;
+}
+
+/** `response` without the `Set-Cookie` headers starting with `prefix`. */
+function withoutSetCookie(response: Response, prefix: string): Response {
+  const cookies = response.headers.getSetCookie();
+  const kept = cookies.filter((cookie) => !`${cookie};`.startsWith(prefix));
+  if (kept.length === cookies.length) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('set-cookie');
+  for (const cookie of kept) headers.append('set-cookie', cookie);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 /** Seconds until `expiresAt`, within what browsers keep a cookie. */
@@ -1515,7 +1544,14 @@ export function mountTerminalLoginPage(
 
       const user = options.resolveUser(event);
       const tenantId = options.resolveTenantId(event);
-      if (!user?.id) {
+      const approverSessionId = event.locals?.sessionId;
+      // The approving session bounds the new one, so a user without one is not
+      // signed in as far as this page is concerned.
+      if (
+        !user?.id ||
+        typeof approverSessionId !== 'string' ||
+        !approverSessionId
+      ) {
         return {
           type: 'failure',
           status: 401,
@@ -1529,12 +1565,8 @@ export function mountTerminalLoginPage(
 
       try {
         const service = await getOrCreateTerminalAuthService(options);
-        const approverSessionId = event.locals?.sessionId;
         const approveInput: ApproveCliAuthRequestInput = {
-          approverSessionId:
-            typeof approverSessionId === 'string' && approverSessionId
-              ? approverSessionId
-              : undefined,
+          approverSessionId,
           permissionCeiling: await options.resolvePermissionCeiling?.(
             event,
             formData,

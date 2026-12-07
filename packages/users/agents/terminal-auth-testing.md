@@ -54,7 +54,10 @@ intersected with the approving session's own; the runtime intersection with the
 person's permissions means it can only narrow. The first approval of a code
 wins: re-approving never rescopes. `mountTerminalLoginPage` takes
 `resolvePermissionCeiling` / `resolveSessionTtlSeconds` and passes
-`locals.sessionId` as the approver. Without a resolver an approval from an
+`locals.sessionId` as the approver (401 without it). The approver is required;
+only `withoutApproverSession: true` omits it. Layered/PIN approvers are
+refused; `terminal`/`mobile` approvers cap the new session at their own expiry.
+Without a resolver an approval from an
 unceilinged session is unscoped, as before; a host that requires scoped
 terminals must also refuse ceiling-less sessions on its own routes.
 Coverage: `terminal-approval-scope.test.ts` (SQLite).

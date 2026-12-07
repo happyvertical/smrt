@@ -63,6 +63,7 @@ import {
 import { UserCollection } from '../collections/UserCollection.js';
 import type { UsersPasswordCredential } from '../models/PasswordCredential.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
   SESSION_NEVER_EXPIRES,
@@ -475,15 +476,14 @@ export class PasswordCredentialService {
   constructor(options: PasswordCredentialServiceOptions) {
     this.options = options;
     ensurePasswordPermissionsRegistered();
-    this.sessionTtl = options.sessionTtl ?? DEFAULT_SESSION_TTL;
-    if (
-      this.sessionTtl !== SESSION_NEVER_EXPIRES &&
-      !(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)
-    ) {
-      throw new Error(
-        `PasswordCredentialService sessionTtl must be a positive number or '${SESSION_NEVER_EXPIRES}'.`,
-      );
-    }
+    this.sessionTtl =
+      options.sessionTtl === undefined
+        ? DEFAULT_SESSION_TTL
+        : options.sessionTtl;
+    assertSessionTtlConfig(
+      this.sessionTtl,
+      'PasswordCredentialService sessionTtl',
+    );
     this.managePermission =
       options.managePermission ?? DEFAULT_PASSWORD_MANAGE_PERMISSION;
     const configured = options.password ?? {};

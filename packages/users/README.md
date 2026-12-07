@@ -442,12 +442,18 @@ const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never'
   accepted by `ttl`, `defaultTTL`, `sessionTtl` (OIDC, password, passkey) and
   `sessionTtlSeconds`; unreadable values are refused. Mobile and PIN sessions
   do not support it.
+- A configured number is a whole number of seconds from 1 to
+  `MAX_SESSION_TTL_SECONDS` (10 years). Anything else, and a
+  `maxSessionTtlSeconds` shorter than `sessionTtlSeconds`, throws when the
+  service or handler is constructed.
 - It is fixed at mint (`data.neverExpires`, `expiresAt` in year 9999). Existing
   sessions never gain it; sign in again. Cookies are capped at 400 days, so use
   `renewOnUse`. `sessionTtlSeconds: 'never'` makes every approval non-expiring.
 - Renewal (`autoExtend`, `renewOnUse`) and tenant-switch rotation apply the
   resolver's own lifetime, so pass the same `ttl` everywhere. A non-expiring
   session and an approval that chose its lifetime keep theirs.
+- `renewOnUse` drops its cookie from the response when the session was revoked
+  or rotated while the request ran.
 - Revoke with `destroySessionCookie`, the bearer DELETE handler,
   `SessionService.destroySession` or `destroyAllUserSessions`. Sessions are read
   from storage on every load, so revocation applies to the next request.
@@ -467,9 +473,19 @@ mountTerminalLoginPage({
 ```
 
 `TerminalAuthService.approveRequest` takes the same `permissionCeiling` and
-`sessionTtlSeconds`, plus `approverSessionId` so a ceilinged session cannot
-approve a wider one. Loaded bearer sessions report `permissionCeiling` (`null`
-when unscoped).
+`sessionTtlSeconds`, and requires `approverSessionId`, the approver's session
+from server state. Trusted server code with no approving session must say so
+with `withoutApproverSession: true`; never on a request path. The mounted page
+passes `locals.sessionId` and answers 401 without it. The approver bounds the
+new session:
+
+- its permission ceiling, and its absolute end;
+- a `terminal` or `mobile` approver also its current expiry (unless it never
+  expires), so a bearer cannot renew itself by approving a successor;
+- a layered or PIN session cannot approve.
+
+A browser sign-in's own expiry does not shorten the terminal session. Loaded
+bearer sessions report `permissionCeiling` (`null` when unscoped).
 
 ### OIDC login with Kanidm or Dex
 

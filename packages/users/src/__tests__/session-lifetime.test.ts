@@ -17,9 +17,15 @@ import { UserCollection } from '../collections/UserCollection.js';
 import {
   DEFAULT_SESSION_TTL,
   MAX_SESSION_COOKIE_MAX_AGE,
+  MAX_SESSION_TTL_SECONDS,
   SESSION_NEVER_EXPIRES_AT,
   type SessionTtl,
 } from '../models/Session.js';
+import {
+  PasskeyCredentialService,
+  type PasskeyCredentialServiceOptions,
+} from '../services/PasskeyCredentialService.js';
+import { PasswordCredentialService } from '../services/PasswordCredentialService.js';
 import { SessionService } from '../services/SessionService.js';
 import {
   type ApproveCliAuthRequestInput,
@@ -110,8 +116,9 @@ describe('session lifetimes (#6027)', () => {
       userCode: start.userCode,
       user: { id: userId, email: 'lifetime@example.com' },
       tenantId,
+      ...(approval.approverSessionId ? {} : { withoutApproverSession: true }),
       ...approval,
-    });
+    } as ApproveCliAuthRequestInput);
     const token = await service.exchangeDeviceCode(start.deviceCode);
     if (token.status !== 'approved') throw new Error(token.status);
     return { service, token };
@@ -349,6 +356,115 @@ describe('session lifetimes (#6027)', () => {
       (await sessions.get(switching.set[0].value))?.isNeverExpiring(),
     ).toBe(true);
     expect(await sessions.findValidSession(id)).toBeNull();
+  });
+
+  describe('configured lifetimes are validated at construction', () => {
+    const bad = [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      MAX_SESSION_TTL_SECONDS + 1,
+      '3600',
+      'forever',
+      null,
+    ] as unknown as SessionTtl[];
+
+    it.each(bad)('refuses %s', (value) => {
+      expect(
+        () => new SessionService({ ...options, defaultTTL: value }),
+      ).toThrow('defaultTTL');
+      expect(
+        () => new TerminalAuthService({ ...options, sessionTtlSeconds: value }),
+      ).toThrow('sessionTtlSeconds');
+      expect(
+        () =>
+          new TerminalAuthService({ ...options, maxSessionTtlSeconds: value }),
+      ).toThrow('maxSessionTtlSeconds');
+      expect(() => createSessionHandler({ ...options, ttl: value })).toThrow(
+        'ttl',
+      );
+      expect(
+        () => new PasswordCredentialService({ ...options, sessionTtl: value }),
+      ).toThrow('sessionTtl');
+      expect(
+        () =>
+          new PasskeyCredentialService({
+            ...options,
+            rpId: 'example.com',
+            origin: 'https://example.com',
+            sessionTtl: value,
+          } as unknown as PasskeyCredentialServiceOptions),
+      ).toThrow('sessionTtl');
+    });
+
+    it('accepts both ends of the range and never', () => {
+      for (const value of [1, MAX_SESSION_TTL_SECONDS, 'never'] as const) {
+        expect(
+          () => new SessionService({ ...options, defaultTTL: value }),
+        ).not.toThrow();
+      }
+    });
+
+    it('refuses a maximum shorter than the default', () => {
+      for (const extra of [
+        { sessionTtlSeconds: 120, maxSessionTtlSeconds: 60 },
+        { sessionTtlSeconds: 'never' as const, maxSessionTtlSeconds: 60 },
+        { maxSessionTtlSeconds: 60 },
+      ]) {
+        expect(() => new TerminalAuthService({ ...options, ...extra })).toThrow(
+          'shorter',
+        );
+      }
+    });
+
+    it('bounds a numeric choice even when never is allowed', async () => {
+      await expect(
+        cliLogin(
+          { maxSessionTtlSeconds: 'never' },
+          { sessionTtlSeconds: MAX_SESSION_TTL_SECONDS + 1 },
+        ),
+      ).rejects.toThrow(TerminalAuthError);
+    });
+  });
+
+  describe('renewal never re-sends a dead id', () => {
+    const resolveWith =
+      (during: () => Promise<unknown>, id: string) => async () => {
+        await during();
+        const headers = new Headers();
+        headers.append('set-cookie', `sid=${id}; Path=/; HttpOnly`);
+        headers.append('set-cookie', 'other=1; Path=/');
+        return new Response('body', { status: 201, headers });
+      };
+
+    it.each([
+      ['revoked', (id: string) => sessions.revokeSession(id)],
+      [
+        'rotated by a tenant switch',
+        async (id: string) =>
+          (await SessionService.create(options)).switchTenant(id, tenantId),
+      ],
+    ])('drops the renewal of a session %s mid-request', async (_l, end) => {
+      const id = await createSessionCookie(event(), userId, tenantId, options);
+      const response = await createSessionHandler({
+        ...options,
+        renewOnUse: true,
+      })({ event: event(id), resolve: resolveWith(() => end(id), id) });
+      expect(response.headers.getSetCookie()).toEqual(['other=1; Path=/']);
+      expect(response.status).toBe(201);
+      expect(await response.text()).toBe('body');
+    });
+
+    it('keeps the renewal of a live session', async () => {
+      const id = await createSessionCookie(event(), userId, tenantId, options);
+      const response = await createSessionHandler({
+        ...options,
+        renewOnUse: true,
+      })({ event: event(id), resolve: resolveWith(async () => {}, id) });
+      expect(response.headers.getSetCookie()).toHaveLength(2);
+    });
   });
 
   describe('terminal approval choice', () => {

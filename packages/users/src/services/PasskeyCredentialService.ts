@@ -73,6 +73,7 @@ import {
 } from '../models/PasskeyChallenge.js';
 import type { UsersPasskeyCredential } from '../models/PasskeyCredential.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
   SESSION_NEVER_EXPIRES,
@@ -621,15 +622,14 @@ export class PasskeyCredentialService {
   constructor(options: PasskeyCredentialServiceOptions) {
     this.options = options;
     ensurePasskeyPermissionsRegistered();
-    this.sessionTtl = options.sessionTtl ?? DEFAULT_SESSION_TTL;
-    if (
-      this.sessionTtl !== SESSION_NEVER_EXPIRES &&
-      !(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)
-    ) {
-      throw new Error(
-        `PasskeyCredentialService sessionTtl must be a positive number or '${SESSION_NEVER_EXPIRES}'.`,
-      );
-    }
+    this.sessionTtl =
+      options.sessionTtl === undefined
+        ? DEFAULT_SESSION_TTL
+        : options.sessionTtl;
+    assertSessionTtlConfig(
+      this.sessionTtl,
+      'PasskeyCredentialService sessionTtl',
+    );
     this.managePermission =
       options.managePermission ?? DEFAULT_PASSKEY_MANAGE_PERMISSION;
     const relyingParty = resolveRelyingParty(options.relyingParty);

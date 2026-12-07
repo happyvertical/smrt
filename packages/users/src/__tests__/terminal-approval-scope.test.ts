@@ -88,8 +88,9 @@ describe('scoped terminal approval (#5927)', () => {
       userCode: start.userCode,
       user,
       tenantId,
+      ...(extra.approverSessionId ? {} : { withoutApproverSession: true }),
       ...extra,
-    });
+    } as ApproveCliAuthRequestInput);
     const token = await service.exchangeDeviceCode(start.deviceCode);
     if (token.status !== 'approved') throw new Error(token.status);
     return { ...token, userCode: start.userCode };
@@ -164,6 +165,7 @@ describe('scoped terminal approval (#5927)', () => {
     const start = await service.createRequest('https://example.com');
     await expect(
       service.approveRequest({
+        withoutApproverSession: true,
         userCode: start.userCode,
         user,
         tenantId,
@@ -192,6 +194,7 @@ describe('scoped terminal approval (#5927)', () => {
     );
     await expect(
       service.approveRequest({
+        withoutApproverSession: true,
         userCode: start.userCode,
         user,
         tenantId,
@@ -203,7 +206,12 @@ describe('scoped terminal approval (#5927)', () => {
 
   it('does not rescope an approved request on re-approval', async () => {
     const start = await service.createRequest('https://example.com');
-    const input = { userCode: start.userCode, user, tenantId };
+    const input = {
+      userCode: start.userCode,
+      user,
+      tenantId,
+      withoutApproverSession: true as const,
+    };
     await service.approveRequest({ ...input, permissionCeiling: [READ] });
     await service.approveRequest(input);
     const token = await service.exchangeDeviceCode(start.deviceCode);
@@ -231,6 +239,89 @@ describe('scoped terminal approval (#5927)', () => {
     await expect(login({ approverSessionId })).rejects.toThrow(
       TerminalAuthError,
     );
+  });
+
+  describe('the approver is required (fail closed)', () => {
+    it.each([
+      ['nothing', {}],
+      ['an undefined id', { approverSessionId: undefined }],
+      ['an empty id', { approverSessionId: '' }],
+      ['an unknown id', { approverSessionId: randomUUID() }],
+      ['a false opt-out', { withoutApproverSession: false }],
+      [
+        'an opt-out with an id',
+        { withoutApproverSession: true, approverSessionId: randomUUID() },
+      ],
+    ])('refuses a direct approval with %s', async (_label, approver) => {
+      const start = await service.createRequest('https://example.com');
+      await expect(
+        service.approveRequest({
+          userCode: start.userCode,
+          user,
+          tenantId,
+          ...approver,
+        } as unknown as ApproveCliAuthRequestInput),
+      ).rejects.toThrow(TerminalAuthError);
+      expect(await sessions.findByUser(user.id)).toEqual([]);
+      expect(
+        (await service.getRequestForUserCode(start.userCode))?.status,
+      ).toBe('pending');
+    });
+
+    it.each([
+      'terminal',
+      'mobile',
+    ])('does not let a %s session approve past its own expiry', async (method) => {
+      const approver = await sessions.createSession({
+        userId: user.id,
+        tenantId,
+        ttl: 90,
+        authMethod: method,
+      });
+      const child = await login({ approverSessionId: approver.id as string });
+      const row = await sessions.get(child.accessToken);
+      expect(child.expiresIn).toBeLessThanOrEqual(90);
+      expect(row?.getAbsoluteExpiry()?.getTime()).toBe(
+        new Date(approver.expiresAt).getTime(),
+      );
+    });
+
+    it('lets a browser sign-in approve a longer terminal session', async () => {
+      const approver = await sessions.createSession({
+        userId: user.id,
+        tenantId,
+        ttl: 90,
+        authMethod: 'password',
+      });
+      const child = await login({ approverSessionId: approver.id as string });
+      expect(child.expiresIn).toBe(3600);
+    });
+
+    it('refuses a layered approver, live or orphaned', async () => {
+      const parent = await sessions.createSession({
+        userId: user.id,
+        tenantId,
+        ttl: 90,
+      });
+      const layered = await sessions.createSession({
+        userId: user.id,
+        tenantId,
+        ttl: 7200,
+        authMethod: 'pin',
+        parentSessionId: parent.id as string,
+      });
+      const approverSessionId = layered.id as string;
+      await expect(login({ approverSessionId })).rejects.toThrow(
+        TerminalAuthError,
+      );
+      await sessions.revokeSession(parent.id as string);
+      await expect(login({ approverSessionId })).rejects.toThrow(
+        TerminalAuthError,
+      );
+      expect((await sessions.findByUser(user.id)).map((row) => row.id)).toEqual(
+        [approverSessionId],
+      );
+    });
   });
 
   it('ends a shorter-lived session on time however much it is used', async () => {
