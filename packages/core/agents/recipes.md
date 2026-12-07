@@ -73,6 +73,14 @@ declare itself (`parentId` from `SmrtHierarchical`) is described by the recipe's
 glossary. Write all of it in plain words: no API, JSON, REST, MCP, SQL or UUID
 outside help that is about connecting other tools.
 
+### Nav badges (#6017)
+
+`nav[].badge = { count, label, labelKey? }` declares an unread-style count.
+`count` is a dotted lowercase id (`projects.questions.pending`), `label` is what
+the number means; any other key is a scan error. A recipe only names the count:
+the host answers it with a `CookbookBadgeSource` (see smrt-svelte
+`agents/cookbook-shell.md`). Without a source no badge renders.
+
 ## Non-model surfaces, providers, runtime, demo seed (#3708)
 
 Many features are not a list of models: a shell widget (assistant dock,

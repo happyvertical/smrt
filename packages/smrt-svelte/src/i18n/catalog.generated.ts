@@ -1091,6 +1091,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'More',
     },
     {
+      key: 'ui.cookbook.links_label',
+      locale: 'en',
+      template: 'Links',
+    },
+    {
       key: 'ui.cookbook.menu_entries',
       locale: 'en',
       template: 'Menu entries',

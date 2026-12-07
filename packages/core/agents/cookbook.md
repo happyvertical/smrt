@@ -91,6 +91,14 @@ and retains overrides through import, export, recovery and item renames.
 - Keep the JSON Schema and `validate.ts` in step; the test validates the same
   fixtures against both.
 
+## External links (#6017)
+
+`links?: [{ id, label, href, icon? }]` (version 1, additive; at most 50) adds a
+"Links" group to the navigation, for example to a classic app. `id` is a unique
+slug. `href` is an `http(s)` URL without credentials or an in-app path starting
+with one `/`; protocol-relative URLs, other schemes, spaces, backslashes and
+control characters are rejected. Only a cookbook declares links, not a recipe.
+
 ## Applying a cookbook
 
 `smrt cookbook validate <file|url>` and `smrt cookbook apply <file|url> [dir]`

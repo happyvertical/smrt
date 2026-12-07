@@ -6,6 +6,7 @@ import type { Component, ComponentProps } from 'svelte';
 import type AppShell from '../app/AppShell.svelte';
 import type { RecipeExportResolver } from '../overview/recipe-widgets.js';
 import type { ScreenPolicy } from '../screens/types.js';
+import type { CookbookBadgeSource } from './badges.js';
 import type {
   BuildCookbookShellOptions,
   CookbookCatalog,
@@ -73,6 +74,11 @@ export interface CookbookAppProps
    * registry's own entries (see {@link CookbookShortcutsLoader}).
    */
   loaders?: CookbookLoaders;
+  /**
+   * Counts for the badges recipes declare on their entries. Keep the object
+   * stable across renders; without it no badge is drawn.
+   */
+  badges?: CookbookBadgeSource;
   /** Host capabilities handed to widget loaders that run in the browser. */
   widgetContext?: () => Record<string, unknown>;
   /**

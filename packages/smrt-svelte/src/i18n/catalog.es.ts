@@ -1163,6 +1163,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.date_input.parsing_dependency':
     'La interpretación de fechas en lenguaje natural requiere la dependencia opcional «chrono-node». Instálala con: pnpm add chrono-node',
   'ui.cookbook.features_label': 'Más',
+  'ui.cookbook.links_label': 'Enlaces',
   'ui.cookbook.features_description':
     'Registros adicionales que añadiste uno a uno.',
   'ui.module_panel.expected_label': 'Se esperaba: {label}',

@@ -171,6 +171,17 @@ export interface CookbookCustomList {
   fields: Record<string, CookbookModelField>;
 }
 
+/** A link out of the app, drawn after the recipes' navigation. */
+export interface CookbookLink {
+  /** Stable lowercase slug; the layout id is `link:<id>`. */
+  id: string;
+  label: string;
+  /** An `http(s)` URL without credentials, or an in-app path. */
+  href: string;
+  /** Shell icon name. */
+  icon?: string;
+}
+
 export interface Cookbook {
   $schema: string;
   version: 1;
@@ -192,4 +203,6 @@ export interface Cookbook {
   theme?: CookbookTheme;
   /** Customised overview pages keyed by overview id. */
   overviews?: Record<string, CookbookOverviewOverride>;
+  /** Links to other places, such as an app this one is replacing. */
+  links?: CookbookLink[];
 }

@@ -169,6 +169,7 @@ export function buildCookbookShell(
       key?: string;
       noun?: string;
       filter?: { field: string; value: string };
+      badge?: CookbookEntry['badge'];
     },
   ): CookbookEntry | undefined => {
     const id = navItemId(spec.model.packageId, spec.model.name, spec.key);
@@ -209,6 +210,7 @@ export function buildCookbookShell(
       recipeId: recipe?.id ?? null,
       ...(spec.noun ? { noun: spec.noun } : {}),
       ...(spec.filter ? { filter: spec.filter } : {}),
+      ...(spec.badge ? { badge: spec.badge } : {}),
     };
     entries.set(id, entry);
     defaultLabels.set(id, spec.label);
@@ -274,6 +276,7 @@ export function buildCookbookShell(
           key: nav.key,
           noun: nav.noun,
           filter: nav.filter,
+          badge: nav.badge,
         });
         if (entry) items.push(entry);
       }
@@ -324,6 +327,22 @@ export function buildCookbookShell(
       [],
       featureItems,
     );
+  }
+
+  // Links out of the app: a group of their own, without a section page.
+  const links = cookbook.links ?? [];
+  if (links.length > 0) {
+    navGroups.push({
+      id: 'links:external',
+      heading: translateFallback('ui.cookbook.links_label', 'Links'),
+      icon: 'chevronRight',
+      items: links.map((link) => ({
+        id: `link:${link.id}`,
+        href: link.href,
+        label: link.label,
+        icon: link.icon ?? 'chevronRight',
+      })),
+    });
   }
 
   // Section page overviews: one per suggested section and per custom section

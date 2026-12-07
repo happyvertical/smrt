@@ -11,11 +11,18 @@
 
 export type { ShortcutEntry } from '../overview/widgets/data.js';
 export type { CookbookAppProps } from './app-props.js';
+export {
+  applyNavBadges,
+  type CookbookBadgeSource,
+  navBadgeIds,
+} from './badges.js';
 export { applyCookbookTheme } from './brand-theme.js';
 export { buildCookbookShell, humanize, pluralize } from './build.js';
 export { default as CookbookApp } from './CookbookApp.svelte';
+export { default as CookbookRoutePage } from './CookbookRoutePage.svelte';
 export { default as CookbookSectionOverview } from './CookbookSectionOverview.svelte';
 export { default as CookbookSectionPage } from './CookbookSectionPage.svelte';
+export { default as CookbookSettingsPanels } from './CookbookSettingsPanels.svelte';
 export {
   type CookbookManifest,
   catalogFromManifests,
