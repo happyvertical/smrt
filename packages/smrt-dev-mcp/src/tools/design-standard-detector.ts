@@ -2,7 +2,7 @@
 // `smrt-dev-mcp review` (happyvertical/smrt#6000).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
 export interface DesignStandardSourceFile {
   path: string;
@@ -43,8 +43,8 @@ function toPosixPath(filePath: string): string {
 
 /**
  * Precomputed 0-based start offsets of each 1-based line in `content`.
- * Built in one linear `O(N)` pass; lookups use `O(log L)` binary search (or an
- * `O(1)` amortized forward hint) so multi-match files never degrade to `O(N^2)`.
+ * Built in one linear `O(N)` pass; lookups use `O(log L)` binary search so
+ * multi-match files never degrade to `O(N^2)`.
  */
 export class LineIndex {
   private readonly lineStarts: number[];
@@ -83,34 +83,10 @@ export class LineIndex {
   }
 }
 
-function blankPreservingNewlines(segment: string): string {
-  return segment.replace(/[^\n]/g, ' ');
-}
-
-function blankSpecialBlocks(
-  content: string,
-  options: { scripts: boolean; styles: boolean },
-): string {
-  let result = content.replace(/<!--[\s\S]*?-->/g, blankPreservingNewlines);
-  if (options.scripts) {
-    result = result.replace(
-      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
-      blankPreservingNewlines,
-    );
-  }
-  if (options.styles) {
-    result = result.replace(
-      /<style\b[^>]*>[\s\S]*?<\/style>/gi,
-      blankPreservingNewlines,
-    );
-  }
-  return result;
-}
-
 /**
  * Strips JS/TS `//` and block comments without corrupting globs or URLs inside
  * single-quoted, double-quoted, or backtick string literals. Preserves `\n` so
- * offsets map back to original line numbers.
+ * offsets map back to original line numbers in a single `O(N)` pass.
  */
 export function stripJsCommentsPreservingLines(source: string): string {
   const out: string[] = [];
@@ -170,9 +146,95 @@ export function stripJsCommentsPreservingLines(source: string): string {
   return out.join('');
 }
 
-interface ParsedFormAttribute {
+function stripCssCommentsPreservingLines(css: string): string {
+  const out: string[] = [];
+  let index = 0;
+  let quote: "'" | '"' | null = null;
+
+  while (index < css.length) {
+    const ch = css[index];
+    const next = css[index + 1];
+
+    if (quote !== null) {
+      out.push(ch);
+      if (ch === '\\' && index + 1 < css.length) {
+        out.push(css[index + 1]);
+        index += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      index += 1;
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      out.push(ch);
+      index += 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      out.push(' ', ' ');
+      index += 2;
+      while (index < css.length) {
+        if (css[index] === '*' && css[index + 1] === '/') {
+          out.push(' ', ' ');
+          index += 2;
+          break;
+        }
+        out.push(css[index] === '\n' ? '\n' : ' ');
+        index += 1;
+      }
+      continue;
+    }
+
+    out.push(ch);
+    index += 1;
+  }
+
+  return out.join('');
+}
+
+interface ParsedTagAttribute {
   kind: 'literal' | 'expression';
   value: string;
+}
+
+interface ScannedOpenTag {
+  tagName: string;
+  offset: number;
+  endOffset: number;
+  selfClosing: boolean;
+  terminated: boolean;
+  attributes: Map<string, ParsedTagAttribute>;
+}
+
+interface ScannedStyleBlock {
+  cssStartOffset: number;
+  rawCss: string;
+}
+
+interface ScannedSvelteDocument {
+  formTags: ScannedOpenTag[];
+  styleBlocks: ScannedStyleBlock[];
+}
+
+function isAsciiAlpha(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isTagNameChar(ch: string): boolean {
+  if (!ch) return false;
+  const code = ch.charCodeAt(0);
+  return (
+    isAsciiAlpha(code) ||
+    (code >= 48 && code <= 57) ||
+    ch === '-' ||
+    ch === '_' ||
+    ch === ':' ||
+    ch === '.'
+  );
 }
 
 function isAttrNameChar(ch: string): boolean {
@@ -191,14 +253,17 @@ function isAttrNameChar(ch: string): boolean {
   );
 }
 
-function skipBracedExpression(markup: string, start: number): number {
+function skipBracedExpression(source: string, start: number): number {
   let index = start;
   let depth = 0;
   let quote: "'" | '"' | '`' | null = null;
-  while (index < markup.length) {
-    const ch = markup[index];
+
+  while (index < source.length) {
+    const ch = source[index];
+    const next = source[index + 1];
+
     if (quote !== null) {
-      if (ch === '\\' && index + 1 < markup.length) {
+      if (ch === '\\' && index + 1 < source.length) {
         index += 2;
         continue;
       }
@@ -206,145 +271,317 @@ function skipBracedExpression(markup: string, start: number): number {
       index += 1;
       continue;
     }
+
     if (ch === "'" || ch === '"' || ch === '`') {
       quote = ch;
       index += 1;
       continue;
     }
-    if (ch === '{') depth += 1;
-    else if (ch === '}') {
+
+    if (ch === '/' && next === '/') {
+      const nl = source.indexOf('\n', index + 2);
+      index = nl === -1 ? source.length : nl + 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      const close = source.indexOf('*/', index + 2);
+      index = close === -1 ? source.length : close + 2;
+      continue;
+    }
+
+    if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
       depth -= 1;
       if (depth <= 0) return index + 1;
     }
     index += 1;
   }
-  return index;
+
+  return source.length;
 }
 
-interface ScannedFormTag {
-  offset: number;
-  endOffset: number;
-  attributes: Map<string, ParsedFormAttribute>;
-}
-
-/**
- * Linear Svelte `<form ...>` / `<Form ...>` open-tag scanner. Supports quoted
- * (`method="POST"`), unquoted (`method=post`), and braced (`method={'POST'}`)
- * attributes, as well as `{...spread}` attributes containing `>`.
- */
-function scanFormOpenTagAt(
-  markup: string,
+function scanOpenTagAt(
+  source: string,
   tagStart: number,
-): ScannedFormTag | null {
-  const afterOpen = tagStart + 1;
-  const tagName = markup.slice(afterOpen, afterOpen + 4);
-  if (tagName !== 'form' && tagName !== 'Form') return null;
+): ScannedOpenTag | null {
+  const first = source.charCodeAt(tagStart + 1);
+  if (!isAsciiAlpha(first)) return null;
 
-  const boundary = markup[afterOpen + 4] ?? '';
-  if (
-    boundary !== ' ' &&
-    boundary !== '\t' &&
-    boundary !== '\n' &&
-    boundary !== '\r' &&
-    boundary !== '>' &&
-    boundary !== '/'
-  ) {
-    return null;
-  }
+  let index = tagStart + 2;
+  while (index < source.length && isTagNameChar(source[index])) index += 1;
+  const tagName = source.slice(tagStart + 1, index);
+  const captureAttrs = tagName === 'form' || tagName === 'Form';
+  const attributes = new Map<string, ParsedTagAttribute>();
 
-  const attributes = new Map<string, ParsedFormAttribute>();
-  let index = afterOpen + 4;
+  while (index < source.length) {
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+    if (index >= source.length) break;
 
-  while (index < markup.length) {
-    while (index < markup.length && /\s/.test(markup[index])) index += 1;
-    if (index >= markup.length) return null;
-
-    const ch = markup[index];
+    const ch = source[index];
     if (ch === '>') {
-      return { offset: tagStart, endOffset: index + 1, attributes };
+      return {
+        tagName,
+        offset: tagStart,
+        endOffset: index + 1,
+        selfClosing: false,
+        terminated: true,
+        attributes,
+      };
     }
-    if (ch === '/' && markup[index + 1] === '>') {
-      return { offset: tagStart, endOffset: index + 2, attributes };
+    if (ch === '/' && source[index + 1] === '>') {
+      return {
+        tagName,
+        offset: tagStart,
+        endOffset: index + 2,
+        selfClosing: true,
+        terminated: true,
+        attributes,
+      };
     }
     if (ch === '{') {
-      index = skipBracedExpression(markup, index);
+      index = skipBracedExpression(source, index);
       continue;
     }
 
     const nameStart = index;
-    while (index < markup.length && isAttrNameChar(markup[index])) index += 1;
+    while (index < source.length && isAttrNameChar(source[index])) index += 1;
     if (index === nameStart) {
       index += 1;
       continue;
     }
-    const attrName = markup.slice(nameStart, index).toLowerCase();
+    const attrName = captureAttrs
+      ? source.slice(nameStart, index).toLowerCase()
+      : '';
 
-    while (index < markup.length && /\s/.test(markup[index])) index += 1;
-    if (markup[index] !== '=') {
-      attributes.set(attrName, { kind: 'literal', value: '' });
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+    if (source[index] !== '=') {
+      if (captureAttrs) {
+        attributes.set(attrName, { kind: 'literal', value: '' });
+      }
       continue;
     }
-    index += 1; // skip '='
-    while (index < markup.length && /\s/.test(markup[index])) index += 1;
-    if (index >= markup.length) return null;
+    index += 1;
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+    if (index >= source.length) break;
 
-    const valStartChar = markup[index];
-    if (valStartChar === '"' || valStartChar === "'") {
-      const quote = valStartChar;
+    const valChar = source[index];
+    if (valChar === '"' || valChar === "'") {
+      const quote = valChar;
       index += 1;
       const valueStart = index;
-      while (index < markup.length && markup[index] !== quote) index += 1;
-      attributes.set(attrName, {
-        kind: 'literal',
-        value: markup.slice(valueStart, index),
-      });
-      if (index < markup.length) index += 1;
+      while (index < source.length && source[index] !== quote) index += 1;
+      if (captureAttrs) {
+        attributes.set(attrName, {
+          kind: 'literal',
+          value: source.slice(valueStart, index),
+        });
+      }
+      if (index < source.length) index += 1;
       continue;
     }
 
-    if (valStartChar === '{') {
-      const exprEnd = skipBracedExpression(markup, index);
-      const inner = markup
-        .slice(index + 1, Math.max(index + 1, exprEnd - 1))
-        .trim();
-      const quotedLiteral =
-        (inner.startsWith("'") &&
-          inner.endsWith("'") &&
-          !inner.slice(1, -1).includes("'")) ||
-        (inner.startsWith('"') &&
-          inner.endsWith('"') &&
-          !inner.slice(1, -1).includes('"'))
-          ? inner.slice(1, -1)
-          : null;
-      attributes.set(
-        attrName,
-        quotedLiteral !== null
-          ? { kind: 'literal', value: quotedLiteral }
-          : { kind: 'expression', value: inner },
-      );
+    if (valChar === '{') {
+      const exprEnd = skipBracedExpression(source, index);
+      if (captureAttrs) {
+        const inner = source
+          .slice(index + 1, Math.max(index + 1, exprEnd - 1))
+          .trim();
+        const quotedLiteral =
+          (inner.startsWith("'") &&
+            inner.endsWith("'") &&
+            !inner.slice(1, -1).includes("'")) ||
+          (inner.startsWith('"') &&
+            inner.endsWith('"') &&
+            !inner.slice(1, -1).includes('"'))
+            ? inner.slice(1, -1)
+            : null;
+        attributes.set(
+          attrName,
+          quotedLiteral !== null
+            ? { kind: 'literal', value: quotedLiteral }
+            : { kind: 'expression', value: inner },
+        );
+      }
       index = exprEnd;
       continue;
     }
 
     const unquotedStart = index;
     while (
-      index < markup.length &&
-      !/[\s>"'`=]/.test(markup[index]) &&
-      !(markup[index] === '/' && markup[index + 1] === '>')
+      index < source.length &&
+      !/[\s>"'`=]/.test(source[index]) &&
+      !(source[index] === '/' && source[index + 1] === '>')
     ) {
-      if (markup[index] === '{') {
-        index = skipBracedExpression(markup, index);
+      if (source[index] === '{') {
+        index = skipBracedExpression(source, index);
       } else {
         index += 1;
       }
     }
-    attributes.set(attrName, {
-      kind: 'literal',
-      value: markup.slice(unquotedStart, index),
-    });
+    if (captureAttrs) {
+      attributes.set(attrName, {
+        kind: 'literal',
+        value: source.slice(unquotedStart, index),
+      });
+    }
   }
 
-  return null;
+  return {
+    tagName,
+    offset: tagStart,
+    endOffset: source.length,
+    selfClosing: false,
+    terminated: false,
+    attributes,
+  };
+}
+
+function findRawTextCloseTag(
+  source: string,
+  fromIndex: number,
+  lowerTagName: 'script' | 'style',
+): { bodyEnd: number; afterClose: number } {
+  const needleLen = lowerTagName.length;
+  let index = fromIndex;
+  let quote: "'" | '"' | '`' | null = null;
+
+  while (index < source.length) {
+    const ch = source[index];
+    const next = source[index + 1];
+
+    if (quote !== null) {
+      if (ch === '\\' && index + 1 < source.length) {
+        index += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      index += 1;
+      continue;
+    }
+
+    if (lowerTagName === 'script' && (ch === "'" || ch === '"' || ch === '`')) {
+      quote = ch;
+      index += 1;
+      continue;
+    }
+
+    if (lowerTagName === 'script' && ch === '/' && next === '/') {
+      const nl = source.indexOf('\n', index + 2);
+      index = nl === -1 ? source.length : nl + 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      const close = source.indexOf('*/', index + 2);
+      index = close === -1 ? source.length : close + 2;
+      continue;
+    }
+
+    if (
+      ch === '<' &&
+      next === '/' &&
+      source.slice(index + 2, index + 2 + needleLen).toLowerCase() ===
+        lowerTagName
+    ) {
+      let afterName = index + 2 + needleLen;
+      while (afterName < source.length && /\s/.test(source[afterName])) {
+        afterName += 1;
+      }
+      if (source[afterName] === '>') {
+        return { bodyEnd: index, afterClose: afterName + 1 };
+      }
+    }
+
+    index += 1;
+  }
+
+  return { bodyEnd: source.length, afterClose: source.length };
+}
+
+/**
+ * Single forward-pass `O(N)` Svelte scanner. Extracts actual mounted `<form>` /
+ * `<Form>` element open tags and `<style>` blocks while skipping HTML comments,
+ * `<script>` blocks, `{...}` template expressions (such as escaped code
+ * samples), and attribute values on other elements—never rescanning on
+ * incomplete or unterminated markup.
+ */
+function scanSvelteDocument(content: string): ScannedSvelteDocument {
+  const formTags: ScannedOpenTag[] = [];
+  const styleBlocks: ScannedStyleBlock[] = [];
+  let index = 0;
+
+  while (index < content.length) {
+    const ch = content[index];
+
+    if (ch === '{') {
+      index = skipBracedExpression(content, index);
+      continue;
+    }
+
+    if (ch !== '<') {
+      const nextSpecial = findNextAngleOrBrace(content, index + 1);
+      index = nextSpecial;
+      continue;
+    }
+
+    if (content.startsWith('<!--', index)) {
+      const close = content.indexOf('-->', index + 4);
+      index = close === -1 ? content.length : close + 3;
+      continue;
+    }
+
+    const second = content[index + 1];
+    if (second === '/' || second === '!' || second === '?') {
+      const close = content.indexOf('>', index + 2);
+      index = close === -1 ? content.length : close + 1;
+      continue;
+    }
+
+    const openTag = scanOpenTagAt(content, index);
+    if (!openTag) {
+      index += 1;
+      continue;
+    }
+
+    if (!openTag.terminated) {
+      index = openTag.endOffset;
+      break;
+    }
+
+    const lower = openTag.tagName.toLowerCase();
+    if (lower === 'script' && !openTag.selfClosing) {
+      const closed = findRawTextCloseTag(content, openTag.endOffset, 'script');
+      index = closed.afterClose;
+      continue;
+    }
+
+    if (lower === 'style' && !openTag.selfClosing) {
+      const closed = findRawTextCloseTag(content, openTag.endOffset, 'style');
+      styleBlocks.push({
+        cssStartOffset: openTag.endOffset,
+        rawCss: content.slice(openTag.endOffset, closed.bodyEnd),
+      });
+      index = closed.afterClose;
+      continue;
+    }
+
+    if (openTag.tagName === 'form' || openTag.tagName === 'Form') {
+      formTags.push(openTag);
+    }
+    index = openTag.endOffset;
+  }
+
+  return { formTags, styleBlocks };
+}
+
+function findNextAngleOrBrace(content: string, from: number): number {
+  for (let i = from; i < content.length; i += 1) {
+    const code = content.charCodeAt(i);
+    if (code === 60 || code === 123) return i;
+  }
+  return content.length;
 }
 
 interface PostFormBlock {
@@ -354,31 +591,13 @@ interface PostFormBlock {
 }
 
 function extractDistinctPostForms(
-  content: string,
+  formTags: readonly ScannedOpenTag[],
   lineIndex: LineIndex,
 ): PostFormBlock[] {
-  const markup = blankSpecialBlocks(content, { scripts: true, styles: true });
   const distinct = new Map<string, PostFormBlock>();
   let unnamedIndex = 0;
-  let cursor = 0;
 
-  while (cursor < markup.length) {
-    const openIdx = markup.indexOf('<', cursor);
-    if (openIdx === -1) break;
-
-    const nextChar = markup[openIdx + 1];
-    if (nextChar !== 'f' && nextChar !== 'F') {
-      cursor = openIdx + 1;
-      continue;
-    }
-
-    const parsed = scanFormOpenTagAt(markup, openIdx);
-    if (!parsed) {
-      cursor = openIdx + 1;
-      continue;
-    }
-    cursor = parsed.endOffset;
-
+  for (const parsed of formTags) {
     const methodAttr = parsed.attributes.get('method');
     if (
       methodAttr?.kind !== 'literal' ||
@@ -415,6 +634,57 @@ function extractDistinctPostForms(
   return Array.from(distinct.values());
 }
 
+function collectContainerMediaEvidence(
+  styleBlocks: readonly ScannedStyleBlock[],
+  relPath: string,
+  content: string,
+  existingLineIndex?: LineIndex,
+): DesignStandardEvidence[] {
+  const evidence: DesignStandardEvidence[] = [];
+  let lineIndex: LineIndex | undefined = existingLineIndex;
+
+  for (const block of styleBlocks) {
+    const cleanCss = stripCssCommentsPreservingLines(block.rawCss);
+    const containerMatch = /@container\b/i.exec(cleanCss);
+    if (!containerMatch) continue;
+
+    let searchFrom = containerMatch.index + containerMatch[0].length;
+    while (searchFrom < cleanCss.length) {
+      const atIdx = cleanCss.indexOf('@', searchFrom);
+      if (atIdx === -1) break;
+      const headSlice = cleanCss.slice(atIdx, atIdx + 7);
+      if (
+        headSlice.toLowerCase().startsWith('@media') &&
+        !/[A-Za-z0-9_-]/.test(cleanCss[atIdx + 6] ?? '')
+      ) {
+        const braceIdx = cleanCss.indexOf('{', atIdx + 6);
+        const headerEnd = braceIdx === -1 ? cleanCss.length : braceIdx;
+        const mediaHeader = cleanCss.slice(atIdx + 6, headerEnd);
+        if (MEDIA_MAX_WIDTH_HEADER.test(mediaHeader)) {
+          lineIndex ??= new LineIndex(content);
+          const containerLine = lineIndex.lineAt(
+            block.cssStartOffset + containerMatch.index,
+          );
+          const mediaLine = lineIndex.lineAt(block.cssStartOffset + atIdx);
+          evidence.push({
+            filePath: relPath,
+            line: mediaLine,
+            detail: `@media max-width override appears after @container rule at line ${containerLine}, clobbering container-query responsiveness in split panes and docked shells.`,
+          });
+        }
+        searchFrom = headerEnd + 1;
+      } else {
+        searchFrom = atIdx + 1;
+      }
+    }
+  }
+
+  return evidence;
+}
+
+const MEDIA_MAX_WIDTH_HEADER =
+  /\(\s*(?:max-(?:width|inline-size)\s*:|(?:width|inline-size)\s*<=?)/i;
+
 /**
  * `design/kitchen-sink-route`: flags `+page.svelte` routes exceeding 400 lines
  * or mounting >3 distinct `<form method="POST"` action blocks without sub-route
@@ -432,7 +702,8 @@ export function findKitchenSinkRoutes(
     const relPath = toPosixPath(relative(projectPath, file.path));
     const lineIndex = new LineIndex(file.content);
     const lineCount = lineIndex.logicalLines;
-    const postForms = extractDistinctPostForms(file.content, lineIndex);
+    const scanned = scanSvelteDocument(file.content);
+    const postForms = extractDistinctPostForms(scanned.formTags, lineIndex);
 
     const exceedsLines = lineCount > MAX_SINGLE_JOB_ROUTE_LINES;
     const exceedsForms = postForms.length > MAX_SINGLE_JOB_POST_FORMS;
@@ -485,9 +756,6 @@ export function findKitchenSinkRoutes(
   return findings;
 }
 
-const MEDIA_MAX_WIDTH_HEADER =
-  /\(\s*(?:max-(?:width|inline-size)\s*:|(?:width|inline-size)\s*<=?)/i;
-
 /**
  * `design/container-media-override`: flags `<style>` blocks that declare
  * `@media (max-width: ...)` (or width `<=` range overrides) after `@container`
@@ -499,62 +767,17 @@ export function findContainerMediaOverrides(
   projectPath: string,
 ): DesignStandardFinding[] {
   const findings: DesignStandardFinding[] = [];
-  const styleBlockPattern = /(<style\b[^>]*>)([\s\S]*?)<\/style>/gi;
 
   for (const file of sourceFiles) {
     if (!file.path.endsWith('.svelte')) continue;
 
-    const uncommentedHtml = blankSpecialBlocks(file.content, {
-      scripts: true,
-      styles: false,
-    });
     const relPath = toPosixPath(relative(projectPath, file.path));
-    const evidence: DesignStandardEvidence[] = [];
-    let lineIndex: LineIndex | null = null;
-
-    for (const styleMatch of uncommentedHtml.matchAll(styleBlockPattern)) {
-      const openTag = styleMatch[1] ?? '';
-      const rawCss = styleMatch[2] ?? '';
-      const cssStartOffset = (styleMatch.index ?? 0) + openTag.length;
-      const cleanCss = rawCss.replace(
-        /\/\*[\s\S]*?\*\//g,
-        blankPreservingNewlines,
-      );
-
-      const containerMatch = /@container\b/i.exec(cleanCss);
-      if (!containerMatch) continue;
-
-      let searchFrom = containerMatch.index + containerMatch[0].length;
-      while (searchFrom < cleanCss.length) {
-        const atIdx = cleanCss.indexOf('@', searchFrom);
-        if (atIdx === -1) break;
-        const headSlice = cleanCss.slice(atIdx, atIdx + 7);
-        if (
-          headSlice.toLowerCase().startsWith('@media') &&
-          !/[A-Za-z0-9_-]/.test(cleanCss[atIdx + 6] ?? '')
-        ) {
-          const braceIdx = cleanCss.indexOf('{', atIdx + 6);
-          const headerEnd = braceIdx === -1 ? cleanCss.length : braceIdx;
-          const mediaHeader = cleanCss.slice(atIdx + 6, headerEnd);
-          if (MEDIA_MAX_WIDTH_HEADER.test(mediaHeader)) {
-            lineIndex ??= new LineIndex(file.content);
-            const containerLine = lineIndex.lineAt(
-              cssStartOffset + containerMatch.index,
-            );
-            const mediaLine = lineIndex.lineAt(cssStartOffset + atIdx);
-            evidence.push({
-              filePath: relPath,
-              line: mediaLine,
-              detail: `@media max-width override appears after @container rule at line ${containerLine}, clobbering container-query responsiveness in split panes and docked shells.`,
-            });
-          }
-          searchFrom = headerEnd + 1;
-        } else {
-          searchFrom = atIdx + 1;
-        }
-      }
-    }
-
+    const scanned = scanSvelteDocument(file.content);
+    const evidence = collectContainerMediaEvidence(
+      scanned.styleBlocks,
+      relPath,
+      file.content,
+    );
     if (evidence.length === 0) continue;
 
     const firstLine = evidence[0]?.line ?? 1;
@@ -583,188 +806,612 @@ const INSTALLED_CORE_WATCH_GUARD_CANDIDATES = [
   join('dist', 'index.js'),
 ];
 
+/**
+ * Resolves `@happyvertical/smrt-core` from `viteConfigPath` walking up to
+ * `projectPath`, stopping at the FIRST `node_modules/@happyvertical/smrt-core`
+ * directory encountered so an older app-local install is never masked by a
+ * newer workspace-root install.
+ */
 function hasInstalledSmrtWatchGuard(
-  packageDir: string,
+  viteConfigPath: string,
   projectPath: string,
 ): boolean {
-  const roots =
-    packageDir === projectPath ? [packageDir] : [packageDir, projectPath];
+  const rootBoundary = resolve(projectPath);
+  let current = dirname(resolve(viteConfigPath));
 
-  for (const root of roots) {
-    const coreDir = join(root, 'node_modules', '@happyvertical', 'smrt-core');
-    if (!existsSync(coreDir)) continue;
-    for (const relCandidate of INSTALLED_CORE_WATCH_GUARD_CANDIDATES) {
-      const candidatePath = join(coreDir, relCandidate);
-      if (!existsSync(candidatePath)) continue;
-      try {
-        const text = readFileSync(candidatePath, 'utf-8');
-        if (text.includes('**/.smrt/**')) return true;
-      } catch {
-        // Keep checking remaining candidates.
+  for (;;) {
+    const coreDir = join(
+      current,
+      'node_modules',
+      '@happyvertical',
+      'smrt-core',
+    );
+    if (existsSync(coreDir)) {
+      for (const relCandidate of INSTALLED_CORE_WATCH_GUARD_CANDIDATES) {
+        const candidatePath = join(coreDir, relCandidate);
+        if (!existsSync(candidatePath)) continue;
+        try {
+          const text = readFileSync(candidatePath, 'utf-8');
+          if (text.includes('**/.smrt/**')) return true;
+        } catch {
+          // Keep checking remaining candidates in this resolved package.
+        }
       }
+      return false;
     }
+
+    if (
+      current === rootBoundary ||
+      !current.startsWith(`${rootBoundary}${sep}`)
+    ) {
+      break;
+    }
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
   }
 
   return false;
 }
 
-/**
- * Slices a balanced `{ ... }`, `[ ... ]`, or `( ... )` block starting at
- * `openIndex` in comment-stripped JS/TS code while respecting string literals.
- */
-function sliceBalancedGroup(
-  stripped: string,
-  openIndex: number,
-): string | null {
-  const openChar = stripped[openIndex];
-  const closeChar =
-    openChar === '{'
-      ? '}'
-      : openChar === '['
-        ? ']'
-        : openChar === '('
-          ? ')'
-          : null;
-  if (!closeChar) return null;
+// ---- Single-pass O(N) JS/TS token tree for vite.config.* analysis -----------
 
-  let depth = 0;
-  let quote: "'" | '"' | '`' | null = null;
-  for (let index = openIndex; index < stripped.length; index += 1) {
-    const ch = stripped[index];
-    if (quote !== null) {
-      if (ch === '\\' && index + 1 < stripped.length) {
-        index += 1;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === '`') {
-      quote = ch;
-      continue;
-    }
-    if (ch === openChar) depth += 1;
-    else if (ch === closeChar) {
-      depth -= 1;
-      if (depth === 0) return stripped.slice(openIndex, index + 1);
-    }
+type JsNode =
+  | { kind: 'ident'; value: string; offset: number }
+  | { kind: 'string'; value: string; raw: string; offset: number }
+  | { kind: 'regex'; pattern: string; flags: string; offset: number }
+  | { kind: 'punct'; value: string; offset: number }
+  | {
+      kind: 'group';
+      open: '{' | '[' | '(';
+      children: JsNode[];
+      offset: number;
+    };
+
+function isJsIdentStart(code: number): boolean {
+  return (
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    code === 95 ||
+    code === 36
+  );
+}
+
+function isJsIdentPart(code: number): boolean {
+  return isJsIdentStart(code) || (code >= 48 && code <= 57);
+}
+
+function canStartRegexAfter(prev: JsNode | undefined): boolean {
+  if (!prev) return true;
+  if (prev.kind === 'punct') {
+    return prev.value !== ')' && prev.value !== ']';
   }
-  return null;
+  if (prev.kind === 'ident') {
+    return (
+      prev.value === 'return' ||
+      prev.value === 'export' ||
+      prev.value === 'default' ||
+      prev.value === 'typeof' ||
+      prev.value === 'void' ||
+      prev.value === 'case'
+    );
+  }
+  return false;
 }
 
 /**
- * Extracts a property value expression (`key: <expr>`) at top-level or nested
- * object literal boundaries in comment-stripped JS/TS source.
+ * Tokenizes comment-stripped JS/TS into a nested `{}` / `[]` / `()` tree in a
+ * single strictly linear `O(N)` pass.
  */
-function extractPropertyValues(
-  stripped: string,
-  propertyName: string,
-): string[] {
-  const values: string[] = [];
-  const propPattern = new RegExp(
-    `(?:^|[{,\\s])(?:['"]${propertyName}['"]|\\b${propertyName}\\b)\\s*:\\s*`,
-    'g',
-  );
+function parseJsTokenTree(stripped: string): JsNode[] {
+  const root: JsNode[] = [];
+  const stack: Array<{ open: '{' | '[' | '('; children: JsNode[] }> = [];
+  const currentList = (): JsNode[] =>
+    stack.length > 0 ? stack[stack.length - 1].children : root;
 
-  for (const match of stripped.matchAll(propPattern)) {
-    let valStart = (match.index ?? 0) + match[0].length;
-    while (valStart < stripped.length && /\s/.test(stripped[valStart])) {
-      valStart += 1;
-    }
-    if (valStart >= stripped.length) continue;
-
-    const lead = stripped[valStart];
-    if (lead === '{' || lead === '[' || lead === '(') {
-      const group = sliceBalancedGroup(stripped, valStart);
-      if (group !== null) values.push(group);
+  let index = 0;
+  while (index < stripped.length) {
+    const ch = stripped[index];
+    if (/\s/.test(ch)) {
+      index += 1;
       continue;
     }
 
-    let index = valStart;
-    let quote: "'" | '"' | '`' | null = null;
-    let depth = 0;
-    while (index < stripped.length) {
-      const ch = stripped[index];
-      if (quote !== null) {
-        if (ch === '\\' && index + 1 < stripped.length) {
+    const code = ch.charCodeAt(0);
+    if (isJsIdentStart(code)) {
+      const start = index;
+      index += 1;
+      while (
+        index < stripped.length &&
+        isJsIdentPart(stripped.charCodeAt(index))
+      ) {
+        index += 1;
+      }
+      currentList().push({
+        kind: 'ident',
+        value: stripped.slice(start, index),
+        offset: start,
+      });
+      continue;
+    }
+
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      const start = index;
+      index += 1;
+      let unescaped = '';
+      while (index < stripped.length) {
+        const cur = stripped[index];
+        if (cur === '\\' && index + 1 < stripped.length) {
+          unescaped += stripped[index + 1];
           index += 2;
           continue;
         }
-        if (ch === quote) quote = null;
+        if (cur === quote) {
+          index += 1;
+          break;
+        }
+        unescaped += cur;
         index += 1;
-        continue;
       }
-      if (ch === "'" || ch === '"' || ch === '`') {
-        quote = ch;
-        index += 1;
-        continue;
-      }
-      if (ch === '{' || ch === '[' || ch === '(') depth += 1;
-      else if (ch === '}' || ch === ']' || ch === ')') {
-        if (depth === 0) break;
-        depth -= 1;
-      } else if (ch === ',' && depth === 0) {
-        break;
-      }
-      index += 1;
-    }
-    values.push(stripped.slice(valStart, index).trim());
-  }
-
-  return values;
-}
-
-function resolveIdentifierInitializer(
-  stripped: string,
-  identifier: string,
-): string | null {
-  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(identifier)) return null;
-  const declPattern = new RegExp(
-    `\\b(?:const|let|var)\\s+${identifier}\\b[^=]*=\\s*`,
-  );
-  const match = declPattern.exec(stripped);
-  if (!match) return null;
-
-  let start = match.index + match[0].length;
-  while (start < stripped.length && /\s/.test(stripped[start])) start += 1;
-  const lead = stripped[start];
-  if (lead === '[' || lead === '{' || lead === '(') {
-    return sliceBalancedGroup(stripped, start);
-  }
-  const lineEnd = stripped.indexOf('\n', start);
-  return stripped.slice(start, lineEnd === -1 ? stripped.length : lineEnd);
-}
-
-function exprExcludesSmrtDir(expr: string, fullStripped: string): boolean {
-  if (/['"`/][^'"`\n]*\.smrt(?:\/|\*|\b|['"`])/i.test(expr)) return true;
-  const identMatches = expr.match(/\b[A-Za-z_$][A-Za-z0-9_$]*\b/g) ?? [];
-  for (const ident of identMatches) {
-    if (
-      ident === 'true' ||
-      ident === 'false' ||
-      ident === 'null' ||
-      ident === 'undefined'
-    ) {
+      currentList().push({
+        kind: 'string',
+        value: unescaped,
+        raw: stripped.slice(start, index),
+        offset: start,
+      });
       continue;
     }
-    const resolved = resolveIdentifierInitializer(fullStripped, ident);
-    if (resolved && /['"`/][^'"`\n]*\.smrt(?:\/|\*|\b|['"`])/i.test(resolved)) {
+
+    if (ch === '/') {
+      const list = currentList();
+      const prev = list[list.length - 1];
+      if (canStartRegexAfter(prev)) {
+        const start = index;
+        index += 1;
+        let inClass = false;
+        let closed = false;
+        while (index < stripped.length && stripped[index] !== '\n') {
+          const cur = stripped[index];
+          if (cur === '\\' && index + 1 < stripped.length) {
+            index += 2;
+            continue;
+          }
+          if (cur === '[') inClass = true;
+          else if (cur === ']') inClass = false;
+          else if (cur === '/' && !inClass) {
+            closed = true;
+            index += 1;
+            break;
+          }
+          index += 1;
+        }
+        if (closed) {
+          const patternEnd = index - 1;
+          const flagStart = index;
+          while (
+            index < stripped.length &&
+            isAsciiAlpha(stripped.charCodeAt(index))
+          ) {
+            index += 1;
+          }
+          list.push({
+            kind: 'regex',
+            pattern: stripped.slice(start + 1, patternEnd),
+            flags: stripped.slice(flagStart, index),
+            offset: start,
+          });
+          continue;
+        }
+        index = start;
+      }
+      currentList().push({ kind: 'punct', value: '/', offset: index });
+      index += 1;
+      continue;
+    }
+
+    if (ch === '{' || ch === '[' || ch === '(') {
+      const group: {
+        open: '{' | '[' | '(';
+        children: JsNode[];
+        offset: number;
+      } = {
+        open: ch,
+        children: [],
+        offset: index,
+      };
+      currentList().push({ kind: 'group', ...group });
+      stack.push(group);
+      index += 1;
+      continue;
+    }
+
+    if (ch === '}' || ch === ']' || ch === ')') {
+      const expected = ch === '}' ? '{' : ch === ']' ? '[' : '(';
+      if (stack.length > 0 && stack[stack.length - 1].open === expected) {
+        stack.pop();
+      }
+      index += 1;
+      continue;
+    }
+
+    if (ch === '=' && stripped[index + 1] === '>') {
+      currentList().push({ kind: 'punct', value: '=>', offset: index });
+      index += 2;
+      continue;
+    }
+
+    currentList().push({ kind: 'punct', value: ch, offset: index });
+    index += 1;
+  }
+
+  return root;
+}
+
+type BindingMap = Map<string, JsNode[]>;
+
+function isIdent(
+  node: JsNode | undefined,
+  expected?: string,
+): node is Extract<JsNode, { kind: 'ident' }> {
+  return (
+    node?.kind === 'ident' &&
+    (expected === undefined || node.value === expected)
+  );
+}
+
+function isPunct(
+  node: JsNode | undefined,
+  expected?: string,
+): node is Extract<JsNode, { kind: 'punct' }> {
+  return (
+    node?.kind === 'punct' &&
+    (expected === undefined || node.value === expected)
+  );
+}
+
+function collectTopLevelBindings(nodes: readonly JsNode[]): BindingMap {
+  const bindings: BindingMap = new Map();
+  let index = 0;
+
+  while (index < nodes.length) {
+    const node = nodes[index];
+    if (
+      isIdent(node) &&
+      (node.value === 'const' || node.value === 'let' || node.value === 'var')
+    ) {
+      index += 1;
+      while (index < nodes.length) {
+        const nameNode = nodes[index];
+        if (!isIdent(nameNode)) break;
+        index += 1;
+        // Skip optional TypeScript type annotation `: Type` before `=`.
+        while (
+          index < nodes.length &&
+          !isPunct(nodes[index], '=') &&
+          !isPunct(nodes[index], ';') &&
+          !isPunct(nodes[index], ',')
+        ) {
+          index += 1;
+        }
+        if (isPunct(nodes[index], '=')) {
+          index += 1;
+          const exprStart = index;
+          while (
+            index < nodes.length &&
+            !isPunct(nodes[index], ';') &&
+            !isPunct(nodes[index], ',') &&
+            !(
+              isIdent(nodes[index]) &&
+              (isIdent(nodes[index], 'const') ||
+                isIdent(nodes[index], 'let') ||
+                isIdent(nodes[index], 'var') ||
+                isIdent(nodes[index], 'export') ||
+                isIdent(nodes[index], 'import'))
+            )
+          ) {
+            index += 1;
+          }
+          bindings.set(nameNode.value, nodes.slice(exprStart, index));
+          if (isPunct(nodes[index], ',')) {
+            index += 1;
+            continue;
+          }
+        }
+        break;
+      }
+      continue;
+    }
+    index += 1;
+  }
+
+  return bindings;
+}
+
+function getObjectProperties(
+  group: Extract<JsNode, { kind: 'group' }>,
+): Map<string, JsNode[]> {
+  const props = new Map<string, JsNode[]>();
+  if (group.open !== '{') return props;
+
+  const items = splitByComma(group.children);
+  for (const item of items) {
+    if (item.length === 0) continue;
+    // Shorthand `{ server }`
+    if (item.length === 1 && isIdent(item[0])) {
+      props.set(item[0].value, [item[0]]);
+      continue;
+    }
+    const colonIdx = item.findIndex((tok) => isPunct(tok, ':'));
+    if (colonIdx === 1) {
+      const keyTok = item[0];
+      const key =
+        keyTok.kind === 'ident' || keyTok.kind === 'string'
+          ? keyTok.value
+          : null;
+      if (key !== null) {
+        props.set(key, item.slice(2));
+      }
+    }
+  }
+
+  return props;
+}
+
+function splitByComma(nodes: readonly JsNode[]): JsNode[][] {
+  const parts: JsNode[][] = [];
+  let start = 0;
+  for (let i = 0; i < nodes.length; i += 1) {
+    if (isPunct(nodes[i], ',')) {
+      parts.push(nodes.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (start < nodes.length) parts.push(nodes.slice(start));
+  return parts;
+}
+
+function extractObjectGroupsFromExpr(
+  expr: readonly JsNode[],
+  bindings: BindingMap,
+  visited: Set<string> = new Set(),
+): Array<Extract<JsNode, { kind: 'group' }>> {
+  const arrowIdx = expr.findIndex((tok) => isPunct(tok, '=>'));
+  if (arrowIdx !== -1) {
+    return extractObjectGroupsFromExpr(
+      expr.slice(arrowIdx + 1),
+      bindings,
+      visited,
+    );
+  }
+
+  const objects: Array<Extract<JsNode, { kind: 'group' }>> = [];
+
+  for (let i = 0; i < expr.length; i += 1) {
+    const node = expr[i];
+    if (node.kind === 'group') {
+      if (node.open === '{') {
+        // Could be an object literal OR a function body `{ return ...; }`.
+        const hasReturn = node.children.some((child) =>
+          isIdent(child, 'return'),
+        );
+        if (hasReturn) {
+          for (let j = 0; j < node.children.length; j += 1) {
+            if (isIdent(node.children[j], 'return')) {
+              let end = j + 1;
+              while (
+                end < node.children.length &&
+                !isPunct(node.children[end], ';')
+              ) {
+                end += 1;
+              }
+              objects.push(
+                ...extractObjectGroupsFromExpr(
+                  node.children.slice(j + 1, end),
+                  bindings,
+                  visited,
+                ),
+              );
+              j = end;
+            }
+          }
+        } else {
+          objects.push(node);
+        }
+      } else if (node.open === '(') {
+        objects.push(
+          ...extractObjectGroupsFromExpr(node.children, bindings, visited),
+        );
+      }
+      continue;
+    }
+
+    if (isIdent(node) && !visited.has(node.value)) {
+      const bound = bindings.get(node.value);
+      if (bound) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(node.value);
+        objects.push(
+          ...extractObjectGroupsFromExpr(bound, bindings, nextVisited),
+        );
+      }
+    }
+  }
+
+  return objects;
+}
+
+function findExportedConfigObjects(
+  root: readonly JsNode[],
+  bindings: BindingMap,
+): Array<Extract<JsNode, { kind: 'group' }>> {
+  for (let i = 0; i < root.length - 1; i += 1) {
+    if (isIdent(root[i], 'export') && isIdent(root[i + 1], 'default')) {
+      let end = i + 2;
+      while (end < root.length && !isPunct(root[end], ';')) {
+        end += 1;
+      }
+      return extractObjectGroupsFromExpr(root.slice(i + 2, end), bindings);
+    }
+
+    // CommonJS `module.exports = ...`
+    if (
+      isIdent(root[i], 'module') &&
+      isPunct(root[i + 1], '.') &&
+      isIdent(root[i + 2], 'exports') &&
+      isPunct(root[i + 3], '=')
+    ) {
+      let end = i + 4;
+      while (end < root.length && !isPunct(root[end], ';')) {
+        end += 1;
+      }
+      return extractObjectGroupsFromExpr(root.slice(i + 4, end), bindings);
+    }
+  }
+
+  return [];
+}
+
+// Checks whether a single glob string covers the entire generated `.smrt/`
+// directory (for example `.smrt/**`, `.smrt/`, `.smrt`, `./.smrt/**`, or the
+// root globstar variant), rejecting narrow subpaths such as `.smrt/cache/**`
+// or `.smrt/manifest.json` that leave sibling generated files watched.
+function globStringCoversSmrtDirectory(rawValue: string): boolean {
+  const normalized = rawValue.trim().replace(/\\/g, '/');
+  return /^(?:\*\*\/|\.?\/)?\.smrt(?:\/\*\*|\/)?$/.test(normalized);
+}
+
+function regexPatternCoversSmrtDirectory(pattern: string): boolean {
+  // Reject patterns narrowing to a child segment after `.smrt/` (such as
+  // `/\.smrt\/cache/` or `/\.smrt\/manifest/`).
+  const idx = pattern.indexOf('\\.smrt');
+  const rawIdx = idx !== -1 ? idx + 6 : pattern.indexOf('.smrt');
+  if (idx === -1 && rawIdx === -1) return false;
+  const tail =
+    idx !== -1
+      ? pattern.slice(idx + 6)
+      : pattern.slice(pattern.indexOf('.smrt') + 5);
+  return !/^(?:\\\/|\/)[A-Za-z0-9_-]/.test(tail);
+}
+
+function ignoredExprCoversSmrtDirectory(
+  expr: readonly JsNode[],
+  bindings: BindingMap,
+  visited: Set<string> = new Set(),
+): boolean {
+  for (const node of expr) {
+    if (node.kind === 'string' && globStringCoversSmrtDirectory(node.value)) {
       return true;
+    }
+    if (
+      node.kind === 'regex' &&
+      regexPatternCoversSmrtDirectory(node.pattern)
+    ) {
+      return true;
+    }
+    if (node.kind === 'group' && (node.open === '[' || node.open === '(')) {
+      for (const item of splitByComma(node.children)) {
+        if (ignoredExprCoversSmrtDirectory(item, bindings, visited)) {
+          return true;
+        }
+      }
+    }
+    if (node.kind === 'ident' && !visited.has(node.value)) {
+      const bound = bindings.get(node.value);
+      if (bound) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(node.value);
+        if (ignoredExprCoversSmrtDirectory(bound, bindings, nextVisited)) {
+          return true;
+        }
+      }
     }
   }
   return false;
 }
 
-function viteConfigExcludesSmrtFromWatcher(stripped: string): boolean {
-  const watchValues = extractPropertyValues(stripped, 'watch');
-  for (const watchExpr of watchValues) {
-    if (watchExpr === 'null') return true;
-    if (!watchExpr.startsWith('{')) continue;
-    const ignoredValues = extractPropertyValues(watchExpr, 'ignored');
-    for (const ignoredExpr of ignoredValues) {
-      if (exprExcludesSmrtDir(ignoredExpr, stripped)) return true;
+function resolveSingleExpr(
+  expr: readonly JsNode[],
+  bindings: BindingMap,
+  visited: Set<string> = new Set(),
+): readonly JsNode[] {
+  if (
+    expr.length === 1 &&
+    expr[0].kind === 'ident' &&
+    !visited.has(expr[0].value)
+  ) {
+    const bound = bindings.get(expr[0].value);
+    if (bound) {
+      const nextVisited = new Set(visited);
+      nextVisited.add(expr[0].value);
+      return resolveSingleExpr(bound, bindings, nextVisited);
     }
   }
+  return expr;
+}
+
+function exportedConfigIsLibraryBuild(
+  configObjects: readonly Extract<JsNode, { kind: 'group' }>[],
+  bindings: BindingMap,
+): boolean {
+  for (const configObj of configObjects) {
+    const props = getObjectProperties(configObj);
+    const buildExpr = props.get('build');
+    if (!buildExpr) continue;
+    for (const buildObj of extractObjectGroupsFromExpr(buildExpr, bindings)) {
+      const buildProps = getObjectProperties(buildObj);
+      const libExpr = buildProps.get('lib');
+      if (!libExpr) continue;
+      const resolved = resolveSingleExpr(libExpr, bindings);
+      const isFalse =
+        resolved.length === 1 &&
+        resolved[0].kind === 'ident' &&
+        resolved[0].value === 'false';
+      if (!isFalse) return true;
+    }
+  }
+  return false;
+}
+
+function exportedConfigExcludesSmrtFromServerWatch(
+  configObjects: readonly Extract<JsNode, { kind: 'group' }>[],
+  bindings: BindingMap,
+): boolean {
+  for (const configObj of configObjects) {
+    const props = getObjectProperties(configObj);
+    const serverExpr = props.get('server');
+    if (!serverExpr) continue;
+
+    for (const serverObj of extractObjectGroupsFromExpr(serverExpr, bindings)) {
+      const serverProps = getObjectProperties(serverObj);
+      const watchExpr = serverProps.get('watch');
+      if (!watchExpr) continue;
+
+      const resolvedWatch = resolveSingleExpr(watchExpr, bindings);
+      if (
+        resolvedWatch.length === 1 &&
+        resolvedWatch[0].kind === 'ident' &&
+        resolvedWatch[0].value === 'null'
+      ) {
+        return true;
+      }
+
+      for (const watchObj of extractObjectGroupsFromExpr(
+        resolvedWatch,
+        bindings,
+      )) {
+        const watchProps = getObjectProperties(watchObj);
+        const ignoredExpr = watchProps.get('ignored');
+        if (
+          ignoredExpr &&
+          ignoredExprCoversSmrtDirectory(ignoredExpr, bindings)
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
   return false;
 }
 
@@ -791,21 +1438,17 @@ export function findSmrtViteWatchLoops(
         : null);
     if (!pluginCall) continue;
 
-    // Library builds do not run a SvelteKit/app dev watcher loop.
     if (/\bcreatePackageConfig\s*\(/.test(stripped)) continue;
-    const buildBlocks = extractPropertyValues(stripped, 'build');
-    if (
-      buildBlocks.some(
-        (block) =>
-          block.startsWith('{') &&
-          extractPropertyValues(block, 'lib').some((val) => val !== 'false'),
-      )
-    ) {
+
+    const rootTokens = parseJsTokenTree(stripped);
+    const bindings = collectTopLevelBindings(rootTokens);
+    const exportedConfigs = findExportedConfigObjects(rootTokens, bindings);
+
+    if (exportedConfigIsLibraryBuild(exportedConfigs, bindings)) continue;
+    if (exportedConfigExcludesSmrtFromServerWatch(exportedConfigs, bindings)) {
       continue;
     }
-
-    if (viteConfigExcludesSmrtFromWatcher(stripped)) continue;
-    if (hasInstalledSmrtWatchGuard(file.packageDir, projectPath)) continue;
+    if (hasInstalledSmrtWatchGuard(file.path, projectPath)) continue;
 
     const relPath = toPosixPath(relative(projectPath, file.path));
     const callLine = new LineIndex(file.content).lineAt(pluginCall.index);
