@@ -21,6 +21,10 @@ export {
 } from './provider-settings/endpoints.js';
 export * from './provider-settings/operations.js';
 export {
+  type InferenceSettingsRecipeSurfaceOptions,
+  inferenceSettingsRecipeSurface,
+} from './provider-settings/recipe-surface.js';
+export {
   createInferenceSettingsSurface,
   type InferenceSettingsSurface,
   type InferenceSettingsSurfaceOptions,

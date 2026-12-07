@@ -25,6 +25,7 @@ import {
   createInferenceSettingsSurface,
   guardInferenceEndpoints,
   INFERENCE_SETTINGS_OPERATIONS,
+  inferenceSettingsRecipeSurface,
 } from '../provider-settings.js';
 import {
   createUserInferenceResolver,
@@ -107,6 +108,36 @@ for (const type of ['sqlite', 'pglite'] as const)
       delete process.env.SMRT_SECRET_MASTER_KEY;
       setInferenceResolver(undefined);
       await db?.close?.();
+    });
+
+    it('mounts with the runtime master key and no environment key', async () => {
+      delete process.env.SMRT_SECRET_MASTER_KEY;
+      const definition = inferenceSettingsRecipeSurface();
+      expect(definition.permissions.map((entry) => entry.slug).sort()).toEqual(
+        [
+          ...new Set(
+            INFERENCE_SETTINGS_OPERATIONS.map((entry) => entry.permission),
+          ),
+        ].sort(),
+      );
+      const surface = await definition.create(
+        {
+          database: async () => db,
+          secretMasterKey: async () => AMK,
+        },
+        { permit: () => true },
+      );
+      await surface.invoke('setMine', person(A, ALICE), {
+        provider: 'anthropic',
+        model: 'claude-test',
+        apiKey: SENTINEL,
+      });
+      await expect(
+        surface.invoke('get', person(A, ALICE)),
+      ).resolves.toMatchObject({
+        mine: { provider: 'anthropic', hasApiKey: true },
+      });
+      expect(process.env.SMRT_SECRET_MASTER_KEY).toBeUndefined();
     });
 
     const fetchStub = (async (url: string, init: RequestInit) => {

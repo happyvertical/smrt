@@ -399,6 +399,42 @@ export function createOperationSurface<Name extends string>(
   };
 }
 
+/** What a host mount gives a package's recipe surface. */
+export interface RecipeSurfaceHost {
+  /**
+   * The application's database handle (a `DatabaseInterface`), read per call.
+   * Typed `unknown` because this module imports nothing.
+   */
+  database: () => Promise<unknown>;
+  /** The runtime's own secrets master key, or null to use the environment. */
+  secretMasterKey: () => Promise<string | null>;
+}
+
+/**
+ * What a package publishes so a host can mount its recipe's operations
+ * without glue: the operations, the permissions they need and how to build
+ * the surface. Pass it to the host framework's mount
+ * (`createRecipeSurfaceMount` in `smrt-app-runtime/sveltekit`).
+ */
+export interface RecipeSurfaceDefinition {
+  /** The cookbook recipe id. */
+  recipeId: string;
+  operations: readonly HostOperationDefinition[];
+  /** Catalog entries for every slug in `operations`; never a grant. */
+  permissions: readonly {
+    slug: string;
+    name: string;
+    description: string;
+    category: string;
+  }[];
+  create(
+    host: RecipeSurfaceHost,
+    options: Pick<OperationSurfaceOptions<string>, 'permit' | 'around'>,
+  ): Promise<OperationSurface<string>>;
+  /** Server start, for packages that register something process-wide. */
+  init?: (host: RecipeSurfaceHost) => Promise<void>;
+}
+
 const flagName = (property: string) =>
   property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 

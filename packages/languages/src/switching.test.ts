@@ -10,6 +10,7 @@ import type { LanguageCatalog } from './settings-types.js';
 import {
   createLanguageSwitchSurface,
   LANGUAGE_SWITCH_OPERATIONS,
+  languageSettingsRecipeSurface,
 } from './switching.js';
 
 const catalogs: LanguageCatalog[] = [
@@ -42,6 +43,23 @@ for (const type of ['sqlite', 'pglite'] as const)
     });
     afterEach(async () => {
       await db?.close();
+    });
+    it('describes itself for a host mount', async () => {
+      const definition = languageSettingsRecipeSurface({ catalogs });
+      expect(definition.permissions.map((entry) => entry.slug).sort()).toEqual(
+        [
+          ...new Set(
+            LANGUAGE_SWITCH_OPERATIONS.map((entry) => entry.permission),
+          ),
+        ].sort(),
+      );
+      const mounted = await definition.create(
+        { database: async () => db, secretMasterKey: async () => null },
+        { permit: () => true },
+      );
+      await expect(
+        mounted.invoke('get', person(A, ALICE)),
+      ).resolves.toHaveProperty('locale');
     });
     const surface = (permit: () => boolean = () => true) =>
       createLanguageSwitchSurface({

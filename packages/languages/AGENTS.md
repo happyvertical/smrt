@@ -128,6 +128,8 @@ const text = await resolveLanguageString('users.role.member', {
 registry (`LANGUAGE_SWITCH_OPERATIONS`, also `./switching/operations` for
 browsers): `createLanguageSwitchSurface({database, catalogs, permit})`.
 Permissions: `languages.read`, `languages.personalize`, `languages.customize`.
+Hosts mount it with `languageSettingsRecipeSurface({catalogs})` and
+[app-runtime's mount](../app-runtime/agents/recipe-surfaces.md).
 Scope is always the caller's tenant. A person's choice is stored in
 `LanguagePreferences` under a `tenant/user/id` context; a locale the tenant has
 disabled reads as the tenant default. The panel is `LanguageSwitchSettings`

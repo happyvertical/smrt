@@ -18,4 +18,5 @@ export {
   createLanguageSwitchSurface,
   type LanguageSwitchSurface,
   type LanguageSwitchSurfaceOptions,
+  languageSettingsRecipeSurface,
 } from './switching/surface.js';

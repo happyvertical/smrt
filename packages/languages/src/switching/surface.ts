@@ -11,6 +11,7 @@ import {
   OperationError,
   type OperationSurface,
   type OperationSurfaceOptions,
+  type RecipeSurfaceDefinition,
 } from '@happyvertical/smrt-core/operation-surface';
 import { LanguageSettingsService } from '../language-settings.js';
 import type {
@@ -19,6 +20,9 @@ import type {
   LanguageSettingsOperation,
 } from '../settings-types.js';
 import {
+  LANGUAGE_CUSTOMIZE_PERMISSION,
+  LANGUAGE_PERSONALIZE_PERMISSION,
+  LANGUAGE_READ_PERMISSION,
   LANGUAGE_SWITCH_OPERATIONS,
   type LanguageSwitchOperationName,
   type LanguageSwitchView,
@@ -60,6 +64,8 @@ const canonical = (value: string): string => {
 
 export type LanguageSwitchSurface =
   OperationSurface<LanguageSwitchOperationName>;
+
+type RecipeSurface = Awaited<ReturnType<RecipeSurfaceDefinition['create']>>;
 
 /**
  * `invoke` / `rest` / `mcpTools` / `toolScopes` for language switching.
@@ -151,4 +157,49 @@ export function createLanguageSwitchSurface(
       return { ...view };
     },
   });
+}
+
+const PERMISSIONS = [
+  [
+    LANGUAGE_READ_PERMISSION,
+    'Read language settings',
+    'See the available languages and the one in use.',
+  ],
+  [
+    LANGUAGE_PERSONALIZE_PERMISSION,
+    'Choose own language',
+    'Choose the language of your own account.',
+  ],
+  [
+    LANGUAGE_CUSTOMIZE_PERMISSION,
+    'Set organization language',
+    'Set or reset the default language of the organization.',
+  ],
+].map(([slug, name, description]) => ({
+  slug,
+  name,
+  description,
+  category: 'languages',
+}));
+
+/**
+ * The `languages.settings` recipe for a host's recipe-surface mount
+ * (`createRecipeSurfaceMount`).
+ */
+export function languageSettingsRecipeSurface(
+  options: Pick<LanguageSwitchSurfaceOptions, 'catalogs' | 'defaults'>,
+): RecipeSurfaceDefinition {
+  return {
+    recipeId: 'languages.settings',
+    operations: LANGUAGE_SWITCH_OPERATIONS,
+    permissions: PERMISSIONS,
+    create: async (host, hooks) =>
+      createLanguageSwitchSurface({
+        ...options,
+        ...(hooks as Pick<LanguageSwitchSurfaceOptions, 'permit' | 'around'>),
+        database: async () => ({
+          db: (await host.database()) as SmrtClassOptions['db'],
+        }),
+      }) as RecipeSurface,
+  };
 }

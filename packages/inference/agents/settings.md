@@ -145,7 +145,10 @@ required by audited history reads. These UI captions do not grant
 `./provider-settings` is the narrow surface for hosts where tenant admins are
 not operators. `createInferenceSettingsSurface({resolver, allowedBaseUrls,
 permit})`; operations in `./provider-settings/operations`; permissions
-`inference.read`, `inference.personalize`, `inference.customize`.
+`inference.read`, `inference.personalize`, `inference.customize`. Hosts mount
+it with `inferenceSettingsRecipeSurface()` and
+[app-runtime's mount](../../app-runtime/agents/recipe-surfaces.md); a resolver
+built from `db` takes `masterKeyProvider` for a runtime-held master key.
 
 - Keys go only through the user resolver (smrt-secrets;
   `SMRT_SECRET_MASTER_KEY` required) and are never returned. Env-variable key
