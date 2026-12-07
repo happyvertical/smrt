@@ -43,4 +43,5 @@ pnpm --filter @happyvertical/smrt-roadmaps test
 pnpm --filter @happyvertical/smrt-roadmaps typecheck
 ```
 
-Tests run in-process on SQLite. Details and decisions: [README.md](README.md).
+Tests run in-process on SQLite; `service-suite.ts` also runs on PostgreSQL
+(`test:postgres`, `service.optional.test.ts`). Details and decisions: [README.md](README.md).
