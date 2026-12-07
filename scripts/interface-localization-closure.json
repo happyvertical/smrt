@@ -22415,13 +22415,21 @@
             "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1",
             "verified": "The current Assets locale suite exercises shared inventory and current Images ownership behavior. Images package-owned feedback tests now reside with the owning package."
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "ad63780c13f23161da599308a69884c4b376e9f617fe6da864d39655192c58c5",
+          "details": {
+            "review": "Only change since the previous receipt: the expected projects field label count moves from 321 to 361 for the question captions this branch added. No copy or assertion logic changed; the package tests pass."
+          }
         }
       ],
       "sourceTags": [
         "current-added-interface-or-metadata",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "924dd2c567cabe8a259acaa010a4b29a53048923cbec37d95c924c3f97243753"
+      "currentSourceSha256": "ad63780c13f23161da599308a69884c4b376e9f617fe6da864d39655192c58c5"
     },
     {
       "path": "packages/assets/src/svelte/__tests__/media-localization-harness.svelte",
