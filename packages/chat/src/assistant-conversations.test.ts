@@ -26,6 +26,8 @@ import {
   type AssistantConversationSurfaceOptions,
   createAssistantConversationSurface,
 } from './assistant-conversations.js';
+import { ChatService } from './services/ChatService.js';
+import { createAssistantHttpTransport } from './svelte/components/assistant/assistant-http-client.js';
 import { type AssistantRoutes, mountAssistantRoutes } from './sveltekit.js';
 
 interface Actor {
@@ -440,5 +442,281 @@ describe.each([
       content: 'Look',
     });
     expect(ran).toHaveBeenCalledTimes(runs);
+  });
+
+  const SURFACES = ['REST', 'MCP', 'CLI', 'WebMCP'] as const;
+
+  /** One send per surface; WebMCP calls the dock's own REST transport. */
+  async function sendVia(
+    surfaceName: (typeof SURFACES)[number],
+    routes: AssistantRoutes,
+    conversationId: string,
+    content: string,
+  ): Promise<void> {
+    const clientRequestId = crypto.randomUUID();
+    const surface = surfaceFor(routes);
+    if (surfaceName === 'MCP') {
+      await mcp(surface, ada, 'assistant_conversations_send', {
+        conversationId,
+        content,
+        clientRequestId,
+      });
+    } else if (surfaceName === 'CLI') {
+      await cli(surface, ada, [
+        'send',
+        '--conversation-id',
+        conversationId,
+        '--content',
+        content,
+      ]);
+    } else if (surfaceName === 'REST') {
+      const response = await rest(
+        routes,
+        ada,
+        'POST',
+        `threads/${conversationId}/messages`,
+        { content, clientRequestId },
+      );
+      const body = await response.text();
+      if (!response.ok) throw JSON.parse(body);
+    } else {
+      const transport = createAssistantHttpTransport({
+        endpoint: 'http://app.test/api/assistant',
+        fetchImpl: (async (url: string, init: RequestInit) =>
+          rest(
+            routes,
+            ada,
+            'POST',
+            new URL(url).pathname.replace('/api/assistant/', ''),
+            JSON.parse(String(init.body)),
+          )) as unknown as typeof fetch,
+      });
+      await transport.sendMessage({
+        threadId: conversationId,
+        content,
+        clientRequestId,
+        onEvent: () => {},
+      });
+    }
+  }
+
+  const conversation = async (routes: AssistantRoutes) =>
+    (
+      (await surfaceFor(routes).invoke('create', contextOf(ada), {
+        title: 'One at a time',
+      })) as { thread: { id: string } }
+    ).thread.id;
+
+  const questions = async (routes: AssistantRoutes, conversationId: string) =>
+    (
+      (await surfaceFor(routes).invoke('read', contextOf(ada), {
+        conversationId,
+      })) as { items: Array<{ role: string }> }
+    ).items.filter((item) => item.role === 'user').length;
+
+  /** An AI whose first answer waits until `open()`. */
+  function gated() {
+    let open = () => {};
+    let started = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const running = new Promise<void>((resolve) => (started = resolve));
+    const ai = {
+      async chat() {
+        started();
+        await gate;
+        return { content: 'Done.', finishReason: 'stop' };
+      },
+    } as unknown as AIInterface;
+    return { ai, open: () => open(), running };
+  }
+
+  it('refuses a send while a turn runs in the thread, on every surface', async () => {
+    const { ai, open, running } = gated();
+    const routes = mount({ ai });
+    const id = await conversation(routes);
+    const first = sendVia('REST', routes, id, 'First');
+    await running;
+    for (const name of SURFACES)
+      await expect(sendVia(name, routes, id, 'Second')).rejects.toMatchObject(
+        name === 'MCP' || name === 'CLI'
+          ? { code: 'conflict' }
+          : { code: 'turn_in_progress' },
+      );
+    expect(await questions(routes, id)).toBe(1);
+    // Another conversation is not held up.
+    const other = sendVia('MCP', routes, await conversation(routes), 'Else');
+    open();
+    await Promise.all([first, other]);
+    for (const name of SURFACES) await sendVia(name, routes, id, name);
+    expect(await questions(routes, id)).toBe(5);
+  });
+
+  it('accepts one of two concurrent sends', async () => {
+    const routes = mount();
+    const id = await conversation(routes);
+    const results = await Promise.allSettled([
+      sendVia('MCP', routes, id, 'A'),
+      sendVia('CLI', routes, id, 'B'),
+      sendVia('REST', routes, id, 'C'),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await questions(routes, id)).toBe(1);
+  });
+
+  it('refuses on a turn only storage knows of, until it settles', async () => {
+    const routes = mount();
+    const id = await conversation(routes);
+    await sendVia('MCP', routes, id, 'First');
+    // What another process has stored for its running turn.
+    const chat = await ChatService.create({ tenantId: ada.tenantId, db });
+    const [session] = await chat.findActiveAgentSessions({
+      tenantId: ada.tenantId,
+      agentId: 'smrt-assistant',
+      participantProfileId: ada.profileId,
+    });
+    const elsewhere = await chat.sendMessage({
+      tenantId: ada.tenantId,
+      roomId: String(session.chatRoomId),
+      threadId: id,
+      actorProfileId: ada.profileId,
+      agentSessionId: String(session.id),
+      content: 'Elsewhere',
+      clientRequestId: 'elsewhere',
+    });
+    await expect(sendVia('CLI', routes, id, 'Next')).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await chat.recordClientRequestOutcome({
+      tenantId: ada.tenantId,
+      threadId: id,
+      messageId: String(elsewhere.id),
+      actorProfileId: ada.profileId,
+      outcome: 'cancelled',
+      resumedFrom: null,
+    });
+    await sendVia('CLI', routes, id, 'Next');
+  });
+
+  /** An AI that asks for the tool as long as it is offered one. */
+  function looping() {
+    const seen = { calls: 0 };
+    const ai = {
+      async chat(_messages: unknown, options?: ChatOptions) {
+        seen.calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        const usage = {
+          promptTokens: 50,
+          completionTokens: 50,
+          totalTokens: 100,
+        };
+        return options?.tools?.length && options.toolChoice !== 'none'
+          ? {
+              content: '',
+              finishReason: 'tool_calls',
+              usage,
+              toolCalls: [
+                {
+                  id: `call-${seen.calls}`,
+                  type: 'function',
+                  function: { name: 'data-look', arguments: '{}' },
+                },
+              ],
+            }
+          : { content: 'Done.', finishReason: 'stop', usage };
+      },
+    } as unknown as AIInterface;
+    const tool: PrincipalTool = {
+      slug: 'data.look',
+      aiTool: {
+        type: 'function',
+        function: {
+          name: 'data-look',
+          description: 'Look.',
+          parameters: { type: 'object', properties: {} },
+        },
+      },
+      execute: async () => ({}),
+    };
+    return {
+      seen,
+      routes: (extra: Parameters<typeof mountAssistantRoutes>[0]) =>
+        mount({
+          ai,
+          allowedTools: [tool.slug],
+          extraTools: [tool],
+          maxSteps: 5,
+          maxRepeatedCalls: 0,
+          ...extra,
+        }),
+    };
+  }
+
+  const BUDGETS = [
+    ['maxTurnTokens', { maxTurnTokens: 50 }],
+    ['maxTurnMs', { maxTurnMs: 1 }],
+    ['turnBudget', { turnBudget: { maxTokens: 50 } }],
+  ] as const;
+
+  it.each(
+    SURFACES,
+  )('applies the turn budgets to a send on %s', async (name) => {
+    const unbounded = looping();
+    const free = unbounded.routes({});
+    await sendVia(name, free, await conversation(free), 'Look');
+    expect(unbounded.seen.calls).toBeGreaterThan(3);
+    for (const [, settings] of BUDGETS) {
+      const bounded = looping();
+      const routes = bounded.routes(settings);
+      await sendVia(name, routes, await conversation(routes), 'Look');
+      expect(bounded.seen.calls).toBeLessThanOrEqual(2);
+    }
+  });
+
+  // Inside a database request transaction the send answers before its turn.
+  it.each(
+    BUDGETS,
+  )('applies %s to a turn that runs after the call', async (_, settings) => {
+    const storage = (globalThis as Record<symbol, any>)[
+      Symbol.for('smrt:session-permission-context-storage')
+    ];
+    const bounded = looping();
+    const routes = bounded.routes({
+      ...settings,
+      runtime: {
+        databaseConfig: () => db,
+        runAsPrincipal: async (principal, fn) =>
+          fn({ scopes: principal.scopes ?? [] }),
+      },
+    });
+    const id = await conversation(routes);
+    const surface = surfaceFor(routes);
+    let active = true;
+    const inRequest = <T>(run: () => Promise<T>) =>
+      storage.run(
+        {
+          postgresRls: true,
+          permissions: [],
+          database: { isActive: () => active },
+        },
+        run,
+      ) as Promise<T>;
+    const send = () =>
+      mcp(surface, ada, 'assistant_conversations_send', {
+        conversationId: id,
+        content: 'Look',
+      });
+    await expect(inRequest(send)).resolves.toMatchObject({ status: 'pending' });
+    await expect(send()).rejects.toMatchObject({ code: 'conflict' });
+    active = false;
+    await vi.waitFor(
+      async () => {
+        const { items } = (await surface.invoke('read', contextOf(ada), {
+          conversationId: id,
+        })) as { items: Array<{ role: string }> };
+        expect(items.some((item) => item.role === 'assistant')).toBe(true);
+      },
+      { timeout: 5000 },
+    );
+    expect(bounded.seen.calls).toBeLessThanOrEqual(2);
   });
 });

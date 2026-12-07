@@ -997,6 +997,12 @@ function readThreadContextScopes(
 
 const sessionScopeLocks = new Map<string, Promise<void>>();
 
+/**
+ * The send whose turn runs in this process, by tenant and thread. Shared by
+ * every mount; claimed without an await in between, so it is atomic here.
+ */
+const runningSends = new Map<string, { id: string; until: number }>();
+
 async function withSessionScopeLock<T>(
   key: string,
   fn: () => Promise<T>,
@@ -2040,20 +2046,20 @@ export function mountAssistantRoutes(
       setup: TurnSetup,
     ) => AsyncGenerator<TurnEvent, unknown>,
     durableSend?: string,
+    turnEnded: () => void = () => {},
   ): Promise<Response> => {
     const internalTurn = internalRequests.has(context.event.request);
     const transaction = requestTransaction();
     if (!transaction) {
-      return stream(
-        detached(first, pump(start(chat, setup))).events,
-        prepared.abort,
-        internalTurn,
-      );
+      const turn = detached(first, pump(start(chat, setup)));
+      void turn.settled.finally(turnEnded);
+      return stream(turn.events, prepared.abort, internalTurn);
     }
     const isActive = transaction.isActive;
     if (!runtime || typeof isActive !== 'function') {
       const turn = detached(first, pump(start(chat, setup)));
       await turn.settled;
+      turnEnded();
       return stream(turn.events, prepared.abort, internalTurn);
     }
     const { principal } = context;
@@ -2190,11 +2196,9 @@ export function mountAssistantRoutes(
         });
       }
     };
-    return stream(
-      detached(first, ownLifetime).events,
-      prepared.abort,
-      internalTurn,
-    );
+    const turn = detached(first, ownLifetime);
+    void turn.settled.finally(turnEnded);
+    return stream(turn.events, prepared.abort, internalTurn);
   };
 
   // ---- route bodies ------------------------------------------------------
@@ -2443,6 +2447,88 @@ export function mountAssistantRoutes(
     return answer('in_progress');
   };
 
+  /**
+   * Whether a stored send of this thread, other than `ownId`, still has its
+   * turn running: unsettled or `running`, unanswered, and not abandoned. A
+   * turn waiting on the browser (`suspended`) is not running.
+   */
+  const otherTurnRunning = async (
+    context: AssistantRequestContext,
+    chat: ChatService,
+    threadId: string,
+    ownId: string,
+  ): Promise<boolean> => {
+    const { principal } = context;
+    const scope = {
+      threadId,
+      actorProfileId: principal.profileId,
+      tenantId: principal.tenantId,
+    };
+    const recent = await chat.getThreadMessages({
+      ...scope,
+      limit: 20,
+      roles: ['user'],
+    });
+    for (const message of recent) {
+      if (String(message.id) === ownId) continue;
+      if (message.senderProfileId !== principal.profileId) continue;
+      const metadata = parseObject(message.metadata) ?? {};
+      if (!nonEmpty(metadata.clientRequestId)) continue;
+      const outcome = metadata.turnOutcome ?? null;
+      if (outcome !== null && outcome !== 'running') continue;
+      const since =
+        outcome === 'running' ? metadata.turnSettledAt : message.created_at;
+      if (!(Date.now() - new Date(String(since)).getTime() <= abandonedTurnMs))
+        continue;
+      const stored = await chat.getThreadMessageReplies({
+        ...scope,
+        messageId: String(message.id),
+        visibility: 'conversation',
+      });
+      if (stored?.replies.some((reply) => reply.role === 'assistant')) continue;
+      return true;
+    }
+    return false;
+  };
+
+  /**
+   * Take the thread for one send, or refuse. Atomic within this process;
+   * across processes it rests on the stored state, so two sends that arrive
+   * at the same instant on different processes can both be accepted.
+   */
+  const claimThread = async (
+    context: AssistantRequestContext,
+    chat: ChatService,
+    threadId: string,
+    sendId: string,
+  ) => {
+    const key = `${context.principal.tenantId}:${threadId}`;
+    const busy = () =>
+      new AssistantRouteError(
+        409,
+        'turn_in_progress',
+        'The assistant is still answering the previous message. Wait for it, then send again.',
+      );
+    const held = runningSends.get(key);
+    const live = held && held.until > Date.now() ? held : undefined;
+    if (live && live.id !== sendId) throw busy();
+    runningSends.set(key, { id: sendId, until: Date.now() + abandonedTurnMs });
+    const release = () => {
+      if (runningSends.get(key)?.id === sendId) runningSends.delete(key);
+    };
+    try {
+      if (await otherTurnRunning(context, chat, threadId, sendId)) throw busy();
+    } catch (error) {
+      release();
+      throw error;
+    }
+    return {
+      release,
+      // A repeat of the claiming send leaves the claim to the first.
+      abandon: live ? () => {} : release,
+    };
+  };
+
   /** Record the turn's outcome on its send; never fails the response. */
   const settleOutcome =
     (
@@ -2617,125 +2703,149 @@ export function mountAssistantRoutes(
     );
     if (known) return known;
 
-    let attachments: ChatMessageAttachment[] | null = null;
-    if (hasAttachments && options.attachments) {
-      const verified = await options.attachments.verify(
-        references as unknown[],
-        context,
-      );
-      if (!verified || verified.length !== (references as unknown[]).length) {
-        throw badRequest(
-          'An attachment could not be found.',
-          'attachment_not_found',
+    // One running turn per thread, whichever surface sends.
+    const claim = await claimThread(context, chat, threadId, reservationId);
+    const room = session.chatRoomId;
+    const storeAndRun = async (): Promise<Response> => {
+      let attachments: ChatMessageAttachment[] | null = null;
+      if (hasAttachments && options.attachments) {
+        const verified = await options.attachments.verify(
+          references as unknown[],
+          context,
         );
+        if (!verified || verified.length !== (references as unknown[]).length) {
+          throw badRequest(
+            'An attachment could not be found.',
+            'attachment_not_found',
+          );
+        }
+        attachments = verified.map((record) => ({
+          id: record.id,
+          filename: record.name,
+          contentType: record.contentType,
+          size: record.size,
+          ...(record.url ? { url: record.url } : {}),
+        }));
       }
-      attachments = verified.map((record) => ({
-        id: record.id,
-        filename: record.name,
-        contentType: record.contentType,
-        size: record.size,
-        ...(record.url ? { url: record.url } : {}),
-      }));
-    }
 
-    // Everything that can refuse (the AI factory's 503 included) runs before
-    // the reservation, so a refused send stores nothing.
-    const prepared = await prepareTurn(context, body);
-    const setup = await turnSetup(context, chat, session, thread, prepared);
+      // Everything that can refuse (the AI factory's 503 included) runs before
+      // the reservation, so a refused send stores nothing.
+      const prepared = await prepareTurn(context, body);
+      const setup = await turnSetup(context, chat, session, thread, prepared);
 
-    // A failure after the reservation may have been stored settles it as
-    // failed (a no-op when nothing was stored), so a retry is told so at
-    // once instead of waiting out `abandonedTurnMs`.
-    const recordFailure = settleOutcome(
-      chat,
-      principal,
-      threadId,
-      reservationId,
-    );
-    let userMessage: ChatMessage;
-    try {
-      userMessage = await chat.sendMessage({
-        tenantId: principal.tenantId,
-        roomId: session.chatRoomId,
+      // A failure after the reservation may have been stored settles it as
+      // failed (a no-op when nothing was stored), so a retry is told so at
+      // once instead of waiting out `abandonedTurnMs`.
+      const recordFailure = settleOutcome(
+        chat,
+        principal,
         threadId,
-        actorProfileId: principal.profileId,
-        agentSessionId: String(session.id),
-        content,
-        clientRequestId,
-        attachments,
-      });
-    } catch (error) {
-      if (error instanceof ChatClientRequestConflictError) {
-        // Another request (any replica) took this reservation first.
-        const answer = await reservationAnswer(
+        reservationId,
+      );
+      let userMessage: ChatMessage;
+      try {
+        userMessage = await chat.sendMessage({
+          tenantId: principal.tenantId,
+          roomId: room,
+          threadId,
+          actorProfileId: principal.profileId,
+          agentSessionId: String(session.id),
+          content,
+          clientRequestId,
+          attachments,
+        });
+      } catch (error) {
+        if (error instanceof ChatClientRequestConflictError) {
+          // Another request (any replica) took this reservation first.
+          const answer = await reservationAnswer(
+            context,
+            chat,
+            session,
+            threadId,
+            reservationId,
+          );
+          if (answer) {
+            claim.abandon();
+            return answer;
+          }
+        } else {
+          await recordFailure('failed', { quiet: true });
+        }
+        throw error;
+      }
+      const userWire = toAssistantMessageWire(userMessage);
+
+      try {
+        const history: AIMessage[] = [];
+        if (historyLimit > 0) {
+          // `historyLimit` counts replayed turns, not raw rows (#4458): the
+          // role filter runs in SQL, so persisted tool rows never take a
+          // slot. `+ 1` covers this send, which is already stored. The read
+          // is bounded by the limit whatever the thread holds.
+          const earlier = await chat.getThreadMessages({
+            threadId,
+            actorProfileId: principal.profileId,
+            tenantId: principal.tenantId,
+            limit: historyLimit + 1,
+            roles: HISTORY_REPLAY_ROLES,
+          });
+          for (const message of earlier) {
+            if (String(message.id) === userWire.id) continue;
+            if (message.role !== 'user' && message.role !== 'assistant') {
+              continue;
+            }
+            if (!message.content) continue;
+            // A fallback reply is not a model answer: never replay it as one
+            // (#4379); a fixed marker keeps the roles alternating.
+            history.push({
+              role: message.role,
+              content:
+                message.role === 'assistant' && isFallbackReply(message)
+                  ? FALLBACK_HISTORY_PLACEHOLDER
+                  : message.content,
+            });
+          }
+        }
+
+        const transcript = history.slice(-historyLimit);
+        return await respondWithTurn(
           context,
           chat,
           session,
-          threadId,
-          reservationId,
+          thread,
+          prepared,
+          setup,
+          { type: 'message', message: userWire },
+          (turnChat, turnSetupFor) =>
+            runAssistantTurn<AssistantMessageWire>({
+              ...turnSetupFor.turn,
+              history: transcript,
+              userMessage: content,
+              // Every reply links to this send, and a suspension keeps it.
+              originMessageId: userWire.id,
+              onState: async (state) => {
+                const recorded = await recordTurnState(
+                  turnChat,
+                  principal,
+                  threadId,
+                )(state);
+                if (state.state !== 'running') claim.release();
+                return recorded;
+              },
+            }),
+          userWire.id,
+          claim.release,
         );
-        if (answer) return answer;
-      } else {
-        await recordFailure('failed', { quiet: true });
+      } catch (error) {
+        claim.release();
+        await recordFailure('failed');
+        throw error;
       }
-      throw error;
-    }
-    const userWire = toAssistantMessageWire(userMessage);
-
+    };
     try {
-      const history: AIMessage[] = [];
-      if (historyLimit > 0) {
-        // `historyLimit` counts replayed turns, not raw rows (#4458): the
-        // role filter runs in SQL, so persisted tool rows never take a
-        // slot. `+ 1` covers this send, which is already stored. The read
-        // is bounded by the limit whatever the thread holds.
-        const earlier = await chat.getThreadMessages({
-          threadId,
-          actorProfileId: principal.profileId,
-          tenantId: principal.tenantId,
-          limit: historyLimit + 1,
-          roles: HISTORY_REPLAY_ROLES,
-        });
-        for (const message of earlier) {
-          if (String(message.id) === userWire.id) continue;
-          if (message.role !== 'user' && message.role !== 'assistant') {
-            continue;
-          }
-          if (!message.content) continue;
-          // A fallback reply is not a model answer: never replay it as one
-          // (#4379); a fixed marker keeps the roles alternating.
-          history.push({
-            role: message.role,
-            content:
-              message.role === 'assistant' && isFallbackReply(message)
-                ? FALLBACK_HISTORY_PLACEHOLDER
-                : message.content,
-          });
-        }
-      }
-
-      const transcript = history.slice(-historyLimit);
-      return await respondWithTurn(
-        context,
-        chat,
-        session,
-        thread,
-        prepared,
-        setup,
-        { type: 'message', message: userWire },
-        (turnChat, turnSetupFor) =>
-          runAssistantTurn<AssistantMessageWire>({
-            ...turnSetupFor.turn,
-            history: transcript,
-            userMessage: content,
-            // Every reply links to this send, and a suspension keeps it.
-            originMessageId: userWire.id,
-            onState: recordTurnState(turnChat, principal, threadId),
-          }),
-        userWire.id,
-      );
+      return await storeAndRun();
     } catch (error) {
-      await recordFailure('failed');
+      claim.abandon();
       throw error;
     }
   };
