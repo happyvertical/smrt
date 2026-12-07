@@ -16,10 +16,11 @@ OIDC handlers, or identity migrations. The canonical scenario matrix is
   `assertSignInAllowed` after token validation and before `completeLogin` or the
   mobile exchange provision anything, so no Profile, User, tenant or session
   exists for a refused person. Email entries count only when
-  `email_verified === true`; subjects match exact `sub` (not issuer-scoped, so
-  prefer emails/groups with several providers). No allowlist = open behaviour;
-  a declared allowlist, even with empty lists, fails closed. Refusal throws
-  `OidcSignInRefusedError` (generic message; default callback answers 403) and
+  `email_verified === true`; subjects match exact `sub`, bare or pinned as
+  `<issuer>|<sub>` (use the pinned form with several providers). No allowlist = open behaviour;
+  a declared allowlist, even empty or malformed (null, string), fails closed. Refusal throws
+  `OidcSignInRefusedError` (generic message; the default callback answers 403, the mobile
+  exchange 403 `signin_not_permitted`) and
   logs provider, issuer, `sub` and the verified flag, never tokens or email.
   Groups are read from the ID token, else userinfo, only when an allowlist
   needs them. It is config-driven; `resolveProfile`/`authorizeProfileOwner`
