@@ -176,6 +176,24 @@ describe('Application Design Standard review rules (#6000)', () => {
 
       expect(codes).not.toContain('design/kitchen-sink-route');
     });
+
+    it('does not count POST form examples displayed in Svelte expressions or component attributes', async () => {
+      const dir = await createTempConsumer({
+        'src/routes/docs/+page.svelte': [
+          '<h1>Form documentation</h1>',
+          '<pre>{\'<form method="POST" action="?/exampleOne"></form>\'}</pre>',
+          '<pre>{\'<form method="POST" action="?/exampleTwo"></form>\'}</pre>',
+          '<pre>{\'<form method="POST" action="?/exampleThree"></form>\'}</pre>',
+          '<pre>{\'<form method="POST" action="?/exampleFour"></form>\'}</pre>',
+          "<CodeBlock sample=\"<form method='POST' action='?/exampleFive'></form>\" />",
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const codes = parsed.findings.map((item: { code: string }) => item.code);
+
+      expect(codes).not.toContain('design/kitchen-sink-route');
+    });
   });
 
   describe('design/container-media-override', () => {
@@ -346,10 +364,84 @@ describe('Application Design Standard review rules (#6000)', () => {
 
       expect(codes).not.toContain('design/smrt-vite-watch-loop');
     });
+
+    it('flags narrow subpath exclusions (**/.smrt/cache/**) and watch: null on unrelated helper objects', async () => {
+      const narrowSubpathDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'const unrelatedHelper = { watch: null, server: { watch: null } };',
+          'void unrelatedHelper;',
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          "  server: { watch: { ignored: ['**/.smrt/cache/**'] } },",
+          '});',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(
+        await reviewSmrtProject({ directory: narrowSubpathDir }),
+      );
+      const finding = parsed.findings.find(
+        (item: { code: string }) => item.code === 'design/smrt-vite-watch-loop',
+      );
+      expect(finding).toBeDefined();
+      expect(finding.file).toBe('vite.config.ts:7');
+    });
+
+    it('does not let a guarded workspace-root smrt-core mask an older unguarded app-local smrt-core', async () => {
+      const realBuiltGuardJs = readFileSync(builtCoreGuardPath, 'utf-8');
+      const dir = await createTempConsumer({
+        'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n",
+        'node_modules/@happyvertical/smrt-core/dist/vite-plugin/plugin-contract.js':
+          realBuiltGuardJs,
+        'apps/legacy/package.json': JSON.stringify({
+          name: '@fixture/legacy-app',
+          private: true,
+          dependencies: {
+            '@happyvertical/smrt-core': '0.71.0',
+            '@happyvertical/smrt-svelte': '0.71.0',
+            '@sveltejs/kit': '^3.4.1',
+          },
+        }),
+        'apps/legacy/node_modules/@happyvertical/smrt-core/dist/vite-plugin/plugin-contract.js':
+          'export const LEGACY_NO_WATCH_GUARD = true;\n',
+        'apps/legacy/vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({ plugins: [sveltekit(), smrtPlugin()] });',
+        ].join('\n'),
+        'apps/hoisted/package.json': JSON.stringify({
+          name: '@fixture/hoisted-app',
+          private: true,
+          dependencies: {
+            '@happyvertical/smrt-core': '^0.78.0',
+            '@happyvertical/smrt-svelte': '^0.78.0',
+            '@sveltejs/kit': '^3.4.1',
+          },
+        }),
+        'apps/hoisted/vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({ plugins: [sveltekit(), smrtPlugin()] });',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const watchFindings = parsed.findings.filter(
+        (item: { code: string }) => item.code === 'design/smrt-vite-watch-loop',
+      );
+
+      expect(watchFindings).toHaveLength(1);
+      expect(watchFindings[0]?.file).toBe('apps/legacy/vite.config.ts:4');
+    });
   });
 
   describe('linear scaling on large generated Svelte routes', () => {
-    it('scans a 6000-line route with hundreds of POST forms and @media blocks in linear time', () => {
+    it('scans a 6000-line route, deeply nested Vite configs, and incomplete markup in linear time', () => {
       const formLines = Array.from(
         { length: 200 },
         (_, i) =>
@@ -373,6 +465,24 @@ describe('Application Design Standard review rules (#6000)', () => {
         '</style>',
       ].join('\n');
 
+      const incompleteMarkup = [
+        '<script>'.repeat(2000),
+        '<!-- '.repeat(2000),
+        '<div title="unclosed'.repeat(2000),
+      ].join('\n');
+
+      const depth = 300;
+      const nestedWatch =
+        '{ watch: '.repeat(depth) +
+        '{ ignored: ["**/tmp/**"] }' +
+        ' }'.repeat(depth);
+      const nestedViteConfig = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+        `const deep = ${nestedWatch};`,
+        'void deep;',
+        'export default { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/dist/**"] } } };',
+      ].join('\n');
+
       const started = performance.now();
       const findings = findDesignStandardViolations(
         [
@@ -380,6 +490,16 @@ describe('Application Design Standard review rules (#6000)', () => {
             path: '/project/src/routes/huge/+page.svelte',
             packageDir: '/project',
             content: bigSvelte,
+          },
+          {
+            path: '/project/src/routes/broken/+page.svelte',
+            packageDir: '/project',
+            content: incompleteMarkup,
+          },
+          {
+            path: '/project/vite.config.ts',
+            packageDir: '/project',
+            content: nestedViteConfig,
           },
         ],
         '/project',
@@ -389,10 +509,11 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(findings.map((item) => item.code)).toEqual([
         'design/kitchen-sink-route',
         'design/container-media-override',
+        'design/smrt-vite-watch-loop',
       ]);
       expect(findings[0]?.evidence).toHaveLength(201);
       expect(findings[1]?.evidence).toHaveLength(200);
-      expect(elapsedMs).toBeLessThan(250);
+      expect(elapsedMs).toBeLessThan(300);
     });
   });
 
