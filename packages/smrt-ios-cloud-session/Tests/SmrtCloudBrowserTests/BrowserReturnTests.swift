@@ -283,6 +283,35 @@ final class BrowserReturnTests: XCTestCase {
         }
     }
 
+    func testBlockedCallbackDisarmsAfterClockRollback() throws {
+        let config = try configuration()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let record = FileBrowserReturnStore(file: directory.appendingPathComponent("pending.json"))
+        let permit = MemoryPermitStore()
+        let store = AuthorizedBrowserReturnStore(records: record, permits: permit)
+        var issued = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(issued.start(now: now))
+        let handoff = now.addingTimeInterval(5)
+        XCTAssertNotNil(issued.prepareHandoff(authorization(), now: handoff))
+        permit.deniedReads = true
+        permit.deniedWrites = true
+
+        var blocked = BrowserReturnFlow(configuration: config, store: store, now: handoff)
+        XCTAssertEqual(blocked.status, .storageUnavailable)
+        let rolledBack = handoff.addingTimeInterval(-1)
+        XCTAssertEqual(blocked.accept(returned(), now: rolledBack), .restartRequired)
+        XCTAssertEqual(try record.read()?.phase, .restartRequired)
+        XCTAssertNotNil(permit.value, "Only the file was writable.")
+
+        permit.deniedReads = false
+        permit.deniedWrites = false
+        var recovered = BrowserReturnFlow(configuration: config, store: store, now: handoff)
+        XCTAssertEqual(recovered.status, .restartRequired)
+        XCTAssertTrue(recovered.accept(returned(), now: handoff) == .restartRequired)
+    }
+
     func testIndependentPermitRevocationDisarmsColdReturnAfterBothFileMutationsFail() throws {
         let config = try configuration()
         for ending in ["cancel", "denial", "consume", "rollback"] {

@@ -166,7 +166,10 @@ struct BrowserReturnFlow {
         switch status {
         case .idle, .starting, .finishing:
             return .ignored
-        case .restartRequired, .storageUnavailable:
+        case .restartRequired:
+            return .restartRequired
+        case .storageUnavailable:
+            expire(now: now)
             return .restartRequired
         case .awaitingReturn:
             break
