@@ -63,8 +63,12 @@ adapters call it and map errors with `projectQuestionErrorCode()`.
 - `onAnswer` runs once, after commit, for an authored option (never free text or
   "other"). A replay never runs it. A failed or unfinished effect runs again
   only through `retryEffect`, so the callback must be idempotent on `effectId`.
-- `reopen` cancels unfinished effects, refuses a running one and does not undo
-  a completed one.
+- `reopen` cancels unfinished effects, refuses one a runner still holds (even
+  past its lease; `retryEffect` finishes it) and does not undo a completed one.
+  A late success is still recorded, so `previouslyApplied` stays true.
+- A list scope may narrow by `visibility`; `ask` authorization receives the
+  visibility, waiting flag and spend. An answer request key replays only while
+  the question is still at the revision that answer produced.
 
 ## Models
 

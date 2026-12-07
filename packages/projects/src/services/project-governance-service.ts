@@ -283,7 +283,7 @@ export class ProjectGovernanceService {
       true,
       input.idempotencyKey === undefined
         ? undefined
-        : async (db) => {
+        : async (db, current) => {
             const events = await ProjectGovernanceEventCollection.create({
               db,
             });
@@ -310,6 +310,11 @@ export class ProjectGovernanceService {
             )
               throw new ProjectGovernanceConflictError(
                 'Project question idempotency key was already used with different input.',
+              );
+            // Reopened or changed since: that answer no longer stands.
+            if (Number(current.revision) !== Number(previous.revision))
+              throw new ProjectGovernanceConflictError(
+                'The question changed after this answer. Reload before answering.',
               );
             return true;
           },

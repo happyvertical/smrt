@@ -614,4 +614,192 @@ describe.each([
       'done',
     );
   });
+
+  const approve = (questions: ProjectQuestionsService) =>
+    questions.ask(owner, {
+      target: request,
+      prompt: 'Approve?',
+      options: [{ id: 'approve', label: 'Approve' }],
+    });
+  const choose = (questionId: string, expectedRevision = 1) => ({
+    questionId,
+    expectedRevision,
+    selectedOptionId: 'approve',
+  });
+  /** An effect whose attempts the test settles by hand. */
+  const held = () => {
+    const attempts: {
+      done: () => void;
+      fail: (error: Error) => void;
+    }[] = [];
+    const onAnswer = vi.fn(
+      () =>
+        new Promise<void>((done, fail) => {
+          attempts.push({ done: () => done(), fail });
+        }),
+    );
+    const started = (count: number) =>
+      vi.waitFor(() => expect(attempts).toHaveLength(count));
+    return { attempts, onAnswer, started };
+  };
+
+  it('filters list and count by visibility within the scope', async () => {
+    const questions = await service();
+    const make = (prompt: string, visibility: 'internal' | 'client') =>
+      questions.ask(owner, {
+        target: asset,
+        prompt,
+        visibility,
+        owner: { type: 'user', id: owner.actor.id },
+        waiting,
+      });
+    await make('Hidden', 'internal');
+    await make('Shown', 'client');
+    for (const scope of [
+      { targets: [asset], visibility: ['client'] as const },
+      { owner: owner.actor, visibility: ['client'] as const },
+      { visibility: ['client'] as const },
+    ]) {
+      const client = await service({ authorize: () => scope });
+      const page = await client.list(owner, { status: 'all' });
+      expect(page.items.map((item) => item.prompt)).toEqual(['Shown']);
+      expect(page.total).toBe(1);
+      expect(await client.count(owner)).toEqual({ questions: 1, waiting: 1 });
+    }
+    for (const scope of [
+      { targets: [asset], visibility: [] },
+      { targets: [], visibility: ['client'] as const },
+      { visibility: 'client' as never },
+      { visibility: ['public'] as never },
+    ]) {
+      const none = await service({ authorize: () => scope });
+      expect((await none.list(owner)).total).toBe(0);
+      expect(await none.count(owner)).toEqual({ questions: 0, waiting: 0 });
+    }
+  });
+
+  it('tells the ask authorizer the visibility, waiting and spend', async () => {
+    const seen: unknown[] = [];
+    const questions = await service({
+      authorize: ({ action, visibility, waiting: onList, spend }) => {
+        if (action === 'ask') seen.push({ visibility, onList, spend });
+        return !spend;
+      },
+    });
+    await questions.ask(owner, { target: asset, prompt: 'Plain' });
+    const spend = {
+      amountMinor: 500,
+      currency: 'CAD',
+      recurring: true,
+      unblocks: 'Hosting',
+    };
+    await expect(
+      questions.ask(owner, {
+        target: asset,
+        prompt: 'Buy?',
+        visibility: 'client',
+        waiting: { ...waiting, spend },
+      }),
+    ).rejects.toThrow(/cannot change|authoriz/i);
+    expect(seen).toEqual([
+      { visibility: 'internal', onList: false, spend: null },
+      { visibility: 'client', onList: true, spend },
+    ]);
+    await expect(
+      questions.ask(owner, {
+        target: asset,
+        prompt: 'x',
+        visibility: 'public' as never,
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it('refuses to replay an answer that was reopened since', async () => {
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({ onAnswer });
+    const { question } = await approve(questions);
+    const input = { ...choose(question.id), requestKey: 'once' };
+    await questions.answer(owner, input);
+    expect((await questions.answer(owner, input)).replay).toBe(true);
+    await questions.reopen(owner, choose(question.id, 2));
+    await expect(questions.answer(owner, input)).rejects.toThrow(/changed/);
+    expect((await questions.get(owner, question.id)).status).toBe('open');
+    // A later free-text answer does not inherit the earlier effect.
+    const typed = await questions.answer(owner, {
+      questionId: question.id,
+      expectedRevision: 3,
+      answer: 'Later',
+    });
+    expect(typed.question.effect).toBeNull();
+    await expect(questions.answer(owner, input)).rejects.toThrow(/changed/);
+    await expect(
+      questions.retryEffect(owner, { questionId: question.id }),
+    ).rejects.toThrow(/no effect/);
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a held effect from being reopened after its lease', async () => {
+    const effect = held();
+    const questions = await service({
+      effectLeaseMs: 0,
+      onAnswer: effect.onAnswer,
+    });
+    const { question } = await approve(questions);
+    const pending = questions.answer(owner, choose(question.id));
+    await effect.started(1);
+    await expect(
+      questions.reopen(owner, choose(question.id, 2)),
+    ).rejects.toThrow(/Retry the effect/);
+    effect.attempts[0].done();
+    expect((await pending).question.effect?.status).toBe('done');
+  });
+
+  it('records a late success so a later answer knows it was applied', async () => {
+    const effect = held();
+    const questions = await service({
+      effectLeaseMs: 0,
+      onAnswer: effect.onAnswer,
+    });
+    const { question } = await approve(questions);
+    const first = questions.answer(owner, choose(question.id));
+    await effect.started(1);
+    const second = questions.retryEffect(owner, { questionId: question.id });
+    await effect.started(2);
+    effect.attempts[1].fail(new Error('down'));
+    expect((await second).effect?.status).toBe('failed');
+    await questions.reopen(owner, choose(question.id, 2));
+    // The abandoned runner succeeds after its effect was cancelled.
+    effect.attempts[0].done();
+    await first;
+    expect((await questions.get(owner, question.id)).effect).toBeNull();
+    const again = questions.answer(owner, choose(question.id, 3));
+    await effect.started(3);
+    expect(effect.onAnswer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ previouslyApplied: true }),
+    );
+    effect.attempts[2].done();
+    await again;
+  });
+
+  it('returns the committed answer when the effect cannot be run', async () => {
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({ onAnswer });
+    const { question } = await approve(questions);
+    const broken = vi
+      .spyOn(
+        questions as unknown as { runEffect: () => Promise<boolean> },
+        'runEffect',
+      )
+      .mockRejectedValueOnce(new Error('database went away'));
+    const answered = await questions.answer(owner, choose(question.id));
+    broken.mockRestore();
+    expect(answered).toMatchObject({
+      replay: false,
+      question: { status: 'answered', effect: { status: 'pending' } },
+    });
+    expect(
+      (await questions.retryEffect(owner, { questionId: question.id })).effect
+        ?.status,
+    ).toBe('done');
+  });
 });

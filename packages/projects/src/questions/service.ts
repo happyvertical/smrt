@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { createLogger } from '@happyvertical/logger';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import {
   assertTenantReadAllowed,
@@ -20,6 +21,7 @@ import {
   PROJECT_QUESTION_OTHER_OPTION_ID,
   type ProjectGovernanceActor,
   type ProjectGovernanceOwner,
+  type ProjectGovernanceVisibility,
   type ProjectQuestionMedia,
   type ProjectQuestionOption,
 } from '../project-governance-types.js';
@@ -51,6 +53,11 @@ import {
 
 const QUESTION_TYPE = '@happyvertical/smrt-projects:ProjectQuestion';
 const DEFAULT_LEASE_MS = 5 * 60_000;
+const VISIBILITIES: readonly ProjectGovernanceVisibility[] = [
+  'internal',
+  'client',
+];
+const logger = createLogger({ level: 'info' });
 type Database = ProjectQuestionCollection['db'];
 
 /** A question that does not exist in the caller's tenant. */
@@ -123,13 +130,24 @@ export class ProjectQuestionsService {
     this.enter(context);
     const target = requireTarget(input.target);
     const owner = input.owner ?? null;
-    await this.require({ ...context, action: 'ask', target, owner });
-    const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
-    if (!prompt) throw new TypeError('Project question prompt is required.');
+    const visibility = input.visibility ?? 'internal';
+    if (!VISIBILITIES.includes(visibility))
+      throw new TypeError('Invalid project governance visibility.');
     const waiting =
       input.waiting === undefined
         ? null
         : parseProjectWaitingDetails(input.waiting);
+    await this.require({
+      ...context,
+      action: 'ask',
+      target,
+      owner,
+      visibility,
+      waiting: waiting !== null,
+      spend: waiting?.spend ?? null,
+    });
+    const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
+    if (!prompt) throw new TypeError('Project question prompt is required.');
 
     const requestKey = parseRequestKey(input.requestKey);
     const id = requestKey
@@ -167,7 +185,7 @@ export class ProjectQuestionsService {
           prompt,
           options,
           owner,
-          visibility: input.visibility,
+          visibility,
           contextReferences: input.contextReferences,
           actor: managing(context),
         },
@@ -383,8 +401,18 @@ export class ProjectQuestionsService {
               : undefined,
         },
       );
-    if (!replay && effectId)
-      await this.runEffect(context, input.questionId, effectId);
+    if (!replay && effectId) {
+      // The answer is committed: a failure to run or record the effect must
+      // not read as a failed answer. The effect stays retryable.
+      try {
+        await this.runEffect(context, input.questionId, effectId);
+      } catch (error) {
+        logger.error('Project question effect could not be run or recorded', {
+          effectId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     return { question: await this.record(answered), replay };
   }
 
@@ -439,8 +467,9 @@ export class ProjectQuestionsService {
 
   /**
    * Return an answered, dismissed or deferred question to open. Unfinished
-   * effects are cancelled; a running one refuses the reopen. A completed
-   * effect is not undone.
+   * effects are cancelled; one a runner still holds (even past its lease)
+   * refuses the reopen until `retryEffect` finishes it. A completed effect is
+   * not undone.
    */
   async reopen(
     context: ProjectQuestionContext,
@@ -482,12 +511,15 @@ export class ProjectQuestionsService {
                   'status in': ['pending', 'failed'],
                 },
               })) {
-                if (this.isRunning(effect))
+                // A runner past its lease may still be applying it, so only
+                // a finished attempt releases the answer.
+                if (effect.claimToken)
                   throw new ProjectGovernanceConflictError(
-                    'The answer is still being applied. Try again shortly.',
+                    this.isRunning(effect)
+                      ? 'The answer is still being applied. Try again shortly.'
+                      : 'Applying the answer was interrupted. Retry the effect first.',
                   );
                 effect.status = 'cancelled';
-                effect.claimToken = '';
                 await effect.save();
               }
             });
@@ -595,10 +627,20 @@ export class ProjectQuestionsService {
       return '(q.owner_type = ? AND q.owner_id = ?)';
     };
     if (scope) {
+      const narrowed = scope.targets !== undefined || scope.owner !== undefined;
       const any = (scope.targets ?? []).map(targetClause);
       if (scope.owner?.id) any.push(ownerClause(scope.owner));
-      if (!any.length) return null;
-      where.push(`(${any.join(' OR ')})`);
+      if (narrowed ? !any.length : scope.visibility === undefined) return null;
+      if (any.length) where.push(`(${any.join(' OR ')})`);
+      if (scope.visibility !== undefined) {
+        const allowed = VISIBILITIES.filter(
+          (value) =>
+            Array.isArray(scope.visibility) && scope.visibility.includes(value),
+        );
+        if (!allowed.length) return null;
+        params.push(...allowed);
+        where.push(`q.visibility IN (${allowed.map(() => '?').join(', ')})`);
+      }
     }
     if (input.target) where.push(targetClause(input.target));
     if (input.owner) where.push(ownerClause(input.owner));
@@ -707,18 +749,32 @@ export class ProjectQuestionsService {
     question: ProjectQuestion,
   ): Promise<ProjectQuestionEffect | null> {
     if (question.status !== 'answered') return null;
-    const [effect] = await withTenant({ tenantId: question.tenantId }, () =>
-      this.collections.effects.list({
-        where: {
-          tenantId: question.tenantId,
-          questionId: question.id as string,
-          'status in': ['pending', 'done', 'failed'],
-        },
-        orderBy: 'answerRevision DESC',
-        limit: 1,
-      }),
+    const [reopened, [effect]] = await withTenant(
+      { tenantId: question.tenantId },
+      () =>
+        Promise.all([
+          this.collections.events.list({
+            where: {
+              tenantId: question.tenantId,
+              metaType: QUESTION_TYPE,
+              metaId: question.id as string,
+              action: 'reopened',
+            },
+          }),
+          this.collections.effects.list({
+            where: {
+              tenantId: question.tenantId,
+              questionId: question.id as string,
+              'status in': ['pending', 'done', 'failed'],
+            },
+            orderBy: 'answerRevision DESC',
+            limit: 1,
+          }),
+        ]),
     );
-    return effect ?? null;
+    // An effect from before the last reopen belongs to an earlier answer.
+    const since = Math.max(0, ...reopened.map((e) => Number(e.revision)));
+    return effect && Number(effect.answerRevision) > since ? effect : null;
   }
 
   /** Claim, run and record. False when the effect could not be claimed. */
@@ -791,7 +847,13 @@ export class ProjectQuestionsService {
       questionId,
       effectId,
       async (current) => {
-        if (current.claimToken !== token) return null;
+        // A runner that lost its claim still records success: the effect
+        // happened, so a later answer must see it. Its failure is ignored.
+        if (
+          current.claimToken !== token &&
+          (failure !== null || current.status === 'done')
+        )
+          return null;
         current.status = failure === null ? 'done' : 'failed';
         current.lastError = failure ?? '';
         current.claimToken = '';
@@ -836,7 +898,7 @@ export class ProjectQuestionsService {
   ): Promise<ProjectQuestionRecord[]> {
     if (!questions.length) return [];
     const ids = questions.map((question) => String(question.id));
-    const [waiting, created, effects] = await withTenant({ tenantId }, () =>
+    const [waiting, events, effects] = await withTenant({ tenantId }, () =>
       Promise.all([
         this.collections.waiting.list({
           where: { tenantId, 'questionId in': ids },
@@ -846,7 +908,7 @@ export class ProjectQuestionsService {
             tenantId,
             metaType: QUESTION_TYPE,
             'metaId in': ids,
-            action: 'created',
+            'action in': ['created', 'reopened'],
           },
         }),
         this.collections.effects.list({
@@ -862,9 +924,17 @@ export class ProjectQuestionsService {
     const waitingBy = new Map(
       waiting.map((item) => [String(item.questionId), item]),
     );
-    const askedBy = new Map(
-      created.map((event) => [String(event.metaId), event]),
-    );
+    const askedBy = new Map<string, ProjectGovernanceEvent>();
+    const reopenedAt = new Map<string, number>();
+    for (const event of events) {
+      const id = String(event.metaId);
+      if (event.action === 'created') askedBy.set(id, event);
+      else
+        reopenedAt.set(
+          id,
+          Math.max(reopenedAt.get(id) ?? 0, Number(event.revision)),
+        );
+    }
     // Ascending order, so the newest effect wins.
     const effectBy = new Map(
       effects.map((effect) => [String(effect.questionId), effect]),
@@ -872,8 +942,13 @@ export class ProjectQuestionsService {
     return questions.map((question) => {
       const id = String(question.id);
       const event = askedBy.get(id);
+      const latest = effectBy.get(id);
       const effect =
-        question.status === 'answered' ? effectBy.get(id) : undefined;
+        question.status === 'answered' &&
+        latest &&
+        Number(latest.answerRevision) > (reopenedAt.get(id) ?? 0)
+          ? latest
+          : undefined;
       return {
         id,
         target: { type: question.metaType, id: String(question.metaId) },

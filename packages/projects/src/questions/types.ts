@@ -11,6 +11,7 @@ import type {
 import type { ProjectQuestionAssetResolver } from './media.js';
 import type {
   ProjectWaitingDetails,
+  ProjectWaitingSpend,
   ProjectWaitingUrgency,
 } from './waiting-details.js';
 
@@ -61,15 +62,26 @@ export interface ProjectQuestionAuthorizationRequest
   selectedOptionId?: string;
   /** `ask` and `assign`: the proposed owner (null clears it). */
   owner?: ProjectGovernanceOwner | null;
+  /** `ask`: the visibility the question will have. */
+  visibility?: ProjectGovernanceVisibility;
+  /** `ask`: the question will go on the waiting list. */
+  waiting?: boolean;
+  /** `ask`: the spend the waiting item requests, if any. */
+  spend?: ProjectWaitingSpend | null;
 }
 
 /**
  * What `list`/`count` may see: a question matches when its target is in
- * `targets` or its owner is `owner`. An empty scope sees nothing.
+ * `targets` or its owner is `owner`, and its visibility is in `visibility`.
+ * With only `visibility`, every target of those visibilities matches. An empty
+ * scope, or an empty `targets`/`visibility` list with nothing else, sees
+ * nothing.
  */
 export interface ProjectQuestionListScope {
   targets?: readonly ProjectQuestionTarget[];
   owner?: ProjectGovernanceOwner;
+  /** Narrows whatever the rest of the scope allows. */
+  visibility?: readonly ProjectGovernanceVisibility[];
 }
 
 /**
