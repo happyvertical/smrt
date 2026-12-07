@@ -70796,6 +70796,17 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6019,
+          "sourceSha256": "44274b83f3afa3f3c3fe59bd8810ec78bb4ec8b2fddc07ef50b67a8e6e565fc3",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6018,
           "sourceSha256": "af830a5ad53ba616bc66ced42dae9bbcdffce94fe63d00dff938647fa82f97e8",
           "details": {
@@ -70894,7 +70905,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "af830a5ad53ba616bc66ced42dae9bbcdffce94fe63d00dff938647fa82f97e8"
+      "currentSourceSha256": "44274b83f3afa3f3c3fe59bd8810ec78bb4ec8b2fddc07ef50b67a8e6e565fc3"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
