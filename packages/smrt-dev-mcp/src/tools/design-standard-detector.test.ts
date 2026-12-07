@@ -194,6 +194,31 @@ describe('Application Design Standard review rules (#6000)', () => {
 
       expect(codes).not.toContain('design/kitchen-sink-route');
     });
+
+    it('detects 4 unquoted POST forms after a <script> regex literal containing unbalanced quotes', async () => {
+      const dir = await createTempConsumer({
+        'src/routes/editor/+page.svelte': [
+          '<script lang="ts">',
+          "  const singleQuote = /'/;",
+          '  export let label = "Editor";',
+          '</script>',
+          '<form method=post action=?/create><button>{label}</button></form>',
+          '<form method=post action=?/update><button>Update</button></form>',
+          '<form method=post action=?/publish><button>Publish</button></form>',
+          '<form method=post action=?/archive><button>Archive</button></form>',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const finding = parsed.findings.find(
+        (item: { code: string }) => item.code === 'design/kitchen-sink-route',
+      );
+
+      expect(finding).toBeDefined();
+      expect(
+        finding.evidence.map((entry: { line: number }) => entry.line),
+      ).toEqual([5, 6, 7, 8]);
+    });
   });
 
   describe('design/container-media-override', () => {
@@ -437,11 +462,84 @@ describe('Application Design Standard review rules (#6000)', () => {
 
       expect(watchFindings).toHaveLength(1);
       expect(watchFindings[0]?.file).toBe('apps/legacy/vite.config.ts:4');
+
+      // Reviewing each workspace member directly (`--directory apps/hoisted` vs
+      // `--directory apps/legacy`) resolves the same workspace-hoisted vs local core.
+      const hoistedDirect = JSON.parse(
+        await reviewSmrtProject({ directory: join(dir, 'apps', 'hoisted') }),
+      );
+      expect(
+        hoistedDirect.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
+
+      const legacyDirect = JSON.parse(
+        await reviewSmrtProject({ directory: join(dir, 'apps', 'legacy') }),
+      );
+      expect(
+        legacyDirect.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+    });
+
+    it('flags build-only watch: null branches and grouped subpath regexes (/\\.smrt\\/(?:cache|logs)/)', async () => {
+      const buildOnlyBranchDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig(({ command }) => {',
+          "  if (command === 'build') return { server: { watch: null }, plugins: [sveltekit(), smrtPlugin()] };",
+          '  return { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const buildOnlyParsed = JSON.parse(
+        await reviewSmrtProject({ directory: buildOnlyBranchDir }),
+      );
+      expect(
+        buildOnlyParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      const groupedRegexDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          '  server: { watch: { ignored: [/\\.smrt\\/(?:cache|logs)/] } },',
+          '});',
+        ].join('\n'),
+      });
+      const groupedRegexParsed = JSON.parse(
+        await reviewSmrtProject({ directory: groupedRegexDir }),
+      );
+      expect(
+        groupedRegexParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      const wholeDirRegexDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig(({ command }) =>',
+          "  command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: { ignored: [/\\/\\.smrt(?:\\/|$)/] } } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] }',
+          ');',
+        ].join('\n'),
+      });
+      const wholeDirRegexParsed = JSON.parse(
+        await reviewSmrtProject({ directory: wholeDirRegexDir }),
+      );
+      expect(
+        wholeDirRegexParsed.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
     });
   });
 
   describe('linear scaling on large generated Svelte routes', () => {
-    it('scans a 6000-line route, deeply nested Vite configs, and incomplete markup in linear time', () => {
+    it('scans a 6000-line route, deeply nested Vite configs, 1500-hop alias chains, and incomplete markup in linear time', () => {
       const formLines = Array.from(
         { length: 200 },
         (_, i) =>
@@ -483,6 +581,22 @@ describe('Application Design Standard review rules (#6000)', () => {
         'export default { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/dist/**"] } } };',
       ].join('\n');
 
+      const aliasChainLines = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+        "import { defineConfig } from 'vite';",
+        'const ig0 = ["**/.smrt/**"];',
+        ...Array.from(
+          { length: 1500 },
+          (_, idx) => `const ig${idx + 1} = ig${idx};`,
+        ),
+        'const cfg0 = { plugins: [smrtPlugin()], server: { watch: { ignored: ig1500 } } };',
+        ...Array.from(
+          { length: 1500 },
+          (_, idx) => `const cfg${idx + 1} = defineConfig(cfg${idx});`,
+        ),
+        'export default cfg1500;',
+      ].join('\n');
+
       const started = performance.now();
       const findings = findDesignStandardViolations(
         [
@@ -501,6 +615,11 @@ describe('Application Design Standard review rules (#6000)', () => {
             packageDir: '/project',
             content: nestedViteConfig,
           },
+          {
+            path: '/project/apps/chained/vite.config.ts',
+            packageDir: '/project/apps/chained',
+            content: aliasChainLines,
+          },
         ],
         '/project',
       );
@@ -513,7 +632,7 @@ describe('Application Design Standard review rules (#6000)', () => {
       ]);
       expect(findings[0]?.evidence).toHaveLength(201);
       expect(findings[1]?.evidence).toHaveLength(200);
-      expect(elapsedMs).toBeLessThan(300);
+      expect(elapsedMs).toBeLessThan(400);
     });
   });
 

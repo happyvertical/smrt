@@ -84,14 +84,16 @@ export class LineIndex {
 }
 
 /**
- * Strips JS/TS `//` and block comments without corrupting globs or URLs inside
- * single-quoted, double-quoted, or backtick string literals. Preserves `\n` so
- * offsets map back to original line numbers in a single `O(N)` pass.
+ * Strips JS/TS `//` and block comments without corrupting globs, regexes, or
+ * URLs inside single-quoted, double-quoted, or backtick string literals (or JS
+ * regex literals). Preserves `\n` so offsets map back to original line numbers
+ * in a single `O(N)` pass.
  */
 export function stripJsCommentsPreservingLines(source: string): string {
   const out: string[] = [];
   let index = 0;
   let quote: "'" | '"' | '`' | null = null;
+  let lastSigChar = '';
 
   while (index < source.length) {
     const ch = source[index];
@@ -104,7 +106,10 @@ export function stripJsCommentsPreservingLines(source: string): string {
         index += 2;
         continue;
       }
-      if (ch === quote) quote = null;
+      if (ch === quote) {
+        quote = null;
+        lastSigChar = ch;
+      }
       index += 1;
       continue;
     }
@@ -139,7 +144,46 @@ export function stripJsCommentsPreservingLines(source: string): string {
       continue;
     }
 
+    // Preserve regex literals `/.../` so quotes or `//` inside a regex class
+    // never desynchronize string/comment scanning.
+    if (
+      ch === '/' &&
+      (lastSigChar === '' || '({[=:,;!&|?~+-*%^<>'.includes(lastSigChar))
+    ) {
+      let probe = index + 1;
+      let inClass = false;
+      let closed = false;
+      while (probe < source.length && source[probe] !== '\n') {
+        const cur = source[probe];
+        if (cur === '\\' && probe + 1 < source.length) {
+          probe += 2;
+          continue;
+        }
+        if (cur === '[') inClass = true;
+        else if (cur === ']') inClass = false;
+        else if (cur === '/' && !inClass) {
+          closed = true;
+          probe += 1;
+          break;
+        }
+        probe += 1;
+      }
+      if (closed) {
+        while (
+          probe < source.length &&
+          isAsciiAlpha(source.charCodeAt(probe))
+        ) {
+          probe += 1;
+        }
+        out.push(source.slice(index, probe));
+        lastSigChar = '/';
+        index = probe;
+        continue;
+      }
+    }
+
     out.push(ch);
+    if (!/\s/.test(ch)) lastSigChar = ch;
     index += 1;
   }
 
@@ -257,6 +301,7 @@ function skipBracedExpression(source: string, start: number): number {
   let index = start;
   let depth = 0;
   let quote: "'" | '"' | '`' | null = null;
+  let lastSigChar = '';
 
   while (index < source.length) {
     const ch = source[index];
@@ -267,7 +312,10 @@ function skipBracedExpression(source: string, start: number): number {
         index += 2;
         continue;
       }
-      if (ch === quote) quote = null;
+      if (ch === quote) {
+        quote = null;
+        lastSigChar = ch;
+      }
       index += 1;
       continue;
     }
@@ -290,11 +338,50 @@ function skipBracedExpression(source: string, start: number): number {
       continue;
     }
 
+    if (
+      ch === '/' &&
+      (lastSigChar === '' || '({[=:,;!&|?~+-*%^<>'.includes(lastSigChar))
+    ) {
+      let probe = index + 1;
+      let inClass = false;
+      let closed = false;
+      while (probe < source.length && source[probe] !== '\n') {
+        const cur = source[probe];
+        if (cur === '\\' && probe + 1 < source.length) {
+          probe += 2;
+          continue;
+        }
+        if (cur === '[') inClass = true;
+        else if (cur === ']') inClass = false;
+        else if (cur === '/' && !inClass) {
+          closed = true;
+          probe += 1;
+          break;
+        }
+        probe += 1;
+      }
+      if (closed) {
+        while (
+          probe < source.length &&
+          isAsciiAlpha(source.charCodeAt(probe))
+        ) {
+          probe += 1;
+        }
+        lastSigChar = '/';
+        index = probe;
+        continue;
+      }
+    }
+
     if (ch === '{') {
       depth += 1;
+      lastSigChar = '{';
     } else if (ch === '}') {
       depth -= 1;
+      lastSigChar = '}';
       if (depth <= 0) return index + 1;
+    } else if (!/\s/.test(ch)) {
+      lastSigChar = ch;
     }
     index += 1;
   }
@@ -438,63 +525,41 @@ function scanOpenTagAt(
   };
 }
 
+/**
+ * Matches HTML5 & Svelte raw-text end tags (`</script>` / `</style>`). In HTML
+ * and Svelte, `<script>` and `<style>` are raw-text elements terminated by the
+ * first `</tagName` followed by whitespace, `>`, or `/`—never quote-parsed, so
+ * regex literals such as `/['"]/` inside `<script>` cannot swallow the closing
+ * `</script>` tag.
+ */
 function findRawTextCloseTag(
   source: string,
   fromIndex: number,
   lowerTagName: 'script' | 'style',
 ): { bodyEnd: number; afterClose: number } {
   const needleLen = lowerTagName.length;
-  let index = fromIndex;
-  let quote: "'" | '"' | '`' | null = null;
+  let searchFrom = fromIndex;
 
-  while (index < source.length) {
-    const ch = source[index];
-    const next = source[index + 1];
+  while (searchFrom < source.length) {
+    const closeStart = source.indexOf('</', searchFrom);
+    if (closeStart === -1) break;
 
-    if (quote !== null) {
-      if (ch === '\\' && index + 1 < source.length) {
-        index += 2;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      index += 1;
-      continue;
-    }
-
-    if (lowerTagName === 'script' && (ch === "'" || ch === '"' || ch === '`')) {
-      quote = ch;
-      index += 1;
-      continue;
-    }
-
-    if (lowerTagName === 'script' && ch === '/' && next === '/') {
-      const nl = source.indexOf('\n', index + 2);
-      index = nl === -1 ? source.length : nl + 1;
-      continue;
-    }
-
-    if (ch === '/' && next === '*') {
-      const close = source.indexOf('*/', index + 2);
-      index = close === -1 ? source.length : close + 2;
-      continue;
-    }
-
-    if (
-      ch === '<' &&
-      next === '/' &&
-      source.slice(index + 2, index + 2 + needleLen).toLowerCase() ===
-        lowerTagName
-    ) {
-      let afterName = index + 2 + needleLen;
-      while (afterName < source.length && /\s/.test(source[afterName])) {
-        afterName += 1;
-      }
-      if (source[afterName] === '>') {
-        return { bodyEnd: index, afterClose: afterName + 1 };
+    const candidate = source
+      .slice(closeStart + 2, closeStart + 2 + needleLen)
+      .toLowerCase();
+    if (candidate === lowerTagName) {
+      const boundaryIdx = closeStart + 2 + needleLen;
+      const boundary = source[boundaryIdx] ?? '';
+      if (boundary === '>' || boundary === '/' || /\s/.test(boundary)) {
+        const gt = source.indexOf('>', boundaryIdx);
+        return {
+          bodyEnd: closeStart,
+          afterClose: gt === -1 ? source.length : gt + 1,
+        };
       }
     }
 
-    index += 1;
+    searchFrom = closeStart + 2;
   }
 
   return { bodyEnd: source.length, afterClose: source.length };
@@ -521,8 +586,7 @@ function scanSvelteDocument(content: string): ScannedSvelteDocument {
     }
 
     if (ch !== '<') {
-      const nextSpecial = findNextAngleOrBrace(content, index + 1);
-      index = nextSpecial;
+      index = findNextAngleOrBrace(content, index + 1);
       continue;
     }
 
@@ -546,7 +610,6 @@ function scanSvelteDocument(content: string): ScannedSvelteDocument {
     }
 
     if (!openTag.terminated) {
-      index = openTag.endOffset;
       break;
     }
 
@@ -634,6 +697,9 @@ function extractDistinctPostForms(
   return Array.from(distinct.values());
 }
 
+const MEDIA_MAX_WIDTH_HEADER =
+  /\(\s*(?:max-(?:width|inline-size)\s*:|(?:width|inline-size)\s*<=?)/i;
+
 function collectContainerMediaEvidence(
   styleBlocks: readonly ScannedStyleBlock[],
   relPath: string,
@@ -681,9 +747,6 @@ function collectContainerMediaEvidence(
 
   return evidence;
 }
-
-const MEDIA_MAX_WIDTH_HEADER =
-  /\(\s*(?:max-(?:width|inline-size)\s*:|(?:width|inline-size)\s*<=?)/i;
 
 /**
  * `design/kitchen-sink-route`: flags `+page.svelte` routes exceeding 400 lines
@@ -806,17 +869,65 @@ const INSTALLED_CORE_WATCH_GUARD_CANDIDATES = [
   join('dist', 'index.js'),
 ];
 
+function directoryDeclaresWorkspace(dir: string): boolean {
+  if (existsSync(join(dir, 'pnpm-workspace.yaml'))) return true;
+  const pkgJsonPath = join(dir, 'package.json');
+  if (!existsSync(pkgJsonPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(pkgJsonPath, 'utf-8')) as {
+      workspaces?: unknown;
+    };
+    return (
+      Array.isArray(parsed.workspaces) ||
+      (typeof parsed.workspaces === 'object' && parsed.workspaces !== null)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Resolves `@happyvertical/smrt-core` from `viteConfigPath` walking up to
- * `projectPath`, stopping at the FIRST `node_modules/@happyvertical/smrt-core`
- * directory encountered so an older app-local install is never masked by a
- * newer workspace-root install.
+ * Resolves the highest directory Node module resolution from `viteConfigPath`
+ * may consult: `projectPath`, lifted to an enclosing pnpm/npm workspace root
+ * when `--directory apps/web` reviews a workspace member directly (never
+ * escaping past a `.git` root or more than 6 parent levels).
+ */
+function resolveDependencyCeiling(
+  viteConfigPath: string,
+  projectPath: string,
+): string {
+  let ceiling = resolve(projectPath);
+  let cursor = dirname(resolve(viteConfigPath));
+
+  for (let hops = 0; hops < 8; hops += 1) {
+    if (directoryDeclaresWorkspace(cursor)) {
+      if (ceiling.startsWith(`${cursor}${sep}`) || ceiling === cursor) {
+        ceiling = cursor;
+      }
+      break;
+    }
+    if (existsSync(join(cursor, '.git'))) break;
+    const parent = dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+
+  return ceiling;
+}
+
+/**
+ * Resolves `@happyvertical/smrt-core` from `viteConfigPath` walking up to the
+ * dependency ceiling (workspace root or `projectPath`), stopping at the FIRST
+ * `node_modules/@happyvertical/smrt-core` directory encountered so an older
+ * app-local install is never masked by a newer workspace-root install, while a
+ * hoisted workspace-root install is still found when `--directory apps/web`
+ * reviews a member package directly.
  */
 function hasInstalledSmrtWatchGuard(
   viteConfigPath: string,
   projectPath: string,
 ): boolean {
-  const rootBoundary = resolve(projectPath);
+  const ceiling = resolveDependencyCeiling(viteConfigPath, projectPath);
   let current = dirname(resolve(viteConfigPath));
 
   for (;;) {
@@ -840,10 +951,7 @@ function hasInstalledSmrtWatchGuard(
       return false;
     }
 
-    if (
-      current === rootBoundary ||
-      !current.startsWith(`${rootBoundary}${sep}`)
-    ) {
+    if (current === ceiling || !current.startsWith(`${ceiling}${sep}`)) {
       break;
     }
     const parent = dirname(current);
@@ -867,6 +975,8 @@ type JsNode =
       children: JsNode[];
       offset: number;
     };
+
+type JsGroupNode = Extract<JsNode, { kind: 'group' }>;
 
 function isJsIdentStart(code: number): boolean {
   return (
@@ -1085,7 +1195,6 @@ function collectTopLevelBindings(nodes: readonly JsNode[]): BindingMap {
         const nameNode = nodes[index];
         if (!isIdent(nameNode)) break;
         index += 1;
-        // Skip optional TypeScript type annotation `: Type` before `=`.
         while (
           index < nodes.length &&
           !isPunct(nodes[index], '=') &&
@@ -1128,16 +1237,39 @@ function collectTopLevelBindings(nodes: readonly JsNode[]): BindingMap {
   return bindings;
 }
 
-function getObjectProperties(
-  group: Extract<JsNode, { kind: 'group' }>,
-): Map<string, JsNode[]> {
-  const props = new Map<string, JsNode[]>();
-  if (group.open !== '{') return props;
+function splitByComma(nodes: readonly JsNode[]): JsNode[][] {
+  const parts: JsNode[][] = [];
+  let start = 0;
+  for (let i = 0; i < nodes.length; i += 1) {
+    if (isPunct(nodes[i], ',')) {
+      parts.push(nodes.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (start < nodes.length) parts.push(nodes.slice(start));
+  return parts;
+}
 
-  const items = splitByComma(group.children);
-  for (const item of items) {
+function getObjectProperties(group: JsGroupNode): {
+  props: Map<string, JsNode[]>;
+  spreads: string[];
+} {
+  const props = new Map<string, JsNode[]>();
+  const spreads: string[] = [];
+  if (group.open !== '{') return { props, spreads };
+
+  for (const item of splitByComma(group.children)) {
     if (item.length === 0) continue;
-    // Shorthand `{ server }`
+    if (
+      item.length === 4 &&
+      isPunct(item[0], '.') &&
+      isPunct(item[1], '.') &&
+      isPunct(item[2], '.') &&
+      isIdent(item[3])
+    ) {
+      spreads.push(item[3].value);
+      continue;
+    }
     if (item.length === 1 && isIdent(item[0])) {
       props.set(item[0].value, [item[0]]);
       continue;
@@ -1155,106 +1287,564 @@ function getObjectProperties(
     }
   }
 
-  return props;
+  return { props, spreads };
 }
 
-function splitByComma(nodes: readonly JsNode[]): JsNode[][] {
-  const parts: JsNode[][] = [];
-  let start = 0;
-  for (let i = 0; i < nodes.length; i += 1) {
-    if (isPunct(nodes[i], ',')) {
-      parts.push(nodes.slice(start, i));
-      start = i + 1;
+/**
+ * One reachable exported configuration branch: a list of object literals that
+ * merge together on that execution path (e.g. `mergeConfig(base, override)` or
+ * `{ ...base, server: ... }`). Distinct `return` paths or `? A : B` ternary
+ * arms form separate `ConfigBranch` entries, and EVERY serve-reachable branch
+ * must exclude `.smrt` to suppress `design/smrt-vite-watch-loop`.
+ */
+type ConfigBranch = JsGroupNode[];
+
+class ViteConfigAnalyzer {
+  private readonly bindings: BindingMap;
+  private readonly singleExprMemo = new Map<string, readonly JsNode[]>();
+  private readonly branchesMemo = new Map<string, ConfigBranch[]>();
+  private readonly ignoredMemo = new Map<string, boolean>();
+
+  constructor(bindings: BindingMap) {
+    this.bindings = bindings;
+  }
+
+  /**
+   * Iteratively resolves a bare identifier chain (`const a = b; const b = c;`)
+   * in `O(1)` amortized time with memoization and cycle protection—no recursion
+   * and no per-hop `Set` cloning.
+   */
+  resolveAlias(expr: readonly JsNode[]): readonly JsNode[] {
+    if (expr.length !== 1 || expr[0].kind !== 'ident') return expr;
+
+    const startName = expr[0].value;
+    const cached = this.singleExprMemo.get(startName);
+    if (cached) return cached;
+
+    const trail: string[] = [];
+    const seen = new Set<string>();
+    let current: readonly JsNode[] = expr;
+
+    while (current.length === 1 && current[0].kind === 'ident') {
+      const name = current[0].value;
+      const memoHit = this.singleExprMemo.get(name);
+      if (memoHit) {
+        current = memoHit;
+        break;
+      }
+      if (seen.has(name)) break;
+      const next = this.bindings.get(name);
+      if (!next) break;
+      seen.add(name);
+      trail.push(name);
+      current = next;
+    }
+
+    for (const visitedName of trail) {
+      this.singleExprMemo.set(visitedName, current);
+    }
+    return current;
+  }
+
+  /**
+   * Pre-warms top-level bindings in iterative topological post-order so
+   * arbitrarily long referenced chains (`const c1 = defineConfig(c0); ...` or
+   * hoisted arrow references) resolve in `O(1)` stack depth and `O(N)` total
+   * time via memo hits.
+   */
+  warmBindings(): void {
+    const visited = new Set<string>();
+    const topoOrder: string[] = [];
+
+    const collectDeps = (nodes: readonly JsNode[]): string[] => {
+      const deps: string[] = [];
+      const queue: Array<readonly JsNode[]> = [nodes];
+      while (queue.length > 0) {
+        const cur = queue.pop() ?? [];
+        for (const tok of cur) {
+          if (tok.kind === 'ident' && this.bindings.has(tok.value)) {
+            deps.push(tok.value);
+          } else if (tok.kind === 'group') {
+            queue.push(tok.children);
+          }
+        }
+      }
+      return deps;
+    };
+
+    for (const rootName of this.bindings.keys()) {
+      if (visited.has(rootName)) continue;
+      const stack: Array<{ name: string; expanded: boolean }> = [
+        { name: rootName, expanded: false },
+      ];
+      while (stack.length > 0) {
+        const frame = stack.pop();
+        if (!frame) break;
+        if (frame.expanded) {
+          topoOrder.push(frame.name);
+          continue;
+        }
+        if (visited.has(frame.name)) continue;
+        visited.add(frame.name);
+        stack.push({ name: frame.name, expanded: true });
+        const rhs = this.bindings.get(frame.name);
+        if (!rhs) continue;
+        for (const dep of collectDeps(rhs)) {
+          if (!visited.has(dep)) {
+            stack.push({ name: dep, expanded: false });
+          }
+        }
+      }
+    }
+
+    for (const name of topoOrder) {
+      const rhs = this.bindings.get(name);
+      if (rhs && !this.branchesMemo.has(name)) {
+        this.branchesMemo.set(name, this.resolveServeBranches(rhs));
+      }
     }
   }
-  if (start < nodes.length) parts.push(nodes.slice(start));
-  return parts;
-}
 
-function extractObjectGroupsFromExpr(
-  expr: readonly JsNode[],
-  bindings: BindingMap,
-  visited: Set<string> = new Set(),
-): Array<Extract<JsNode, { kind: 'group' }>> {
-  const arrowIdx = expr.findIndex((tok) => isPunct(tok, '=>'));
-  if (arrowIdx !== -1) {
-    return extractObjectGroupsFromExpr(
-      expr.slice(arrowIdx + 1),
-      bindings,
-      visited,
-    );
-  }
+  /**
+   * Resolves all serve-reachable `ConfigBranch` alternatives from an expression
+   * with memoization over top-level bindings and bounded recursion depth.
+   */
+  resolveServeBranches(initialExpr: readonly JsNode[]): ConfigBranch[] {
+    const visiting = new Set<string>();
+    const MAX_DEPTH = 64;
 
-  const objects: Array<Extract<JsNode, { kind: 'group' }>> = [];
+    const evalExpr = (
+      rawExpr: readonly JsNode[],
+      depth = 0,
+    ): ConfigBranch[] => {
+      if (depth > MAX_DEPTH) return [];
+      if (rawExpr.length === 1 && rawExpr[0].kind === 'ident') {
+        const directCached = this.branchesMemo.get(rawExpr[0].value);
+        if (directCached) return directCached;
+      }
+      const expr = this.resolveAlias(rawExpr);
 
-  for (let i = 0; i < expr.length; i += 1) {
-    const node = expr[i];
-    if (node.kind === 'group') {
-      if (node.open === '{') {
-        // Could be an object literal OR a function body `{ return ...; }`.
-        const hasReturn = node.children.some((child) =>
-          isIdent(child, 'return'),
-        );
-        if (hasReturn) {
-          for (let j = 0; j < node.children.length; j += 1) {
-            if (isIdent(node.children[j], 'return')) {
-              let end = j + 1;
-              while (
-                end < node.children.length &&
-                !isPunct(node.children[end], ';')
-              ) {
-                end += 1;
-              }
-              objects.push(
-                ...extractObjectGroupsFromExpr(
-                  node.children.slice(j + 1, end),
-                  bindings,
-                  visited,
-                ),
-              );
-              j = end;
+      if (expr.length === 1 && expr[0].kind === 'ident') {
+        const name = expr[0].value;
+        const cached = this.branchesMemo.get(name);
+        if (cached) return cached;
+        const bound = this.bindings.get(name);
+        if (!bound || visiting.has(name)) return [];
+        visiting.add(name);
+        const computed = evalExpr(bound, depth + 1);
+        visiting.delete(name);
+        this.branchesMemo.set(name, computed);
+        return computed;
+      }
+
+      // Arrow function `(env) => body`: evaluate only the body after `=>`.
+      const arrowIdx = expr.findIndex((tok) => isPunct(tok, '=>'));
+      if (arrowIdx !== -1) {
+        return evalExpr(expr.slice(arrowIdx + 1), depth + 1);
+      }
+
+      // Top-level conditional `cond ? consequent : alternate`
+      const qIdx = expr.findIndex((tok) => isPunct(tok, '?'));
+      if (qIdx !== -1) {
+        let qDepth = 0;
+        let colonIdx = -1;
+        for (let i = qIdx + 1; i < expr.length; i += 1) {
+          if (isPunct(expr[i], '?')) qDepth += 1;
+          else if (isPunct(expr[i], ':')) {
+            if (qDepth === 0) {
+              colonIdx = i;
+              break;
+            }
+            qDepth -= 1;
+          }
+        }
+        if (colonIdx !== -1) {
+          const cond = expr.slice(0, qIdx);
+          const consequent = expr.slice(qIdx + 1, colonIdx);
+          const alternate = expr.slice(colonIdx + 1);
+          if (conditionIsBuildOnly(cond)) return evalExpr(alternate, depth + 1);
+          if (conditionIsServeOnly(cond)) {
+            return evalExpr(consequent, depth + 1);
+          }
+          return [
+            ...evalExpr(consequent, depth + 1),
+            ...evalExpr(alternate, depth + 1),
+          ];
+        }
+      }
+
+      // `mergeConfig(a, b)` or `Object.assign({}, a, b)`: combine into one merged branch
+      if (
+        (expr.length >= 2 &&
+          isIdent(expr[0], 'mergeConfig') &&
+          expr[1].kind === 'group' &&
+          expr[1].open === '(') ||
+        (expr.length >= 4 &&
+          isIdent(expr[0], 'Object') &&
+          isPunct(expr[1], '.') &&
+          isIdent(expr[2], 'assign') &&
+          expr[3].kind === 'group' &&
+          expr[3].open === '(')
+      ) {
+        const callGroup = (
+          expr[1].kind === 'group' ? expr[1] : expr[3]
+        ) as JsGroupNode;
+        const mergedObjs: JsGroupNode[] = [];
+        for (const arg of splitByComma(callGroup.children)) {
+          for (const branch of evalExpr(arg, depth + 1)) {
+            mergedObjs.push(...branch);
+          }
+        }
+        return mergedObjs.length > 0 ? [mergedObjs] : [];
+      }
+
+      const branches: ConfigBranch[] = [];
+      for (let i = 0; i < expr.length; i += 1) {
+        const node = expr[i];
+        if (node.kind === 'ident' && this.bindings.has(node.value)) {
+          const cached = this.branchesMemo.get(node.value);
+          if (cached) {
+            branches.push(...cached);
+            continue;
+          }
+          if (!visiting.has(node.value)) {
+            visiting.add(node.value);
+            const bound = this.bindings.get(node.value);
+            const computed = bound ? evalExpr(bound, depth + 1) : [];
+            visiting.delete(node.value);
+            this.branchesMemo.set(node.value, computed);
+            branches.push(...computed);
+          }
+          continue;
+        }
+        if (node.kind !== 'group') continue;
+
+        if (node.open === '(') {
+          branches.push(...evalExpr(node.children, depth + 1));
+          continue;
+        }
+
+        if (node.open === '{') {
+          const hasFunctionControl = node.children.some(
+            (child) =>
+              isIdent(child, 'return') ||
+              isIdent(child, 'if') ||
+              isIdent(child, 'switch'),
+          );
+          if (hasFunctionControl) {
+            branches.push(...evalFunctionBody(node.children, depth + 1));
+          } else {
+            branches.push(this.expandObjectSpreads(node, visiting));
+          }
+        }
+      }
+
+      return branches;
+    };
+
+    const evalFunctionBody = (
+      tokens: readonly JsNode[],
+      depth: number,
+    ): ConfigBranch[] => {
+      if (depth > MAX_DEPTH) return [];
+      const branches: ConfigBranch[] = [];
+      let hasUnconditionalServeReturn = false;
+      let i = 0;
+
+      while (i < tokens.length) {
+        // `if (cond) return expr;` or `if (cond) { ... }`
+        if (
+          isIdent(tokens[i], 'if') &&
+          tokens[i + 1]?.kind === 'group' &&
+          (tokens[i + 1] as JsGroupNode).open === '('
+        ) {
+          const condTokens = (tokens[i + 1] as JsGroupNode).children;
+          const buildOnly = conditionIsBuildOnly(condTokens);
+          const serveOnly = conditionIsServeOnly(condTokens);
+          i += 2;
+
+          let bodyTokens: readonly JsNode[] = [];
+          if (
+            tokens[i]?.kind === 'group' &&
+            (tokens[i] as JsGroupNode).open === '{'
+          ) {
+            bodyTokens = (tokens[i] as JsGroupNode).children;
+            i += 1;
+          } else {
+            const stmtStart = i;
+            while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
+            bodyTokens = tokens.slice(stmtStart, i);
+            if (isPunct(tokens[i], ';')) i += 1;
+          }
+
+          if (!buildOnly) {
+            const ifBranches = extractReturnsFromBlock(bodyTokens, depth + 1);
+            branches.push(...ifBranches);
+            if (serveOnly && blockAlwaysReturns(bodyTokens)) {
+              hasUnconditionalServeReturn = true;
+              break;
             }
           }
-        } else {
-          objects.push(node);
-        }
-      } else if (node.open === '(') {
-        objects.push(
-          ...extractObjectGroupsFromExpr(node.children, bindings, visited),
-        );
-      }
-      continue;
-    }
 
-    if (isIdent(node) && !visited.has(node.value)) {
-      const bound = bindings.get(node.value);
-      if (bound) {
-        const nextVisited = new Set(visited);
-        nextVisited.add(node.value);
-        objects.push(
-          ...extractObjectGroupsFromExpr(bound, bindings, nextVisited),
-        );
+          if (isIdent(tokens[i], 'else')) {
+            i += 1;
+            let elseTokens: readonly JsNode[] = [];
+            if (
+              tokens[i]?.kind === 'group' &&
+              (tokens[i] as JsGroupNode).open === '{'
+            ) {
+              elseTokens = (tokens[i] as JsGroupNode).children;
+              i += 1;
+            } else {
+              const stmtStart = i;
+              while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
+              elseTokens = tokens.slice(stmtStart, i);
+              if (isPunct(tokens[i], ';')) i += 1;
+            }
+            if (!serveOnly) {
+              branches.push(...extractReturnsFromBlock(elseTokens, depth + 1));
+            }
+          }
+          continue;
+        }
+
+        if (isIdent(tokens[i], 'return')) {
+          let end = i + 1;
+          while (end < tokens.length && !isPunct(tokens[end], ';')) end += 1;
+          const retBranches = evalExpr(tokens.slice(i + 1, end), depth + 1);
+          const emptyBranch: ConfigBranch = [
+            {
+              kind: 'group',
+              open: '{',
+              children: [],
+              offset: tokens[i].offset,
+            },
+          ];
+          branches.push(
+            ...(retBranches.length > 0 ? retBranches : [emptyBranch]),
+          );
+          hasUnconditionalServeReturn = true;
+          break;
+        }
+
+        i += 1;
       }
-    }
+
+      if (!hasUnconditionalServeReturn && branches.length === 0) {
+        return [];
+      }
+      return branches;
+    };
+
+    const extractReturnsFromBlock = (
+      blockTokens: readonly JsNode[],
+      depth: number,
+    ): ConfigBranch[] => {
+      const found: ConfigBranch[] = [];
+      for (let j = 0; j < blockTokens.length; j += 1) {
+        if (isIdent(blockTokens[j], 'return')) {
+          let end = j + 1;
+          while (end < blockTokens.length && !isPunct(blockTokens[end], ';')) {
+            end += 1;
+          }
+          const ret = evalExpr(blockTokens.slice(j + 1, end), depth + 1);
+          const emptyBranch: ConfigBranch = [
+            {
+              kind: 'group',
+              open: '{',
+              children: [],
+              offset: blockTokens[j].offset,
+            },
+          ];
+          found.push(...(ret.length > 0 ? ret : [emptyBranch]));
+          j = end;
+        }
+      }
+      return found;
+    };
+
+    return evalExpr(initialExpr, 0);
   }
 
-  return objects;
+  private expandObjectSpreads(
+    obj: JsGroupNode,
+    visiting: Set<string>,
+  ): JsGroupNode[] {
+    const { spreads } = getObjectProperties(obj);
+    if (spreads.length === 0) return [obj];
+    const expanded: JsGroupNode[] = [];
+    for (const spreadName of spreads) {
+      if (visiting.has(spreadName)) continue;
+      const cached = this.branchesMemo.get(spreadName);
+      if (cached?.[0]) {
+        expanded.push(...cached[0]);
+        continue;
+      }
+      const bound = this.bindings.get(spreadName);
+      if (!bound) continue;
+      const resolved = this.resolveAlias(bound);
+      for (const tok of resolved) {
+        if (tok.kind === 'group' && tok.open === '{') {
+          expanded.push(tok);
+        }
+      }
+    }
+    expanded.push(obj);
+    return expanded;
+  }
+
+  ignoredExprCoversSmrt(initialExpr: readonly JsNode[]): boolean {
+    const worklist: Array<readonly JsNode[]> = [initialExpr];
+    const seenBindings = new Set<string>();
+
+    while (worklist.length > 0) {
+      const expr = this.resolveAlias(worklist.pop() ?? []);
+      for (const node of expr) {
+        if (
+          node.kind === 'string' &&
+          globStringCoversSmrtDirectory(node.value)
+        ) {
+          return true;
+        }
+        if (
+          node.kind === 'regex' &&
+          regexPatternCoversSmrtDirectory(node.pattern)
+        ) {
+          return true;
+        }
+        if (node.kind === 'group' && (node.open === '[' || node.open === '(')) {
+          for (const item of splitByComma(node.children)) {
+            worklist.push(item);
+          }
+        }
+        if (node.kind === 'ident') {
+          const cached = this.ignoredMemo.get(node.value);
+          if (cached === true) return true;
+          if (cached === false || seenBindings.has(node.value)) continue;
+          const bound = this.bindings.get(node.value);
+          if (bound) {
+            seenBindings.add(node.value);
+            worklist.push(bound);
+          }
+        }
+      }
+    }
+
+    for (const name of seenBindings) {
+      if (!this.ignoredMemo.has(name)) {
+        this.ignoredMemo.set(name, false);
+      }
+    }
+    return false;
+  }
+
+  branchIsLibraryBuild(branch: ConfigBranch): boolean {
+    for (const configObj of branch) {
+      const { props } = getObjectProperties(configObj);
+      const buildExpr = props.get('build');
+      if (!buildExpr) continue;
+      for (const subBranch of this.resolveServeBranches(buildExpr)) {
+        for (const buildObj of subBranch) {
+          const { props: buildProps } = getObjectProperties(buildObj);
+          const libExpr = buildProps.get('lib');
+          if (!libExpr) continue;
+          const resolved = this.resolveAlias(libExpr);
+          const isFalse =
+            resolved.length === 1 && isIdent(resolved[0], 'false');
+          if (!isFalse) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  branchExcludesSmrtFromServerWatch(branch: ConfigBranch): boolean {
+    let effectiveExcluded = false;
+
+    for (const configObj of branch) {
+      const { props } = getObjectProperties(configObj);
+      const serverExpr = props.get('server');
+      if (!serverExpr) continue;
+
+      for (const serverSub of this.resolveServeBranches(serverExpr)) {
+        for (const serverObj of serverSub) {
+          const { props: serverProps } = getObjectProperties(serverObj);
+          const watchExpr = serverProps.get('watch');
+          if (!watchExpr) continue;
+
+          const resolvedWatch = this.resolveAlias(watchExpr);
+          if (resolvedWatch.length === 1 && isIdent(resolvedWatch[0], 'null')) {
+            effectiveExcluded = true;
+            continue;
+          }
+
+          let watchSubCovers = false;
+          for (const watchSub of this.resolveServeBranches(resolvedWatch)) {
+            for (const watchObj of watchSub) {
+              const { props: watchProps } = getObjectProperties(watchObj);
+              const ignoredExpr = watchProps.get('ignored');
+              if (ignoredExpr && this.ignoredExprCoversSmrt(ignoredExpr)) {
+                watchSubCovers = true;
+              }
+            }
+          }
+          effectiveExcluded = watchSubCovers;
+        }
+      }
+    }
+
+    return effectiveExcluded;
+  }
 }
 
-function findExportedConfigObjects(
-  root: readonly JsNode[],
-  bindings: BindingMap,
-): Array<Extract<JsNode, { kind: 'group' }>> {
+function blockAlwaysReturns(tokens: readonly JsNode[]): boolean {
+  return tokens.some((tok) => isIdent(tok, 'return'));
+}
+
+function conditionText(tokens: readonly JsNode[]): string {
+  return tokens
+    .map((tok) => {
+      if (tok.kind === 'ident' || tok.kind === 'punct') return tok.value;
+      if (tok.kind === 'string') return `'${tok.value}'`;
+      return '';
+    })
+    .join('');
+}
+
+function conditionIsBuildOnly(condTokens: readonly JsNode[]): boolean {
+  const text = conditionText(condTokens);
+  return (
+    /command===?'build'/.test(text) ||
+    /'build'===?command/.test(text) ||
+    /command!==?'serve'/.test(text) ||
+    /'serve'!==?command/.test(text)
+  );
+}
+
+function conditionIsServeOnly(condTokens: readonly JsNode[]): boolean {
+  const text = conditionText(condTokens);
+  return (
+    /command===?'serve'/.test(text) ||
+    /'serve'===?command/.test(text) ||
+    /command!==?'build'/.test(text) ||
+    /'build'!==?command/.test(text)
+  );
+}
+
+function findExportedExpressions(root: readonly JsNode[]): JsNode[][] {
+  const exported: JsNode[][] = [];
+
   for (let i = 0; i < root.length - 1; i += 1) {
     if (isIdent(root[i], 'export') && isIdent(root[i + 1], 'default')) {
       let end = i + 2;
       while (end < root.length && !isPunct(root[end], ';')) {
         end += 1;
       }
-      return extractObjectGroupsFromExpr(root.slice(i + 2, end), bindings);
+      exported.push(root.slice(i + 2, end));
+      i = end;
+      continue;
     }
 
-    // CommonJS `module.exports = ...`
     if (
       isIdent(root[i], 'module') &&
       isPunct(root[i + 1], '.') &&
@@ -1265,11 +1855,12 @@ function findExportedConfigObjects(
       while (end < root.length && !isPunct(root[end], ';')) {
         end += 1;
       }
-      return extractObjectGroupsFromExpr(root.slice(i + 4, end), bindings);
+      exported.push(root.slice(i + 4, end));
+      i = end;
     }
   }
 
-  return [];
+  return exported;
 }
 
 // Checks whether a single glob string covers the entire generated `.smrt/`
@@ -1281,138 +1872,17 @@ function globStringCoversSmrtDirectory(rawValue: string): boolean {
   return /^(?:\*\*\/|\.?\/)?\.smrt(?:\/\*\*|\/)?$/.test(normalized);
 }
 
+/**
+ * Accepts only regex patterns whose whole-directory `.smrt` coverage can be
+ * proven statically (such as `/\.smrt/`, `/\.smrt\//`, `/\/\.smrt(?:\/|$)/`,
+ * `/\.smrt\b/`, `/\.smrt$/`), rejecting grouped or literal child subpaths like
+ * `/\.smrt\/(?:cache|logs)/`.
+ */
 function regexPatternCoversSmrtDirectory(pattern: string): boolean {
-  // Reject patterns narrowing to a child segment after `.smrt/` (such as
-  // `/\.smrt\/cache/` or `/\.smrt\/manifest/`).
-  const idx = pattern.indexOf('\\.smrt');
-  const rawIdx = idx !== -1 ? idx + 6 : pattern.indexOf('.smrt');
-  if (idx === -1 && rawIdx === -1) return false;
-  const tail =
-    idx !== -1
-      ? pattern.slice(idx + 6)
-      : pattern.slice(pattern.indexOf('.smrt') + 5);
-  return !/^(?:\\\/|\/)[A-Za-z0-9_-]/.test(tail);
-}
-
-function ignoredExprCoversSmrtDirectory(
-  expr: readonly JsNode[],
-  bindings: BindingMap,
-  visited: Set<string> = new Set(),
-): boolean {
-  for (const node of expr) {
-    if (node.kind === 'string' && globStringCoversSmrtDirectory(node.value)) {
-      return true;
-    }
-    if (
-      node.kind === 'regex' &&
-      regexPatternCoversSmrtDirectory(node.pattern)
-    ) {
-      return true;
-    }
-    if (node.kind === 'group' && (node.open === '[' || node.open === '(')) {
-      for (const item of splitByComma(node.children)) {
-        if (ignoredExprCoversSmrtDirectory(item, bindings, visited)) {
-          return true;
-        }
-      }
-    }
-    if (node.kind === 'ident' && !visited.has(node.value)) {
-      const bound = bindings.get(node.value);
-      if (bound) {
-        const nextVisited = new Set(visited);
-        nextVisited.add(node.value);
-        if (ignoredExprCoversSmrtDirectory(bound, bindings, nextVisited)) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-function resolveSingleExpr(
-  expr: readonly JsNode[],
-  bindings: BindingMap,
-  visited: Set<string> = new Set(),
-): readonly JsNode[] {
-  if (
-    expr.length === 1 &&
-    expr[0].kind === 'ident' &&
-    !visited.has(expr[0].value)
-  ) {
-    const bound = bindings.get(expr[0].value);
-    if (bound) {
-      const nextVisited = new Set(visited);
-      nextVisited.add(expr[0].value);
-      return resolveSingleExpr(bound, bindings, nextVisited);
-    }
-  }
-  return expr;
-}
-
-function exportedConfigIsLibraryBuild(
-  configObjects: readonly Extract<JsNode, { kind: 'group' }>[],
-  bindings: BindingMap,
-): boolean {
-  for (const configObj of configObjects) {
-    const props = getObjectProperties(configObj);
-    const buildExpr = props.get('build');
-    if (!buildExpr) continue;
-    for (const buildObj of extractObjectGroupsFromExpr(buildExpr, bindings)) {
-      const buildProps = getObjectProperties(buildObj);
-      const libExpr = buildProps.get('lib');
-      if (!libExpr) continue;
-      const resolved = resolveSingleExpr(libExpr, bindings);
-      const isFalse =
-        resolved.length === 1 &&
-        resolved[0].kind === 'ident' &&
-        resolved[0].value === 'false';
-      if (!isFalse) return true;
-    }
-  }
-  return false;
-}
-
-function exportedConfigExcludesSmrtFromServerWatch(
-  configObjects: readonly Extract<JsNode, { kind: 'group' }>[],
-  bindings: BindingMap,
-): boolean {
-  for (const configObj of configObjects) {
-    const props = getObjectProperties(configObj);
-    const serverExpr = props.get('server');
-    if (!serverExpr) continue;
-
-    for (const serverObj of extractObjectGroupsFromExpr(serverExpr, bindings)) {
-      const serverProps = getObjectProperties(serverObj);
-      const watchExpr = serverProps.get('watch');
-      if (!watchExpr) continue;
-
-      const resolvedWatch = resolveSingleExpr(watchExpr, bindings);
-      if (
-        resolvedWatch.length === 1 &&
-        resolvedWatch[0].kind === 'ident' &&
-        resolvedWatch[0].value === 'null'
-      ) {
-        return true;
-      }
-
-      for (const watchObj of extractObjectGroupsFromExpr(
-        resolvedWatch,
-        bindings,
-      )) {
-        const watchProps = getObjectProperties(watchObj);
-        const ignoredExpr = watchProps.get('ignored');
-        if (
-          ignoredExpr &&
-          ignoredExprCoversSmrtDirectory(ignoredExpr, bindings)
-        ) {
-          return true;
-        }
-      }
-    }
-  }
-
-  return false;
+  const trimmed = pattern.trim();
+  return /^(?:\^|\.\*|\\b|\(\?:\^\|\\\/?\)|\\\/|\/)*\\\.smrt(?:\\\/|\/|\(\?:\\\/\|\$\)|\(\?:\/\|\$\)|\$|\\b|\.\*)?$/.test(
+    trimmed,
+  );
 }
 
 /**
@@ -1442,10 +1912,25 @@ export function findSmrtViteWatchLoops(
 
     const rootTokens = parseJsTokenTree(stripped);
     const bindings = collectTopLevelBindings(rootTokens);
-    const exportedConfigs = findExportedConfigObjects(rootTokens, bindings);
+    const analyzer = new ViteConfigAnalyzer(bindings);
+    analyzer.warmBindings();
+    const exportedExprs = findExportedExpressions(rootTokens);
+    const serveBranches = exportedExprs.flatMap((expr) =>
+      analyzer.resolveServeBranches(expr),
+    );
 
-    if (exportedConfigIsLibraryBuild(exportedConfigs, bindings)) continue;
-    if (exportedConfigExcludesSmrtFromServerWatch(exportedConfigs, bindings)) {
+    if (
+      serveBranches.length > 0 &&
+      serveBranches.every((branch) => analyzer.branchIsLibraryBuild(branch))
+    ) {
+      continue;
+    }
+    if (
+      serveBranches.length > 0 &&
+      serveBranches.every((branch) =>
+        analyzer.branchExcludesSmrtFromServerWatch(branch),
+      )
+    ) {
       continue;
     }
     if (hasInstalledSmrtWatchGuard(file.path, projectPath)) continue;
