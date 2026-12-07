@@ -353,4 +353,24 @@ describe('runAuthLogin start request — CSRF guard', () => {
       global.fetch = realFetch;
     }
   });
+
+  it('keeps the plain-text body even when statusText is set', async () => {
+    const realFetch = global.fetch;
+    global.fetch = vi.fn(
+      async () =>
+        new Response('Cross-site POST form submissions are forbidden', {
+          status: 403,
+          statusText: 'Forbidden',
+        }),
+    ) as any;
+    try {
+      await expect(
+        requestJson(context, '/x', { method: 'POST' }, { auth: false }),
+      ).rejects.toThrow(
+        /HTTP 403: Cross-site POST form submissions are forbidden/,
+      );
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
 });

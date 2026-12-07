@@ -520,11 +520,12 @@ export async function requestJsonResult<T = unknown>(
  * include a short redacted snippet of it.
  */
 function httpErrorMessage(response: Response, parsed: unknown): string {
+  // Redact before truncating so a token cut by the limit cannot slip past redaction.
   const snippet =
     typeof parsed === 'string'
-      ? parsed.trim().replace(/\s+/gu, ' ').slice(0, 200)
+      ? redactMessage(parsed.trim().replace(/\s+/gu, ' ')).slice(0, 200)
       : '';
-  const detail = response.statusText || snippet;
+  const detail = snippet || response.statusText;
   return detail
     ? `HTTP ${response.status}: ${detail}`
     : `HTTP ${response.status}`;
