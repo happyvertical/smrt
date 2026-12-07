@@ -613,6 +613,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'a person',
     },
     {
+      key: 'projects.questions.agent_confirm_allow',
+      locale: 'en',
+      template: 'Allow',
+    },
+    {
+      key: 'projects.questions.agent_confirm_deny',
+      locale: 'en',
+      template: 'Do not allow',
+    },
+    {
+      key: 'projects.questions.agent_confirm_message',
+      locale: 'en',
+      template: 'An agent in this page wants to make this change as you.',
+    },
+    {
+      key: 'projects.questions.agent_confirm_title',
+      locale: 'en',
+      template: 'Allow this agent action?',
+    },
+    {
       key: 'projects.questions.answer',
       locale: 'en',
       template: 'Answer',
@@ -767,6 +787,41 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.questions.history_superseded',
       locale: 'en',
       template: 'Superseded',
+    },
+    {
+      key: 'projects.questions.list_empty',
+      locale: 'en',
+      template: 'No questions to show',
+    },
+    {
+      key: 'projects.questions.list_filter',
+      locale: 'en',
+      template: 'Show',
+    },
+    {
+      key: 'projects.questions.list_filter_all',
+      locale: 'en',
+      template: 'All',
+    },
+    {
+      key: 'projects.questions.list_filter_answered',
+      locale: 'en',
+      template: 'Answered',
+    },
+    {
+      key: 'projects.questions.list_filter_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+    },
+    {
+      key: 'projects.questions.list_filter_pending',
+      locale: 'en',
+      template: 'Needs an answer',
+    },
+    {
+      key: 'projects.questions.list_title',
+      locale: 'en',
+      template: 'Questions',
     },
     {
       key: 'projects.questions.load_more',
@@ -1065,9 +1120,29 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'All projects',
     },
     {
+      key: 'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting',
+      locale: 'en',
+      template: 'Ask and answer questions, and see what is waiting on you.',
+    },
+    {
       key: 'projects.recipe.bigger_jobs_broken_into_steps_you_can_follow',
       locale: 'en',
       template: 'Bigger jobs broken into steps you can follow.',
+    },
+    {
+      key: 'projects.recipe.decisions_that_come_with_a_recommendation',
+      locale: 'en',
+      template: 'Decisions that come with a recommendation.',
+    },
+    {
+      key: 'projects.recipe.every_question_and_its_answer',
+      locale: 'en',
+      template: 'Every question and its answer.',
+    },
+    {
+      key: 'projects.recipe.inbox',
+      locale: 'en',
+      template: 'Inbox',
     },
     {
       key: 'projects.recipe.issues',
@@ -1078,6 +1153,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.recipe.labels',
       locale: 'en',
       template: 'Labels',
+    },
+    {
+      key: 'projects.recipe.open_questions',
+      locale: 'en',
+      template: 'Open questions',
     },
     {
       key: 'projects.recipe.problems_and_to_dos_to_track_until_they_are_done',
@@ -1095,6 +1175,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Projects, their issues, labels and comments.',
     },
     {
+      key: 'projects.recipe.questions',
+      locale: 'en',
+      template: 'Questions',
+    },
+    {
+      key: 'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+      locale: 'en',
+      template: 'Questions and decisions waiting for an answer.',
+    },
+    {
+      key: 'projects.recipe.questions_for_you',
+      locale: 'en',
+      template: 'Questions for you',
+    },
+    {
       key: 'projects.recipe.tags_to_sort_your_projects_and_issues_your_way',
       locale: 'en',
       template: 'Tags to sort your projects and issues your way.',
@@ -1104,6 +1199,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Track projects and the issues, labels and comments inside them.',
+    },
+    {
+      key: 'projects.recipe.waiting',
+      locale: 'en',
+      template: 'Waiting',
+    },
+    {
+      key: 'projects.recipe.waiting_on_you',
+      locale: 'en',
+      template: 'Waiting on you',
     },
     {
       key: 'projects.reject_dialog.close_dialog',

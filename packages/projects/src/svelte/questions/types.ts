@@ -118,6 +118,20 @@ export interface ProjectQuestionsHost {
     operation: ProjectQuestionOperationName,
     question: ProjectQuestionRecord,
   ) => boolean;
+  /**
+   * `false` registers no WebMCP tools from these screens. Default: they are
+   * registered while a screen is mounted.
+   */
+  agentTools?: boolean;
+  /**
+   * Asked before a WebMCP write runs. Default: a dialog on the page. Return
+   * `true` without asking only where the agent runtime has already had the
+   * person confirm this call.
+   */
+  confirmToolWrite?: (request: {
+    operation: ProjectQuestionOperationName;
+    input: Record<string, unknown>;
+  }) => boolean | Promise<boolean>;
   /** Called after a successful write, e.g. to refresh navigation badges. */
   onchange?: (
     question: ProjectQuestionRecord,

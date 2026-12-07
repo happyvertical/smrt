@@ -106,4 +106,16 @@ export const Q = defineMessages({
   'projects.questions.model_instructions':
     'Interactive 3D preview of {label}. Drag or use the arrow keys to rotate, plus and minus to zoom.',
   'projects.questions.model_reset': 'Reset view',
+  'projects.questions.list_title': 'Questions',
+  'projects.questions.list_filter': 'Show',
+  'projects.questions.list_filter_pending': 'Needs an answer',
+  'projects.questions.list_filter_answered': 'Answered',
+  'projects.questions.list_filter_dismissed': 'Dismissed',
+  'projects.questions.list_filter_all': 'All',
+  'projects.questions.list_empty': 'No questions to show',
+  'projects.questions.agent_confirm_title': 'Allow this agent action?',
+  'projects.questions.agent_confirm_message':
+    'An agent in this page wants to make this change as you.',
+  'projects.questions.agent_confirm_allow': 'Allow',
+  'projects.questions.agent_confirm_deny': 'Do not allow',
 });

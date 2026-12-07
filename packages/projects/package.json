@@ -27,6 +27,14 @@
       "import": "./dist/questions.js"
     },
     "./questions/manifest.json": "./dist/questions.manifest.json",
+    "./questions/operations": {
+      "types": "./dist/questions/operations.d.ts",
+      "import": "./dist/questions/operations.js"
+    },
+    "./questions/cli": {
+      "types": "./dist/questions/cli.d.ts",
+      "import": "./dist/questions/cli.js"
+    },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
     "./playground": {

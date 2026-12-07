@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   createMcpAppServer,
   toMcpWorkflowTool,
@@ -28,6 +29,8 @@ import type {
   ProjectQuestionRecord,
   ProjectQuestionsServiceOptions,
 } from '../questions/types.js';
+import { createProjectQuestionsRestClient } from '../svelte/questions/client.js';
+import { createProjectQuestionWebMcpTools } from '../svelte/questions/tools.js';
 
 const alice: ProjectQuestionContext = {
   tenantId: '11111111-1111-4111-8111-111111111111',
@@ -142,7 +145,137 @@ function cliCall(surface: ProjectQuestionSurface): Call {
   };
 }
 
-const SURFACES = { rest: restCall, mcp: mcpCall, cli: cliCall };
+/**
+ * The page's WebMCP tool, over the screens' REST client and the host's REST
+ * mount, with the person allowing every write.
+ */
+function webMcpCall(surface: ProjectQuestionSurface): Call {
+  return async (name, input, as = alice) => {
+    const client = createProjectQuestionsRestClient({
+      basePath: 'https://host.test/api',
+      fetch: async (url, init) =>
+        surface.rest(new Request(url as string, init as RequestInit), {
+          path: new URL(url as string).pathname.slice('/api'.length),
+          context: as,
+        }),
+    });
+    const tool = createProjectQuestionWebMcpTools({
+      client: () => client,
+      confirm: () => true,
+    }).find((entry) => entry.name === operation(name).tool);
+    try {
+      const body = JSON.parse(await tool!.execute(input)) as Result;
+      return { ok: true, body };
+    } catch (error) {
+      return { ok: false, code: (error as { code: string }).code, body: {} };
+    }
+  };
+}
+
+const SURFACES = {
+  rest: restCall,
+  mcp: mcpCall,
+  cli: cliCall,
+  webmcp: webMcpCall,
+};
+
+describe('every action the question screens take', () => {
+  const folder = new URL('../svelte/questions/', import.meta.url);
+  // What the screens (and their badge counts) call on the host's client.
+  const taken = new Set(
+    readdirSync(folder)
+      .filter((file) => /\.(svelte|ts)$/.test(file) && file !== 'client.ts')
+      .flatMap((file) => [
+        ...readFileSync(new URL(file, folder), 'utf8').matchAll(
+          /\bclient(?:\(\))?\.([a-zA-Z]+)\(/g,
+        ),
+      ])
+      .map((match) => match[1])
+      .filter((name) => name !== 'call'),
+  );
+
+  it('has REST, MCP, CLI and WebMCP', () => {
+    // `ask` has no screen control: asking needs a record the screens cannot pick.
+    expect([...taken].sort()).toEqual([
+      'answer',
+      'assign',
+      'count',
+      'dismiss',
+      'get',
+      'history',
+      'list',
+      'reopen',
+      'retryEffect',
+    ]);
+    const surface = createProjectQuestionSurface({
+      service: () => {
+        throw new Error('not used');
+      },
+    });
+    const mcp = surface.mcpTools({ context: () => null }).map((t) => t.name);
+    const web = createProjectQuestionWebMcpTools({
+      client: () => undefined,
+      confirm: () => false,
+    });
+    for (const name of [...taken, 'ask']) {
+      const entry = operation(name);
+      expect(
+        matchProjectQuestionRoute(
+          entry.http.method,
+          entry.http.path.replace(':questionId', 'x'),
+        )?.operation,
+      ).toBe(entry);
+      expect(mcp).toContain(entry.tool);
+      expect(
+        parseProjectQuestionCommand([entry.cli.command[1]]).operation,
+      ).toBe(entry);
+      const tool = web.find((candidate) => candidate.name === entry.tool);
+      expect(tool?.annotations.readOnlyHint).toBe(entry.effect === 'read');
+      expect(tool?.annotations.destructiveHint).toBe(false);
+      expect(entry.confirmation).toBe(
+        entry.effect === 'read' ? 'none' : 'user',
+      );
+    }
+  });
+
+  it('sends no write an agent made without the person allowing it', async () => {
+    const client = new Proxy({} as never, {
+      get: () => () => {
+        throw new Error('must not be called');
+      },
+    });
+    for (const answer of [false, 'yes' as unknown as boolean]) {
+      const confirm = vi.fn(() => answer);
+      const tools = createProjectQuestionWebMcpTools({
+        client: () => client,
+        confirm,
+      });
+      const writes = PROJECT_QUESTION_OPERATIONS.filter(
+        (entry) => entry.effect === 'write',
+      );
+      for (const entry of writes) {
+        const input = {
+          ask: { target, prompt: 'p' },
+          retryEffect: { questionId: 'q' },
+          answer: { questionId: 'q', expectedRevision: 1 },
+          dismiss: { questionId: 'q', expectedRevision: 1, note: 'n' },
+          reopen: { questionId: 'q', expectedRevision: 1 },
+          assign: { questionId: 'q', expectedRevision: 1, owner: null },
+        }[entry.name as 'ask'];
+        const tool = tools.find((candidate) => candidate.name === entry.tool)!;
+        await expect(tool.execute(input)).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+        // Input the server would refuse is refused before anyone is asked.
+        confirm.mockClear();
+        await expect(
+          tool.execute({ ...input, tenantId: intruder.tenantId }),
+        ).rejects.toMatchObject({ code: 'invalid' });
+        expect(confirm).not.toHaveBeenCalled();
+      }
+    }
+  });
+});
 
 describe('project question operation registry', () => {
   it('covers every service operation with distinct names on every surface', () => {

@@ -3078,6 +3078,24 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions/cli",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions"
+    ],
+    "reason": "A host CLI needs runProjectQuestionCommand without importing ./questions, which registers the question models and loads the server service."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions/operations",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions"
+    ],
+    "reason": "The operation registry is read by browser code and parity gates; ./questions registers models and imports Node-only code."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./svelte/questions",
     "issue": 6017,
     "nearest": [

@@ -8,6 +8,9 @@ export default createPackageConfig('projects', {
     'project-board-types',
     'i18n/catalogs',
     'questions',
+    // Registration-free: the browser screens and a host's CLI load these.
+    'questions/operations',
+    'questions/cli',
   ],
   svelte: 'svelte',
 });

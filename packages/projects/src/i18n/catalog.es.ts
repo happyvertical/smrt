@@ -1584,4 +1584,109 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'Restablecer vista',
   },
+  {
+    key: 'projects.questions.list_title',
+    locale: 'es',
+    template: 'Preguntas',
+  },
+  {
+    key: 'projects.questions.list_filter',
+    locale: 'es',
+    template: 'Mostrar',
+  },
+  {
+    key: 'projects.questions.list_filter_pending',
+    locale: 'es',
+    template: 'Esperan respuesta',
+  },
+  {
+    key: 'projects.questions.list_filter_answered',
+    locale: 'es',
+    template: 'Respondidas',
+  },
+  {
+    key: 'projects.questions.list_filter_dismissed',
+    locale: 'es',
+    template: 'Descartadas',
+  },
+  {
+    key: 'projects.questions.list_filter_all',
+    locale: 'es',
+    template: 'Todas',
+  },
+  {
+    key: 'projects.questions.list_empty',
+    locale: 'es',
+    template: 'No hay preguntas que mostrar',
+  },
+  {
+    key: 'projects.questions.agent_confirm_title',
+    locale: 'es',
+    template: '¿Permitir esta acción del agente?',
+  },
+  {
+    key: 'projects.questions.agent_confirm_message',
+    locale: 'es',
+    template: 'Un agente en esta página quiere hacer este cambio en su nombre.',
+  },
+  {
+    key: 'projects.questions.agent_confirm_allow',
+    locale: 'es',
+    template: 'Permitir',
+  },
+  {
+    key: 'projects.questions.agent_confirm_deny',
+    locale: 'es',
+    template: 'No permitir',
+  },
+  {
+    key: 'projects.recipe.inbox',
+    locale: 'es',
+    template: 'Bandeja de entrada',
+  },
+  {
+    key: 'projects.recipe.questions',
+    locale: 'es',
+    template: 'Preguntas',
+  },
+  {
+    key: 'projects.recipe.waiting',
+    locale: 'es',
+    template: 'Pendientes',
+  },
+  {
+    key: 'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting',
+    locale: 'es',
+    template: 'Haga y responda preguntas, y vea qué está pendiente de usted.',
+  },
+  {
+    key: 'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+    locale: 'es',
+    template: 'Preguntas y decisiones que esperan una respuesta.',
+  },
+  {
+    key: 'projects.recipe.every_question_and_its_answer',
+    locale: 'es',
+    template: 'Todas las preguntas y sus respuestas.',
+  },
+  {
+    key: 'projects.recipe.decisions_that_come_with_a_recommendation',
+    locale: 'es',
+    template: 'Decisiones que llegan con una recomendación.',
+  },
+  {
+    key: 'projects.recipe.open_questions',
+    locale: 'es',
+    template: 'Preguntas abiertas',
+  },
+  {
+    key: 'projects.recipe.waiting_on_you',
+    locale: 'es',
+    template: 'Pendientes de usted',
+  },
+  {
+    key: 'projects.recipe.questions_for_you',
+    locale: 'es',
+    template: 'Preguntas para usted',
+  },
 ];

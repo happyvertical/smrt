@@ -16,9 +16,11 @@ import {
   errorCode,
   recommendedOption,
 } from './actions.js';
+import { externalQuestionChanges } from './changes.svelte.js';
 import { useProjectQuestionsHost } from './host.js';
 import ProjectQuestionCard from './ProjectQuestionCard.svelte';
 import ProjectQuestionReviewModal from './ProjectQuestionReviewModal.svelte';
+import ProjectQuestionTools from './ProjectQuestionTools.svelte';
 import { errorLabel, urgencyLabel, urgencyVariant } from './presentation.js';
 import { isPendingQuestion } from './review-session.js';
 import { safeQuestionHref } from './safe-url.js';
@@ -109,6 +111,14 @@ $effect(() => {
     loading = true;
     void load();
   });
+});
+
+let seen = externalQuestionChanges.revision;
+$effect(() => {
+  const next = externalQuestionChanges.revision;
+  if (next === seen) return;
+  seen = next;
+  untrack(() => void load());
 });
 
 function changed(question: ProjectQuestionRecord) {
@@ -275,6 +285,7 @@ function toggle(id: string) {
   {/if}
 
   <ProjectQuestionReviewModal bind:open={reviewing} {host} {query} onclose={() => load()} />
+  <ProjectQuestionTools host={hostProp} />
 </section>
 
 <style>

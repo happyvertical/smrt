@@ -9,9 +9,11 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import { effectUnfinished, errorCode } from './actions.js';
+import { externalQuestionChanges } from './changes.svelte.js';
 import { useProjectQuestionsHost } from './host.js';
 import ProjectQuestionCard from './ProjectQuestionCard.svelte';
 import ProjectQuestionReviewModal from './ProjectQuestionReviewModal.svelte';
+import ProjectQuestionTools from './ProjectQuestionTools.svelte';
 import { errorLabel } from './presentation.js';
 import { safeQuestionHref } from './safe-url.js';
 import { Q } from './strings.js';
@@ -84,6 +86,14 @@ $effect(() => {
   untrack(() => void load());
 });
 
+let seen = externalQuestionChanges.revision;
+$effect(() => {
+  const next = externalQuestionChanges.revision;
+  if (next === seen) return;
+  seen = next;
+  untrack(() => void load());
+});
+
 function move(step: number) {
   currentId = items[(index + step + items.length) % items.length]?.id ?? '';
 }
@@ -143,6 +153,7 @@ function changed(
     <a href={safeQuestionHref(listHref)}>{t(Q['projects.questions.view_all'])}</a>
   {/if}
   <ProjectQuestionReviewModal bind:open={reviewing} host={resolveHost()} {query} onclose={load} />
+  <ProjectQuestionTools host={hostProp} />
 </section>
 
 <style>

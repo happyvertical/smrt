@@ -3354,6 +3354,103 @@
       "importPath": "@happyvertical/smrt-projects/questions"
     }
   },
+  "recipes": [
+    {
+      "id": "projects.questions",
+      "className": "ProjectQuestionsRecipe",
+      "label": "Questions",
+      "summary": "Ask and answer questions, and see what is waiting on you.",
+      "labelKey": "projects.recipe.questions",
+      "summaryKey": "projects.recipe.ask_and_answer_questions_and_see_what_is_waiting",
+      "synonyms": [
+        "decisions",
+        "approvals",
+        "inbox",
+        "waiting on me"
+      ],
+      "models": [
+        "@happyvertical/smrt-projects:ProjectQuestion",
+        "@happyvertical/smrt-projects:ProjectWaitingItem",
+        "@happyvertical/smrt-projects:ProjectDecision",
+        "@happyvertical/smrt-projects:ProjectGovernanceEvent",
+        "@happyvertical/smrt-projects:ProjectQuestionEffect"
+      ],
+      "nav": [
+        {
+          "label": "Questions",
+          "model": "@happyvertical/smrt-projects:ProjectQuestion",
+          "labelKey": "projects.recipe.questions",
+          "descriptionKey": "projects.recipe.every_question_and_its_answer",
+          "icon": "chat",
+          "description": "Every question and its answer.",
+          "badge": {
+            "count": "projects.questions.pending",
+            "label": "Open questions",
+            "labelKey": "projects.recipe.open_questions"
+          }
+        },
+        {
+          "label": "Waiting",
+          "model": "@happyvertical/smrt-projects:ProjectWaitingItem",
+          "labelKey": "projects.recipe.waiting",
+          "descriptionKey": "projects.recipe.decisions_that_come_with_a_recommendation",
+          "icon": "calendar",
+          "description": "Decisions that come with a recommendation.",
+          "badge": {
+            "count": "projects.questions.waiting",
+            "label": "Waiting on you",
+            "labelKey": "projects.recipe.waiting_on_you"
+          }
+        }
+      ],
+      "requires": [],
+      "section": {
+        "id": "inbox",
+        "label": "Inbox",
+        "labelKey": "projects.recipe.inbox",
+        "icon": "chat",
+        "description": "Questions and decisions waiting for an answer.",
+        "descriptionKey": "projects.recipe.questions_and_decisions_waiting_for_an_answer"
+      },
+      "help": {
+        "markdown": "## Overview\n\nQuestions collects what people and agents need decided. Waiting shows the\ndecisions that come with a recommendation, most urgent first.\n\n## Tasks\n\n### Answer a question\n\nOpen Questions, choose an option or write your own answer, and save it.\n\n### Accept a recommendation\n\nOpen Waiting and accept the recommended choice, or show the details first.\n\n### Change your mind\n\nFilter Questions to answered or dismissed and reopen the question. Reopening\ndoes not undo anything the earlier answer already did.\n",
+        "fieldRefs": []
+      },
+      "surfaces": [
+        {
+          "kind": "route",
+          "path": "/m/projects/ProjectQuestion/",
+          "export": "@happyvertical/smrt-projects/svelte/questions#ProjectQuestionList",
+          "label": "Questions",
+          "labelKey": "projects.recipe.questions"
+        },
+        {
+          "kind": "route",
+          "path": "/m/projects/ProjectWaitingItem/",
+          "export": "@happyvertical/smrt-projects/svelte/questions#ProjectWaitingList",
+          "label": "Waiting",
+          "labelKey": "projects.recipe.waiting"
+        },
+        {
+          "kind": "widget",
+          "type": "question-stepper",
+          "export": "@happyvertical/smrt-projects/svelte/questions#ProjectQuestionStepper",
+          "label": "Questions for you",
+          "labelKey": "projects.recipe.questions_for_you",
+          "sectionDefault": true,
+          "defaultSpan": 4
+        }
+      ],
+      "runtime": "server",
+      "demo": {
+        "mode": "server",
+        "reasons": [
+          "The recipe declares runtime \"server\".",
+          "Needs a server because its package does not build for a browser: node:crypto/async_hooks; core migrations; repos and ai SDKs; and its package depends on @happyvertical/smrt-profiles, @happyvertical/smrt-subscriptions, @happyvertical/smrt-tenancy, @happyvertical/smrt-timesheets, @happyvertical/smrt-users, which do not build for a browser (#3617, #3624, #3626, #3627)."
+        ]
+      }
+    }
+  ],
   "smrtDependencies": [
     "@happyvertical/smrt-core",
     "@happyvertical/smrt-prompts",

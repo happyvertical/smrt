@@ -42,6 +42,11 @@ export interface ProjectQuestionOperation {
   permission: string;
   effect: 'read' | 'write';
   idempotent: boolean;
+  /**
+   * Whether a person must confirm before an agent acting in their page runs
+   * it: every write does, reads never do.
+   */
+  confirmation: 'none' | 'user';
   /** The operation may run the host's answer effect. */
   openWorld: boolean;
   /** Path relative to the host's mount; `:questionId` is a path parameter. */
@@ -141,6 +146,7 @@ function operation(
     permission: `projectquestions.${action}`,
     effect: read ? ('read' as const) : ('write' as const),
     idempotent: traits.idempotent ?? read,
+    confirmation: read ? ('none' as const) : ('user' as const),
     openWorld: traits.openWorld ?? false,
     http: { method, path },
     cli: { command: ['project-questions', verb] as const },

@@ -84,6 +84,21 @@ Imports from the server side are type-only. Every action is a registry
 operation; media loads only from a URL the host resolver returned, and `can`
 only hides controls (the server authorizes).
 
+Recipe `projects.questions` (`src/recipes.ts`): Questions and Waiting entries
+with badge counts, the `question-stepper` widget and `ProjectQuestionList` /
+`ProjectWaitingList` route surfaces. Hosts pass `CookbookApp` the badge source
+`createProjectQuestionBadgeSource(() => client)` and call its `refresh()` from
+the host `onchange`. The planner catalog omits it: its models are closed to
+generated CRUD.
+
+Every screen mounts `ProjectQuestionTools`: one WebMCP tool per registry
+operation (including `ask`, which has no screen control), registered once per
+page. Writes (`confirmation: 'user'`) wait for the person's confirmation.
+Host fields: `agentTools: false` turns tools off; `confirmToolWrite` replaces the
+dialog and is only for a runtime that already asks. `./questions/operations` and
+`./questions/cli` import nothing that registers a model. A screen action added
+without REST, MCP, CLI and WebMCP fails `project-questions-surface.test.ts`.
+
 ## Models
 
 | Model | Key Fields | Notes |
