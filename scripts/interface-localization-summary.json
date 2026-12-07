@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 89,
-  "catalogCount": 62,
-  "aggregateCount": 66,
-  "english": 19324,
-  "spanish": 19324,
+  "packageCount": 91,
+  "catalogCount": 64,
+  "aggregateCount": 68,
+  "english": 19474,
+  "spanish": 19474,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -65,6 +65,11 @@
       "kind": "framework",
       "english": 0,
       "spanish": 0
+    },
+    "budgets": {
+      "kind": "interface",
+      "english": 46,
+      "spanish": 46
     },
     "bundle-gate": {
       "kind": "framework",
@@ -271,6 +276,11 @@
       "english": 282,
       "spanish": 282
     },
+    "roadmaps": {
+      "kind": "interface",
+      "english": 95,
+      "spanish": 95
+    },
     "sales": {
       "kind": "interface",
       "english": 856,
@@ -348,8 +358,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1012,
-      "spanish": 1012
+      "english": 1021,
+      "spanish": 1021
     },
     "smrt-ui": {
       "kind": "interface",

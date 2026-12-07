@@ -7,63 +7,66 @@ import { messageCatalog as stock2 } from './catalog.stock/analytics.generated.js
 import { messageCatalog as stock3 } from './catalog.stock/app-mcp.generated.js';
 import { messageCatalog as stock4 } from './catalog.stock/approvals.generated.js';
 import { messageCatalog as stock5 } from './catalog.stock/assets.generated.js';
-import { messageCatalog as stock6 } from './catalog.stock/chat.generated.js';
-import { messageCatalog as stock7 } from './catalog.stock/comments.generated.js';
-import { messageCatalog as stock8 } from './catalog.stock/commerce.generated.js';
-import { messageCatalog as stock9 } from './catalog.stock/content.generated.js';
-import { messageCatalog as stock10 } from './catalog.stock/core.generated.js';
-import { messageCatalog as stock11 } from './catalog.stock/events.generated.js';
-import { messageCatalog as stock12 } from './catalog.stock/expenses.generated.js';
-import { messageCatalog as stock13 } from './catalog.stock/facts.generated.js';
-import { messageCatalog as stock14 } from './catalog.stock/features.generated.js';
-import { messageCatalog as stock15 } from './catalog.stock/fields.generated.js';
-import { messageCatalog as stock16 } from './catalog.stock/human-resources.generated.js';
-import { messageCatalog as stock17 } from './catalog.stock/images.generated.js';
-import { messageCatalog as stock18 } from './catalog.stock/inference.generated.js';
-import { messageCatalog as stock19 } from './catalog.stock/ingestion.generated.js';
-import { messageCatalog as stock20 } from './catalog.stock/inventory.generated.js';
-import { messageCatalog as stock21 } from './catalog.stock/jobs.generated.js';
-import { messageCatalog as stock22 } from './catalog.stock/languages.generated.js';
-import { messageCatalog as stock23 } from './catalog.stock/ledgers.generated.js';
-import { messageCatalog as stock24 } from './catalog.stock/manufacturing.generated.js';
-import { messageCatalog as stock25 } from './catalog.stock/marketing.generated.js';
-import { messageCatalog as stock26 } from './catalog.stock/messages.generated.js';
-import { messageCatalog as stock27 } from './catalog.stock/personas.generated.js';
-import { messageCatalog as stock28 } from './catalog.stock/places.generated.js';
-import { messageCatalog as stock29 } from './catalog.stock/playbooks.generated.js';
-import { messageCatalog as stock30 } from './catalog.stock/preferences.generated.js';
-import { messageCatalog as stock31 } from './catalog.stock/products.generated.js';
-import { messageCatalog as stock32 } from './catalog.stock/profiles.generated.js';
-import { messageCatalog as stock33 } from './catalog.stock/projects.generated.js';
-import { messageCatalog as stock34 } from './catalog.stock/prompts.generated.js';
-import { messageCatalog as stock35 } from './catalog.stock/properties.generated.js';
-import { messageCatalog as stock36 } from './catalog.stock/reactions.generated.js';
-import { messageCatalog as stock37 } from './catalog.stock/reports.generated.js';
-import { messageCatalog as stock38 } from './catalog.stock/sales.generated.js';
-import { messageCatalog as stock39 } from './catalog.stock/secrets.generated.js';
-import { messageCatalog as stock40 } from './catalog.stock/sites.generated.js';
-import { messageCatalog as stock41 } from './catalog.stock/social.generated.js';
-import { messageCatalog as stock42 } from './catalog.stock/subscriptions.generated.js';
-import { messageCatalog as stock43 } from './catalog.stock/support.generated.js';
-import { messageCatalog as stock44 } from './catalog.stock/svelte.generated.js';
-import { messageCatalog as stock45 } from './catalog.stock/tags.generated.js';
-import { messageCatalog as stock46 } from './catalog.stock/tenancy.generated.js';
-import { messageCatalog as stock47 } from './catalog.stock/timesheets.generated.js';
-import { messageCatalog as stock48 } from './catalog.stock/ui.generated.js';
-import { messageCatalog as stock49 } from './catalog.stock/users.generated.js';
-import { messageCatalog as stock50 } from './catalog.stock/video.generated.js';
-import { messageCatalog as stock51 } from './catalog.stock/voice.generated.js';
-import { messageCatalog as stock52 } from './catalog.stock/webhooks.generated.js';
+import { messageCatalog as stock6 } from './catalog.stock/budgets.generated.js';
+import { messageCatalog as stock7 } from './catalog.stock/chat.generated.js';
+import { messageCatalog as stock8 } from './catalog.stock/comments.generated.js';
+import { messageCatalog as stock9 } from './catalog.stock/commerce.generated.js';
+import { messageCatalog as stock10 } from './catalog.stock/content.generated.js';
+import { messageCatalog as stock11 } from './catalog.stock/core.generated.js';
+import { messageCatalog as stock12 } from './catalog.stock/events.generated.js';
+import { messageCatalog as stock13 } from './catalog.stock/expenses.generated.js';
+import { messageCatalog as stock14 } from './catalog.stock/facts.generated.js';
+import { messageCatalog as stock15 } from './catalog.stock/features.generated.js';
+import { messageCatalog as stock16 } from './catalog.stock/fields.generated.js';
+import { messageCatalog as stock17 } from './catalog.stock/human-resources.generated.js';
+import { messageCatalog as stock18 } from './catalog.stock/images.generated.js';
+import { messageCatalog as stock19 } from './catalog.stock/inference.generated.js';
+import { messageCatalog as stock20 } from './catalog.stock/ingestion.generated.js';
+import { messageCatalog as stock21 } from './catalog.stock/inventory.generated.js';
+import { messageCatalog as stock22 } from './catalog.stock/jobs.generated.js';
+import { messageCatalog as stock23 } from './catalog.stock/languages.generated.js';
+import { messageCatalog as stock24 } from './catalog.stock/ledgers.generated.js';
+import { messageCatalog as stock25 } from './catalog.stock/manufacturing.generated.js';
+import { messageCatalog as stock26 } from './catalog.stock/marketing.generated.js';
+import { messageCatalog as stock27 } from './catalog.stock/messages.generated.js';
+import { messageCatalog as stock28 } from './catalog.stock/personas.generated.js';
+import { messageCatalog as stock29 } from './catalog.stock/places.generated.js';
+import { messageCatalog as stock30 } from './catalog.stock/playbooks.generated.js';
+import { messageCatalog as stock31 } from './catalog.stock/preferences.generated.js';
+import { messageCatalog as stock32 } from './catalog.stock/products.generated.js';
+import { messageCatalog as stock33 } from './catalog.stock/profiles.generated.js';
+import { messageCatalog as stock34 } from './catalog.stock/projects.generated.js';
+import { messageCatalog as stock35 } from './catalog.stock/prompts.generated.js';
+import { messageCatalog as stock36 } from './catalog.stock/properties.generated.js';
+import { messageCatalog as stock37 } from './catalog.stock/reactions.generated.js';
+import { messageCatalog as stock38 } from './catalog.stock/reports.generated.js';
+import { messageCatalog as stock39 } from './catalog.stock/roadmaps.generated.js';
+import { messageCatalog as stock40 } from './catalog.stock/sales.generated.js';
+import { messageCatalog as stock41 } from './catalog.stock/secrets.generated.js';
+import { messageCatalog as stock42 } from './catalog.stock/sites.generated.js';
+import { messageCatalog as stock43 } from './catalog.stock/social.generated.js';
+import { messageCatalog as stock44 } from './catalog.stock/subscriptions.generated.js';
+import { messageCatalog as stock45 } from './catalog.stock/support.generated.js';
+import { messageCatalog as stock46 } from './catalog.stock/svelte.generated.js';
+import { messageCatalog as stock47 } from './catalog.stock/tags.generated.js';
+import { messageCatalog as stock48 } from './catalog.stock/tenancy.generated.js';
+import { messageCatalog as stock49 } from './catalog.stock/timesheets.generated.js';
+import { messageCatalog as stock50 } from './catalog.stock/ui.generated.js';
+import { messageCatalog as stock51 } from './catalog.stock/users.generated.js';
+import { messageCatalog as stock52 } from './catalog.stock/video.generated.js';
+import { messageCatalog as stock53 } from './catalog.stock/voice.generated.js';
+import { messageCatalog as stock54 } from './catalog.stock/webhooks.generated.js';
 export const stockCatalogSelection = {
   sourcePath: 'packages/planner/src/lib/catalog/catalog.json',
   sourceSha256:
-    'e82a9982eb198ac52a9312c8810a086b8ca04bd1a3f248a447660f05050d58f0',
+    'c3e680cb43a4f50180b04c3b9f933d44f004c25c2ca78fb0dd3b3edd403bdfa5',
   selectedOwners: [
     '@happyvertical/smrt-ads',
     '@happyvertical/smrt-analytics',
     '@happyvertical/smrt-app-mcp',
     '@happyvertical/smrt-approvals',
     '@happyvertical/smrt-assets',
+    '@happyvertical/smrt-budgets',
     '@happyvertical/smrt-chat',
     '@happyvertical/smrt-comments',
     '@happyvertical/smrt-commerce',
@@ -89,6 +92,7 @@ export const stockCatalogSelection = {
     '@happyvertical/smrt-properties',
     '@happyvertical/smrt-reactions',
     '@happyvertical/smrt-reports',
+    '@happyvertical/smrt-roadmaps',
     '@happyvertical/smrt-sales',
     '@happyvertical/smrt-sites',
     '@happyvertical/smrt-social',
@@ -390,6 +394,45 @@ export const stockCatalogProvenance = [
         '71cc77431d33f75a86b945e5d9f9fe4085392235bbf0f845f544cf66ccc0ca3f',
       'packages/assets/src/svelte/strings.ts':
         '1e394fb8bffc2dc98dc693fd71100a58b4a45c04a40346b3e9b91f13ed09fdcd',
+    },
+  },
+  {
+    packageName: '@happyvertical/smrt-budgets',
+    selectedStock: true,
+    requiredProvider: false,
+    publicExport: './i18n/catalog',
+    publicFile: 'packages/budgets/dist/i18n/catalog.js',
+    publicSha256:
+      'bc43a35c894a3e5860f3f8b8fed5dce758f6c793b1d28b0cb118985f3dafbf69',
+    payloadSha256:
+      'a6693ca92db07900fc319990629ab750c4d0ecbc35d123b21e23e07d2c200524',
+    sourceFiles: {
+      'packages/budgets/src/i18n/catalog.ts':
+        'f813e8dd6c29804742ad2ce5be02ddc5337121262555f5acb4ae5091b05a5fc3',
+      'packages/budgets/src/i18n/field-catalog.es.ts':
+        'bcc51a92539b0915a950f25ecdf57ffb831f26df8ab6e7b0bb4e8131f5b32a55',
+      'packages/budgets/src/i18n/field-messages.ts':
+        '21dbc896153760ba6e0b85b4caf4ed1b4f7181c1b3b2d22182a8b7937fb76774',
+      'packages/budgets/src/i18n/inherited-field-catalog.es.ts':
+        'a2c2b0845f21f749dd5f8f478029ec325fe16eddbe3077a6329d194d8633dafa',
+      'packages/budgets/src/i18n/inherited-field-messages.ts':
+        '0791183e81172bde316314c49b0a533fb286696bb0551c571b4668a9645307a8',
+      'packages/budgets/src/i18n/model-catalog.es.ts':
+        '7ae3ef258120829f80ab3395334e64d4585022ca510417368fe473c7ecd660b2',
+      'packages/budgets/src/i18n/model-context-catalog.es.ts':
+        'c846d95335823792ba085cfa0e7858eb24d3abe6fb32ad277491bd28584c608f',
+      'packages/budgets/src/i18n/model-context-messages.ts':
+        '3e5c07a6350dcbfc32d1e704fea66bbe43ca21d9e402c116edf9a685e245efa8',
+      'packages/budgets/src/i18n/model-messages.ts':
+        '6070ddd46cee074279ffa5cc8894db274df713370283783dcb1b5c4f4fc99240',
+      'packages/budgets/src/i18n/model-plural-catalog.es.ts':
+        '54400a9e72c7023496b3d784211455eb736092cfcf73f10aebbcee4af57a4894',
+      'packages/budgets/src/i18n/model-plural-messages.ts':
+        '30c1b4cd3804203f054d2278b3224c398bfc27c87d1b7a958ae3258edbcc05c1',
+      'packages/budgets/src/i18n/package-catalog.es.ts':
+        '93dd1bfe9eeecaf17690d96f1be894eaf614cde031362420c5457c280480ae12',
+      'packages/budgets/src/i18n/package-messages.ts':
+        '797e346b19233093edbbeab3592618fd1b19d18e04e4838177663eac358b478f',
     },
   },
   {
@@ -1793,6 +1836,41 @@ export const stockCatalogProvenance = [
     },
   },
   {
+    packageName: '@happyvertical/smrt-roadmaps',
+    selectedStock: true,
+    requiredProvider: false,
+    publicExport: './i18n/catalog',
+    publicFile: 'packages/roadmaps/dist/i18n/catalog.js',
+    publicSha256:
+      '87d6bf879c33107f3e54ab817de0acf3a0e5ff1a36e5bf2bf312f60463c548d3',
+    payloadSha256:
+      '0a581fe73f8cc9de69ee31e2116d11433fbd477a592dbb992ca44467070b761f',
+    sourceFiles: {
+      'packages/roadmaps/src/i18n/catalog.ts':
+        'c5f5f1cfe03c49d0dfdcc625620c65fc1d2766a97d64087e3ff08b3fcb1c80ba',
+      'packages/roadmaps/src/i18n/field-catalog.es.ts':
+        '86d4c88f90d6c0d16d000515de7dc6ff046f6439afa6364d386fa62c169b4767',
+      'packages/roadmaps/src/i18n/field-messages.ts':
+        'bb29adb1a469976d51799e06a729daee24e63c5daa1b82eb24641d472636dc8e',
+      'packages/roadmaps/src/i18n/inherited-field-catalog.es.ts':
+        '4adda583d2478376c29e60e9445651b9bd0eff5880a3845dade674b2a8729017',
+      'packages/roadmaps/src/i18n/inherited-field-messages.ts':
+        '3e5f1be293835fbfe43ee8c1806831960d46a6599d509f94d17cf677377fd61f',
+      'packages/roadmaps/src/i18n/model-catalog.es.ts':
+        'c3498b852c47859678554ca93211f310d81c09a0fbf56094f4b14a7cde2df01d',
+      'packages/roadmaps/src/i18n/model-messages.ts':
+        '1d4deffd5857e39d0f07b8f0391eba6df418554a5a97941c2cfe8e5b0d7148c0',
+      'packages/roadmaps/src/i18n/model-plural-catalog.es.ts':
+        '797174e2fb8a55cb568cc2360e3ac5922159d48bfdd68d53ceb34c2b4efcd1de',
+      'packages/roadmaps/src/i18n/model-plural-messages.ts':
+        'a3d85dd1aaa729e769455e2a5ab488dc4c375364444cb5df613a1f071cbe0f40',
+      'packages/roadmaps/src/i18n/package-catalog.es.ts':
+        '77c7474847348044948888b672b2683451f90c20a03e5a7a2ea64d80d8a24b28',
+      'packages/roadmaps/src/i18n/package-messages.ts':
+        '929c5ca5717b9f01c0f304e2e72a35f65c2e384373c6492ffe5cdc07707c6164',
+    },
+  },
+  {
     packageName: '@happyvertical/smrt-sales',
     selectedStock: true,
     requiredProvider: false,
@@ -2063,12 +2141,12 @@ export const stockCatalogProvenance = [
     publicSha256:
       'f4d4b7da0305b940391b01e450ce48e296cdc0d091b1d2b571be289a575334a7',
     payloadSha256:
-      '1dd5f715e95b6fa299aa65c69b3ed68b3149a546d2966d97e5ce3c55561a1b65',
+      'f5c9cf9ac71c3ad78a9ed278f00e509bb00d03568b1e5cb515e8193a1efcf4dd',
     sourceFiles: {
       'packages/smrt-svelte/src/i18n/catalog.es.ts':
-        '9e21dfc11ff2de31c7a6a8ec3a4edc3570e86f5c5686a28f000b67d6a24d80fa',
+        'c77f1b7e7a15290c816bedbcc2b5383b6bae3e5f92f7330114fb9aaa06998864',
       'packages/smrt-svelte/src/i18n/catalog.generated.ts':
-        '163cf86a5933b6d34e0a72ff08db6264572dfdd2d703eb4392c089d94ce61387',
+        'b32f14a30961ab9b77747f48588e65be224142fb735e70ad706b3d00dc16f4a5',
       'packages/smrt-svelte/src/i18n/catalog.ts':
         '3a33cafd4e2175725082f2c660f4216ffe703974d2ae8efbd003c1587dfa4b9e',
       'packages/smrt-svelte/src/i18n/server.ts':
@@ -2104,7 +2182,7 @@ export const stockCatalogProvenance = [
       'packages/smrt-svelte/src/i18n/strings.webmcp-ui.ts':
         'b0bd9a355f6a8e75e066e4f77c0d8292dbda7c471c1d68ffc297eb1ee636f92f',
       'packages/smrt-svelte/src/i18n/strings.workspace.ts':
-        'e553662bc6d5ef2970ea19e382e331ccdb750a35dccc4024a630100a4d36d1b5',
+        'c1e62f6e538ed241c83560bcdb42c0c73c32a2f4379e63c2efdd6f61dc5e0f2b',
       'packages/smrt-svelte/src/mcp-apps/strings.ts':
         '796b45449605eef70e68b84b08e4d8be33ff42eaba71f376221b106227486185',
     },
@@ -2498,4 +2576,6 @@ export const stockPackageCatalogs: readonly ApplicationMessageCatalog[] = [
   stock50,
   stock51,
   stock52,
+  stock53,
+  stock54,
 ];

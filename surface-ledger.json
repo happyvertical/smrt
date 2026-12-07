@@ -71,6 +71,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-budgets",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses",
+      "@happyvertical/smrt-approvals"
+    ],
+    "reason": "Planned money per subject plus a deny-by-default spend check. smrt-expenses records actuals and commitment drawdown but holds no plan or limit, and smrt-approvals is a generic decision gate with no money rules; this package binds an approval to an exact amount and reads expenses for the position without changing either."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-bundle-gate",
     "grandfathered": true
   },
@@ -323,6 +333,16 @@
     "kind": "package",
     "name": "@happyvertical/smrt-reports",
     "grandfathered": true
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrt-roadmaps",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-projects",
+      "@happyvertical/smrt-approvals"
+    ],
+    "reason": "Flat per-subject roadmaps (items in one group, blocked-by links, derived readiness, owner sign-off, templates) for any subject record. smrt-projects governance records are project-scoped and carry decisions and questions, not a dependency graph or readiness; smrt-approvals gates one revision-bound decision, not a standing checklist. Work items stay in Work and link by reference, so there is no dependency on smrt-projects."
   },
   {
     "kind": "package",
@@ -968,6 +988,54 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-bookings#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#.",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses#.",
+      "@happyvertical/smrt-approvals#."
+    ],
+    "reason": "The package root: models, collections, BudgetService, the approval kind and the maySpend check. Nothing nearer exposes budgets."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./manifest",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses#./manifest"
+    ],
+    "reason": "Built manifest for registry discovery, the same entry every model package publishes."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./manifest.json",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses#./manifest.json"
+    ],
+    "reason": "Built manifest JSON for registry discovery, the same entry every model package publishes."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./i18n/catalog",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "The package's owned English/Spanish interface defaults must be discoverable before components or lazy routes load; the shared UI catalog owns ui.* defaults, not this package's keys (#5813)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./i18n/catalogs",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./i18n/catalogs",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Deterministic required-production catalog closure for explicit host composition; the runtime root would load application code during inventory (#5813)."
   },
   {
     "kind": "entry-point",
@@ -3274,6 +3342,53 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-roadmaps#.",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#."
+    ],
+    "reason": "Runtime root: models, collections, RoadmapService, templates and the graph rules."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-roadmaps#./i18n/catalog",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "The package's owned English/Spanish interface defaults must be discoverable before components or lazy routes load; the shared UI catalog owns ui.* defaults, not this package's keys (#5813)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-roadmaps#./i18n/catalogs",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./i18n/catalogs",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Deterministic required-production catalog closure for explicit host composition; the runtime root would load application code during inventory (#5813)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-roadmaps#./manifest",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./manifest"
+    ],
+    "reason": "Standard built manifest export every SMRT package ships for registry self-registration."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-roadmaps#./manifest.json",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./manifest.json"
+    ],
+    "reason": "Standard built manifest export (.json spelling) every SMRT package ships."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-sales#.",
     "grandfathered": true
   },
@@ -5006,6 +5121,46 @@
     "kind": "model",
     "name": "@happyvertical/smrt-assets:Folder",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-budgets:Budget",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses:Expense",
+      "@happyvertical/smrt-approvals:ApprovalRequest",
+      "@happyvertical/smrt-projects:ProjectDecision"
+    ],
+    "reason": "The current budget revision for one subject (polymorphic metaType/metaId): planned and cap in minor units, currency, period, revision and an approval projection. Expense holds actuals, ApprovalRequest holds the decision but not the amount's meaning, and ProjectDecision is a project-only governance record."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-budgets:BudgetCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses:ExpenseCollection",
+      "@happyvertical/smrt-approvals:ApprovalRequestCollection"
+    ],
+    "reason": "Collection for Budget: generated list/get plus the service-backed actions (create, revise, close, request and decide approval, link commitments, position, maySpend) on REST, MCP and CLI. ExpenseCollection publishes REST actions only and has no spend check."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-budgets:BudgetCommitment",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses:Expense",
+      "@happyvertical/smrt-commerce:Contract"
+    ],
+    "reason": "A flat link from a budget to a purchase commitment counted against it. Commitments carry no cost-object link and one with no expenses yet is invisible from the expense side, so the budget names them explicitly."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-budgets:BudgetCommitmentCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses:ExpenseCollection"
+    ],
+    "reason": "Read-only collection for BudgetCommitment (list/get); links change only through the budget actions."
   },
   {
     "kind": "model",
@@ -6914,6 +7069,101 @@
     "kind": "model",
     "name": "@happyvertical/smrt-reports:SmrtReportWatermark",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectDecision",
+      "@happyvertical/smrt-approvals:ApprovalEvent"
+    ],
+    "reason": "The one \"blocked by\" link between two items of a roadmap; a requirement and a blocker are the same row. The service refuses cycles on write. No existing junction carries a cycle-checked intra-subject dependency."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapBlockerCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals:ApprovalRequestCollection"
+    ],
+    "reason": "Collection for RoadmapBlocker: reads plus, on RoadmapItemCollection, the service-backed roadmap actions on REST, MCP and CLI. Writes go through RoadmapService, as with the approvals collections."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapChange",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals:ApprovalEvent",
+      "@happyvertical/smrt-projects:ProjectDecision"
+    ],
+    "reason": "Append-only attribution ledger: who (agent or person) changed what on a roadmap. ApprovalEvent is bound to one approval request; this ledger spans a subject and outlives removed items."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapChangeCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals:ApprovalRequestCollection"
+    ],
+    "reason": "Collection for RoadmapChange: reads plus, on RoadmapItemCollection, the service-backed roadmap actions on REST, MCP and CLI. Writes go through RoadmapService, as with the approvals collections."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-tags:Tag",
+      "@happyvertical/smrt-approvals:ApprovalPolicy"
+    ],
+    "reason": "The per-subject bucket (product, design, legal, financial, support, marketing, operations, plus custom) every item sits in exactly once. A tag is many-to-many and unordered; a group is single-membership, ordered and seeded per subject."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapGroupCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals:ApprovalRequestCollection"
+    ],
+    "reason": "Collection for RoadmapGroup: reads plus, on RoadmapItemCollection, the service-backed roadmap actions on REST, MCP and CLI. Writes go through RoadmapService, as with the approvals collections."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapItem",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectDecision",
+      "@happyvertical/smrt-approvals:ApprovalRequest"
+    ],
+    "reason": "One entry in a subject roadmap: group, status, evidence, sign-off state and attribution. ProjectDecision records a question and its outcome, and ApprovalRequest is a single-use gate on one revision; neither is a standing, dependency-aware checklist item."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapItemCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals:ApprovalRequestCollection"
+    ],
+    "reason": "Collection for RoadmapItem: reads plus, on RoadmapItemCollection, the service-backed roadmap actions on REST, MCP and CLI. Writes go through RoadmapService, as with the approvals collections."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectDecision",
+      "@happyvertical/smrt-approvals:ApprovalEvent"
+    ],
+    "reason": "Opaque (externalType, externalId) reference from a roadmap item to a Work record, with completion the Work side reports. Work items are deliberately not modelled here and smrt-projects is not a dependency."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-roadmaps:RoadmapWorkLinkCollection",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals:ApprovalRequestCollection"
+    ],
+    "reason": "Collection for RoadmapWorkLink: reads plus, on RoadmapItemCollection, the service-backed roadmap actions on REST, MCP and CLI. Writes go through RoadmapService, as with the approvals collections."
   },
   {
     "kind": "model",

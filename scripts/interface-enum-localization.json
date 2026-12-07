@@ -326,7 +326,7 @@
       "objectRef": "@happyvertical/smrt-chat:AgentSession",
       "field": "status",
       "sourcePath": "packages/chat/src/models/AgentSession.ts",
-      "sourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b",
+      "sourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24",
       "values": [
         "active",
         "closed",

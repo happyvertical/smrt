@@ -168,10 +168,26 @@
     "descriptionKey": null
   },
   {
+    "package": "budgets",
+    "objectRef": "@happyvertical/smrt-budgets:Budget",
+    "sourcePath": "packages/budgets/src/models/Budget.ts",
+    "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+    "labelKey": "budgets.models.Budget.label",
+    "descriptionKey": "budgets.models.Budget.description"
+  },
+  {
+    "package": "budgets",
+    "objectRef": "@happyvertical/smrt-budgets:BudgetCommitment",
+    "sourcePath": "packages/budgets/src/models/BudgetCommitment.ts",
+    "sourceSha256": "01a8d811c1e677f2d08e332c4b97097250c728fa6e5ea682c2d4543d033cc7fc",
+    "labelKey": "budgets.models.BudgetCommitment.label",
+    "descriptionKey": "budgets.models.BudgetCommitment.description"
+  },
+  {
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:AgentSession",
     "sourcePath": "packages/chat/src/models/AgentSession.ts",
-    "sourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b",
+    "sourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24",
     "labelKey": "chat.models.AgentSession.label",
     "descriptionKey": "chat.models.AgentSession.description"
   },
@@ -211,7 +227,7 @@
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:ChatThread",
     "sourcePath": "packages/chat/src/models/ChatThread.ts",
-    "sourceSha256": "43a90c12f5be190705dad00d6f8de494ab3c4929a0a07ac8fd14443e7c17af49",
+    "sourceSha256": "be2f9893e49166b36224ec51ede5271d04a36ba181b097546b3736e3ebbf4734",
     "labelKey": "chat.models.ChatThread.label",
     "descriptionKey": "chat.models.ChatThread.description"
   },
@@ -1558,6 +1574,46 @@
     "sourceSha256": "7b5c72be571be0c52af646ffb22fac07defbeb297d26439c2ef0a6fa135a26e4",
     "labelKey": "reports.models.SmrtReportWatermark.label",
     "descriptionKey": null
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapBlocker.ts",
+    "sourceSha256": "8fc70787bc377f2b72a8fb8e5e85336b1b3483120e955d736bff92ab99639e91",
+    "labelKey": "roadmaps.models.RoadmapBlocker.label",
+    "descriptionKey": "roadmaps.models.RoadmapBlocker.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapChange.ts",
+    "sourceSha256": "c2f5f1250afbb78c5663324841bd181fbf63bd667ed115567a9f36131ca7abd6",
+    "labelKey": "roadmaps.models.RoadmapChange.label",
+    "descriptionKey": "roadmaps.models.RoadmapChange.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
+    "sourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846",
+    "labelKey": "roadmaps.models.RoadmapGroup.label",
+    "descriptionKey": "roadmaps.models.RoadmapGroup.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
+    "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
+    "labelKey": "roadmaps.models.RoadmapItem.label",
+    "descriptionKey": "roadmaps.models.RoadmapItem.description"
+  },
+  {
+    "package": "roadmaps",
+    "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
+    "sourcePath": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
+    "sourceSha256": "d2519126489c2f9934a9b6943b73134aa1008c98dbc8fae9e910fcdefe017ea0",
+    "labelKey": "roadmaps.models.RoadmapWorkLink.label",
+    "descriptionKey": "roadmaps.models.RoadmapWorkLink.description"
   },
   {
     "package": "sales",
