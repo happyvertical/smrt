@@ -34,15 +34,23 @@ const BUILTIN_ENVIRONMENT_SECRETS = 'builtin:environment-secrets';
  * configured provider. `password` sign-in is probed by the module
  * `@happyvertical/smrt-users` ships; the two `builtin:` entries are the
  * stand-in asset store (a directory) and secret store (environment variables)
- * probed here. Real providers (OIDC, S3-compatible storage, an external
- * secret store) name their own module through the setting.
+ * probed here. The `managed` secrets provider reuses the environment check:
+ * its real mechanism is `SMRT_SECRET_MASTER_KEY` plus the database secret
+ * store, so list the variables that must be present in
+ * `SMRT_SECRETS_REQUIRED`. Providers without a default (an external secret
+ * store) name their own module through the setting; any
+ * `SMRT_*_READINESS_MODULE` also accepts the `builtin:local-files` and
+ * `builtin:environment-secrets` specifiers.
  */
 const DEFAULT_READINESS_MODULES: Readonly<
   Record<ReadinessComponent, Readonly<Record<string, string>>>
 > = Object.freeze({
   authentication: { password: '@happyvertical/smrt-users' },
   assets: { 'local-files': BUILTIN_LOCAL_FILES },
-  secrets: { environment: BUILTIN_ENVIRONMENT_SECRETS },
+  secrets: {
+    environment: BUILTIN_ENVIRONMENT_SECRETS,
+    managed: BUILTIN_ENVIRONMENT_SECRETS,
+  },
 });
 
 /** Prove `SMRT_ASSETS_DIR` is an existing absolute directory the process can write. */

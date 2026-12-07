@@ -47,6 +47,29 @@ describe('default stand-in readiness (#4864)', () => {
     ).rejects.toThrow('secrets provider readiness');
   });
 
+  it('uses the environment secrets check for the managed provider and the builtin: specifier', async () => {
+    const make = (environment: Record<string, string>) =>
+      createProviderReadinessProbe('secrets', context('managed'), {
+        environment,
+      });
+    await expect(
+      make({
+        SMRT_SECRETS_REQUIRED: 'SMRT_SECRET_MASTER_KEY',
+        SMRT_SECRET_MASTER_KEY: 'k',
+      })(),
+    ).resolves.toBeUndefined();
+    await expect(
+      make({ SMRT_SECRETS_REQUIRED: 'SMRT_SECRET_MASTER_KEY' })(),
+    ).rejects.toThrow('secrets provider readiness');
+    const explicit = createProviderReadinessProbe('secrets', context('vault'), {
+      environment: {
+        SMRT_SECRETS_READINESS_MODULE: 'builtin:environment-secrets',
+        SMRT_SECRETS_REQUIRED: 'A',
+      },
+    });
+    await expect(explicit()).rejects.toThrow('secrets provider readiness');
+  });
+
   it('still requires a named module for providers without a default', async () => {
     const probe = createProviderReadinessProbe(
       'assets',
