@@ -161079,35 +161079,6 @@
         "current-owned-interface-or-metadata-addition"
       ],
       "currentSourceSha256": "e417aefe4100100f23fef843e59e3c40be853c669d3937ee3e35db10e5135cb6"
-    },
-    {
-      "path": "packages/users/src/services/AccountSessionService.ts",
-      "owner": "users-6018",
-      "classification": "protocol",
-      "rationale": "API data and errors; no shipped UI renders them. label is client-reported text or an English fallback; kind and device give a consumer the provenance to localize it.",
-      "evidence": [
-        {
-          "method": "Author source review by the implementing agent (not an independent review)",
-          "issue": 6018,
-          "sourceSha256": "72901c08ca10b5ff15c4858bb3bfd8900e73d870a05c2da56390251b0fea09b0",
-          "details": {
-            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
-            "literals": [
-              "Browser",
-              "Command line",
-              "Mobile app",
-              "PIN sign-in",
-              "Session",
-              "Command line, approved from",
-              "error and MCP tool texts"
-            ]
-          }
-        }
-      ],
-      "sourceTags": [
-        "current-owned-interface-or-metadata-addition"
-      ],
-      "currentSourceSha256": "72901c08ca10b5ff15c4858bb3bfd8900e73d870a05c2da56390251b0fea09b0"
     }
   ]
 }
