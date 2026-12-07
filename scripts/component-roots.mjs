@@ -51,6 +51,7 @@ export const NO_ROOT_ELEMENT = {
   'packages/smrt-svelte/src/components/cookbook/CookbookApp.svelte': CHILD,
   'packages/smrt-svelte/src/components/command-palette/CommandPalette.svelte': CHILD,
   'packages/smrt-svelte/src/Provider.svelte': SLOT,
+  'packages/projects/src/svelte/questions/ProjectQuestionReviewModal.svelte': CHILD,
   'packages/ingestion/src/svelte/components/IntakeInbox.svelte': CHILD,
   'packages/ingestion/src/svelte/components/IntakeReview.svelte': CHILD,
   'packages/ingestion/src/svelte/components/IntakeWorkspace.svelte': CHILD,

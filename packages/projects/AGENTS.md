@@ -77,6 +77,13 @@ actor come only from the host, and the host owns cookie origin checks.
   visibility, waiting flag and spend. An answer request key replays only while
   the question is still at the revision that answer produced.
 
+Screens (`./svelte/questions`): card, review modal, home stepper and waiting
+list. A host calls `setProjectQuestionsHost({ client, resolveMediaUrl })`, with
+`createProjectQuestionsRestClient({ basePath })` where `rest()` is mounted.
+Imports from the server side are type-only. Every action is a registry
+operation; media loads only from a URL the host resolver returned, and `can`
+only hides controls (the server authorizes).
+
 ## Models
 
 | Model | Key Fields | Notes |
