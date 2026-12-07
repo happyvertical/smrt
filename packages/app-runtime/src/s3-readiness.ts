@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { FilesystemInterface } from '@happyvertical/files';
+import { importOptionalDependency } from '@happyvertical/smrt-core';
 
 /** Reserved key prefix for readiness probe objects. */
 export const S3_READINESS_PREFIX = '.smrt-readiness/';
@@ -73,7 +74,13 @@ function readSettings(environment: Environment): S3Settings {
 }
 
 async function openS3(settings: S3Settings): Promise<FilesystemInterface> {
-  const files = await import('@happyvertical/files');
+  // Loaded through the optional-dependency boundary so desktop and SSR bundles
+  // never follow the files SDK (it reaches googleapis); a cloud deployment
+  // with S3 assets already has it installed.
+  const files = (await importOptionalDependency(
+    '@happyvertical/files',
+    'Install @happyvertical/files to use the built-in S3 readiness check.',
+  )) as typeof import('@happyvertical/files');
   return files.getFilesystem({
     type: 's3',
     bucket: settings.bucket,
