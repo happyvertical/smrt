@@ -119,6 +119,8 @@ export function stripJsCommentsPreservingLines(source: string): string {
   const out: string[] = [];
   let index = 0;
   let quote: "'" | '"' | '`' | null = null;
+  let braceDepth = 0;
+  const templateBraceStack: number[] = [];
   let lastSigChar = '';
   let prevTwoSig = '';
   let lastWord = '';
@@ -131,6 +133,17 @@ export function stripJsCommentsPreservingLines(source: string): string {
       out.push(ch);
       if (ch === '\\' && index + 1 < source.length) {
         out.push(source[index + 1]);
+        index += 2;
+        continue;
+      }
+      if (quote === '`' && ch === '$' && next === '{') {
+        out.push('{');
+        braceDepth += 1;
+        templateBraceStack.push(braceDepth);
+        quote = null;
+        prevTwoSig = '${';
+        lastSigChar = '{';
+        lastWord = '';
         index += 2;
         continue;
       }
@@ -147,6 +160,36 @@ export function stripJsCommentsPreservingLines(source: string): string {
     if (ch === "'" || ch === '"' || ch === '`') {
       quote = ch;
       out.push(ch);
+      index += 1;
+      continue;
+    }
+
+    if (ch === '{') {
+      braceDepth += 1;
+      out.push(ch);
+      prevTwoSig = `${lastSigChar}{`;
+      lastSigChar = '{';
+      lastWord = '';
+      index += 1;
+      continue;
+    }
+
+    if (ch === '}') {
+      out.push(ch);
+      if (
+        templateBraceStack.length > 0 &&
+        templateBraceStack[templateBraceStack.length - 1] === braceDepth
+      ) {
+        templateBraceStack.pop();
+        braceDepth -= 1;
+        quote = '`';
+        index += 1;
+        continue;
+      }
+      if (braceDepth > 0) braceDepth -= 1;
+      prevTwoSig = `${lastSigChar}}`;
+      lastSigChar = '}';
+      lastWord = '';
       index += 1;
       continue;
     }
@@ -218,6 +261,7 @@ export function stripJsCommentsPreservingLines(source: string): string {
       code === 95 ||
       code === 36
     ) {
+      const precededByDot = lastSigChar === '.';
       const wordStart = index;
       index += 1;
       while (index < source.length) {
@@ -239,7 +283,7 @@ export function stripJsCommentsPreservingLines(source: string): string {
       const tail = word[word.length - 1];
       prevTwoSig = `${lastSigChar}${tail}`;
       lastSigChar = tail;
-      lastWord = word;
+      lastWord = precededByDot ? '' : word;
       continue;
     }
 
@@ -378,6 +422,7 @@ function skipBracedExpression(source: string, start: number): number {
   let index = start;
   let depth = 0;
   let quote: "'" | '"' | '`' | null = null;
+  const templateBraceStack: number[] = [];
   let lastSigChar = '';
   let prevTwoSig = '';
   let lastWord = '';
@@ -399,6 +444,16 @@ function skipBracedExpression(source: string, start: number): number {
 
     if (quote !== null) {
       if (ch === '\\' && index + 1 < source.length) {
+        index += 2;
+        continue;
+      }
+      if (quote === '`' && ch === '$' && next === '{') {
+        depth += 1;
+        templateBraceStack.push(depth);
+        quote = null;
+        prevTwoSig = '${';
+        lastSigChar = '{';
+        lastWord = '';
         index += 2;
         continue;
       }
@@ -473,6 +528,16 @@ function skipBracedExpression(source: string, start: number): number {
       continue;
     }
     if (ch === '}') {
+      if (
+        templateBraceStack.length > 0 &&
+        templateBraceStack[templateBraceStack.length - 1] === depth
+      ) {
+        templateBraceStack.pop();
+        depth -= 1;
+        quote = '`';
+        index += 1;
+        continue;
+      }
       depth -= 1;
       prevTwoSig = `${lastSigChar}}`;
       lastSigChar = '}';
@@ -489,6 +554,7 @@ function skipBracedExpression(source: string, start: number): number {
       code === 95 ||
       code === 36
     ) {
+      const precededByDot = lastSigChar === '.';
       const wordStart = index;
       index += 1;
       while (index < source.length) {
@@ -505,10 +571,11 @@ function skipBracedExpression(source: string, start: number): number {
           break;
         }
       }
-      lastWord = source.slice(wordStart, index);
-      const tail = lastWord[lastWord.length - 1];
+      const word = source.slice(wordStart, index);
+      const tail = word[word.length - 1];
       prevTwoSig = `${lastSigChar}${tail}`;
       lastSigChar = tail;
+      lastWord = precededByDot ? '' : word;
       continue;
     }
 
@@ -592,10 +659,18 @@ function scanOpenTagAt(
       const quote = valChar;
       index += 1;
       const valueStart = index;
-      while (index < source.length && source[index] !== quote) index += 1;
+      let hasInterpolation = false;
+      while (index < source.length && source[index] !== quote) {
+        if (source[index] === '{') {
+          hasInterpolation = true;
+          index = skipBracedExpression(source, index);
+        } else {
+          index += 1;
+        }
+      }
       if (captureAttrs) {
         attributes.set(attrName, {
-          kind: 'literal',
+          kind: hasInterpolation ? 'expression' : 'literal',
           value: source.slice(valueStart, index),
         });
       }
@@ -1125,7 +1200,10 @@ function isJsIdentPart(code: number): boolean {
   return isJsIdentStart(code) || (code >= 48 && code <= 57);
 }
 
-function canStartRegexAfter(prev: JsNode | undefined): boolean {
+function canStartRegexAfter(
+  prev: JsNode | undefined,
+  prevPrev: JsNode | undefined,
+): boolean {
   if (!prev) return true;
   if (prev.kind === 'punct') {
     return (
@@ -1136,6 +1214,9 @@ function canStartRegexAfter(prev: JsNode | undefined): boolean {
     );
   }
   if (prev.kind === 'ident') {
+    if (prevPrev?.kind === 'punct' && prevPrev.value === '.') {
+      return false;
+    }
     return JS_REGEX_PRECEDING_KEYWORDS.has(prev.value);
   }
   return false;
@@ -1182,11 +1263,17 @@ function parseJsTokenTree(stripped: string): JsNode[] {
       const start = index;
       index += 1;
       let unescaped = '';
+      let hasTemplateInterpolation = false;
       while (index < stripped.length) {
         const cur = stripped[index];
         if (cur === '\\' && index + 1 < stripped.length) {
           unescaped += stripped[index + 1];
           index += 2;
+          continue;
+        }
+        if (quote === '`' && cur === '$' && stripped[index + 1] === '{') {
+          hasTemplateInterpolation = true;
+          index = skipBracedExpression(stripped, index + 1);
           continue;
         }
         if (cur === quote) {
@@ -1196,19 +1283,28 @@ function parseJsTokenTree(stripped: string): JsNode[] {
         unescaped += cur;
         index += 1;
       }
-      currentList().push({
-        kind: 'string',
-        value: unescaped,
-        raw: stripped.slice(start, index),
-        offset: start,
-      });
+      if (hasTemplateInterpolation) {
+        currentList().push({
+          kind: 'punct',
+          value: 'template-expr',
+          offset: start,
+        });
+      } else {
+        currentList().push({
+          kind: 'string',
+          value: unescaped,
+          raw: stripped.slice(start, index),
+          offset: start,
+        });
+      }
       continue;
     }
 
     if (ch === '/') {
       const list = currentList();
       const prev = list[list.length - 1];
-      if (canStartRegexAfter(prev)) {
+      const prevPrev = list[list.length - 2];
+      if (canStartRegexAfter(prev, prevPrev)) {
         const start = index;
         index += 1;
         let inClass = false;
@@ -1397,36 +1493,525 @@ function splitByComma(nodes: readonly JsNode[]): JsNode[][] {
   return parts;
 }
 
-/**
- * Canonical shallow-resolved object literal (`{ ... }` or `Object.assign(...)`),
- * preserving exact JavaScript source-order overwrite semantics across explicit
- * properties and `...spread` entries.
- */
-interface ResolvedConfigObject {
-  readonly id: number;
-  readonly props: ReadonlyMap<string, readonly JsNode[]>;
+type RelevantKey = 'server' | 'watch' | 'ignored' | 'build' | 'lib';
+const RELEVANT_KEYS: readonly RelevantKey[] = [
+  'server',
+  'watch',
+  'ignored',
+  'build',
+  'lib',
+];
+const RELEVANT_KEY_SET = new Set<string>(RELEVANT_KEYS);
+
+interface PropSlot {
+  readonly mayExist: boolean;
+  readonly mustExist: boolean;
+  readonly value: AbstractVal;
 }
 
 /**
- * One reachable exported configuration branch: an ordered sequence of
- * `ResolvedConfigObject`s combined by `mergeConfig(base, override)`. Distinct
- * `return` paths or `? A : B` ternary arms form separate `ConfigBranch`
- * entries, and EVERY serve-reachable branch must exclude `.smrt` (without
- * exceeding the analysis budget) to suppress `design/smrt-vite-watch-loop`.
+ * Finite `O(1)` abstract domain value summarizing any Vite config expression
+ * across the 5 relevant config keys (`server`, `watch`, `ignored`, `build`, `lib`).
+ * Every `joinVal`, shallow spread, and `mergeViteConfigs` operation runs in
+ * bounded `O(1)` space—eliminating branch-list and merge-sequence blowups while
+ * preserving sound `unknown` results on unresolved arms.
  */
-type ConfigBranch = readonly ResolvedConfigObject[];
+interface AbstractVal {
+  readonly kind: 'unknown' | 'exact';
+  readonly mustBePlainObject: boolean;
+  readonly mustBeArray: boolean;
+  readonly mustBeNull: boolean;
+  readonly mustBeUndefined: boolean;
+  readonly mustBeNullish: boolean;
+  readonly mustBeTruthyNonNullish: boolean;
+  readonly mustCoverSmrtIgnore: boolean;
+  readonly mustExcludeAsWatchVal: boolean;
+  readonly mayHaveUnknownKeys: boolean;
+  readonly props: Readonly<Partial<Record<RelevantKey, PropSlot>>>;
+  readonly callable?: {
+    readonly params: readonly JsNode[];
+    readonly body: readonly JsNode[];
+    readonly isBlockBody: boolean;
+  };
+}
 
-const MAX_BRANCHES_PER_EXPR = 64;
-const MAX_ANALYSIS_STEPS = 20_000;
+const UNKNOWN_VAL: AbstractVal = {
+  kind: 'unknown',
+  mustBePlainObject: false,
+  mustBeArray: false,
+  mustBeNull: false,
+  mustBeUndefined: false,
+  mustBeNullish: false,
+  mustBeTruthyNonNullish: false,
+  mustCoverSmrtIgnore: false,
+  mustExcludeAsWatchVal: false,
+  mayHaveUnknownKeys: true,
+  props: {},
+};
+
+const NULL_VAL: AbstractVal = {
+  kind: 'exact',
+  mustBePlainObject: false,
+  mustBeArray: false,
+  mustBeNull: true,
+  mustBeUndefined: false,
+  mustBeNullish: true,
+  mustBeTruthyNonNullish: false,
+  mustCoverSmrtIgnore: false,
+  mustExcludeAsWatchVal: true,
+  mayHaveUnknownKeys: false,
+  props: {},
+};
+
+const UNDEFINED_VAL: AbstractVal = {
+  kind: 'exact',
+  mustBePlainObject: false,
+  mustBeArray: false,
+  mustBeNull: false,
+  mustBeUndefined: true,
+  mustBeNullish: true,
+  mustBeTruthyNonNullish: false,
+  mustCoverSmrtIgnore: false,
+  mustExcludeAsWatchVal: false,
+  mayHaveUnknownKeys: false,
+  props: {},
+};
+
+const FALSE_VAL: AbstractVal = {
+  kind: 'exact',
+  mustBePlainObject: false,
+  mustBeArray: false,
+  mustBeNull: false,
+  mustBeUndefined: false,
+  mustBeNullish: false,
+  mustBeTruthyNonNullish: false,
+  mustCoverSmrtIgnore: false,
+  mustExcludeAsWatchVal: false,
+  mayHaveUnknownKeys: false,
+  props: {},
+};
+
+const TRUE_VAL: AbstractVal = {
+  kind: 'exact',
+  mustBePlainObject: false,
+  mustBeArray: false,
+  mustBeNull: false,
+  mustBeUndefined: false,
+  mustBeNullish: false,
+  mustBeTruthyNonNullish: true,
+  mustCoverSmrtIgnore: false,
+  mustExcludeAsWatchVal: false,
+  mayHaveUnknownKeys: false,
+  props: {},
+};
+
+function makePrimitiveVal(opts: {
+  truthy: boolean;
+  coversSmrt: boolean;
+}): AbstractVal {
+  return {
+    kind: 'exact',
+    mustBePlainObject: false,
+    mustBeArray: false,
+    mustBeNull: false,
+    mustBeUndefined: false,
+    mustBeNullish: false,
+    mustBeTruthyNonNullish: opts.truthy,
+    mustCoverSmrtIgnore: opts.coversSmrt,
+    mustExcludeAsWatchVal: false,
+    mayHaveUnknownKeys: false,
+    props: {},
+  };
+}
+
+function makeArrayVal(coversSmrt: boolean): AbstractVal {
+  return {
+    kind: 'exact',
+    mustBePlainObject: false,
+    mustBeArray: true,
+    mustBeNull: false,
+    mustBeUndefined: false,
+    mustBeNullish: false,
+    mustBeTruthyNonNullish: true,
+    mustCoverSmrtIgnore: coversSmrt,
+    mustExcludeAsWatchVal: false,
+    mayHaveUnknownKeys: false,
+    props: {},
+  };
+}
+
+function makePlainObjectVal(
+  props: Partial<Record<RelevantKey, PropSlot>>,
+  mayHaveUnknownKeys: boolean,
+): AbstractVal {
+  const ignoredSlot = props.ignored;
+  const coversViaIgnored = Boolean(
+    ignoredSlot?.mustExist &&
+      ignoredSlot.value.kind === 'exact' &&
+      ignoredSlot.value.mustCoverSmrtIgnore,
+  );
+  return {
+    kind: 'exact',
+    mustBePlainObject: true,
+    mustBeArray: false,
+    mustBeNull: false,
+    mustBeUndefined: false,
+    mustBeNullish: false,
+    mustBeTruthyNonNullish: true,
+    mustCoverSmrtIgnore: false,
+    mustExcludeAsWatchVal: coversViaIgnored,
+    mayHaveUnknownKeys,
+    props,
+  };
+}
+
+function getSlot(val: AbstractVal, key: RelevantKey): PropSlot {
+  if (val.kind === 'unknown') {
+    return { mayExist: true, mustExist: false, value: UNKNOWN_VAL };
+  }
+  const direct = val.props[key];
+  if (direct) return direct;
+  if (val.mustBeNullish) {
+    return { mayExist: false, mustExist: false, value: UNDEFINED_VAL };
+  }
+  if (val.mayHaveUnknownKeys || !val.mustBePlainObject) {
+    return { mayExist: true, mustExist: false, value: UNKNOWN_VAL };
+  }
+  return { mayExist: false, mustExist: false, value: UNDEFINED_VAL };
+}
+
+function pruneValDepth(val: AbstractVal, maxDepth: number): AbstractVal {
+  if (val.kind === 'unknown' || maxDepth <= 0) {
+    return {
+      ...val,
+      props: {},
+      callable: undefined,
+    };
+  }
+  const prunedProps: Partial<Record<RelevantKey, PropSlot>> = {};
+  for (const key of RELEVANT_KEYS) {
+    const slot = val.props[key];
+    if (!slot) continue;
+    prunedProps[key] = {
+      mayExist: slot.mayExist,
+      mustExist: slot.mustExist,
+      value: pruneValDepth(slot.value, maxDepth - 1),
+    };
+  }
+  return { ...val, props: prunedProps };
+}
+
+function joinVal(a: AbstractVal, b: AbstractVal, depth = 0): AbstractVal {
+  if (depth > 4 || a.kind === 'unknown' || b.kind === 'unknown') {
+    return UNKNOWN_VAL;
+  }
+  const props: Partial<Record<RelevantKey, PropSlot>> = {};
+  for (const key of RELEVANT_KEYS) {
+    const sa = getSlot(a, key);
+    const sb = getSlot(b, key);
+    if (!sa.mayExist && !sb.mayExist) continue;
+    const joinedValue =
+      sa.mayExist && sb.mayExist
+        ? joinVal(sa.value, sb.value, depth + 1)
+        : sa.mayExist
+          ? sa.value
+          : sb.value;
+    props[key] = {
+      mayExist: sa.mayExist || sb.mayExist,
+      mustExist: sa.mustExist && sb.mustExist,
+      value: joinedValue,
+    };
+  }
+  return {
+    kind: 'exact',
+    mustBePlainObject: a.mustBePlainObject && b.mustBePlainObject,
+    mustBeArray: a.mustBeArray && b.mustBeArray,
+    mustBeNull: a.mustBeNull && b.mustBeNull,
+    mustBeUndefined: a.mustBeUndefined && b.mustBeUndefined,
+    mustBeNullish: a.mustBeNullish && b.mustBeNullish,
+    mustBeTruthyNonNullish:
+      a.mustBeTruthyNonNullish && b.mustBeTruthyNonNullish,
+    mustCoverSmrtIgnore: a.mustCoverSmrtIgnore && b.mustCoverSmrtIgnore,
+    mustExcludeAsWatchVal: a.mustExcludeAsWatchVal && b.mustExcludeAsWatchVal,
+    mayHaveUnknownKeys: a.mayHaveUnknownKeys || b.mayHaveUnknownKeys,
+    props,
+  };
+}
+
+/**
+ * Abstract counterpart of Vite 8's `mergeConfigRecursively(defaults, overrides)`
+ * in `O(1)` time and `O(1)` memory. Matches Vite's exact `if (value == null) continue;`
+ * skip rule, array concatenation on `ignored`, and recursive plain-object merge.
+ */
+function mergeViteConfigs(
+  defaults: AbstractVal,
+  overrides: AbstractVal,
+  depth = 0,
+): AbstractVal {
+  if (
+    depth > 4 ||
+    defaults.kind === 'unknown' ||
+    overrides.kind === 'unknown' ||
+    !defaults.mustBePlainObject ||
+    !overrides.mustBePlainObject
+  ) {
+    return UNKNOWN_VAL;
+  }
+
+  const mergePresentProperty = (
+    key: RelevantKey,
+    existing: AbstractVal,
+    incoming: AbstractVal,
+  ): AbstractVal => {
+    if (existing.kind === 'unknown' || incoming.kind === 'unknown') {
+      return UNKNOWN_VAL;
+    }
+    if (incoming.mustBeNullish) {
+      return existing;
+    }
+    if (existing.mustBeNullish) {
+      return incoming;
+    }
+    if (key === 'ignored' && (existing.mustBeArray || incoming.mustBeArray)) {
+      return makeArrayVal(
+        existing.mustCoverSmrtIgnore || incoming.mustCoverSmrtIgnore,
+      );
+    }
+    if (existing.mustBePlainObject && incoming.mustBePlainObject) {
+      return mergeViteConfigs(existing, incoming, depth + 1);
+    }
+    if (
+      !existing.mustBePlainObject &&
+      !incoming.mustBePlainObject &&
+      !existing.mustBeArray &&
+      !incoming.mustBeArray
+    ) {
+      return incoming;
+    }
+    return UNKNOWN_VAL;
+  };
+
+  const mergedProps: Partial<Record<RelevantKey, PropSlot>> = {};
+  for (const key of RELEVANT_KEYS) {
+    const sa = getSlot(defaults, key);
+    const sb = getSlot(overrides, key);
+    if (!sa.mayExist && !sb.mayExist) continue;
+    if (!sb.mayExist) {
+      mergedProps[key] = sa;
+      continue;
+    }
+    if (sb.mustExist && sb.value.kind === 'exact' && sb.value.mustBeNullish) {
+      if (sa.mayExist) mergedProps[key] = sa;
+      continue;
+    }
+    if (!sa.mayExist) {
+      const mayBeNullish =
+        sb.value.kind === 'unknown' ||
+        (!sb.value.mustBeTruthyNonNullish && !sb.value.mustBePlainObject);
+      mergedProps[key] = {
+        mayExist: true,
+        mustExist: sb.mustExist && !mayBeNullish,
+        value: sb.value,
+      };
+      continue;
+    }
+    if (sa.mustExist && sb.mustExist) {
+      mergedProps[key] = {
+        mayExist: true,
+        mustExist: true,
+        value: mergePresentProperty(key, sa.value, sb.value),
+      };
+      continue;
+    }
+    const bothPresent = mergePresentProperty(key, sa.value, sb.value);
+    const fallback = sa.mayExist ? sa.value : sb.value;
+    mergedProps[key] = {
+      mayExist: true,
+      mustExist: sa.mustExist,
+      value: joinVal(bothPresent, fallback, depth + 1),
+    };
+  }
+
+  return makePlainObjectVal(
+    mergedProps,
+    defaults.mayHaveUnknownKeys || overrides.mayHaveUnknownKeys,
+  );
+}
+
+interface CallbackEnvScope {
+  readonly commandIdent: string | null;
+  readonly envIdent: string | null;
+  readonly shadowed: ReadonlySet<string>;
+}
+
+const NO_ENV_SCOPE: CallbackEnvScope = {
+  commandIdent: null,
+  envIdent: null,
+  shadowed: new Set(),
+};
+
+function collectDeclaredNamesInTokens(tokens: readonly JsNode[]): Set<string> {
+  const names = new Set<string>();
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.kind === 'ident') {
+      if (tok.value === 'const' || tok.value === 'let' || tok.value === 'var') {
+        const target = tokens[i + 1];
+        if (target?.kind === 'ident') {
+          names.add(target.value);
+        } else if (target?.kind === 'group' && target.open === '{') {
+          for (const entry of splitByComma(target.children)) {
+            const colon = entry.findIndex((t) => isPunct(t, ':'));
+            const bound = colon !== -1 ? entry[colon + 1] : entry[0];
+            if (bound?.kind === 'ident') names.add(bound.value);
+          }
+        }
+        continue;
+      }
+      if (tok.value === 'function') {
+        const fnName = tokens[i + 1];
+        if (fnName?.kind === 'ident') {
+          names.add(fnName.value);
+        }
+        continue;
+      }
+      const nextTok = tokens[i + 1];
+      const isAssign =
+        nextTok?.kind === 'punct' &&
+        (nextTok.value === '=' ||
+          (nextTok.value.endsWith('=') &&
+            nextTok.value !== '==' &&
+            nextTok.value !== '===' &&
+            nextTok.value !== '!=' &&
+            nextTok.value !== '!=='));
+      if (isAssign && !isPunct(tokens[i - 1], '.')) {
+        names.add(tok.value);
+      }
+      continue;
+    }
+    if (tok.kind === 'group' && tok.open === '{') {
+      for (const nested of collectDeclaredNamesInTokens(tok.children)) {
+        names.add(nested);
+      }
+    }
+  }
+  return names;
+}
+
+function extractCallbackEnvScope(
+  rawParamTokens: readonly JsNode[],
+  bodyTokens: readonly JsNode[],
+  isBlockBody: boolean,
+): CallbackEnvScope {
+  let paramTokens = rawParamTokens;
+  if (isIdent(paramTokens[0], 'async')) {
+    paramTokens = paramTokens.slice(1);
+  }
+  if (
+    paramTokens.length >= 1 &&
+    paramTokens[0].kind === 'group' &&
+    paramTokens[0].open === '('
+  ) {
+    paramTokens = paramTokens[0].children;
+  }
+
+  const firstParam = splitByComma(paramTokens)[0] ?? [];
+  let commandIdent: string | null = null;
+  let envIdent: string | null = null;
+  const paramDeclared = new Set<string>();
+
+  for (const part of splitByComma(paramTokens)) {
+    if (isIdent(part[0])) paramDeclared.add(part[0].value);
+    else if (part[0]?.kind === 'group' && part[0].open === '{') {
+      for (const field of splitByComma(part[0].children)) {
+        const colon = field.findIndex((t) => isPunct(t, ':'));
+        const bound = colon !== -1 ? field[colon + 1] : field[0];
+        if (isIdent(bound)) paramDeclared.add(bound.value);
+      }
+    }
+  }
+
+  if (
+    firstParam.length >= 1 &&
+    firstParam[0].kind === 'group' &&
+    firstParam[0].open === '{'
+  ) {
+    for (const field of splitByComma(firstParam[0].children)) {
+      if (field.length === 0) continue;
+      const eqIdx = field.findIndex((t) => isPunct(t, '='));
+      const lhs = eqIdx === -1 ? field : field.slice(0, eqIdx);
+      const colonIdx = lhs.findIndex((t) => isPunct(t, ':'));
+      if (colonIdx === -1 && lhs.length === 1 && isIdent(lhs[0], 'command')) {
+        commandIdent = 'command';
+      } else if (
+        colonIdx === 1 &&
+        isIdent(lhs[0], 'command') &&
+        isIdent(lhs[2])
+      ) {
+        commandIdent = lhs[2].value;
+      }
+    }
+  } else if (firstParam.length >= 1 && isIdent(firstParam[0])) {
+    const candidate = firstParam[0].value;
+    if (
+      firstParam.length === 1 ||
+      isPunct(firstParam[1], ':') ||
+      isPunct(firstParam[1], '=')
+    ) {
+      envIdent = candidate;
+    }
+  }
+
+  const bodyShadowed = isBlockBody
+    ? collectDeclaredNamesInTokens(bodyTokens)
+    : new Set<string>();
+  if (commandIdent && bodyShadowed.has(commandIdent)) {
+    commandIdent = null;
+  }
+  if (envIdent && bodyShadowed.has(envIdent)) {
+    envIdent = null;
+  }
+
+  const shadowed = new Set<string>([...paramDeclared, ...bodyShadowed]);
+  return { commandIdent, envIdent, shadowed };
+}
+
+function stripTsTypeAssertions(tokens: readonly JsNode[]): readonly JsNode[] {
+  for (let i = 1; i < tokens.length; i += 1) {
+    if (isIdent(tokens[i], 'as') || isIdent(tokens[i], 'satisfies')) {
+      return tokens.slice(0, i);
+    }
+  }
+  return tokens;
+}
+
+const MAX_ANALYSIS_STEPS = 25_000;
 const MAX_EVAL_DEPTH = 64;
+
+type ServeConditionVerdict = 'true' | 'false' | 'unknown';
+
+function splitByOperator(
+  tokens: readonly JsNode[],
+  op: '||' | '&&',
+): JsNode[][] {
+  const parts: JsNode[][] = [];
+  let start = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (isPunct(tokens[i], op)) {
+      parts.push(tokens.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (parts.length > 0) {
+    parts.push(tokens.slice(start));
+  }
+  return parts;
+}
 
 class ViteConfigAnalyzer {
   private readonly bindings: BindingMap;
   private readonly singleExprMemo = new Map<string, readonly JsNode[]>();
-  private readonly branchesMemo = new Map<string, ConfigBranch[]>();
-  private readonly ignoredMemo = new Map<string, boolean>();
-  private readonly objectPool = new Map<string, ResolvedConfigObject>();
-  private nextObjectId = 1;
+  private readonly valMemo = new Map<string, AbstractVal>();
   private steps = 0;
   public budgetExceeded = false;
 
@@ -1443,54 +2028,6 @@ class ViteConfigAnalyzer {
     return true;
   }
 
-  private internObject(
-    props: ReadonlyMap<string, readonly JsNode[]>,
-  ): ResolvedConfigObject {
-    const sig = [...props.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([k, v]) => {
-        const first = v[0]?.offset ?? -1;
-        const last = v[v.length - 1]?.offset ?? -1;
-        return `${k}@${first}:${last}:${v.length}`;
-      })
-      .join('|');
-    const existing = this.objectPool.get(sig);
-    if (existing) return existing;
-    const created: ResolvedConfigObject = {
-      id: this.nextObjectId++,
-      props,
-    };
-    this.objectPool.set(sig, created);
-    return created;
-  }
-
-  private emptyBranch(): ConfigBranch {
-    return [this.internObject(new Map())];
-  }
-
-  private dedupeBranches(branches: readonly ConfigBranch[]): ConfigBranch[] {
-    if (this.budgetExceeded) return [];
-    const seen = new Set<string>();
-    const unique: ConfigBranch[] = [];
-    for (const branch of branches) {
-      if (!this.tick()) return [];
-      const key = branch.map((obj) => obj.id).join(',');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      unique.push(branch);
-      if (unique.length > MAX_BRANCHES_PER_EXPR) {
-        this.budgetExceeded = true;
-        return [];
-      }
-    }
-    return unique;
-  }
-
-  /**
-   * Iteratively resolves a bare identifier chain (`const a = b; const b = c;`)
-   * in `O(1)` amortized time with memoization and cycle protection—no recursion
-   * and no per-hop `Set` cloning.
-   */
   resolveAlias(expr: readonly JsNode[]): readonly JsNode[] {
     if (expr.length !== 1 || expr[0].kind !== 'ident') return expr;
 
@@ -1524,11 +2061,6 @@ class ViteConfigAnalyzer {
     return current;
   }
 
-  /**
-   * Pre-warms bindings reachable from `roots` in iterative topological
-   * post-order so arbitrarily long referenced chains (`const c1 = defineConfig(c0); ...`)
-   * resolve in `O(1)` stack depth and `O(N)` total time via memo hits.
-   */
   warmBindings(roots?: readonly (readonly JsNode[])[]): void {
     const visited = new Set<string>();
     const topoOrder: string[] = [];
@@ -1537,6 +2069,7 @@ class ViteConfigAnalyzer {
       const deps: string[] = [];
       const queue: Array<readonly JsNode[]> = [nodes];
       while (queue.length > 0) {
+        if (!this.tick()) return deps;
         const cur = queue.pop() ?? [];
         for (const tok of cur) {
           if (tok.kind === 'ident' && this.bindings.has(tok.value)) {
@@ -1554,11 +2087,13 @@ class ViteConfigAnalyzer {
       : [...this.bindings.keys()];
 
     for (const rootName of seedNames) {
+      if (this.budgetExceeded) break;
       if (visited.has(rootName)) continue;
       const stack: Array<{ name: string; expanded: boolean }> = [
         { name: rootName, expanded: false },
       ];
       while (stack.length > 0) {
+        if (!this.tick()) break;
         const frame = stack.pop();
         if (!frame) break;
         if (frame.expanded) {
@@ -1581,717 +2116,841 @@ class ViteConfigAnalyzer {
     for (const name of topoOrder) {
       if (this.budgetExceeded) break;
       const rhs = this.bindings.get(name);
-      if (rhs && !this.branchesMemo.has(name)) {
-        const resolved = this.resolveServeBranches(rhs);
+      if (rhs && !this.valMemo.has(name)) {
+        const val = this.evaluateRootExpr(rhs, false);
         if (!this.budgetExceeded) {
-          this.branchesMemo.set(name, resolved);
+          this.valMemo.set(name, val);
         }
       }
     }
   }
 
   /**
-   * Resolves all serve-reachable `ConfigBranch` alternatives from an expression
-   * with memoization, shared-alternative deduplication, and bounded total work.
+   * Evaluates a `ConfigEnv` condition under `command === 'serve'` using
+   * three-valued Kleene logic (`'true' | 'false' | 'unknown'`), sharing the
+   * analyzer's step and depth budget and matching ONLY the callback's bound
+   * `ConfigEnv` parameter (`command` or `env.command`).
    */
-  resolveServeBranches(initialExpr: readonly JsNode[]): ConfigBranch[] {
-    if (this.budgetExceeded) return [];
+  evaluateServeCondition(
+    rawTokens: readonly JsNode[],
+    envScope: CallbackEnvScope,
+    depth = 0,
+  ): ServeConditionVerdict {
+    if (this.budgetExceeded || !this.tick() || depth > MAX_EVAL_DEPTH) {
+      return 'unknown';
+    }
+    if (envScope.commandIdent === null && envScope.envIdent === null) {
+      return 'unknown';
+    }
+
+    let tokens = rawTokens;
+    while (
+      tokens.length === 1 &&
+      tokens[0].kind === 'group' &&
+      tokens[0].open === '('
+    ) {
+      if (!this.tick()) return 'unknown';
+      tokens = tokens[0].children;
+    }
+    if (tokens.length === 0) return 'unknown';
+
+    const orArms = splitByOperator(tokens, '||');
+    if (orArms.length > 1) {
+      let allFalse = true;
+      for (const arm of orArms) {
+        const res = this.evaluateServeCondition(arm, envScope, depth + 1);
+        if (res === 'true') return 'true';
+        if (res !== 'false') allFalse = false;
+      }
+      return allFalse ? 'false' : 'unknown';
+    }
+
+    const andArms = splitByOperator(tokens, '&&');
+    if (andArms.length > 1) {
+      let allTrue = true;
+      for (const arm of andArms) {
+        const res = this.evaluateServeCondition(arm, envScope, depth + 1);
+        if (res === 'false') return 'false';
+        if (res !== 'true') allTrue = false;
+      }
+      return allTrue ? 'true' : 'unknown';
+    }
+
+    if (isPunct(tokens[0], '!')) {
+      const inner = this.evaluateServeCondition(
+        tokens.slice(1),
+        envScope,
+        depth + 1,
+      );
+      if (inner === 'true') return 'false';
+      if (inner === 'false') return 'true';
+      return 'unknown';
+    }
+
+    const isCommandRef = (slice: readonly JsNode[]): boolean => {
+      if (
+        envScope.commandIdent !== null &&
+        slice.length === 1 &&
+        isIdent(slice[0], envScope.commandIdent)
+      ) {
+        return true;
+      }
+      if (
+        envScope.envIdent !== null &&
+        slice.length === 3 &&
+        isIdent(slice[0], envScope.envIdent) &&
+        isPunct(slice[1], '.') &&
+        isIdent(slice[2], 'command')
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    let opStart = -1;
+    let opLen = 0;
+    let opStr = '';
+    for (let i = 0; i < tokens.length; i += 1) {
+      const curTok = tokens[i];
+      if (
+        (isPunct(curTok, '=') || isPunct(curTok, '!')) &&
+        isPunct(tokens[i + 1], '=')
+      ) {
+        if (isPunct(tokens[i + 2], '=')) {
+          opStart = i;
+          opLen = 3;
+          opStr = `${curTok.value}==`;
+        } else {
+          opStart = i;
+          opLen = 2;
+          opStr = `${curTok.value}=`;
+        }
+        break;
+      }
+    }
+    if (opStart === -1) return 'unknown';
+
+    const lhs = stripTsTypeAssertions(tokens.slice(0, opStart));
+    const rhs = stripTsTypeAssertions(tokens.slice(opStart + opLen));
+
+    let comparedLiteral: string | null = null;
+    if (isCommandRef(lhs) && rhs.length === 1 && rhs[0].kind === 'string') {
+      comparedLiteral = rhs[0].value;
+    } else if (
+      isCommandRef(rhs) &&
+      lhs.length === 1 &&
+      lhs[0].kind === 'string'
+    ) {
+      comparedLiteral = lhs[0].value;
+    }
+    if (comparedLiteral === null) return 'unknown';
+
+    const isEq = opStr === '==' || opStr === '===';
+    if (comparedLiteral === 'serve') return isEq ? 'true' : 'false';
+    if (comparedLiteral === 'build') return isEq ? 'false' : 'true';
+    return isEq ? 'false' : 'unknown';
+  }
+
+  evaluateExportedConfig(rawExpr: readonly JsNode[]): AbstractVal {
+    const val = this.evaluateRootExpr(rawExpr, true);
+    if (this.budgetExceeded) return UNKNOWN_VAL;
+    if (val.callable) {
+      return this.invokeConfigCallback(val.callable);
+    }
+    return val;
+  }
+
+  private invokeConfigCallback(
+    callable: NonNullable<AbstractVal['callable']>,
+  ): AbstractVal {
+    const envScope = extractCallbackEnvScope(
+      callable.params,
+      callable.body,
+      callable.isBlockBody,
+    );
     const visiting = new Set<string>();
+    return callable.isBlockBody
+      ? (this.evalFunctionBody(callable.body, envScope, visiting, 1).value ??
+          UNDEFINED_VAL)
+      : this.evalExpr(callable.body, envScope, visiting, 1, true);
+  }
 
-    const evalExpr = (
-      rawExpr: readonly JsNode[],
-      depth = 0,
-    ): ConfigBranch[] => {
-      if (this.budgetExceeded || !this.tick()) return [];
-      if (depth > MAX_EVAL_DEPTH) {
-        this.budgetExceeded = true;
-        return [];
-      }
-      if (rawExpr.length === 1 && rawExpr[0].kind === 'ident') {
-        const directCached = this.branchesMemo.get(rawExpr[0].value);
-        if (directCached) return directCached;
-      }
-      const expr = this.resolveAlias(rawExpr);
-      if (this.budgetExceeded) return [];
+  private evaluateRootExpr(
+    rawExpr: readonly JsNode[],
+    invokeTopCallable: boolean,
+  ): AbstractVal {
+    const visiting = new Set<string>();
+    const val = this.evalExpr(rawExpr, NO_ENV_SCOPE, visiting, 0, true);
+    if (this.budgetExceeded) return UNKNOWN_VAL;
+    if (invokeTopCallable && val.callable) {
+      return this.invokeConfigCallback(val.callable);
+    }
+    return val;
+  }
 
-      if (expr.length === 1 && expr[0].kind === 'ident') {
-        const name = expr[0].value;
-        const cached = this.branchesMemo.get(name);
+  private evalExpr(
+    initialExpr: readonly JsNode[],
+    envScope: CallbackEnvScope,
+    visiting: Set<string>,
+    depth: number,
+    allowConfigCallback: boolean,
+  ): AbstractVal {
+    if (this.budgetExceeded || !this.tick()) return UNKNOWN_VAL;
+    if (depth > MAX_EVAL_DEPTH) {
+      this.budgetExceeded = true;
+      return UNKNOWN_VAL;
+    }
+
+    let rawExpr = stripTsTypeAssertions(initialExpr);
+    while (
+      rawExpr.length === 1 &&
+      rawExpr[0].kind === 'group' &&
+      rawExpr[0].open === '('
+    ) {
+      if (!this.tick()) return UNKNOWN_VAL;
+      rawExpr = stripTsTypeAssertions(rawExpr[0].children);
+    }
+    if (rawExpr.length === 0) return UNDEFINED_VAL;
+
+    if (rawExpr.length === 1 && rawExpr[0].kind === 'ident') {
+      const identName = rawExpr[0].value;
+      if (identName === 'null') return NULL_VAL;
+      if (identName === 'undefined') return UNDEFINED_VAL;
+      if (identName === 'false') return FALSE_VAL;
+      if (identName === 'true') return TRUE_VAL;
+      if (envScope.shadowed.has(identName)) return UNKNOWN_VAL;
+      const directMemo = this.valMemo.get(identName);
+      if (directMemo) return directMemo;
+    }
+
+    const expr =
+      rawExpr.length === 1 &&
+      rawExpr[0].kind === 'ident' &&
+      !envScope.shadowed.has(rawExpr[0].value)
+        ? stripTsTypeAssertions(this.resolveAlias(rawExpr))
+        : rawExpr;
+    if (this.budgetExceeded) return UNKNOWN_VAL;
+
+    if (expr.length === 1) {
+      const single = expr[0];
+      if (single.kind === 'ident') {
+        const name = single.value;
+        if (name === 'null') return NULL_VAL;
+        if (name === 'undefined') return UNDEFINED_VAL;
+        if (name === 'false') return FALSE_VAL;
+        if (name === 'true') return TRUE_VAL;
+        if (envScope.shadowed.has(name)) return UNKNOWN_VAL;
+        const cached = this.valMemo.get(name);
         if (cached) return cached;
         const bound = this.bindings.get(name);
-        if (!bound) return [];
+        if (!bound) return UNKNOWN_VAL;
         if (visiting.has(name)) {
           this.budgetExceeded = true;
-          return [];
+          return UNKNOWN_VAL;
         }
         visiting.add(name);
-        const computed = this.dedupeBranches(evalExpr(bound, depth + 1));
+        const computed = this.evalExpr(
+          bound,
+          NO_ENV_SCOPE,
+          visiting,
+          depth + 1,
+          true,
+        );
         visiting.delete(name);
         if (!this.budgetExceeded) {
-          this.branchesMemo.set(name, computed);
+          this.valMemo.set(name, computed);
         }
         return computed;
       }
 
-      // Arrow function `(env) => body`: evaluate only the body after `=>`.
-      const arrowIdx = expr.findIndex((tok) => isPunct(tok, '=>'));
-      if (arrowIdx !== -1) {
-        return evalExpr(expr.slice(arrowIdx + 1), depth + 1);
+      if (single.kind === 'string') {
+        return makePrimitiveVal({
+          truthy: single.value.length > 0,
+          coversSmrt: globStringCoversSmrtDirectory(single.value),
+        });
       }
 
-      // Top-level conditional `cond ? consequent : alternate`
-      const qIdx = expr.findIndex((tok) => isPunct(tok, '?'));
-      if (qIdx !== -1) {
-        let qDepth = 0;
-        let colonIdx = -1;
-        for (let i = qIdx + 1; i < expr.length; i += 1) {
-          if (isPunct(expr[i], '?')) qDepth += 1;
-          else if (isPunct(expr[i], ':')) {
-            if (qDepth === 0) {
-              colonIdx = i;
-              break;
-            }
-            qDepth -= 1;
-          }
-        }
-        if (colonIdx !== -1) {
-          const cond = expr.slice(0, qIdx);
-          const consequent = expr.slice(qIdx + 1, colonIdx);
-          const alternate = expr.slice(colonIdx + 1);
-          const verdict = evaluateServeCondition(cond);
-          if (verdict === 'false') return evalExpr(alternate, depth + 1);
-          if (verdict === 'true') return evalExpr(consequent, depth + 1);
-          return this.dedupeBranches([
-            ...evalExpr(consequent, depth + 1),
-            ...evalExpr(alternate, depth + 1),
-          ]);
-        }
+      if (single.kind === 'regex') {
+        return makePrimitiveVal({
+          truthy: true,
+          coversSmrt: regexPatternCoversSmrtDirectory(
+            single.pattern,
+            single.flags,
+          ),
+        });
       }
 
-      // `mergeConfig(a, b)`: Vite deep-merges arguments in call order.
-      if (
-        expr.length >= 2 &&
-        isIdent(expr[0], 'mergeConfig') &&
-        expr[1].kind === 'group' &&
-        expr[1].open === '('
-      ) {
-        const args = splitByComma(expr[1].children);
-        let acc: ConfigBranch[] = [[]];
-        for (const arg of args) {
-          const argBranches = evalExpr(arg, depth + 1);
-          if (this.budgetExceeded) return [];
-          if (argBranches.length === 0) {
-            acc = acc.map((b) => [...b, ...this.emptyBranch()]);
-            continue;
-          }
-          const nextAcc: ConfigBranch[] = [];
-          for (const left of acc) {
-            for (const right of argBranches) {
-              if (!this.tick()) return [];
-              nextAcc.push([...left, ...right]);
-            }
-          }
-          acc = this.dedupeBranches(nextAcc);
-          if (this.budgetExceeded) return [];
-        }
-        return acc.filter((b) => b.length > 0);
-      }
-
-      // `Object.assign(target, s1, s2)`: shallow-overwrites keys in argument order.
-      if (
-        expr.length >= 4 &&
-        isIdent(expr[0], 'Object') &&
-        isPunct(expr[1], '.') &&
-        isIdent(expr[2], 'assign') &&
-        expr[3].kind === 'group' &&
-        expr[3].open === '('
-      ) {
-        const args = splitByComma(expr[3].children);
-        return applyShallowSpreadSequence(
-          args.map((arg) => ({ kind: 'spread' as const, expr: arg })),
-          depth + 1,
-        );
-      }
-
-      const branches: ConfigBranch[] = [];
-      for (let i = 0; i < expr.length; i += 1) {
-        const node = expr[i];
-        if (node.kind === 'ident' && this.bindings.has(node.value)) {
-          const cached = this.branchesMemo.get(node.value);
-          if (cached) {
-            branches.push(...cached);
-            continue;
-          }
-          if (!visiting.has(node.value)) {
-            visiting.add(node.value);
-            const bound = this.bindings.get(node.value);
-            const computed = bound
-              ? this.dedupeBranches(evalExpr(bound, depth + 1))
-              : [];
-            visiting.delete(node.value);
-            if (!this.budgetExceeded) {
-              this.branchesMemo.set(node.value, computed);
-            }
-            branches.push(...computed);
-          }
-          continue;
-        }
-        if (node.kind !== 'group') continue;
-
-        if (node.open === '(') {
-          branches.push(...evalExpr(node.children, depth + 1));
-          continue;
-        }
-
-        if (node.open === '{') {
-          const hasFunctionControl = node.children.some(
-            (child) =>
-              isIdent(child, 'return') ||
-              isIdent(child, 'if') ||
-              isIdent(child, 'switch'),
+      if (single.kind === 'group') {
+        if (single.open === '(') {
+          return this.evalExpr(
+            single.children,
+            envScope,
+            visiting,
+            depth + 1,
+            allowConfigCallback,
           );
-          if (hasFunctionControl) {
-            branches.push(
-              ...evalFunctionBody(node.children, depth + 1).branches,
-            );
-          } else {
-            branches.push(...evalObjectGroup(node, depth + 1));
-          }
         }
-      }
-
-      return this.dedupeBranches(branches);
-    };
-
-    type ObjectEntry =
-      | { kind: 'prop'; key: string; value: readonly JsNode[] }
-      | { kind: 'spread'; expr: readonly JsNode[] }
-      | { kind: 'unknown' };
-
-    const applyShallowSpreadSequence = (
-      entries: readonly ObjectEntry[],
-      depth: number,
-    ): ConfigBranch[] => {
-      if (this.budgetExceeded || !this.tick()) return [];
-      let partials: Array<Map<string, readonly JsNode[]>> = [new Map()];
-
-      const dedupePartials = (
-        maps: Array<Map<string, readonly JsNode[]>>,
-      ): Array<Map<string, readonly JsNode[]>> => {
-        const seen = new Set<number>();
-        const out: Array<Map<string, readonly JsNode[]>> = [];
-        for (const m of maps) {
-          if (!this.tick()) return [];
-          const interned = this.internObject(m);
-          if (seen.has(interned.id)) continue;
-          seen.add(interned.id);
-          out.push(m);
-          if (out.length > MAX_BRANCHES_PER_EXPR) {
-            this.budgetExceeded = true;
-            return [];
-          }
-        }
-        return out;
-      };
-
-      for (const entry of entries) {
-        if (this.budgetExceeded) return [];
-        if (entry.kind === 'prop') {
-          for (const m of partials) {
-            m.set(entry.key, entry.value);
-          }
-          continue;
-        }
-        if (entry.kind === 'unknown') {
-          // A computed property `[dynamicKey]: val` may overwrite `server`,
-          // `watch`, or `ignored`, so discard previously set keys.
-          for (const m of partials) {
-            m.clear();
-          }
-          continue;
-        }
-
-        const spreadBranches = evalExpr(entry.expr, depth + 1);
-        if (this.budgetExceeded) return [];
-        if (spreadBranches.length === 0) {
-          // Unresolvable spread (e.g. external import or parameter): any prior
-          // properties could be overwritten, while properties AFTER this spread
-          // in source order still take effect.
-          for (const m of partials) {
-            m.clear();
-          }
-          continue;
-        }
-
-        const nextPartials: Array<Map<string, readonly JsNode[]>> = [];
-        for (const baseMap of partials) {
-          for (const spreadBranch of spreadBranches) {
-            if (!this.tick()) return [];
-            const combined = new Map(baseMap);
-            if (spreadBranch.length === 1) {
-              for (const [k, v] of spreadBranch[0].props) {
-                combined.set(k, v);
+        if (single.open === '[') {
+          let anyCovers = false;
+          for (const item of splitByComma(single.children)) {
+            if (item.length === 0) continue;
+            if (
+              item.length >= 4 &&
+              isPunct(item[0], '.') &&
+              isPunct(item[1], '.') &&
+              isPunct(item[2], '.')
+            ) {
+              const sv = this.evalExpr(
+                item.slice(3),
+                envScope,
+                visiting,
+                depth + 1,
+                false,
+              );
+              if (
+                sv.kind === 'exact' &&
+                sv.mustBeArray &&
+                sv.mustCoverSmrtIgnore
+              ) {
+                anyCovers = true;
               }
             } else {
-              const seenInMerge = new Set<string>();
-              for (const obj of spreadBranch) {
-                for (const [k, v] of obj.props) {
-                  if (seenInMerge.has(k)) {
-                    // Two deep-merged objects touched the same top-level key
-                    // inside a shallow spread; treat that key conservatively.
-                    combined.delete(k);
-                  } else {
-                    seenInMerge.add(k);
-                    combined.set(k, v);
-                  }
-                }
+              const ev = this.evalExpr(
+                item,
+                envScope,
+                visiting,
+                depth + 1,
+                false,
+              );
+              if (ev.kind === 'exact' && ev.mustCoverSmrtIgnore) {
+                anyCovers = true;
               }
             }
-            nextPartials.push(combined);
           }
+          return makeArrayVal(anyCovers);
         }
-        partials = dedupePartials(nextPartials);
-        if (this.budgetExceeded) return [];
-      }
-
-      return this.dedupeBranches(partials.map((m) => [this.internObject(m)]));
-    };
-
-    const evalObjectGroup = (
-      group: JsGroupNode,
-      depth: number,
-    ): ConfigBranch[] => {
-      if (group.open !== '{') return [];
-      const entries: ObjectEntry[] = [];
-      for (const item of splitByComma(group.children)) {
-        if (item.length === 0) continue;
-        if (
-          item.length >= 4 &&
-          isPunct(item[0], '.') &&
-          isPunct(item[1], '.') &&
-          isPunct(item[2], '.')
-        ) {
-          entries.push({ kind: 'spread', expr: item.slice(3) });
-          continue;
-        }
-        if (item.length === 1 && isIdent(item[0])) {
-          entries.push({ kind: 'prop', key: item[0].value, value: [item[0]] });
-          continue;
-        }
-        const colonIdx = item.findIndex((tok) => isPunct(tok, ':'));
-        if (colonIdx === 1) {
-          const keyTok = item[0];
-          if (keyTok.kind === 'ident' || keyTok.kind === 'string') {
-            entries.push({
-              kind: 'prop',
-              key: keyTok.value,
-              value: item.slice(2),
-            });
-            continue;
-          }
-          if (keyTok.kind === 'group' && keyTok.open === '[') {
-            entries.push({ kind: 'unknown' });
-          }
+        if (single.open === '{') {
+          return this.evalObjectGroup(single, envScope, visiting, depth + 1);
         }
       }
-      return applyShallowSpreadSequence(entries, depth);
-    };
+    }
 
-    const evalFunctionBody = (
-      tokens: readonly JsNode[],
-      depth: number,
-    ): { branches: ConfigBranch[]; alwaysReturnsOnServe: boolean } => {
-      if (this.budgetExceeded || !this.tick()) {
-        return { branches: [], alwaysReturnsOnServe: false };
-      }
-      if (depth > MAX_EVAL_DEPTH) {
-        this.budgetExceeded = true;
-        return { branches: [], alwaysReturnsOnServe: false };
-      }
-
-      const branches: ConfigBranch[] = [];
-      let alwaysReturnsOnServe = false;
-      let sawPartialServeReturn = false;
-      let i = 0;
-
-      const readBranchStatement = (): readonly JsNode[] => {
-        if (
-          tokens[i]?.kind === 'group' &&
-          (tokens[i] as JsGroupNode).open === '{'
-        ) {
-          const body = (tokens[i] as JsGroupNode).children;
-          i += 1;
-          return body;
-        }
-        if (isIdent(tokens[i], 'if')) {
-          // Consume `if (cond) stmt [else stmt]` as a single nested statement
-          // so `else if (...)` chains work cleanly.
-          const start = i;
-          i += 2; // `if` + `(cond)`
-          readBranchStatement();
-          if (isIdent(tokens[i], 'else')) {
-            i += 1;
-            readBranchStatement();
-          }
-          return tokens.slice(start, i);
-        }
-        const stmtStart = i;
-        while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
-        const slice = tokens.slice(stmtStart, i);
-        if (isPunct(tokens[i], ';')) i += 1;
-        return slice;
+    // Arrow function `(params) => body` or `async (params) => body`
+    const arrowIdx = expr.findIndex((tok) => isPunct(tok, '=>'));
+    if (arrowIdx !== -1) {
+      const params = expr.slice(0, arrowIdx);
+      const rhs = expr.slice(arrowIdx + 1);
+      const isBlockBody =
+        rhs.length === 1 && rhs[0].kind === 'group' && rhs[0].open === '{';
+      const body = isBlockBody ? (rhs[0] as JsGroupNode).children : rhs;
+      if (!allowConfigCallback) return UNKNOWN_VAL;
+      return {
+        ...UNKNOWN_VAL,
+        kind: 'exact',
+        mustBeTruthyNonNullish: true,
+        mayHaveUnknownKeys: false,
+        callable: { params, body, isBlockBody },
       };
+    }
 
-      while (i < tokens.length) {
-        if (
-          isIdent(tokens[i], 'if') &&
-          tokens[i + 1]?.kind === 'group' &&
-          (tokens[i + 1] as JsGroupNode).open === '('
-        ) {
-          const condTokens = (tokens[i + 1] as JsGroupNode).children;
-          const verdict = evaluateServeCondition(condTokens);
-          i += 2;
+    // `function [name](params) { body }` or `async function [name](params) { body }`
+    const fnStart =
+      isIdent(expr[0], 'async') && isIdent(expr[1], 'function')
+        ? 1
+        : isIdent(expr[0], 'function')
+          ? 0
+          : -1;
+    if (fnStart !== -1) {
+      let cursor = fnStart + 1;
+      if (isIdent(expr[cursor])) cursor += 1;
+      const paramsGroup = expr[cursor];
+      const bodyGroup = expr[cursor + 1];
+      if (
+        allowConfigCallback &&
+        paramsGroup?.kind === 'group' &&
+        paramsGroup.open === '(' &&
+        bodyGroup?.kind === 'group' &&
+        bodyGroup.open === '{'
+      ) {
+        return {
+          ...UNKNOWN_VAL,
+          kind: 'exact',
+          mustBeTruthyNonNullish: true,
+          mayHaveUnknownKeys: false,
+          callable: {
+            params: [paramsGroup],
+            body: bodyGroup.children,
+            isBlockBody: true,
+          },
+        };
+      }
+      return UNKNOWN_VAL;
+    }
 
-          const thenTokens = readBranchStatement();
-          let elseTokens: readonly JsNode[] | null = null;
-          if (isIdent(tokens[i], 'else')) {
-            i += 1;
-            elseTokens = readBranchStatement();
+    // Top-level conditional `cond ? consequent : alternate`
+    const qIdx = expr.findIndex((tok) => isPunct(tok, '?'));
+    if (qIdx !== -1) {
+      let qDepth = 0;
+      let colonIdx = -1;
+      for (let i = qIdx + 1; i < expr.length; i += 1) {
+        if (isPunct(expr[i], '?')) qDepth += 1;
+        else if (isPunct(expr[i], ':')) {
+          if (qDepth === 0) {
+            colonIdx = i;
+            break;
           }
+          qDepth -= 1;
+        }
+      }
+      if (colonIdx !== -1) {
+        const cond = expr.slice(0, qIdx);
+        const consequent = expr.slice(qIdx + 1, colonIdx);
+        const alternate = expr.slice(colonIdx + 1);
+        const verdict = this.evaluateServeCondition(cond, envScope, depth + 1);
+        const evalArm = (armTokens: readonly JsNode[]): AbstractVal => {
+          const v = this.evalExpr(
+            armTokens,
+            envScope,
+            visiting,
+            depth + 1,
+            allowConfigCallback,
+          );
+          return allowConfigCallback && v.callable
+            ? this.invokeConfigCallback(v.callable)
+            : v;
+        };
+        if (verdict === 'true') return evalArm(consequent);
+        if (verdict === 'false') return evalArm(alternate);
+        return joinVal(evalArm(consequent), evalArm(alternate));
+      }
+    }
 
-          let thenAlways = false;
-          if (verdict !== 'false') {
-            const thenRes = evalFunctionBody(thenTokens, depth + 1);
-            branches.push(...thenRes.branches);
-            thenAlways = thenRes.alwaysReturnsOnServe;
-            if (thenRes.branches.length > 0) sawPartialServeReturn = true;
-            if (verdict === 'true' && thenAlways) {
-              alwaysReturnsOnServe = true;
-              break;
-            }
+    // `defineConfig(arg)`
+    if (
+      expr.length === 2 &&
+      isIdent(expr[0], 'defineConfig') &&
+      !envScope.shadowed.has('defineConfig') &&
+      expr[1].kind === 'group' &&
+      expr[1].open === '('
+    ) {
+      const args = splitByComma(expr[1].children);
+      if (args.length !== 1) return UNKNOWN_VAL;
+      const inner = this.evalExpr(
+        args[0],
+        envScope,
+        visiting,
+        depth + 1,
+        allowConfigCallback,
+      );
+      if (allowConfigCallback && inner.callable) {
+        return this.invokeConfigCallback(inner.callable);
+      }
+      return inner;
+    }
+
+    // `mergeConfig(a, b)`
+    if (
+      expr.length === 2 &&
+      isIdent(expr[0], 'mergeConfig') &&
+      !envScope.shadowed.has('mergeConfig') &&
+      expr[1].kind === 'group' &&
+      expr[1].open === '('
+    ) {
+      const args = splitByComma(expr[1].children);
+      if (args.length < 2) return UNKNOWN_VAL;
+      let acc = this.evalExpr(args[0], envScope, visiting, depth + 1, false);
+      for (let idx = 1; idx < args.length; idx += 1) {
+        if (this.budgetExceeded || !this.tick()) return UNKNOWN_VAL;
+        const nextVal = this.evalExpr(
+          args[idx],
+          envScope,
+          visiting,
+          depth + 1,
+          false,
+        );
+        acc = mergeViteConfigs(acc, nextVal);
+      }
+      return acc;
+    }
+
+    // `Object.assign(target, s1, s2, ...)`
+    if (
+      expr.length === 4 &&
+      isIdent(expr[0], 'Object') &&
+      !envScope.shadowed.has('Object') &&
+      isPunct(expr[1], '.') &&
+      isIdent(expr[2], 'assign') &&
+      expr[3].kind === 'group' &&
+      expr[3].open === '('
+    ) {
+      const args = splitByComma(expr[3].children);
+      if (args.length === 0) return UNKNOWN_VAL;
+      return this.applyShallowEntries(
+        args.map((arg) => ({ kind: 'spread' as const, expr: arg })),
+        envScope,
+        visiting,
+        depth + 1,
+      );
+    }
+
+    return UNKNOWN_VAL;
+  }
+
+  private evalObjectGroup(
+    group: JsGroupNode,
+    envScope: CallbackEnvScope,
+    visiting: Set<string>,
+    depth: number,
+  ): AbstractVal {
+    if (group.open !== '{') return UNKNOWN_VAL;
+    type Entry =
+      | { kind: 'prop'; key: string; expr: readonly JsNode[] }
+      | { kind: 'spread'; expr: readonly JsNode[] }
+      | { kind: 'unknown' };
+    const entries: Entry[] = [];
+
+    for (const item of splitByComma(group.children)) {
+      if (item.length === 0) continue;
+      if (
+        item.length >= 4 &&
+        isPunct(item[0], '.') &&
+        isPunct(item[1], '.') &&
+        isPunct(item[2], '.')
+      ) {
+        entries.push({ kind: 'spread', expr: item.slice(3) });
+        continue;
+      }
+      if (item.length === 1 && isIdent(item[0])) {
+        entries.push({ kind: 'prop', key: item[0].value, expr: [item[0]] });
+        continue;
+      }
+      const colonIdx = item.findIndex((tok) => isPunct(tok, ':'));
+      if (colonIdx === 1) {
+        const keyTok = item[0];
+        if (keyTok.kind === 'ident' || keyTok.kind === 'string') {
+          entries.push({
+            kind: 'prop',
+            key: keyTok.value,
+            expr: item.slice(2),
+          });
+          continue;
+        }
+        entries.push({ kind: 'unknown' });
+        continue;
+      }
+      const maybeKey =
+        isIdent(item[0], 'get') || isIdent(item[0], 'set') ? item[1] : item[0];
+      if (
+        (maybeKey?.kind === 'ident' || maybeKey?.kind === 'string') &&
+        RELEVANT_KEY_SET.has(maybeKey.value)
+      ) {
+        entries.push({ kind: 'unknown' });
+      }
+    }
+
+    return this.applyShallowEntries(entries, envScope, visiting, depth);
+  }
+
+  private applyShallowEntries(
+    entries: readonly (
+      | { kind: 'prop'; key: string; expr: readonly JsNode[] }
+      | { kind: 'spread'; expr: readonly JsNode[] }
+      | { kind: 'unknown' }
+    )[],
+    envScope: CallbackEnvScope,
+    visiting: Set<string>,
+    depth: number,
+  ): AbstractVal {
+    if (this.budgetExceeded || !this.tick()) return UNKNOWN_VAL;
+    const props: Partial<Record<RelevantKey, PropSlot>> = {};
+    let mayHaveUnknownKeys = false;
+
+    for (const entry of entries) {
+      if (this.budgetExceeded || !this.tick()) return UNKNOWN_VAL;
+
+      if (entry.kind === 'prop') {
+        if (RELEVANT_KEY_SET.has(entry.key)) {
+          const val = this.evalExpr(
+            entry.expr,
+            envScope,
+            visiting,
+            depth + 1,
+            false,
+          );
+          props[entry.key as RelevantKey] = {
+            mayExist: true,
+            mustExist: true,
+            value: pruneValDepth(val, 3),
+          };
+        }
+        continue;
+      }
+
+      if (entry.kind === 'unknown') {
+        mayHaveUnknownKeys = true;
+        for (const key of RELEVANT_KEYS) {
+          props[key] = { mayExist: true, mustExist: false, value: UNKNOWN_VAL };
+        }
+        continue;
+      }
+
+      const spreadVal = this.evalExpr(
+        entry.expr,
+        envScope,
+        visiting,
+        depth + 1,
+        false,
+      );
+      if (this.budgetExceeded) return UNKNOWN_VAL;
+
+      if (spreadVal.kind === 'exact' && spreadVal.mustBeNullish) {
+        continue;
+      }
+
+      if (
+        spreadVal.kind === 'unknown' ||
+        (!spreadVal.mustBePlainObject && !spreadVal.mustBeNullish)
+      ) {
+        const isObjectOrNullishJoin =
+          spreadVal.kind === 'exact' && !spreadVal.mayHaveUnknownKeys;
+        if (!isObjectOrNullishJoin) {
+          mayHaveUnknownKeys = true;
+          for (const key of RELEVANT_KEYS) {
+            props[key] = {
+              mayExist: true,
+              mustExist: false,
+              value: UNKNOWN_VAL,
+            };
           }
+          continue;
+        }
+      }
 
-          let elseAlways = false;
-          if (elseTokens !== null && verdict !== 'true') {
-            const elseRes = evalFunctionBody(elseTokens, depth + 1);
-            branches.push(...elseRes.branches);
-            elseAlways = elseRes.alwaysReturnsOnServe;
-            if (elseRes.branches.length > 0) sawPartialServeReturn = true;
-            if (verdict === 'false' && elseAlways) {
-              alwaysReturnsOnServe = true;
-              break;
-            }
-          }
+      if (spreadVal.mayHaveUnknownKeys) {
+        mayHaveUnknownKeys = true;
+      }
 
-          if (verdict === 'unknown' && thenAlways && elseAlways) {
+      for (const key of RELEVANT_KEYS) {
+        const sSlot = getSlot(spreadVal, key);
+        if (!sSlot.mayExist) continue;
+        if (sSlot.mustExist) {
+          props[key] = {
+            mayExist: true,
+            mustExist: true,
+            value: pruneValDepth(sSlot.value, 3),
+          };
+          continue;
+        }
+        const prev = props[key];
+        if (!prev?.mayExist) {
+          props[key] = {
+            mayExist: true,
+            mustExist: false,
+            value: pruneValDepth(sSlot.value, 3),
+          };
+        } else {
+          props[key] = {
+            mayExist: true,
+            mustExist: prev.mustExist,
+            value: pruneValDepth(joinVal(prev.value, sSlot.value), 3),
+          };
+        }
+      }
+    }
+
+    return makePlainObjectVal(props, mayHaveUnknownKeys);
+  }
+
+  private evalFunctionBody(
+    tokens: readonly JsNode[],
+    envScope: CallbackEnvScope,
+    visiting: Set<string>,
+    depth: number,
+  ): { value: AbstractVal | null; alwaysReturnsOnServe: boolean } {
+    if (this.budgetExceeded || !this.tick()) {
+      return { value: UNKNOWN_VAL, alwaysReturnsOnServe: false };
+    }
+    if (depth > MAX_EVAL_DEPTH) {
+      this.budgetExceeded = true;
+      return { value: UNKNOWN_VAL, alwaysReturnsOnServe: false };
+    }
+
+    let accumulated: AbstractVal | null = null;
+    const mergeReturn = (v: AbstractVal): void => {
+      accumulated = accumulated === null ? v : joinVal(accumulated, v);
+    };
+
+    let alwaysReturnsOnServe = false;
+    let i = 0;
+
+    const readBranchStatement = (): readonly JsNode[] => {
+      if (
+        tokens[i]?.kind === 'group' &&
+        (tokens[i] as JsGroupNode).open === '{'
+      ) {
+        const body = (tokens[i] as JsGroupNode).children;
+        i += 1;
+        return body;
+      }
+      if (isIdent(tokens[i], 'if')) {
+        const start = i;
+        i += 2;
+        readBranchStatement();
+        if (isIdent(tokens[i], 'else')) {
+          i += 1;
+          readBranchStatement();
+        }
+        return tokens.slice(start, i);
+      }
+      const stmtStart = i;
+      while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
+      const slice = tokens.slice(stmtStart, i);
+      if (isPunct(tokens[i], ';')) i += 1;
+      return slice;
+    };
+
+    while (i < tokens.length) {
+      if (!this.tick()) {
+        return { value: UNKNOWN_VAL, alwaysReturnsOnServe: false };
+      }
+
+      if (
+        isIdent(tokens[i], 'if') &&
+        tokens[i + 1]?.kind === 'group' &&
+        (tokens[i + 1] as JsGroupNode).open === '('
+      ) {
+        const condTokens = (tokens[i + 1] as JsGroupNode).children;
+        const verdict = this.evaluateServeCondition(
+          condTokens,
+          envScope,
+          depth + 1,
+        );
+        i += 2;
+
+        const thenTokens = readBranchStatement();
+        let elseTokens: readonly JsNode[] | null = null;
+        if (isIdent(tokens[i], 'else')) {
+          i += 1;
+          elseTokens = readBranchStatement();
+        }
+
+        let thenAlways = false;
+        if (verdict !== 'false') {
+          const thenRes = this.evalFunctionBody(
+            thenTokens,
+            envScope,
+            visiting,
+            depth + 1,
+          );
+          if (thenRes.value !== null) mergeReturn(thenRes.value);
+          thenAlways = thenRes.alwaysReturnsOnServe;
+          if (verdict === 'true' && thenAlways) {
             alwaysReturnsOnServe = true;
             break;
           }
-          continue;
         }
 
-        if (isIdent(tokens[i], 'return')) {
-          let end = i + 1;
-          while (end < tokens.length && !isPunct(tokens[end], ';')) end += 1;
-          const retBranches = evalExpr(tokens.slice(i + 1, end), depth + 1);
-          branches.push(
-            ...(retBranches.length > 0 ? retBranches : [this.emptyBranch()]),
+        let elseAlways = false;
+        if (elseTokens !== null && verdict !== 'true') {
+          const elseRes = this.evalFunctionBody(
+            elseTokens,
+            envScope,
+            visiting,
+            depth + 1,
           );
+          if (elseRes.value !== null) mergeReturn(elseRes.value);
+          elseAlways = elseRes.alwaysReturnsOnServe;
+          if (verdict === 'false' && elseAlways) {
+            alwaysReturnsOnServe = true;
+            break;
+          }
+        }
+
+        if (verdict === 'unknown' && thenAlways && elseAlways) {
           alwaysReturnsOnServe = true;
           break;
         }
+        continue;
+      }
 
+      if (isIdent(tokens[i], 'switch') || isIdent(tokens[i], 'try')) {
+        mergeReturn(UNKNOWN_VAL);
         i += 1;
-      }
-
-      if (!alwaysReturnsOnServe && sawPartialServeReturn) {
-        // An unknown conditional returned on one arm while another serve path
-        // fell through without an analyzed return; preserve an unguarded branch.
-        branches.push(this.emptyBranch());
-      }
-
-      return {
-        branches: this.dedupeBranches(branches),
-        alwaysReturnsOnServe,
-      };
-    };
-
-    return evalExpr(initialExpr, 0);
-  }
-
-  ignoredExprCoversSmrt(initialExpr: readonly JsNode[]): boolean {
-    const worklist: Array<readonly JsNode[]> = [initialExpr];
-    const seenBindings = new Set<string>();
-
-    while (worklist.length > 0) {
-      if (!this.tick()) return false;
-      const expr = this.resolveAlias(worklist.pop() ?? []);
-      if (this.budgetExceeded) return false;
-      for (const node of expr) {
-        if (
-          node.kind === 'string' &&
-          globStringCoversSmrtDirectory(node.value)
-        ) {
-          return true;
-        }
-        if (
-          node.kind === 'regex' &&
-          regexPatternCoversSmrtDirectory(node.pattern, node.flags)
-        ) {
-          return true;
-        }
-        if (node.kind === 'group' && (node.open === '[' || node.open === '(')) {
-          for (const item of splitByComma(node.children)) {
-            worklist.push(item);
-          }
-        }
-        if (node.kind === 'ident') {
-          const cached = this.ignoredMemo.get(node.value);
-          if (cached === true) return true;
-          if (cached === false || seenBindings.has(node.value)) continue;
-          const bound = this.bindings.get(node.value);
-          if (bound) {
-            seenBindings.add(node.value);
-            worklist.push(bound);
-          }
-        }
-      }
-    }
-
-    for (const name of seenBindings) {
-      if (!this.ignoredMemo.has(name)) {
-        this.ignoredMemo.set(name, false);
-      }
-    }
-    return false;
-  }
-
-  branchIsLibraryBuild(branch: ConfigBranch): boolean {
-    let effectiveLib = false;
-    for (const configObj of branch) {
-      if (!configObj.props.has('build')) continue;
-      const buildExpr = configObj.props.get('build');
-      if (!buildExpr) {
-        effectiveLib = false;
         continue;
       }
-      const buildBranches = this.resolveServeBranches(buildExpr);
-      if (this.budgetExceeded || buildBranches.length === 0) {
-        effectiveLib = false;
-        continue;
-      }
-      effectiveLib = buildBranches.every((subBranch) => {
-        let subLib = effectiveLib;
-        for (const buildObj of subBranch) {
-          if (!buildObj.props.has('lib')) continue;
-          const libExpr = buildObj.props.get('lib');
-          if (!libExpr) {
-            subLib = false;
-            continue;
-          }
-          const resolved = this.resolveAlias(libExpr);
-          const isFalsy =
-            resolved.length === 1 &&
-            (isIdent(resolved[0], 'false') ||
-              isIdent(resolved[0], 'null') ||
-              isIdent(resolved[0], 'undefined'));
-          subLib = !isFalsy;
-        }
-        return subLib;
-      });
-    }
-    return effectiveLib;
-  }
 
-  branchExcludesSmrtFromServerWatch(branch: ConfigBranch): boolean {
-    type WatchState = 'none' | 'null' | 'ignored';
-    let state: WatchState = 'none';
+      if (isIdent(tokens[i], 'return')) {
+        let end = i + 1;
+        while (end < tokens.length && !isPunct(tokens[end], ';')) end += 1;
+        const retVal = this.evalExpr(
+          tokens.slice(i + 1, end),
+          envScope,
+          visiting,
+          depth + 1,
+          false,
+        );
+        mergeReturn(retVal);
+        alwaysReturnsOnServe = true;
+        break;
+      }
 
-    const evalWatchSub = (
-      watchSub: ConfigBranch,
-      initial: WatchState,
-    ): WatchState => {
-      let cur: WatchState = initial === 'null' ? 'none' : initial;
-      for (const watchObj of watchSub) {
-        if (!watchObj.props.has('ignored')) continue;
-        const ignoredExpr = watchObj.props.get('ignored');
-        cur =
-          ignoredExpr && this.ignoredExprCoversSmrt(ignoredExpr)
-            ? 'ignored'
-            : 'none';
-      }
-      return cur;
-    };
-
-    const evalServerSub = (
-      serverSub: ConfigBranch,
-      initial: WatchState,
-    ): WatchState => {
-      let cur = initial;
-      for (const serverObj of serverSub) {
-        if (!serverObj.props.has('watch')) continue;
-        const watchExpr = serverObj.props.get('watch');
-        if (!watchExpr) {
-          cur = 'none';
-          continue;
-        }
-        const resolvedWatch = this.resolveAlias(watchExpr);
-        if (resolvedWatch.length === 1 && isIdent(resolvedWatch[0], 'null')) {
-          cur = 'null';
-          continue;
-        }
-        if (
-          resolvedWatch.length === 1 &&
-          (isIdent(resolvedWatch[0], 'undefined') ||
-            isIdent(resolvedWatch[0], 'false'))
-        ) {
-          cur = 'none';
-          continue;
-        }
-        const watchBranches = this.resolveServeBranches(resolvedWatch);
-        if (this.budgetExceeded || watchBranches.length === 0) {
-          cur = 'none';
-          continue;
-        }
-        const states = watchBranches.map((wb) => evalWatchSub(wb, cur));
-        if (states.every((s) => s === 'ignored')) cur = 'ignored';
-        else if (states.every((s) => s !== 'none')) cur = 'ignored';
-        else cur = 'none';
-      }
-      return cur;
-    };
-
-    for (const configObj of branch) {
-      if (!configObj.props.has('server')) continue;
-      const serverExpr = configObj.props.get('server');
-      if (!serverExpr) {
-        state = 'none';
-        continue;
-      }
-      const resolvedServer = this.resolveAlias(serverExpr);
-      if (
-        resolvedServer.length === 1 &&
-        (isIdent(resolvedServer[0], 'undefined') ||
-          isIdent(resolvedServer[0], 'null'))
-      ) {
-        state = 'none';
-        continue;
-      }
-      const serverBranches = this.resolveServeBranches(serverExpr);
-      if (this.budgetExceeded || serverBranches.length === 0) {
-        state = 'none';
-        continue;
-      }
-      const states = serverBranches.map((sb) => evalServerSub(sb, state));
-      if (states.every((s) => s === 'null')) state = 'null';
-      else if (states.every((s) => s !== 'none')) state = 'ignored';
-      else state = 'none';
+      i += 1;
     }
 
-    return !this.budgetExceeded && state !== 'none';
-  }
-}
-
-type ServeConditionVerdict = 'true' | 'false' | 'unknown';
-
-function splitByOperator(
-  tokens: readonly JsNode[],
-  op: '||' | '&&',
-): JsNode[][] {
-  const parts: JsNode[][] = [];
-  let start = 0;
-  for (let i = 0; i < tokens.length; i += 1) {
-    if (isPunct(tokens[i], op)) {
-      parts.push(tokens.slice(start, i));
-      start = i + 1;
+    if (!alwaysReturnsOnServe && depth === 1) {
+      mergeReturn(UNDEFINED_VAL);
     }
-  }
-  if (parts.length > 0) {
-    parts.push(tokens.slice(start));
-  }
-  return parts;
-}
 
-/**
- * Evaluates a `ConfigEnv` condition under `command === 'serve'` using
- * three-valued Kleene logic (`'true' | 'false' | 'unknown'`). Compound
- * conditions like `command === 'serve' && mode === 'test'` evaluate to
- * `'unknown'` so both branches remain serve-reachable.
- */
-function evaluateServeCondition(
-  rawTokens: readonly JsNode[],
-): ServeConditionVerdict {
-  let tokens = rawTokens;
-  while (
-    tokens.length === 1 &&
-    tokens[0].kind === 'group' &&
-    tokens[0].open === '('
-  ) {
-    tokens = tokens[0].children;
+    return { value: accumulated, alwaysReturnsOnServe };
   }
-  if (tokens.length === 0) return 'unknown';
 
-  const orArms = splitByOperator(tokens, '||');
-  if (orArms.length > 1) {
-    let allFalse = true;
-    for (const arm of orArms) {
-      const res = evaluateServeCondition(arm);
-      if (res === 'true') return 'true';
-      if (res !== 'false') allFalse = false;
+  valIsLibraryBuild(rootVal: AbstractVal): boolean {
+    if (
+      this.budgetExceeded ||
+      rootVal.kind !== 'exact' ||
+      !rootVal.mustBePlainObject
+    ) {
+      return false;
     }
-    return allFalse ? 'false' : 'unknown';
-  }
-
-  const andArms = splitByOperator(tokens, '&&');
-  if (andArms.length > 1) {
-    let allTrue = true;
-    for (const arm of andArms) {
-      const res = evaluateServeCondition(arm);
-      if (res === 'false') return 'false';
-      if (res !== 'true') allTrue = false;
+    const buildSlot = getSlot(rootVal, 'build');
+    if (
+      !buildSlot.mustExist ||
+      buildSlot.value.kind !== 'exact' ||
+      !buildSlot.value.mustBePlainObject
+    ) {
+      return false;
     }
-    return allTrue ? 'true' : 'unknown';
+    const libSlot = getSlot(buildSlot.value, 'lib');
+    return (
+      libSlot.mustExist &&
+      libSlot.value.kind === 'exact' &&
+      libSlot.value.mustBeTruthyNonNullish
+    );
   }
 
-  if (isPunct(tokens[0], '!')) {
-    const inner = evaluateServeCondition(tokens.slice(1));
-    if (inner === 'true') return 'false';
-    if (inner === 'false') return 'true';
-    return 'unknown';
-  }
-
-  for (const tok of tokens) {
-    if (tok.kind !== 'ident' && tok.kind !== 'punct' && tok.kind !== 'string') {
-      return 'unknown';
+  valExcludesSmrtFromServerWatch(rootVal: AbstractVal): boolean {
+    if (
+      this.budgetExceeded ||
+      rootVal.kind !== 'exact' ||
+      !rootVal.mustBePlainObject
+    ) {
+      return false;
     }
+    const serverSlot = getSlot(rootVal, 'server');
+    if (
+      !serverSlot.mustExist ||
+      serverSlot.value.kind !== 'exact' ||
+      !serverSlot.value.mustBePlainObject
+    ) {
+      return false;
+    }
+    const watchSlot = getSlot(serverSlot.value, 'watch');
+    return (
+      watchSlot.mustExist &&
+      watchSlot.value.kind === 'exact' &&
+      watchSlot.value.mustExcludeAsWatchVal
+    );
   }
-
-  const text = tokens
-    .map((tok) => {
-      if (tok.kind === 'ident' || tok.kind === 'punct') return tok.value;
-      if (tok.kind === 'string') return `'${tok.value}'`;
-      return '?';
-    })
-    .join('');
-
-  const cmd = '(?:[A-Za-z_$][\\w$]*\\.)?command';
-  if (
-    new RegExp(`^${cmd}===?'serve'$`).test(text) ||
-    new RegExp(`^'serve'===?${cmd}$`).test(text) ||
-    new RegExp(`^${cmd}!==?'build'$`).test(text) ||
-    new RegExp(`^'build'!==?${cmd}$`).test(text)
-  ) {
-    return 'true';
-  }
-  if (
-    new RegExp(`^${cmd}===?'build'$`).test(text) ||
-    new RegExp(`^'build'===?${cmd}$`).test(text) ||
-    new RegExp(`^${cmd}!==?'serve'$`).test(text) ||
-    new RegExp(`^'serve'!==?${cmd}$`).test(text)
-  ) {
-    return 'false';
-  }
-  return 'unknown';
 }
 
 function findExportedExpressions(root: readonly JsNode[]): JsNode[][] {
@@ -2336,12 +2995,13 @@ function globStringCoversSmrtDirectory(rawValue: string): boolean {
 }
 
 /**
- * Accepts only regex patterns that provably cover the entire `.smrt` directory
- * under Vite's effective absolute-path watcher semantics (rejecting incompatible
- * start anchors such as `/^\.smrt/` as well as child subpath restrictions such
- * as `/\.smrt\/(?:cache|logs)/`).
+ * Accepts only stateless regex patterns that provably cover the entire `.smrt`
+ * directory under Vite's effective absolute-path watcher semantics (rejecting
+ * stateful `g`/`y` flags, incompatible start anchors such as `/^\.smrt/`, and
+ * child subpath restrictions such as `/\.smrt\/(?:cache|logs)/`).
  */
 function regexPatternCoversSmrtDirectory(pattern: string, flags = ''): boolean {
+  if (!/^[imsuvd]*$/.test(flags)) return false;
   const trimmed = pattern.trim();
   const structurallyWholeDir =
     /^(?:\^\.\*(?:\\\/|\/)?|\.\*(?:\\\/|\/)?|\(\?:\^\|(?:\\\/|\/)\)|\\\/|\/)?\\\.smrt(?:\\\/|\/|\(\?:\\\/\|\$\)|\(\?:\/\|\$\)|\\b|\.\*)?$/.test(
@@ -2350,8 +3010,7 @@ function regexPatternCoversSmrtDirectory(pattern: string, flags = ''): boolean {
   if (!structurallyWholeDir) return false;
 
   try {
-    const safeFlags = flags.replace(/[gy]/g, '');
-    const re = new RegExp(trimmed, safeFlags);
+    const re = new RegExp(trimmed, flags);
     const requiresTrailingSlash = /(?:\\\/|\/)$/.test(trimmed);
     if (!requiresTrailingSlash && !re.test('/workspace/app/.smrt')) {
       return false;
@@ -2396,25 +3055,23 @@ export function findSmrtViteWatchLoops(
     const analyzer = new ViteConfigAnalyzer(bindings);
     const exportedExprs = findExportedExpressions(rootTokens);
     analyzer.warmBindings(exportedExprs);
-    const serveBranches = exportedExprs.flatMap((expr) =>
-      analyzer.resolveServeBranches(expr),
+    const exportedSummaries = exportedExprs.map((expr) =>
+      analyzer.evaluateExportedConfig(expr),
     );
 
     if (
       !analyzer.budgetExceeded &&
-      serveBranches.length > 0 &&
-      serveBranches.every((branch) => analyzer.branchIsLibraryBuild(branch)) &&
-      !analyzer.budgetExceeded
+      exportedSummaries.length > 0 &&
+      exportedSummaries.every((summary) => analyzer.valIsLibraryBuild(summary))
     ) {
       continue;
     }
     if (
       !analyzer.budgetExceeded &&
-      serveBranches.length > 0 &&
-      serveBranches.every((branch) =>
-        analyzer.branchExcludesSmrtFromServerWatch(branch),
-      ) &&
-      !analyzer.budgetExceeded
+      exportedSummaries.length > 0 &&
+      exportedSummaries.every((summary) =>
+        analyzer.valExcludesSmrtFromServerWatch(summary),
+      )
     ) {
       continue;
     }

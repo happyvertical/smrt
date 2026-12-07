@@ -242,6 +242,29 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(codes).toContain('design/kitchen-sink-route');
       expect(codes).toContain('design/container-media-override');
     });
+
+    it('distinguishes keyword-named member properties before division ({metrics.yield / 100}) from regex literals', async () => {
+      const dir = await createTempConsumer({
+        'src/routes/metrics/+page.svelte': [
+          '<script lang="ts">const metrics = { yield: 250, return: 80 };</script>',
+          '<p><span>{metrics.yield / 100}</span><span>{metrics.return / 10}</span></p>',
+          '<form method=post action=?/a><button>A</button></form>',
+          '<form method=post action=?/b><button>B</button></form>',
+          '<form method=post action=?/c><button>C</button></form>',
+          '<form method=post action=?/d><button>D</button></form>',
+          '<style>',
+          '  @container (min-width: 34rem) { .metric { display: grid; } }',
+          '  @media (max-width: 48rem) { .metric { display: block; } }',
+          '</style>',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const codes = parsed.findings.map((item: { code: string }) => item.code);
+
+      expect(codes).toContain('design/kitchen-sink-route');
+      expect(codes).toContain('design/container-media-override');
+    });
   });
 
   describe('design/container-media-override', () => {
@@ -647,6 +670,115 @@ describe('Application Design Standard review rules (#6000)', () => {
         badAnchorParsed.findings.map((item: { code: string }) => item.code),
       ).toContain('design/smrt-vite-watch-loop');
     });
+
+    it('flags unresolved watch ternary arms, unrelated or shadowed command receivers, and stateful sticky/global regexes', async () => {
+      // 1. Unresolved `undefined` ternary arm inside `server.watch` leaves non-test serve runs unguarded.
+      const ternaryWatchDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig(({ mode }) => ({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          "  server: { watch: mode === 'test' ? { ignored: ['**/.smrt/**'] } : undefined },",
+          '}));',
+        ].join('\n'),
+      });
+      const ternaryWatchParsed = JSON.parse(
+        await reviewSmrtProject({ directory: ternaryWatchDir }),
+      );
+      expect(
+        ternaryWatchParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      // 2a. Unrelated `profile.command === 'serve'` is NOT Vite's ConfigEnv parameter.
+      const unrelatedCommandDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          "const profile = { command: 'build' };",
+          'export default defineConfig(({ mode }) => {',
+          '  void mode;',
+          "  if (profile.command === 'serve') {",
+          '    return { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } };',
+          '  }',
+          '  return { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const unrelatedCommandParsed = JSON.parse(
+        await reviewSmrtProject({ directory: unrelatedCommandDir }),
+      );
+      expect(
+        unrelatedCommandParsed.findings.map(
+          (item: { code: string }) => item.code,
+        ),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      // 2b. Shadowed `const command = 'serve'` inside callback body invalidates ConfigEnv narrowing.
+      const shadowedCommandDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig(({ command }) => {',
+          "  const command = 'build';",
+          "  if (command === 'serve') {",
+          '    return { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } };',
+          '  }',
+          '  return { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const shadowedCommandParsed = JSON.parse(
+        await reviewSmrtProject({ directory: shadowedCommandDir }),
+      );
+      expect(
+        shadowedCommandParsed.findings.map(
+          (item: { code: string }) => item.code,
+        ),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      // 2c. Legitimate `(env) => env.command === 'serve'` ConfigEnv object receiver is recognized.
+      const envParamDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig((env) =>',
+          "  env.command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] }',
+          ');',
+        ].join('\n'),
+      });
+      const envParamParsed = JSON.parse(
+        await reviewSmrtProject({ directory: envParamDir }),
+      );
+      expect(
+        envParamParsed.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
+
+      // 3. Stateful sticky (`/y`) and global (`/g`) regex flags fail under Vite's absolute-path matcher.
+      const stickyRegexDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          '  server: { watch: { ignored: [/\\/\\.smrt(?:\\/|$)/y] } },',
+          '});',
+        ].join('\n'),
+      });
+      const stickyParsed = JSON.parse(
+        await reviewSmrtProject({ directory: stickyRegexDir }),
+      );
+      expect(
+        stickyParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+    });
   });
 
   describe('linear scaling on large generated Svelte routes', () => {
@@ -746,51 +878,90 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(elapsedMs).toBeLessThan(400);
     });
 
-    it('deduplicates shared diamond conditionals and bounds distinct combinatorial branch explosions safely', () => {
-      // 40-step shared diamond (`2^40` naive paths, 1 deduplicated branch) resolves cleanly as guarded.
-      const sharedDiamondConfig = [
+    it('evaluates diamond conditionals, repeated mergeConfig doubling, deeply nested conditions, and budget limits in O(1) abstract space', () => {
+      // 1. 40-step shared diamond (`2^40` paths) + 30-step spread diamond (`2^30` configs) both collapse to 1 O(1) AbstractVal.
+      const diamondConfig = [
         "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
         'const d0 = { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/.smrt/**"] } } };',
         ...Array.from(
           { length: 40 },
-          (_, idx) => `const d${idx + 1} = flag${idx} ? d${idx} : d${idx};`,
+          (_, idx) =>
+            `const d${idx + 1} = flag${idx} ? { ...d${idx}, k${idx}: 1 } : { ...d${idx}, k${idx}: 2 };`,
         ),
         'export default d40;',
       ].join('\n');
 
-      // 30-step distinct combinatorial diamond (`2^30` distinct configs) hits budget cap cleanly and preserves unknown (reports finding).
-      const combinatorialExplosionConfig = [
+      // 2. 200-step `mergeConfig(m_i, m_i)` doubling (`2^200` naive sequence length) stays O(1) per step.
+      const mergeDoublingConfig = [
         "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
-        'const e0 = { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/.smrt/**"] } } };',
+        "import { mergeConfig } from 'vite';",
+        'const m0 = { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/.smrt/**"] } } };',
         ...Array.from(
-          { length: 30 },
-          (_, idx) =>
-            `const e${idx + 1} = flag${idx} ? { ...e${idx}, k${idx}: 1 } : { ...e${idx}, k${idx}: 2 };`,
+          { length: 200 },
+          (_, idx) => `const m${idx + 1} = mergeConfig(m${idx}, m${idx});`,
         ),
-        'export default e30;',
+        'export default m200;',
+      ].join('\n');
+
+      // 3. 1500-level deeply nested logical condition in `if (...)` never overflows call stack and preserves finding.
+      const deepCond =
+        '('.repeat(1500) +
+        "command === 'serve'" +
+        " && mode === 'dev')".repeat(1500);
+      const deepConditionConfig = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+        "import { defineConfig } from 'vite';",
+        'export default defineConfig(({ command, mode }) => {',
+        `  if (${deepCond}) return { plugins: [smrtPlugin()], server: { watch: null } };`,
+        '  return { plugins: [smrtPlugin()] };',
+        '});',
+      ].join('\n');
+
+      // 4. Over-budget config (>25,000 steps) aborts cleanly and preserves an unknown (flagged) result.
+      const overBudgetConfig = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+        'const b0 = { plugins: [smrtPlugin()], server: { watch: null } };',
+        ...Array.from(
+          { length: 9000 },
+          (_, idx) =>
+            `const b${idx + 1} = f${idx} ? { ...b${idx} } : { ...b${idx} };`,
+        ),
+        'export default b9000;',
       ].join('\n');
 
       const started = performance.now();
       const findings = findDesignStandardViolations(
         [
           {
-            path: '/project/apps/shared-diamond/vite.config.ts',
-            packageDir: '/project/apps/shared-diamond',
-            content: sharedDiamondConfig,
+            path: '/project/apps/diamond/vite.config.ts',
+            packageDir: '/project/apps/diamond',
+            content: diamondConfig,
           },
           {
-            path: '/project/apps/combinatorial/vite.config.ts',
-            packageDir: '/project/apps/combinatorial',
-            content: combinatorialExplosionConfig,
+            path: '/project/apps/merge-doubling/vite.config.ts',
+            packageDir: '/project/apps/merge-doubling',
+            content: mergeDoublingConfig,
+          },
+          {
+            path: '/project/apps/deep-cond/vite.config.ts',
+            packageDir: '/project/apps/deep-cond',
+            content: deepConditionConfig,
+          },
+          {
+            path: '/project/apps/over-budget/vite.config.ts',
+            packageDir: '/project/apps/over-budget',
+            content: overBudgetConfig,
           },
         ],
         '/project',
       );
       const elapsedMs = performance.now() - started;
 
-      expect(findings).toHaveLength(1);
-      expect(findings[0]?.file).toBe('apps/combinatorial/vite.config.ts:2');
-      expect(elapsedMs).toBeLessThan(200);
+      expect(findings.map((f) => f.file)).toEqual([
+        'apps/deep-cond/vite.config.ts:4',
+        'apps/over-budget/vite.config.ts:2',
+      ]);
+      expect(elapsedMs).toBeLessThan(300);
     });
   });
 
