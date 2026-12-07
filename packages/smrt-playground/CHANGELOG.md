@@ -1,5 +1,11 @@
 # @happyvertical/smrt-playground
 
+## 0.77.2
+
+### Patch Changes
+
+- @happyvertical/smrt-ui@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes
