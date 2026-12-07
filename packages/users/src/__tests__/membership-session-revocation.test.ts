@@ -164,7 +164,8 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     const opened = await open();
     await lose();
     await expectRevoked(opened);
-    for (const id of opened.lost.slice(0, 2)) {
+    // Every shape, the cleared-tenant layer included, reads as refused.
+    for (const id of opened.lost) {
       expect(await service.isSessionTenantRefused(id)).toBe(true);
     }
 

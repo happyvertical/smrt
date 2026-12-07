@@ -382,7 +382,12 @@ export class SessionService {
     const parent = await this.unexpiredSession(
       session.parentSessionId as string,
     );
-    return parent !== null && !(await this.holdsTenant(parent));
+    if (!parent) return false;
+    if (!(await this.holdsTenant(parent))) return true;
+    // A revoked layer with a cleared tenant was revoked for its parent's.
+    if (session.tenantId || !session.isRevoked()) return false;
+    const { userId } = session;
+    return !(await this.holdsTenant({ userId, tenantId: parent.tenantId }));
   }
 
   private async unexpiredSession(sessionId: string): Promise<Session | null> {
@@ -393,7 +398,9 @@ export class SessionService {
   }
 
   /** Whether the session names no tenant, or one its user holds. */
-  private async holdsTenant(session: Session): Promise<boolean> {
+  private async holdsTenant(
+    session: Pick<Session, 'userId' | 'tenantId'>,
+  ): Promise<boolean> {
     const { userId, tenantId } = session;
     if (!tenantId) return true;
     const direct = await this.membershipCollection.findByUserAndTenant(
