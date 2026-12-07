@@ -139,3 +139,22 @@ text or translate arbitrary model names, hashes, prompt keys, or user labels.
 The controller session retains both request-local `translate` and the `userId`
 required by audited history reads. These UI captions do not grant
 `inference.customize`, bypass actor/tenant checks, or alter HTTP/MCP schemas.
+
+## `inference.settings` recipe: text providers on a multi-tenant host (#6018)
+
+`./provider-settings` is the narrow surface for hosts where tenant admins are
+not operators. `createInferenceSettingsSurface({resolver, allowedBaseUrls,
+permit})`; operations in `./provider-settings/operations`; permissions
+`inference.read`, `inference.personalize`, `inference.customize`.
+
+- Keys go only through the user resolver (smrt-secrets;
+  `SMRT_SECRET_MASTER_KEY` required) and are never returned. Env-variable key
+  references are not offered: a tenant could point one at server secrets.
+- Endpoints are the vendors' own plus exact operator-listed base URLs. Register
+  `guardInferenceEndpoints(resolver, urls)` so rows written by other paths are
+  re-checked when used.
+- No application scope. A stored key stays only with the endpoint it was saved
+  for. Platform-managed (`source: 'hosted'`) configs cannot be changed. Tier
+  bindings and a stored `off` mode survive a save.
+- Do not use `createInferenceSettingsHost().settingsService()` for tenant
+  admins: it lets any holder of `inference.customize` write application scope.

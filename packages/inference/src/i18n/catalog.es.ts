@@ -1569,4 +1569,14 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template:
       'Al activarse, Claude Code y Codex usan la configuración protegida de herramientas de la aplicación. Al desactivarse, pueden usar sus propias herramientas, ajustes y complementos en la carpeta de datos de la aplicación.',
   },
+  {
+    key: 'inference.recipe.provider',
+    locale: 'es',
+    template: 'Proveedor de IA',
+  },
+  {
+    key: 'inference.recipe.summary',
+    locale: 'es',
+    template: 'Elija el proveedor de IA de texto, el modelo y la clave de API.',
+  },
 ];
