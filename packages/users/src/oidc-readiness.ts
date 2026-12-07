@@ -155,3 +155,12 @@ export async function checkOidcReadiness(
   }
   return true;
 }
+
+/**
+ * Entry point app-runtime's provider readiness factory calls
+ * (`checkReadiness` or the default export).
+ */
+export const checkReadiness = (context: OidcReadinessContext): Promise<true> =>
+  checkOidcReadiness(context);
+
+export default checkReadiness;

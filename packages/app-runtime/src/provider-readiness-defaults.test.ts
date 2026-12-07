@@ -96,4 +96,15 @@ describe('default stand-in readiness (#4864)', () => {
       '@happyvertical/smrt-users/oidc-readiness is not installed',
     );
   });
+
+  it('loads the installed smrt-users OIDC entry and runs its probe', async () => {
+    const probe = createProviderReadinessProbe(
+      'authentication',
+      { profile: 'cloud', provider: 'oidc' },
+      { environment: {}, sourceRoot: process.cwd() },
+    );
+    // Reaching the probe's own refusal proves the module resolved and exports
+    // a readiness function (no OIDC provider is configured in this test).
+    await expect(probe()).rejects.toThrow('no provider is configured');
+  });
 });
