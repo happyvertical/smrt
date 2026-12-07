@@ -15,6 +15,7 @@ const template = fileURLToPath(
 async function withDevelopmentUi(
   mode: 'inherited' | 'fallback' | 'authored',
   check: (origin: string) => Promise<void>,
+  hostPlugins: { name: string }[] = [],
 ) {
   const root = fs.mkdtempSync(join(tmpdir(), 'smrt-vite-development-ui-'));
   const nativeRead = fs.readFileSync;
@@ -54,7 +55,10 @@ async function withDevelopmentUi(
       root,
       configFile: false,
       optimizeDeps: { noDiscovery: true, include: [] },
-      plugins: [smrtPlugin({ generateTypes: false, watch: false, hmr: false })],
+      plugins: [
+        ...hostPlugins,
+        smrtPlugin({ generateTypes: false, watch: false, hmr: false }),
+      ],
       server: { host: '127.0.0.1', watch: null, hmr: false },
     });
     try {
@@ -208,5 +212,19 @@ describe('default Vite development UI', () => {
         expect(vary?.toLowerCase() ?? '').not.toContain('accept-language');
       }
     });
+  });
+
+  it('serves no development document ahead of a SvelteKit app', async () => {
+    await withDevelopmentUi(
+      'inherited',
+      async (origin) => {
+        for (const route of ['/', '/index.html']) {
+          const response = await fetch(origin + route);
+          expect(await response.text()).not.toContain('SMRT Development UI');
+        }
+      },
+      // SvelteKit's own plugin names; route generation stays off.
+      [{ name: 'vite-plugin-sveltekit-setup' }],
+    );
   });
 });
