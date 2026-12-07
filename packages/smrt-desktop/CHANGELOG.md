@@ -1,5 +1,12 @@
 # @happyvertical/smrt-desktop
 
+## 0.77.3
+
+### Patch Changes
+
+- a4294c2: Fix the signed-release leg upload skipping the hidden `.desktop-leg` directory by setting `include-hidden-files: true` in `desktop-consumer-build.yml` and `desktop-release.yml` (#6057).
+- @happyvertical/smrt-app-runtime@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes
