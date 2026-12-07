@@ -23439,6 +23439,15 @@
       "rationale": "Public catalog exports point to built pure artifacts. verify:pack runs the actual packed assistant companion regression plus existing export/type/browser guards; package identity and dependency IDs are protocol/build data. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. Actual main package versions, public Kit APIs and the declared pure catalog export/build edges are reconciled. The production graph remains acyclic and imports pure owning catalogs only; English/Spanish contents are separately checked at built public entries.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "da692c658e891d42b4a1000298609bdf2c3586340b53b9704f2b5ccf0b971000",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "chat",
           "preparedHead": "1ed15a85d1cfb53b5f61138d50e079d3e0541144",
@@ -23495,7 +23504,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "976ec0708325c9b036b580c40a01d249dae3094d2054c52bfab00712f6301fc3"
+      "currentSourceSha256": "da692c658e891d42b4a1000298609bdf2c3586340b53b9704f2b5ccf0b971000"
     },
     {
       "path": "packages/chat/scripts/verify-packed-interface-messages.mjs",
@@ -26387,6 +26396,15 @@
       "rationale": "The existing controller resolves trusted stock operation failure metadata reactively, preserves original pending and request state, and keeps unrelated transport or host prose literal.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "d40781e060c96b13e5ea1e44b2c5e3c0287507e20dcfbd9b5e62cc0b8460784f",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "chat",
           "preparedHead": "1ed15a85d1cfb53b5f61138d50e079d3e0541144",
@@ -26433,7 +26451,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c7374e80d6493df8de12baceadbca42df6f08cadeb723509dc3c0dc28cd34992"
+      "currentSourceSha256": "d40781e060c96b13e5ea1e44b2c5e3c0287507e20dcfbd9b5e62cc0b8460784f"
     },
     {
       "path": "packages/chat/src/svelte/components/dialogs/RoomCreateDialog.svelte",
@@ -27674,6 +27692,15 @@
       "rationale": "Authorized approval denial uses the existing assistant-role own presentation slot after the unchanged permission decision. Generic tool history retains its bounded raw projection and avoids trusting equivalent caller text or expanding report arguments.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "55b436e3917222cc906dd81699e9893ad6b0922bafb6d4476bd17615ce3b9cc9",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "chat",
           "preparedHead": "1ed15a85d1cfb53b5f61138d50e079d3e0541144",
@@ -27976,7 +28003,7 @@
         "metadata-candidate",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c5aef0681dcc9c2252f8415120c078ab6d1aa2af38105321f8b2a36b0e7a7720"
+      "currentSourceSha256": "55b436e3917222cc906dd81699e9893ad6b0922bafb6d4476bd17615ce3b9cc9"
     },
     {
       "path": "packages/chat/src/tool-summary.ts",
@@ -28045,6 +28072,15 @@
       "rationale": "Canonical Vite library entries emit the pure catalog and interface-messages root companion imported by published Svelte output. The actual packed graph regression resolves both consumers to the packaged artifact; this is build plumbing with no visible copy. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. Actual main package versions, public Kit APIs and the declared pure catalog export/build edges are reconciled. The production graph remains acyclic and imports pure owning catalogs only; English/Spanish contents are separately checked at built public entries.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "322a5617470771741e7617c6375057e07de3b1375d5a0d26c89c760db41dbbe4",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "chat",
           "preparedHead": "1ed15a85d1cfb53b5f61138d50e079d3e0541144",
@@ -28083,7 +28119,7 @@
         "new-or-explicitly-extended-interface-path",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f33cedad2ddff525abbd2e8e4d89dc80006dbdcd4068308ac1c09e9cc7ab0a52"
+      "currentSourceSha256": "322a5617470771741e7617c6375057e07de3b1375d5a0d26c89c760db41dbbe4"
     },
     {
       "path": "packages/cli/src/app/backup-command.ts",
@@ -70796,6 +70832,17 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "c27816bdf1d2c4d6b79f776e6c139c0a91d3e0917fb97832c23a2280ced27119",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6019,
           "sourceSha256": "44274b83f3afa3f3c3fe59bd8810ec78bb4ec8b2fddc07ef50b67a8e6e565fc3",
           "details": {
@@ -70905,7 +70952,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "44274b83f3afa3f3c3fe59bd8810ec78bb4ec8b2fddc07ef50b67a8e6e565fc3"
+      "currentSourceSha256": "c27816bdf1d2c4d6b79f776e6c139c0a91d3e0917fb97832c23a2280ced27119"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70946,6 +70993,17 @@
       "classification": "generated",
       "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "52eb1df0ab9dae2a0a59f0065a01652cffa30e32d7f7dd066b26a9fd8dee6b6f",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6019,
@@ -71063,7 +71121,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "f299670b7a82f4bb0a1511f59ff4e7ebe01fc2b1ea51abc436217974988b8e32"
+      "currentSourceSha256": "52eb1df0ab9dae2a0a59f0065a01652cffa30e32d7f7dd066b26a9fd8dee6b6f"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -72156,6 +72214,17 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "0bc8202957e630a606c358ded4d77ef9021e042e687686b1265257fab1a47504",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6019,
           "sourceSha256": "74fb61794950c3a7c6eb88e3121b31b54eb7ea88cd3c40743b86bcc4f6b49e71",
           "details": {
@@ -72213,7 +72282,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "74fb61794950c3a7c6eb88e3121b31b54eb7ea88cd3c40743b86bcc4f6b49e71"
+      "currentSourceSha256": "0bc8202957e630a606c358ded4d77ef9021e042e687686b1265257fab1a47504"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -118340,6 +118409,19 @@
       "evidence": [
         {
           "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "881b6adf8ab538f860a83d055bbcaab3ed8cd45e310eb87c64f15f011bf04e77",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "Un asistente quiere usar sus conversaciones",
+              "Revise lo que enviará.",
+              "Un asistente quiere contactar con soporte"
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6019,
           "sourceSha256": "ebab510fdf212c096d2c647422b38d05c834ecb0a507352a10070e97903be689",
           "details": {
@@ -118491,7 +118573,7 @@
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "ebab510fdf212c096d2c647422b38d05c834ecb0a507352a10070e97903be689"
+      "currentSourceSha256": "881b6adf8ab538f860a83d055bbcaab3ed8cd45e310eb87c64f15f011bf04e77"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.generated.ts",
@@ -118499,6 +118581,17 @@
       "classification": "generated",
       "rationale": "Normal scoped generator output for owning English source inventory; new semantic Resources key and unchanged preexisting English defaults. Spanish counterpart parity verified by current public leaf composition. Current inventory is produced by the normal owning generate-message-catalogs.mjs smrt-svelte command after the accepted two-key source freeze, not hand patched; full current source/public EN/ES value proof remains required.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "978b961e777f3428b4195381b61771b342de136b8d3c643d59f8263b1e00e6bf",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "(generated from owning catalogs)"
+            ]
+          }
+        },
         {
           "method": "Author source review by the implementing agent (not an independent review)",
           "issue": 6019,
@@ -118637,7 +118730,7 @@
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "6e5f00504078881e31232ef08dc88d66d3841d95e50a5c1366fe9e776fec10d2"
+      "currentSourceSha256": "978b961e777f3428b4195381b61771b342de136b8d3c643d59f8263b1e00e6bf"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.ts",
@@ -160475,6 +160568,169 @@
         "current-owned-interface-or-metadata-addition"
       ],
       "currentSourceSha256": "e98e8e9719703f6eff3fd7f3ff311bf9a75e093354b9545606fb944000da3d7c"
+    },
+    {
+      "path": "packages/chat/src/assistant-conversation-operations.ts",
+      "owner": "chat-6048",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "6e305f87373bedd31b9774e690748e12d8455b55f5590f84999c06d954d5e16c",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "List your own assistant conversations.",
+              "Start a new assistant conversation.",
+              "Read the messages of one of your conversations.",
+              "Send a message in one of your conversations. The assistant answers with your permissions; read the conversation if the reply is still pending.",
+              "Repeat it to send the same message only once."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "6e305f87373bedd31b9774e690748e12d8455b55f5590f84999c06d954d5e16c"
+    },
+    {
+      "path": "packages/chat/src/assistant-conversations.ts",
+      "owner": "chat-6048",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "43e03913774e38c32154fde8612ef31aea37af4c4802407d1bf59eb0f9dacfad",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "The assistant request failed.",
+              "This identity cannot use the assistant.",
+              "input.conversationId is not a conversation id",
+              "The assistant could not answer this message."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "43e03913774e38c32154fde8612ef31aea37af4c4802407d1bf59eb0f9dacfad"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/AssistantConversationTools.svelte",
+      "owner": "smrt-svelte-6048",
+      "classification": "translated",
+      "rationale": "Visible captions come from the owning catalogs with Spanish entries; no new literal interface text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "ba3facdfd67d39d180dd7dc0d5669d024b8af3cb6d9b3903b4a44c8ca90eb25e",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "ba3facdfd67d39d180dd7dc0d5669d024b8af3cb6d9b3903b4a44c8ca90eb25e"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/call.ts",
+      "owner": "smrt-svelte-6048",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "451045197cad03948b431da5388add64e7fee0d1d32d9e85cb563fef348a5d6f",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "This assistant cannot start conversations."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "451045197cad03948b431da5388add64e7fee0d1d32d9e85cb563fef348a5d6f"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/index.ts",
+      "owner": "smrt-svelte-6048",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "96898c8d2bbb5a367166984febf529b4dc7258b8fab6496877c8c3f5040b2c3e",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "96898c8d2bbb5a367166984febf529b4dc7258b8fab6496877c8c3f5040b2c3e"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/types.ts",
+      "owner": "smrt-svelte-6048",
+      "classification": "protocol",
+      "rationale": "Operation, tool, CLI, permission and build metadata plus API error messages; wire grammar, not stock captions.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "909ecae9635d34506a55f696e912514bc138b588a09765d7d89e09ef95049972",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "909ecae9635d34506a55f696e912514bc138b588a09765d7d89e09ef95049972"
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.assistant-tools.ts",
+      "owner": "smrt-svelte-6048",
+      "classification": "translated",
+      "rationale": "Visible captions come from the owning catalogs with Spanish entries; no new literal interface text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6048,
+          "sourceSha256": "b17afc864aab89a76fb71a82562a8f9261d47bce6d9a7879a02abbdc9b3865ad",
+          "details": {
+            "review": "Read the prose-like string literals and Svelte text of this file that are new since adbda1697a.",
+            "literals": [
+              "An assistant wants to use your conversations",
+              "Check what it will send."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "b17afc864aab89a76fb71a82562a8f9261d47bce6d9a7879a02abbdc9b3865ad"
     }
   ]
 }

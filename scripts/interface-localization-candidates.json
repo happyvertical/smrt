@@ -38971,6 +38971,55 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ]
+    },
+    {
+      "path": "packages/chat/src/assistant-conversation-operations.ts",
+      "owner": "chat-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/chat/src/assistant-conversations.ts",
+      "owner": "chat-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/AssistantConversationTools.svelte",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/call.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/index.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/types.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.assistant-tools.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     }
   ]
 }
