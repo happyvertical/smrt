@@ -99,10 +99,10 @@ Checks run in this order and the first failure is the `reason`:
    (draft, pending, rejected)
 5. `currency_mismatch`
 6. `outside_period`
-7. `cap_exceeded` (lifetime committed + spent + amount over `capMinor`)
-8. `over_remaining` (amount over `remainingMinor`)
-9. `commitment_uncounted` (a linked commitment could not be counted, so the
+7. `commitment_uncounted` (a linked commitment could not be counted, so the
    check fails closed)
+8. `cap_exceeded` (lifetime committed + spent + amount over `capMinor`)
+9. `over_remaining` (amount over `remainingMinor`)
 
 Otherwise `allowed: true, reason: 'ok'`.
 

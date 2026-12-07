@@ -1603,7 +1603,7 @@
     "package": "roadmaps",
     "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
     "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
-    "sourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db",
+    "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
     "labelKey": "roadmaps.models.RoadmapItem.label",
     "descriptionKey": "roadmaps.models.RoadmapItem.description"
   },

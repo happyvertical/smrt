@@ -63,6 +63,7 @@ export interface UpdateItemAction {
       'seedGroups',
       'addGroup',
       'removeGroup',
+      'renameGroup',
       'addItem',
       'proposeItem',
       'acceptItem',
@@ -97,6 +98,7 @@ export interface UpdateItemAction {
       'seedGroups',
       'addGroup',
       'removeGroup',
+      'renameGroup',
       'addItem',
       'proposeItem',
       'acceptItem',
@@ -131,6 +133,7 @@ export interface UpdateItemAction {
       'seedGroups',
       'addGroup',
       'removeGroup',
+      'renameGroup',
       'addItem',
       'proposeItem',
       'acceptItem',
@@ -176,7 +179,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
       'List all items of a subject roadmap with done, ready, blocked and waiting state.',
   })
   async roadmapItems(options: Subject) {
-    return this.service().listItems(resolveAmbientActor(), options);
+    return this.service().listItems(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Everything an item needs, flattened, with counts and a go/no-go. */
@@ -190,7 +196,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
       'List every transitive requirement of an item once, with counts and a go/no-go.',
   })
   async neededFor(options: { itemId: string }) {
-    return this.service().neededFor(resolveAmbientActor(), options.itemId);
+    return this.service().neededFor(
+      await resolveAmbientActor({ db: this.db }),
+      options.itemId,
+    );
   }
 
   /** The roadmap by group, with counts per group. */
@@ -203,7 +212,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'List a subject roadmap by group with counts.',
   })
   async itemsByGroup(options: Subject) {
-    return this.service().itemsByGroup(resolveAmbientActor(), options);
+    return this.service().itemsByGroup(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Items that can be started now. */
@@ -216,7 +228,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'List items that are ready to start.',
   })
   async readyToStart(options: Subject) {
-    return this.service().readyToStart(resolveAmbientActor(), options);
+    return this.service().readyToStart(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Items held back by an unfinished requirement. */
@@ -229,7 +244,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'List blocked items with the item blocking each.',
   })
   async blockedItems(options: Subject) {
-    return this.service().blockedItems(resolveAmbientActor(), options);
+    return this.service().blockedItems(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Items waiting on the owner outside the roadmap. */
@@ -242,7 +260,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'List items waiting on the owner.',
   })
   async waitingOnOwner(options: Subject) {
-    return this.service().waitingOnOwner(resolveAmbientActor(), options);
+    return this.service().waitingOnOwner(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Who changed what, newest first. */
@@ -255,7 +276,11 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'List the change history of a roadmap or one item.',
   })
   async itemHistory(options: Subject & { itemId?: string; limit?: number }) {
-    return this.service().history(resolveAmbientActor(), options, options);
+    return this.service().history(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+      options,
+    );
   }
 
   /** Templates that can be applied. */
@@ -268,7 +293,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'List the roadmap templates that can be applied.',
   })
   async availableTemplates(_options: Record<string, never> = {}) {
-    resolveAmbientActor();
+    await resolveAmbientActor({ db: this.db });
     return this.service().availableTemplates();
   }
 
@@ -282,7 +307,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'Create the default groups for a subject roadmap.',
   })
   async seedGroups(options: Subject) {
-    return this.service().seedGroups(resolveAmbientActor(), options);
+    return this.service().seedGroups(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Add a custom group. */
@@ -297,7 +325,11 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   async addGroup(
     options: Subject & { key: string; name: string; sortOrder?: number },
   ) {
-    return this.service().addGroup(resolveAmbientActor(), options, options);
+    return this.service().addGroup(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+      options,
+    );
   }
 
   /** Remove an empty group. */
@@ -311,11 +343,29 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async removeGroup(options: Subject & { key: string }) {
     await this.service().removeGroup(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options,
       options.key,
     );
     return { removed: options.key };
+  }
+
+  /** Rename a group, keeping its key and items. */
+  @method({
+    httpMethod: 'POST',
+    path: 'renameGroup',
+    effect: 'write',
+    idempotent: true,
+    openWorld: false,
+    description: 'Rename a group of a subject roadmap; its key and items stay.',
+  })
+  async renameGroup(options: Subject & { key: string; name: string }) {
+    return this.service().renameGroup(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+      options.key,
+      options.name,
+    );
   }
 
   /** Add an item. */
@@ -328,7 +378,11 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'Add an item to a subject roadmap, in exactly one group.',
   })
   async addItem(options: AddItemAction) {
-    return this.service().addItem(resolveAmbientActor(), options, options);
+    return this.service().addItem(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+      options,
+    );
   }
 
   /** Propose an item (status `proposed`). */
@@ -342,7 +396,11 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
       'Propose a roadmap item. It stays proposed: never ready, never blocking, never required, until accepted.',
   })
   async proposeItem(options: Omit<AddItemAction, 'status'>) {
-    return this.service().proposeItem(resolveAmbientActor(), options, options);
+    return this.service().proposeItem(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+      options,
+    );
   }
 
   /** Accept a proposed item. */
@@ -356,7 +414,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async acceptItem(options: { itemId: string; note?: string }) {
     return this.service().acceptItem(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.note,
     );
@@ -373,7 +431,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async updateItem(options: UpdateItemAction) {
     return this.service().updateItem(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options,
     );
@@ -395,7 +453,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     note?: string;
   }) {
     return this.service().setStatus(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.status,
       options.note,
@@ -412,7 +470,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'Remove a roadmap item that no other item is blocked by.',
   })
   async removeItem(options: { itemId: string }) {
-    await this.service().removeItem(resolveAmbientActor(), options.itemId);
+    await this.service().removeItem(
+      await resolveAmbientActor({ db: this.db }),
+      options.itemId,
+    );
     return { removed: options.itemId };
   }
 
@@ -428,7 +489,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async addBlocker(options: { itemId: string; blockedByItemId: string }) {
     return this.service().addBlocker(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.blockedByItemId,
     );
@@ -445,7 +506,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async removeBlocker(options: { itemId: string; blockedByItemId: string }) {
     return this.service().removeBlocker(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.blockedByItemId,
     );
@@ -461,10 +522,14 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'Record that an item is waiting on the owner, with a note.',
   })
   async setWaiting(options: { itemId: string; note: string; owner?: string }) {
-    return this.service().setWaiting(resolveAmbientActor(), options.itemId, {
-      note: options.note,
-      owner: options.owner,
-    });
+    return this.service().setWaiting(
+      await resolveAmbientActor({ db: this.db }),
+      options.itemId,
+      {
+        note: options.note,
+        owner: options.owner,
+      },
+    );
   }
 
   /** Clear the wait on the owner. */
@@ -477,7 +542,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     description: 'Clear the wait on the owner from an item.',
   })
   async clearWaiting(options: { itemId: string }) {
-    return this.service().clearWaiting(resolveAmbientActor(), options.itemId);
+    return this.service().clearWaiting(
+      await resolveAmbientActor({ db: this.db }),
+      options.itemId,
+    );
   }
 
   /** Attach evidence to an item. */
@@ -491,7 +559,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async attachEvidence(options: { itemId: string; evidence: string }) {
     return this.service().attachEvidence(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.evidence,
     );
@@ -509,7 +577,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async requestSignOff(options: { itemId: string; evidence?: string }) {
     return this.service().requestSignOff(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.evidence,
     );
@@ -527,7 +595,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async confirmSignOff(options: { itemId: string; note?: string }) {
     return this.service().confirmSignOff(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options.note,
     );
@@ -548,7 +616,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     externalId: string;
   }) {
     return this.service().linkWork(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options,
     );
@@ -569,7 +637,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     externalId: string;
   }) {
     return this.service().unlinkWork(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options.itemId,
       options,
     );
@@ -590,7 +658,10 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
     externalId: string;
     completed?: boolean;
   }) {
-    return this.service().reportLinkCompleted(resolveAmbientActor(), options);
+    return this.service().reportLinkCompleted(
+      await resolveAmbientActor({ db: this.db }),
+      options,
+    );
   }
 
   /** Seed a template onto a subject, once. */
@@ -605,7 +676,7 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async applyTemplate(options: Subject & { templateKey: string }) {
     return this.service().applyTemplate(
-      resolveAmbientActor(),
+      await resolveAmbientActor({ db: this.db }),
       options,
       options.templateKey,
     );

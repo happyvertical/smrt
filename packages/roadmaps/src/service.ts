@@ -52,6 +52,8 @@ const MAX_TITLE = 200;
 const MAX_TEXT = 8000;
 const MAX_TOKEN = 256;
 const ROW_LIMIT = 10000;
+/** Ledger note that marks a subject's one-time default-group seeding. */
+const SEEDED_NOTE = 'default groups seeded';
 
 /** Per-database tail of the in-process write queue. */
 const writeQueues = new WeakMap<object, Promise<unknown>>();
@@ -62,6 +64,12 @@ export interface RoadmapServiceOptions {
   db: SmrtClassOptions['db'];
   /** Clock override for deterministic tests. */
   now?: () => Date;
+  /**
+   * Seed the default groups the first time a subject is written to. Defaults
+   * to true; pass false for hosts that want user-chosen groups only. An
+   * explicit `seedGroups` call still seeds.
+   */
+  seedDefaultGroups?: boolean;
 }
 
 /** Input of {@link RoadmapService.addItem}. */
@@ -194,6 +202,7 @@ interface Loaded {
 export class RoadmapService {
   private readonly db: SmrtClassOptions['db'];
   private readonly clock: () => Date;
+  private readonly autoSeed: boolean;
   private repos?: Promise<{
     items: RoadmapItemCollection;
     groups: RoadmapGroupCollection;
@@ -206,6 +215,7 @@ export class RoadmapService {
     if (!options?.db) throw new TypeError('RoadmapService needs a db.');
     this.db = options.db;
     this.clock = options.now ?? (() => new Date());
+    this.autoSeed = options.seedDefaultGroups !== false;
   }
 
   // ---------------------------------------------------------------------
@@ -404,7 +414,7 @@ export class RoadmapService {
     });
   }
 
-  /** Groups of a subject with counts and items. Unseeded subjects show the defaults. */
+  /** Groups of a subject with counts and items. A subject never seeded shows the defaults as a preview. */
   async itemsByGroup(
     actor: RoadmapActor,
     subject: RoadmapSubject,
@@ -413,8 +423,12 @@ export class RoadmapService {
     return this.read(actor, async () => {
       const views = this.views(await this.load(actor, s));
       const stored = await this.storedGroups(actor, s);
+      const preview =
+        stored.length === 0 &&
+        this.autoSeed &&
+        !(await this.wasSeeded(actor, s));
       const groups: { key: string; name: string; sortOrder: number }[] =
-        stored.length > 0
+        !preview
           ? stored.map((g) => ({
               key: g.key,
               name: g.name,
@@ -530,16 +544,44 @@ export class RoadmapService {
     return rows.sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
-  /** Insert the default groups a subject lacks. Returns how many were added. */
+  /** Whether the defaults were ever seeded for a subject (a ledger marker). */
+  private async wasSeeded(
+    actor: RoadmapActor,
+    subject: RoadmapSubject,
+  ): Promise<boolean> {
+    const { changes } = await this.collections();
+    const rows = await changes.list({
+      where: {
+        tenantId: actor.tenantId,
+        metaType: subject.metaType,
+        metaId: subject.metaId,
+        action: 'group_added',
+        note: SEEDED_NOTE,
+      },
+      limit: 1,
+    });
+    return rows.length > 0;
+  }
+
+  /**
+   * Seed the default groups at most once per subject (the first write), so
+   * a host that removed defaults keeps them removed. `force` (an explicit
+   * `seedGroups`) fills in any missing default. Writes a change record.
+   * Returns how many groups were added.
+   */
   private async ensureGroups(
     actor: RoadmapActor,
     subject: RoadmapSubject,
+    force = false,
   ): Promise<number> {
-    const have = new Set(
-      (await this.storedGroups(actor, subject)).map((g) => g.key),
-    );
+    const stored = await this.storedGroups(actor, subject);
+    if (!force) {
+      if (!this.autoSeed || stored.length > 0) return 0;
+      if (await this.wasSeeded(actor, subject)) return 0;
+    }
+    const have = new Set(stored.map((g) => g.key));
     const { groups } = await this.collections();
-    let added = 0;
+    const addedKeys: string[] = [];
     for (const [index, group] of DEFAULT_ROADMAP_GROUPS.entries()) {
       if (have.has(group.key)) continue;
       await groups.create({
@@ -549,25 +591,52 @@ export class RoadmapService {
         name: group.name,
         sortOrder: index,
       });
-      added += 1;
+      addedKeys.push(group.key);
     }
-    return added;
+    if (addedKeys.length > 0 || !(await this.wasSeeded(actor, subject)))
+      await this.record(actor, subject, null, 'group_added', {
+        to: addedKeys.join(','),
+        note: SEEDED_NOTE,
+      });
+    return addedKeys.length;
   }
 
-  /** Seed the default groups for a subject, idempotently. */
+  /** Seed the default groups for a subject; fills in any that are missing. */
   async seedGroups(
     actor: RoadmapActor,
     subject: RoadmapSubject,
   ): Promise<RoadmapGroup[]> {
     const s = assertSubject(subject);
     return this.write(actor, async () => {
-      const added = await this.ensureGroups(actor, s);
-      if (added > 0)
-        await this.record(actor, s, null, 'group_added', {
-          to: DEFAULT_ROADMAP_GROUPS.map((g) => g.key).join(','),
-          note: 'default groups seeded',
-        });
+      await this.ensureGroups(actor, s, true);
       return this.storedGroups(actor, s);
+    });
+  }
+
+  /** Rename a group's display name; its key and item membership stay. */
+  async renameGroup(
+    actor: RoadmapActor,
+    subject: RoadmapSubject,
+    key: string,
+    name: string,
+  ): Promise<RoadmapGroup> {
+    const s = assertSubject(subject);
+    const next = requireToken(name, 'name');
+    return this.write(actor, async () => {
+      const group = (await this.storedGroups(actor, s)).find(
+        (g) => g.key === key,
+      );
+      if (!group) throw new RoadmapError('ROADMAP_NOT_FOUND', 'No such group.');
+      const previous = group.name;
+      if (previous === next) return group;
+      group.name = next;
+      await group.save();
+      await this.record(actor, s, null, 'group_renamed', {
+        from: previous,
+        to: next,
+        note: key,
+      });
+      return group;
     });
   }
 
@@ -871,6 +940,14 @@ export class RoadmapService {
   async removeItem(actor: RoadmapActor, itemId: string): Promise<void> {
     return this.write(actor, async () => {
       const item = await this.loadItem(actor, itemId);
+      if (
+        actor.kind !== 'person' &&
+        (item.needsOwnerSignOff || item.signOffState !== 'none')
+      )
+        throw new RoadmapError(
+          'ROADMAP_SIGN_OFF_REQUIRES_PERSON',
+          'Only a person can remove an item that needs owner sign-off.',
+        );
       const s = this.subjectOf(item);
       const id = String(item.id);
       const { work } = await this.collections();
@@ -1300,6 +1377,10 @@ export class RoadmapService {
           sortOrder: nextGroup++,
         });
         result.groupsCreated += 1;
+        await this.record(actor, s, null, 'group_added', {
+          to: group.key,
+          note: `template ${template.key}`,
+        });
       }
       const loaded = await this.load(actor, s);
       const idByKey = new Map<string, string>();

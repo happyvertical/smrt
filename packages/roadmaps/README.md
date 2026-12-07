@@ -100,7 +100,7 @@ projected onto a roadmap without new groups. The mapping is exported as
 |---|---|
 | `roadmapItems` | All items with derived state |
 | `neededFor` | Transitive requirements of one item, each once (a diamond counts once), with counts and a go/no-go |
-| `itemsByGroup` | Groups with counts and items; an unseeded subject shows the defaults |
+| `itemsByGroup` | Groups with counts and items; a subject never seeded shows the defaults as a preview |
 | `readyToStart` | Not started, unblocked, not waiting |
 | `blockedItems` | Open items with an unsatisfied requirement |
 | `waitingOnOwner` | Open items with a recorded owner wait |
@@ -110,7 +110,7 @@ projected onto a roadmap without new groups. The mapping is exported as
 ## Surface
 
 `RoadmapItemCollection` hosts one `@method` per operation (queries above and
-`seedGroups`, `addGroup`, `removeGroup`, `addItem`, `updateItem`, `proposeItem`, `acceptItem`,
+`seedGroups`, `addGroup`, `renameGroup`, `removeGroup`, `addItem`, `updateItem`, `proposeItem`, `acceptItem`,
 `setStatus`, `removeItem`, `addBlocker`, `removeBlocker`, `setWaiting`, `clearWaiting`,
 `attachEvidence`, `requestSignOff`, `confirmSignOff`, `linkWork`, `unlinkWork`,
 `reportLinkCompleted`, `applyTemplate`), exposed on REST, MCP and the CLI.
@@ -119,11 +119,33 @@ other models expose `list` and `get` only. Hosts apply the usual
 `<collection>.<action>` permissions at the transport.
 
 Each action takes the actor from the ambient request context, never from the
-body. The kind fails closed: a caller is a `person` only when the REST request
-principal's `callerKind` is `user`, or the tenancy context carries
-`metadata.actorKind: 'person'`. Everything else, including MCP calls the host
-has not marked, is an `agent` and cannot confirm sign-off. Hosts that serve
-people through MCP must mark them.
+body, and the kind fails closed. A caller is a `person` only when it is an
+authenticated human user principal: its user row is a person (no
+`principalKind`) and its profile resolves to a non-bot type (the rule the
+budget actions use). Per surface:
+
+- **REST**: the request principal (or tenancy / session user) is classified
+  from its user and profile rows; a principal whose `callerKind` is set to
+  anything but `user` is an agent. `callerKind: 'user'` alone proves nothing,
+  so a bot-profile user can never confirm sign-off.
+- **MCP**: classified the same way from the session user. A call with no
+  human principal (no user, unknown user, service principal, bot profile) is an
+  `agent`; a call with no tenant or user is refused (403).
+- **CLI**: the same ambient context as MCP; a CLI run with no authenticated
+  user is refused, with a bot or service user it is an `agent`.
+- **In-process**: `RoadmapService` takes the actor as an argument. Hosts that
+  call it directly must pass `kind: 'person'` truthfully, only for a human
+  they have authenticated.
+
+The old `metadata.actorKind` marker no longer makes anyone a person.
+
+Default groups are seeded once per subject, on its first write (a ledger
+record marks it), so removed defaults stay removed; an explicit `seedGroups`
+re-seeds, and `new RoadmapService({ db, seedDefaultGroups: false })` never seeds
+automatically for hosts that want user-chosen groups only. Group creation,
+removal and `renameGroup` (display name only; key and items stay) each write a
+`RoadmapChange`. Removing an item that needs owner sign-off, or holds a recorded
+sign-off, takes a person.
 
 ## Service
 

@@ -11,11 +11,22 @@ import {
 } from '@happyvertical/smrt-core';
 import { APIGenerator } from '@happyvertical/smrt-core/generators';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
+import { ProfileCollection } from '@happyvertical/smrt-profiles';
 import {
   type TenantContextData,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { UserCollection } from '@happyvertical/smrt-users';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { resolveAmbientActor } from '../actor.js';
 import { RoadmapItemCollection } from '../collections/RoadmapItemCollection.js';
 import { RoadmapError } from '../types.js';
@@ -40,6 +51,7 @@ const OPERATIONS = [
   'seedGroups',
   'addGroup',
   'removeGroup',
+  'renameGroup',
   'addItem',
   'proposeItem',
   'acceptItem',
@@ -73,16 +85,37 @@ function config(name: string): SurfaceConfig {
 
 const TENANT = crypto.randomUUID();
 
-function context(
-  userId: string,
-  actorKind?: 'person' | 'agent',
-): TenantContextData {
-  return {
-    tenantId: TENANT,
-    userId,
-    permissions: new Set(),
-    ...(actorKind ? { metadata: { actorKind } } : {}),
-  };
+function context(userId: string): TenantContextData {
+  return { tenantId: TENANT, userId, permissions: new Set() };
+}
+
+/** Users by id: a person (human profile), a bot profile, a service principal. */
+const USERS = new Map<
+  string,
+  { principalKind: string | null; profileId: string | null }
+>();
+const PROFILE_TYPES = new Map<string, string>();
+
+function addUser(
+  id: string,
+  slug: string,
+  principalKind: string | null = null,
+) {
+  USERS.set(id, { principalKind, profileId: `profile-${id}` });
+  PROFILE_TYPES.set(`profile-${id}`, slug);
+}
+
+function mockUsers() {
+  vi.spyOn(UserCollection, 'create').mockResolvedValue({
+    get: async ({ id }: { id: string }) =>
+      USERS.has(id) ? { id, ...USERS.get(id) } : null,
+  } as never);
+  vi.spyOn(ProfileCollection, 'create').mockResolvedValue({
+    get: async ({ id }: { id: string }) =>
+      PROFILE_TYPES.has(id)
+        ? { id, getTypeSlug: async () => PROFILE_TYPES.get(id) }
+        : null,
+  } as never);
 }
 
 describe('generated surface', () => {
@@ -137,6 +170,19 @@ describe('generated surface', () => {
 });
 
 describe('REST and ambient actor', () => {
+  beforeEach(() => {
+    USERS.clear();
+    PROFILE_TYPES.clear();
+    addUser('u1', 'person');
+    addUser('person-7', 'person');
+    addUser('bot-7', 'bot');
+    addUser('svc-7', 'person', 'service');
+    mockUsers();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   let db: DatabaseInterface;
   let handler: (req: Request) => Promise<Response>;
 
@@ -179,29 +225,63 @@ describe('REST and ambient actor', () => {
       };
     });
 
-  it('resolves the kind from context and fails closed to agent', async () => {
-    const person = await withTenant(context('u1', 'person'), async () =>
-      resolveAmbientActor(),
+  const kindOf = (ctx: TenantContextData) =>
+    withTenant(ctx, async () => (await resolveAmbientActor({ db })).kind);
+
+  it('classifies a human user as person and fails closed to agent otherwise', async () => {
+    const person = await withTenant(context('u1'), async () =>
+      resolveAmbientActor({ db }),
     );
     expect(person).toEqual({ tenantId: TENANT, id: 'u1', kind: 'person' });
-    const unmarked = await withTenant(context('u2'), async () =>
-      resolveAmbientActor(),
-    );
-    expect(unmarked.kind).toBe('agent');
-    const claimed = await withTenant(context('u3', 'agent'), async () =>
-      resolveAmbientActor(),
-    );
-    expect(claimed.kind).toBe('agent');
+    // A bot profile, a service principal, an unknown user: all agents.
+    expect(await kindOf(context('bot-7'))).toBe('agent');
+    expect(await kindOf(context('svc-7'))).toBe('agent');
+    expect(await kindOf(context('nobody'))).toBe('agent');
+    // The old unproven markers no longer make anyone a person.
+    expect(
+      await kindOf({
+        ...context('bot-7'),
+        metadata: { actorKind: 'person' },
+      }),
+    ).toBe('agent');
     await expect(
       withTenant({ tenantId: TENANT, permissions: new Set() }, async () =>
-        resolveAmbientActor(),
+        resolveAmbientActor({ db }),
       ),
     ).rejects.toBeInstanceOf(RoadmapError);
   });
 
+  it('refuses a bot-profile principal sign-off and an unauthenticated MCP call, and allows a human', async () => {
+    const subject = { metaType: '@test/app:Product', metaId: 'product-bot' };
+    const added = await call(context('bot-7'), '/addItem', {
+      ...subject,
+      title: 'Privacy policy',
+      groupKey: 'legal',
+      needsOwnerSignOff: true,
+    });
+    const itemId = added.body.result.id as string;
+    await call(context('bot-7'), '/requestSignOff', { itemId });
+    expect(
+      (await call(context('bot-7'), '/confirmSignOff', { itemId })).status,
+    ).toBe(403);
+    // An MCP-style call with no human principal (no user) cannot act at all.
+    expect(
+      (
+        await call(
+          { tenantId: TENANT, permissions: new Set() },
+          '/confirmSignOff',
+          { itemId },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call(context('person-7'), '/confirmSignOff', { itemId })).status,
+    ).toBe(200);
+  });
+
   it('runs the whole flow over REST; an agent cannot confirm sign-off, a person can', async () => {
-    const agent = context('agent-7');
-    const person = context('person-7', 'person');
+    const agent = context('bot-7');
+    const person = context('person-7');
     const subject = { metaType: '@test/app:Product', metaId: 'product-rest' };
 
     const added = await call(agent, '/addItem', {

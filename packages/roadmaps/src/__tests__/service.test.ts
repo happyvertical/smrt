@@ -1,5 +1,6 @@
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RoadmapService } from '../service.js';
 import {
   defineRoadmapTemplate,
   unregisterRoadmapTemplate,
@@ -798,5 +799,183 @@ describe('proposed items', () => {
     await rejectsWith(service.acceptItem(agent, real.id), 'ROADMAP_CONFLICT');
     await service.removeItem(agent, idea.id);
     expect(await service.listItems(agent, subject)).toHaveLength(1);
+  });
+});
+
+describe('default group seeding', () => {
+  const key = 'test.reseed';
+  beforeAll(() => {
+    defineRoadmapTemplate({
+      key,
+      name: 'Reseed',
+      groups: [{ key: 'lab', name: 'Lab' }],
+      items: [{ key: 'only', title: 'Only', group: 'lab' }],
+    });
+  });
+  afterAll(() => unregisterRoadmapTemplate(key));
+
+  async function removeDefaults(
+    s: ReturnType<typeof setup>,
+    except: string[] = [],
+  ) {
+    await s.service.seedGroups(s.agent, s.subject);
+    for (const g of DEFAULT_ROADMAP_GROUPS)
+      if (!except.includes(g.key))
+        await s.service.removeGroup(s.agent, s.subject, g.key);
+  }
+
+  it('keeps removed defaults removed across addItem, addGroup and applyTemplate', async () => {
+    const s = setup(db);
+    await removeDefaults(s, ['product']);
+    await s.service.addItem(s.agent, s.subject, {
+      title: 'x',
+      groupKey: 'product',
+    });
+    await s.service.addGroup(s.agent, s.subject, { key: 'extra', name: 'E' });
+    await s.service.applyTemplate(s.agent, s.subject, key);
+    const keys = (await s.service.itemsByGroup(s.agent, s.subject)).map(
+      (g) => g.key,
+    );
+    expect(keys.sort()).toEqual(['extra', 'lab', 'product']);
+  });
+
+  it('seeds the defaults at most once, even when every default is removed', async () => {
+    const s = setup(db);
+    await removeDefaults(s);
+    await s.service.addGroup(s.agent, s.subject, { key: 'mine', name: 'Mine' });
+    expect(
+      (await s.service.itemsByGroup(s.agent, s.subject)).map((g) => g.key),
+    ).toEqual(['mine']);
+    // An explicit seedGroups still forces the defaults back.
+    await s.service.seedGroups(s.agent, s.subject);
+    expect((await s.service.itemsByGroup(s.agent, s.subject)).length).toBe(
+      DEFAULT_ROADMAP_GROUPS.length + 1,
+    );
+  });
+
+  it('skips seeding entirely with seedDefaultGroups: false', async () => {
+    const s = setup(db);
+    const service = new RoadmapService({ db, seedDefaultGroups: false });
+    await rejectsWith(
+      service.addItem(s.agent, s.subject, { title: 'x', groupKey: 'legal' }),
+      'ROADMAP_INVALID',
+    );
+    await service.addGroup(s.agent, s.subject, { key: 'mine', name: 'Mine' });
+    await service.addItem(s.agent, s.subject, { title: 'x', groupKey: 'mine' });
+    expect(
+      (await service.itemsByGroup(s.agent, s.subject)).map((g) => g.key),
+    ).toEqual(['mine']);
+  });
+
+  it('writes a change record for every group creation, removal and rename', async () => {
+    const s = setup(db);
+    await s.service.addItem(s.agent, s.subject, {
+      title: 'x',
+      groupKey: 'legal',
+    });
+    await s.service.addGroup(s.agent, s.subject, {
+      key: 'lab2',
+      name: 'Lab 2',
+    });
+    await s.service.removeGroup(s.agent, s.subject, 'design');
+    await s.service.applyTemplate(s.agent, s.subject, key);
+    await s.service.renameGroup(s.person, s.subject, 'lab2', 'Lab Two');
+    const rows = await s.service.history(s.agent, s.subject, { limit: 500 });
+    const actions = rows.map((r) => `${r.action}:${r.toValue}`);
+    expect(actions.some((a) => a.startsWith('group_added:product,'))).toBe(
+      true,
+    );
+    expect(actions).toContain('group_added:lab2');
+    expect(actions).toContain('group_added:lab');
+    expect(rows.some((r) => r.action === 'group_removed')).toBe(true);
+    const renamed = rows.find((r) => r.action === 'group_renamed');
+    expect(renamed).toMatchObject({
+      fromValue: 'Lab 2',
+      toValue: 'Lab Two',
+      actorKind: 'person',
+      actorId: s.person.id,
+    });
+  });
+
+  it('renames a group keeping its key, id and item membership', async () => {
+    const s = setup(db);
+    const item = await s.service.addItem(s.agent, s.subject, {
+      title: 'x',
+      groupKey: 'legal',
+    });
+    const before = (await s.service.seedGroups(s.agent, s.subject)).find(
+      (g) => g.key === 'legal',
+    );
+    const renamed = await s.service.renameGroup(
+      s.agent,
+      s.subject,
+      'legal',
+      'Legal and Trust',
+    );
+    expect(renamed.key).toBe('legal');
+    expect(renamed.id).toBe(before?.id);
+    expect(renamed.name).toBe('Legal and Trust');
+    const groups = await s.service.itemsByGroup(s.agent, s.subject);
+    expect(groups.find((g) => g.key === 'legal')?.name).toBe('Legal and Trust');
+    const items = await s.service.listItems(s.agent, s.subject);
+    expect(items.find((i) => i.id === item.id)?.groupKey).toBe('legal');
+    await rejectsWith(
+      s.service.renameGroup(s.agent, s.subject, 'nope', 'X'),
+      'ROADMAP_NOT_FOUND',
+    );
+    await rejectsWith(
+      s.service.renameGroup(s.agent, s.subject, 'legal', ' '),
+      'ROADMAP_INVALID',
+    );
+  });
+});
+
+describe('sign-off item removal', () => {
+  it('lets only a person remove an item that needs owner sign-off', async () => {
+    const { service, agent, person, subject } = setup(db);
+    const item = await service.addItem(agent, subject, {
+      title: 'Terms',
+      groupKey: 'legal',
+      needsOwnerSignOff: true,
+    });
+    await rejectsWith(
+      service.removeItem(agent, item.id),
+      'ROADMAP_SIGN_OFF_REQUIRES_PERSON',
+    );
+    // An agent cannot launder it by clearing the flag, nor by re-adding it done.
+    await rejectsWith(
+      service.updateItem(agent, item.id, { needsOwnerSignOff: false }),
+      'ROADMAP_SIGN_OFF_REQUIRES_PERSON',
+    );
+    await rejectsWith(
+      service.addItem(agent, subject, {
+        title: 'Terms',
+        groupKey: 'legal',
+        needsOwnerSignOff: true,
+        status: 'done',
+      }),
+      'ROADMAP_SIGN_OFF_REQUIRES_PERSON',
+    );
+    await service.removeItem(person, item.id);
+    expect(await service.listItems(agent, subject)).toHaveLength(0);
+  });
+
+  it('refuses an agent removing an item that holds a recorded sign-off', async () => {
+    const { service, agent, person, subject } = setup(db);
+    const item = await service.addItem(agent, subject, {
+      title: 'Terms',
+      groupKey: 'legal',
+      needsOwnerSignOff: true,
+    });
+    await service.requestSignOff(agent, item.id, 'v1');
+    await rejectsWith(
+      service.removeItem(agent, item.id),
+      'ROADMAP_SIGN_OFF_REQUIRES_PERSON',
+    );
+    await service.confirmSignOff(person, item.id);
+    await rejectsWith(
+      service.removeItem(agent, item.id),
+      'ROADMAP_SIGN_OFF_REQUIRES_PERSON',
+    );
   });
 });

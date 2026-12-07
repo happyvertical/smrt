@@ -906,7 +906,7 @@
       "field": "metaId",
       "type": "text",
       "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
-      "sourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
       "labelKey": "roadmaps.fields.RoadmapItem.metaId.label",
       "description": null,
       "helpKey": null
@@ -917,7 +917,7 @@
       "field": "metaType",
       "type": "text",
       "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
-      "sourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
       "labelKey": "roadmaps.fields.RoadmapItem.metaType.label",
       "description": null,
       "helpKey": null
@@ -928,7 +928,7 @@
       "field": "role",
       "type": "text",
       "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
-      "sourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
       "labelKey": "roadmaps.fields.RoadmapItem.role.label",
       "description": null,
       "helpKey": null
@@ -939,7 +939,7 @@
       "field": "sortOrder",
       "type": "integer",
       "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
-      "sourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
       "labelKey": "roadmaps.fields.RoadmapItem.sortOrder.label",
       "description": null,
       "helpKey": null

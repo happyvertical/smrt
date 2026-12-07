@@ -21,7 +21,13 @@ work items link by `(externalType, externalId)` and are not modelled.
   unflag an item must keep that: `setStatus`, `updateItem`, `addItem`,
   `confirmSignOff`, `reportLinkCompleted`, `applyTemplate`.
 - Actor kind comes from the ambient context (`src/actor.ts`) and fails closed
-  to `agent`; never read it from a request body.
+  to `agent`; never read it from a request body. A `person` is an
+  authenticated human user (person user row, non-bot profile; same rule as
+  `smrt-budgets` `principal.ts`) on REST, MCP and CLI; no human principal means
+  `agent`. In-process callers pass the actor and must do so truthfully.
+- Default groups seed once per subject (ledger marker); removed defaults stay
+  removed, `seedDefaultGroups: false` opts out. Every group add, remove and
+  rename writes a `RoadmapChange`. Removing a sign-off item takes a person.
 - Every change appends a `RoadmapChange` row naming actor kind and id.
 - Templates are idempotent by `(templateKey, templateItemKey)`; re-apply never
   resets existing state. Template cycles are refused at definition.

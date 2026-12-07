@@ -55,6 +55,7 @@ export const ROADMAP_CHANGE_ACTIONS = [
   'work_link_completed',
   'group_added',
   'group_removed',
+  'group_renamed',
   'template_applied',
 ] as const;
 

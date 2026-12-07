@@ -158727,7 +158727,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "89fbc6521f4cbd4b564ca85bb64f3273ae3ec606938e920656a64c440fef606c"
+      "currentSourceSha256": "a4f4524fb318a73460d6b17695c0fdf99898302ae21bc09fb7049cb9457f5cf2"
     },
     {
       "path": "packages/roadmaps/src/collections/RoadmapBlockerCollection.ts",
@@ -158851,7 +158851,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "75ca09a9d135215955c6fd030700a2089195533a90cf636a19f10aff6d7cc702"
+      "currentSourceSha256": "6de8bee91b3c896f25ed03aed328e4c531bd61af319258680406576b7eb38c2c"
     },
     {
       "path": "packages/roadmaps/src/collections/RoadmapWorkLinkCollection.ts",
@@ -158953,7 +158953,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d9685f66ce91380d91eb07a0945aa9984cff381d01f72ee22cfc89bc158e7d81"
+      "currentSourceSha256": "fd35a48155784e3579b4bd330b16e299884ab23feb42f8a7b116e5890ccf74a4"
     },
     {
       "path": "packages/roadmaps/src/i18n/field-catalog.es.ts",
@@ -159300,7 +159300,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db"
+      "currentSourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393"
     },
     {
       "path": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
@@ -159358,7 +159358,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "87d97c8498652e83e2298d48e31616e46943ebfd98f0f0b47c66a7c535fafc1b"
+      "currentSourceSha256": "9c869b720e2c62a63575d8542faf0a74dc2a8ddc8212b793969067f9eb9586c2"
     },
     {
       "path": "packages/roadmaps/src/templates.ts",
@@ -159420,7 +159420,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "e7b95c142ece7421fc17e5d260d7e285c1902bbcdc2e45060e9efc6ffd9b0a9f"
+      "currentSourceSha256": "8c43e66045b767e52d4828403aed89d6e445ec82b42a570ded7cb39d18f8546a"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/SectionBar.svelte",
