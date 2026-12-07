@@ -205,6 +205,34 @@ describe('allowlist resolution and evaluation', () => {
     ).toBe(false);
   });
 
+  it('fails closed for a malformed allowlist value, never open', () => {
+    for (const bad of [null, 'a@b.test', ['a@b.test'], false]) {
+      const list = resolveOidcSignInAllowlist(bad as never, {});
+      expect(list).not.toBeNull();
+      expect(
+        evaluateOidcSignInAllowlist(list!, {
+          ...claims,
+          email: 'a@b.test',
+          email_verified: true,
+        }).allowed,
+      ).toBe(false);
+    }
+  });
+
+  it('pins a subject to its issuer with the issuer|sub form', () => {
+    const list = resolveOidcSignInAllowlist(
+      { subjects: ['https://id.test|s1'] },
+      {},
+    )!;
+    expect(evaluateOidcSignInAllowlist(list, claims).allowed).toBe(true);
+    expect(
+      evaluateOidcSignInAllowlist(list, {
+        ...claims,
+        iss: 'https://other.test',
+      }).allowed,
+    ).toBe(false);
+  });
+
   it('parses comma separated env and a custom groups claim name', () => {
     const list = resolveOidcSignInAllowlist(undefined, {
       SMRT_USERS_OIDC_ALLOWED_EMAILS: 'A@b.test, c@d.test',

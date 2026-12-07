@@ -19,7 +19,10 @@ import type { OidcClaims } from '../collections/UserCollection.js';
 export interface OidcSignInAllowlistConfig {
   /** Verified email addresses (case-insensitive). Needs `email_verified`. */
   emails?: string[];
-  /** Provider `sub` values (exact, case-sensitive). */
+  /**
+   * Provider `sub` values (exact, case-sensitive). Write `<issuer>|<sub>` to
+   * pin a subject to one issuer when several providers are configured.
+   */
   subjects?: string[];
   /** Values of the groups claim; any one match admits the person. */
   groups?: string[];
@@ -77,11 +80,9 @@ export function resolveOidcSignInAllowlist(
   const envEmails = splitList(env[OIDC_ALLOWLIST_ENV.emails]);
   const envSubjects = splitList(env[OIDC_ALLOWLIST_ENV.subjects]);
   const envGroups = splitList(env[OIDC_ALLOWLIST_ENV.groups]);
-  const declared =
-    config !== undefined &&
-    config !== null &&
-    typeof config === 'object' &&
-    !Array.isArray(config);
+  // Any present value (null, a string, an array, an empty object) is a
+  // declared allowlist: a malformed one must refuse, never silently open.
+  const declared = config !== undefined;
   if (!declared && !envEmails && !envSubjects && !envGroups) return null;
 
   const claimName =
@@ -122,7 +123,11 @@ export function evaluateOidcSignInAllowlist(
   ) {
     return { allowed: true, via: 'email' };
   }
-  if (claims.sub && allowlist.subjects.has(claims.sub)) {
+  if (
+    claims.sub &&
+    (allowlist.subjects.has(claims.sub) ||
+      allowlist.subjects.has(`${claims.iss}|${claims.sub}`))
+  ) {
     return { allowed: true, via: 'subject' };
   }
   if (claims.groups?.some((group) => allowlist.groups.has(group))) {
