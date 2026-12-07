@@ -1,17 +1,28 @@
 //! The macOS tray owns update checks and consent. Webviews have no updater API.
 
-use std::time::Duration;
-
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde_json::{json, Value};
 use tauri::plugin::{Plugin, TauriPlugin};
 use tauri::utils::config::Config;
 use tauri::{AppHandle, Manager, Url, Wry};
-use tauri_plugin_updater::{Updater, UpdaterBuilder, UpdaterExt};
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+mod bundle;
+mod transport;
 
 use crate::app::{install_update, product_window, show_product_window, Lifecycle, Wrapper};
 
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+/// Only a signed, compatible bundle can reach the supervisor drain.
+pub(crate) struct VerifiedUpdate {
+    update: Update,
+    bytes: Vec<u8>,
+}
+
+impl VerifiedUpdate {
+    pub(crate) fn install(self) -> tauri_plugin_updater::Result<()> {
+        self.update.install(self.bytes)
+    }
+}
 
 /// Initialize upstream Rust state without registering its JS command handler,
 /// initialization scripts, or other WebView hooks.
@@ -34,24 +45,18 @@ impl Plugin<Wry> for NativePlugin {
     }
 }
 
-fn https_url(url: &Url) -> bool {
-    url.scheme() == "https"
-        && url.host().is_some()
-        && url.username().is_empty()
-        && url.password().is_none()
-        && url.fragment().is_none()
-}
-
-fn native_config(config: &Config) -> Option<Value> {
+fn updater_settings(config: &Config) -> Option<(&str, Url)> {
     let updater = config.plugins.0.get("updater")?;
     let pubkey = updater.get("pubkey")?.as_str()?.trim();
     let [endpoint] = updater.get("endpoints")?.as_array()?.as_slice() else {
         return None;
     };
     let endpoint = Url::parse(endpoint.as_str()?).ok()?;
-    if pubkey.is_empty() || !https_url(&endpoint) {
-        return None;
-    }
+    (!pubkey.is_empty() && transport::https_url(&endpoint)).then_some((pubkey, endpoint))
+}
+
+fn native_config(config: &Config) -> Option<Value> {
+    let (pubkey, endpoint) = updater_settings(config)?;
     // Only the product's key and endpoint cross into the native plugin.
     // Do not forward transport exceptions or the downgrade setting.
     Some(json!({
@@ -72,12 +77,34 @@ pub(crate) fn configured(app: &AppHandle) -> bool {
     native_config(app.config()).is_some()
 }
 
-fn build_updater(builder: UpdaterBuilder) -> tauri_plugin_updater::Result<Updater> {
-    builder
-        .timeout(REQUEST_TIMEOUT)
-        // Covers both requests and redirects, including payload URLs from the feed.
-        .configure_client(|client| client.https_only(true))
-        .build()
+async fn find_update(app: &AppHandle, client: &reqwest::Client) -> Result<Option<Update>, ()> {
+    let (_, template) = updater_settings(app.config()).ok_or(())?;
+    let endpoint = transport::endpoint(&template, &app.package_info().version.to_string())?;
+    let Some(release) = transport::feed(client, endpoint).await? else {
+        return Ok(None);
+    };
+    let updater = app.updater_builder().build().map_err(|_| ())?;
+    match updater.restore_update(release).map_err(|_| ())? {
+        Some(update) if !transport::https_url(&update.download_url) => Err(()),
+        update => Ok(update),
+    }
+}
+
+async fn prepare_update(
+    app: &AppHandle,
+    client: &reqwest::Client,
+    update: Update,
+) -> Result<VerifiedUpdate, ()> {
+    let bytes = transport::payload(client, update.download_url.clone()).await?;
+    let id = app.config().identifier.clone();
+    let executable = tauri::utils::platform::current_exe().map_err(|_| ())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        update.verify(&bytes).map_err(|_| ())?;
+        bundle::verify(&bytes, &id, &update.version, &executable).map_err(|_| ())?;
+        Ok(VerifiedUpdate { update, bytes })
+    })
+    .await
+    .map_err(|_| ())?
 }
 
 pub(crate) fn check(app: &AppHandle) {
@@ -96,8 +123,8 @@ pub(crate) fn check(app: &AppHandle) {
 
 async fn check_once(app: &AppHandle) {
     let wrapper = app.state::<Wrapper>();
-    let updater = match build_updater(app.updater_builder()) {
-        Ok(updater) => updater,
+    let client = match transport::client() {
+        Ok(client) => client,
         Err(_) => {
             check_message(
                 app,
@@ -108,8 +135,8 @@ async fn check_once(app: &AppHandle) {
             return;
         }
     };
-    let update = match updater.check().await {
-        Ok(Some(update)) if https_url(&update.download_url) => update,
+    let update = match find_update(app, &client).await {
+        Ok(Some(update)) => update,
         Ok(None) => {
             check_message(app, "You’re using the latest version.", MessageLevel::Info).await;
             return;
@@ -152,8 +179,8 @@ async fn check_once(app: &AppHandle) {
         return;
     }
 
-    let bytes = match update.download(|_, _| {}, || {}).await {
-        Ok(bytes) => bytes,
+    let verified = match prepare_update(app, &client, update).await {
+        Ok(verified) => verified,
         Err(_) => {
             check_message(
                 app,
@@ -165,14 +192,14 @@ async fn check_once(app: &AppHandle) {
         }
     };
 
-    // The bytes are verified. Quit can win before this transition, and
+    // The signature and replacement bundle are verified. Quit can win before this transition, and
     // installing owns shutdown/relaunch after it wins.
     if !wrapper.transition(Lifecycle::CheckingForUpdate, Lifecycle::InstallingUpdate) {
         return;
     }
     let handle = app.clone();
     let installed =
-        tauri::async_runtime::spawn_blocking(move || install_update(&handle, update, bytes)).await;
+        tauri::async_runtime::spawn_blocking(move || install_update(&handle, verified)).await;
     match installed {
         Ok(Ok(())) => app.request_restart(),
         failure => {

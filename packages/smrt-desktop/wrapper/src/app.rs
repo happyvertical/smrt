@@ -485,8 +485,7 @@ fn stop_supervisor(app: &AppHandle) {
 #[cfg(target_os = "macos")]
 pub(crate) fn install_update(
     app: &AppHandle,
-    update: tauri_plugin_updater::Update,
-    bytes: Vec<u8>,
+    update: updater::VerifiedUpdate,
 ) -> Result<(), &'static str> {
     let wrapper = app.state::<Wrapper>();
     let supervisor = locked(&wrapper.supervisor).take();
@@ -499,7 +498,7 @@ pub(crate) fn install_update(
         }
     }
 
-    match update.install(bytes) {
+    match update.install() {
         Ok(()) => return Ok(()),
         Err(error) if wrapper.record_restore_failure(&error) => {
             publish(app, "Reinstall required".into(), false, None);

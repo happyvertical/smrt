@@ -825,15 +825,24 @@ Windows, or an empty endpoint list when the field is omitted or the target is
 Linux. Updater artifact generation stays off for unsigned builds. This
 configuration enables **Check for Updates…** in the native macOS tray for an
 installed app. A check compares the current version with the HTTPS feed and
-asks before downloading an update. The native updater verifies the package
-against the product’s key and the signed version before stopping the companion,
-replacing the app bundle and relaunching from the same location. Releases
-signed manually with the pinned Tauri CLI must use `signer sign --app-version`
-with the version announced by the feed. Leave the endpoint unset for apps
-without a feed. If a failed replacement cannot restore the previous macOS
-bundle, the tray disables update checks. Quit and manually reinstall the app
-from its normal distribution channel. Windows retains the build configuration
-for future client support.
+asks before downloading an update. Update requests and redirects use HTTPS.
+The feed is limited to 1 MiB and the download to 256 MiB, including responses
+without a declared length. The updater verifies the package against the
+product’s key and signed version, then checks that its bundle identifier,
+version, and macOS executable match the installed app and its architecture.
+Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
+128 path components per entry, and 64 KiB per extended tar record.
+It stages path markers on the installation volume and reads at most 1 MiB of
+bundle metadata and 64 MiB of the main executable.
+The companion keeps running until these checks succeed. The updater then
+stops it, replaces the app bundle, and relaunches from the same location.
+
+Releases signed manually with the pinned Tauri CLI must use
+`signer sign --app-version` with the version announced by the feed. Leave the
+endpoint unset for apps without a feed. If a failed replacement cannot restore
+the previous macOS bundle, the tray disables update checks. Quit and manually
+reinstall the app from its normal distribution channel. Windows retains the
+build configuration for future client support.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
