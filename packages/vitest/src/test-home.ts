@@ -1,7 +1,7 @@
 /** Test-owned home/state storage, shared by Vitest, Node tests and e2e runners. */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 function realTestStateBases(): string[] {
@@ -19,6 +19,24 @@ function realTestStateBases(): string[] {
       process.env.LOCALAPPDATA,
     ].filter((value): value is string => Boolean(value)),
   ];
+}
+
+/**
+ * POSIX parent of the test homes. A workspace checkout keeps them beside this
+ * package. An installed copy lives inside the consuming application, whose
+ * local runtime refuses state inside its source tree (#6020), so those use the
+ * account's own cache directory (`userInfo()`, which a nested runner's
+ * replaced HOME does not move).
+ */
+function posixTestHomeParent(): string {
+  const beside = fileURLToPath(
+    new URL('../node_modules/.cache/test-homes/', import.meta.url),
+  );
+  return fileURLToPath(import.meta.url)
+    .split(sep)
+    .includes('node_modules')
+    ? join(userInfo().homedir, '.cache', 'smrt', 'test-homes')
+    : beside;
 }
 
 /** Copy only test isolation settings into a deliberately restricted child env. */
@@ -49,11 +67,7 @@ export function testHomeEnvironment(): Record<string, string> {
  */
 export function installTestHome(): () => void {
   const parent =
-    process.platform === 'win32'
-      ? tmpdir()
-      : fileURLToPath(
-          new URL('../node_modules/.cache/test-homes/', import.meta.url),
-        );
+    process.platform === 'win32' ? tmpdir() : posixTestHomeParent();
   mkdirSync(parent, { recursive: true });
   // The native form expands Windows 8.3 short names (RUNNER~1); custody refuses
   // a state root reached through one as a redirected path.
