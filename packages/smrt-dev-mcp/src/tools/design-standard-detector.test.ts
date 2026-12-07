@@ -868,6 +868,52 @@ describe('Application Design Standard review rules (#6000)', () => {
       );
       expect(deepBraceCallbackFindings).toHaveLength(1);
       expect(deepBraceCallbackFindings[0]?.file).toBe('vite.config.ts:6');
+
+      // 4. Read-only `Object.keys(env)` inspection does NOT invalidate ConfigEnv narrowing.
+      const readonlyInspectDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig((env) => {',
+          '  const keys = Object.keys(env);',
+          '  void keys;',
+          "  return env.command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const readonlyInspectParsed = JSON.parse(
+        await reviewSmrtProject({ directory: readonlyInspectDir }),
+      );
+      expect(
+        readonlyInspectParsed.findings.map(
+          (item: { code: string }) => item.code,
+        ),
+      ).not.toContain('design/smrt-vite-watch-loop');
+
+      // 5. Mutating `options.command = 'build'` through an alias `const options = env` invalidates ConfigEnv narrowing.
+      const aliasMutationDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig((env) => {',
+          '  const options = env;',
+          "  options.command = 'build';",
+          "  return env.command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const aliasMutationParsed = JSON.parse(
+        await reviewSmrtProject({ directory: aliasMutationDir }),
+      );
+      expect(
+        aliasMutationParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
     });
   });
 
