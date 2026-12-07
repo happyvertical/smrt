@@ -72,9 +72,13 @@
     "test:kit-peer": "node scripts/kit-peer-consumer.mjs"
   },
   "peerDependencies": {
+    "@happyvertical/files": "catalog:",
     "@sveltejs/kit": "^3.4.1"
   },
   "peerDependenciesMeta": {
+    "@happyvertical/files": {
+      "optional": true
+    },
     "@sveltejs/kit": {
       "optional": true
     }
@@ -91,6 +95,7 @@
     "@happyvertical/sql": "catalog:"
   },
   "devDependencies": {
+    "@happyvertical/files": "catalog:",
     "@happyvertical/auth": "catalog:",
     "@happyvertical/smrt-app-mcp": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
