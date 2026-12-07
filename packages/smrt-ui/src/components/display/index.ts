@@ -3,6 +3,7 @@
  */
 
 // Export components
+export { default as Carousel } from './Carousel.svelte';
 export { default as ConfidenceBadge } from './ConfidenceBadge.svelte';
 export { default as CurrencyDisplay } from './CurrencyDisplay.svelte';
 export { default as DateDisplay } from './DateDisplay.svelte';
@@ -24,4 +25,9 @@ export {
 } from './pdf-opener.js';
 export type { OpenPdf, PdfDocument } from './pdf-types.js';
 export { PdfEngineUnavailableError } from './pdf-types.js';
-export type { DocumentViewerLabels, StatusTone, StatusType } from './types.js';
+export type {
+  CarouselLabels,
+  DocumentViewerLabels,
+  StatusTone,
+  StatusType,
+} from './types.js';

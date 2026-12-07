@@ -370,4 +370,12 @@ export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
   'ui.toast.notification': 'Notificación',
   'ui.file_picker.selected_one': '{count} archivo seleccionado',
   'ui.file_picker.selected_other': '{count} archivos seleccionados',
+  'ui.carousel.region': 'Carrusel',
+  'ui.carousel.previous_slide': 'Diapositiva anterior',
+  'ui.carousel.next_slide': 'Diapositiva siguiente',
+  'ui.carousel.counter': '{current} / {total}',
+  'ui.carousel.slide_of': 'Diapositiva {current} de {total}',
+  'ui.carousel.slides': 'Diapositivas',
+  'ui.carousel.go_to_slide': 'Ir a la diapositiva {slide} de {total}',
+  'ui.carousel.empty': 'No hay elementos para mostrar',
 }).map(([key, template]) => ({ key, locale: 'es', template }));
