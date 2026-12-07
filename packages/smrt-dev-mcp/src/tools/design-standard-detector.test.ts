@@ -914,6 +914,78 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(
         aliasMutationParsed.findings.map((item: { code: string }) => item.code),
       ).toContain('design/smrt-vite-watch-loop');
+
+      // 6. Passing `env` nested inside a wrapper (`adjust({ env })`) fails closed and flags the unguarded dev path.
+      const wrapperEscapeDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          "import { adjust } from './helper';",
+          'export default defineConfig((env) => {',
+          '  adjust({ env });',
+          "  return env.command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const wrapperEscapeParsed = JSON.parse(
+        await reviewSmrtProject({ directory: wrapperEscapeDir }),
+      );
+      expect(
+        wrapperEscapeParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      // 7. Derived string from boolean condition (`const label = env ? 'development' : 'build'; logLabel(label);`) is NOT treated as an alias of `env`.
+      const derivedStringDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          "import { logLabel } from './logger';",
+          'export default defineConfig((env) => {',
+          "  const label = env ? 'development' : 'build';",
+          '  logLabel(label);',
+          "  return env.command === 'serve'",
+          '    ? { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } }',
+          '    : { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const derivedStringParsed = JSON.parse(
+        await reviewSmrtProject({ directory: derivedStringDir }),
+      );
+      expect(
+        derivedStringParsed.findings.map((item: { code: string }) => item.code),
+      ).not.toContain('design/smrt-vite-watch-loop');
+
+      // 8. Semicolon-free callback with 3,000 newline-separated assignments honors ASI and scales linearly.
+      const semiFreeLines = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin'",
+        "import { defineConfig } from 'vite'",
+        'export default defineConfig(({ command }) => {',
+        '  let v = 0',
+        ...Array.from({ length: 3000 }, (_, idx) => `  v = ${idx}`),
+        '  void v',
+        "  if (command === 'build') return { plugins: [smrtPlugin()], server: { watch: null } }",
+        '  return { plugins: [smrtPlugin()] }',
+        '})',
+      ].join('\n');
+      const startedSemiFree = performance.now();
+      const semiFreeFindings = findDesignStandardViolations(
+        [
+          {
+            path: '/project/vite.config.ts',
+            packageDir: '/project',
+            content: semiFreeLines,
+          },
+        ],
+        '/project',
+      );
+      const semiFreeElapsed = performance.now() - startedSemiFree;
+      expect(semiFreeFindings).toHaveLength(1);
+      expect(semiFreeElapsed).toBeLessThan(150);
     });
   });
 

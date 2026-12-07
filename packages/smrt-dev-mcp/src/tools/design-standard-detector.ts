@@ -1174,15 +1174,28 @@ function hasInstalledSmrtWatchGuard(
 // ---- Single-pass O(N) JS/TS token tree for vite.config.* analysis -----------
 
 type JsNode =
-  | { kind: 'ident'; value: string; offset: number }
-  | { kind: 'string'; value: string; raw: string; offset: number }
-  | { kind: 'regex'; pattern: string; flags: string; offset: number }
-  | { kind: 'punct'; value: string; offset: number }
+  | { kind: 'ident'; value: string; offset: number; newlineBefore?: boolean }
+  | {
+      kind: 'string';
+      value: string;
+      raw: string;
+      offset: number;
+      newlineBefore?: boolean;
+    }
+  | {
+      kind: 'regex';
+      pattern: string;
+      flags: string;
+      offset: number;
+      newlineBefore?: boolean;
+    }
+  | { kind: 'punct'; value: string; offset: number; newlineBefore?: boolean }
   | {
       kind: 'group';
       open: '{' | '[' | '(';
       children: JsNode[];
       offset: number;
+      newlineBefore?: boolean;
     };
 
 type JsGroupNode = Extract<JsNode, { kind: 'group' }>;
@@ -1232,16 +1245,24 @@ function parseJsTokenTree(stripped: string): JsNode[] {
   const currentList = (): JsNode[] =>
     stack.length > 0 ? stack[stack.length - 1].children : root;
 
+  let sawNewline = false;
+  const takeNewline = (): boolean => {
+    const flag = sawNewline;
+    sawNewline = false;
+    return flag;
+  };
+
   let index = 0;
   while (index < stripped.length) {
     const ch = stripped[index];
     if (/\s/.test(ch)) {
+      if (ch === '\n' || ch === '\r') sawNewline = true;
       index += 1;
       continue;
     }
 
     const code = ch.charCodeAt(0);
-    if (isJsIdentStart(code)) {
+    if (isJsIdentStart(code) || (code >= 48 && code <= 57)) {
       const start = index;
       index += 1;
       while (
@@ -1254,11 +1275,13 @@ function parseJsTokenTree(stripped: string): JsNode[] {
         kind: 'ident',
         value: stripped.slice(start, index),
         offset: start,
+        newlineBefore: takeNewline(),
       });
       continue;
     }
 
     if (ch === "'" || ch === '"' || ch === '`') {
+      const newlineBefore = takeNewline();
       const quote = ch;
       const start = index;
       index += 1;
@@ -1288,6 +1311,7 @@ function parseJsTokenTree(stripped: string): JsNode[] {
           kind: 'punct',
           value: 'template-expr',
           offset: start,
+          newlineBefore,
         });
       } else {
         currentList().push({
@@ -1295,6 +1319,7 @@ function parseJsTokenTree(stripped: string): JsNode[] {
           value: unescaped,
           raw: stripped.slice(start, index),
           offset: start,
+          newlineBefore,
         });
       }
       continue;
@@ -1338,12 +1363,18 @@ function parseJsTokenTree(stripped: string): JsNode[] {
             pattern: stripped.slice(start + 1, patternEnd),
             flags: stripped.slice(flagStart, index),
             offset: start,
+            newlineBefore: takeNewline(),
           });
           continue;
         }
         index = start;
       }
-      currentList().push({ kind: 'punct', value: '/', offset: index });
+      currentList().push({
+        kind: 'punct',
+        value: '/',
+        offset: index,
+        newlineBefore: takeNewline(),
+      });
       index += 1;
       continue;
     }
@@ -1358,7 +1389,11 @@ function parseJsTokenTree(stripped: string): JsNode[] {
         children: [],
         offset: index,
       };
-      currentList().push({ kind: 'group', ...group });
+      currentList().push({
+        kind: 'group',
+        ...group,
+        newlineBefore: takeNewline(),
+      });
       stack.push(group);
       index += 1;
       continue;
@@ -1369,6 +1404,7 @@ function parseJsTokenTree(stripped: string): JsNode[] {
       if (stack.length > 0 && stack[stack.length - 1].open === expected) {
         stack.pop();
       }
+      sawNewline = false;
       index += 1;
       continue;
     }
@@ -1384,7 +1420,12 @@ function parseJsTokenTree(stripped: string): JsNode[] {
       three === '<<=' ||
       three === '>>='
     ) {
-      currentList().push({ kind: 'punct', value: three, offset: index });
+      currentList().push({
+        kind: 'punct',
+        value: three,
+        offset: index,
+        newlineBefore: takeNewline(),
+      });
       index += 3;
       continue;
     }
@@ -1410,12 +1451,22 @@ function parseJsTokenTree(stripped: string): JsNode[] {
       two === '<<' ||
       two === '>>'
     ) {
-      currentList().push({ kind: 'punct', value: two, offset: index });
+      currentList().push({
+        kind: 'punct',
+        value: two,
+        offset: index,
+        newlineBefore: takeNewline(),
+      });
       index += 2;
       continue;
     }
 
-    currentList().push({ kind: 'punct', value: ch, offset: index });
+    currentList().push({
+      kind: 'punct',
+      value: ch,
+      offset: index,
+      newlineBefore: takeNewline(),
+    });
     index += 1;
   }
 
@@ -1444,6 +1495,82 @@ function isPunct(
   );
 }
 
+const ASI_NON_ENDING_IDENTS = new Set([
+  'const',
+  'let',
+  'var',
+  'function',
+  'class',
+  'export',
+  'default',
+  'import',
+  'async',
+  'await',
+  'typeof',
+  'void',
+  'delete',
+  'new',
+  'else',
+  'as',
+  'satisfies',
+  'in',
+  'instanceof',
+]);
+
+const ASI_CONTINUATION_IDENTS = new Set([
+  'as',
+  'satisfies',
+  'in',
+  'instanceof',
+]);
+
+function hasAsiBoundaryBefore(
+  tokens: readonly JsNode[],
+  index: number,
+): boolean {
+  if (index <= 0 || index >= tokens.length) return false;
+  const cur = tokens[index];
+  if (!cur.newlineBefore) return false;
+  const prev = tokens[index - 1];
+  // ECMAScript `[no LineTerminator here]` after `return`
+  if (prev.kind === 'ident' && prev.value === 'return') return true;
+
+  const prevCanEnd =
+    (prev.kind === 'ident' && !ASI_NON_ENDING_IDENTS.has(prev.value)) ||
+    prev.kind === 'string' ||
+    prev.kind === 'regex' ||
+    prev.kind === 'group' ||
+    (prev.kind === 'punct' &&
+      (prev.value === '++' ||
+        prev.value === '--' ||
+        prev.value === 'template-expr'));
+  if (!prevCanEnd) return false;
+
+  return (
+    (cur.kind === 'ident' && !ASI_CONTINUATION_IDENTS.has(cur.value)) ||
+    cur.kind === 'string' ||
+    cur.kind === 'regex' ||
+    (cur.kind === 'group' && cur.open === '{') ||
+    (cur.kind === 'punct' &&
+      (cur.value === '!' ||
+        cur.value === '~' ||
+        cur.value === '++' ||
+        cur.value === '--' ||
+        cur.value === 'template-expr'))
+  );
+}
+
+function isStatementBoundaryAt(
+  tokens: readonly JsNode[],
+  index: number,
+): boolean {
+  return (
+    index >= tokens.length ||
+    isPunct(tokens[index], ';') ||
+    hasAsiBoundaryBefore(tokens, index)
+  );
+}
+
 function collectTopLevelBindings(nodes: readonly JsNode[]): BindingMap {
   const bindings: BindingMap = new Map();
   let index = 0;
@@ -1462,8 +1589,8 @@ function collectTopLevelBindings(nodes: readonly JsNode[]): BindingMap {
         while (
           index < nodes.length &&
           !isPunct(nodes[index], '=') &&
-          !isPunct(nodes[index], ';') &&
-          !isPunct(nodes[index], ',')
+          !isPunct(nodes[index], ',') &&
+          !isStatementBoundaryAt(nodes, index)
         ) {
           index += 1;
         }
@@ -1472,16 +1599,8 @@ function collectTopLevelBindings(nodes: readonly JsNode[]): BindingMap {
           const exprStart = index;
           while (
             index < nodes.length &&
-            !isPunct(nodes[index], ';') &&
             !isPunct(nodes[index], ',') &&
-            !(
-              isIdent(nodes[index]) &&
-              (isIdent(nodes[index], 'const') ||
-                isIdent(nodes[index], 'let') ||
-                isIdent(nodes[index], 'var') ||
-                isIdent(nodes[index], 'export') ||
-                isIdent(nodes[index], 'import'))
-            )
+            !isStatementBoundaryAt(nodes, index)
           ) {
             index += 1;
           }
@@ -1895,12 +2014,10 @@ function isAssignOrUpdateAfter(tok: JsNode | undefined): boolean {
   );
 }
 
-const OBJECT_READONLY_METHODS = new Set([
+const SINGLE_ARG_READONLY_OBJECT_METHODS = new Set([
   'keys',
   'values',
   'entries',
-  'hasOwn',
-  'is',
   'isFrozen',
   'isSealed',
   'isExtensible',
@@ -1908,37 +2025,19 @@ const OBJECT_READONLY_METHODS = new Set([
   'getPrototypeOf',
   'getOwnPropertyNames',
   'getOwnPropertySymbols',
-  'getOwnPropertyDescriptor',
   'getOwnPropertyDescriptors',
 ]);
 
-const REFLECT_READONLY_METHODS = new Set([
-  'get',
-  'has',
+const SINGLE_ARG_READONLY_REFLECT_METHODS = new Set([
   'ownKeys',
   'isExtensible',
   'getPrototypeOf',
-  'getOwnPropertyDescriptor',
 ]);
 
-function unwrapSingleIdentInParens(node: JsNode | undefined): string | null {
-  let cur = node;
-  let guard = 0;
-  while (cur?.kind === 'group' && cur.open === '(' && guard < 64) {
-    const inner = stripTsTypeAssertions(cur.children);
-    if (inner.length !== 1) return null;
-    cur = inner[0];
-    guard += 1;
-  }
-  return cur?.kind === 'ident' ? cur.value : null;
-}
-
-function isReadonlyInspectorCallAt(
+function isSingleArgReadonlyCallAt(
   list: readonly JsNode[],
   callGroupIndex: number,
 ): boolean {
-  // Matches `Boolean(...)`, `Object.<readonly>(...)`, `Reflect.<readonly>(...)`,
-  // `JSON.stringify(...)`, or `console.<method>(...)`.
   const prev1 = list[callGroupIndex - 1];
   const prev2 = list[callGroupIndex - 2];
   const prev3 = list[callGroupIndex - 3];
@@ -1955,13 +2054,12 @@ function isReadonlyInspectorCallAt(
     prev3?.kind === 'ident' &&
     !isPunct(list[callGroupIndex - 4], '.')
   ) {
-    if (prev3.value === 'Object')
-      return OBJECT_READONLY_METHODS.has(prev1.value);
-    if (prev3.value === 'Reflect') {
-      return REFLECT_READONLY_METHODS.has(prev1.value);
+    if (prev3.value === 'Object') {
+      return SINGLE_ARG_READONLY_OBJECT_METHODS.has(prev1.value);
     }
-    if (prev3.value === 'JSON') return prev1.value === 'stringify';
-    if (prev3.value === 'console') return true;
+    if (prev3.value === 'Reflect') {
+      return SINGLE_ARG_READONLY_REFLECT_METHODS.has(prev1.value);
+    }
   }
   return false;
 }
@@ -2360,186 +2458,139 @@ class ViteConfigAnalyzer {
       }
     }
 
-    // Iteratively scan `bodyTokens` (across `{`, `(`, `[` groups, charged to
-    // the analyzer's step budget) for shadowing declarations, direct variable
-    // writes, alias propagation (`const options = env`), and receiver/alias
-    // mutations (`options.command = ...`, `Object.assign(env, ...)`, etc.),
-    // while allowing read-only inspection such as `Object.keys(env)`.
+    // Single-pass `O(N)` iterative scan across `bodyTokens` (all `{`, `(`, `[`
+    // groups, every token charged to `this.tick()`, honoring semicolon-free ASI
+    // boundaries with zero nested forward scans):
+    // 1. Collects all local declarations and bare identifier writes into `bodyShadowed`.
+    // 2. Enforces a fail-closed read-only whitelist on every occurrence of `envIdent`
+    //    (only `env.<prop>` reads, `Object.<1-arg-readonly>(env)` / `Boolean(env)`,
+    //    `env ? a : b` condition tests, `!env` / `typeof env` / `void env`, or
+    //    `env === null` / `undefined` checks). Any other occurrence (`const x = env`,
+    //    `adjust({ env })`, `env.command = ...`, etc.) invalidates `envIdent`.
     const bodyShadowed = new Set<string>();
-    const aliasAdj = new Map<string, Set<string>>();
-    const mutatedReceivers = new Set<string>();
-    const nonReadonlyCallArgs = new Set<string>();
-    const containerCapturedIdents = new Set<string>();
-    let sawAnyCommandOrBracketWrite = false;
+    let envUnsafeUse = false;
+    let sawReadonlyBuiltinReference = false;
 
-    const addAliasEdge = (from: string, to: string): void => {
-      let set = aliasAdj.get(from);
-      if (!set) {
-        set = new Set();
-        aliasAdj.set(from, set);
+    const isSafeEnvOccurrence = (
+      list: readonly JsNode[],
+      idx: number,
+      isDirectSingleArgOfReadonlyCall: boolean,
+    ): boolean => {
+      if (isDirectSingleArgOfReadonlyCall && list.length === 1) {
+        sawReadonlyBuiltinReference = true;
+        return true;
       }
-      set.add(to);
-    };
+      const prev = list[idx - 1];
+      const next = list[idx + 1];
+      if (isPrefixMutatorBefore(prev) || isAssignOrUpdateAfter(next)) {
+        return false;
+      }
 
-    const collectValueIdentsFromRhs = (rhs: readonly JsNode[]): string[] => {
-      const found: string[] = [];
-      const stack: Array<readonly JsNode[]> = [stripTsTypeAssertions(rhs)];
-      while (stack.length > 0) {
-        if (!this.tick()) return found;
-        const slice = stack.pop() ?? [];
-        for (let k = 0; k < slice.length; k += 1) {
-          const t = slice[k];
-          if (t.kind === 'group' && t.open === '(') {
-            if (k === 0 || !isIdent(slice[k - 1])) {
-              stack.push(stripTsTypeAssertions(t.children));
-            }
-            continue;
-          }
-          if (
-            t.kind === 'ident' &&
-            !isPunct(slice[k - 1], '.') &&
-            !isPunct(slice[k + 1], '.') &&
-            !(
-              slice[k + 1]?.kind === 'group' &&
-              (slice[k + 1] as JsGroupNode).open === '['
-            ) &&
-            !(
-              slice[k + 1]?.kind === 'group' &&
-              (slice[k + 1] as JsGroupNode).open === '('
-            )
-          ) {
-            found.push(t.value);
-          }
-        }
+      // 1. Property read `env.<prop>` (not written, updated, deleted, or called as `env.method(...)`)
+      if (isPunct(next, '.') && list[idx + 2]?.kind === 'ident') {
+        const afterProp = list[idx + 3];
+        if (isAssignOrUpdateAfter(afterProp)) return false;
+        if (afterProp?.kind === 'group' && afterProp.open === '(') return false;
+        return true;
       }
-      return found;
+
+      // 2. Ternary condition `env ? consequent : alternate` (only when `env` is the whole condition or after `=`/`return`/`(`/`:`)
+      if (
+        isPunct(next, '?') &&
+        (prev === undefined ||
+          isPunct(prev, '=') ||
+          isPunct(prev, '(') ||
+          isPunct(prev, ':') ||
+          isPunct(prev, ',') ||
+          isIdent(prev, 'return'))
+      ) {
+        return true;
+      }
+
+      // 3. Unary boolean / typeof / void read (`!env`, `typeof env`, `void env`)
+      if (
+        (isPunct(prev, '!') ||
+          isIdent(prev, 'typeof') ||
+          isIdent(prev, 'void')) &&
+        !isPunct(next, '.') &&
+        !(next?.kind === 'group')
+      ) {
+        return true;
+      }
+
+      // 4. Nullish comparison `env === null` / `env !== undefined` / `env == null`
+      if (
+        next?.kind === 'punct' &&
+        (next.value === '===' ||
+          next.value === '!==' ||
+          next.value === '==' ||
+          next.value === '!=') &&
+        (isIdent(list[idx + 2], 'null') || isIdent(list[idx + 2], 'undefined'))
+      ) {
+        return true;
+      }
+      if (
+        prev?.kind === 'punct' &&
+        (prev.value === '===' ||
+          prev.value === '!==' ||
+          prev.value === '==' ||
+          prev.value === '!=') &&
+        (isIdent(list[idx - 2], 'null') || isIdent(list[idx - 2], 'undefined'))
+      ) {
+        return true;
+      }
+
+      return false;
     };
 
     const worklist: Array<{
       tokens: readonly JsNode[];
-      containerKind: 'root' | '{' | '[' | '(';
-      isReadonlyCallArgs: boolean;
-    }> = [
-      {
-        tokens: bodyTokens,
-        containerKind: 'root',
-        isReadonlyCallArgs: false,
-      },
-    ];
+      isSingleArgReadonlyCall: boolean;
+    }> = [{ tokens: bodyTokens, isSingleArgReadonlyCall: false }];
 
     while (worklist.length > 0) {
       if (!this.tick()) return NO_ENV_SCOPE;
       const frame = worklist.pop();
       if (!frame) break;
       const curList = frame.tokens;
-
-      // Track identifiers passed to non-readonly calls or stored in `{...}` / `[...]`
-      if (frame.containerKind === '(' && !frame.isReadonlyCallArgs) {
-        // Check if this `(` was a function call argument list ( handled when pushing )
-      }
+      let inVarStatement = false;
+      let expectingDeclPattern = false;
 
       for (let i = 0; i < curList.length; i += 1) {
         if (!this.tick()) return NO_ENV_SCOPE;
         const tok = curList[i];
 
-        if (tok.kind === 'group') {
-          const isCallArgs =
-            tok.open === '(' &&
-            i > 0 &&
-            (curList[i - 1]?.kind === 'ident' ||
-              (curList[i - 1]?.kind === 'group' &&
-                ((curList[i - 1] as JsGroupNode).open === '(' ||
-                  (curList[i - 1] as JsGroupNode).open === '['))) &&
-            !isIdent(curList[i - 1], 'if') &&
-            !isIdent(curList[i - 1], 'while') &&
-            !isIdent(curList[i - 1], 'for') &&
-            !isIdent(curList[i - 1], 'switch') &&
-            !isIdent(curList[i - 1], 'catch') &&
-            !isIdent(curList[i - 1], 'return');
+        if (
+          inVarStatement &&
+          !expectingDeclPattern &&
+          (isPunct(tok, ';') || hasAsiBoundaryBefore(curList, i))
+        ) {
+          inVarStatement = false;
+        }
 
-          const readonlyCall =
-            isCallArgs && isReadonlyInspectorCallAt(curList, i);
-          if (isCallArgs && !readonlyCall) {
-            for (const argSlice of splitByComma(tok.children)) {
-              for (const id of collectValueIdentsFromRhs(argSlice)) {
-                nonReadonlyCallArgs.add(id);
-              }
-            }
+        if (expectingDeclPattern) {
+          for (const name of collectPatternBoundNamesIterative(tok, () =>
+            this.tick(),
+          )) {
+            bodyShadowed.add(name);
           }
-
-          if (tok.open === '[') {
-            // Array literal (not member bracket `obj[...]`): capture stored object refs
-            const prev = curList[i - 1];
-            const isMemberBracket =
-              prev?.kind === 'ident' ||
-              (prev?.kind === 'group' &&
-                (prev.open === '(' || prev.open === '['));
-            if (!isMemberBracket) {
-              for (const elemSlice of splitByComma(tok.children)) {
-                for (const id of collectValueIdentsFromRhs(elemSlice)) {
-                  containerCapturedIdents.add(id);
-                }
-              }
-            }
-          }
-
-          if (tok.open === '{') {
-            // Check object-literal property values `{ e: env }` or shorthand `{ env }`
-            for (const entry of splitByComma(tok.children)) {
-              if (entry.length === 1 && entry[0].kind === 'ident') {
-                containerCapturedIdents.add(entry[0].value);
-              } else {
-                const colon = entry.findIndex((t) => isPunct(t, ':'));
-                if (colon === 1) {
-                  for (const id of collectValueIdentsFromRhs(entry.slice(2))) {
-                    containerCapturedIdents.add(id);
-                  }
-                }
-              }
-            }
-          }
-
-          // Parenthesized receiver write `((options)).command = ...` or `((options))[...] = ...`
-          if (tok.open === '(') {
-            const innerIdent = unwrapSingleIdentInParens(tok);
-            if (innerIdent) {
-              if (
-                isPunct(curList[i + 1], '.') &&
-                isIdent(curList[i + 2], 'command') &&
-                (isAssignOrUpdateAfter(curList[i + 3]) ||
-                  isPrefixMutatorBefore(curList[i - 1]))
-              ) {
-                mutatedReceivers.add(innerIdent);
-                sawAnyCommandOrBracketWrite = true;
-              }
-              const nextBracket = curList[i + 1];
-              if (
-                nextBracket?.kind === 'group' &&
-                nextBracket.open === '[' &&
-                (isAssignOrUpdateAfter(curList[i + 2]) ||
-                  isPrefixMutatorBefore(curList[i - 1]))
-              ) {
-                mutatedReceivers.add(innerIdent);
-                sawAnyCommandOrBracketWrite = true;
-              }
-            }
-          }
-
-          worklist.push({
-            tokens: tok.children,
-            containerKind: tok.open,
-            isReadonlyCallArgs: readonlyCall,
-          });
+          expectingDeclPattern = false;
+        } else if (inVarStatement && isPunct(tok, ',')) {
+          expectingDeclPattern = true;
           continue;
         }
 
-        // Detect any `.command = ...` or `[...] = ...` anywhere in callback body
-        if (
-          isPunct(tok, '.') &&
-          isIdent(curList[i + 1], 'command') &&
-          isAssignOrUpdateAfter(curList[i + 2])
-        ) {
-          sawAnyCommandOrBracketWrite = true;
+        if (tok.kind === 'group') {
+          const isReadonlySingleArg =
+            tok.open === '(' &&
+            i > 0 &&
+            tok.children.length === 1 &&
+            isSingleArgReadonlyCallAt(curList, i);
+          worklist.push({
+            tokens: tok.children,
+            isSingleArgReadonlyCall: isReadonlySingleArg,
+          });
+          continue;
         }
 
         if (tok.kind !== 'ident') continue;
@@ -2549,49 +2600,8 @@ class ViteConfigAnalyzer {
           tok.value === 'let' ||
           tok.value === 'var'
         ) {
-          // Walk comma-separated declarators `const a = 1, options = env;`
-          let d = i + 1;
-          while (d < curList.length && !isPunct(curList[d], ';')) {
-            if (!this.tick()) return NO_ENV_SCOPE;
-            const patternTok = curList[d];
-            for (const name of collectPatternBoundNamesIterative(
-              patternTok,
-              () => this.tick(),
-            )) {
-              bodyShadowed.add(name);
-            }
-            let eqPos = d + 1;
-            while (
-              eqPos < curList.length &&
-              !isPunct(curList[eqPos], '=') &&
-              !isPunct(curList[eqPos], ',') &&
-              !isPunct(curList[eqPos], ';')
-            ) {
-              eqPos += 1;
-            }
-            let nextCommaOrEnd = eqPos;
-            if (isPunct(curList[eqPos], '=')) {
-              nextCommaOrEnd = eqPos + 1;
-              while (
-                nextCommaOrEnd < curList.length &&
-                !isPunct(curList[nextCommaOrEnd], ',') &&
-                !isPunct(curList[nextCommaOrEnd], ';')
-              ) {
-                nextCommaOrEnd += 1;
-              }
-              if (patternTok?.kind === 'ident') {
-                const rhsSlice = curList.slice(eqPos + 1, nextCommaOrEnd);
-                for (const srcId of collectValueIdentsFromRhs(rhsSlice)) {
-                  addAliasEdge(srcId, patternTok.value);
-                }
-              }
-            }
-            if (isPunct(curList[nextCommaOrEnd], ',')) {
-              d = nextCommaOrEnd + 1;
-              continue;
-            }
-            break;
-          }
+          inVarStatement = true;
+          expectingDeclPattern = true;
           continue;
         }
 
@@ -2603,115 +2613,41 @@ class ViteConfigAnalyzer {
           continue;
         }
 
-        // Direct write / increment on bare identifier (`command = ...`, `options = env`)
         if (!isPunct(curList[i - 1], '.')) {
-          const nextTok = curList[i + 1];
           if (
-            isAssignOrUpdateAfter(nextTok) ||
+            isAssignOrUpdateAfter(curList[i + 1]) ||
             isPrefixMutatorBefore(curList[i - 1])
           ) {
             bodyShadowed.add(tok.value);
+          }
+
+          if (envIdent !== null && tok.value === envIdent) {
             if (
-              nextTok?.kind === 'punct' &&
-              (nextTok.value === '=' ||
-                nextTok.value === '||=' ||
-                nextTok.value === '??=' ||
-                nextTok.value === '&&=')
+              !isSafeEnvOccurrence(curList, i, frame.isSingleArgReadonlyCall)
             ) {
-              let rhsEnd = i + 2;
-              while (
-                rhsEnd < curList.length &&
-                !isPunct(curList[rhsEnd], ';') &&
-                !isPunct(curList[rhsEnd], ',')
-              ) {
-                rhsEnd += 1;
-              }
-              for (const srcId of collectValueIdentsFromRhs(
-                curList.slice(i + 2, rhsEnd),
-              )) {
-                addAliasEdge(srcId, tok.value);
-              }
+              envUnsafeUse = true;
             }
-          }
-        }
-
-        // Property assignment storing an identifier (`holder.ref = env`)
-        if (isPunct(curList[i - 1], '.') && isPunct(curList[i + 1], '=')) {
-          let rhsEnd = i + 2;
-          while (
-            rhsEnd < curList.length &&
-            !isPunct(curList[rhsEnd], ';') &&
-            !isPunct(curList[rhsEnd], ',')
-          ) {
-            rhsEnd += 1;
-          }
-          for (const srcId of collectValueIdentsFromRhs(
-            curList.slice(i + 2, rhsEnd),
-          )) {
-            containerCapturedIdents.add(srcId);
-          }
-        }
-
-        // Receiver write (`<id>.command = ...`, `delete <id>.command`, `<id>[...] = ...`)
-        if (!isPunct(curList[i - 1], '.')) {
-          if (
-            isPunct(curList[i + 1], '.') &&
-            isIdent(curList[i + 2], 'command') &&
-            (isAssignOrUpdateAfter(curList[i + 3]) ||
-              isPrefixMutatorBefore(curList[i - 1]))
-          ) {
-            mutatedReceivers.add(tok.value);
-            sawAnyCommandOrBracketWrite = true;
-          }
-          const bracket = curList[i + 1];
-          if (
-            bracket?.kind === 'group' &&
-            bracket.open === '[' &&
-            (isAssignOrUpdateAfter(curList[i + 2]) ||
-              isPrefixMutatorBefore(curList[i - 1]))
-          ) {
-            mutatedReceivers.add(tok.value);
-            sawAnyCommandOrBracketWrite = true;
           }
         }
       }
     }
 
     if (this.budgetExceeded) return NO_ENV_SCOPE;
-
-    let envCommandMutated = false;
-    if (envIdent !== null && !bodyShadowed.has(envIdent)) {
-      const envAliases = new Set<string>([envIdent]);
-      const bfs: string[] = [envIdent];
-      while (bfs.length > 0) {
-        if (!this.tick()) return NO_ENV_SCOPE;
-        const cur = bfs.pop();
-        if (!cur) break;
-        const targets = aliasAdj.get(cur);
-        if (!targets) continue;
-        for (const dst of targets) {
-          if (!envAliases.has(dst)) {
-            envAliases.add(dst);
-            bfs.push(dst);
-          }
-        }
-      }
-
-      for (const alias of envAliases) {
-        if (
-          mutatedReceivers.has(alias) ||
-          nonReadonlyCallArgs.has(alias) ||
-          (containerCapturedIdents.has(alias) && sawAnyCommandOrBracketWrite)
-        ) {
-          envCommandMutated = true;
-          break;
-        }
-      }
+    if (
+      sawReadonlyBuiltinReference &&
+      (paramDeclared.has('Object') ||
+        bodyShadowed.has('Object') ||
+        paramDeclared.has('Reflect') ||
+        bodyShadowed.has('Reflect') ||
+        paramDeclared.has('Boolean') ||
+        bodyShadowed.has('Boolean'))
+    ) {
+      envUnsafeUse = true;
     }
     if (commandIdent && bodyShadowed.has(commandIdent)) {
       commandIdent = null;
     }
-    if (envIdent && (bodyShadowed.has(envIdent) || envCommandMutated)) {
+    if (envIdent && (bodyShadowed.has(envIdent) || envUnsafeUse)) {
       envIdent = null;
     }
 
@@ -3262,7 +3198,8 @@ class ViteConfigAnalyzer {
         return tokens.slice(start, i);
       }
       const stmtStart = i;
-      while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
+      if (i < tokens.length) i += 1;
+      while (i < tokens.length && !isStatementBoundaryAt(tokens, i)) i += 1;
       const slice = tokens.slice(stmtStart, i);
       if (isPunct(tokens[i], ';')) i += 1;
       return slice;
@@ -3340,7 +3277,9 @@ class ViteConfigAnalyzer {
 
       if (isIdent(tokens[i], 'return')) {
         let end = i + 1;
-        while (end < tokens.length && !isPunct(tokens[end], ';')) end += 1;
+        while (end < tokens.length && !isStatementBoundaryAt(tokens, end)) {
+          end += 1;
+        }
         const retVal = this.evalExpr(
           tokens.slice(i + 1, end),
           envScope,
@@ -3418,11 +3357,12 @@ function findExportedExpressions(root: readonly JsNode[]): JsNode[][] {
   for (let i = 0; i < root.length - 1; i += 1) {
     if (isIdent(root[i], 'export') && isIdent(root[i + 1], 'default')) {
       let end = i + 2;
-      while (end < root.length && !isPunct(root[end], ';')) {
+      if (end < root.length) end += 1;
+      while (end < root.length && !isStatementBoundaryAt(root, end)) {
         end += 1;
       }
       exported.push(root.slice(i + 2, end));
-      i = end;
+      i = end - 1;
       continue;
     }
 
@@ -3433,11 +3373,12 @@ function findExportedExpressions(root: readonly JsNode[]): JsNode[][] {
       isPunct(root[i + 3], '=')
     ) {
       let end = i + 4;
-      while (end < root.length && !isPunct(root[end], ';')) {
+      if (end < root.length) end += 1;
+      while (end < root.length && !isStatementBoundaryAt(root, end)) {
         end += 1;
       }
       exported.push(root.slice(i + 4, end));
-      i = end;
+      i = end - 1;
     }
   }
 
