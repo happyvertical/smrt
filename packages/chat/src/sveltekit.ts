@@ -574,9 +574,10 @@ export interface AssistantTrustedCall {
 
 export interface AssistantRoutes {
   /**
-   * Run a route in process for a principal the caller has authenticated.
-   * Origin and `resolvePrincipal` are skipped; every ownership and permission
-   * rule still applies. Server code only: never build the principal from
+   * Run a conversation route (`threads` and `threads/:id/messages`, nothing
+   * else) in process for a principal the caller has authenticated. Origin and
+   * `resolvePrincipal` are skipped; ownership rules still apply, and
+   * `permissions` is capped at what the person holds now. Server code only: never build the principal from
    * request input. `deferred` means a turn waits for the current database
    * request to end, so its response must not be awaited inside it.
    */
@@ -3319,6 +3320,17 @@ export function mountAssistantRoutes(
     principal,
     call,
   ) => {
+    // Conversations only: approval decisions, actions, uploads and resume are
+    // never reachable without the browser's own checks.
+    const match = matchRoute(call.path.split('/').filter(Boolean));
+    if (match?.route !== 'threads' && match?.route !== 'thread-messages') {
+      return {
+        response: errorResponse(
+          new AssistantRouteError(404, 'not_found', 'Not found.'),
+        ),
+        deferred: false,
+      };
+    }
     const url = new URL(`http://assistant.invalid/${call.path}`);
     const request = new Request(url, {
       method: call.method,
@@ -3329,16 +3341,30 @@ export function mountAssistantRoutes(
           }
         : {}),
     });
-    vouched.set(request, { ...principal });
-    const deferred =
-      !!runtime && typeof requestTransaction()?.isActive === 'function';
-    const response = await handle({
+    const event: AssistantRouteEvent = {
       request,
       url,
       params: { [paramName]: call.path },
       locals: call.locals ?? {},
+    };
+    // A credential's snapshot may be older than the person's grants.
+    const db = await resolveValue(dbOption, { event, principal });
+    const live = new Set(
+      (
+        await (
+          await PermissionResolver.create({ ...(db ? { db } : {}) })
+        ).resolvePermissions(principal.userId, principal.tenantId)
+      ).permissions,
+    );
+    vouched.set(request, {
+      ...principal,
+      permissions: (principal.permissions ?? [...live]).filter((permission) =>
+        live.has(permission),
+      ),
     });
-    return { response, deferred };
+    const deferred =
+      !!runtime && typeof requestTransaction()?.isActive === 'function';
+    return { response: await handle(event), deferred };
   };
 
   return { GET: handle, POST: handle, handle, asPrincipal };

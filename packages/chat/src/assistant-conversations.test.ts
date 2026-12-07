@@ -329,6 +329,25 @@ describe.each([
     expect(mine.items).toEqual([]);
   });
 
+  it('opens only the conversation routes in process', async () => {
+    const routes = mount();
+    for (const path of [
+      'approvals',
+      'approvals/x/decide',
+      'threads/x/approvals',
+      'threads/x/resume',
+      'attachments',
+      'actions/apply',
+    ])
+      for (const method of ['GET', 'POST'] as const) {
+        const { response } = await routes.asPrincipal(
+          { ...ada, permissions: [] },
+          { method, path, ...(method === 'POST' ? { body: {} } : {}) },
+        );
+        expect(response.status, `${method} ${path}`).toBe(404);
+      }
+  });
+
   it('refuses identities it cannot vouch for', async () => {
     const routes = mount();
     const surface = surfaceFor(routes);
@@ -373,9 +392,23 @@ describe.each([
   });
 
   it.each([
-    [[] as string[], 0],
-    [['profiles.read'], 1],
-  ])('caps the assistant at the credential: %j', async (permissions, runs) => {
+    [[] as string[], 0, true],
+    [['profiles.read'], 1, true],
+    // The credential claims a permission the person no longer holds.
+    [['profiles.read'], 0, false],
+  ])('caps the assistant at the credential: %j', async (permissions, runs, held) => {
+    if (!held) {
+      const membership = await (
+        await MembershipCollection.create({ db })
+      ).findByUserAndTenant(ada.userId, ada.tenantId);
+      const permission = await (await PermissionCollection.create({ db })).list(
+        { where: { slug: 'profiles.read' } },
+      );
+      await (await RolePermissionCollection.create({ db })).removePermission(
+        String(membership?.roleId),
+        String(permission[0]?.id),
+      );
+    }
     const ran = vi.fn();
     const tool: PrincipalTool = {
       slug: 'data.discover',

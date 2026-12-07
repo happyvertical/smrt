@@ -24,10 +24,12 @@
 
 ## Rules
 
-- `asPrincipal` is for server code that has authenticated the person. Never
+- `asPrincipal` serves only the two conversation routes and caps `permissions`
+  at the person's current grants. It is for server code that has authenticated the person. Never
   build its principal from request input.
 - Inside an RLS request transaction with `runtime`, a turn waits for the
-  request to end, so `send` answers `{ status: 'pending' }`; read later.
+  request to end, so `send` answers `{ status: 'pending' }`; read later. A
+  one-shot process that exits at once may never run that turn.
 - The dock never offers `assistant_conversations_*` page tools to its own model.
 - Not offered: approval decisions (a person only), resume of browser tool calls,
   stop, attachments, models, workflow runs. There is no rename or delete.
