@@ -199,6 +199,12 @@
       "@happyvertical/smrt-budgets": [
         "./packages/budgets/src/index.ts"
       ],
+      "@happyvertical/smrt-budgets/i18n/catalog": [
+        "./packages/budgets/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-budgets/i18n/catalogs": [
+        "./packages/budgets/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-chat": [
         "./packages/chat/src/index.ts"
       ],
