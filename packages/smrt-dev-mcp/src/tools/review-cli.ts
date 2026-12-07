@@ -84,9 +84,7 @@ export function renderReviewSummary(result: ReviewResult): string {
       'Intent index not found; duplicate detection did not run.',
       ...(detection?.notes ?? []).map((note) => `- ${escapeCell(note)}`),
     );
-    return `${lines.join('\n')}\n`;
-  }
-  if (duplicates.length === 0) {
+  } else if (duplicates.length === 0) {
     lines.push('No hand-rolled equivalents of smrt packages found.');
   } else {
     lines.push(
@@ -115,7 +113,7 @@ export function renderReviewSummary(result: ReviewResult): string {
       ),
     );
   }
-  const notes = detection.notes;
+  const notes = detection?.indexPath ? detection.notes : [];
   if (notes.length > 0) {
     lines.push('', 'Notes:', ...notes.map((note) => `- ${escapeCell(note)}`));
   }

@@ -54,7 +54,17 @@ export interface AgentsBlockInputs {
   frameworkPath: string;
   /** Intent index, same convention; omitted when no intents were exported. */
   intentIndexPath?: string;
+  /**
+   * Whether the generated framework reference carries `## Application design standard`
+   * (`true` when `@happyvertical/smrt-svelte` is installed, `false` in core-only
+   * installs; `undefined` in versionless starter templates before install, which
+   * get a canonical fallback URL).
+   */
+  designStandardInFramework?: boolean;
 }
+
+const DESIGN_STANDARD_FALLBACK_URL =
+  'https://github.com/happyvertical/smrt/blob/main/agents/design-standard.md';
 
 /** Renders the block with `\n` line endings; markers included, at most 15 lines. */
 export function renderAgentsBlock(inputs: AgentsBlockInputs): string {
@@ -65,6 +75,12 @@ export function renderAgentsBlock(inputs: AgentsBlockInputs): string {
       : inputs.version
         ? ` (smrt ${inputs.version})`
         : '';
+  const designStandardLine =
+    inputs.designStandardInFramework === true
+      ? '- Application design standard (headerless shell, sticky SectionBar, single-job routes, @container responsiveness, Svelte 5 safety): the "Application design standard" section of the framework reference.'
+      : inputs.designStandardInFramework === false
+        ? null
+        : `- Application design standard (UI apps: headerless shell, sticky SectionBar, single-job routes, @container, Svelte 5 safety): the "Application design standard" section of the framework reference (when smrt-svelte is installed), else ${DESIGN_STANDARD_FALLBACK_URL}.`;
   const lines = [
     AGENTS_BLOCK_BEGIN,
     `## smrt framework${built}`,
@@ -74,7 +90,7 @@ export function renderAgentsBlock(inputs: AgentsBlockInputs): string {
       ? `- Intent index: \`${slash(inputs.intentIndexPath)}\``
       : '- Intent index: none was exported (no installed package ships intent pages)',
     `- Data shape rules (what smrt requires of a field, how to harden a smrt class in this app): the "Data shape rules" section of the framework reference.`,
-    `- Application design standard (headerless shell, sticky SectionBar, single-job routes, @container responsiveness, Svelte 5 safety): the "Application design standard" section of the framework reference.`,
+    ...(designStandardLine ? [designStandardLine] : []),
     `- Before adding infrastructure, utility or integration code, read the ${inputs.intentIndexPath ? 'intent index' : 'framework reference'}.`,
     '- If smrt has the home package but lacks the behaviour, or lacks it entirely, file an issue on happyvertical/smrt and mark any local shim temporary: framework first, no glue.',
     '- Refresh this block and the references: `smrt docs:agents`.',

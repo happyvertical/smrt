@@ -365,6 +365,9 @@ export async function refreshAgentDocs(
       intentIndexPath: intentsExported
         ? `${bundleRel}/intents/index.md`
         : undefined,
+      designStandardInFramework: packages.some(
+        (pkg) => pkg.name === '@happyvertical/smrt-svelte',
+      ),
     };
   };
 
