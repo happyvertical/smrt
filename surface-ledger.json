@@ -1019,6 +1019,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./i18n/catalog",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "The package's owned English/Spanish interface defaults must be discoverable before components or lazy routes load; the shared UI catalog owns ui.* defaults, not this package's keys (#5813)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./i18n/catalogs",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-approvals#./i18n/catalogs",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Deterministic required-production catalog closure for explicit host composition; the runtime root would load application code during inventory (#5813)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-chat#.",
     "grandfathered": true
   },
