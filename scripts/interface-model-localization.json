@@ -1579,7 +1579,7 @@
     "package": "roadmaps",
     "objectRef": "@happyvertical/smrt-roadmaps:RoadmapBlocker",
     "sourcePath": "packages/roadmaps/src/models/RoadmapBlocker.ts",
-    "sourceSha256": "196a8e33e588fb8c50984fa49814d6792083259fc9bc50739cbe67295db49dce",
+    "sourceSha256": "8fc70787bc377f2b72a8fb8e5e85336b1b3483120e955d736bff92ab99639e91",
     "labelKey": "roadmaps.models.RoadmapBlocker.label",
     "descriptionKey": "roadmaps.models.RoadmapBlocker.description"
   },
@@ -1587,7 +1587,7 @@
     "package": "roadmaps",
     "objectRef": "@happyvertical/smrt-roadmaps:RoadmapChange",
     "sourcePath": "packages/roadmaps/src/models/RoadmapChange.ts",
-    "sourceSha256": "da5b3368b94956a82833f7095c9703f4be8f283dfe948080d4131e0f16300885",
+    "sourceSha256": "c2f5f1250afbb78c5663324841bd181fbf63bd667ed115567a9f36131ca7abd6",
     "labelKey": "roadmaps.models.RoadmapChange.label",
     "descriptionKey": "roadmaps.models.RoadmapChange.description"
   },
@@ -1595,7 +1595,7 @@
     "package": "roadmaps",
     "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
     "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
-    "sourceSha256": "94fdba8c4fcb69164ab8c69ad5381887f9bedcfb9d5808657781d9ed1e6c722c",
+    "sourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846",
     "labelKey": "roadmaps.models.RoadmapGroup.label",
     "descriptionKey": "roadmaps.models.RoadmapGroup.description"
   },
@@ -1603,7 +1603,7 @@
     "package": "roadmaps",
     "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
     "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
-    "sourceSha256": "130bb597e8c7721a94f70597720bddc5528cb1c19e229c6bb95d9811bff2174c",
+    "sourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db",
     "labelKey": "roadmaps.models.RoadmapItem.label",
     "descriptionKey": "roadmaps.models.RoadmapItem.description"
   },
@@ -1611,7 +1611,7 @@
     "package": "roadmaps",
     "objectRef": "@happyvertical/smrt-roadmaps:RoadmapWorkLink",
     "sourcePath": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
-    "sourceSha256": "ffcd82f9e5a09fa9fb6b06d7dc00679d960029975f7b20355a0913d1d909e796",
+    "sourceSha256": "d2519126489c2f9934a9b6943b73134aa1008c98dbc8fae9e910fcdefe017ea0",
     "labelKey": "roadmaps.models.RoadmapWorkLink.label",
     "descriptionKey": "roadmaps.models.RoadmapWorkLink.description"
   },

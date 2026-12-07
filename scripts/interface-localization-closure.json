@@ -22310,7 +22310,7 @@
               },
               {
                 "line": 224,
-                "source": "target.querySelector('[aria-label=\"Vista de Cuadrícula\"]'),"
+                "source": "target.querySelector('[aria-label=\"Vista de Cuadr\u00edcula\"]'),"
               },
               {
                 "line": 273,
@@ -59886,7 +59886,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "c970983ea166728e5c9305f2c6fc6e35cfb53e7a90d1e24cd652c843ca0e83fe",
-          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/148",
@@ -60095,7 +60095,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "205c2f93a0f4713e859ccb421ec7db7b1a5209e50e67740d20306ca522f2430e",
-          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/151",
@@ -60176,7 +60176,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "576a1b4a5f512fb415f8aef9e784f4a80f9aaa2c7fc40ce9d52e512f20c1e8ef",
-          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/152",
@@ -61290,7 +61290,7 @@
       "path": "packages/ledgers/src/models/JournalEntry.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 12 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels. The evidence here covers owning model and field caption metadata. getDescription() remains the legacy no-argument SDK output. The legacy CLI singleton uses that historical formatter. These output contracts retain their own scope, amount semantics, and caller account and memo text.",
+      "rationale": "Canonical model declarations remain source data; 12 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels. The evidence here covers owning model and field caption metadata. getDescription() remains the legacy no-argument SDK output. The legacy CLI singleton uses that historical formatter. These output contracts retain their own scope, amount semantics, and caller account and memo text.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -61522,7 +61522,7 @@
           "details": {
             "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round30-manufacturing/source-freeze.json",
             "receiptSha256": "9182a745aa6d6236c8ca989bcf9796a63cf2786d32b99d4cda264d1c8317f73c",
-            "verified": "Run-related help uses Lote de producción while the completion help names the recorded quantity and time."
+            "verified": "Run-related help uses Lote de producci\u00f3n while the completion help names the recorded quantity and time."
           }
         }
       ],
@@ -69028,7 +69028,7 @@
               },
               {
                 "line": 182,
-                "source": "return `${reportCrumb ?? i18n.t('planner.copy.model_record_854ef3', { model: presentModelLabel(catalogModel ?? { id: '', name: modelName }, i18n) })} · ${entry}`;",
+                "source": "return `${reportCrumb ?? i18n.t('planner.copy.model_record_854ef3', { model: presentModelLabel(catalogModel ?? { id: '', name: modelName }, i18n) })} \u00b7 ${entry}`;",
                 "kind": "caption-or-render"
               },
               {
@@ -118561,13 +118561,13 @@
               {
                 "value": "ui.phone_top_bar.default_back",
                 "line": 6,
-                "context": "'ui.phone_top_bar.default_back': 'Atrás'",
+                "context": "'ui.phone_top_bar.default_back': 'Atr\u00e1s'",
                 "node": "PropertyAssignment"
               },
               {
-                "value": "Atrás",
+                "value": "Atr\u00e1s",
                 "line": 6,
-                "context": "'ui.phone_top_bar.default_back': 'Atrás'",
+                "context": "'ui.phone_top_bar.default_back': 'Atr\u00e1s'",
                 "node": "PropertyAssignment"
               },
               {
@@ -123082,9 +123082,9 @@
                 "node": "BinaryExpression"
               },
               {
-                "value": "↑",
+                "value": "\u2191",
                 "line": 90,
-                "context": "↑",
+                "context": "\u2191",
                 "node": "TemplateText"
               },
               {
@@ -128896,9 +128896,9 @@
                 "node": "LogicalExpression"
               },
               {
-                "value": "–",
+                "value": "\u2013",
                 "line": 189,
-                "context": " – ",
+                "context": " \u2013 ",
                 "node": "TemplateText"
               }
             ],
@@ -133367,7 +133367,7 @@
                 "node": "TemplateText"
               },
               {
-                "value": "©",
+                "value": "\u00a9",
                 "line": 22,
                 "context": "&copy; ",
                 "node": "TemplateText"
@@ -136319,7 +136319,7 @@
                 "node": "MemberExpression"
               },
               {
-                "value": "«",
+                "value": "\u00ab",
                 "line": 123,
                 "context": "\n          &laquo; ",
                 "node": "TemplateText"
@@ -141935,7 +141935,7 @@
       "path": "packages/social/src/recipes.ts",
       "owner": "media",
       "classification": "translated",
-      "rationale": "Published field roles retain Account/Post and Cuenta/Publicación through their owning field keys. The independent lowercase navigation nouns preserve locale and role, and the published consumer and unchanged recipe identity rebind the existing R17 fix.",
+      "rationale": "Published field roles retain Account/Post and Cuenta/Publicaci\u00f3n through their owning field keys. The independent lowercase navigation nouns preserve locale and role, and the published consumer and unchanged recipe identity rebind the existing R17 fix.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -142007,7 +142007,7 @@
           "details": {
             "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round70-social/receipt.md",
             "receiptSha256": "36234a2352c61f0d6cb6fe1548cf0887b93de136001e4a0e8b82bd13cfb0a394",
-            "verified": "Published field roles retain Account/Post and Cuenta/Publicación through their owning field keys. The independent lowercase navigation nouns preserve locale and role, and the published consumer and unchanged recipe identity rebind the existing R17 fix."
+            "verified": "Published field roles retain Account/Post and Cuenta/Publicaci\u00f3n through their owning field keys. The independent lowercase navigation nouns preserve locale and role, and the published consumer and unchanged recipe identity rebind the existing R17 fix."
           }
         }
       ],
@@ -150292,7 +150292,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "8eb8aa1978f6d922fe15a1d4f944d7f6ebb2d007be018c0fead79e1c99c7fae0",
-          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/266",
@@ -154932,7 +154932,7 @@
       "path": "packages/users/src/svelte/components/UserCard.svelte",
       "owner": "identity",
       "classification": "translated",
-      "rationale": "The actual built UserList/UserCard role badge preserves the caller’s exact role or position spelling in visible text. The existing status parser and selection callback maintain their independent behavior.",
+      "rationale": "The actual built UserList/UserCard role badge preserves the caller\u2019s exact role or position spelling in visible text. The existing status parser and selection callback maintain their independent behavior.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -154950,7 +154950,7 @@
           "details": {
             "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
             "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
-            "verified": "The actual built UserList/UserCard role badge preserves the caller’s exact role or position spelling in visible text. The existing status parser and selection callback maintain their independent behavior.",
+            "verified": "The actual built UserList/UserCard role badge preserves the caller\u2019s exact role or position spelling in visible text. The existing status parser and selection callback maintain their independent behavior.",
             "support": [
               {
                 "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/source-sha256.txt",
@@ -158851,7 +158851,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "3b71d49d8807522d47f5d3703b59c00178589a54a87f880a422696e48002fd5f"
+      "currentSourceSha256": "75ca09a9d135215955c6fd030700a2089195533a90cf636a19f10aff6d7cc702"
     },
     {
       "path": "packages/roadmaps/src/collections/RoadmapWorkLinkCollection.ts",
@@ -158913,7 +158913,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "d5f89a1fbb307d5a6a09429650e90e48e7e7f498f10894bfc1d4f1bb3e566052"
+      "currentSourceSha256": "d0fea833dcd6329e8705ed8e7d916969dde1dcc16dd222c696937d11db35182a"
     },
     {
       "path": "packages/roadmaps/src/i18n/catalog.ts",
@@ -159190,7 +159190,7 @@
       "path": "packages/roadmaps/src/models/RoadmapBlocker.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -159213,13 +159213,13 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "196a8e33e588fb8c50984fa49814d6792083259fc9bc50739cbe67295db49dce"
+      "currentSourceSha256": "8fc70787bc377f2b72a8fb8e5e85336b1b3483120e955d736bff92ab99639e91"
     },
     {
       "path": "packages/roadmaps/src/models/RoadmapChange.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -159242,13 +159242,13 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "da5b3368b94956a82833f7095c9703f4be8f283dfe948080d4131e0f16300885"
+      "currentSourceSha256": "c2f5f1250afbb78c5663324841bd181fbf63bd667ed115567a9f36131ca7abd6"
     },
     {
       "path": "packages/roadmaps/src/models/RoadmapGroup.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -159271,13 +159271,13 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "94fdba8c4fcb69164ab8c69ad5381887f9bedcfb9d5808657781d9ed1e6c722c"
+      "currentSourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846"
     },
     {
       "path": "packages/roadmaps/src/models/RoadmapItem.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -159300,13 +159300,13 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "130bb597e8c7721a94f70597720bddc5528cb1c19e229c6bb95d9811bff2174c"
+      "currentSourceSha256": "c0993b05a45d4e0e61226a4a813fd98cbc1f07c373b3d25797dcd716d3fc68db"
     },
     {
       "path": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -159329,7 +159329,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "ffcd82f9e5a09fa9fb6b06d7dc00679d960029975f7b20355a0913d1d909e796"
+      "currentSourceSha256": "d2519126489c2f9934a9b6943b73134aa1008c98dbc8fae9e910fcdefe017ea0"
     },
     {
       "path": "packages/roadmaps/src/service.ts",
@@ -159358,7 +159358,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "9c836c42940d19f1d10a5f44b37eca5b1d550144a3573d57cf99d7d27e2421c8"
+      "currentSourceSha256": "87d97c8498652e83e2298d48e31616e46943ebfd98f0f0b47c66a7c535fafc1b"
     },
     {
       "path": "packages/roadmaps/src/templates.ts",
@@ -159420,7 +159420,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "1774c25b53d29364b73bef428e84efb80c73e46d6c9c66495c8e30f378ef9bd7"
+      "currentSourceSha256": "e7b95c142ece7421fc17e5d260d7e285c1902bbcdc2e45060e9efc6ffd9b0a9f"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/SectionBar.svelte",
