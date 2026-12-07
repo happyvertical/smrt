@@ -2,6 +2,7 @@ export type ProjectQuestionStatus =
   | 'open'
   | 'answered'
   | 'deferred'
+  | 'dismissed'
   | 'superseded';
 
 export type ProjectDecisionStatus =
@@ -81,14 +82,31 @@ export type ProjectGovernanceAction =
   | 'decided'
   | 'deferred'
   | 'reopened'
+  | 'dismissed'
   | 'superseded';
 
 /** Reserved identity for the always-available free-text choice. */
 export const PROJECT_QUESTION_OTHER_OPTION_ID = 'other';
 
+export type ProjectQuestionMediaKind = 'image' | 'model';
+
+/**
+ * Snapshot of a tenant-checked asset shown with an option or an answer. The
+ * metadata comes from the host's asset resolver, never from the caller.
+ */
+export interface ProjectQuestionMedia {
+  assetId: string;
+  kind: ProjectQuestionMediaKind;
+  mimeType: string;
+  fileName?: string;
+  label?: string;
+  revision?: string;
+}
+
 /** Recommendation is display guidance only, never a selected answer. */
 export interface ProjectQuestionOption extends ProjectDecisionOption {
   recommended?: boolean;
+  media?: ProjectQuestionMedia;
 }
 
 /** Immutable answer provenance; absent on historical free-text events. */
@@ -98,4 +116,5 @@ export interface ProjectQuestionAnswerSelection {
   optionLabel?: string;
   expectedRevision: number;
   idempotencyKey?: string;
+  media?: ProjectQuestionMedia;
 }

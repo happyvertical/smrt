@@ -75,6 +75,8 @@ export const enumEnglishMessages = {
     'Reopened',
   'projects.fields.ProjectGovernanceEvent.action.values.superseded.label':
     'Superseded',
+  'projects.fields.ProjectGovernanceEvent.action.values.dismissed.label':
+    'Dismissed',
   'projects.fields.ProjectGovernanceEvent.actorType.values.user.label': 'User',
   'projects.fields.ProjectGovernanceEvent.actorType.values.agent.label':
     'Agent',
@@ -105,6 +107,7 @@ export const enumEnglishMessages = {
   'projects.fields.ProjectQuestion.status.values.deferred.label': 'Deferred',
   'projects.fields.ProjectQuestion.status.values.superseded.label':
     'Superseded',
+  'projects.fields.ProjectQuestion.status.values.dismissed.label': 'Dismissed',
   'projects.fields.ProjectQuestion.ownerType.values.user.label': 'User',
   'projects.fields.ProjectQuestion.ownerType.values.agent.label': 'Agent',
   'projects.fields.ProjectQuestion.ownerType.values.system.label': 'System',

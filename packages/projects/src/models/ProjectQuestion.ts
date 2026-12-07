@@ -9,11 +9,13 @@ import type {
   ProjectContextReference,
   ProjectGovernanceActorType,
   ProjectGovernanceVisibility,
+  ProjectQuestionMedia,
   ProjectQuestionOption,
   ProjectQuestionStatus,
 } from '../project-governance-types.js';
 import {
   parseContextReferences,
+  parseQuestionMedia,
   parseQuestionOptions,
   serializeContextReferences,
   serializeQuestionOptions,
@@ -27,6 +29,7 @@ export interface ProjectQuestionOptions
   answer?: string;
   questionOptions?: ProjectQuestionOption[] | string;
   selectedOptionId?: string;
+  answerMedia?: string;
   status?: ProjectQuestionStatus;
   ownerType?: ProjectGovernanceActorType | '';
   ownerId?: string;
@@ -68,6 +71,10 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
   @field({ default: '' })
   selectedOptionId = '';
 
+  /** JSON media snapshot attached to the answer; empty when none. */
+  @field({ default: '' })
+  answerMedia = '';
+
   @field({ required: true })
   status: ProjectQuestionStatus = 'open';
 
@@ -97,6 +104,8 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
         : options.questionOptions;
     if (options.selectedOptionId !== undefined)
       this.selectedOptionId = options.selectedOptionId;
+    if (options.answerMedia !== undefined)
+      this.answerMedia = options.answerMedia;
     if (options.status !== undefined) this.status = options.status;
     if (options.ownerType !== undefined) this.ownerType = options.ownerType;
     if (options.ownerId !== undefined) this.ownerId = options.ownerId;
@@ -118,6 +127,12 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
     this.questionOptions = serializeQuestionOptions(value);
   }
 
+  getAnswerMedia(): ProjectQuestionMedia | null {
+    return this.answerMedia
+      ? parseQuestionMedia(JSON.parse(this.answerMedia))
+      : null;
+  }
+
   getContextReferences(): ProjectContextReference[] {
     return parseContextReferences(this.contextReferences);
   }
@@ -137,12 +152,17 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
       !this.getOptions().some((option) => option.id === this.selectedOptionId)
     )
       throw new TypeError('Project question answer must match an option id.');
+    this.getAnswerMedia();
     this.prompt = this.prompt.trim();
     this.answer = this.answer.trim();
     this.ownerId = this.ownerId.trim();
     if (!['internal', 'client'].includes(this.visibility))
       throw new TypeError('Invalid project governance visibility.');
-    if (!['open', 'answered', 'deferred', 'superseded'].includes(this.status))
+    if (
+      !['open', 'answered', 'deferred', 'dismissed', 'superseded'].includes(
+        this.status,
+      )
+    )
       throw new TypeError('Invalid project question status.');
     if (this.ownerType && !['user', 'agent', 'system'].includes(this.ownerType))
       throw new TypeError('Invalid project question owner type.');

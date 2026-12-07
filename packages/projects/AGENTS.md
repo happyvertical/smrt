@@ -44,6 +44,28 @@ provider compensation remains a separate resolver and snapshot. The
 time-entry Svelte components are re-exported from smrt-timesheets too. See
 `SERVICE_TIME_MIGRATION.md`.
 
+## Questions and waiting (`./questions`, #6017)
+
+`@happyvertical/smrt-projects/questions` registers only `ProjectQuestion`,
+`ProjectDecision`, `ProjectGovernanceEvent`, `ProjectWaitingItem` and
+`ProjectQuestionEffect`. A host that must not migrate the rest lists
+`'@happyvertical/smrt-projects/questions'` in `consumer.packages` and never
+imports the package root. After changing one of these models, rebuild and run
+`node scripts/questions-manifest.mjs --write`, then rebuild.
+
+`ProjectQuestionsService` (ask, get, list, count, answer, retryEffect, dismiss,
+reopen, assign, history) is the only operation layer; REST, MCP, CLI and UI
+adapters call it and map errors with `projectQuestionErrorCode()`.
+
+- Fails closed: every call needs the host `authorize` to return `true`; `list`
+  and `count` also accept a scope object, and no per-item check follows.
+- Media is stored only after `resolveAsset` confirms the tenant owns it.
+- `onAnswer` runs once, after commit, for an authored option (never free text or
+  "other"). A replay never runs it. A failed or unfinished effect runs again
+  only through `retryEffect`, so the callback must be idempotent on `effectId`.
+- `reopen` cancels unfinished effects, refuses a running one and does not undo
+  a completed one.
+
 ## Models
 
 | Model | Key Fields | Notes |
@@ -56,6 +78,8 @@ time-entry Svelte components are re-exported from smrt-timesheets too. See
 | **ProjectQuestion** | polymorphic project target, `prompt`, `answer`, owner, `status`, `revision` | Owner question lifecycle; mutate through `ProjectGovernanceService`. |
 | **ProjectDecision** | polymorphic project target, options, `outcome`, `rationale`, owner, `status`, `revision` | Project choice lifecycle; mutate through `ProjectGovernanceService`. |
 | **ProjectGovernanceEvent** | question/decision target, actor, action, status, revision | Immutable lifecycle history. |
+| **ProjectWaitingItem** | `questionId`, `urgency`, `brief`, `recommendation`, `spendAmountMinor` (minor units) | One per waiting question. |
+| **ProjectQuestionEffect** | `questionId`, `answerRevision`, `status`, `attempts`, claim | Durable state of an answer's host effect. |
 | **Comment** | `issueId` (FK), `body`, `authorLogin` | AI analysis support |
 | **Label** | `repositoryId` (optional FK), `projectId` (optional FK), `name`, `color` | Scope: repository, project, or neither |
 

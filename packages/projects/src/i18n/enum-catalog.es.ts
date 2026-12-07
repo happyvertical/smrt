@@ -78,6 +78,8 @@ export const enumSpanishMessages = {
     'Reabierto',
   'projects.fields.ProjectGovernanceEvent.action.values.superseded.label':
     'Sustituido',
+  'projects.fields.ProjectGovernanceEvent.action.values.dismissed.label':
+    'Descartado',
   'projects.fields.ProjectGovernanceEvent.actorType.values.user.label':
     'Usuario',
   'projects.fields.ProjectGovernanceEvent.actorType.values.agent.label':
@@ -109,6 +111,7 @@ export const enumSpanishMessages = {
   'projects.fields.ProjectQuestion.status.values.deferred.label': 'Aplazado',
   'projects.fields.ProjectQuestion.status.values.superseded.label':
     'Sustituido',
+  'projects.fields.ProjectQuestion.status.values.dismissed.label': 'Descartado',
   'projects.fields.ProjectQuestion.ownerType.values.user.label': 'Usuario',
   'projects.fields.ProjectQuestion.ownerType.values.agent.label': 'Agente',
   'projects.fields.ProjectQuestion.ownerType.values.system.label': 'Sistema',
