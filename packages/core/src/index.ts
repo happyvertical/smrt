@@ -599,6 +599,12 @@ export {
 // Static manifest (generated at build time)
 export * from './manifest/index';
 export {
+  groupPackageSpecs,
+  type PackageSpec,
+  packageEntryManifestPath,
+  parsePackageSpec,
+} from './manifest/package-entry.js';
+export {
   BUILD_MANIFEST_ENV,
   BUILD_SCHEMA_GLOBAL,
   BUILD_SCHEMA_MODULE,
