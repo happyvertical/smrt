@@ -24,16 +24,39 @@ export {
 export { ProjectWaitingItem } from './models/ProjectWaitingItem.js';
 export * from './project-governance-types.js';
 export {
+  parseProjectQuestionCommand,
+  projectQuestionCliUsage,
+  runProjectQuestionCommand,
+} from './questions/cli.js';
+export {
   inferProjectQuestionMediaKind,
   type ProjectQuestionAsset,
   type ProjectQuestionAssetResolver,
 } from './questions/media.js';
+export {
+  PROJECT_QUESTION_OPERATIONS,
+  type ProjectQuestionJsonSchema,
+  type ProjectQuestionOperation,
+  type ProjectQuestionOperationName,
+  validateProjectQuestionInput,
+} from './questions/operations.js';
 export {
   type ProjectQuestionErrorCode,
   ProjectQuestionNotFoundError,
   ProjectQuestionsService,
   projectQuestionErrorCode,
 } from './questions/service.js';
+export {
+  createProjectQuestionSurface,
+  describeProjectQuestionError,
+  matchProjectQuestionRoute,
+  type ProjectQuestionHostTool,
+  type ProjectQuestionSurface,
+  type ProjectQuestionSurfaceCall,
+  ProjectQuestionSurfaceError,
+  type ProjectQuestionSurfaceErrorCode,
+  type ProjectQuestionSurfaceOptions,
+} from './questions/surface.js';
 export type * from './questions/types.js';
 export * from './questions/waiting-details.js';
 export {

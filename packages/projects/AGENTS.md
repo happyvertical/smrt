@@ -57,6 +57,13 @@ imports the package root. After changing one of these models, rebuild and run
 reopen, assign, history) is the only operation layer; REST, MCP, CLI and UI
 adapters call it and map errors with `projectQuestionErrorCode()`.
 
+`PROJECT_QUESTION_OPERATIONS` (`questions/operations.ts`) is the one registry
+for the surfaces; add an operation there. `createProjectQuestionSurface({
+service, permit, around? })` gives `rest()`, `mcpTools()` and `toolScopes()`;
+`runProjectQuestionCommand()` turns CLI words into a tool call. Hosts mount
+them: nothing is registered by default, `permit` must return `true`, tenant and
+actor come only from the host, and the host owns cookie origin checks.
+
 - Fails closed: every call needs the host `authorize` to return `true`; `list`
   and `count` also accept a scope object, and no per-item check follows.
 - Media is stored only after `resolveAsset` confirms the tenant owns it.
