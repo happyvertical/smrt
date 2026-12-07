@@ -65,7 +65,10 @@ import type { UsersPasswordCredential } from '../models/PasswordCredential.js';
 import {
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
+  SESSION_NEVER_EXPIRES_AT,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import {
   normalizeEmail,
@@ -318,7 +321,7 @@ export interface PasswordRecoveryOptions {
 
 export interface PasswordCredentialServiceOptions extends SmrtClassOptions {
   /** Lifetime of a password session in seconds. Default seven days. */
-  sessionTtl?: number;
+  sessionTtl?: SessionTtl;
   /**
    * Shared {@link LoginAttemptLimiter}. When omitted one is created from
    * `limiter` (or defaults). Supplying the host's instance keeps password,
@@ -446,7 +449,7 @@ function codePointLength(value: string): number {
 
 export class PasswordCredentialService {
   private readonly options: PasswordCredentialServiceOptions;
-  private readonly sessionTtl: number;
+  private readonly sessionTtl: SessionTtl;
   private readonly managePermission: string;
   private readonly policy: {
     minLength: number;
@@ -473,9 +476,12 @@ export class PasswordCredentialService {
     this.options = options;
     ensurePasswordPermissionsRegistered();
     this.sessionTtl = options.sessionTtl ?? DEFAULT_SESSION_TTL;
-    if (!(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)) {
+    if (
+      this.sessionTtl !== SESSION_NEVER_EXPIRES &&
+      !(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)
+    ) {
       throw new Error(
-        'PasswordCredentialService sessionTtl must be a positive number.',
+        `PasswordCredentialService sessionTtl must be a positive number or '${SESSION_NEVER_EXPIRES}'.`,
       );
     }
     this.managePermission =
@@ -769,7 +775,10 @@ export class PasswordCredentialService {
         userId,
         tenantId,
         authMethod: PASSWORD_LOGIN_KIND,
-        expiresAt: new Date(now + this.sessionTtl * 1000).toISOString(),
+        expiresAt:
+          this.sessionTtl === SESSION_NEVER_EXPIRES
+            ? SESSION_NEVER_EXPIRES_AT
+            : new Date(now + this.sessionTtl * 1000).toISOString(),
         mustChange,
       };
     } catch (error) {

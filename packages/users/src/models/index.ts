@@ -73,9 +73,13 @@ export { RolePermission } from './RolePermission.js';
 export {
   DEFAULT_SESSION_TTL,
   generateSessionId,
+  MAX_SESSION_COOKIE_MAX_AGE,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
+  SESSION_NEVER_EXPIRES_AT,
   Session,
   type SessionAuthMethod,
+  type SessionTtl,
   STEP_UP_SIGN_IN_AUTH_METHODS,
 } from './Session.js';
 export { MAX_TENANT_HIERARCHY_DEPTH, Tenant } from './Tenant.js';

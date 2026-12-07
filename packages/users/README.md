@@ -422,6 +422,36 @@ without `postgresRls` the request continues once with empty locals; with
 including SvelteKit `redirect()` from a later handle — propagate unchanged and
 the downstream chain runs exactly once.
 
+### Session lifetimes
+
+Defaults: browser sessions last 7 days from sign-in; terminal sessions 30 days,
+renewed on use.
+
+```ts
+// Browser: 90 days, renewed on use (row and cookie).
+const lifetime = { ttl: 90 * 24 * 60 * 60 };
+createSessionHandler({ db, ...lifetime, renewOnUse: true });
+await createSessionCookie(event, userId, tenantId, { db, ...lifetime });
+await switchSessionTenant(event, tenantId, { db, ...lifetime });
+
+// Terminal: configured default, and the longest an approval may choose.
+const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never' };
+```
+
+- Only the string `'never'` (`SESSION_NEVER_EXPIRES`) removes the expiry. It is
+  accepted by `ttl`, `defaultTTL`, `sessionTtl` (OIDC, password, passkey) and
+  `sessionTtlSeconds`; unreadable values are refused. Mobile and PIN sessions
+  do not support it.
+- It is fixed at mint (`data.neverExpires`, `expiresAt` in year 9999). Existing
+  sessions never gain it; sign in again. Cookies are capped at 400 days, so use
+  `renewOnUse`. `sessionTtlSeconds: 'never'` makes every approval non-expiring.
+- Renewal (`autoExtend`, `renewOnUse`) and tenant-switch rotation apply the
+  resolver's own lifetime, so pass the same `ttl` everywhere. A non-expiring
+  session and an approval that chose its lifetime keep theirs.
+- Revoke with `destroySessionCookie`, the bearer DELETE handler,
+  `SessionService.destroySession` or `destroyAllUserSessions`. Sessions are read
+  from storage on every load, so revocation applies to the next request.
+
 ### Scoping a terminal approval
 
 The approver's host decides, on the server, what the terminal may do:

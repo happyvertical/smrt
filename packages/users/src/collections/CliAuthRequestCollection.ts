@@ -6,17 +6,19 @@
 
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { UsersCliAuthRequest } from '../models/CliAuthRequest.js';
-import { SESSION_DATA_KEYS } from '../models/Session.js';
+import { SESSION_DATA_KEYS, type SessionTtl } from '../models/Session.js';
 import { SessionCollection } from './SessionCollection.js';
 
 export interface ApprovePendingCliAuthRequestInput {
+  /** Hard end of the session, when this approval has one. */
+  absoluteExpiresAt?: Date;
   approvedBy: string;
-  /** Hard lifetime: also stored as the session's absolute expiry. */
-  hardTtlSeconds?: number;
+  /** Renewal window of an approval that chose its own lifetime. */
+  idleSeconds?: number;
   ipAddress?: string;
   /** Validated by the caller; written with the session row (#5927). */
   permissionCeiling?: string[];
-  sessionTtlSeconds: number;
+  sessionTtlSeconds: SessionTtl;
   tenantId: string;
   userAgent?: string;
   userCode: string;
@@ -68,12 +70,14 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
                   [SESSION_DATA_KEYS.permissionCeiling]:
                     input.permissionCeiling,
                 }),
-            ...(input.hardTtlSeconds === undefined
+            ...(input.idleSeconds === undefined
+              ? {}
+              : { [SESSION_DATA_KEYS.idleSeconds]: input.idleSeconds }),
+            ...(input.absoluteExpiresAt === undefined
               ? {}
               : {
-                  [SESSION_DATA_KEYS.absoluteExpiresAt]: new Date(
-                    Date.now() + input.hardTtlSeconds * 1000,
-                  ).toISOString(),
+                  [SESSION_DATA_KEYS.absoluteExpiresAt]:
+                    input.absoluteExpiresAt.toISOString(),
                 }),
           },
           ipAddress: input.ipAddress,

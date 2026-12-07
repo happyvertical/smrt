@@ -29,6 +29,11 @@ import type {
   CliAuthRequestStatus,
   UsersCliAuthRequest,
 } from '../models/CliAuthRequest.js';
+import {
+  SESSION_NEVER_EXPIRES,
+  type Session,
+  type SessionTtl,
+} from '../models/Session.js';
 import type { User } from '../models/User.js';
 import {
   LoginAttemptLimiter,
@@ -64,8 +69,17 @@ export interface TerminalAuthServiceOptions extends SmrtClassOptions {
   userCodePrefix?: string;
   /** TTL of a pending request, in seconds. */
   requestTtlSeconds?: number;
-  /** TTL of the session minted on approval, in seconds. */
-  sessionTtlSeconds?: number;
+  /**
+   * TTL of the session minted on approval, in seconds, or the explicit
+   * `'never'` (default: 30 days).
+   */
+  sessionTtlSeconds?: SessionTtl;
+  /**
+   * Longest lifetime one approval may choose (default: `sessionTtlSeconds`, so
+   * an approval can only shorten). `'never'` also lets an approval choose no
+   * expiry.
+   */
+  maxSessionTtlSeconds?: SessionTtl;
   /** Polling interval hint returned to clients. */
   pollIntervalSeconds?: number;
   /**
@@ -130,6 +144,8 @@ export type CliAuthTokenResult =
       accessToken: string;
       expiresIn: number;
       tokenType: 'Bearer';
+      /** Present for a non-expiring session; `expiresIn` is then very large. */
+      neverExpires?: true;
     };
 
 /**
@@ -151,11 +167,11 @@ export interface ApproveCliAuthRequestInput {
    */
   permissionCeiling?: string[];
   /**
-   * Hard lifetime of this one session, in whole seconds: it ends then however
-   * much it is used. At most the service's `sessionTtlSeconds`. Omit for the
-   * service lifetime.
+   * Lifetime of this one session: whole seconds as a hard end however much it
+   * is used, or `'never'`. Bounded by the service's `maxSessionTtlSeconds`.
+   * Omit for the service lifetime.
    */
-  sessionTtlSeconds?: number;
+  sessionTtlSeconds?: SessionTtl;
   /**
    * Id of the session the approver is signed in with, from the server's own
    * session state. Its ceiling bounds the new session, so a ceilinged session
@@ -179,6 +195,18 @@ function parseCeiling(value: unknown): string[] | undefined {
   return [...new Set(value as string[])];
 }
 
+/** The requested ceiling intersected with the approving session's own. */
+function boundCeiling(
+  requested: string[] | undefined,
+  approver: Session | null,
+): string[] | undefined {
+  const own = approver?.getPermissionCeiling() ?? null;
+  if (own === null) return requested;
+  return requested === undefined
+    ? own
+    : requested.filter((slug) => own.includes(slug));
+}
+
 function base64url(bytes: Buffer): string {
   return bytes.toString('base64url');
 }
@@ -198,7 +226,8 @@ export class TerminalAuthService {
   private readonly options: TerminalAuthServiceOptions;
   private readonly userCodePrefix: string;
   private readonly requestTtlSeconds: number;
-  private readonly sessionTtlSeconds: number;
+  private readonly sessionTtlSeconds: SessionTtl;
+  private readonly maxSessionTtlSeconds: SessionTtl;
   private readonly pollIntervalSeconds: number;
   private readonly verificationPath: string;
   private readonly maxApproveAttempts: number;
@@ -219,6 +248,8 @@ export class TerminalAuthService {
       options.requestTtlSeconds ?? DEFAULT_CLI_AUTH_REQUEST_TTL_SECONDS;
     this.sessionTtlSeconds =
       options.sessionTtlSeconds ?? DEFAULT_CLI_SESSION_TTL_SECONDS;
+    this.maxSessionTtlSeconds =
+      options.maxSessionTtlSeconds ?? this.sessionTtlSeconds;
     this.pollIntervalSeconds =
       options.pollIntervalSeconds ?? DEFAULT_CLI_AUTH_POLL_INTERVAL_SECONDS;
     this.maxApproveAttempts =
@@ -357,12 +388,28 @@ export class TerminalAuthService {
     const tenantId = input.tenantId;
     // Refuse a malformed scope before anything is reserved or written.
     const requestedCeiling = parseCeiling(input.permissionCeiling);
-    const hardTtlSeconds = this.parseApprovalTtl(input.sessionTtlSeconds);
-    const permissionCeiling = await this.boundByApprover(
-      requestedCeiling,
-      input.approverSessionId,
-      userId,
-    );
+    const chosenTtl = this.parseApprovalTtl(input.sessionTtlSeconds);
+    const sessionTtl = chosenTtl ?? this.sessionTtlSeconds;
+    const approver = await this.loadApprover(input.approverSessionId, userId);
+    const permissionCeiling = boundCeiling(requestedCeiling, approver);
+    // A session never outlives a time-limited one that approved it.
+    const approverEnd = approver?.getAbsoluteExpiry() ?? null;
+    if (
+      sessionTtl === SESSION_NEVER_EXPIRES &&
+      (approverEnd !== null || approver?.isLayered())
+    ) {
+      throw new TerminalAuthError(
+        'This session cannot approve a non-expiring terminal session.',
+      );
+    }
+    const chosenEnd =
+      typeof chosenTtl === 'number'
+        ? new Date(Date.now() + chosenTtl * 1000)
+        : null;
+    const absoluteExpiresAt =
+      chosenEnd && approverEnd
+        ? new Date(Math.min(chosenEnd.getTime(), approverEnd.getTime()))
+        : (chosenEnd ?? approverEnd ?? undefined);
 
     return await this.withSerializedApprove(userId, async () => {
       // The limiter is the cross-replica arbiter (#3273), keyed on the
@@ -413,10 +460,13 @@ export class TerminalAuthService {
 
         const approved = await this.requestCollection.approvePendingRequest({
           approvedBy: input.user.email ?? userId,
-          hardTtlSeconds,
+          absoluteExpiresAt,
+          // Keeps a chosen lifetime from being slid down to a resolver's
+          // shorter one; the absolute end above still bounds it.
+          idleSeconds: typeof chosenTtl === 'number' ? chosenTtl : undefined,
           ipAddress: input.ipAddress,
           permissionCeiling,
-          sessionTtlSeconds: hardTtlSeconds ?? this.sessionTtlSeconds,
+          sessionTtlSeconds: sessionTtl,
           tenantId,
           userAgent: input.userAgent,
           userCode: input.userCode,
@@ -450,31 +500,33 @@ export class TerminalAuthService {
     });
   }
 
-  private parseApprovalTtl(value: unknown): number | undefined {
+  private parseApprovalTtl(value: unknown): SessionTtl | undefined {
     if (value === undefined) return undefined;
+    const max = this.maxSessionTtlSeconds;
+    if (value === SESSION_NEVER_EXPIRES && max === SESSION_NEVER_EXPIRES) {
+      return value;
+    }
     if (
       typeof value !== 'number' ||
       !Number.isInteger(value) ||
       value <= 0 ||
-      value > this.sessionTtlSeconds
+      !(max === SESSION_NEVER_EXPIRES || value <= max)
     ) {
       throw new TerminalAuthError(
-        'The terminal session lifetime must be a positive number of seconds no longer than the configured lifetime.',
+        'The terminal session lifetime is not one this server allows.',
       );
     }
     return value;
   }
 
   /**
-   * The requested ceiling intersected with the approving session's own. Reads
-   * the row only: no activity is recorded on the approver's session.
+   * The approving session's row. Read only: no activity is recorded on it.
    */
-  private async boundByApprover(
-    requested: string[] | undefined,
+  private async loadApprover(
     approverSessionId: string | undefined,
     userId: string,
-  ): Promise<string[] | undefined> {
-    if (approverSessionId === undefined) return requested;
+  ): Promise<Session | null> {
+    if (approverSessionId === undefined) return null;
     const approver = approverSessionId
       ? await this.sessionCollection.findValidSession(approverSessionId)
       : null;
@@ -483,11 +535,7 @@ export class TerminalAuthService {
         'An authenticated tenant session is required.',
       );
     }
-    const own = approver.getPermissionCeiling();
-    if (own === null) return requested;
-    return requested === undefined
-      ? own
-      : requested.filter((slug) => own.includes(slug));
+    return approver;
   }
 
   /**
@@ -542,12 +590,26 @@ export class TerminalAuthService {
         await this.requestCollection.consumeApprovedSession(deviceCodeHash);
       if (!accessToken) return { status: 'expired' };
       const session = await this.sessionCollection.get(accessToken);
-      const cap = session?.getAbsoluteExpiry();
+      const configured = this.sessionTtlSeconds;
+      // The configured number unless this approval ended up different.
+      const expiresIn =
+        typeof configured === 'number' &&
+        session &&
+        !session.getAbsoluteExpiry() &&
+        !session.isNeverExpiring()
+          ? configured
+          : session
+            ? Math.max(
+                0,
+                Math.round(
+                  (new Date(session.expiresAt).getTime() - Date.now()) / 1000,
+                ),
+              )
+            : 0;
       return {
         accessToken,
-        expiresIn: cap
-          ? Math.max(0, Math.round((cap.getTime() - Date.now()) / 1000))
-          : this.sessionTtlSeconds,
+        expiresIn,
+        ...(session?.isNeverExpiring() ? { neverExpires: true as const } : {}),
         status: 'approved',
         tokenType: 'Bearer',
       };

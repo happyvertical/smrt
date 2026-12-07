@@ -75,8 +75,11 @@ import type { UsersPasskeyCredential } from '../models/PasskeyCredential.js';
 import {
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
+  SESSION_NEVER_EXPIRES_AT,
   type Session,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import type { User } from '../models/User.js';
 import { withoutListBounds } from './authorization-read-options.js';
@@ -249,7 +252,7 @@ export interface PasskeyCredentialServiceOptions extends SmrtClassOptions {
   /** Required: passkeys are bound to the relying party. */
   relyingParty: PasskeyRelyingPartyOptions;
   /** Lifetime of a passkey session in seconds. Default seven days. */
-  sessionTtl?: number;
+  sessionTtl?: SessionTtl;
   /**
    * Shared {@link LoginAttemptLimiter}. When omitted one is created from
    * `limiter` (or defaults). Supplying the host's instance keeps password,
@@ -597,7 +600,7 @@ function boundedInteger(
 
 export class PasskeyCredentialService {
   private readonly options: PasskeyCredentialServiceOptions;
-  private readonly sessionTtl: number;
+  private readonly sessionTtl: SessionTtl;
   private readonly managePermission: string;
   private readonly origins: string[];
   private readonly rpId: string;
@@ -619,9 +622,12 @@ export class PasskeyCredentialService {
     this.options = options;
     ensurePasskeyPermissionsRegistered();
     this.sessionTtl = options.sessionTtl ?? DEFAULT_SESSION_TTL;
-    if (!(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)) {
+    if (
+      this.sessionTtl !== SESSION_NEVER_EXPIRES &&
+      !(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)
+    ) {
       throw new Error(
-        'PasskeyCredentialService sessionTtl must be a positive number.',
+        `PasskeyCredentialService sessionTtl must be a positive number or '${SESSION_NEVER_EXPIRES}'.`,
       );
     }
     this.managePermission =
@@ -916,7 +922,10 @@ export class PasskeyCredentialService {
         userId,
         tenantId,
         authMethod: PASSKEY_LOGIN_KIND,
-        expiresAt: new Date(now + this.sessionTtl * 1000).toISOString(),
+        expiresAt:
+          this.sessionTtl === SESSION_NEVER_EXPIRES
+            ? SESSION_NEVER_EXPIRES_AT
+            : new Date(now + this.sessionTtl * 1000).toISOString(),
       };
     } catch (error) {
       if (credentialFailed)
