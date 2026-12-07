@@ -96,9 +96,12 @@ export async function checkS3Readiness(
   const key = `${S3_READINESS_PREFIX}${randomUUID()}`;
   const payload = randomUUID();
   let step = 'connect';
+  let opened: FilesystemInterface | undefined;
+  let removed = false;
   let timer: NodeJS.Timeout | undefined;
   const run = async (): Promise<void> => {
     const filesystem = await open(settings);
+    opened = filesystem;
     step = 'put';
     await filesystem.write(key, Buffer.from(payload));
     try {
@@ -112,6 +115,7 @@ export async function checkS3Readiness(
       const previous = step;
       step = 'delete';
       await filesystem.delete(key);
+      removed = true;
       step = previous;
     }
     step = 'done';
@@ -125,6 +129,8 @@ export async function checkS3Readiness(
   try {
     await Promise.race([run(), timeout]);
   } catch {
+    // A timed-out or failed write may still land; remove it best-effort.
+    if (!removed) void Promise.resolve(opened?.delete(key)).catch(() => {});
     throw new Error(`${FAILURE}: S3 ${step} step failed.`);
   } finally {
     clearTimeout(timer);

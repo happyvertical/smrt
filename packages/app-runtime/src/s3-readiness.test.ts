@@ -129,6 +129,8 @@ describe('S3-compatible readiness (default for s3-compatible and managed-object-
         openFilesystem: async () => filesystem,
       }),
     ).rejects.toThrow('S3 put (timed out) step failed');
+    // A write that lands late must not be left behind.
+    expect(filesystem.delete).toHaveBeenCalledTimes(1);
   });
 
   it.each([
