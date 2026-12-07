@@ -101,6 +101,7 @@ describe('own sign-in sessions (#6027)', () => {
       handle: accountSessionHandle(browser),
       kind: 'browser',
       label: 'Firefox',
+      device: 'Firefox',
       scoped: false,
       neverExpires: false,
       expiresAt: expect.any(String),
@@ -110,6 +111,7 @@ describe('own sign-in sessions (#6027)', () => {
     expect(listed.find((row) => !row.current)).toMatchObject({
       kind: 'terminal',
       label: 'Command line',
+      device: null,
       scoped: true,
       neverExpires: true,
       expiresAt: null,

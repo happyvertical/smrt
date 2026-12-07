@@ -472,8 +472,9 @@ const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never'
 A person lists and revokes their own browser and terminal sessions over REST,
 MCP and CLI. No operation takes a user, and no session id or token is returned:
 each session has a one-way `handle`, with `kind`, `label` (untrusted device
-text), `current`, `scoped`, `createdAt`, `lastUsedAt`, `expiresAt` and
-`neverExpires`.
+text, or an English fallback), `device` (that text alone, or null; localize
+from it and `kind`), `current`, `scoped`, `createdAt`, `lastUsedAt`,
+`expiresAt` and `neverExpires`.
 
 ```ts
 // REST: GET /api/cli/auth/sessions, DELETE /api/cli/auth/sessions/:handle

@@ -42,6 +42,11 @@ export interface AccountSessionSummary {
   signInMethod: string | null;
   /** Device description. Reported by the client at sign-in: untrusted text. */
   label: string;
+  /**
+   * The client's own text alone, or null when it reported none. `label` then
+   * is an English fallback: localize from `kind` and this instead.
+   */
+  device?: string | null;
   /** The session making this request. */
   current: boolean;
   /** Carries a permission ceiling. */
@@ -122,11 +127,14 @@ const KIND_LABELS: Record<AccountSessionKind, string> = {
   other: 'Session',
 };
 
-function describeDevice(session: Session, kind: AccountSessionKind): string {
-  const agent = String(session.userAgent ?? '')
+function reportedDevice(session: Session): string {
+  return String(session.userAgent ?? '')
     .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
     .trim()
     .slice(0, 200);
+}
+
+function describeDevice(agent: string, kind: AccountSessionKind): string {
   if (!agent) return KIND_LABELS[kind];
   // A terminal session records the browser that approved it.
   return kind === 'terminal' ? `Command line, approved from ${agent}` : agent;
@@ -223,6 +231,7 @@ export class AccountSessionService {
         const kind = row.isLayered()
           ? 'pin'
           : (KINDS[row.authMethod ?? ''] ?? 'other');
+        const agent = reportedDevice(row);
         const never = row.isNeverExpiring();
         const cap = row.getAbsoluteExpiry();
         const expiry = new Date(row.expiresAt);
@@ -230,7 +239,8 @@ export class AccountSessionService {
           handle: accountSessionHandle(row.id as string),
           kind,
           signInMethod: row.authMethod ?? null,
-          label: describeDevice(row, kind),
+          label: describeDevice(agent, kind),
+          device: agent || null,
           current: row.id === caller.sessionId,
           scoped: row.getPermissionCeiling() !== null,
           createdAt: iso(row.getAuthenticatedAt()),

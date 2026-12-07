@@ -1139,14 +1139,18 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/languages/dist/i18n/catalog.js',
     publicSha256:
-      'd459b550da020b11cd09d05f0a92a8fd97bae816b7cf9297c0dec51156d41272',
+      '972e743211a713337d16306009037f1c2adb2035a1af02fbda17346bbea2e5af',
     payloadSha256:
-      '1539cd60e8c94ddb2ca853ac22bcf419204c84e99a94cdd7cce8aa760596c2c4',
+      'e2c866d09926e5d143cf98000fd8ad7a1569ed9a86d92daffac67ac67b7ed902',
     sourceFiles: {
       'packages/languages/src/i18n/catalog.generated.ts':
         '70f209b8662f89acfb60fccc3cba802a2002c726da6843d2681f8e3e51fa8806',
       'packages/languages/src/i18n/catalog.ts':
-        '404ef2804074ae7142292fa6db7ce9f2b0ea89e6649aa4919ff7b2654d28eec5',
+        '58dd0c3e52f3cb799390506c5095bfca4f04b61c18941d46efa09f2215c479b3',
+      'packages/languages/src/i18n/package-catalog.es.ts':
+        'e417aefe4100100f23fef843e59e3c40be853c669d3937ee3e35db10e5135cb6',
+      'packages/languages/src/i18n/package-messages.ts':
+        '9f81ce8e05b17fa87e01899090fd6a72bb52ee877d82be9d1ca76cb904ddca22',
       'packages/languages/src/i18n/recipe-messages.ts':
         'e47faa84dbba6a9daf114dd01904e7aaea4eaf518c9a82735462a1c3db3a38a7',
       'packages/languages/src/svelte/components/fill-messages.ts':

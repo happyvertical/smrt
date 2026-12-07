@@ -5529,12 +5529,23 @@
               }
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "19fa8e957eb426b9580dff7f466e533028b15ea81cb415d07947ac1cd96fc7e6",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c2c7ae05098264feb24480bd0fe77f151acd162cd871b70f03960032f9c90393"
+      "currentSourceSha256": "19fa8e957eb426b9580dff7f466e533028b15ea81cb415d07947ac1cd96fc7e6"
     },
     {
       "path": "packages/app-runtime/src/i18n/catalogs.ts",
@@ -5843,12 +5854,23 @@
               }
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "6747588cb77d9d5ac02db1bf23b2228376709d77d1dd32d3fa3c179c08f202be",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "56c8928f8af8d45dd4565e4c2e6588995e3eb5d7e8d1fd383c1a1ccde6d1dd42"
+      "currentSourceSha256": "6747588cb77d9d5ac02db1bf23b2228376709d77d1dd32d3fa3c179c08f202be"
     },
     {
       "path": "packages/app-runtime/src/windows-custody.ts",
@@ -54654,12 +54676,23 @@
               "/tmp/smrt-5813-inference/closure-final-tests.log (new inference presentation/SSR/DOM/helper regressions)"
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "67ba3a6b3d0b632c23190ff9923c7b16a51513bf0c06c7b9a17e3823ef2ee809",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "reachable-helper-provenance"
       ],
-      "currentSourceSha256": "cd2fe92c7802411a00b6ef14ed664cf4b9bcff8c49953164077467156450408b"
+      "currentSourceSha256": "67ba3a6b3d0b632c23190ff9923c7b16a51513bf0c06c7b9a17e3823ef2ee809"
     },
     {
       "path": "packages/inference/src/settings/controller.ts",
@@ -59292,13 +59325,24 @@
           "details": [
             "languages-tests.log: catalog parity; built-catalogs.log/json: public ESM parity and no registration"
           ]
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "58dd0c3e52f3cb799390506c5095bfca4f04b61c18941d46efa09f2215c479b3",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "Joins the languages.package catalog; the other new Spanish strings are the language recipe table."
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "404ef2804074ae7142292fa6db7ce9f2b0ea89e6649aa4919ff7b2654d28eec5"
+      "currentSourceSha256": "58dd0c3e52f3cb799390506c5095bfca4f04b61c18941d46efa09f2215c479b3"
     },
     {
       "path": "packages/languages/src/i18n/catalogs.ts",
@@ -70971,6 +71015,14 @@
           "previousSourceSha256": "7c2a3dc6d25bff6ee4fcd67eddcbc7ecdb8a5f265a7736ff0c120a098d421f43",
           "sourceSha256": "baaaf74fb9fb3509f64241694e099812de004bcb0d2d6b1f03030dd84ee56875",
           "rationale": "The compression producer carries the full canonical Planner inventory with the new Projects locale pairs."
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "3623e831f0a993a359f5837ee2bfb22b90aa62c2eba521a3c871a02b5711ad00",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
         }
       ],
       "sourceTags": [
@@ -70979,7 +71031,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "c27816bdf1d2c4d6b79f776e6c139c0a91d3e0917fb97832c23a2280ced27119"
+      "currentSourceSha256": "3623e831f0a993a359f5837ee2bfb22b90aa62c2eba521a3c871a02b5711ad00"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -71140,6 +71192,14 @@
           "previousSourceSha256": "c6109bd23ec05bd6db96d97a825bccf09b515780d654caa3f90101c8c7bb5847",
           "sourceSha256": "4543b8f7f31693a07808dc484a7775a79879c5cc3d8e863c7911322cce73b04c",
           "rationale": "The stock producer binds the changed Projects leaf and the built Planner selection source."
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "ea720d3e3763592ab191ae9d516ae0f55e2fa34541d6155847dff3df04e86832",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
         }
       ],
       "sourceTags": [
@@ -71148,7 +71208,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "52eb1df0ab9dae2a0a59f0065a01652cffa30e32d7f7dd066b26a9fd8dee6b6f"
+      "currentSourceSha256": "ea720d3e3763592ab191ae9d516ae0f55e2fa34541d6155847dff3df04e86832"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -71720,12 +71780,20 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "f7efbba6858733dfb369dc2de4d1be8eae9f20b0be3b8d82d7cea2b9fbcc5a94",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d696bfb56014a6991c50e97e196a9be5885992a77a7b86d5a0da41a6923bb86e"
+      "currentSourceSha256": "f7efbba6858733dfb369dc2de4d1be8eae9f20b0be3b8d82d7cea2b9fbcc5a94"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ledgers.generated.ts",
@@ -72304,12 +72372,20 @@
           "widgetBytes": 5499959,
           "widgetBudget": 5500000,
           "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "ffd26c0c9ecdb6243918a3d48fad13b1f3886f8fc5fb0a624a46714cb78011e2",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "0bc8202957e630a606c358ded4d77ef9021e042e687686b1265257fab1a47504"
+      "currentSourceSha256": "ffd26c0c9ecdb6243918a3d48fad13b1f3886f8fc5fb0a624a46714cb78011e2"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -98561,12 +98637,23 @@
               }
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "52a0c8695166b329bdf923c9f8847f4da3fcc8484dc081cf8dfa18d67eeb381e",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "a0e7f084bc4de53595076025be2a1eda35f3c4c78bdd70b142fb9b438c0c0d2e"
+      "currentSourceSha256": "52a0c8695166b329bdf923c9f8847f4da3fcc8484dc081cf8dfa18d67eeb381e"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/dock-toggle.ts",
@@ -102672,12 +102759,23 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "0b51be3a1c36710c59f6610e8fbbe2c20ab18205555da3346b3590c6844bde27",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "6ccdf8342fac11dbd9b21d11499c326948817932f01e15d85c397cdd8b627c82"
+      "currentSourceSha256": "0b51be3a1c36710c59f6610e8fbbe2c20ab18205555da3346b3590c6844bde27"
     },
     {
       "path": "packages/smrt-svelte/src/components/cookbook/surfaces.ts",
@@ -155701,12 +155799,23 @@
               }
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "f30184ecb398734db357e06079eeb2ea91d82b7b237ae176a113eb500eeb160b",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "1cd6c1c0fde1ae26847930bc7095fbec58b76a56c23633296fc761d415694428"
+      "currentSourceSha256": "f30184ecb398734db357e06079eeb2ea91d82b7b237ae176a113eb500eeb160b"
     },
     {
       "path": "packages/users/src/sveltekit/resource-list-handler.ts",
@@ -159871,12 +159980,23 @@
               "The person did not allow this action."
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "cc769b124dc93cbd940deb343e902fa17031897b7208374a5d0ec63508e7be89",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "operation validation, REST and CLI error texts"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "e9f9b272a242f92b4f90b427ce816b8cdbbdb1e90ceac68e2b8adbe52bfb84bb"
+      "currentSourceSha256": "cc769b124dc93cbd940deb343e902fa17031897b7208374a5d0ec63508e7be89"
     },
     {
       "path": "packages/inference/src/i18n/recipe-messages.ts",
@@ -159937,12 +160057,23 @@
             "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f38dc2f44.",
             "literals": []
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "e9a27f4a4e7e4c4cb77aecd9a2c61d5162940a4b071cac04ea73c7c23c759370",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "452bca736529101a5dafb10249d827bb8d526a67c3add3f28d197fcc2f3d1af7"
+      "currentSourceSha256": "e9a27f4a4e7e4c4cb77aecd9a2c61d5162940a4b071cac04ea73c7c23c759370"
     },
     {
       "path": "packages/inference/src/provider-settings/endpoints.ts",
@@ -160148,12 +160279,23 @@
             "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f38dc2f44.",
             "literals": []
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "331ecc8604a4ddf410431f9a827e20789114df9695f12a61a083faa9b39ad10f",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "46dc2d3579bba90e598bc6d4e54ef7e9ac442dfa63b194d4c10c862a7e97aa73"
+      "currentSourceSha256": "331ecc8604a4ddf410431f9a827e20789114df9695f12a61a083faa9b39ad10f"
     },
     {
       "path": "packages/languages/src/switching/operations.ts",
@@ -160202,12 +160344,23 @@
               "The default language must be one of the offered languages."
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "e1a8b5c96cd855332cc79254073e8cacabf2f8cf640fb87224e11439148fbe0d",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "permission definitions and operation error texts"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "c94add89cef75e16683e164c82d4636e1009baf14b5b3600c632a96f1e642083"
+      "currentSourceSha256": "e1a8b5c96cd855332cc79254073e8cacabf2f8cf640fb87224e11439148fbe0d"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderForm.svelte",
@@ -160232,12 +160385,23 @@
             "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f38dc2f44.",
             "literals": []
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "ead1436cc0f46431d999b0583e5ec395b37e3ccc758d2105a7b3e5312ed68d29",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "(no new user-facing copy in this change)"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "f665623d0f64f8df6d7dcea543fc3b03e378da0d65f4ad0ddb079bfaf8f57ba1"
+      "currentSourceSha256": "ead1436cc0f46431d999b0583e5ec395b37e3ccc758d2105a7b3e5312ed68d29"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderSettings.svelte",
@@ -160424,12 +160588,24 @@
               "The provider did not accept the request."
             ]
           }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "cd16633820b1adc336b67507788bc104eda8d25a2ecde2b1f2edae7180774623",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "API key",
+              "the settings panel messages, each with Spanish in the owning catalog"
+            ]
+          }
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "4cffc311b5491e80d9c8d2109adcc73c8ba171df87fc9ea4cef29c6d978bb730"
+      "currentSourceSha256": "cd16633820b1adc336b67507788bc104eda8d25a2ecde2b1f2edae7180774623"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
@@ -160803,6 +160979,135 @@
         "current-owned-interface-or-metadata-addition"
       ],
       "currentSourceSha256": "b17afc864aab89a76fb71a82562a8f9261d47bce6d9a7879a02abbdc9b3865ad"
+    },
+    {
+      "path": "packages/app-runtime/src/sveltekit/recipe-surfaces.ts",
+      "owner": "app-runtime-6018",
+      "classification": "protocol",
+      "rationale": "Server mount: HTTP and CLI error bodies and a startup warning. Fixed machine-facing text; clients show their own localized messages by status.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "3d9d8ceb6a8edd2c89bb63148c79692f22f07a14ccc18288bc563db277da3775",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "The runtime has no database configured.",
+              "Not found.",
+              "could not start (",
+              "Cross-origin requests are not accepted.",
+              "This is not available.",
+              "Unknown command."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "3d9d8ceb6a8edd2c89bb63148c79692f22f07a14ccc18288bc563db277da3775"
+    },
+    {
+      "path": "packages/inference/src/provider-settings/recipe-surface.ts",
+      "owner": "inference-6018",
+      "classification": "protocol",
+      "rationale": "Server-side permission definition seeded into the permission registry; the slug is the identity, and no screen of this package renders the text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "7a63363723c8a8fa64377103be1f0a67198337c03d5db8ec4b65a1b020301a6f",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "Read Inference Settings",
+              "See the provider and model in use, never a stored key"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "7a63363723c8a8fa64377103be1f0a67198337c03d5db8ec4b65a1b020301a6f"
+    },
+    {
+      "path": "packages/languages/src/i18n/package-messages.ts",
+      "owner": "languages-6018",
+      "classification": "translated",
+      "rationale": "English package label and description under languages.package keys, with matching authored Spanish in package-catalog.es.ts.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "9f81ce8e05b17fa87e01899090fd6a72bb52ee877d82be9d1ca76cb904ddca22",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "Languages",
+              "Code-first language strings with config + tenant overrides and AI auto-translation for SMRT"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "9f81ce8e05b17fa87e01899090fd6a72bb52ee877d82be9d1ca76cb904ddca22"
+    },
+    {
+      "path": "packages/languages/src/i18n/package-catalog.es.ts",
+      "owner": "languages-6018",
+      "classification": "translated",
+      "rationale": "Authored Spanish for the two languages.package keys of package-messages.ts; keys match one for one.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "e417aefe4100100f23fef843e59e3c40be853c669d3937ee3e35db10e5135cb6",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "Idiomas",
+              "Cadenas de idioma definidas en el código, con ajustes por configuración y organización y traducción automática con IA para SMRT"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "e417aefe4100100f23fef843e59e3c40be853c669d3937ee3e35db10e5135cb6"
+    },
+    {
+      "path": "packages/users/src/services/AccountSessionService.ts",
+      "owner": "users-6018",
+      "classification": "protocol",
+      "rationale": "API data and errors; no shipped UI renders them. label is client-reported text or an English fallback; kind and device give a consumer the provenance to localize it.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6018,
+          "sourceSha256": "72901c08ca10b5ff15c4858bb3bfd8900e73d870a05c2da56390251b0fea09b0",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since v0.77.1.",
+            "literals": [
+              "Browser",
+              "Command line",
+              "Mobile app",
+              "PIN sign-in",
+              "Session",
+              "Command line, approved from",
+              "error and MCP tool texts"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "72901c08ca10b5ff15c4858bb3bfd8900e73d870a05c2da56390251b0fea09b0"
     }
   ]
 }

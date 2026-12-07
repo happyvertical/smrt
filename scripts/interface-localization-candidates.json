@@ -39020,6 +39020,41 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ]
+    },
+    {
+      "path": "packages/app-runtime/src/sveltekit/recipe-surfaces.ts",
+      "owner": "app-runtime-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/recipe-surface.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/package-messages.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/package-catalog.es.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/users/src/services/AccountSessionService.ts",
+      "owner": "users-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     }
   ]
 }

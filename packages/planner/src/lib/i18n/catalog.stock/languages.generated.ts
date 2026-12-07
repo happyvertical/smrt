@@ -105,6 +105,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Fill missing translations',
     },
     {
+      key: 'languages.package.description',
+      locale: 'en',
+      template:
+        'Code-first language strings with config + tenant overrides and AI auto-translation for SMRT',
+    },
+    {
+      key: 'languages.package.label',
+      locale: 'en',
+      template: 'Languages',
+    },
+    {
       key: 'languages.recipe.language',
       locale: 'en',
       template: 'Language',
@@ -356,6 +367,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'languages.fill.title',
       locale: 'es',
       template: 'Completar traducciones faltantes',
+    },
+    {
+      key: 'languages.package.description',
+      locale: 'es',
+      template:
+        'Cadenas de idioma definidas en el código, con ajustes por configuración y organización y traducción automática con IA para SMRT',
+    },
+    {
+      key: 'languages.package.label',
+      locale: 'es',
+      template: 'Idiomas',
     },
     {
       key: 'languages.recipe.language',
