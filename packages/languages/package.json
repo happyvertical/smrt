@@ -15,6 +15,14 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./switching": {
+      "types": "./dist/switching.d.ts",
+      "import": "./dist/switching.js"
+    },
+    "./switching/operations": {
+      "types": "./dist/switching/operations.d.ts",
+      "import": "./dist/switching/operations.js"
+    },
     "./jobs": {
       "types": "./dist/jobs.d.ts",
       "import": "./dist/jobs.js"

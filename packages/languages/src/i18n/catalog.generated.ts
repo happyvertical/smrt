@@ -105,6 +105,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Fill missing translations',
     },
     {
+      key: 'languages.recipe.language',
+      locale: 'en',
+      template: 'Language',
+    },
+    {
+      key: 'languages.recipe.summary',
+      locale: 'en',
+      template:
+        'Let people choose their language, with an organisation default.',
+    },
+    {
       key: 'languages.settings.after_reset',
       locale: 'en',
       template: 'After reset',

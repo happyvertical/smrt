@@ -133,6 +133,13 @@ export const messageCatalog = {
       locale: 'es',
       template: 'Personalización de organización',
     },
+    { key: 'languages.recipe.language', locale: 'es', template: 'Idioma' },
+    {
+      key: 'languages.recipe.summary',
+      locale: 'es',
+      template:
+        'Permita que cada persona elija su idioma, con uno predeterminado para la organización.',
+    },
     {
       key: 'languages.settings.source_missing',
       locale: 'es',
