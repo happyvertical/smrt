@@ -23,6 +23,7 @@ import {
   TerminalAuthRateLimitError,
   TerminalAuthService,
 } from '../services/TerminalAuthService.js';
+import { joinTenant } from './join-tenant.js';
 
 describe('TerminalAuthService', () => {
   let dbPath: string;
@@ -114,6 +115,11 @@ describe('TerminalAuthService', () => {
   it('approves a pending request and mints a session bound to the user', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinTenant(
+      { type: 'sqlite', url: dbPath },
+      user.id as string,
+      'tenant-1',
+    );
 
     const started = await service.createRequest('https://example.com');
 
@@ -383,6 +389,11 @@ describe('TerminalAuthService', () => {
   it('revokes a bearer session on destroy', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinTenant(
+      { type: 'sqlite', url: dbPath },
+      user.id as string,
+      'tenant-1',
+    );
     const started = await service.createRequest('https://example.com');
     const approved = await service.approveRequest({
       withoutApproverSession: true,

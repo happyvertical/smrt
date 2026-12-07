@@ -21,6 +21,7 @@ import {
 } from '../services/AccountSessionService.js';
 import { SessionService } from '../services/SessionService.js';
 import { createAccountSessionHandlers } from '../sveltekit/index.js';
+import { joinTenant } from './join-tenant.js';
 
 const READ = ACCOUNT_SESSION_PERMISSIONS.list;
 const REVOKE = ACCOUNT_SESSION_PERMISSIONS.revoke;
@@ -49,6 +50,8 @@ describe('own sign-in sessions (#6027)', () => {
     me = mine.id as string;
     them = other.id as string;
     tenantId = tenant.id as string;
+    await joinTenant(options.db, me, tenantId);
+    await joinTenant(options.db, them, tenantId);
     sessions = await SessionCollection.create(options);
     sessionService = await SessionService.create(options);
     service = await AccountSessionService.create(options);

@@ -69,8 +69,8 @@ are not prerequisites for unrelated user-package work.
   `security-audit-1400.test.ts` and `issue-3742-cli-surface-lockdown.test.ts`.
 - Resource guards take the resource tenant, not the session tenant. Omit a
   session membership when targeting a different tenant; mismatches fail closed.
-  `loadSessionContext().tenantAuthorization` must be checked by required-tenant
-  consumers: null membership can represent inherited authority.
+  Session load is null without membership in its tenant (#6044): never make it
+  tenantless. See README "SvelteKit hooks".
 - Sessions use secure UUIDs; TTL is seconds (default 7d) or `'never'`. Access marks
   expired sessions EXPIRED. Magic-link tokens are single use.
 - `Session.authMethod` is server-set at mint time and never read from the

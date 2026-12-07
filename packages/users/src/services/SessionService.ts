@@ -43,7 +43,10 @@ export interface SessionContext {
     membershipId: string | null;
     inheritedFromTenantId: string | null;
   } | null;
-  /** Tenant ID from session (if any) */
+  /**
+   * Tenant ID from session (if any). `loadSessionContext` sets it only while
+   * the user holds an active membership there, direct or inherited.
+   */
   tenantId: string | null;
   /** Session ID */
   sessionId: string;
@@ -231,7 +234,15 @@ export class SessionService {
   /**
    * Load full session context (user + permissions)
    *
-   * Returns null if session is invalid or user doesn't exist
+   * Returns null if session is invalid or user doesn't exist.
+   *
+   * A session bound to a tenant also loads as null while its user (or, for a
+   * layered session, its parent's user) holds no active membership there,
+   * direct or inherited from an ancestor (#6044). Nothing is recorded or
+   * renewed for it and the stored row is kept, so it validates again if the
+   * membership returns. It deliberately does not load without a tenant:
+   * optional tenant scoping does not filter when there is no tenant context.
+   * Use {@link isSessionTenantRefused} to tell this from an invalid session.
    */
   async loadSessionContext(sessionId: string): Promise<SessionContext | null> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -271,6 +282,7 @@ export class SessionService {
         const parentUser = await this.userCollection.get(parentSession.userId);
         if (!parentUser?.isActive() || !parentUser.canHoldSession())
           return null;
+        if (!(await this.holdsTenant(parentSession))) return null;
         parent = {
           sessionId: parentSession.id as string,
           userId: parentSession.userId,
@@ -278,6 +290,10 @@ export class SessionService {
           authMethod: parentSession.authMethod,
         };
       }
+
+      // Decided before activity is persisted, so a session that cannot load
+      // for its tenant is never kept alive by use (#6044).
+      if (!(await this.holdsTenant(session))) return null;
 
       // Activity persistence can conflict-reload the instance. Establish the
       // authorization snapshot only after that reload has converged.
@@ -306,6 +322,10 @@ export class SessionService {
           tenantId,
           { membership: resolvedMembership },
         );
+        // The membership can end, or the activity reload can move the row to
+        // another tenant, after the check above. Ancestor-read permissions
+        // select no membership and do not carry a session tenant.
+        if (result.membershipId === null) return null;
         permissions = Array.from(result.permissions);
         tenantAuthorization = {
           membershipId: result.membershipId,
@@ -344,6 +364,41 @@ export class SessionService {
       };
     }
     return null;
+  }
+
+  /**
+   * Whether a stored, unexpired session is refused because its tenant (or its
+   * parent's) is no longer covered by an active or inherited membership. For
+   * callers that must not treat such a caller as anonymous. Records no
+   * activity.
+   */
+  async isSessionTenantRefused(sessionId: string): Promise<boolean> {
+    const session = await this.sessionCollection.findValidSession(sessionId);
+    if (!session) return false;
+    if (!(await this.holdsTenant(session))) return true;
+    if (!session.isLayered()) return false;
+    const parent = await this.sessionCollection.findValidSession(
+      session.parentSessionId as string,
+    );
+    return parent !== null && !(await this.holdsTenant(parent));
+  }
+
+  /** Whether the session names no tenant, or one its user holds. */
+  private async holdsTenant(session: Session): Promise<boolean> {
+    const { userId, tenantId } = session;
+    if (!tenantId) return true;
+    const direct = await this.membershipCollection.findByUserAndTenant(
+      userId,
+      tenantId,
+    );
+    // A direct row pins the answer: an inactive one blocks inheritance.
+    if (direct) return direct.isActive();
+    const inherited = await this.permissionResolver.resolvePermissions(
+      userId,
+      tenantId,
+      { membership: null },
+    );
+    return inherited.membershipId !== null;
   }
 
   /**

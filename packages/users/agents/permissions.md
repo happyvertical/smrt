@@ -39,8 +39,8 @@ consumers; membership null can mean inherited authority.
    read-only; never lateral; never reached when a direct or inherited
    membership already decided. The target tenant's DENY still subtracts.
    `ancestorReadFromTenantIds` reports the contributing descendants. The grant
-   carries no membership, so `membershipId`/`tenantAuthorization.membershipId`
-   stay null and a consumer requiring a non-empty membership still refuses.
+   carries no membership, so `membershipId` stays null: a session bound to that
+   ancestor does not load (#6044).
 
 ## Permission precedence
 

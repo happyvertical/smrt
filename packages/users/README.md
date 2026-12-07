@@ -422,6 +422,15 @@ without `postgresRls` the request continues once with empty locals; with
 including SvelteKit `redirect()` from a later handle — propagate unchanged and
 the downstream chain runs exactly once.
 
+A session bound to a tenant loads only while its user holds an active
+membership there, direct or inherited from an ancestor (#6044). Otherwise
+`loadSessionContext` returns `null`, the hook leaves `event.locals` signed out,
+and nothing is renewed. The session row and cookie are kept: it loads again if
+the membership returns, `switchSessionTenant` can still move it to a tenant the
+user belongs to, and sign-out still revokes it. `isSessionTenantRefused()` tells
+this apart from an invalid session. Mint tenant sessions only for members:
+ancestor-read permissions alone do not carry a session tenant.
+
 ### Session lifetimes
 
 Defaults: browser sessions last 7 days from sign-in; terminal sessions 30 days,
@@ -1746,23 +1755,19 @@ the tenant the context is entered with. A member of publication A authorized at
 the network root still cannot read publication B's rows.
 
 Resolution happens inside `PermissionResolver.resolvePermissions()`, the single
-point `SessionService.loadSessionContext()`,
-`withPrincipalPermissionContext()`, `assertOperationPermission()`, the
+point `withPrincipalPermissionContext()`, `assertOperationPermission()`, the
 generated REST/MCP surfaces, and the published `smrt.permissions` RLS variable
 all flow through — so every consumer sees one answer. Resolution is uncached:
 a membership, role, or policy change takes effect on the next resolution, and
 there is no permission cache to invalidate.
 
 **Known limitation.** The grant carries no membership, so
-`PermissionResolutionResult.membershipId` and
-`loadSessionContext().tenantAuthorization.membershipId` stay `null`. A surface
-that requires a non-empty `membershipId` for a required-tenant session — such as
-`@happyvertical/smrt-app-runtime`'s deployed runtime — therefore still refuses
-an ancestor-read-only principal (it fails closed, with
-`tenant_context_unauthorized`). Consume the grant through
-`withPrincipalPermissionContext()` / `assertOperationPermission()`, which read
-the resolved permission set. Carrying `ancestorReadFromTenantIds` into
-`tenantAuthorization` is tracked in #2947.
+`PermissionResolutionResult.membershipId` stays `null` and a session bound to
+the ancestor tenant does not load (#6044); `@happyvertical/smrt-app-runtime`'s
+deployed runtime reports `tenant_context_unauthorized` when it requires a
+tenant. Consume the grant through `withPrincipalPermissionContext()` /
+`assertOperationPermission()`, which read the resolved permission set. Session
+support is tracked in #2947.
 
 Bind a policy to one resolver instead of the global config (tests, embedded
 runtimes) with `PermissionResolver.create(options, { ancestorReadPolicy })`;
