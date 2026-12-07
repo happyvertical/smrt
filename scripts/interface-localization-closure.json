@@ -23403,6 +23403,627 @@
       "currentSourceSha256": "b128b1a6fb45d8c37c263005e20cd3baf3d2918e30711cc82fc6fd7b9eb50572"
     },
     {
+      "path": "packages/budgets/src/__smrt-register__.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "98b207d616fa3d8f241faf5c1ab01e3ecb0ee8ceeeb6408d5977e4f77dc6d113"
+    },
+    {
+      "path": "packages/budgets/src/actions.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "ebece1d412b8504c838ea52d5b506d75f4d3a377825f6b8fa54c242a5da67294"
+    },
+    {
+      "path": "packages/budgets/src/collections/BudgetCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "33b8ec567531b0b21aa9588883484b17c7486168c02cd3ece2c6998e6c525e98"
+    },
+    {
+      "path": "packages/budgets/src/collections/BudgetCommitmentCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "70a6f2d8a65b6f8cdf7db3da4021dc35fce2aa8d8e6deafb3180d61eac2883ef"
+    },
+    {
+      "path": "packages/budgets/src/hash.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "d568aac2d42a7c50be3e73b40dd6984befbafabf2c5dc6d1e1a321be4e35c16b"
+    },
+    {
+      "path": "packages/budgets/src/i18n/catalog.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "f813e8dd6c29804742ad2ce5be02ddc5337121262555f5acb4ae5091b05a5fc3"
+    },
+    {
+      "path": "packages/budgets/src/i18n/catalogs.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "generated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "63e0afaa5d4a84e9bbc54ab575d75c853164fd493032f51840472efaf8b779ec"
+    },
+    {
+      "path": "packages/budgets/src/i18n/field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "bcc51a92539b0915a950f25ecdf57ffb831f26df8ab6e7b0bb4e8131f5b32a55"
+    },
+    {
+      "path": "packages/budgets/src/i18n/field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "21dbc896153760ba6e0b85b4caf4ed1b4f7181c1b3b2d22182a8b7937fb76774"
+    },
+    {
+      "path": "packages/budgets/src/i18n/inherited-field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "a2c2b0845f21f749dd5f8f478029ec325fe16eddbe3077a6329d194d8633dafa"
+    },
+    {
+      "path": "packages/budgets/src/i18n/inherited-field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "0791183e81172bde316314c49b0a533fb286696bb0551c571b4668a9645307a8"
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "7ae3ef258120829f80ab3395334e64d4585022ca510417368fe473c7ecd660b2"
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-context-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "c846d95335823792ba085cfa0e7858eb24d3abe6fb32ad277491bd28584c608f"
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-context-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "3e5c07a6350dcbfc32d1e704fea66bbe43ca21d9e402c116edf9a685e245efa8"
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "6070ddd46cee074279ffa5cc8894db274df713370283783dcb1b5c4f4fc99240"
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-plural-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "54400a9e72c7023496b3d784211455eb736092cfcf73f10aebbcee4af57a4894"
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-plural-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "30c1b4cd3804203f054d2278b3224c398bfc27c87d1b7a958ae3258edbcc05c1"
+    },
+    {
+      "path": "packages/budgets/src/i18n/package-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "93dd1bfe9eeecaf17690d96f1be894eaf614cde031362420c5457c280480ae12"
+    },
+    {
+      "path": "packages/budgets/src/i18n/package-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "797e346b19233093edbbeab3592618fd1b19d18e04e4838177663eac358b478f"
+    },
+    {
+      "path": "packages/budgets/src/index.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "f409ac25e41001cb218eb076ec4ba7bbfdc327c0bc4eb595149a20d827badc85"
+    },
+    {
+      "path": "packages/budgets/src/kinds.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "0b0ade084e376c9ad93558f09ea96212de71d4d6975864c5256794ddd8dd89c0"
+    },
+    {
+      "path": "packages/budgets/src/models/Budget.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 17 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-budgets:Budget.approvalRequestId",
+            "@happyvertical/smrt-budgets:Budget.approvedAt",
+            "@happyvertical/smrt-budgets:Budget.capMinor",
+            "@happyvertical/smrt-budgets:Budget.currency",
+            "@happyvertical/smrt-budgets:Budget.endsOn",
+            "@happyvertical/smrt-budgets:Budget.interval",
+            "@happyvertical/smrt-budgets:Budget.metaId",
+            "@happyvertical/smrt-budgets:Budget.metaType",
+            "@happyvertical/smrt-budgets:Budget.name",
+            "@happyvertical/smrt-budgets:Budget.notes",
+            "@happyvertical/smrt-budgets:Budget.periodKind",
+            "@happyvertical/smrt-budgets:Budget.plannedMinor",
+            "@happyvertical/smrt-budgets:Budget.revision",
+            "@happyvertical/smrt-budgets:Budget.role",
+            "@happyvertical/smrt-budgets:Budget.sortOrder",
+            "@happyvertical/smrt-budgets:Budget.startsOn",
+            "@happyvertical/smrt-budgets:Budget.status"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-budgets:Budget"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791"
+    },
+    {
+      "path": "packages/budgets/src/models/BudgetCommitment.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 3 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-budgets:BudgetCommitment.budgetId",
+            "@happyvertical/smrt-budgets:BudgetCommitment.commitmentId",
+            "@happyvertical/smrt-budgets:BudgetCommitment.note"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-budgets:BudgetCommitment"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "01a8d811c1e677f2d08e332c4b97097250c728fa6e5ea682c2d4543d033cc7fc"
+    },
+    {
+      "path": "packages/budgets/src/period.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "c61fd751103aaa5d8a0440908e93f2d12111ec1c0dcc4001f5ae574b3e31112f"
+    },
+    {
+      "path": "packages/budgets/src/permissions.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "ef0134b1b23c747834b7cda6053cab18e5216fc835bd70c5abe24141f13725c6"
+    },
+    {
+      "path": "packages/budgets/src/principal.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "61aa1ed0d2bc8f39a9c8e5f8ae960049622aecf4ccac2a4056106cdfcdf8a117"
+    },
+    {
+      "path": "packages/budgets/src/service.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "60a30e0fedb0abf5c368492b55c9d08be390f465ae0e1b098578ef485b658bff"
+    },
+    {
+      "path": "packages/budgets/src/terms.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "81dfc8fdb3cb0b1221e22d9a735c947a530a3191f40805d98868e4a174623f23"
+    },
+    {
+      "path": "packages/budgets/src/types.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Budget terms, revision hashing, spend-check and approval-binding semantics; stored principal/action records, permission slugs, kinds and service errors remain canonical protocol data, while the published recipe owns screen captions.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "8f12e52f4c6eee54e4b147decae474598f15900b1cc3931d4ce0649db6cb280f"
+    },
+    {
       "path": "packages/chat/agents/question-localization.md",
       "owner": "chat",
       "classification": "docs",
@@ -66965,7 +67586,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "8379ebb5726c7757a8c670602857c6382f939e05c6b95a10d1591db075d29e45"
+      "currentSourceSha256": "f061970a422a616229dffbd4e78cb89d4e8946887edeb1b7f2348b761faaa856"
     },
     {
       "path": "packages/planner/scripts/test-localization-browser.mjs",
@@ -70773,7 +71394,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "b91540eb2e4349db939e96ec5ef8231df4e21288cec56aa145a258a6cfbee4dd"
+      "currentSourceSha256": "50be56dd873a606b1b86da0016f9c042e211444d0a733bc2aa8a63e257d3b13c"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70901,7 +71522,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "4f3b78dd44db410018f0f61ccf04415574635b583c2bdd2cf7344d54093f0a43"
+      "currentSourceSha256": "70d9d5f4ba90b2740be80f21c63a5d353e2a4551e6da28c00efc4f28ac069363"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -71055,6 +71676,26 @@
         "actual-full-validation-pass2-repair"
       ],
       "currentSourceSha256": "9bc68d8c45f047d61ce6e211522802a7d13f0efc34dcd0c87ebc27babb2f64b8"
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/budgets.generated.ts",
+      "owner": "integration-new-source-review",
+      "classification": "generated",
+      "rationale": "Complete canonical public leaf payload for budgets; generated stock provenance retains its original package owner and exact message multiplicity. The public Node source-equality and full54 native codec roundtrip verify this table without importing backend roots.",
+      "evidence": [
+        {
+          "method": "New integration public helper/component source review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "0800a35c73572fd5c655d51d40a07bc54fde416ab7d91bd16ee29dd7f1cfe813"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/chat.generated.ts",
@@ -158024,7 +158665,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "411cdc269030344eec11108251bbddc6d8724e301fdc27b26edbd5c72a874430"
+      "currentSourceSha256": "3b792f453dcdd269fab495a89e345035e2a44587b7b81ffad9f6f68f5b11e9fd"
     },
     {
       "path": "packages/roadmaps/src/__smrt-register__.ts",
@@ -158492,7 +159133,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "56529f713d117cdf993c69a73d88ceb091391fc897f517a3bc38e9802f9fbd2b"
+      "currentSourceSha256": "77c7474847348044948888b672b2683451f90c20a03e5a7a2ea64d80d8a24b28"
     },
     {
       "path": "packages/roadmaps/src/i18n/package-messages.ts",
@@ -158512,7 +159153,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "308399eb0f18486d44dd46cb35fd64df8919ce234ae51021fab110ee96c62a6f"
+      "currentSourceSha256": "929c5ca5717b9f01c0f304e2e72a35f65c2e384373c6492ffe5cdc07707c6164"
     },
     {
       "path": "packages/roadmaps/src/index.ts",

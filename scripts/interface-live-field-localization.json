@@ -65,6 +65,50 @@
       "helpKey": null
     },
     {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "metaId",
+      "type": "text",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.metaId.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "metaType",
+      "type": "text",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.metaType.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "role",
+      "type": "text",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.role.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "sortOrder",
+      "type": "integer",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.sortOrder.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
       "package": "comments",
       "objectRef": "@happyvertical/smrt-comments:Comment",
       "field": "metaId",

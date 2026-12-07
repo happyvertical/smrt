@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 90,
-  "catalogCount": 63,
-  "aggregateCount": 67,
-  "english": 19428,
-  "spanish": 19428,
+  "packageCount": 91,
+  "catalogCount": 64,
+  "aggregateCount": 68,
+  "english": 19474,
+  "spanish": 19474,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -65,6 +65,11 @@
       "kind": "framework",
       "english": 0,
       "spanish": 0
+    },
+    "budgets": {
+      "kind": "interface",
+      "english": 46,
+      "spanish": 46
     },
     "bundle-gate": {
       "kind": "framework",

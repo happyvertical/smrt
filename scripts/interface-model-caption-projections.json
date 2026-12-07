@@ -22,6 +22,8 @@
     "@happyvertical/smrt-assets:AssetStatus",
     "@happyvertical/smrt-assets:AssetType",
     "@happyvertical/smrt-assets:Folder",
+    "@happyvertical/smrt-budgets:Budget",
+    "@happyvertical/smrt-budgets:BudgetCommitment",
     "@happyvertical/smrt-chat:AgentSession",
     "@happyvertical/smrt-chat:ChatMessage",
     "@happyvertical/smrt-chat:ChatParticipant",
@@ -1481,6 +1483,126 @@
       "objectRef": "@happyvertical/smrt-assets:Folder",
       "field": "updatedAt",
       "labelKey": "assets.fields.Folder.updatedAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "approvalRequestId",
+      "labelKey": "budgets.fields.Budget.approvalRequestId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "approvedAt",
+      "labelKey": "budgets.fields.Budget.approvedAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "capMinor",
+      "labelKey": "budgets.fields.Budget.capMinor.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "currency",
+      "labelKey": "budgets.fields.Budget.currency.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "endsOn",
+      "labelKey": "budgets.fields.Budget.endsOn.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "interval",
+      "labelKey": "budgets.fields.Budget.interval.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "metaId",
+      "labelKey": "budgets.fields.Budget.metaId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "metaType",
+      "labelKey": "budgets.fields.Budget.metaType.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "name",
+      "labelKey": "budgets.fields.Budget.name.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "notes",
+      "labelKey": "budgets.fields.Budget.notes.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "periodKind",
+      "labelKey": "budgets.fields.Budget.periodKind.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "plannedMinor",
+      "labelKey": "budgets.fields.Budget.plannedMinor.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "revision",
+      "labelKey": "budgets.fields.Budget.revision.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "role",
+      "labelKey": "budgets.fields.Budget.role.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "sortOrder",
+      "labelKey": "budgets.fields.Budget.sortOrder.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "startsOn",
+      "labelKey": "budgets.fields.Budget.startsOn.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "status",
+      "labelKey": "budgets.fields.Budget.status.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:BudgetCommitment",
+      "field": "budgetId",
+      "labelKey": "budgets.fields.BudgetCommitment.budgetId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:BudgetCommitment",
+      "field": "commitmentId",
+      "labelKey": "budgets.fields.BudgetCommitment.commitmentId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-budgets:BudgetCommitment",
+      "field": "note",
+      "labelKey": "budgets.fields.BudgetCommitment.note.label",
       "synthetic": false
     },
     {
@@ -16065,6 +16187,8 @@
     "@happyvertical/smrt-assets:AssetStatus",
     "@happyvertical/smrt-assets:AssetType",
     "@happyvertical/smrt-assets:Folder",
+    "@happyvertical/smrt-budgets:Budget",
+    "@happyvertical/smrt-budgets:BudgetCommitment",
     "@happyvertical/smrt-chat:AgentSession",
     "@happyvertical/smrt-chat:ChatMessage",
     "@happyvertical/smrt-chat:ChatParticipant",
@@ -16351,6 +16475,8 @@
     "@happyvertical/smrt-assets:AssetTag",
     "@happyvertical/smrt-assets:AssetType",
     "@happyvertical/smrt-assets:Folder",
+    "@happyvertical/smrt-budgets:Budget",
+    "@happyvertical/smrt-budgets:BudgetCommitment",
     "@happyvertical/smrt-chat:AgentSession",
     "@happyvertical/smrt-chat:ChatMessage",
     "@happyvertical/smrt-chat:ChatParticipant",
@@ -16634,6 +16760,12 @@
       "child": "@happyvertical/smrt-assets:AssetTag",
       "singular": "assets.models.AssetTag.contexts.assets.models.Asset.label",
       "plural": "assets.models.AssetTag.contexts.assets.models.Asset.plural_label"
+    },
+    {
+      "parent": "@happyvertical/smrt-budgets:Budget",
+      "child": "@happyvertical/smrt-budgets:BudgetCommitment",
+      "singular": "budgets.models.BudgetCommitment.contexts.budgets.models.Budget.label",
+      "plural": "budgets.models.BudgetCommitment.contexts.budgets.models.Budget.plural_label"
     },
     {
       "parent": "@happyvertical/smrt-commerce:Agreement",
@@ -16942,6 +17074,12 @@
       "packageName": "@happyvertical/smrt-assets",
       "labelKey": "assets.package.label",
       "descriptionKey": "assets.package.description"
+    },
+    {
+      "id": "budgets",
+      "packageName": "@happyvertical/smrt-budgets",
+      "labelKey": "budgets.package.label",
+      "descriptionKey": "budgets.package.description"
     },
     {
       "id": "chat",

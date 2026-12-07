@@ -168,6 +168,22 @@
     "descriptionKey": null
   },
   {
+    "package": "budgets",
+    "objectRef": "@happyvertical/smrt-budgets:Budget",
+    "sourcePath": "packages/budgets/src/models/Budget.ts",
+    "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+    "labelKey": "budgets.models.Budget.label",
+    "descriptionKey": "budgets.models.Budget.description"
+  },
+  {
+    "package": "budgets",
+    "objectRef": "@happyvertical/smrt-budgets:BudgetCommitment",
+    "sourcePath": "packages/budgets/src/models/BudgetCommitment.ts",
+    "sourceSha256": "01a8d811c1e677f2d08e332c4b97097250c728fa6e5ea682c2d4543d033cc7fc",
+    "labelKey": "budgets.models.BudgetCommitment.label",
+    "descriptionKey": "budgets.models.BudgetCommitment.description"
+  },
+  {
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:AgentSession",
     "sourcePath": "packages/chat/src/models/AgentSession.ts",
