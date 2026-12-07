@@ -342,6 +342,7 @@ describe('queries', () => {
       done: 1,
       open: 0,
       notApplicable: 0,
+      proposed: 0,
     });
     const design = groups.find((g) => g.key === 'design');
     expect(design?.counts.open).toBe(1);
@@ -730,5 +731,72 @@ describe('tenant scoping', () => {
       ),
       'ROADMAP_INVALID',
     );
+  });
+});
+
+describe('proposed items', () => {
+  it('are never ready, never block and are not counted as required', async () => {
+    const { service, agent, person, subject } = setup(db);
+    const base = await service.addItem(agent, subject, {
+      title: 'Base',
+      groupKey: 'product',
+    });
+    const idea = await service.proposeItem(agent, subject, {
+      title: 'Idea',
+      groupKey: 'product',
+    });
+    expect(idea.status).toBe('proposed');
+    expect(idea.state.ready).toBe(false);
+    expect(idea.state.blocked).toBe(false);
+    const target = await service.addItem(agent, subject, {
+      title: 'Target',
+      groupKey: 'product',
+      requires: [base.id, idea.id],
+    });
+    const ready = await service.readyToStart(agent, subject);
+    expect(ready.map((v) => v.id)).toEqual([base.id]);
+    const needed = await service.neededFor(agent, target.id);
+    expect(needed.requirements.map((v) => v.id)).toEqual([base.id]);
+    expect(needed.counts.total).toBe(1);
+    await service.setStatus(agent, base.id, 'done');
+    const after = await service.neededFor(agent, target.id);
+    expect(after.go).toBe(true);
+    expect(
+      (await service.listItems(agent, subject)).find((v) => v.id === target.id)
+        ?.state.ready,
+    ).toBe(true);
+    const groups = await service.itemsByGroup(agent, subject);
+    expect(groups.find((g) => g.key === 'product')?.counts.proposed).toBe(1);
+    // Accepting makes it a real requirement.
+    const accepted = await service.acceptItem(person, idea.id, 'yes');
+    expect(accepted.status).toBe('not_started');
+    expect((await service.neededFor(agent, target.id)).go).toBe(false);
+  });
+
+  it('must be accepted or removed, never advanced or re-proposed', async () => {
+    const { service, agent, subject } = setup(db);
+    const idea = await service.proposeItem(agent, subject, {
+      title: 'Idea',
+      groupKey: 'legal',
+    });
+    await rejectsWith(
+      service.setStatus(agent, idea.id, 'done'),
+      'ROADMAP_CONFLICT',
+    );
+    await rejectsWith(
+      service.requestSignOff(agent, idea.id),
+      'ROADMAP_CONFLICT',
+    );
+    const real = await service.addItem(agent, subject, {
+      title: 'Real',
+      groupKey: 'legal',
+    });
+    await rejectsWith(
+      service.setStatus(agent, real.id, 'proposed'),
+      'ROADMAP_INVALID',
+    );
+    await rejectsWith(service.acceptItem(agent, real.id), 'ROADMAP_CONFLICT');
+    await service.removeItem(agent, idea.id);
+    expect(await service.listItems(agent, subject)).toHaveLength(1);
   });
 });

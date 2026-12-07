@@ -55,6 +55,15 @@ projected onto a roadmap without new groups. The mapping is exported as
 - **Blocked by.** A requirement and a blocker are the same link. Self-links and
   cycles (direct or transitive) are refused on write, also for template links.
   Both ends must be items of the same subject (cross-roadmap links are refused).
+- **Proposed.** `proposeItem` adds an item as `proposed` (propose-only
+  generation). A proposed item is never `ready`, never `blocked`, never shown as
+  waiting, never blocks its dependants, and is not counted as required: it is
+  absent from `neededFor` requirements and counts (and so from the go/no-go),
+  and the walk does not pass through it. Group counts report it as `proposed`,
+  not `open`. `acceptItem` (person or agent) moves it to `not_started`; reject
+  it with `removeItem`. It cannot be advanced with `setStatus`, signed off or
+  completed by link reports until accepted, and `setStatus` cannot move an item
+  back to `proposed`.
 - **Satisfied.** A blocker is satisfied when it is `done` or `not_applicable`.
 - **Derived state.** `done`, `ready`, `blocked` (with the first blocking item
   and every blocker), and `waitingOnOwner` are computed on every read from the
@@ -101,8 +110,8 @@ projected onto a roadmap without new groups. The mapping is exported as
 ## Surface
 
 `RoadmapItemCollection` hosts one `@method` per operation (queries above and
-`seedGroups`, `addGroup`, `removeGroup`, `addItem`, `updateItem`, `setStatus`,
-`removeItem`, `addBlocker`, `removeBlocker`, `setWaiting`, `clearWaiting`,
+`seedGroups`, `addGroup`, `removeGroup`, `addItem`, `updateItem`, `proposeItem`, `acceptItem`,
+`setStatus`, `removeItem`, `addBlocker`, `removeBlocker`, `setWaiting`, `clearWaiting`,
 `attachEvidence`, `requestSignOff`, `confirmSignOff`, `linkWork`, `unlinkWork`,
 `reportLinkCompleted`, `applyTemplate`), exposed on REST, MCP and the CLI.
 Generic create, update and delete are closed so no rule can be skipped. The
@@ -135,6 +144,12 @@ Writes are serialized per database inside one process, so the cycle check and
 the insert it guards cannot interleave. Across processes the unique indexes
 keep duplicate links out, but two concurrent opposite links could both pass the
 check; run roadmap writers for a tenant in one process if that matters.
+
+## Follow-ups (not implemented)
+
+- An `isGating` flag plus a rule that gating items need evidence before close.
+- Archive / soft-remove instead of deleting items.
+- `expectedVersion` optimistic concurrency on mutations.
 
 ## Validation
 

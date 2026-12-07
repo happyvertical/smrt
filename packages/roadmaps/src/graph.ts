@@ -28,6 +28,11 @@ export function isSatisfied(status: RoadmapItemStatus): boolean {
   return status === 'done' || status === 'not_applicable';
 }
 
+/** A proposed item is only a suggestion: it never blocks and is never required. */
+export function isProposed(status: RoadmapItemStatus): boolean {
+  return status === 'proposed';
+}
+
 /** Direct requirements by item id, from `(itemId, blockedByItemId)` pairs. */
 export function requirementsMap(
   links: readonly { itemId: string; blockedByItemId: string }[],
@@ -51,13 +56,16 @@ export function deriveStates(
   for (const node of nodes) {
     const done = node.status === 'done';
     const notApplicable = node.status === 'not_applicable';
-    const open = !done && !notApplicable;
+    const proposed = isProposed(node.status);
+    const open = !done && !notApplicable && !proposed;
     const blockers = open
       ? (requires.get(node.id) ?? [])
           .map((id) => byId.get(id))
           .filter(
             (blocker): blocker is GraphNode =>
-              blocker !== undefined && !isSatisfied(blocker.status),
+              blocker !== undefined &&
+              !isProposed(blocker.status) &&
+              !isSatisfied(blocker.status),
           )
           .sort((a, b) => a.sortOrder - b.sortOrder)
       : [];

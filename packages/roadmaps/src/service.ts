@@ -22,6 +22,7 @@ import { RoadmapItemCollection } from './collections/RoadmapItemCollection.js';
 import { RoadmapWorkLinkCollection } from './collections/RoadmapWorkLinkCollection.js';
 import {
   deriveStates,
+  isProposed,
   isSatisfied,
   requirementsMap,
   transitiveRequirements,
@@ -373,7 +374,16 @@ export class RoadmapService {
       const item = await this.loadItem(actor, itemId);
       const views = this.views(await this.load(actor, this.subjectOf(item)));
       const byId = new Map(views.map((view) => [view.id, view]));
-      const requires = new Map(views.map((v) => [v.id, v.requires]));
+      // Proposed items are not requirements; the walk does not pass through them.
+      const requires = new Map(
+        views.map((v) => [
+          v.id,
+          v.requires.filter((id) => {
+            const target = byId.get(id);
+            return target !== undefined && !isProposed(target.status);
+          }),
+        ]),
+      );
       const ids = transitiveRequirements(String(item.id), requires);
       const requirements = ids
         .map((id) => byId.get(id))
@@ -421,13 +431,15 @@ export class RoadmapService {
         const notApplicable = items.filter(
           (i) => i.status === 'not_applicable',
         ).length;
+        const proposed = items.filter((i) => isProposed(i.status)).length;
         return {
           ...group,
           counts: {
             total: items.length,
             done,
             notApplicable,
-            open: items.length - done - notApplicable,
+            proposed,
+            open: items.length - done - notApplicable - proposed,
           },
           items,
         };
@@ -690,6 +702,44 @@ export class RoadmapService {
     });
   }
 
+  /**
+   * Propose an item: added as `proposed`, so it is never ready, never blocks
+   * and is never counted as required until someone accepts it.
+   */
+  async proposeItem(
+    actor: RoadmapActor,
+    subject: RoadmapSubject,
+    input: Omit<AddRoadmapItemInput, 'status'>,
+  ): Promise<RoadmapItemView> {
+    return this.addItem(actor, subject, { ...input, status: 'proposed' });
+  }
+
+  /** Accept a proposed item: it becomes `not_started`. Person or agent. */
+  async acceptItem(
+    actor: RoadmapActor,
+    itemId: string,
+    note?: string,
+  ): Promise<RoadmapItemView> {
+    return this.write(actor, async () => {
+      const item = await this.loadItem(actor, itemId);
+      const s = this.subjectOf(item);
+      if (!isProposed(item.status))
+        throw new RoadmapError(
+          'ROADMAP_CONFLICT',
+          'Only a proposed item can be accepted.',
+        );
+      item.status = 'not_started';
+      this.stamp(item, actor);
+      await item.save();
+      await this.record(actor, s, String(item.id), 'item_accepted', {
+        from: 'proposed',
+        to: 'not_started',
+        note: text(note, 'note'),
+      });
+      return this.viewOf(actor, s, String(item.id));
+    });
+  }
+
   private async requireGroup(
     actor: RoadmapActor,
     subject: RoadmapSubject,
@@ -787,6 +837,15 @@ export class RoadmapService {
       const s = this.subjectOf(item);
       const from = item.status;
       if (from === next) return this.viewOf(actor, s, String(item.id));
+      if (next === 'proposed')
+        invalid(
+          'Use proposeItem to suggest an item; status cannot move back to proposed.',
+        );
+      if (isProposed(from))
+        throw new RoadmapError(
+          'ROADMAP_CONFLICT',
+          'A proposed item must be accepted (acceptItem) or removed first.',
+        );
       const closing = next === 'done' || next === 'not_applicable';
       if (closing && item.needsOwnerSignOff && actor.kind !== 'person')
         throw new RoadmapError(
@@ -998,10 +1057,10 @@ export class RoadmapService {
           'ROADMAP_CONFLICT',
           'This item does not need owner sign-off.',
         );
-      if (isSatisfied(item.status))
+      if (isSatisfied(item.status) || isProposed(item.status))
         throw new RoadmapError(
           'ROADMAP_CONFLICT',
-          'The item is already closed.',
+          'The item is already closed or still only proposed.',
         );
       if (added)
         item.evidence = item.evidence ? `${item.evidence}\n${added}` : added;
@@ -1156,7 +1215,7 @@ export class RoadmapService {
       if (!completed) return result;
       for (const itemId of touched) {
         const item = await this.loadItem(actor, itemId);
-        if (isSatisfied(item.status)) continue;
+        if (isSatisfied(item.status) || isProposed(item.status)) continue;
         const all = await work.list({
           where: { tenantId: actor.tenantId, itemId },
           limit: ROW_LIMIT,

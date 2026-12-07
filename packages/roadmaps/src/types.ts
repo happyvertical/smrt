@@ -4,8 +4,13 @@
  * @packageDocumentation
  */
 
-/** Item progress. `not_applicable` counts as satisfied for dependants. */
+/**
+ * Item progress. `not_applicable` counts as satisfied for dependants.
+ * `proposed` is a suggestion awaiting acceptance: never ready, never blocking,
+ * never counted as required.
+ */
 export const ROADMAP_ITEM_STATUSES = [
+  'proposed',
   'not_started',
   'in_progress',
   'done',
@@ -34,6 +39,7 @@ export type RoadmapSignOffState = (typeof ROADMAP_SIGN_OFF_STATES)[number];
 /** Every action recorded in the change ledger. */
 export const ROADMAP_CHANGE_ACTIONS = [
   'item_added',
+  'item_accepted',
   'item_updated',
   'item_removed',
   'status_changed',
@@ -221,7 +227,13 @@ export interface RoadmapGroupSummary {
   /** Group position. */
   sortOrder: number;
   /** Counts of the group's items by status. */
-  counts: { total: number; done: number; open: number; notApplicable: number };
+  counts: {
+    total: number;
+    done: number;
+    open: number;
+    notApplicable: number;
+    proposed: number;
+  };
   /** The group's items. */
   items: RoadmapItemView[];
 }

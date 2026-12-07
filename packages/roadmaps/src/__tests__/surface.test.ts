@@ -41,6 +41,8 @@ const OPERATIONS = [
   'addGroup',
   'removeGroup',
   'addItem',
+  'proposeItem',
+  'acceptItem',
   'updateItem',
   'setStatus',
   'removeItem',

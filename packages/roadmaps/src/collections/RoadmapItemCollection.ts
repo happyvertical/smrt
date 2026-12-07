@@ -64,6 +64,8 @@ export interface UpdateItemAction {
       'addGroup',
       'removeGroup',
       'addItem',
+      'proposeItem',
+      'acceptItem',
       'updateItem',
       'setStatus',
       'removeItem',
@@ -96,6 +98,8 @@ export interface UpdateItemAction {
       'addGroup',
       'removeGroup',
       'addItem',
+      'proposeItem',
+      'acceptItem',
       'updateItem',
       'setStatus',
       'removeItem',
@@ -128,6 +132,8 @@ export interface UpdateItemAction {
       'addGroup',
       'removeGroup',
       'addItem',
+      'proposeItem',
+      'acceptItem',
       'updateItem',
       'setStatus',
       'removeItem',
@@ -323,6 +329,37 @@ export class RoadmapItemCollection extends SmrtCollection<RoadmapItem> {
   })
   async addItem(options: AddItemAction) {
     return this.service().addItem(resolveAmbientActor(), options, options);
+  }
+
+  /** Propose an item (status `proposed`). */
+  @method({
+    httpMethod: 'POST',
+    path: 'proposeItem',
+    effect: 'write',
+    idempotent: false,
+    openWorld: false,
+    description:
+      'Propose a roadmap item. It stays proposed: never ready, never blocking, never required, until accepted.',
+  })
+  async proposeItem(options: Omit<AddItemAction, 'status'>) {
+    return this.service().proposeItem(resolveAmbientActor(), options, options);
+  }
+
+  /** Accept a proposed item. */
+  @method({
+    httpMethod: 'POST',
+    path: 'acceptItem',
+    effect: 'write',
+    idempotent: true,
+    openWorld: false,
+    description: 'Accept a proposed roadmap item; it becomes not_started.',
+  })
+  async acceptItem(options: { itemId: string; note?: string }) {
+    return this.service().acceptItem(
+      resolveAmbientActor(),
+      options.itemId,
+      options.note,
+    );
   }
 
   /** Edit an item's title, summary, group, position or flags. */
