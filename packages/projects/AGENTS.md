@@ -94,7 +94,8 @@ generated CRUD.
 Every screen mounts `ProjectQuestionTools`: one WebMCP tool per registry
 operation (including `ask`, which has no screen control), registered once per
 page. Writes (`confirmation: 'user'`) wait for the person's confirmation.
-Host fields: `agentTools: false` turns tools off; `confirmToolWrite` replaces the
+A Provider's `webmcp.effects` narrows them; `webmcp={false}` does not turn them
+off (it covers generated UI tools). Host fields: `agentTools: false` turns tools off; `confirmToolWrite` replaces the
 dialog and is only for a runtime that already asks. `./questions/operations` and
 `./questions/cli` import nothing that registers a model. A screen action added
 without REST, MCP, CLI and WebMCP fails `project-questions-surface.test.ts`.

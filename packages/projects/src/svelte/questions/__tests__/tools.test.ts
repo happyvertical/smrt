@@ -9,6 +9,7 @@ import {
 import ProjectQuestionList from '../ProjectQuestionList.svelte';
 import ProjectQuestionTools from '../ProjectQuestionTools.svelte';
 import type { ProjectQuestionsClient, ProjectQuestionsHost } from '../types.js';
+import ProviderHarness from './tools-provider.harness.svelte';
 
 type Tool = {
   name: string;
@@ -71,6 +72,33 @@ describe('ProjectQuestionTools', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(registered()).toEqual([]);
+    view.unmount();
+  });
+
+  it("narrows to the Provider's `webmcp.effects` policy", async () => {
+    const view = render(ProviderHarness, {
+      host: hostFor(fakeClient()),
+      webmcp: { effects: ['read'] },
+    });
+    const reads = PROJECT_QUESTION_OPERATIONS.filter(
+      (entry) => entry.effect === 'read',
+    )
+      .map((entry) => entry.tool)
+      .sort();
+    await vi.waitFor(() => expect(registered()).toEqual(reads));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(registered()).toEqual(reads);
+    view.unmount();
+  });
+
+  // `webmcp={false}` turns off the Provider's generated UI tools, not a
+  // component's own; `agentTools: false` is the switch for these.
+  it('still registers under a Provider with `webmcp={false}`', async () => {
+    const view = render(ProviderHarness, {
+      host: hostFor(fakeClient()),
+      webmcp: false,
+    });
+    await vi.waitFor(() => expect(registered()).toEqual(names));
     view.unmount();
   });
 
