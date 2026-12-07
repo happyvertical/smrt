@@ -47,6 +47,7 @@ import {
 } from '@happyvertical/smrt-ui/data-surface';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { ASSISTANT_CONVERSATION_TOOL_PREFIX } from '../../../assistant-conversation-operations.js';
 import {
   type AssistantClientToolCall,
   type AssistantClientToolResult,
@@ -1811,7 +1812,10 @@ export function createAssistantDockControllerView(
   }
 
   function pageToolsAllowed(): AssistantClientTool[] {
-    const all = options.pageTools?.list() ?? [];
+    // The dock's own model never drives its own conversations.
+    const all = (options.pageTools?.list() ?? []).filter(
+      (tool) => !tool.name.startsWith(ASSISTANT_CONVERSATION_TOOL_PREFIX),
+    );
     const filter = options.clientToolFilter;
     if (!filter) return all;
     return all.filter((tool) => {

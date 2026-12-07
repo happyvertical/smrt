@@ -202,6 +202,12 @@
       "@happyvertical/smrt-chat/assistant-approvals": [
         "./packages/chat/src/assistant-approvals.ts"
       ],
+      "@happyvertical/smrt-chat/assistant-conversations": [
+        "./packages/chat/src/assistant-conversations.ts"
+      ],
+      "@happyvertical/smrt-chat/assistant-conversations/operations": [
+        "./packages/chat/src/assistant-conversation-operations.ts"
+      ],
       "@happyvertical/smrt-chat/assistant-turn": [
         "./packages/chat/src/assistant-turn-events.ts"
       ],
@@ -1257,6 +1263,9 @@
       ],
       "@happyvertical/smrt-svelte/app/settings-sections": [
         "./packages/smrt-svelte/src/components/workspace/admin-shell/settings-sections.ts"
+      ],
+      "@happyvertical/smrt-svelte/assistant-tools": [
+        "./packages/smrt-svelte/src/components/assistant-tools/index.ts"
       ],
       "@happyvertical/smrt-svelte/board": [
         "./packages/smrt-svelte/src/components/board/index.ts"

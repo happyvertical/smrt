@@ -390,6 +390,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Light',
     },
     {
+      key: 'ui.assistant_tools.agent_message',
+      locale: 'en',
+      template: 'Check what it will send.',
+    },
+    {
+      key: 'ui.assistant_tools.agent_title',
+      locale: 'en',
+      template: 'An assistant wants to use your conversations',
+    },
+    {
       key: 'ui.audit.behalf',
       locale: 'en',
       template: 'On behalf of {actor}',
@@ -5736,6 +5746,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.app_shell.theme_light',
       locale: 'es',
       template: 'Claro',
+    },
+    {
+      key: 'ui.assistant_tools.agent_message',
+      locale: 'es',
+      template: 'Revise lo que enviará.',
+    },
+    {
+      key: 'ui.assistant_tools.agent_title',
+      locale: 'es',
+      template: 'Un asistente quiere usar sus conversaciones',
     },
     {
       key: 'ui.audit.behalf',

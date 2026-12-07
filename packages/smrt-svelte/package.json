@@ -44,6 +44,12 @@
       "import": "./dist/components/support/index.js",
       "default": "./dist/components/support/index.js"
     },
+    "./assistant-tools": {
+      "types": "./dist/components/assistant-tools/index.d.ts",
+      "svelte": "./dist/components/assistant-tools/index.js",
+      "import": "./dist/components/assistant-tools/index.js",
+      "default": "./dist/components/assistant-tools/index.js"
+    },
     "./settings": {
       "types": "./dist/components/settings/index.d.ts",
       "svelte": "./dist/components/settings/index.js",

@@ -80,3 +80,6 @@ While mounted it registers its operations as WebMCP tools calling the same
 `./support` exports `SupportCenter` (#6019): the Help page over
 `@happyvertical/smrt-product-kit/support/surface`, signed-in people only. It
 draws nothing and registers no tool unless the server reports support enabled.
+
+`./assistant-tools` exports `AssistantConversationTools` (#6048): the dock's
+conversation actions as WebMCP tools over its own transport.

@@ -562,7 +562,28 @@ export interface MountAssistantRoutesOptions {
 }
 
 /** The handlers {@link mountAssistantRoutes} returns. */
+/** One call from a surface that is not the browser. */
+export interface AssistantTrustedCall {
+  method: 'GET' | 'POST';
+  /** Route path under the mount, such as `threads`. */
+  path: string;
+  body?: Record<string, unknown>;
+  /** What the host's own hooks would have put on the request. */
+  locals?: unknown;
+}
+
 export interface AssistantRoutes {
+  /**
+   * Run a route in process for a principal the caller has authenticated.
+   * Origin and `resolvePrincipal` are skipped; every ownership and permission
+   * rule still applies. Server code only: never build the principal from
+   * request input. `deferred` means a turn waits for the current database
+   * request to end, so its response must not be awaited inside it.
+   */
+  asPrincipal(
+    principal: AssistantPrincipal,
+    call: AssistantTrustedCall,
+  ): Promise<{ response: Response; deferred: boolean }>;
   GET: AssistantRouteHandler;
   POST: AssistantRouteHandler;
   /** Method-agnostic entry point (GET and POST both delegate here). */
@@ -3182,6 +3203,9 @@ export function mountAssistantRoutes(
 
   // ---- dispatch ----------------------------------------------------------
 
+  // Principals a server caller vouched for, by the request built for it.
+  const vouched = new WeakMap<Request, AssistantPrincipal>();
+
   const handle: AssistantRouteHandler = async (event) => {
     try {
       const segments = segmentsOf(event);
@@ -3198,7 +3222,9 @@ export function mountAssistantRoutes(
           { allow: allowed.join(', ') },
         );
       }
+      const trusted = vouched.get(event.request);
       if (
+        !trusted &&
         method !== 'GET' &&
         checkOrigin &&
         !originAllowed(event.request, event.url, trustedOrigins)
@@ -3209,7 +3235,7 @@ export function mountAssistantRoutes(
           'Invalid request origin.',
         );
       }
-      const principal = await resolvePrincipal(event);
+      const principal = trusted ?? (await resolvePrincipal(event));
       if (!principal) {
         throw new AssistantRouteError(
           401,
@@ -3289,7 +3315,33 @@ export function mountAssistantRoutes(
     }
   };
 
-  return { GET: handle, POST: handle, handle };
+  const asPrincipal: AssistantRoutes['asPrincipal'] = async (
+    principal,
+    call,
+  ) => {
+    const url = new URL(`http://assistant.invalid/${call.path}`);
+    const request = new Request(url, {
+      method: call.method,
+      ...(call.body
+        ? {
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(call.body),
+          }
+        : {}),
+    });
+    vouched.set(request, { ...principal });
+    const deferred =
+      !!runtime && typeof requestTransaction()?.isActive === 'function';
+    const response = await handle({
+      request,
+      url,
+      params: { [paramName]: call.path },
+      locals: call.locals ?? {},
+    });
+    return { response, deferred };
+  };
+
+  return { GET: handle, POST: handle, handle, asPrincipal };
 }
 
 /**

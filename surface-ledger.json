@@ -7912,5 +7912,33 @@
       "@happyvertical/smrt-svelte#./recipe-settings"
     ],
     "reason": "Recipe panels load inference and language lists. The support page loads the product kit, which hosts without support should not."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./assistant-conversations",
+    "issue": 6048,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./support/surface"
+    ],
+    "reason": "The sveltekit entry mounts browser routes. The agent adapters are server code a host opts into, over those same handlers."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./assistant-conversations/operations",
+    "issue": 6048,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./support/operations"
+    ],
+    "reason": "The operation list must load in a browser without the server routes."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./assistant-tools",
+    "issue": 6048,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings",
+      "@happyvertical/smrt-svelte#./support"
+    ],
+    "reason": "Recipe panels and the support page load other packages. A host mounts these tools beside the assistant dock only."
   }
 ]
