@@ -1895,6 +1895,77 @@ function isAssignOrUpdateAfter(tok: JsNode | undefined): boolean {
   );
 }
 
+const OBJECT_READONLY_METHODS = new Set([
+  'keys',
+  'values',
+  'entries',
+  'hasOwn',
+  'is',
+  'isFrozen',
+  'isSealed',
+  'isExtensible',
+  'freeze',
+  'getPrototypeOf',
+  'getOwnPropertyNames',
+  'getOwnPropertySymbols',
+  'getOwnPropertyDescriptor',
+  'getOwnPropertyDescriptors',
+]);
+
+const REFLECT_READONLY_METHODS = new Set([
+  'get',
+  'has',
+  'ownKeys',
+  'isExtensible',
+  'getPrototypeOf',
+  'getOwnPropertyDescriptor',
+]);
+
+function unwrapSingleIdentInParens(node: JsNode | undefined): string | null {
+  let cur = node;
+  let guard = 0;
+  while (cur?.kind === 'group' && cur.open === '(' && guard < 64) {
+    const inner = stripTsTypeAssertions(cur.children);
+    if (inner.length !== 1) return null;
+    cur = inner[0];
+    guard += 1;
+  }
+  return cur?.kind === 'ident' ? cur.value : null;
+}
+
+function isReadonlyInspectorCallAt(
+  list: readonly JsNode[],
+  callGroupIndex: number,
+): boolean {
+  // Matches `Boolean(...)`, `Object.<readonly>(...)`, `Reflect.<readonly>(...)`,
+  // `JSON.stringify(...)`, or `console.<method>(...)`.
+  const prev1 = list[callGroupIndex - 1];
+  const prev2 = list[callGroupIndex - 2];
+  const prev3 = list[callGroupIndex - 3];
+  if (
+    prev1?.kind === 'ident' &&
+    prev1.value === 'Boolean' &&
+    !isPunct(prev2, '.')
+  ) {
+    return true;
+  }
+  if (
+    prev1?.kind === 'ident' &&
+    isPunct(prev2, '.') &&
+    prev3?.kind === 'ident' &&
+    !isPunct(list[callGroupIndex - 4], '.')
+  ) {
+    if (prev3.value === 'Object')
+      return OBJECT_READONLY_METHODS.has(prev1.value);
+    if (prev3.value === 'Reflect') {
+      return REFLECT_READONLY_METHODS.has(prev1.value);
+    }
+    if (prev3.value === 'JSON') return prev1.value === 'stringify';
+    if (prev3.value === 'console') return true;
+  }
+  return false;
+}
+
 function isPrefixMutatorBefore(tok: JsNode | undefined): boolean {
   if (!tok) return false;
   if (tok.kind === 'punct') {
@@ -2291,22 +2362,186 @@ class ViteConfigAnalyzer {
 
     // Iteratively scan `bodyTokens` (across `{`, `(`, `[` groups, charged to
     // the analyzer's step budget) for shadowing declarations, direct variable
-    // writes (`command = ...`), and member mutations (`env.command = ...`,
-    // `env['command'] = ...`, `delete env.command`, `Object.assign(env, ...)`).
+    // writes, alias propagation (`const options = env`), and receiver/alias
+    // mutations (`options.command = ...`, `Object.assign(env, ...)`, etc.),
+    // while allowing read-only inspection such as `Object.keys(env)`.
     const bodyShadowed = new Set<string>();
-    let envCommandMutated = false;
-    const worklist: Array<readonly JsNode[]> = [bodyTokens];
+    const aliasAdj = new Map<string, Set<string>>();
+    const mutatedReceivers = new Set<string>();
+    const nonReadonlyCallArgs = new Set<string>();
+    const containerCapturedIdents = new Set<string>();
+    let sawAnyCommandOrBracketWrite = false;
+
+    const addAliasEdge = (from: string, to: string): void => {
+      let set = aliasAdj.get(from);
+      if (!set) {
+        set = new Set();
+        aliasAdj.set(from, set);
+      }
+      set.add(to);
+    };
+
+    const collectValueIdentsFromRhs = (rhs: readonly JsNode[]): string[] => {
+      const found: string[] = [];
+      const stack: Array<readonly JsNode[]> = [stripTsTypeAssertions(rhs)];
+      while (stack.length > 0) {
+        if (!this.tick()) return found;
+        const slice = stack.pop() ?? [];
+        for (let k = 0; k < slice.length; k += 1) {
+          const t = slice[k];
+          if (t.kind === 'group' && t.open === '(') {
+            if (k === 0 || !isIdent(slice[k - 1])) {
+              stack.push(stripTsTypeAssertions(t.children));
+            }
+            continue;
+          }
+          if (
+            t.kind === 'ident' &&
+            !isPunct(slice[k - 1], '.') &&
+            !isPunct(slice[k + 1], '.') &&
+            !(
+              slice[k + 1]?.kind === 'group' &&
+              (slice[k + 1] as JsGroupNode).open === '['
+            ) &&
+            !(
+              slice[k + 1]?.kind === 'group' &&
+              (slice[k + 1] as JsGroupNode).open === '('
+            )
+          ) {
+            found.push(t.value);
+          }
+        }
+      }
+      return found;
+    };
+
+    const worklist: Array<{
+      tokens: readonly JsNode[];
+      containerKind: 'root' | '{' | '[' | '(';
+      isReadonlyCallArgs: boolean;
+    }> = [
+      {
+        tokens: bodyTokens,
+        containerKind: 'root',
+        isReadonlyCallArgs: false,
+      },
+    ];
 
     while (worklist.length > 0) {
       if (!this.tick()) return NO_ENV_SCOPE;
-      const curList = worklist.pop() ?? [];
+      const frame = worklist.pop();
+      if (!frame) break;
+      const curList = frame.tokens;
+
+      // Track identifiers passed to non-readonly calls or stored in `{...}` / `[...]`
+      if (frame.containerKind === '(' && !frame.isReadonlyCallArgs) {
+        // Check if this `(` was a function call argument list ( handled when pushing )
+      }
+
       for (let i = 0; i < curList.length; i += 1) {
         if (!this.tick()) return NO_ENV_SCOPE;
         const tok = curList[i];
+
         if (tok.kind === 'group') {
-          worklist.push(tok.children);
+          const isCallArgs =
+            tok.open === '(' &&
+            i > 0 &&
+            (curList[i - 1]?.kind === 'ident' ||
+              (curList[i - 1]?.kind === 'group' &&
+                ((curList[i - 1] as JsGroupNode).open === '(' ||
+                  (curList[i - 1] as JsGroupNode).open === '['))) &&
+            !isIdent(curList[i - 1], 'if') &&
+            !isIdent(curList[i - 1], 'while') &&
+            !isIdent(curList[i - 1], 'for') &&
+            !isIdent(curList[i - 1], 'switch') &&
+            !isIdent(curList[i - 1], 'catch') &&
+            !isIdent(curList[i - 1], 'return');
+
+          const readonlyCall =
+            isCallArgs && isReadonlyInspectorCallAt(curList, i);
+          if (isCallArgs && !readonlyCall) {
+            for (const argSlice of splitByComma(tok.children)) {
+              for (const id of collectValueIdentsFromRhs(argSlice)) {
+                nonReadonlyCallArgs.add(id);
+              }
+            }
+          }
+
+          if (tok.open === '[') {
+            // Array literal (not member bracket `obj[...]`): capture stored object refs
+            const prev = curList[i - 1];
+            const isMemberBracket =
+              prev?.kind === 'ident' ||
+              (prev?.kind === 'group' &&
+                (prev.open === '(' || prev.open === '['));
+            if (!isMemberBracket) {
+              for (const elemSlice of splitByComma(tok.children)) {
+                for (const id of collectValueIdentsFromRhs(elemSlice)) {
+                  containerCapturedIdents.add(id);
+                }
+              }
+            }
+          }
+
+          if (tok.open === '{') {
+            // Check object-literal property values `{ e: env }` or shorthand `{ env }`
+            for (const entry of splitByComma(tok.children)) {
+              if (entry.length === 1 && entry[0].kind === 'ident') {
+                containerCapturedIdents.add(entry[0].value);
+              } else {
+                const colon = entry.findIndex((t) => isPunct(t, ':'));
+                if (colon === 1) {
+                  for (const id of collectValueIdentsFromRhs(entry.slice(2))) {
+                    containerCapturedIdents.add(id);
+                  }
+                }
+              }
+            }
+          }
+
+          // Parenthesized receiver write `((options)).command = ...` or `((options))[...] = ...`
+          if (tok.open === '(') {
+            const innerIdent = unwrapSingleIdentInParens(tok);
+            if (innerIdent) {
+              if (
+                isPunct(curList[i + 1], '.') &&
+                isIdent(curList[i + 2], 'command') &&
+                (isAssignOrUpdateAfter(curList[i + 3]) ||
+                  isPrefixMutatorBefore(curList[i - 1]))
+              ) {
+                mutatedReceivers.add(innerIdent);
+                sawAnyCommandOrBracketWrite = true;
+              }
+              const nextBracket = curList[i + 1];
+              if (
+                nextBracket?.kind === 'group' &&
+                nextBracket.open === '[' &&
+                (isAssignOrUpdateAfter(curList[i + 2]) ||
+                  isPrefixMutatorBefore(curList[i - 1]))
+              ) {
+                mutatedReceivers.add(innerIdent);
+                sawAnyCommandOrBracketWrite = true;
+              }
+            }
+          }
+
+          worklist.push({
+            tokens: tok.children,
+            containerKind: tok.open,
+            isReadonlyCallArgs: readonlyCall,
+          });
           continue;
         }
+
+        // Detect any `.command = ...` or `[...] = ...` anywhere in callback body
+        if (
+          isPunct(tok, '.') &&
+          isIdent(curList[i + 1], 'command') &&
+          isAssignOrUpdateAfter(curList[i + 2])
+        ) {
+          sawAnyCommandOrBracketWrite = true;
+        }
+
         if (tok.kind !== 'ident') continue;
 
         if (
@@ -2314,11 +2549,48 @@ class ViteConfigAnalyzer {
           tok.value === 'let' ||
           tok.value === 'var'
         ) {
-          for (const name of collectPatternBoundNamesIterative(
-            curList[i + 1],
-            () => this.tick(),
-          )) {
-            bodyShadowed.add(name);
+          // Walk comma-separated declarators `const a = 1, options = env;`
+          let d = i + 1;
+          while (d < curList.length && !isPunct(curList[d], ';')) {
+            if (!this.tick()) return NO_ENV_SCOPE;
+            const patternTok = curList[d];
+            for (const name of collectPatternBoundNamesIterative(
+              patternTok,
+              () => this.tick(),
+            )) {
+              bodyShadowed.add(name);
+            }
+            let eqPos = d + 1;
+            while (
+              eqPos < curList.length &&
+              !isPunct(curList[eqPos], '=') &&
+              !isPunct(curList[eqPos], ',') &&
+              !isPunct(curList[eqPos], ';')
+            ) {
+              eqPos += 1;
+            }
+            let nextCommaOrEnd = eqPos;
+            if (isPunct(curList[eqPos], '=')) {
+              nextCommaOrEnd = eqPos + 1;
+              while (
+                nextCommaOrEnd < curList.length &&
+                !isPunct(curList[nextCommaOrEnd], ',') &&
+                !isPunct(curList[nextCommaOrEnd], ';')
+              ) {
+                nextCommaOrEnd += 1;
+              }
+              if (patternTok?.kind === 'ident') {
+                const rhsSlice = curList.slice(eqPos + 1, nextCommaOrEnd);
+                for (const srcId of collectValueIdentsFromRhs(rhsSlice)) {
+                  addAliasEdge(srcId, patternTok.value);
+                }
+              }
+            }
+            if (isPunct(curList[nextCommaOrEnd], ',')) {
+              d = nextCommaOrEnd + 1;
+              continue;
+            }
+            break;
           }
           continue;
         }
@@ -2331,32 +2603,66 @@ class ViteConfigAnalyzer {
           continue;
         }
 
-        // Direct write / increment on bare identifier (`command = ...`, `++command`, `command++`)
+        // Direct write / increment on bare identifier (`command = ...`, `options = env`)
         if (!isPunct(curList[i - 1], '.')) {
+          const nextTok = curList[i + 1];
           if (
-            isAssignOrUpdateAfter(curList[i + 1]) ||
+            isAssignOrUpdateAfter(nextTok) ||
             isPrefixMutatorBefore(curList[i - 1])
           ) {
             bodyShadowed.add(tok.value);
+            if (
+              nextTok?.kind === 'punct' &&
+              (nextTok.value === '=' ||
+                nextTok.value === '||=' ||
+                nextTok.value === '??=' ||
+                nextTok.value === '&&=')
+            ) {
+              let rhsEnd = i + 2;
+              while (
+                rhsEnd < curList.length &&
+                !isPunct(curList[rhsEnd], ';') &&
+                !isPunct(curList[rhsEnd], ',')
+              ) {
+                rhsEnd += 1;
+              }
+              for (const srcId of collectValueIdentsFromRhs(
+                curList.slice(i + 2, rhsEnd),
+              )) {
+                addAliasEdge(srcId, tok.value);
+              }
+            }
           }
         }
 
-        // Member write / delete / Object.assign mutation on tracked `envIdent`
-        if (
-          envIdent !== null &&
-          tok.value === envIdent &&
-          !isPunct(curList[i - 1], '.')
-        ) {
-          // `env.command = ...`, `++env.command`, `delete env.command`
+        // Property assignment storing an identifier (`holder.ref = env`)
+        if (isPunct(curList[i - 1], '.') && isPunct(curList[i + 1], '=')) {
+          let rhsEnd = i + 2;
+          while (
+            rhsEnd < curList.length &&
+            !isPunct(curList[rhsEnd], ';') &&
+            !isPunct(curList[rhsEnd], ',')
+          ) {
+            rhsEnd += 1;
+          }
+          for (const srcId of collectValueIdentsFromRhs(
+            curList.slice(i + 2, rhsEnd),
+          )) {
+            containerCapturedIdents.add(srcId);
+          }
+        }
+
+        // Receiver write (`<id>.command = ...`, `delete <id>.command`, `<id>[...] = ...`)
+        if (!isPunct(curList[i - 1], '.')) {
           if (
             isPunct(curList[i + 1], '.') &&
             isIdent(curList[i + 2], 'command') &&
             (isAssignOrUpdateAfter(curList[i + 3]) ||
               isPrefixMutatorBefore(curList[i - 1]))
           ) {
-            envCommandMutated = true;
+            mutatedReceivers.add(tok.value);
+            sawAnyCommandOrBracketWrite = true;
           }
-          // `env['command'] = ...` or `env[k] = ...` or `delete env[...]`
           const bracket = curList[i + 1];
           if (
             bracket?.kind === 'group' &&
@@ -2364,30 +2670,44 @@ class ViteConfigAnalyzer {
             (isAssignOrUpdateAfter(curList[i + 2]) ||
               isPrefixMutatorBefore(curList[i - 1]))
           ) {
-            envCommandMutated = true;
-          }
-        }
-
-        // `Object.assign(env, ...)` / `Object.defineProperty(env, ...)` / `Reflect.set(env, ...)`
-        if (
-          envIdent !== null &&
-          (tok.value === 'Object' || tok.value === 'Reflect') &&
-          isPunct(curList[i + 1], '.') &&
-          curList[i + 2]?.kind === 'ident' &&
-          curList[i + 3]?.kind === 'group' &&
-          (curList[i + 3] as JsGroupNode).open === '('
-        ) {
-          const firstArg = splitByComma(
-            (curList[i + 3] as JsGroupNode).children,
-          )[0];
-          if (firstArg?.length === 1 && isIdent(firstArg[0], envIdent)) {
-            envCommandMutated = true;
+            mutatedReceivers.add(tok.value);
+            sawAnyCommandOrBracketWrite = true;
           }
         }
       }
     }
 
     if (this.budgetExceeded) return NO_ENV_SCOPE;
+
+    let envCommandMutated = false;
+    if (envIdent !== null && !bodyShadowed.has(envIdent)) {
+      const envAliases = new Set<string>([envIdent]);
+      const bfs: string[] = [envIdent];
+      while (bfs.length > 0) {
+        if (!this.tick()) return NO_ENV_SCOPE;
+        const cur = bfs.pop();
+        if (!cur) break;
+        const targets = aliasAdj.get(cur);
+        if (!targets) continue;
+        for (const dst of targets) {
+          if (!envAliases.has(dst)) {
+            envAliases.add(dst);
+            bfs.push(dst);
+          }
+        }
+      }
+
+      for (const alias of envAliases) {
+        if (
+          mutatedReceivers.has(alias) ||
+          nonReadonlyCallArgs.has(alias) ||
+          (containerCapturedIdents.has(alias) && sawAnyCommandOrBracketWrite)
+        ) {
+          envCommandMutated = true;
+          break;
+        }
+      }
+    }
     if (commandIdent && bodyShadowed.has(commandIdent)) {
       commandIdent = null;
     }
