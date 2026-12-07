@@ -4,7 +4,7 @@
  *
  * Default: structural checks, no JDK or Android SDK needed. `--test` also runs
  * the page watch script (res/raw/smrt_session_watch.js) against fakes in a Node
- * vm (#5160), and compiles CookieFlushPolicy, AppLinkPolicy, SpentLinks (#5361) and ExternalPathPolicy (#5703) with javac and runs their plain-Java
+ * vm (#5160), and compiles CookieFlushPolicy, AppLinkPolicy, SpentLinks (#5361) and ExternalPathPolicy (#5703) and UpdatePolicy (#5908) with javac and runs their plain-Java
  * test; with no JDK that step is skipped locally and fails when CI is set. The Gradle compile
  * against Capacitor happens in the consuming app's `cap sync` + assemble.
  */
@@ -23,7 +23,6 @@ const SPEC = [
   { path: 'CLAUDE.md', mustContain: ['@AGENTS.md'] },
   { path: 'README.md' },
   { path: 'android/build.gradle', mustContain: ["namespace = \"com.happyvertical.smrt.capacitor.session\"", "project(':capacitor-android')"] },
-  { path: 'android/src/main/AndroidManifest.xml' },
   {
     path: `${JAVA}/SmrtSessionPlugin.java`,
     mustContain: [
@@ -48,6 +47,10 @@ const SPEC = [
       // Opt-in external paths leave the WebView (#5703).
       'public Boolean shouldOverrideLoad(Uri url)',
       'ExternalPathPolicy.opensOutside',
+      // Opt-in in-app APK install (#5908).
+      'public void installUpdate(PluginCall call)',
+      'UpdatePolicy.accept',
+      'UpdateInstaller.ensureMayInstall',
     ],
   },
   { path: WATCH, mustContain: ['PerformanceObserver', 'checkCookies'] },
@@ -59,6 +62,26 @@ const SPEC = [
   { path: 'test/SpentLinksTest.java' },
   { path: `${JAVA}/ExternalPathPolicy.java`, mustContain: ['static boolean opensOutside'] },
   { path: 'test/ExternalPathPolicyTest.java' },
+  { path: `${JAVA}/UpdatePolicy.java`, mustContain: ['static String accept', 'normalizeSha256'] },
+  { path: 'test/UpdatePolicyTest.java' },
+  {
+    path: `${JAVA}/UpdateInstaller.java`,
+    mustContain: ['application/vnd.android.package-archive', 'FLAG_GRANT_READ_URI_PERMISSION', 'canRequestPackageInstalls', 'SHA-256', 'FileProvider.getUriForFile'],
+  },
+  { path: `${JAVA}/SmrtSessionFileProvider.java`, mustContain: ['extends FileProvider'] },
+  { path: 'android/src/main/res/xml/smrt_session_update_paths.xml', mustContain: ['smrt-updates/'] },
+  {
+    path: 'android/src/main/AndroidManifest.xml',
+    mustContain: [
+      'android.permission.REQUEST_INSTALL_PACKAGES',
+      '<queries>',
+      'application/vnd.android.package-archive',
+      'SmrtSessionFileProvider',
+      '${applicationId}.smrt.session.fileprovider',
+      'smrt_session_update_paths',
+    ],
+  },
+  { path: 'types/index.d.ts', mustContain: ['installUpdate'] },
   {
     path: 'package.json',
     mustContain: ['"@happyvertical/smrt-capacitor-session"', '"android/src/main/"', '"src": "android"', '"@capacitor/core"'],
@@ -162,14 +185,16 @@ if (process.argv.includes('--test')) {
           join(PKG, JAVA, 'AppLinkPolicy.java'),
           join(PKG, JAVA, 'SpentLinks.java'),
           join(PKG, JAVA, 'ExternalPathPolicy.java'),
+          join(PKG, JAVA, 'UpdatePolicy.java'),
           join(PKG, 'test/CookieFlushPolicyTest.java'),
           join(PKG, 'test/AppLinkPolicyTest.java'),
           join(PKG, 'test/SpentLinksTest.java'),
           join(PKG, 'test/ExternalPathPolicyTest.java'),
+          join(PKG, 'test/UpdatePolicyTest.java'),
         ],
         { stdio: 'inherit' },
       );
-      for (const test of ['CookieFlushPolicyTest', 'AppLinkPolicyTest', 'SpentLinksTest', 'ExternalPathPolicyTest'])
+      for (const test of ['CookieFlushPolicyTest', 'AppLinkPolicyTest', 'SpentLinksTest', 'ExternalPathPolicyTest', 'UpdatePolicyTest'])
         execFileSync('java', ['-cp', out, `com.happyvertical.smrt.capacitor.session.${test}`], { stdio: 'inherit' });
     } catch (error) {
       console.error(`validate-plugin: policy test failed: ${error.message}`);
