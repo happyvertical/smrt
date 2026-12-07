@@ -60,7 +60,7 @@ private final class FixtureModel: ObservableObject {
         let browserCount = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("browserCount")
         let open: CloudBrowserSession.BrowserOpener = { url, completion in
-            // Isolate browser delivery from this unsigned fixture. The public
+            // Isolate browser delivery from this simulator fixture. The public
             // initializer uses UIApplication; this probe records its requested destination.
             guard url.scheme == "https", url.host == "localhost",
                   url.port == 29443, url.path == "/authorize" else {

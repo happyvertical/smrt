@@ -49,7 +49,10 @@ public final class CloudBrowserSession: NSObject, ObservableObject, WKNavigation
         guard Self.owners[shellIdentifier]?.session == nil else {
             throw CloudBrowserConfigurationError.duplicateShell
         }
-        let store = try FileBrowserReturnStore(shellIdentifier: shellIdentifier)
+        let store = try AuthorizedBrowserReturnStore(
+            records: FileBrowserReturnStore(shellIdentifier: shellIdentifier),
+            permits: KeychainBrowserReturnPermitStore(shellIdentifier: shellIdentifier)
+        )
         let initialFlow = BrowserReturnFlow(configuration: configuration, store: store, now: Date())
         let dataStore = WKWebsiteDataStore(forIdentifier: shellIdentifier)
         self.dataStore = dataStore

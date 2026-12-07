@@ -481,6 +481,83 @@ export async function exerciseDeviceEnrollment(
     terminal.exchangeDeviceEnrollmentCode(delayed.deviceCode),
   ).resolves.toEqual({ status: 'expired' });
 
+  if (useIndependentApprovers) {
+    for (const deadline of ['request', 'session'] as const) {
+      const grant = await start();
+      await terminal.approveDeviceEnrollment(browser, {
+        userCode: grant.userCode,
+        deviceId,
+      });
+      const stored = await requests.findByUserCode(grant.userCode);
+      if (!stored?.sessionId || !requests.db.transaction) {
+        throw new Error(
+          'Expected an approved session and transaction support.',
+        );
+      }
+
+      const beforeExpiry = new Date();
+      const expiresAt = new Date(beforeExpiry.getTime() + 60_000);
+      const validLater = new Date(beforeExpiry.getTime() + 120_000);
+      await requests.db.query(
+        'UPDATE users_cli_auth_requests SET expires_at = ? WHERE user_code = ?',
+        (deadline === 'request' ? expiresAt : validLater).toISOString(),
+        grant.userCode,
+      );
+      await sessionRows.db.query(
+        'UPDATE sessions SET expires_at = ? WHERE id = ?',
+        (deadline === 'session' ? expiresAt : validLater).toISOString(),
+        stored.sessionId,
+      );
+
+      let exchange: Promise<string> | undefined;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(beforeExpiry);
+      try {
+        await requests.db.transaction(async (locked) => {
+          await locked.query(
+            'SELECT id FROM users_cli_auth_requests WHERE user_code = ? FOR UPDATE',
+            grant.userCode,
+          );
+          exchange = replica
+            .exchangeDeviceEnrollmentCode(grant.deviceCode)
+            .then(
+              ({ status }) => status,
+              () => 'exchange failed',
+            );
+          await vi.waitFor(
+            async () => {
+              const { rows } = await locked.query(
+                `SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+              ) AS blocked`,
+              );
+              expect(rows[0]?.blocked).toBe(true);
+            },
+            { timeout: 5_000 },
+          );
+          vi.setSystemTime(new Date(expiresAt.getTime() + 1));
+        });
+        expect(await exchange, `${deadline} expired while waiting`).toBe(
+          'expired',
+        );
+      } finally {
+        await exchange;
+        vi.useRealTimers();
+      }
+
+      const { rows } = await requests.db.query(
+        `SELECT status, session_id IS NOT NULL AS session_attached
+         FROM users_cli_auth_requests WHERE user_code = ?`,
+        grant.userCode,
+      );
+      expect(rows[0]).toMatchObject({
+        status: 'approved',
+        session_attached: true,
+      });
+    }
+  }
+
   const revokedBeforeExchange = await start();
   const revokedScope = await terminal.approveDeviceEnrollment(browser, {
     userCode: revokedBeforeExchange.userCode,

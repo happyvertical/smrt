@@ -215,6 +215,97 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertEqual(store.value?.phase, .awaitingReturn)
     }
 
+    func testColdReturnRequiresItsExactReadablePermit() throws {
+        let config = try configuration()
+        let record = MemoryStore()
+        let permit = MemoryPermitStore()
+        let store = AuthorizedBrowserReturnStore(records: record, permits: permit)
+        var issued = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(issued.start(now: now))
+        XCTAssertNotNil(issued.prepareHandoff(authorization(), now: now))
+        let armed = try XCTUnwrap(permit.value)
+
+        permit.value = nil
+        var missing = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(missing.accept(returned(), now: now), .restartRequired)
+        permit.value = Data([1])
+        var mismatched = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(mismatched.accept(returned(), now: now), .restartRequired)
+        permit.value = armed
+        permit.deniedReads = true
+        var unreadable = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(unreadable.status, .storageUnavailable)
+        XCTAssertEqual(unreadable.accept(returned(), now: now), .restartRequired)
+
+        permit.deniedReads = false
+        var legitimate = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(legitimate.accept(returned(), now: now), .load(returned()))
+        XCTAssertNil(permit.value)
+    }
+
+    func testIndependentPermitRevocationDisarmsColdReturnAfterBothFileMutationsFail() throws {
+        let config = try configuration()
+        for ending in ["cancel", "denial", "consume", "rollback"] {
+            let record = MemoryStore()
+            let permit = MemoryPermitStore()
+            let store = AuthorizedBrowserReturnStore(records: record, permits: permit)
+            var issued = BrowserReturnFlow(configuration: config, store: store, now: now)
+            XCTAssertTrue(issued.start(now: now))
+            let handoff = now.addingTimeInterval(5)
+            XCTAssertNotNil(issued.prepareHandoff(authorization(), now: handoff))
+            record.denied = true
+            record.deniedDeletes = true
+
+            switch ending {
+            case "cancel":
+                issued.fail()
+            case "denial":
+                XCTAssertEqual(
+                    issued.accept(returned("state=valid-state&error=access_denied"), now: handoff),
+                    .restartRequired
+                )
+            case "consume":
+                XCTAssertEqual(issued.accept(returned(), now: handoff), .restartRequired)
+            default:
+                issued = BrowserReturnFlow(configuration: config, store: store, now: now)
+            }
+            XCTAssertEqual(issued.status, .storageUnavailable, ending)
+            XCTAssertEqual(record.value?.phase, .awaitingReturn, ending)
+            XCTAssertNil(permit.value, ending)
+
+            var cold = BrowserReturnFlow(configuration: config, store: store, now: handoff)
+            XCTAssertEqual(cold.status, .restartRequired, ending)
+            XCTAssertEqual(cold.accept(returned(), now: handoff), .restartRequired, ending)
+        }
+    }
+
+    func testFileCanDisarmWhenPermitWritesAreUnavailable() throws {
+        let config = try configuration()
+        let record = MemoryStore()
+        let permit = MemoryPermitStore()
+        let store = AuthorizedBrowserReturnStore(records: record, permits: permit)
+        var issued = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(issued.start(now: now))
+        XCTAssertNotNil(issued.prepareHandoff(authorization(), now: now))
+
+        permit.deniedWrites = true
+        record.denied = true
+        record.deniedDeletes = true
+        issued.fail()
+        XCTAssertEqual(issued.status, .storageUnavailable)
+        XCTAssertEqual(issued.accept(returned(), now: now), .restartRequired)
+        XCTAssertEqual(record.value?.phase, .awaitingReturn)
+        XCTAssertNotNil(permit.value)
+
+        record.denied = false
+        var recovered = BrowserReturnFlow(configuration: config, store: store, now: now)
+        recovered.fail()
+        XCTAssertEqual(recovered.status, .restartRequired)
+        XCTAssertNotNil(permit.value)
+        var cold = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertEqual(cold.accept(returned(), now: now), .restartRequired)
+    }
+
     func testAtomicFileAndStorageFailureGateSideEffects() throws {
         let config = try configuration()
         let memory = MemoryStore()
@@ -264,5 +355,21 @@ private final class MemoryStore: BrowserReturnStore {
     func write(_ record: PendingBrowserReturn?) throws {
         if record == nil ? deniedDeletes : denied { throw CocoaError(.fileWriteNoPermission) }
         value = record
+    }
+}
+
+private final class MemoryPermitStore: BrowserReturnPermitStore {
+    var value: Data?
+    var deniedReads = false
+    var deniedWrites = false
+
+    func read() throws -> Data? {
+        if deniedReads { throw CocoaError(.fileReadNoPermission) }
+        return value
+    }
+
+    func write(_ permit: Data?) throws {
+        if deniedWrites { throw CocoaError(.fileWriteNoPermission) }
+        value = permit
     }
 }

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { SmrtCollection } from '@happyvertical/smrt-core';
+import { isPostgresDatabase, SmrtCollection } from '@happyvertical/smrt-core';
 import { UsersCliAuthRequest } from '../models/CliAuthRequest.js';
 import type { Session } from '../models/Session.js';
 import {
@@ -268,27 +268,16 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
       const scope =
         enrollmentIntent === null
           ? { predicate: 'enrollment_intent IS NULL', values: [] }
-          : {
-              predicate: `enrollment_intent = ? AND expires_at > ?
-                AND EXISTS (
-                  SELECT 1 FROM sessions
-                  WHERE sessions.id = ${this.tableName}.session_id
-                    AND sessions.device_enrollment_binding IS NOT NULL
-                    AND sessions.status = ?
-                    AND sessions.expires_at > ?
-                )`,
-              values: [
-                enrollmentIntent,
-                new Date().toISOString(),
-                SessionStatus.ACTIVE,
-                new Date().toISOString(),
-              ],
-            };
+          : { predicate: 'enrollment_intent = ?', values: [enrollmentIntent] };
+      const lock =
+        enrollmentIntent !== null && isPostgresDatabase(tx)
+          ? ' FOR UPDATE'
+          : '';
       const selected = await tx.query(
         `SELECT id, session_id FROM ${this.tableName}
          WHERE device_code_hash = ? AND status = 'approved' AND session_id IS NOT NULL
            AND ${scope.predicate}
-         LIMIT 1`,
+         LIMIT 1${lock}`,
         deviceCodeHash,
         ...scope.values,
       );
@@ -298,6 +287,22 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
         typeof candidate?.session_id === 'string' ? candidate.session_id : null;
       if (!id || !sessionId) return null;
 
+      // A PostgreSQL selector can wait for another writer. Take one cutoff
+      // after that wait so both deadlines are checked at the same instant.
+      const now = new Date().toISOString();
+      const liveness =
+        enrollmentIntent === null
+          ? { predicate: '', values: [] }
+          : {
+              predicate: `AND expires_at > ? AND EXISTS (
+                SELECT 1 FROM sessions
+                WHERE sessions.id = ${this.tableName}.session_id
+                  AND sessions.device_enrollment_binding IS NOT NULL
+                  AND sessions.status = ?
+                  AND sessions.expires_at > ?
+              )`,
+              values: [now, SessionStatus.ACTIVE, now],
+            };
       const returning =
         enrollmentIntent === null
           ? 'id'
@@ -306,12 +311,13 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
         `UPDATE ${this.tableName}
          SET status = 'consumed', session_id = NULL, updated_at = ?
          WHERE id = ? AND status = 'approved' AND session_id = ?
-           AND ${scope.predicate}
+           AND ${scope.predicate} ${liveness.predicate}
          RETURNING ${returning}`,
-        new Date().toISOString(),
+        now,
         id,
         sessionId,
         ...scope.values,
+        ...liveness.values,
         ...(enrollmentIntent === null ? [] : [sessionId]),
       );
       if (consumed.rows?.length !== 1) return null;
