@@ -35,17 +35,17 @@ export interface RoadmapChangeOptions extends SmrtObjectOptions {
 /** One entry of a roadmap's change ledger. */
 @TenantScoped({ mode: 'required' })
 @smrt({
-  tableName: 'roadmap_changes',
+  tableName: 'roadmaps_changes',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'], skipApiCheck: true },
   indexes: [
     {
-      name: 'roadmap_changes_subject_idx',
+      name: 'roadmaps_changes_subject_idx',
       columns: ['tenantId', 'metaType', 'metaId', 'occurredAt'],
     },
     {
-      name: 'roadmap_changes_item_idx',
+      name: 'roadmaps_changes_item_idx',
       columns: ['tenantId', 'itemId', 'occurredAt'],
     },
   ],

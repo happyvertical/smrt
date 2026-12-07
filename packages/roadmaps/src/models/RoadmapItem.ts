@@ -44,7 +44,7 @@ export interface RoadmapItemOptions extends SmrtPolymorphicAssociationOptions {
 /** One item of a subject's roadmap. */
 @TenantScoped({ mode: 'required' })
 @smrt({
-  tableName: 'roadmap_items',
+  tableName: 'roadmaps_items',
   api: {
     include: [
       'list',
@@ -144,11 +144,11 @@ export interface RoadmapItemOptions extends SmrtPolymorphicAssociationOptions {
   },
   indexes: [
     {
-      name: 'roadmap_items_subject_idx',
+      name: 'roadmaps_items_subject_idx',
       columns: ['tenantId', 'metaType', 'metaId', 'status'],
     },
     {
-      name: 'roadmap_items_template_key',
+      name: 'roadmaps_items_template_key',
       columns: [
         'tenantId',
         'metaType',

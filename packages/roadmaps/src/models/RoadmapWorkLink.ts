@@ -32,18 +32,18 @@ export interface RoadmapWorkLinkOptions extends SmrtObjectOptions {
 /** A link to outside work. Written only by `RoadmapService`. */
 @TenantScoped({ mode: 'required' })
 @smrt({
-  tableName: 'roadmap_work_links',
+  tableName: 'roadmaps_work_links',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'], skipApiCheck: true },
   indexes: [
     {
-      name: 'roadmap_work_links_ref_key',
+      name: 'roadmaps_work_links_ref_key',
       columns: ['tenantId', 'itemId', 'externalType', 'externalId'],
       unique: true,
     },
     {
-      name: 'roadmap_work_links_external_idx',
+      name: 'roadmaps_work_links_external_idx',
       columns: ['tenantId', 'externalType', 'externalId'],
     },
   ],

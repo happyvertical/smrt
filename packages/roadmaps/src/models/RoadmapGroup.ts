@@ -26,13 +26,13 @@ export interface RoadmapGroupOptions extends SmrtPolymorphicAssociationOptions {
 /** A group of one subject's roadmap. Written only by `RoadmapService`. */
 @TenantScoped({ mode: 'required' })
 @smrt({
-  tableName: 'roadmap_groups',
+  tableName: 'roadmaps_groups',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'], skipApiCheck: true },
   indexes: [
     {
-      name: 'roadmap_groups_subject_key',
+      name: 'roadmaps_groups_subject_key',
       columns: ['tenantId', 'metaType', 'metaId', 'key'],
       unique: true,
     },

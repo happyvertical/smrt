@@ -30,22 +30,22 @@ export interface RoadmapBlockerOptions extends SmrtObjectOptions {
 /** A "blocked by" link. Written only by `RoadmapService`. */
 @TenantScoped({ mode: 'required' })
 @smrt({
-  tableName: 'roadmap_blockers',
+  tableName: 'roadmaps_blockers',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'], skipApiCheck: true },
   indexes: [
     {
-      name: 'roadmap_blockers_pair_key',
+      name: 'roadmaps_blockers_pair_key',
       columns: ['tenantId', 'itemId', 'blockedByItemId'],
       unique: true,
     },
     {
-      name: 'roadmap_blockers_blocker_idx',
+      name: 'roadmaps_blockers_blocker_idx',
       columns: ['tenantId', 'blockedByItemId'],
     },
     {
-      name: 'roadmap_blockers_subject_idx',
+      name: 'roadmaps_blockers_subject_idx',
       columns: ['tenantId', 'metaType', 'metaId'],
     },
   ],
