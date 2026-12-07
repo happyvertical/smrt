@@ -29,12 +29,14 @@ export const PROVIDER_READINESS_SETTINGS: Readonly<
 
 const BUILTIN_LOCAL_FILES = 'builtin:local-files';
 const BUILTIN_ENVIRONMENT_SECRETS = 'builtin:environment-secrets';
+const OIDC_READINESS_MODULE = '@happyvertical/smrt-users/oidc-readiness';
 const BUILTIN_S3_STORAGE = 'builtin:s3-compatible-storage';
 
 /**
  * Readiness modules used when `SMRT_*_READINESS_MODULE` is unset, keyed by the
  * configured provider. `password` sign-in is probed by the module
- * `@happyvertical/smrt-users` ships; the two `builtin:` entries are the
+ * `@happyvertical/smrt-users` ships, and `oidc` / `hosted-identity` by its
+ * `oidc-readiness` entry (discovery document, issuer and `jwks_uri`); the two `builtin:` entries are the
  * stand-in asset store (a directory) and secret store (environment variables)
  * probed here. The `managed` secrets provider reuses the environment check:
  * its real mechanism is `SMRT_SECRET_MASTER_KEY` plus the database secret
@@ -50,7 +52,11 @@ const BUILTIN_S3_STORAGE = 'builtin:s3-compatible-storage';
 const DEFAULT_READINESS_MODULES: Readonly<
   Record<ReadinessComponent, Readonly<Record<string, string>>>
 > = Object.freeze({
-  authentication: { password: '@happyvertical/smrt-users' },
+  authentication: {
+    password: '@happyvertical/smrt-users',
+    oidc: OIDC_READINESS_MODULE,
+    'hosted-identity': OIDC_READINESS_MODULE,
+  },
   assets: {
     'local-files': BUILTIN_LOCAL_FILES,
     's3-compatible': BUILTIN_S3_STORAGE,

@@ -82,4 +82,18 @@ describe('default stand-in readiness (#4864)', () => {
       /SMRT_ASSETS_READINESS_MODULE must name/,
     );
   });
+
+  it.each([
+    'oidc',
+    'hosted-identity',
+  ])('defaults %s authentication to the smrt-users OIDC readiness entry', async (provider) => {
+    const probe = createProviderReadinessProbe(
+      'authentication',
+      { profile: 'cloud', provider },
+      { environment: {}, sourceRoot: '/nonexistent-app-root' },
+    );
+    await expect(probe()).rejects.toThrow(
+      '@happyvertical/smrt-users/oidc-readiness is not installed',
+    );
+  });
 });

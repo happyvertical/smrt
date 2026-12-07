@@ -16,6 +16,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./oidc-readiness": {
+      "types": "./dist/oidc-readiness.d.ts",
+      "import": "./dist/oidc-readiness.js"
+    },
     "./app-contract": {
       "types": "./dist/app-contract.d.ts",
       "import": "./dist/app-contract.js"
