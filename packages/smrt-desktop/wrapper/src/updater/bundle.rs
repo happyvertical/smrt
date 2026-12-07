@@ -896,8 +896,12 @@ mod tests {
         let executable = parent.join("Product.app/Contents/MacOS/product");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         fs::set_permissions(&parent, fs::Permissions::from_mode(0o555)).unwrap();
-        let executable_bytes = fs::read(std::env::current_exe().unwrap()).unwrap();
-        let bytes = make_archive(ID, VERSION, &executable_bytes, |_| {});
+        let binary = if native_cpu() == macho::CPU_TYPE_ARM64 {
+            compile_executable("arm64", "11.0")
+        } else {
+            intel()
+        };
+        let bytes = make_archive(ID, VERSION, &binary, |_| {});
         let result = verify(&bytes, ID, VERSION, &executable);
         fs::set_permissions(&parent, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(result.is_ok());
