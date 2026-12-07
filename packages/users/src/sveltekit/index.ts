@@ -543,6 +543,27 @@ function cookieMaxAgeUntil(expiresAt: Date | string): number {
 
 // Store for session service instances (keyed by db config and lifetime)
 const sessionServiceCache = new Map<string, SessionService>();
+// Live database handles are keyed by identity: they do not serialize (they can
+// be circular), and two handles can serialize alike.
+const handleSessionServiceCache = new WeakMap<
+  object,
+  Map<string, SessionService>
+>();
+
+function sessionServiceCacheFor(db: SmrtClassOptions['db']): {
+  cache: Map<string, SessionService>;
+  dbKey: string;
+} {
+  if (db && typeof db === 'object' && 'query' in db) {
+    let cache = handleSessionServiceCache.get(db);
+    if (!cache) {
+      cache = new Map();
+      handleSessionServiceCache.set(db, cache);
+    }
+    return { cache, dbKey: '' };
+  }
+  return { cache: sessionServiceCache, dbKey: JSON.stringify(db) };
+}
 
 /**
  * Get or create a cached session service instance
@@ -552,15 +573,16 @@ async function getOrCreateSessionService(
   ttl: SessionTtl,
 ): Promise<SessionService> {
   // The lifetime is part of the key: a service renews and rotates with it.
-  const cacheKey = `${JSON.stringify(options.db)}|${ttl}`;
+  const { cache, dbKey } = sessionServiceCacheFor(options.db);
+  const cacheKey = `${dbKey}|${ttl}`;
 
-  let service = sessionServiceCache.get(cacheKey);
+  let service = cache.get(cacheKey);
   if (!service) {
     service = await SessionService.create({
       ...options,
       defaultTTL: ttl,
     });
-    sessionServiceCache.set(cacheKey, service);
+    cache.set(cacheKey, service);
   }
   return service;
 }
