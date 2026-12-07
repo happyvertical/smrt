@@ -89,11 +89,39 @@ export class LineIndex {
  * regex literals). Preserves `\n` so offsets map back to original line numbers
  * in a single `O(N)` pass.
  */
+const JS_REGEX_PRECEDING_KEYWORDS = new Set([
+  'return',
+  'export',
+  'default',
+  'typeof',
+  'void',
+  'delete',
+  'throw',
+  'case',
+  'in',
+  'instanceof',
+  'yield',
+  'await',
+  'of',
+]);
+
+function canStartJsRegex(
+  lastSigChar: string,
+  prevTwoSig: string,
+  lastWord: string,
+): boolean {
+  if (prevTwoSig === '++' || prevTwoSig === '--') return false;
+  if (lastWord !== '' && JS_REGEX_PRECEDING_KEYWORDS.has(lastWord)) return true;
+  return lastSigChar === '' || '({[=:,;!&|?~+-*%^<>'.includes(lastSigChar);
+}
+
 export function stripJsCommentsPreservingLines(source: string): string {
   const out: string[] = [];
   let index = 0;
   let quote: "'" | '"' | '`' | null = null;
   let lastSigChar = '';
+  let prevTwoSig = '';
+  let lastWord = '';
 
   while (index < source.length) {
     const ch = source[index];
@@ -108,7 +136,9 @@ export function stripJsCommentsPreservingLines(source: string): string {
       }
       if (ch === quote) {
         quote = null;
+        prevTwoSig = `${lastSigChar}${ch}`;
         lastSigChar = ch;
+        lastWord = '';
       }
       index += 1;
       continue;
@@ -146,10 +176,7 @@ export function stripJsCommentsPreservingLines(source: string): string {
 
     // Preserve regex literals `/.../` so quotes or `//` inside a regex class
     // never desynchronize string/comment scanning.
-    if (
-      ch === '/' &&
-      (lastSigChar === '' || '({[=:,;!&|?~+-*%^<>'.includes(lastSigChar))
-    ) {
+    if (ch === '/' && canStartJsRegex(lastSigChar, prevTwoSig, lastWord)) {
       let probe = index + 1;
       let inClass = false;
       let closed = false;
@@ -176,14 +203,52 @@ export function stripJsCommentsPreservingLines(source: string): string {
           probe += 1;
         }
         out.push(source.slice(index, probe));
+        prevTwoSig = `${lastSigChar}/`;
         lastSigChar = '/';
+        lastWord = '';
         index = probe;
         continue;
       }
     }
 
+    const code = ch.charCodeAt(0);
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      code === 95 ||
+      code === 36
+    ) {
+      const wordStart = index;
+      index += 1;
+      while (index < source.length) {
+        const c = source.charCodeAt(index);
+        if (
+          (c >= 65 && c <= 90) ||
+          (c >= 97 && c <= 122) ||
+          (c >= 48 && c <= 57) ||
+          c === 95 ||
+          c === 36
+        ) {
+          index += 1;
+        } else {
+          break;
+        }
+      }
+      const word = source.slice(wordStart, index);
+      out.push(word);
+      const tail = word[word.length - 1];
+      prevTwoSig = `${lastSigChar}${tail}`;
+      lastSigChar = tail;
+      lastWord = word;
+      continue;
+    }
+
     out.push(ch);
-    if (!/\s/.test(ch)) lastSigChar = ch;
+    if (!/\s/.test(ch)) {
+      prevTwoSig = `${lastSigChar}${ch}`;
+      lastSigChar = ch;
+      lastWord = '';
+    }
     index += 1;
   }
 
@@ -297,11 +362,36 @@ function isAttrNameChar(ch: string): boolean {
   );
 }
 
+const SVELTE_CLOSING_DIRECTIVE = /^\{\s*\/[A-Za-z][\w-]*\s*\}/;
+const SVELTE_OPENING_DIRECTIVE =
+  /^\{\s*(?:#(?:if|each|await|key|snippet)|:(?:else(?:\s+if)?|then|catch)|@(?:html|const|render|debug))\b/;
+
 function skipBracedExpression(source: string, start: number): number {
+  if (source[start] === '{') {
+    const head = source.slice(start, start + 48);
+    const closeMatch = SVELTE_CLOSING_DIRECTIVE.exec(head);
+    if (closeMatch) {
+      return start + closeMatch[0].length;
+    }
+  }
+
   let index = start;
   let depth = 0;
   let quote: "'" | '"' | '`' | null = null;
   let lastSigChar = '';
+  let prevTwoSig = '';
+  let lastWord = '';
+
+  if (source[start] === '{') {
+    const openMatch = SVELTE_OPENING_DIRECTIVE.exec(
+      source.slice(start, start + 48),
+    );
+    if (openMatch) {
+      index = start + openMatch[0].length;
+      depth = 1;
+      lastSigChar = '(';
+    }
+  }
 
   while (index < source.length) {
     const ch = source[index];
@@ -314,7 +404,9 @@ function skipBracedExpression(source: string, start: number): number {
       }
       if (ch === quote) {
         quote = null;
+        prevTwoSig = `${lastSigChar}${ch}`;
         lastSigChar = ch;
+        lastWord = '';
       }
       index += 1;
       continue;
@@ -338,10 +430,7 @@ function skipBracedExpression(source: string, start: number): number {
       continue;
     }
 
-    if (
-      ch === '/' &&
-      (lastSigChar === '' || '({[=:,;!&|?~+-*%^<>'.includes(lastSigChar))
-    ) {
+    if (ch === '/' && canStartJsRegex(lastSigChar, prevTwoSig, lastWord)) {
       let probe = index + 1;
       let inClass = false;
       let closed = false;
@@ -367,7 +456,9 @@ function skipBracedExpression(source: string, start: number): number {
         ) {
           probe += 1;
         }
+        prevTwoSig = `${lastSigChar}/`;
         lastSigChar = '/';
+        lastWord = '';
         index = probe;
         continue;
       }
@@ -375,13 +466,56 @@ function skipBracedExpression(source: string, start: number): number {
 
     if (ch === '{') {
       depth += 1;
+      prevTwoSig = `${lastSigChar}{`;
       lastSigChar = '{';
-    } else if (ch === '}') {
+      lastWord = '';
+      index += 1;
+      continue;
+    }
+    if (ch === '}') {
       depth -= 1;
+      prevTwoSig = `${lastSigChar}}`;
       lastSigChar = '}';
+      lastWord = '';
       if (depth <= 0) return index + 1;
-    } else if (!/\s/.test(ch)) {
+      index += 1;
+      continue;
+    }
+
+    const code = ch.charCodeAt(0);
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      code === 95 ||
+      code === 36
+    ) {
+      const wordStart = index;
+      index += 1;
+      while (index < source.length) {
+        const c = source.charCodeAt(index);
+        if (
+          (c >= 65 && c <= 90) ||
+          (c >= 97 && c <= 122) ||
+          (c >= 48 && c <= 57) ||
+          c === 95 ||
+          c === 36
+        ) {
+          index += 1;
+        } else {
+          break;
+        }
+      }
+      lastWord = source.slice(wordStart, index);
+      const tail = lastWord[lastWord.length - 1];
+      prevTwoSig = `${lastSigChar}${tail}`;
+      lastSigChar = tail;
+      continue;
+    }
+
+    if (!/\s/.test(ch)) {
+      prevTwoSig = `${lastSigChar}${ch}`;
       lastSigChar = ch;
+      lastWord = '';
     }
     index += 1;
   }
@@ -994,17 +1128,15 @@ function isJsIdentPart(code: number): boolean {
 function canStartRegexAfter(prev: JsNode | undefined): boolean {
   if (!prev) return true;
   if (prev.kind === 'punct') {
-    return prev.value !== ')' && prev.value !== ']';
+    return (
+      prev.value !== ')' &&
+      prev.value !== ']' &&
+      prev.value !== '++' &&
+      prev.value !== '--'
+    );
   }
   if (prev.kind === 'ident') {
-    return (
-      prev.value === 'return' ||
-      prev.value === 'export' ||
-      prev.value === 'default' ||
-      prev.value === 'typeof' ||
-      prev.value === 'void' ||
-      prev.value === 'case'
-    );
+    return JS_REGEX_PRECEDING_KEYWORDS.has(prev.value);
   }
   return false;
 }
@@ -1151,6 +1283,21 @@ function parseJsTokenTree(stripped: string): JsNode[] {
       continue;
     }
 
+    if (
+      (ch === '+' && stripped[index + 1] === '+') ||
+      (ch === '-' && stripped[index + 1] === '-') ||
+      (ch === '&' && stripped[index + 1] === '&') ||
+      (ch === '|' && stripped[index + 1] === '|')
+    ) {
+      currentList().push({
+        kind: 'punct',
+        value: stripped.slice(index, index + 2),
+        offset: index,
+      });
+      index += 2;
+      continue;
+    }
+
     currentList().push({ kind: 'punct', value: ch, offset: index });
     index += 1;
   }
@@ -1250,63 +1397,93 @@ function splitByComma(nodes: readonly JsNode[]): JsNode[][] {
   return parts;
 }
 
-function getObjectProperties(group: JsGroupNode): {
-  props: Map<string, JsNode[]>;
-  spreads: string[];
-} {
-  const props = new Map<string, JsNode[]>();
-  const spreads: string[] = [];
-  if (group.open !== '{') return { props, spreads };
-
-  for (const item of splitByComma(group.children)) {
-    if (item.length === 0) continue;
-    if (
-      item.length === 4 &&
-      isPunct(item[0], '.') &&
-      isPunct(item[1], '.') &&
-      isPunct(item[2], '.') &&
-      isIdent(item[3])
-    ) {
-      spreads.push(item[3].value);
-      continue;
-    }
-    if (item.length === 1 && isIdent(item[0])) {
-      props.set(item[0].value, [item[0]]);
-      continue;
-    }
-    const colonIdx = item.findIndex((tok) => isPunct(tok, ':'));
-    if (colonIdx === 1) {
-      const keyTok = item[0];
-      const key =
-        keyTok.kind === 'ident' || keyTok.kind === 'string'
-          ? keyTok.value
-          : null;
-      if (key !== null) {
-        props.set(key, item.slice(2));
-      }
-    }
-  }
-
-  return { props, spreads };
+/**
+ * Canonical shallow-resolved object literal (`{ ... }` or `Object.assign(...)`),
+ * preserving exact JavaScript source-order overwrite semantics across explicit
+ * properties and `...spread` entries.
+ */
+interface ResolvedConfigObject {
+  readonly id: number;
+  readonly props: ReadonlyMap<string, readonly JsNode[]>;
 }
 
 /**
- * One reachable exported configuration branch: a list of object literals that
- * merge together on that execution path (e.g. `mergeConfig(base, override)` or
- * `{ ...base, server: ... }`). Distinct `return` paths or `? A : B` ternary
- * arms form separate `ConfigBranch` entries, and EVERY serve-reachable branch
- * must exclude `.smrt` to suppress `design/smrt-vite-watch-loop`.
+ * One reachable exported configuration branch: an ordered sequence of
+ * `ResolvedConfigObject`s combined by `mergeConfig(base, override)`. Distinct
+ * `return` paths or `? A : B` ternary arms form separate `ConfigBranch`
+ * entries, and EVERY serve-reachable branch must exclude `.smrt` (without
+ * exceeding the analysis budget) to suppress `design/smrt-vite-watch-loop`.
  */
-type ConfigBranch = JsGroupNode[];
+type ConfigBranch = readonly ResolvedConfigObject[];
+
+const MAX_BRANCHES_PER_EXPR = 64;
+const MAX_ANALYSIS_STEPS = 20_000;
+const MAX_EVAL_DEPTH = 64;
 
 class ViteConfigAnalyzer {
   private readonly bindings: BindingMap;
   private readonly singleExprMemo = new Map<string, readonly JsNode[]>();
   private readonly branchesMemo = new Map<string, ConfigBranch[]>();
   private readonly ignoredMemo = new Map<string, boolean>();
+  private readonly objectPool = new Map<string, ResolvedConfigObject>();
+  private nextObjectId = 1;
+  private steps = 0;
+  public budgetExceeded = false;
 
   constructor(bindings: BindingMap) {
     this.bindings = bindings;
+  }
+
+  private tick(cost = 1): boolean {
+    this.steps += cost;
+    if (this.steps > MAX_ANALYSIS_STEPS) {
+      this.budgetExceeded = true;
+      return false;
+    }
+    return true;
+  }
+
+  private internObject(
+    props: ReadonlyMap<string, readonly JsNode[]>,
+  ): ResolvedConfigObject {
+    const sig = [...props.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => {
+        const first = v[0]?.offset ?? -1;
+        const last = v[v.length - 1]?.offset ?? -1;
+        return `${k}@${first}:${last}:${v.length}`;
+      })
+      .join('|');
+    const existing = this.objectPool.get(sig);
+    if (existing) return existing;
+    const created: ResolvedConfigObject = {
+      id: this.nextObjectId++,
+      props,
+    };
+    this.objectPool.set(sig, created);
+    return created;
+  }
+
+  private emptyBranch(): ConfigBranch {
+    return [this.internObject(new Map())];
+  }
+
+  private dedupeBranches(branches: readonly ConfigBranch[]): ConfigBranch[] {
+    if (this.budgetExceeded) return [];
+    const seen = new Set<string>();
+    const unique: ConfigBranch[] = [];
+    for (const branch of branches) {
+      if (!this.tick()) return [];
+      const key = branch.map((obj) => obj.id).join(',');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(branch);
+      if (unique.length > MAX_BRANCHES_PER_EXPR) {
+        this.budgetExceeded = true;
+        return [];
+      }
+    }
+    return unique;
   }
 
   /**
@@ -1326,6 +1503,7 @@ class ViteConfigAnalyzer {
     let current: readonly JsNode[] = expr;
 
     while (current.length === 1 && current[0].kind === 'ident') {
+      if (!this.tick()) return current;
       const name = current[0].value;
       const memoHit = this.singleExprMemo.get(name);
       if (memoHit) {
@@ -1347,12 +1525,11 @@ class ViteConfigAnalyzer {
   }
 
   /**
-   * Pre-warms top-level bindings in iterative topological post-order so
-   * arbitrarily long referenced chains (`const c1 = defineConfig(c0); ...` or
-   * hoisted arrow references) resolve in `O(1)` stack depth and `O(N)` total
-   * time via memo hits.
+   * Pre-warms bindings reachable from `roots` in iterative topological
+   * post-order so arbitrarily long referenced chains (`const c1 = defineConfig(c0); ...`)
+   * resolve in `O(1)` stack depth and `O(N)` total time via memo hits.
    */
-  warmBindings(): void {
+  warmBindings(roots?: readonly (readonly JsNode[])[]): void {
     const visited = new Set<string>();
     const topoOrder: string[] = [];
 
@@ -1372,7 +1549,11 @@ class ViteConfigAnalyzer {
       return deps;
     };
 
-    for (const rootName of this.bindings.keys()) {
+    const seedNames = roots
+      ? roots.flatMap((expr) => collectDeps(expr))
+      : [...this.bindings.keys()];
+
+    for (const rootName of seedNames) {
       if (visited.has(rootName)) continue;
       const stack: Array<{ name: string; expanded: boolean }> = [
         { name: rootName, expanded: false },
@@ -1398,42 +1579,57 @@ class ViteConfigAnalyzer {
     }
 
     for (const name of topoOrder) {
+      if (this.budgetExceeded) break;
       const rhs = this.bindings.get(name);
       if (rhs && !this.branchesMemo.has(name)) {
-        this.branchesMemo.set(name, this.resolveServeBranches(rhs));
+        const resolved = this.resolveServeBranches(rhs);
+        if (!this.budgetExceeded) {
+          this.branchesMemo.set(name, resolved);
+        }
       }
     }
   }
 
   /**
    * Resolves all serve-reachable `ConfigBranch` alternatives from an expression
-   * with memoization over top-level bindings and bounded recursion depth.
+   * with memoization, shared-alternative deduplication, and bounded total work.
    */
   resolveServeBranches(initialExpr: readonly JsNode[]): ConfigBranch[] {
+    if (this.budgetExceeded) return [];
     const visiting = new Set<string>();
-    const MAX_DEPTH = 64;
 
     const evalExpr = (
       rawExpr: readonly JsNode[],
       depth = 0,
     ): ConfigBranch[] => {
-      if (depth > MAX_DEPTH) return [];
+      if (this.budgetExceeded || !this.tick()) return [];
+      if (depth > MAX_EVAL_DEPTH) {
+        this.budgetExceeded = true;
+        return [];
+      }
       if (rawExpr.length === 1 && rawExpr[0].kind === 'ident') {
         const directCached = this.branchesMemo.get(rawExpr[0].value);
         if (directCached) return directCached;
       }
       const expr = this.resolveAlias(rawExpr);
+      if (this.budgetExceeded) return [];
 
       if (expr.length === 1 && expr[0].kind === 'ident') {
         const name = expr[0].value;
         const cached = this.branchesMemo.get(name);
         if (cached) return cached;
         const bound = this.bindings.get(name);
-        if (!bound || visiting.has(name)) return [];
+        if (!bound) return [];
+        if (visiting.has(name)) {
+          this.budgetExceeded = true;
+          return [];
+        }
         visiting.add(name);
-        const computed = evalExpr(bound, depth + 1);
+        const computed = this.dedupeBranches(evalExpr(bound, depth + 1));
         visiting.delete(name);
-        this.branchesMemo.set(name, computed);
+        if (!this.budgetExceeded) {
+          this.branchesMemo.set(name, computed);
+        }
         return computed;
       }
 
@@ -1462,40 +1658,59 @@ class ViteConfigAnalyzer {
           const cond = expr.slice(0, qIdx);
           const consequent = expr.slice(qIdx + 1, colonIdx);
           const alternate = expr.slice(colonIdx + 1);
-          if (conditionIsBuildOnly(cond)) return evalExpr(alternate, depth + 1);
-          if (conditionIsServeOnly(cond)) {
-            return evalExpr(consequent, depth + 1);
-          }
-          return [
+          const verdict = evaluateServeCondition(cond);
+          if (verdict === 'false') return evalExpr(alternate, depth + 1);
+          if (verdict === 'true') return evalExpr(consequent, depth + 1);
+          return this.dedupeBranches([
             ...evalExpr(consequent, depth + 1),
             ...evalExpr(alternate, depth + 1),
-          ];
+          ]);
         }
       }
 
-      // `mergeConfig(a, b)` or `Object.assign({}, a, b)`: combine into one merged branch
+      // `mergeConfig(a, b)`: Vite deep-merges arguments in call order.
       if (
-        (expr.length >= 2 &&
-          isIdent(expr[0], 'mergeConfig') &&
-          expr[1].kind === 'group' &&
-          expr[1].open === '(') ||
-        (expr.length >= 4 &&
-          isIdent(expr[0], 'Object') &&
-          isPunct(expr[1], '.') &&
-          isIdent(expr[2], 'assign') &&
-          expr[3].kind === 'group' &&
-          expr[3].open === '(')
+        expr.length >= 2 &&
+        isIdent(expr[0], 'mergeConfig') &&
+        expr[1].kind === 'group' &&
+        expr[1].open === '('
       ) {
-        const callGroup = (
-          expr[1].kind === 'group' ? expr[1] : expr[3]
-        ) as JsGroupNode;
-        const mergedObjs: JsGroupNode[] = [];
-        for (const arg of splitByComma(callGroup.children)) {
-          for (const branch of evalExpr(arg, depth + 1)) {
-            mergedObjs.push(...branch);
+        const args = splitByComma(expr[1].children);
+        let acc: ConfigBranch[] = [[]];
+        for (const arg of args) {
+          const argBranches = evalExpr(arg, depth + 1);
+          if (this.budgetExceeded) return [];
+          if (argBranches.length === 0) {
+            acc = acc.map((b) => [...b, ...this.emptyBranch()]);
+            continue;
           }
+          const nextAcc: ConfigBranch[] = [];
+          for (const left of acc) {
+            for (const right of argBranches) {
+              if (!this.tick()) return [];
+              nextAcc.push([...left, ...right]);
+            }
+          }
+          acc = this.dedupeBranches(nextAcc);
+          if (this.budgetExceeded) return [];
         }
-        return mergedObjs.length > 0 ? [mergedObjs] : [];
+        return acc.filter((b) => b.length > 0);
+      }
+
+      // `Object.assign(target, s1, s2)`: shallow-overwrites keys in argument order.
+      if (
+        expr.length >= 4 &&
+        isIdent(expr[0], 'Object') &&
+        isPunct(expr[1], '.') &&
+        isIdent(expr[2], 'assign') &&
+        expr[3].kind === 'group' &&
+        expr[3].open === '('
+      ) {
+        const args = splitByComma(expr[3].children);
+        return applyShallowSpreadSequence(
+          args.map((arg) => ({ kind: 'spread' as const, expr: arg })),
+          depth + 1,
+        );
       }
 
       const branches: ConfigBranch[] = [];
@@ -1510,9 +1725,13 @@ class ViteConfigAnalyzer {
           if (!visiting.has(node.value)) {
             visiting.add(node.value);
             const bound = this.bindings.get(node.value);
-            const computed = bound ? evalExpr(bound, depth + 1) : [];
+            const computed = bound
+              ? this.dedupeBranches(evalExpr(bound, depth + 1))
+              : [];
             visiting.delete(node.value);
-            this.branchesMemo.set(node.value, computed);
+            if (!this.budgetExceeded) {
+              this.branchesMemo.set(node.value, computed);
+            }
             branches.push(...computed);
           }
           continue;
@@ -1532,78 +1751,241 @@ class ViteConfigAnalyzer {
               isIdent(child, 'switch'),
           );
           if (hasFunctionControl) {
-            branches.push(...evalFunctionBody(node.children, depth + 1));
+            branches.push(
+              ...evalFunctionBody(node.children, depth + 1).branches,
+            );
           } else {
-            branches.push(this.expandObjectSpreads(node, visiting));
+            branches.push(...evalObjectGroup(node, depth + 1));
           }
         }
       }
 
-      return branches;
+      return this.dedupeBranches(branches);
+    };
+
+    type ObjectEntry =
+      | { kind: 'prop'; key: string; value: readonly JsNode[] }
+      | { kind: 'spread'; expr: readonly JsNode[] }
+      | { kind: 'unknown' };
+
+    const applyShallowSpreadSequence = (
+      entries: readonly ObjectEntry[],
+      depth: number,
+    ): ConfigBranch[] => {
+      if (this.budgetExceeded || !this.tick()) return [];
+      let partials: Array<Map<string, readonly JsNode[]>> = [new Map()];
+
+      const dedupePartials = (
+        maps: Array<Map<string, readonly JsNode[]>>,
+      ): Array<Map<string, readonly JsNode[]>> => {
+        const seen = new Set<number>();
+        const out: Array<Map<string, readonly JsNode[]>> = [];
+        for (const m of maps) {
+          if (!this.tick()) return [];
+          const interned = this.internObject(m);
+          if (seen.has(interned.id)) continue;
+          seen.add(interned.id);
+          out.push(m);
+          if (out.length > MAX_BRANCHES_PER_EXPR) {
+            this.budgetExceeded = true;
+            return [];
+          }
+        }
+        return out;
+      };
+
+      for (const entry of entries) {
+        if (this.budgetExceeded) return [];
+        if (entry.kind === 'prop') {
+          for (const m of partials) {
+            m.set(entry.key, entry.value);
+          }
+          continue;
+        }
+        if (entry.kind === 'unknown') {
+          // A computed property `[dynamicKey]: val` may overwrite `server`,
+          // `watch`, or `ignored`, so discard previously set keys.
+          for (const m of partials) {
+            m.clear();
+          }
+          continue;
+        }
+
+        const spreadBranches = evalExpr(entry.expr, depth + 1);
+        if (this.budgetExceeded) return [];
+        if (spreadBranches.length === 0) {
+          // Unresolvable spread (e.g. external import or parameter): any prior
+          // properties could be overwritten, while properties AFTER this spread
+          // in source order still take effect.
+          for (const m of partials) {
+            m.clear();
+          }
+          continue;
+        }
+
+        const nextPartials: Array<Map<string, readonly JsNode[]>> = [];
+        for (const baseMap of partials) {
+          for (const spreadBranch of spreadBranches) {
+            if (!this.tick()) return [];
+            const combined = new Map(baseMap);
+            if (spreadBranch.length === 1) {
+              for (const [k, v] of spreadBranch[0].props) {
+                combined.set(k, v);
+              }
+            } else {
+              const seenInMerge = new Set<string>();
+              for (const obj of spreadBranch) {
+                for (const [k, v] of obj.props) {
+                  if (seenInMerge.has(k)) {
+                    // Two deep-merged objects touched the same top-level key
+                    // inside a shallow spread; treat that key conservatively.
+                    combined.delete(k);
+                  } else {
+                    seenInMerge.add(k);
+                    combined.set(k, v);
+                  }
+                }
+              }
+            }
+            nextPartials.push(combined);
+          }
+        }
+        partials = dedupePartials(nextPartials);
+        if (this.budgetExceeded) return [];
+      }
+
+      return this.dedupeBranches(partials.map((m) => [this.internObject(m)]));
+    };
+
+    const evalObjectGroup = (
+      group: JsGroupNode,
+      depth: number,
+    ): ConfigBranch[] => {
+      if (group.open !== '{') return [];
+      const entries: ObjectEntry[] = [];
+      for (const item of splitByComma(group.children)) {
+        if (item.length === 0) continue;
+        if (
+          item.length >= 4 &&
+          isPunct(item[0], '.') &&
+          isPunct(item[1], '.') &&
+          isPunct(item[2], '.')
+        ) {
+          entries.push({ kind: 'spread', expr: item.slice(3) });
+          continue;
+        }
+        if (item.length === 1 && isIdent(item[0])) {
+          entries.push({ kind: 'prop', key: item[0].value, value: [item[0]] });
+          continue;
+        }
+        const colonIdx = item.findIndex((tok) => isPunct(tok, ':'));
+        if (colonIdx === 1) {
+          const keyTok = item[0];
+          if (keyTok.kind === 'ident' || keyTok.kind === 'string') {
+            entries.push({
+              kind: 'prop',
+              key: keyTok.value,
+              value: item.slice(2),
+            });
+            continue;
+          }
+          if (keyTok.kind === 'group' && keyTok.open === '[') {
+            entries.push({ kind: 'unknown' });
+          }
+        }
+      }
+      return applyShallowSpreadSequence(entries, depth);
     };
 
     const evalFunctionBody = (
       tokens: readonly JsNode[],
       depth: number,
-    ): ConfigBranch[] => {
-      if (depth > MAX_DEPTH) return [];
+    ): { branches: ConfigBranch[]; alwaysReturnsOnServe: boolean } => {
+      if (this.budgetExceeded || !this.tick()) {
+        return { branches: [], alwaysReturnsOnServe: false };
+      }
+      if (depth > MAX_EVAL_DEPTH) {
+        this.budgetExceeded = true;
+        return { branches: [], alwaysReturnsOnServe: false };
+      }
+
       const branches: ConfigBranch[] = [];
-      let hasUnconditionalServeReturn = false;
+      let alwaysReturnsOnServe = false;
+      let sawPartialServeReturn = false;
       let i = 0;
 
+      const readBranchStatement = (): readonly JsNode[] => {
+        if (
+          tokens[i]?.kind === 'group' &&
+          (tokens[i] as JsGroupNode).open === '{'
+        ) {
+          const body = (tokens[i] as JsGroupNode).children;
+          i += 1;
+          return body;
+        }
+        if (isIdent(tokens[i], 'if')) {
+          // Consume `if (cond) stmt [else stmt]` as a single nested statement
+          // so `else if (...)` chains work cleanly.
+          const start = i;
+          i += 2; // `if` + `(cond)`
+          readBranchStatement();
+          if (isIdent(tokens[i], 'else')) {
+            i += 1;
+            readBranchStatement();
+          }
+          return tokens.slice(start, i);
+        }
+        const stmtStart = i;
+        while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
+        const slice = tokens.slice(stmtStart, i);
+        if (isPunct(tokens[i], ';')) i += 1;
+        return slice;
+      };
+
       while (i < tokens.length) {
-        // `if (cond) return expr;` or `if (cond) { ... }`
         if (
           isIdent(tokens[i], 'if') &&
           tokens[i + 1]?.kind === 'group' &&
           (tokens[i + 1] as JsGroupNode).open === '('
         ) {
           const condTokens = (tokens[i + 1] as JsGroupNode).children;
-          const buildOnly = conditionIsBuildOnly(condTokens);
-          const serveOnly = conditionIsServeOnly(condTokens);
+          const verdict = evaluateServeCondition(condTokens);
           i += 2;
 
-          let bodyTokens: readonly JsNode[] = [];
-          if (
-            tokens[i]?.kind === 'group' &&
-            (tokens[i] as JsGroupNode).open === '{'
-          ) {
-            bodyTokens = (tokens[i] as JsGroupNode).children;
+          const thenTokens = readBranchStatement();
+          let elseTokens: readonly JsNode[] | null = null;
+          if (isIdent(tokens[i], 'else')) {
             i += 1;
-          } else {
-            const stmtStart = i;
-            while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
-            bodyTokens = tokens.slice(stmtStart, i);
-            if (isPunct(tokens[i], ';')) i += 1;
+            elseTokens = readBranchStatement();
           }
 
-          if (!buildOnly) {
-            const ifBranches = extractReturnsFromBlock(bodyTokens, depth + 1);
-            branches.push(...ifBranches);
-            if (serveOnly && blockAlwaysReturns(bodyTokens)) {
-              hasUnconditionalServeReturn = true;
+          let thenAlways = false;
+          if (verdict !== 'false') {
+            const thenRes = evalFunctionBody(thenTokens, depth + 1);
+            branches.push(...thenRes.branches);
+            thenAlways = thenRes.alwaysReturnsOnServe;
+            if (thenRes.branches.length > 0) sawPartialServeReturn = true;
+            if (verdict === 'true' && thenAlways) {
+              alwaysReturnsOnServe = true;
               break;
             }
           }
 
-          if (isIdent(tokens[i], 'else')) {
-            i += 1;
-            let elseTokens: readonly JsNode[] = [];
-            if (
-              tokens[i]?.kind === 'group' &&
-              (tokens[i] as JsGroupNode).open === '{'
-            ) {
-              elseTokens = (tokens[i] as JsGroupNode).children;
-              i += 1;
-            } else {
-              const stmtStart = i;
-              while (i < tokens.length && !isPunct(tokens[i], ';')) i += 1;
-              elseTokens = tokens.slice(stmtStart, i);
-              if (isPunct(tokens[i], ';')) i += 1;
+          let elseAlways = false;
+          if (elseTokens !== null && verdict !== 'true') {
+            const elseRes = evalFunctionBody(elseTokens, depth + 1);
+            branches.push(...elseRes.branches);
+            elseAlways = elseRes.alwaysReturnsOnServe;
+            if (elseRes.branches.length > 0) sawPartialServeReturn = true;
+            if (verdict === 'false' && elseAlways) {
+              alwaysReturnsOnServe = true;
+              break;
             }
-            if (!serveOnly) {
-              branches.push(...extractReturnsFromBlock(elseTokens, depth + 1));
-            }
+          }
+
+          if (verdict === 'unknown' && thenAlways && elseAlways) {
+            alwaysReturnsOnServe = true;
+            break;
           }
           continue;
         }
@@ -1612,85 +1994,29 @@ class ViteConfigAnalyzer {
           let end = i + 1;
           while (end < tokens.length && !isPunct(tokens[end], ';')) end += 1;
           const retBranches = evalExpr(tokens.slice(i + 1, end), depth + 1);
-          const emptyBranch: ConfigBranch = [
-            {
-              kind: 'group',
-              open: '{',
-              children: [],
-              offset: tokens[i].offset,
-            },
-          ];
           branches.push(
-            ...(retBranches.length > 0 ? retBranches : [emptyBranch]),
+            ...(retBranches.length > 0 ? retBranches : [this.emptyBranch()]),
           );
-          hasUnconditionalServeReturn = true;
+          alwaysReturnsOnServe = true;
           break;
         }
 
         i += 1;
       }
 
-      if (!hasUnconditionalServeReturn && branches.length === 0) {
-        return [];
+      if (!alwaysReturnsOnServe && sawPartialServeReturn) {
+        // An unknown conditional returned on one arm while another serve path
+        // fell through without an analyzed return; preserve an unguarded branch.
+        branches.push(this.emptyBranch());
       }
-      return branches;
-    };
 
-    const extractReturnsFromBlock = (
-      blockTokens: readonly JsNode[],
-      depth: number,
-    ): ConfigBranch[] => {
-      const found: ConfigBranch[] = [];
-      for (let j = 0; j < blockTokens.length; j += 1) {
-        if (isIdent(blockTokens[j], 'return')) {
-          let end = j + 1;
-          while (end < blockTokens.length && !isPunct(blockTokens[end], ';')) {
-            end += 1;
-          }
-          const ret = evalExpr(blockTokens.slice(j + 1, end), depth + 1);
-          const emptyBranch: ConfigBranch = [
-            {
-              kind: 'group',
-              open: '{',
-              children: [],
-              offset: blockTokens[j].offset,
-            },
-          ];
-          found.push(...(ret.length > 0 ? ret : [emptyBranch]));
-          j = end;
-        }
-      }
-      return found;
+      return {
+        branches: this.dedupeBranches(branches),
+        alwaysReturnsOnServe,
+      };
     };
 
     return evalExpr(initialExpr, 0);
-  }
-
-  private expandObjectSpreads(
-    obj: JsGroupNode,
-    visiting: Set<string>,
-  ): JsGroupNode[] {
-    const { spreads } = getObjectProperties(obj);
-    if (spreads.length === 0) return [obj];
-    const expanded: JsGroupNode[] = [];
-    for (const spreadName of spreads) {
-      if (visiting.has(spreadName)) continue;
-      const cached = this.branchesMemo.get(spreadName);
-      if (cached?.[0]) {
-        expanded.push(...cached[0]);
-        continue;
-      }
-      const bound = this.bindings.get(spreadName);
-      if (!bound) continue;
-      const resolved = this.resolveAlias(bound);
-      for (const tok of resolved) {
-        if (tok.kind === 'group' && tok.open === '{') {
-          expanded.push(tok);
-        }
-      }
-    }
-    expanded.push(obj);
-    return expanded;
   }
 
   ignoredExprCoversSmrt(initialExpr: readonly JsNode[]): boolean {
@@ -1698,7 +2024,9 @@ class ViteConfigAnalyzer {
     const seenBindings = new Set<string>();
 
     while (worklist.length > 0) {
+      if (!this.tick()) return false;
       const expr = this.resolveAlias(worklist.pop() ?? []);
+      if (this.budgetExceeded) return false;
       for (const node of expr) {
         if (
           node.kind === 'string' &&
@@ -1708,7 +2036,7 @@ class ViteConfigAnalyzer {
         }
         if (
           node.kind === 'regex' &&
-          regexPatternCoversSmrtDirectory(node.pattern)
+          regexPatternCoversSmrtDirectory(node.pattern, node.flags)
         ) {
           return true;
         }
@@ -1739,96 +2067,231 @@ class ViteConfigAnalyzer {
   }
 
   branchIsLibraryBuild(branch: ConfigBranch): boolean {
+    let effectiveLib = false;
     for (const configObj of branch) {
-      const { props } = getObjectProperties(configObj);
-      const buildExpr = props.get('build');
-      if (!buildExpr) continue;
-      for (const subBranch of this.resolveServeBranches(buildExpr)) {
-        for (const buildObj of subBranch) {
-          const { props: buildProps } = getObjectProperties(buildObj);
-          const libExpr = buildProps.get('lib');
-          if (!libExpr) continue;
-          const resolved = this.resolveAlias(libExpr);
-          const isFalse =
-            resolved.length === 1 && isIdent(resolved[0], 'false');
-          if (!isFalse) return true;
-        }
+      if (!configObj.props.has('build')) continue;
+      const buildExpr = configObj.props.get('build');
+      if (!buildExpr) {
+        effectiveLib = false;
+        continue;
       }
+      const buildBranches = this.resolveServeBranches(buildExpr);
+      if (this.budgetExceeded || buildBranches.length === 0) {
+        effectiveLib = false;
+        continue;
+      }
+      effectiveLib = buildBranches.every((subBranch) => {
+        let subLib = effectiveLib;
+        for (const buildObj of subBranch) {
+          if (!buildObj.props.has('lib')) continue;
+          const libExpr = buildObj.props.get('lib');
+          if (!libExpr) {
+            subLib = false;
+            continue;
+          }
+          const resolved = this.resolveAlias(libExpr);
+          const isFalsy =
+            resolved.length === 1 &&
+            (isIdent(resolved[0], 'false') ||
+              isIdent(resolved[0], 'null') ||
+              isIdent(resolved[0], 'undefined'));
+          subLib = !isFalsy;
+        }
+        return subLib;
+      });
     }
-    return false;
+    return effectiveLib;
   }
 
   branchExcludesSmrtFromServerWatch(branch: ConfigBranch): boolean {
-    let effectiveExcluded = false;
+    type WatchState = 'none' | 'null' | 'ignored';
+    let state: WatchState = 'none';
+
+    const evalWatchSub = (
+      watchSub: ConfigBranch,
+      initial: WatchState,
+    ): WatchState => {
+      let cur: WatchState = initial === 'null' ? 'none' : initial;
+      for (const watchObj of watchSub) {
+        if (!watchObj.props.has('ignored')) continue;
+        const ignoredExpr = watchObj.props.get('ignored');
+        cur =
+          ignoredExpr && this.ignoredExprCoversSmrt(ignoredExpr)
+            ? 'ignored'
+            : 'none';
+      }
+      return cur;
+    };
+
+    const evalServerSub = (
+      serverSub: ConfigBranch,
+      initial: WatchState,
+    ): WatchState => {
+      let cur = initial;
+      for (const serverObj of serverSub) {
+        if (!serverObj.props.has('watch')) continue;
+        const watchExpr = serverObj.props.get('watch');
+        if (!watchExpr) {
+          cur = 'none';
+          continue;
+        }
+        const resolvedWatch = this.resolveAlias(watchExpr);
+        if (resolvedWatch.length === 1 && isIdent(resolvedWatch[0], 'null')) {
+          cur = 'null';
+          continue;
+        }
+        if (
+          resolvedWatch.length === 1 &&
+          (isIdent(resolvedWatch[0], 'undefined') ||
+            isIdent(resolvedWatch[0], 'false'))
+        ) {
+          cur = 'none';
+          continue;
+        }
+        const watchBranches = this.resolveServeBranches(resolvedWatch);
+        if (this.budgetExceeded || watchBranches.length === 0) {
+          cur = 'none';
+          continue;
+        }
+        const states = watchBranches.map((wb) => evalWatchSub(wb, cur));
+        if (states.every((s) => s === 'ignored')) cur = 'ignored';
+        else if (states.every((s) => s !== 'none')) cur = 'ignored';
+        else cur = 'none';
+      }
+      return cur;
+    };
 
     for (const configObj of branch) {
-      const { props } = getObjectProperties(configObj);
-      const serverExpr = props.get('server');
-      if (!serverExpr) continue;
-
-      for (const serverSub of this.resolveServeBranches(serverExpr)) {
-        for (const serverObj of serverSub) {
-          const { props: serverProps } = getObjectProperties(serverObj);
-          const watchExpr = serverProps.get('watch');
-          if (!watchExpr) continue;
-
-          const resolvedWatch = this.resolveAlias(watchExpr);
-          if (resolvedWatch.length === 1 && isIdent(resolvedWatch[0], 'null')) {
-            effectiveExcluded = true;
-            continue;
-          }
-
-          let watchSubCovers = false;
-          for (const watchSub of this.resolveServeBranches(resolvedWatch)) {
-            for (const watchObj of watchSub) {
-              const { props: watchProps } = getObjectProperties(watchObj);
-              const ignoredExpr = watchProps.get('ignored');
-              if (ignoredExpr && this.ignoredExprCoversSmrt(ignoredExpr)) {
-                watchSubCovers = true;
-              }
-            }
-          }
-          effectiveExcluded = watchSubCovers;
-        }
+      if (!configObj.props.has('server')) continue;
+      const serverExpr = configObj.props.get('server');
+      if (!serverExpr) {
+        state = 'none';
+        continue;
       }
+      const resolvedServer = this.resolveAlias(serverExpr);
+      if (
+        resolvedServer.length === 1 &&
+        (isIdent(resolvedServer[0], 'undefined') ||
+          isIdent(resolvedServer[0], 'null'))
+      ) {
+        state = 'none';
+        continue;
+      }
+      const serverBranches = this.resolveServeBranches(serverExpr);
+      if (this.budgetExceeded || serverBranches.length === 0) {
+        state = 'none';
+        continue;
+      }
+      const states = serverBranches.map((sb) => evalServerSub(sb, state));
+      if (states.every((s) => s === 'null')) state = 'null';
+      else if (states.every((s) => s !== 'none')) state = 'ignored';
+      else state = 'none';
     }
 
-    return effectiveExcluded;
+    return !this.budgetExceeded && state !== 'none';
   }
 }
 
-function blockAlwaysReturns(tokens: readonly JsNode[]): boolean {
-  return tokens.some((tok) => isIdent(tok, 'return'));
+type ServeConditionVerdict = 'true' | 'false' | 'unknown';
+
+function splitByOperator(
+  tokens: readonly JsNode[],
+  op: '||' | '&&',
+): JsNode[][] {
+  const parts: JsNode[][] = [];
+  let start = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (isPunct(tokens[i], op)) {
+      parts.push(tokens.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (parts.length > 0) {
+    parts.push(tokens.slice(start));
+  }
+  return parts;
 }
 
-function conditionText(tokens: readonly JsNode[]): string {
-  return tokens
+/**
+ * Evaluates a `ConfigEnv` condition under `command === 'serve'` using
+ * three-valued Kleene logic (`'true' | 'false' | 'unknown'`). Compound
+ * conditions like `command === 'serve' && mode === 'test'` evaluate to
+ * `'unknown'` so both branches remain serve-reachable.
+ */
+function evaluateServeCondition(
+  rawTokens: readonly JsNode[],
+): ServeConditionVerdict {
+  let tokens = rawTokens;
+  while (
+    tokens.length === 1 &&
+    tokens[0].kind === 'group' &&
+    tokens[0].open === '('
+  ) {
+    tokens = tokens[0].children;
+  }
+  if (tokens.length === 0) return 'unknown';
+
+  const orArms = splitByOperator(tokens, '||');
+  if (orArms.length > 1) {
+    let allFalse = true;
+    for (const arm of orArms) {
+      const res = evaluateServeCondition(arm);
+      if (res === 'true') return 'true';
+      if (res !== 'false') allFalse = false;
+    }
+    return allFalse ? 'false' : 'unknown';
+  }
+
+  const andArms = splitByOperator(tokens, '&&');
+  if (andArms.length > 1) {
+    let allTrue = true;
+    for (const arm of andArms) {
+      const res = evaluateServeCondition(arm);
+      if (res === 'false') return 'false';
+      if (res !== 'true') allTrue = false;
+    }
+    return allTrue ? 'true' : 'unknown';
+  }
+
+  if (isPunct(tokens[0], '!')) {
+    const inner = evaluateServeCondition(tokens.slice(1));
+    if (inner === 'true') return 'false';
+    if (inner === 'false') return 'true';
+    return 'unknown';
+  }
+
+  for (const tok of tokens) {
+    if (tok.kind !== 'ident' && tok.kind !== 'punct' && tok.kind !== 'string') {
+      return 'unknown';
+    }
+  }
+
+  const text = tokens
     .map((tok) => {
       if (tok.kind === 'ident' || tok.kind === 'punct') return tok.value;
       if (tok.kind === 'string') return `'${tok.value}'`;
-      return '';
+      return '?';
     })
     .join('');
-}
 
-function conditionIsBuildOnly(condTokens: readonly JsNode[]): boolean {
-  const text = conditionText(condTokens);
-  return (
-    /command===?'build'/.test(text) ||
-    /'build'===?command/.test(text) ||
-    /command!==?'serve'/.test(text) ||
-    /'serve'!==?command/.test(text)
-  );
-}
-
-function conditionIsServeOnly(condTokens: readonly JsNode[]): boolean {
-  const text = conditionText(condTokens);
-  return (
-    /command===?'serve'/.test(text) ||
-    /'serve'===?command/.test(text) ||
-    /command!==?'build'/.test(text) ||
-    /'build'!==?command/.test(text)
-  );
+  const cmd = '(?:[A-Za-z_$][\\w$]*\\.)?command';
+  if (
+    new RegExp(`^${cmd}===?'serve'$`).test(text) ||
+    new RegExp(`^'serve'===?${cmd}$`).test(text) ||
+    new RegExp(`^${cmd}!==?'build'$`).test(text) ||
+    new RegExp(`^'build'!==?${cmd}$`).test(text)
+  ) {
+    return 'true';
+  }
+  if (
+    new RegExp(`^${cmd}===?'build'$`).test(text) ||
+    new RegExp(`^'build'===?${cmd}$`).test(text) ||
+    new RegExp(`^${cmd}!==?'serve'$`).test(text) ||
+    new RegExp(`^'serve'!==?${cmd}$`).test(text)
+  ) {
+    return 'false';
+  }
+  return 'unknown';
 }
 
 function findExportedExpressions(root: readonly JsNode[]): JsNode[][] {
@@ -1873,16 +2336,34 @@ function globStringCoversSmrtDirectory(rawValue: string): boolean {
 }
 
 /**
- * Accepts only regex patterns whose whole-directory `.smrt` coverage can be
- * proven statically (such as `/\.smrt/`, `/\.smrt\//`, `/\/\.smrt(?:\/|$)/`,
- * `/\.smrt\b/`, `/\.smrt$/`), rejecting grouped or literal child subpaths like
- * `/\.smrt\/(?:cache|logs)/`.
+ * Accepts only regex patterns that provably cover the entire `.smrt` directory
+ * under Vite's effective absolute-path watcher semantics (rejecting incompatible
+ * start anchors such as `/^\.smrt/` as well as child subpath restrictions such
+ * as `/\.smrt\/(?:cache|logs)/`).
  */
-function regexPatternCoversSmrtDirectory(pattern: string): boolean {
+function regexPatternCoversSmrtDirectory(pattern: string, flags = ''): boolean {
   const trimmed = pattern.trim();
-  return /^(?:\^|\.\*|\\b|\(\?:\^\|\\\/?\)|\\\/|\/)*\\\.smrt(?:\\\/|\/|\(\?:\\\/\|\$\)|\(\?:\/\|\$\)|\$|\\b|\.\*)?$/.test(
-    trimmed,
-  );
+  const structurallyWholeDir =
+    /^(?:\^\.\*(?:\\\/|\/)?|\.\*(?:\\\/|\/)?|\(\?:\^\|(?:\\\/|\/)\)|\\\/|\/)?\\\.smrt(?:\\\/|\/|\(\?:\\\/\|\$\)|\(\?:\/\|\$\)|\\b|\.\*)?$/.test(
+      trimmed,
+    );
+  if (!structurallyWholeDir) return false;
+
+  try {
+    const safeFlags = flags.replace(/[gy]/g, '');
+    const re = new RegExp(trimmed, safeFlags);
+    const requiresTrailingSlash = /(?:\\\/|\/)$/.test(trimmed);
+    if (!requiresTrailingSlash && !re.test('/workspace/app/.smrt')) {
+      return false;
+    }
+    return (
+      re.test('/workspace/app/.smrt/manifest.json') &&
+      re.test('/workspace/app/.smrt/cache/entry.json') &&
+      !re.test('/workspace/app/src/routes/+page.svelte')
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -1913,23 +2394,27 @@ export function findSmrtViteWatchLoops(
     const rootTokens = parseJsTokenTree(stripped);
     const bindings = collectTopLevelBindings(rootTokens);
     const analyzer = new ViteConfigAnalyzer(bindings);
-    analyzer.warmBindings();
     const exportedExprs = findExportedExpressions(rootTokens);
+    analyzer.warmBindings(exportedExprs);
     const serveBranches = exportedExprs.flatMap((expr) =>
       analyzer.resolveServeBranches(expr),
     );
 
     if (
+      !analyzer.budgetExceeded &&
       serveBranches.length > 0 &&
-      serveBranches.every((branch) => analyzer.branchIsLibraryBuild(branch))
+      serveBranches.every((branch) => analyzer.branchIsLibraryBuild(branch)) &&
+      !analyzer.budgetExceeded
     ) {
       continue;
     }
     if (
+      !analyzer.budgetExceeded &&
       serveBranches.length > 0 &&
       serveBranches.every((branch) =>
         analyzer.branchExcludesSmrtFromServerWatch(branch),
-      )
+      ) &&
+      !analyzer.budgetExceeded
     ) {
       continue;
     }
