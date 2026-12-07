@@ -1,5 +1,7 @@
 /** Complete Spanish templates; pure data, safe on the server. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'ui.support.agent_title': 'Un asistente quiere contactar con soporte',
+  'ui.support.agent_message': 'Revise lo que enviará.',
   'ui.recipe_settings.agent_title': 'Un asistente quiere cambiar los ajustes',
   'ui.recipe_settings.agent_allow': 'Permitir',
   'ui.recipe_settings.agent_deny': 'No permitir',

@@ -66,6 +66,38 @@ Guests send the token as `Authorization: Bearer sg1....` or
 `createInMemorySupportClient` from `@happyvertical/smrt-product-kit/support/testing`
 with `createSupportHandler({ client })`.
 
+### Signed-in hosts: REST, MCP, CLI and WebMCP (`/support/surface`)
+
+```ts
+import { createSupportSurface } from '@happyvertical/smrt-product-kit/support/surface';
+import { parseOperationCommand } from '@happyvertical/smrt-core/operation-surface';
+
+export const support = createSupportSurface({
+  // Only `true` allows. Permissions: support.read, support.report.
+  permit: ({ operation, context }) => can(context, operation.permission),
+  // From the host's own records. Include the tenant when a person's requests
+  // must not follow them between organisations.
+  identify: (context) => ({
+    externalUserId: `${context.tenantId}:${context.actor.id}`,
+  }),
+});
+```
+
+- REST: `support.rest(request, { path, context })` under `/api/support`;
+  `context` is `{ tenantId, actor }` from the session, or null (401). The host
+  keeps its own origin check. `createSupportApi({ allowGuest: false })` works
+  unchanged.
+- MCP: `support.mcpTools({ context })` with `support.toolScopes()`
+  (`support_status`, `support_requests_{list,get,report,reply}`).
+- CLI: `parseOperationCommand(SUPPORT_OPERATIONS, argv)` then
+  `support.invoke(operation.name, context, input)`
+  (`support status|list|get|report|reply`).
+- UI and WebMCP: `SupportCenter` from `@happyvertical/smrt-svelte/support`.
+- Navigation: `supportCookbookLinks(support.enabled)`.
+
+The three `WORK_SUPPORT_*` variables above configure it. Unset means disabled:
+no link, no tools, an empty page, and every other call answers 503.
+
 ## Errors (`/errors`, `/errors/browser`)
 
 Error reporting to GlitchTip (Sentry protocol), lifted from the first hosted

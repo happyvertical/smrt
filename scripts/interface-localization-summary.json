@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 19526,
-  "spanish": 19526,
+  "english": 19528,
+  "spanish": 19528,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -348,8 +348,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1055,
-      "spanish": 1055
+      "english": 1057,
+      "spanish": 1057
     },
     "smrt-ui": {
       "kind": "interface",

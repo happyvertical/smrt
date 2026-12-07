@@ -5001,6 +5001,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ready',
     },
     {
+      key: 'ui.support.agent_message',
+      locale: 'en',
+      template: 'Check what it will send.',
+    },
+    {
+      key: 'ui.support.agent_title',
+      locale: 'en',
+      template: 'An assistant wants to contact support',
+    },
+    {
       key: 'ui.svelte_playground.description',
       locale: 'en',
       template:
@@ -10368,6 +10378,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.stt_test.status_ready',
       locale: 'es',
       template: 'Listo',
+    },
+    {
+      key: 'ui.support.agent_message',
+      locale: 'es',
+      template: 'Revise lo que enviará.',
+    },
+    {
+      key: 'ui.support.agent_title',
+      locale: 'es',
+      template: 'Un asistente quiere contactar con soporte',
     },
     {
       key: 'ui.svelte_playground.description',

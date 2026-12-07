@@ -134,7 +134,11 @@ export function validateOperationInput(
         schema.properties && Object.hasOwn(schema.properties, key)
           ? schema.properties[key]
           : undefined;
-      if (!property) return `${path} has a field that is not accepted`;
+      if (!property) {
+        // An open object (`additionalProperties: true`) is the caller's own.
+        if (schema.additionalProperties === true) continue;
+        return `${path} has a field that is not accepted`;
+      }
       if (entry === undefined) continue;
       const reason = validateOperationInput(property, entry, `${path}.${key}`);
       if (reason) return reason;

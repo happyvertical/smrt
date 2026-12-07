@@ -3894,6 +3894,9 @@ importers:
       '@happyvertical/smrt-analytics':
         specifier: workspace:*
         version: link:../analytics
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
       '@happyvertical/smrt-support-contract':
         specifier: workspace:*
         version: link:../smrt-support-contract
@@ -3901,9 +3904,6 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
     devDependencies:
-      '@happyvertical/smrt-core':
-        specifier: workspace:*
-        version: link:../core
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
@@ -3976,6 +3976,9 @@ importers:
       '@happyvertical/smrt-mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@happyvertical/smrt-product-kit':
+        specifier: workspace:*
+        version: link:../smrt-product-kit
       '@happyvertical/smrt-types':
         specifier: workspace:*
         version: link:../types

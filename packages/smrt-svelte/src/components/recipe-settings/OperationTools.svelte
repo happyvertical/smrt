@@ -12,8 +12,13 @@ import { useWebMcpTool } from '../../web/webmcp.svelte.js';
 import { useToolOwnership } from './tool-owner.svelte.js';
 import type { OperationToolsProps } from './types.js';
 
-const { group, operations, host, onagentwrite }: OperationToolsProps<Name> =
-  $props();
+const {
+  group,
+  operations,
+  host,
+  onagentwrite,
+  confirmText,
+}: OperationToolsProps<Name> = $props();
 const { t } = useI18n();
 const owns = useToolOwnership(untrack(() => group));
 
@@ -76,7 +81,7 @@ for (const tool of tools)
 {#if asking}
   <ConfirmDialog
     open
-    title={t(M['ui.recipe_settings.agent_title'])}
+    title={confirmText?.title ?? t(M['ui.recipe_settings.agent_title'])}
     confirmLabel={t(M['ui.recipe_settings.agent_allow'])}
     cancelLabel={t(M['ui.recipe_settings.agent_deny'])}
     onconfirm={() => asking.settle(true)}
@@ -84,7 +89,7 @@ for (const tool of tools)
   >
     {#snippet message()}
       <span class="smrt-operation-tools__request">
-        <span>{t(M['ui.recipe_settings.agent_message'])}</span>
+        <span>{confirmText?.message ?? t(M['ui.recipe_settings.agent_message'])}</span>
         <code>{asking.operation}</code>
         <code>{JSON.stringify(asking.input, null, 2)}</code>
       </span>

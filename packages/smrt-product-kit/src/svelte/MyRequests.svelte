@@ -16,17 +16,9 @@ import type {
   SupportUserSubmissionSummary,
 } from '@happyvertical/smrt-support-contract';
 import { createSupportApi, type SupportApi } from './api.js';
+import type { MyRequestsProps } from './props.js';
 
-export interface Props {
-  /** A shared client. Default: one built from `basePath` and `fetch`. */
-  api?: SupportApi;
-  /** Where the kit mounted its routes. Default `/api/support`. */
-  basePath?: string;
-  fetch?: typeof fetch;
-  heading?: string;
-  /** Explicit display time zone; defaults to UTC. */
-  timeZone?: string;
-}
+export type Props = MyRequestsProps;
 
 const STATUS_LABELS: Record<string, string> = $derived({
   received: shellT(ShellM['product_kit.my_requests.received']),
