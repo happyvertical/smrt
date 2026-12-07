@@ -172,4 +172,26 @@ export const enumSpanishMessages = {
     'Desarrollo',
   'projects.fields.AssistanceRequestEvent.resultingClassification.values.both.label':
     'Ambos',
+  'projects.fields.ProjectQuestionEffect.answeredByType.values.user.label':
+    'Persona usuaria',
+  'projects.fields.ProjectQuestionEffect.answeredByType.values.agent.label':
+    'Agente',
+  'projects.fields.ProjectQuestionEffect.answeredByType.values.system.label':
+    'Sistema',
+  'projects.fields.ProjectQuestionEffect.status.values.pending.label':
+    'Pendiente',
+  'projects.fields.ProjectQuestionEffect.status.values.done.label': 'Hecho',
+  'projects.fields.ProjectQuestionEffect.status.values.failed.label': 'Fallido',
+  'projects.fields.ProjectQuestionEffect.status.values.cancelled.label':
+    'Cancelado',
+  'projects.fields.ProjectWaitingItem.urgency.values.urgent.label': 'Urgente',
+  'projects.fields.ProjectWaitingItem.urgency.values.high.label': 'Alta',
+  'projects.fields.ProjectWaitingItem.urgency.values.normal.label': 'Normal',
+  'projects.fields.ProjectWaitingItem.urgency.values.low.label': 'Baja',
+  'projects.fields.ProjectWaitingItem.raisedByType.values.user.label':
+    'Persona usuaria',
+  'projects.fields.ProjectWaitingItem.raisedByType.values.agent.label':
+    'Agente',
+  'projects.fields.ProjectWaitingItem.raisedByType.values.system.label':
+    'Sistema',
 } as const;

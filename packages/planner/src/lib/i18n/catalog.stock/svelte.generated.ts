@@ -4089,6 +4089,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Search...',
     },
     {
+      key: 'ui.section_bar.breadcrumbs',
+      locale: 'en',
+      template: 'Breadcrumbs',
+    },
+    {
+      key: 'ui.section_bar.navigation',
+      locale: 'en',
+      template: 'Section navigation',
+    },
+    {
       key: 'ui.section_menu.empty',
       locale: 'en',
       template: 'No entries in this section.',
@@ -4375,6 +4385,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Show title of {label}',
     },
     {
+      key: 'ui.shell_layout_editor.sidebar_style',
+      locale: 'en',
+      template: 'Sidebar presentation',
+    },
+    {
       key: 'ui.shell_layout_editor.sortable_label',
       locale: 'en',
       template: 'Navigation sections and items',
@@ -4383,6 +4398,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.shell_layout_editor.start_expanded',
       locale: 'en',
       template: 'Start {panel} panel expanded',
+    },
+    {
+      key: 'ui.shell_layout_editor.style_contextual_tree',
+      locale: 'en',
+      template: 'Tree',
+    },
+    {
+      key: 'ui.shell_layout_editor.style_palette',
+      locale: 'en',
+      template: 'Palette',
     },
     {
       key: 'ui.shell_layout_editor.top_level',
@@ -4964,6 +4989,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'System status',
     },
     {
+      key: 'ui.tenant_nav.collapse_layer',
+      locale: 'en',
+      template: 'Collapse {label}',
+    },
+    {
+      key: 'ui.tenant_nav.expand_layer',
+      locale: 'en',
+      template: 'Expand {label}',
+    },
+    {
+      key: 'ui.tenant_nav.layers_label',
+      locale: 'en',
+      template: 'Context layers',
+    },
+    {
       key: 'ui.tenant_nav.needs_attention',
       locale: 'en',
       template: 'Needs attention',
@@ -4972,6 +5012,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tenant_nav.tenant_navigation',
       locale: 'en',
       template: 'Tenant navigation',
+    },
+    {
+      key: 'ui.tenant_nav.tools_label',
+      locale: 'en',
+      template: 'Primary tools',
     },
     {
       key: 'ui.text_input.downloading_model',
@@ -9238,6 +9283,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Buscar...',
     },
     {
+      key: 'ui.section_bar.breadcrumbs',
+      locale: 'es',
+      template: 'Migas de pan',
+    },
+    {
+      key: 'ui.section_bar.navigation',
+      locale: 'es',
+      template: 'Navegación de sección',
+    },
+    {
       key: 'ui.section_menu.empty',
       locale: 'es',
       template: 'Sin entradas en esta sección.',
@@ -9525,6 +9580,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Mostrar título de {label}',
     },
     {
+      key: 'ui.shell_layout_editor.sidebar_style',
+      locale: 'es',
+      template: 'Presentación de barra lateral',
+    },
+    {
       key: 'ui.shell_layout_editor.sortable_label',
       locale: 'es',
       template: 'Secciones y elementos de navegación',
@@ -9533,6 +9593,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.shell_layout_editor.start_expanded',
       locale: 'es',
       template: 'Iniciar el panel {panel} expandido',
+    },
+    {
+      key: 'ui.shell_layout_editor.style_contextual_tree',
+      locale: 'es',
+      template: 'Árbol',
+    },
+    {
+      key: 'ui.shell_layout_editor.style_palette',
+      locale: 'es',
+      template: 'Paleta',
     },
     {
       key: 'ui.shell_layout_editor.top_level',
@@ -10118,6 +10188,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Estado del sistema',
     },
     {
+      key: 'ui.tenant_nav.collapse_layer',
+      locale: 'es',
+      template: 'Contraer {label}',
+    },
+    {
+      key: 'ui.tenant_nav.expand_layer',
+      locale: 'es',
+      template: 'Expandir {label}',
+    },
+    {
+      key: 'ui.tenant_nav.layers_label',
+      locale: 'es',
+      template: 'Capas de contexto',
+    },
+    {
       key: 'ui.tenant_nav.needs_attention',
       locale: 'es',
       template: 'Requiere atención',
@@ -10126,6 +10211,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tenant_nav.tenant_navigation',
       locale: 'es',
       template: 'Navegación de organizaciones',
+    },
+    {
+      key: 'ui.tenant_nav.tools_label',
+      locale: 'es',
+      template: 'Herramientas principales',
     },
     {
       key: 'ui.text_input.downloading_model',

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "fields": 430,
-  "values": 1642,
-  "translated": 1632,
+  "fields": 434,
+  "values": 1658,
+  "translated": 1648,
   "blanks": 10,
   "rows": [
     {
@@ -326,7 +326,7 @@
       "objectRef": "@happyvertical/smrt-chat:AgentSession",
       "field": "status",
       "sourcePath": "packages/chat/src/models/AgentSession.ts",
-      "sourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b",
+      "sourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24",
       "values": [
         "active",
         "closed",
@@ -5416,6 +5416,7 @@
         "decided",
         "deferred",
         "reopened",
+        "dismissed",
         "superseded"
       ],
       "keys": [
@@ -5425,6 +5426,7 @@
         "projects.fields.ProjectGovernanceEvent.action.values.decided.label",
         "projects.fields.ProjectGovernanceEvent.action.values.deferred.label",
         "projects.fields.ProjectGovernanceEvent.action.values.reopened.label",
+        "projects.fields.ProjectGovernanceEvent.action.values.dismissed.label",
         "projects.fields.ProjectGovernanceEvent.action.values.superseded.label"
       ]
     },
@@ -5535,7 +5537,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectQuestion",
       "field": "ownerType",
       "sourcePath": "packages/projects/src/models/ProjectQuestion.ts",
-      "sourceSha256": "f2738b3068eedd07376b78204d2e4fbef639a3c1eb91f4e7f0cabb9390204269",
+      "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
       "values": [
         "user",
         "agent",
@@ -5554,17 +5556,19 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectQuestion",
       "field": "status",
       "sourcePath": "packages/projects/src/models/ProjectQuestion.ts",
-      "sourceSha256": "f2738b3068eedd07376b78204d2e4fbef639a3c1eb91f4e7f0cabb9390204269",
+      "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
       "values": [
         "open",
         "answered",
         "deferred",
+        "dismissed",
         "superseded"
       ],
       "keys": [
         "projects.fields.ProjectQuestion.status.values.open.label",
         "projects.fields.ProjectQuestion.status.values.answered.label",
         "projects.fields.ProjectQuestion.status.values.deferred.label",
+        "projects.fields.ProjectQuestion.status.values.dismissed.label",
         "projects.fields.ProjectQuestion.status.values.superseded.label"
       ]
     },
@@ -5573,7 +5577,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectQuestion",
       "field": "visibility",
       "sourcePath": "packages/projects/src/models/ProjectQuestion.ts",
-      "sourceSha256": "f2738b3068eedd07376b78204d2e4fbef639a3c1eb91f4e7f0cabb9390204269",
+      "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
       "values": [
         "internal",
         "client"
@@ -5581,6 +5585,78 @@
       "keys": [
         "projects.fields.ProjectQuestion.visibility.values.internal.label",
         "projects.fields.ProjectQuestion.visibility.values.client.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:ProjectQuestionEffect",
+      "field": "answeredByType",
+      "sourcePath": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "sourceSha256": "c60635bb3e0725f4e847cf8a7d91fc0661138ee9290266c0da8c08eb856e58e2",
+      "values": [
+        "user",
+        "agent",
+        "system"
+      ],
+      "keys": [
+        "projects.fields.ProjectQuestionEffect.answeredByType.values.user.label",
+        "projects.fields.ProjectQuestionEffect.answeredByType.values.agent.label",
+        "projects.fields.ProjectQuestionEffect.answeredByType.values.system.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:ProjectQuestionEffect",
+      "field": "status",
+      "sourcePath": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "sourceSha256": "c60635bb3e0725f4e847cf8a7d91fc0661138ee9290266c0da8c08eb856e58e2",
+      "values": [
+        "pending",
+        "done",
+        "failed",
+        "cancelled"
+      ],
+      "keys": [
+        "projects.fields.ProjectQuestionEffect.status.values.pending.label",
+        "projects.fields.ProjectQuestionEffect.status.values.done.label",
+        "projects.fields.ProjectQuestionEffect.status.values.failed.label",
+        "projects.fields.ProjectQuestionEffect.status.values.cancelled.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:ProjectWaitingItem",
+      "field": "raisedByType",
+      "sourcePath": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "sourceSha256": "24f8a178c077f1bc89ce32447b1611a55414d472381a01d6420b23824c1d774f",
+      "values": [
+        "user",
+        "agent",
+        "system"
+      ],
+      "keys": [
+        "projects.fields.ProjectWaitingItem.raisedByType.values.user.label",
+        "projects.fields.ProjectWaitingItem.raisedByType.values.agent.label",
+        "projects.fields.ProjectWaitingItem.raisedByType.values.system.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:ProjectWaitingItem",
+      "field": "urgency",
+      "sourcePath": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "sourceSha256": "24f8a178c077f1bc89ce32447b1611a55414d472381a01d6420b23824c1d774f",
+      "values": [
+        "urgent",
+        "high",
+        "normal",
+        "low"
+      ],
+      "keys": [
+        "projects.fields.ProjectWaitingItem.urgency.values.urgent.label",
+        "projects.fields.ProjectWaitingItem.urgency.values.high.label",
+        "projects.fields.ProjectWaitingItem.urgency.values.normal.label",
+        "projects.fields.ProjectWaitingItem.urgency.values.low.label"
       ]
     },
     {

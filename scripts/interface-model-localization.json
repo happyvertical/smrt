@@ -171,7 +171,7 @@
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:AgentSession",
     "sourcePath": "packages/chat/src/models/AgentSession.ts",
-    "sourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b",
+    "sourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24",
     "labelKey": "chat.models.AgentSession.label",
     "descriptionKey": "chat.models.AgentSession.description"
   },
@@ -211,7 +211,7 @@
     "package": "chat",
     "objectRef": "@happyvertical/smrt-chat:ChatThread",
     "sourcePath": "packages/chat/src/models/ChatThread.ts",
-    "sourceSha256": "43a90c12f5be190705dad00d6f8de494ab3c4929a0a07ac8fd14443e7c17af49",
+    "sourceSha256": "be2f9893e49166b36224ec51ede5271d04a36ba181b097546b3736e3ebbf4734",
     "labelKey": "chat.models.ChatThread.label",
     "descriptionKey": "chat.models.ChatThread.description"
   },
@@ -2331,7 +2331,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:Session",
     "sourcePath": "packages/users/src/models/Session.ts",
-    "sourceSha256": "7843e631ca0d8f6dfac0f553200250af1a53734a4e0d99131a65210e6e47e63a",
+    "sourceSha256": "408810e3da46b8b4a84287518aca549fade55bbe801b7381da4e0a34060b3982",
     "labelKey": "users.models.Session.label",
     "descriptionKey": "users.models.Session.description"
   },
