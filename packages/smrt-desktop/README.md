@@ -830,6 +830,9 @@ The feed is limited to 1 MiB and the download to 256 MiB, including responses
 without a declared length. The updater verifies the package against the
 product’s key and signed version, then checks that its bundle identifier,
 version, and macOS executable match the installed app and its architecture.
+The declared bundle and executable deployment requirements must support the
+running macOS release. Malformed deployment metadata or a main entry point
+outside a file-backed executable segment rejects the update before shutdown.
 Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
 128 path components per entry, and 64 KiB per extended tar record.
 It stages path markers on the installation volume and reads at most 1 MiB of

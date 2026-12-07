@@ -7,7 +7,9 @@ use std::path::{Component, Path, PathBuf};
 
 use flate2::read::GzDecoder;
 use object::macho;
-use object::read::macho::{FatArch, MachOFatFile32, MachOFatFile64, MachOFile64};
+use object::read::macho::{
+    FatArch, LoadCommandVariant, MachOFatFile32, MachOFatFile64, MachOFile64,
+};
 use object::{FileKind, LittleEndian};
 use serde::Deserialize;
 use tar::Archive;
@@ -28,6 +30,43 @@ struct BundleInfo {
     version: String,
     #[serde(rename = "CFBundleExecutable")]
     executable: String,
+    #[serde(rename = "LSMinimumSystemVersion")]
+    minimum: Option<String>,
+    #[serde(default, rename = "LSMinimumSystemVersionByArchitecture")]
+    minimum_by_architecture: MinimumByArchitecture,
+}
+
+#[derive(Default, Deserialize)]
+struct MinimumByArchitecture {
+    arm64: Option<String>,
+    x86_64: Option<String>,
+}
+
+type MacOsVersion = [u16; 3];
+
+fn parse_macos_version(text: &str) -> Option<MacOsVersion> {
+    let mut version = [0; 3];
+    for (index, part) in text.split('.').enumerate() {
+        if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        *version.get_mut(index)? = part.parse().ok()?;
+    }
+    (version[0] != 0).then_some(version)
+}
+
+impl BundleInfo {
+    fn supports_host(&self, cpu: macho::CpuType, host: MacOsVersion) -> bool {
+        let architecture_minimum = match cpu {
+            macho::CPU_TYPE_ARM64 => self.minimum_by_architecture.arm64.as_deref(),
+            macho::CPU_TYPE_X86_64 => self.minimum_by_architecture.x86_64.as_deref(),
+            _ => return false,
+        };
+        [self.minimum.as_deref(), architecture_minimum]
+            .into_iter()
+            .flatten()
+            .all(|minimum| parse_macos_version(minimum).is_some_and(|version| version <= host))
+    }
 }
 
 fn invalid() -> io::Error {
@@ -62,6 +101,10 @@ pub(super) fn verify(bytes: &[u8], id: &str, version: &str, executable: &Path) -
     .find_map(|dir| TempDir::new_in(dir).ok())
     .ok_or_else(invalid)?;
 
+    let host = crate::env::macos_product_version()
+        .as_deref()
+        .and_then(parse_macos_version)
+        .ok_or_else(invalid)?;
     verify_in(
         bytes,
         id,
@@ -69,6 +112,7 @@ pub(super) fn verify(bytes: &[u8], id: &str, version: &str, executable: &Path) -
         executable_name,
         staging.path(),
         native_cpu(),
+        host,
     )
 }
 
@@ -116,6 +160,7 @@ fn verify_in(
     executable: &OsStr,
     staging: &Path,
     cpu: macho::CpuType,
+    host: MacOsVersion,
 ) -> io::Result<()> {
     check_archive_envelope(bytes, ARCHIVE_LIMIT)?;
     let staging = staging.canonicalize()?;
@@ -209,10 +254,14 @@ fn verify_in(
         return Err(invalid());
     }
     let info: BundleInfo = plist::from_file(plist_path).map_err(|_| invalid())?;
-    if info.id != id || info.version != version || OsStr::new(&info.executable) != executable {
+    if info.id != id
+        || info.version != version
+        || OsStr::new(&info.executable) != executable
+        || !info.supports_host(cpu, host)
+    {
         return Err(invalid());
     }
-    if !compatible_executable(&fs::read(binary_path)?, cpu) {
+    if !compatible_executable(&fs::read(binary_path)?, cpu, host) {
         return Err(invalid());
     }
     Ok(())
@@ -278,20 +327,23 @@ fn native_cpu() -> macho::CpuType {
     }
 }
 
-fn compatible_executable(bytes: &[u8], cpu: macho::CpuType) -> bool {
+fn compatible_executable(bytes: &[u8], cpu: macho::CpuType, host: MacOsVersion) -> bool {
     match FileKind::parse(bytes) {
-        Ok(FileKind::MachO64) => thin_executable(bytes, cpu).is_some(),
-        Ok(FileKind::MachOFat32) => {
-            MachOFatFile32::parse(bytes).is_ok_and(|fat| compatible_slice(bytes, fat.arches(), cpu))
-        }
-        Ok(FileKind::MachOFat64) => {
-            MachOFatFile64::parse(bytes).is_ok_and(|fat| compatible_slice(bytes, fat.arches(), cpu))
-        }
+        Ok(FileKind::MachO64) => thin_executable(bytes, cpu, host).is_some(),
+        Ok(FileKind::MachOFat32) => MachOFatFile32::parse(bytes)
+            .is_ok_and(|fat| compatible_slice(bytes, fat.arches(), cpu, host)),
+        Ok(FileKind::MachOFat64) => MachOFatFile64::parse(bytes)
+            .is_ok_and(|fat| compatible_slice(bytes, fat.arches(), cpu, host)),
         _ => false,
     }
 }
 
-fn compatible_slice<A: FatArch>(bytes: &[u8], arches: &[A], cpu: macho::CpuType) -> bool {
+fn compatible_slice<A: FatArch>(
+    bytes: &[u8],
+    arches: &[A],
+    cpu: macho::CpuType,
+    host: MacOsVersion,
+) -> bool {
     let mut selected = arches.iter().filter(|arch| arch.cputype() == cpu);
     let Some(arch) = selected.next() else {
         return false;
@@ -300,11 +352,15 @@ fn compatible_slice<A: FatArch>(bytes: &[u8], arches: &[A], cpu: macho::CpuType)
         && arch
             .data(bytes)
             .ok()
-            .and_then(|slice| thin_executable(slice, cpu))
+            .and_then(|slice| thin_executable(slice, cpu, host))
             == Some(arch.cpusubtype())
 }
 
-fn thin_executable(bytes: &[u8], cpu: macho::CpuType) -> Option<macho::CpuSubtype> {
+fn thin_executable(
+    bytes: &[u8],
+    cpu: macho::CpuType,
+    host: MacOsVersion,
+) -> Option<macho::CpuSubtype> {
     let file = MachOFile64::<LittleEndian>::parse(bytes).ok()?;
     let header = file.macho_header();
     let endian = file.endian();
@@ -324,26 +380,104 @@ fn thin_executable(bytes: &[u8], cpu: macho::CpuType) -> Option<macho::CpuSubtyp
         return None;
     }
     let mut commands = file.macho_load_commands().ok()?;
-    let mut macos = false;
-    let mut entry_point = false;
+    let mut minimum = None;
+    let mut entry_point = None;
+    let mut text_base = None;
     while let Some(command) = commands.next().ok()? {
-        if command.cmd() == macho::LC_VERSION_MIN_MACOSX {
-            macos = true;
-        }
-        if let Some((build, _)) = command.build_version(endian).ok()? {
-            if build.platform.get(endian) != macho::PLATFORM_MACOS {
+        let deployment = match command.cmd() {
+            macho::LC_BUILD_VERSION => {
+                let (build, _) = command.build_version(endian).ok()??;
+                if build.platform.get(endian) != macho::PLATFORM_MACOS {
+                    return None;
+                }
+                Some(build.minos.get(endian))
+            }
+            macho::LC_VERSION_MIN_MACOSX => {
+                let LoadCommandVariant::VersionMin(legacy) = command.variant().ok()? else {
+                    return None;
+                };
+                Some(legacy.version.get(endian))
+            }
+            macho::LC_VERSION_MIN_IPHONEOS
+            | macho::LC_VERSION_MIN_TVOS
+            | macho::LC_VERSION_MIN_WATCHOS => {
                 return None;
             }
-            macos = true;
+            _ => None,
+        };
+        if let Some(version) = deployment {
+            let version = [
+                version.major(),
+                version.minor().into(),
+                version.update().into(),
+            ];
+            if version[0] == 0 || minimum.replace(version).is_some() {
+                return None;
+            }
+        }
+        if command.cmd() == macho::LC_UNIXTHREAD {
+            return None;
         }
         if let Some(entry) = command.entry_point().ok()? {
-            if entry_point || entry.entryoff.get(endian) >= bytes.len() as u64 {
+            if entry_point.replace(entry.entryoff.get(endian)).is_some() {
                 return None;
             }
-            entry_point = true;
+        }
+        if let Some((segment, _)) = command.segment_64().ok()? {
+            if segment.segname == *b"__TEXT\0\0\0\0\0\0\0\0\0\0"
+                && (segment.fileoff.get(endian) != 0
+                    || text_base.replace(segment.vmaddr.get(endian)).is_some())
+            {
+                return None;
+            }
         }
     }
-    (macos && entry_point).then_some(subtype)
+    if minimum? > host {
+        return None;
+    }
+
+    // dyld resolves LC_MAIN relative to the preferred __TEXT load address.
+    let address = text_base?.checked_add(entry_point?)?;
+    file_backed_entry(&file, address, bytes.len() as u64)?;
+    Some(subtype)
+}
+
+fn file_backed_entry(
+    file: &MachOFile64<'_, LittleEndian>,
+    address: u64,
+    file_len: u64,
+) -> Option<()> {
+    let endian = file.endian();
+    let metadata_end = std::mem::size_of::<macho::MachHeader64<LittleEndian>>() as u64
+        + u64::from(file.macho_header().sizeofcmds.get(endian));
+    let mut commands = file.macho_load_commands().ok()?;
+    let mut found = false;
+    while let Some(command) = commands.next().ok()? {
+        let Some((segment, _)) = command.segment_64().ok()? else {
+            continue;
+        };
+        let start = segment.vmaddr.get(endian);
+        let virtual_size = segment.vmsize.get(endian);
+        if !(start..start.checked_add(virtual_size)?).contains(&address) {
+            continue;
+        }
+        let file_start = segment.fileoff.get(endian);
+        let file_size = segment.filesize.get(endian);
+        let within_segment = address - start;
+        if found
+            || segment.initprot.get(endian).0 & macho::VM_PROT_EXECUTE.0 == 0
+            || segment.maxprot.get(endian).0 & macho::VM_PROT_EXECUTE.0 == 0
+            || segment.flags.get(endian).0 & macho::SG_HIGHVM.0 != 0
+            || file_size > virtual_size
+            || file_start.checked_add(file_size)? > file_len
+            || within_segment >= file_size
+            || file_start.checked_add(within_segment)? < metadata_end
+        {
+            return None;
+        }
+        found = true;
+    }
+    found.then_some(())
 }
 
 #[cfg(test)]
@@ -357,15 +491,13 @@ mod tests {
     const VERSION: &str = "2.1.0";
     const BINARY: &str = "product";
 
-    fn thin(
-        cpu: macho::CpuType,
-        subtype: macho::CpuSubtypeId,
-        platform: macho::Platform,
-    ) -> Vec<u8> {
+    const TEST_HOST: MacOsVersion = [14, 0, 0];
+
+    fn segment_free() -> Vec<u8> {
         [
             macho::MH_MAGIC_64,
-            cpu.0,
-            subtype.0,
+            macho::CPU_TYPE_ARM64.0,
+            macho::CPU_SUBTYPE_ARM64_ALL.0,
             macho::MH_EXECUTE.0,
             2,
             48,
@@ -373,8 +505,8 @@ mod tests {
             0,
             macho::LC_BUILD_VERSION.0,
             24,
-            platform.0,
-            0,
+            macho::PLATFORM_MACOS.0,
+            macho::Version::new(14, 0, 0).0,
             0,
             0,
             macho::LC_MAIN.0,
@@ -390,20 +522,34 @@ mod tests {
         .collect()
     }
 
+    fn compile_executable(architecture: &str, minimum: &str) -> Vec<u8> {
+        let fixture = TempDir::new().unwrap();
+        let source = fixture.path().join("main.c");
+        let executable = fixture.path().join("main");
+        fs::write(&source, "int main(void) { return 0; }\n").unwrap();
+        let status = std::process::Command::new("/usr/bin/clang")
+            .args(["-arch", architecture])
+            .arg(format!("-mmacosx-version-min={minimum}"))
+            .arg(&source)
+            .arg("-o")
+            .arg(&executable)
+            .status()
+            .unwrap();
+        assert!(status.success(), "link the {architecture} test executable");
+        fs::read(executable).unwrap()
+    }
+
     fn arm64() -> Vec<u8> {
-        thin(
-            macho::CPU_TYPE_ARM64,
-            macho::CPU_SUBTYPE_ARM64_ALL,
-            macho::PLATFORM_MACOS,
-        )
+        static ARM: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        ARM.get_or_init(|| compile_executable("arm64", "14.0"))
+            .clone()
     }
 
     fn intel() -> Vec<u8> {
-        thin(
-            macho::CPU_TYPE_X86_64,
-            macho::CPU_SUBTYPE_X86_64_ALL,
-            macho::PLATFORM_MACOS,
-        )
+        static INTEL: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        INTEL
+            .get_or_init(|| compile_executable("x86_64", "10.13"))
+            .clone()
     }
 
     fn append(tar: &mut Builder<GzEncoder<Vec<u8>>>, path: &str, bytes: &[u8], mode: u32) {
@@ -419,11 +565,22 @@ mod tests {
         binary: &[u8],
         extra: impl FnOnce(&mut Builder<GzEncoder<Vec<u8>>>),
     ) -> Vec<u8> {
+        archive_with_metadata(id, version, binary, |_| {}, extra)
+    }
+
+    fn archive_with_metadata(
+        id: &str,
+        version: &str,
+        binary: &[u8],
+        metadata_override: impl FnOnce(&mut plist::Dictionary),
+        extra: impl FnOnce(&mut Builder<GzEncoder<Vec<u8>>>),
+    ) -> Vec<u8> {
         let mut tar = Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
         let mut metadata = plist::Dictionary::new();
         metadata.insert("CFBundleIdentifier".into(), id.into());
         metadata.insert("CFBundleShortVersionString".into(), version.into());
         metadata.insert("CFBundleExecutable".into(), BINARY.into());
+        metadata_override(&mut metadata);
         let mut info = Vec::new();
         plist::to_writer_binary(&mut info, &metadata).unwrap();
         append(&mut tar, "Product.app/Contents/Info.plist", &info, 0o644);
@@ -439,7 +596,16 @@ mod tests {
 
     fn accepts(bytes: &[u8], cpu: macho::CpuType) -> bool {
         let stage = TempDir::new().unwrap();
-        verify_in(bytes, ID, VERSION, OsStr::new(BINARY), stage.path(), cpu).is_ok()
+        verify_in(
+            bytes,
+            ID,
+            VERSION,
+            OsStr::new(BINARY),
+            stage.path(),
+            cpu,
+            TEST_HOST,
+        )
+        .is_ok()
     }
 
     #[test]
@@ -455,51 +621,175 @@ mod tests {
             make_archive("com.example.different", VERSION, &arm64(), |_| {}),
             make_archive(ID, "2.0.0", &arm64(), |_| {}),
             make_archive(ID, VERSION, b"not a binary", |_| {}),
-            make_archive(
-                ID,
-                VERSION,
-                &thin(
-                    macho::CPU_TYPE_ARM64,
-                    macho::CPU_SUBTYPE_ARM64_ALL,
-                    macho::PLATFORM_IOS,
-                ),
-                |_| {},
-            ),
+            make_archive(ID, VERSION, &segment_free(), |_| {}),
         ] {
             assert!(!accepts(&bytes, macho::CPU_TYPE_ARM64));
         }
     }
 
     #[test]
+    fn checks_general_and_selected_architecture_plist_deployment() {
+        let archive =
+            |minimum: Option<&str>, arm_minimum: Option<&str>, intel_minimum: Option<&str>| {
+                archive_with_metadata(
+                    ID,
+                    VERSION,
+                    &arm64(),
+                    |info| {
+                        if let Some(minimum) = minimum {
+                            info.insert("LSMinimumSystemVersion".into(), minimum.into());
+                        }
+                        let mut architectures = plist::Dictionary::new();
+                        if let Some(minimum) = arm_minimum {
+                            architectures.insert("arm64".into(), minimum.into());
+                        }
+                        if let Some(minimum) = intel_minimum {
+                            architectures.insert("x86_64".into(), minimum.into());
+                        }
+                        info.insert(
+                            "LSMinimumSystemVersionByArchitecture".into(),
+                            architectures.into(),
+                        );
+                    },
+                    |_| {},
+                )
+            };
+        for (general, arm, intel, accepted) in [
+            (Some("14"), Some("14.0.0"), Some("15.0"), true),
+            (Some("14.0.1"), None, None, false),
+            (None, Some("14.1"), None, false),
+            (Some("14.0."), None, None, false),
+            (None, Some("+14.0"), None, false),
+        ] {
+            assert_eq!(
+                accepts(&archive(general, arm, intel), macho::CPU_TYPE_ARM64),
+                accepted
+            );
+        }
+    }
+
+    #[test]
+    fn compares_modern_and_legacy_macho_minimum_with_the_stubbed_host() {
+        assert!(!compatible_executable(
+            &arm64(),
+            macho::CPU_TYPE_ARM64,
+            [13, 9, 9]
+        ));
+        assert!(compatible_executable(
+            &arm64(),
+            macho::CPU_TYPE_ARM64,
+            TEST_HOST
+        ));
+        assert!(!compatible_executable(
+            &intel(),
+            macho::CPU_TYPE_X86_64,
+            [10, 12, 9]
+        ));
+        assert!(compatible_executable(
+            &intel(),
+            macho::CPU_TYPE_X86_64,
+            [10, 13, 0]
+        ));
+    }
+
+    #[test]
+    fn rejects_an_entry_without_file_backed_executable_code() {
+        let native = arm64();
+        let file = MachOFile64::<LittleEndian>::parse(native.as_slice()).unwrap();
+        let mut commands = file.macho_load_commands().unwrap();
+        let mut text_segment = None;
+        let mut entry = None;
+        while let Some(command) = commands.next().unwrap() {
+            if let Some((segment, _)) = command.segment_64().unwrap() {
+                if segment.segname == *b"__TEXT\0\0\0\0\0\0\0\0\0\0" {
+                    text_segment = Some(command.offset() as usize);
+                }
+            }
+            if command.cmd() == macho::LC_MAIN {
+                entry = Some(command.offset() as usize);
+            }
+        }
+        let text = text_segment.unwrap();
+        let entry = entry.unwrap();
+        let mutations = [
+            (
+                text + std::mem::offset_of!(macho::SegmentCommand64<LittleEndian>, filesize),
+                8,
+            ),
+            (
+                text + std::mem::offset_of!(macho::SegmentCommand64<LittleEndian>, initprot),
+                4,
+            ),
+            (
+                entry + std::mem::offset_of!(macho::EntryPointCommand<LittleEndian>, entryoff),
+                8,
+            ),
+        ];
+        for (offset, width) in mutations {
+            let mut malformed = native.clone();
+            malformed[offset..offset + width].fill(0);
+            assert!(!compatible_executable(
+                &malformed,
+                macho::CPU_TYPE_ARM64,
+                TEST_HOST
+            ));
+        }
+    }
+
+    #[test]
     fn accepts_real_native_image_and_universal_binary_slices() {
         let exe = fs::read(std::env::current_exe().unwrap()).unwrap();
-        assert!(compatible_executable(&exe, native_cpu()));
+        let host = crate::env::macos_product_version()
+            .as_deref()
+            .and_then(parse_macos_version)
+            .unwrap();
+        assert!(compatible_executable(&exe, native_cpu(), host));
+        let arm = arm64();
+        let x86 = intel();
+        let arm_offset = 4096_u32;
+        let x86_offset = (arm_offset + arm.len() as u32).next_multiple_of(4096);
         let mut fat: Vec<u8> = [
             macho::FAT_MAGIC,
             2,
             macho::CPU_TYPE_ARM64.0,
             macho::CPU_SUBTYPE_ARM64_ALL.0,
-            64,
-            84,
-            2,
+            arm_offset,
+            arm.len() as u32,
+            12,
             macho::CPU_TYPE_X86_64.0,
             macho::CPU_SUBTYPE_X86_64_ALL.0,
-            148,
-            84,
-            2,
+            x86_offset,
+            x86.len() as u32,
+            12,
         ]
         .into_iter()
         .flat_map(u32::to_be_bytes)
         .collect();
-        fat.resize(64, 0);
-        fat.extend(arm64());
-        fat.extend(intel());
+        fat.resize(arm_offset as usize, 0);
+        fat.extend(arm);
+        fat.resize(x86_offset as usize, 0);
+        fat.extend(x86);
         let bytes = make_archive(ID, VERSION, &fat, |_| {});
         assert!(accepts(&bytes, macho::CPU_TYPE_ARM64));
         assert!(accepts(&bytes, macho::CPU_TYPE_X86_64));
+        assert!(compatible_executable(
+            &fat,
+            macho::CPU_TYPE_X86_64,
+            [13, 9, 9]
+        ));
+        assert!(!compatible_executable(
+            &fat,
+            macho::CPU_TYPE_ARM64,
+            [13, 9, 9]
+        ));
         // A fat table cannot relabel an otherwise incompatible image.
-        fat[64 + 4..64 + 8].copy_from_slice(&macho::CPU_TYPE_X86_64.0.to_le_bytes());
-        assert!(!compatible_executable(&fat, macho::CPU_TYPE_ARM64));
+        let cpu_offset = arm_offset as usize + 4;
+        fat[cpu_offset..cpu_offset + 4].copy_from_slice(&macho::CPU_TYPE_X86_64.0.to_le_bytes());
+        assert!(!compatible_executable(
+            &fat,
+            macho::CPU_TYPE_ARM64,
+            TEST_HOST
+        ));
     }
 
     #[test]
@@ -560,6 +850,7 @@ mod tests {
                 OsStr::new(BINARY),
                 stage.path(),
                 macho::CPU_TYPE_ARM64,
+                TEST_HOST,
             );
             assert_eq!(result.is_ok(), accepted, "{target}: {result:?}");
         }
@@ -605,12 +896,8 @@ mod tests {
         let executable = parent.join("Product.app/Contents/MacOS/product");
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         fs::set_permissions(&parent, fs::Permissions::from_mode(0o555)).unwrap();
-        let binary = if native_cpu() == macho::CPU_TYPE_ARM64 {
-            arm64()
-        } else {
-            intel()
-        };
-        let bytes = make_archive(ID, VERSION, &binary, |_| {});
+        let executable_bytes = fs::read(std::env::current_exe().unwrap()).unwrap();
+        let bytes = make_archive(ID, VERSION, &executable_bytes, |_| {});
         let result = verify(&bytes, ID, VERSION, &executable);
         fs::set_permissions(&parent, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(result.is_ok());
@@ -645,5 +932,11 @@ mod tests {
 <key>CFBundleShortVersionString</key><string>2.1.0</string>
 </dict></plist>"#;
         assert!(plist::from_bytes::<BundleInfo>(duplicate).is_err());
+        let ambiguous_architecture = br#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>arm64</key><string>15.0</string>
+<key>arm64</key><string>14.0</string>
+</dict></plist>"#;
+        assert!(plist::from_bytes::<MinimumByArchitecture>(ambiguous_architecture).is_err());
     }
 }

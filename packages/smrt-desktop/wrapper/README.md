@@ -656,9 +656,9 @@ cargo test --locked
   `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.
   It creates a disposable app and updater key, then exercises native
   verification and replacement after transport. It checks that signed
-  wrong-product and wrong-CPU packages leave the original companion healthy,
-  and that a compatible package replaces the app and relaunches with its
-  state intact.
+  wrong-product, wrong-CPU and newer-macOS packages leave the original
+  companion healthy. A compatible package replaces the app and relaunches with
+  its state intact.
 - `.github/workflows/desktop-wrapper.yml` runs the same three commands on Ubuntu
   for changes under `packages/smrt-desktop/wrapper/` only. It is path filtered
   and is not a required check. The build and release workflow is described

@@ -78,7 +78,6 @@ fn is_dns_label(label: &str) -> bool {
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub(crate) mod macos {
     use super::CloudOrigin;
-    use std::ffi::CStr;
 
     extern "C" {
         fn CC_SHA256(data: *const libc::c_void, len: u32, digest: *mut u8) -> *mut u8;
@@ -87,24 +86,10 @@ pub(crate) mod macos {
     /// Reject older and indeterminate versions before Wry can fall back to
     /// WKWebsiteDataStore::defaultDataStore, which holds local mode's cookies.
     pub(crate) fn require_named_store() -> Result<(), &'static str> {
-        let mut value = [0u8; 32];
-        let mut size = value.len();
-        // SAFETY: All pointers refer to live buffers with their declared
-        // lengths. The null new-value pointer makes this a read-only query.
-        let status = unsafe {
-            libc::sysctlbyname(
-                c"kern.osproductversion".as_ptr(),
-                value.as_mut_ptr().cast(),
-                &mut size,
-                std::ptr::null_mut(),
-                0,
-            )
-        };
-        let version = value
-            .get(..size)
-            .and_then(|value| CStr::from_bytes_with_nul(value).ok())
-            .and_then(|version| version.to_str().ok());
-        if status == 0 && version.is_some_and(supports_named_store) {
+        if crate::env::macos_product_version()
+            .as_deref()
+            .is_some_and(supports_named_store)
+        {
             Ok(())
         } else {
             Err("cloudOrigin requires macOS 14 or later")

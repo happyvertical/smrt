@@ -12,6 +12,29 @@ use std::path::{Path, PathBuf};
 
 use crate::manifest::SidecarManifest;
 
+/// Read the actual running macOS product version directly from the kernel.
+#[cfg(target_os = "macos")]
+pub(crate) fn macos_product_version() -> Option<String> {
+    let mut value = [0u8; 32];
+    let mut size = value.len();
+    // SAFETY: The output buffer and its length are live. A null new-value
+    // pointer makes this a read-only query, independent of process environment.
+    let status = unsafe {
+        libc::sysctlbyname(
+            c"kern.osproductversion".as_ptr(),
+            value.as_mut_ptr().cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    let product = std::ffi::CStr::from_bytes_with_nul(value.get(..size)?).ok()?;
+    product.to_str().ok().map(str::to_owned)
+}
+
 /// The reserved environment name that carries the launch secret to the sidecar.
 pub const OWNER_LINK_SECRET_ENV: &str = "SMRT_DESKTOP_OWNER_LINK_SECRET";
 

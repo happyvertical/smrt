@@ -26,7 +26,7 @@ const NEW: &str = "2.0.0";
 const APP: &str = "Fixture.app";
 const EXECUTABLE: &str = "Contents/MacOS/updater-fixture";
 const VERSION_MARKER: &str = "Contents/Resources/version.txt";
-const SCENARIOS: [&str; 3] = ["wrong-id", "wrong-arch", "compatible"];
+const SCENARIOS: [&str; 4] = ["wrong-id", "wrong-arch", "newer-macos", "compatible"];
 
 pub(crate) fn run() {
     let mut args = std::env::args_os().skip(1);
@@ -59,19 +59,32 @@ fn orchestrate() {
         "generate fixture updater key",
     );
 
-    make_app(&installed, ID, OLD, &own_executable);
+    make_app(&installed, ID, OLD, &own_executable, None);
+    let host = crate::env::macos_product_version().expect("the actual host macOS version");
     let other_cpu = opposite_architecture_binary(&root);
-    for (case, id, executable) in [
+    for (case, id, executable, minimum) in [
         (
             "wrong-id",
             "com.example.other-product",
             own_executable.as_path(),
+            None,
         ),
-        ("wrong-arch", ID, other_cpu.as_path()),
-        ("compatible", ID, own_executable.as_path()),
+        ("wrong-arch", ID, other_cpu.as_path(), None),
+        (
+            "newer-macos",
+            ID,
+            own_executable.as_path(),
+            Some("9999.0.0"),
+        ),
+        (
+            "compatible",
+            ID,
+            own_executable.as_path(),
+            Some(host.as_str()),
+        ),
     ] {
         let candidate = root.join(case).join(APP);
-        make_app(&candidate, id, NEW, executable);
+        make_app(&candidate, id, NEW, executable, minimum);
         let archive = root.join(format!("{case}.app.tar.gz"));
         let gzip = GzEncoder::new(fs::File::create(&archive).unwrap(), Compression::fast());
         let mut tar = tar::Builder::new(gzip);
@@ -100,7 +113,8 @@ fn orchestrate() {
         checked(
             Command::new(installed.join(EXECUTABLE))
                 .arg(phase)
-                .arg(&root),
+                .arg(&root)
+                .env("SYSTEM_VERSION_COMPAT", "1"),
             "launch disposable app",
         );
     }
@@ -133,7 +147,7 @@ fn opposite_architecture_binary(root: &Path) -> PathBuf {
     executable
 }
 
-fn make_app(app: &Path, id: &str, version: &str, executable: &Path) {
+fn make_app(app: &Path, id: &str, version: &str, executable: &Path, minimum: Option<&str>) {
     let binary = app.join(EXECUTABLE);
     let marker = app.join(VERSION_MARKER);
     fs::create_dir_all(binary.parent().unwrap()).unwrap();
@@ -150,6 +164,9 @@ fn make_app(app: &Path, id: &str, version: &str, executable: &Path) {
         ("CFBundleVersion", version),
     ] {
         plist.insert(key.into(), value.into());
+    }
+    if let Some(minimum) = minimum {
+        plist.insert("LSMinimumSystemVersion".into(), minimum.into());
     }
     plist::to_file_xml(app.join("Contents/Info.plist"), &plist).unwrap();
     fs::write(marker, version).unwrap();
