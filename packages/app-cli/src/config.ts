@@ -502,7 +502,7 @@ export async function requestJsonResult<T = unknown>(
         response.status >= 500 ||
           response.status === 408 ||
           response.status === 429,
-        `HTTP ${response.status}: ${response.statusText}`,
+        httpErrorMessage(response, parsed),
       ),
     );
   }
@@ -512,6 +512,22 @@ export async function requestJsonResult<T = unknown>(
     result: parsed as T,
     metadata: metadataFromResponse(parsed, response.headers, 'ok', false),
   };
+}
+
+/**
+ * Fallback message for an HTTP failure. `statusText` is empty over HTTP/2, so a
+ * plain-text error body (for example the CSRF guard's) is the only explanation:
+ * include a short redacted snippet of it.
+ */
+function httpErrorMessage(response: Response, parsed: unknown): string {
+  const snippet =
+    typeof parsed === 'string'
+      ? parsed.trim().replace(/\s+/gu, ' ').slice(0, 200)
+      : '';
+  const detail = response.statusText || snippet;
+  return detail
+    ? `HTTP ${response.status}: ${detail}`
+    : `HTTP ${response.status}`;
 }
 
 /** Redact conventional credential fields before emitting transport metadata. */
