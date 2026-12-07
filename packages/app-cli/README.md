@@ -76,6 +76,8 @@ The resulting CLI includes:
 acme auth login [--server <url>] [--no-open]
 acme auth status
 acme auth logout
+acme auth sessions [list]          # your own sign-in sessions
+acme auth sessions revoke <handle> # sign one out
 acme resources [--json] [--debug]
 acme mcp
 acme <resource> <command> [flags]

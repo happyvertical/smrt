@@ -88,7 +88,12 @@ export {
   type SchemaSupportStatus,
 } from './parser.js';
 
-import { runAuthLogin, runAuthLogout, runAuthStatus } from './commands/auth.js';
+import {
+  runAuthLogin,
+  runAuthLogout,
+  runAuthSessions,
+  runAuthStatus,
+} from './commands/auth.js';
 import { runMcpCommand } from './commands/mcp.js';
 import { runResourcesCommand } from './commands/resources.js';
 import { invokeCommand } from './invoke.js';
@@ -302,8 +307,9 @@ async function dispatchCli(
     if (sub === 'login') return runAuthLogin(opts, rest.slice(1));
     if (sub === 'status') return runAuthStatus(opts);
     if (sub === 'logout') return runAuthLogout(opts);
+    if (sub === 'sessions') return runAuthSessions(opts, rest.slice(1));
     throw new Error(
-      'Usage: auth login [--server <url>] [--no-open] | status | logout',
+      'Usage: auth login [--server <url>] [--no-open] | status | logout | sessions [list] | sessions revoke <handle>',
     );
   }
 
@@ -467,6 +473,8 @@ function printUsage(
   out.write(`  ${name} auth login [--server <url>] [--no-open]\n`);
   out.write(`  ${name} auth status\n`);
   out.write(`  ${name} auth logout\n`);
+  out.write(`  ${name} auth sessions [list]\n`);
+  out.write(`  ${name} auth sessions revoke <handle>\n`);
   out.write(`  ${name} resources [--json] [--debug]\n`);
   out.write(
     `  ${name} <resource> <command> [id] [--flags...] [json-payload]\n`,

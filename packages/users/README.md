@@ -458,6 +458,37 @@ const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never'
   `SessionService.destroySession` or `destroyAllUserSessions`. Sessions are read
   from storage on every load, so revocation applies to the next request.
 
+### Your own sign-in sessions
+
+A person lists and revokes their own browser and terminal sessions over REST,
+MCP and CLI. No operation takes a user, and no session id or token is returned:
+each session has a one-way `handle`, with `kind`, `label` (untrusted device
+text), `current`, `scoped`, `createdAt`, `lastUsedAt`, `expiresAt` and
+`neverExpires`.
+
+```ts
+// REST: GET /api/cli/auth/sessions, DELETE /api/cli/auth/sessions/:handle
+const own = createAccountSessionHandlers({ db }); // own.list, own.revoke
+
+// MCP: account_sessions_list, account_sessions_revoke
+const tools = createAccountSessionMcpTools({
+  service: () => AccountSessionService.create({ db }),
+  sessionId: (principal) => lookUpSessionBehind(principal), // server state only
+}).map(toMcpWorkflowTool);
+```
+
+CLI: `<app> auth sessions [list]` and `<app> auth sessions revoke <handle>`.
+
+- A session with a permission ceiling needs `account.sessions.read` or
+  `account.sessions.revoke` in it (`ACCOUNT_SESSION_PERMISSIONS`). One without
+  a ceiling needs no role grant. Layered and PIN sessions are refused.
+- Revocation applies to the session's next request, never-expiring ones
+  included, and ends sessions layered on it.
+- `AccountSecurityPanel`: pass `handle` as `AccountSession.id`, and call the
+  `DELETE` route from `adapter.revokeSession`.
+- The generated `Session` model deliberately has no `list` operation: its rows
+  are credentials. The recipe's "Security sessions" entry is not a list screen.
+
 ### Scoping a terminal approval
 
 The approver's host decides, on the server, what the terminal may do:

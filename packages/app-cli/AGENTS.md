@@ -26,6 +26,8 @@ Application CLI support for SMRT-based apps.
   is the `smrt-mcp-bridge` bin with every dependency inlined: a desktop bundle
   ships it byte for byte, so it must import only Node built-ins.
   `postbuild.mjs` runs it alone and fails the build otherwise.
+- `auth sessions` calls `/api/cli/auth/sessions` (smrt-users
+  `createAccountSessionHandlers`). Only a session handle goes into a URL.
 - Keep command output stream-injectable so tests can assert behavior without writing to the real terminal.
 
 ## Gotchas

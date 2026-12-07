@@ -21,6 +21,7 @@ are not prerequisites for unrelated user-package work.
 | `src/services/oauth-cimd.ts`, `src/services/oauth-cimd-fetch.ts` | opt-in Client ID Metadata Documents for the SDK OAuth server (#5081): required origin policy, SSRF-pinned fetch, cache | [agents/oauth-authorization.md](agents/oauth-authorization.md#client-id-metadata-documents-5081) |
 | `src/services/ServicePrincipalService.ts` | non-login service principals (#5245): tenant-bound, idempotent per key, permanent retire; sessions refused at mint and resolve | [agents/service-principals.md](agents/service-principals.md) |
 | Credential delegation | issuer appointments/lineage | [contract](agents/credential-delegation.md) |
+| `AccountSessionService` (own sessions) | no session ids in or out | README |
 | `src/retention.ts` | expired session/token/CLI-auth reaping and retention sweep wiring | [agents/retention.md](agents/retention.md) |
 
 ## Models and authority
@@ -201,8 +202,7 @@ are not prerequisites for unrelated user-package work.
 ## Entry points and validation
 
 `src/sveltekit/` owns `createSessionHandler`, `createSessionCookie`,
-`destroySessionCookie`, and `switchSessionTenant`. Use README integration examples
-rather than copying application setup into these instructions.
+`destroySessionCookie`, and `switchSessionTenant`; examples are in the README.
 
 From the repository root:
 

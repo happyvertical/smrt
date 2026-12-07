@@ -10,8 +10,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runAuthLogin, runAuthStatus } from '../commands/auth.js';
-import type { CliConfigContext } from '../config.js';
+import {
+  runAuthLogin,
+  runAuthSessions,
+  runAuthStatus,
+} from '../commands/auth.js';
+import { type CliConfigContext, getStoredToken, saveAuth } from '../config.js';
 
 function buf() {
   const chunks: Buffer[] = [];
@@ -287,5 +291,67 @@ describe('runAuthStatus with an agent credential', () => {
     } finally {
       global.fetch = realFetch;
     }
+  });
+});
+
+describe('auth sessions (#6027)', () => {
+  const handle = `sh_${'a'.repeat(32)}`;
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function signedIn(body: unknown) {
+    await saveAuth(
+      context,
+      'https://example.test',
+      'fixture-token',
+      'https://example.test',
+    );
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+  const run = (args: string[], out = buf()) =>
+    runAuthSessions({ context, stdout: out as never }, args).then(() =>
+      out.contents(),
+    );
+
+  it('lists with the stored bearer', async () => {
+    const fetchMock = await signedIn({ sessions: [{ handle }] });
+    expect(await run([])).toContain(handle);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://example.test/api/cli/auth/sessions');
+    expect(new Headers(init?.headers).get('authorization')).toBe(
+      'Bearer fixture-token',
+    );
+  });
+
+  it('revokes by handle and keeps the token unless it was this one', async () => {
+    const fetchMock = await signedIn({ revoked: true, current: false });
+    await run(['revoke', handle]);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `https://example.test/api/cli/auth/sessions/${handle}`,
+    );
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('DELETE');
+    expect(await getStoredToken(context)).toBe('fixture-token');
+    await signedIn({ revoked: true, current: true });
+    await run(['revoke', handle]);
+    expect(await getStoredToken(context)).toBeFalsy();
+  });
+
+  it.each([
+    [['revoke']],
+    [['revoke', '0f8fad5b-d9cb-469f-a165-70867728950e']],
+    [['revoke', handle, 'extra']],
+    [['list', 'extra']],
+    [['delete', handle]],
+  ])('refuses %j without a request', async (args) => {
+    const fetchMock = await signedIn({});
+    await expect(run(args)).rejects.toThrow('Usage');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

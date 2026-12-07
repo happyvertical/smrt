@@ -1635,6 +1635,10 @@ const NO_STORE_HEADERS: Record<string, string> = {
 };
 
 export {
+  type AccountSessionRequestEvent,
+  createAccountSessionHandlers,
+} from './account-session-handlers.js';
+export {
   createOAuthHandlers,
   type OAuthHandlerEvent,
   type OAuthHandlerOptions,

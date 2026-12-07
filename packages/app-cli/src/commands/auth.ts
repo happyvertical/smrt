@@ -239,6 +239,45 @@ export async function runAuthLogout(
   stdout.write(`${JSON.stringify({ authenticated: false }, null, 2)}\n`);
 }
 
+/**
+ * `auth sessions [list]` and `auth sessions revoke <handle>`: the signed-in
+ * person's own sessions, from `/api/cli/auth/sessions` (smrt-users
+ * `createAccountSessionHandlers`).
+ */
+export async function runAuthSessions(
+  options: AuthCommandsOptions,
+  args: string[],
+): Promise<void> {
+  const stdout = options.stdout ?? process.stdout;
+  const [verb = 'list', handle, ...extra] = args;
+  const path = '/api/cli/auth/sessions';
+  let result: Record<string, unknown>;
+  if (verb === 'list' && handle === undefined) {
+    result = await requestJson(
+      options.context,
+      path,
+      { method: 'GET' },
+      { requireAuth: true },
+    );
+  } else if (
+    verb === 'revoke' &&
+    extra.length === 0 &&
+    // Only a handle goes into a URL, never a session id or token.
+    /^sh_[0-9a-f]{32}$/.test(handle ?? '')
+  ) {
+    result = await requestJson(
+      options.context,
+      `${path}/${handle}`,
+      { method: 'DELETE' },
+      { requireAuth: true },
+    );
+    if (result.current === true) await clearStoredToken(options.context);
+  } else {
+    throw new Error('Usage: auth sessions [list] | revoke <handle>');
+  }
+  stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+}
+
 /* ── argv ─────────────────────────────────────────────────────────────── */
 
 function parseAuthLoginArgs(

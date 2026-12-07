@@ -173,6 +173,14 @@ export class SessionCollection extends SmrtCollection<Session> {
     return (result.rows ?? []).map((row) => String(row.id));
   }
 
+  /**
+   * Ids of every ACTIVE session row of `userId`, unbounded by list limits.
+   * Ids are bearer credentials: server use only.
+   */
+  async findActiveIdsByUser(userId: string): Promise<string[]> {
+    return this.activeSessionIds('user_id', userId);
+  }
+
   async findChildren(parentSessionId: string): Promise<Session[]> {
     // `parentSessionId` is a sensitive field (it is the parent's bearer), so
     // it cannot be a list() filter; ids come from the unbounded raw read.
