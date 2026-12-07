@@ -219,6 +219,29 @@ describe('Application Design Standard review rules (#6000)', () => {
         finding.evidence.map((entry: { line: number }) => entry.line),
       ).toEqual([5, 6, 7, 8]);
     });
+
+    it('detects POST forms and container-media overrides after inline Svelte block closers ({/if}</section>)', async () => {
+      const dir = await createTempConsumer({
+        'src/routes/inline-closer/+page.svelte': [
+          '<script lang="ts">let show = true; let count = 1;</script>',
+          '<section>{#if show}<span>{count++ / 2}</span>{/if}</section>',
+          '<form method=post action=?/one><button>One</button></form>',
+          '<form method=post action=?/two><button>Two</button></form>',
+          '<form method=post action=?/three><button>Three</button></form>',
+          '<form method=post action=?/four><button>Four</button></form>',
+          '<style>',
+          '  @container (min-width: 34rem) { .row { display: grid; } }',
+          '  @media (max-width: 48rem) { .row { display: block; } }',
+          '</style>',
+        ].join('\n'),
+      });
+
+      const parsed = JSON.parse(await reviewSmrtProject({ directory: dir }));
+      const codes = parsed.findings.map((item: { code: string }) => item.code);
+
+      expect(codes).toContain('design/kitchen-sink-route');
+      expect(codes).toContain('design/container-media-override');
+    });
   });
 
   describe('design/container-media-override', () => {
@@ -536,6 +559,94 @@ describe('Application Design Standard review rules (#6000)', () => {
         wholeDirRegexParsed.findings.map((item: { code: string }) => item.code),
       ).not.toContain('design/smrt-vite-watch-loop');
     });
+
+    it('handles compound serve conditions, spread overwrite order in both directions, and incompatible start-anchor regexes', async () => {
+      // 1. Compound condition `command === 'serve' && mode === 'test'` leaves ordinary `serve` unguarded.
+      const compoundDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig(({ command, mode }) => {',
+          "  if (command === 'serve' && mode === 'test') {",
+          '    return { plugins: [sveltekit(), smrtPlugin()], server: { watch: null } };',
+          '  }',
+          '  return { plugins: [sveltekit(), smrtPlugin()] };',
+          '});',
+        ].join('\n'),
+      });
+      const compoundParsed = JSON.parse(
+        await reviewSmrtProject({ directory: compoundDir }),
+      );
+      expect(
+        compoundParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      // 2a. Spread AFTER `server: { watch: null }` overwrites `server` and re-enables watching.
+      const spreadOverwritesGuardDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'const overrides = { server: { port: 5173 } };',
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          '  server: { watch: null },',
+          '  ...overrides,',
+          '});',
+        ].join('\n'),
+      });
+      const spreadOverwritesParsed = JSON.parse(
+        await reviewSmrtProject({ directory: spreadOverwritesGuardDir }),
+      );
+      expect(
+        spreadOverwritesParsed.findings.map(
+          (item: { code: string }) => item.code,
+        ),
+      ).toContain('design/smrt-vite-watch-loop');
+
+      // 2b. Spread BEFORE `server: { watch: null }` is overwritten by the explicit guard.
+      const guardOverwritesSpreadDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'const overrides = { server: { port: 5173 } };',
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          '  ...overrides,',
+          '  server: { watch: null },',
+          '});',
+        ].join('\n'),
+      });
+      const guardOverwritesParsed = JSON.parse(
+        await reviewSmrtProject({ directory: guardOverwritesSpreadDir }),
+      );
+      expect(
+        guardOverwritesParsed.findings.map(
+          (item: { code: string }) => item.code,
+        ),
+      ).not.toContain('design/smrt-vite-watch-loop');
+
+      // 3. `/^\.smrt/` fails against Vite's absolute watcher paths (`/abs/path/.smrt`), whereas `/^.*\/\.smrt(?:\/|$)/` covers it.
+      const badAnchorDir = await createTempConsumer({
+        'vite.config.ts': [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+          "import { defineConfig } from 'vite';",
+          'export default defineConfig({',
+          '  plugins: [sveltekit(), smrtPlugin()],',
+          '  server: { watch: { ignored: [/^\\.smrt/] } },',
+          '});',
+        ].join('\n'),
+      });
+      const badAnchorParsed = JSON.parse(
+        await reviewSmrtProject({ directory: badAnchorDir }),
+      );
+      expect(
+        badAnchorParsed.findings.map((item: { code: string }) => item.code),
+      ).toContain('design/smrt-vite-watch-loop');
+    });
   });
 
   describe('linear scaling on large generated Svelte routes', () => {
@@ -633,6 +744,53 @@ describe('Application Design Standard review rules (#6000)', () => {
       expect(findings[0]?.evidence).toHaveLength(201);
       expect(findings[1]?.evidence).toHaveLength(200);
       expect(elapsedMs).toBeLessThan(400);
+    });
+
+    it('deduplicates shared diamond conditionals and bounds distinct combinatorial branch explosions safely', () => {
+      // 40-step shared diamond (`2^40` naive paths, 1 deduplicated branch) resolves cleanly as guarded.
+      const sharedDiamondConfig = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+        'const d0 = { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/.smrt/**"] } } };',
+        ...Array.from(
+          { length: 40 },
+          (_, idx) => `const d${idx + 1} = flag${idx} ? d${idx} : d${idx};`,
+        ),
+        'export default d40;',
+      ].join('\n');
+
+      // 30-step distinct combinatorial diamond (`2^30` distinct configs) hits budget cap cleanly and preserves unknown (reports finding).
+      const combinatorialExplosionConfig = [
+        "import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';",
+        'const e0 = { plugins: [smrtPlugin()], server: { watch: { ignored: ["**/.smrt/**"] } } };',
+        ...Array.from(
+          { length: 30 },
+          (_, idx) =>
+            `const e${idx + 1} = flag${idx} ? { ...e${idx}, k${idx}: 1 } : { ...e${idx}, k${idx}: 2 };`,
+        ),
+        'export default e30;',
+      ].join('\n');
+
+      const started = performance.now();
+      const findings = findDesignStandardViolations(
+        [
+          {
+            path: '/project/apps/shared-diamond/vite.config.ts',
+            packageDir: '/project/apps/shared-diamond',
+            content: sharedDiamondConfig,
+          },
+          {
+            path: '/project/apps/combinatorial/vite.config.ts',
+            packageDir: '/project/apps/combinatorial',
+            content: combinatorialExplosionConfig,
+          },
+        ],
+        '/project',
+      );
+      const elapsedMs = performance.now() - started;
+
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.file).toBe('apps/combinatorial/vite.config.ts:2');
+      expect(elapsedMs).toBeLessThan(200);
     });
   });
 
