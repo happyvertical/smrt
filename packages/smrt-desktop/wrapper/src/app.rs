@@ -93,6 +93,18 @@ impl Lifecycle {
 }
 
 impl Wrapper {
+    #[cfg(all(test, target_os = "macos"))]
+    #[allow(
+        dead_code,
+        reason = "used by the standalone installed updater test target"
+    )]
+    pub(crate) fn with_fixture_supervisor(supervisor: Supervisor) -> Self {
+        Self {
+            supervisor: Mutex::new(Some(supervisor)),
+            ..Self::default()
+        }
+    }
+
     fn is_quitting(&self) -> bool {
         *locked(&self.lifecycle) == Lifecycle::Quitting
     }

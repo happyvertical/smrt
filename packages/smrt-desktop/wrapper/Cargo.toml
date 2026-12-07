@@ -16,6 +16,11 @@ path = "src/lib.rs"
 name = "smrt-desktop-wrapper"
 path = "src/main.rs"
 
+[[test]]
+name = "native-updater"
+path = "tests/native_updater/main.rs"
+harness = false
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

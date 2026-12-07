@@ -1,5 +1,7 @@
 //! The macOS tray owns update checks and consent. Webviews have no updater API.
 
+use std::path::Path;
+
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde_json::{json, Value};
 use tauri::plugin::{Plugin, TauriPlugin};
@@ -7,7 +9,9 @@ use tauri::utils::config::Config;
 use tauri::{AppHandle, Manager, Url, Wry};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+#[path = "updater/bundle.rs"]
 mod bundle;
+#[path = "updater/transport.rs"]
 mod transport;
 
 use crate::app::{install_update, product_window, show_product_window, Lifecycle, Wrapper};
@@ -98,13 +102,30 @@ async fn prepare_update(
     let bytes = transport::payload(client, update.download_url.clone()).await?;
     let id = app.config().identifier.clone();
     let executable = tauri::utils::platform::current_exe().map_err(|_| ())?;
-    tauri::async_runtime::spawn_blocking(move || {
-        update.verify(&bytes).map_err(|_| ())?;
-        bundle::verify(&bytes, &id, &update.version, &executable).map_err(|_| ())?;
-        Ok(VerifiedUpdate { update, bytes })
-    })
-    .await
-    .map_err(|_| ())?
+    tauri::async_runtime::spawn_blocking(move || verify_package(update, bytes, &id, &executable))
+        .await
+        .map_err(|_| ())?
+}
+
+pub(crate) fn verify_package(
+    update: Update,
+    bytes: Vec<u8>,
+    id: &str,
+    executable: &Path,
+) -> Result<VerifiedUpdate, ()> {
+    update.verify(&bytes).map_err(|_| ())?;
+    bundle::verify(&bytes, id, &update.version, executable).map_err(|_| ())?;
+    Ok(VerifiedUpdate { update, bytes })
+}
+
+pub(crate) fn begin_verified_update(
+    app: &AppHandle,
+    verified: VerifiedUpdate,
+) -> Option<VerifiedUpdate> {
+    // Quit can win before this transition. Installing owns shutdown after it wins.
+    app.state::<Wrapper>()
+        .transition(Lifecycle::CheckingForUpdate, Lifecycle::InstallingUpdate)
+        .then_some(verified)
 }
 
 pub(crate) fn check(app: &AppHandle) {
@@ -192,11 +213,9 @@ async fn check_once(app: &AppHandle) {
         }
     };
 
-    // The signature and replacement bundle are verified. Quit can win before this transition, and
-    // installing owns shutdown/relaunch after it wins.
-    if !wrapper.transition(Lifecycle::CheckingForUpdate, Lifecycle::InstallingUpdate) {
+    let Some(verified) = begin_verified_update(app, verified) else {
         return;
-    }
+    };
     let handle = app.clone();
     let installed =
         tauri::async_runtime::spawn_blocking(move || install_update(&handle, verified)).await;
