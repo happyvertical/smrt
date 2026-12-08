@@ -334,6 +334,22 @@ describe('mobile auth handlers (/api/mobile)', () => {
     expect(names).toEqual(['Beta Town', 'Network']);
   });
 
+  it('answers an allowlist refusal with 403 signin_not_permitted and creates no user', async () => {
+    process.env.SMRT_USERS_OIDC_ALLOWED_EMAILS = 'someone@else.test';
+    try {
+      const { completeResponse: response } = await signIn(makeHandlers());
+      expect(response.status).toBe(403);
+      expect((await readJson(response)).code).toBe('signin_not_permitted');
+      const users = await UserCollection.create({ db });
+      const created = await users.list({
+        where: { email: 'dex.user@example.com' },
+      });
+      expect(created).toHaveLength(0);
+    } finally {
+      delete process.env.SMRT_USERS_OIDC_ALLOWED_EMAILS;
+    }
+  });
+
   it('verifies the ID-token nonce against the state token', async () => {
     const handlers = makeHandlers();
     const first = await handlers.authStart(

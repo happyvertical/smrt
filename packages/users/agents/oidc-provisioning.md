@@ -8,6 +8,23 @@ OIDC handlers, or identity migrations. The canonical scenario matrix is
   refuses to provision a user when the IdP explicitly returns
   `email_verified: false` (opt out with `{ allowUnverifiedEmail: true }`). An
   absent claim makes no assertion and is not enforced.
+- **Sign-in allowlist (#6060).** `packages.users.auth.oidc.allowlist`
+  (`emails`, `subjects`, `groups`, `groupsClaim`; default claim `groups`) with
+  per-list env overrides `SMRT_USERS_OIDC_ALLOWED_EMAILS`, `_ALLOWED_SUBJECTS`,
+  `_ALLOWED_GROUPS`, `SMRT_USERS_OIDC_GROUPS_CLAIM` (comma separated; blank =
+  unset). `OidcLoginService.exchangeCallback` enforces it through
+  `assertSignInAllowed` after token validation and before `completeLogin` or the
+  mobile exchange provision anything, so no Profile, User, tenant or session
+  exists for a refused person. Email entries count only when
+  `email_verified === true`; subjects match exact `sub`, bare or pinned as
+  `<issuer>|<sub>` (use the pinned form with several providers). No allowlist = open behaviour;
+  a declared allowlist, even empty or malformed (null, string), fails closed. Refusal throws
+  `OidcSignInRefusedError` (generic message; the default callback answers 403, the mobile
+  exchange 403 `signin_not_permitted`) and
+  logs provider, issuer, `sub` and the verified flag, never tokens or email.
+  Groups are read from the ID token, else userinfo, only when an allowlist
+  needs them. It is config-driven; `resolveProfile`/`authorizeProfileOwner`
+  remain the code-level hooks and run after it.
 - **RFC 9207 response issuer is exact.** OIDC callbacks validate a supplied
   `iss` against discovered metadata with exact string comparison before trusting
   a code or error. If metadata advertises issuer-response support, `iss` is

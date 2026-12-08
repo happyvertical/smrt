@@ -212,6 +212,23 @@ handlers as the `tenantId` resolver, so the session is minted fresh (never
 reusing a presented cookie) for the account's own tenant; the tenant never
 comes from the request. The App row is created on the tenant's first request.
 
+## Provider readiness defaults (cloud)
+
+Startup refuses unless each provider's readiness probe passes. A standard cloud
+deployment needs no `SMRT_*_READINESS_MODULE`; `createProviderReadinessProbe`
+(app-runtime `provider-readiness.ts`) defaults by configured provider:
+
+| Component | Provider | Default probe | Environment |
+|---|---|---|---|
+| Authentication | `oidc`, `hosted-identity` | `@happyvertical/smrt-users/oidc-readiness`: fetch `<issuer>/.well-known/openid-configuration` (or `discoveryUrl`), `issuer` must match, `jwks_uri` must serve keys; 5 s per request | `packages.users.auth.oidc` in smrt.config (issuer, clientId, ...) |
+| Assets | `s3-compatible`, `managed-object-storage` | `builtin:s3-compatible-storage`: put, get, delete a probe object under `.smrt-readiness/`; 10 s total | `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` also read) |
+| Secrets | `managed`, `environment` | `builtin:environment-secrets`: every variable in `SMRT_SECRETS_REQUIRED` is set | `SMRT_SECRETS_REQUIRED=SMRT_SECRET_MASTER_KEY` (the master key plus the database secret store is the mechanism) |
+
+`SMRT_*_READINESS_MODULE` still overrides a default. It also accepts the
+`builtin:local-files`, `builtin:environment-secrets` and
+`builtin:s3-compatible-storage` specifiers. Refusals carry the failing step or
+missing setting name, never credentials or provider response bodies.
+
 ## Tests
 
 `cloud-isolation.test.ts` (two owners: definitions, history, approvals, changes waiting,

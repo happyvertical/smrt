@@ -47,6 +47,12 @@ import {
   DurableLoginAuditSink,
   type LoginAuditSink,
 } from './LoginAttemptLimiter.js';
+import {
+  evaluateOidcSignInAllowlist,
+  type OidcSignInAllowlistConfig,
+  readGroupsClaim,
+  resolveOidcSignInAllowlist,
+} from './oidc-signin-allowlist.js';
 
 const logger = createLogger({ level: 'info' });
 
@@ -106,6 +112,14 @@ export interface OidcProviderResolutionOptions {
 export interface UsersOidcConfig extends OidcProviderResolutionOptions {
   /** Seconds before login transaction cookies expire. */
   transactionTtl?: number;
+  /**
+   * Who may sign in (#6060): verified `emails`, provider `subjects`, and/or
+   * `groups` claim values. Absent means open sign-in; present, a person must
+   * match at least one entry. Overridden per list by
+   * `SMRT_USERS_OIDC_ALLOWED_EMAILS` / `_ALLOWED_SUBJECTS` / `_ALLOWED_GROUPS`
+   * / `_GROUPS_CLAIM` (comma separated).
+   */
+  allowlist?: OidcSignInAllowlistConfig;
 }
 
 export interface OidcProviderResolution {
@@ -340,6 +354,18 @@ export class OidcLoginError extends Error {
   }
 }
 
+/**
+ * The sign-in allowlist refused a validated login (#6060). The message is
+ * deliberately generic: it never says which entry failed, or whether the
+ * person's email, subject, or groups were the reason.
+ */
+export class OidcSignInRefusedError extends OidcLoginError {
+  constructor() {
+    super('This account is not permitted to sign in.');
+    this.name = 'OidcSignInRefusedError';
+  }
+}
+
 interface UsersAuthPackageConfig extends Record<string, unknown> {
   auth?: {
     oidc?: UsersOidcConfig;
@@ -475,7 +501,11 @@ function normalizeClaims(
   payload: OidcClaimSource,
   issuer: string,
   sourceName = 'OIDC claims',
+  groupsClaim?: string,
 ): OidcClaims {
+  const groups = groupsClaim
+    ? readGroupsClaim(payload, groupsClaim)
+    : undefined;
   const sub = asString(payload.sub);
   if (!sub) {
     throw new OidcLoginError(`${sourceName} missing required "sub" claim.`);
@@ -493,6 +523,7 @@ function normalizeClaims(
     ...(sourceName === 'OIDC ID token' && asString(payload.hd)
       ? { hd: asString(payload.hd) }
       : {}),
+    ...(groups ? { groups } : {}),
   };
 }
 
@@ -517,6 +548,9 @@ function mergeClaims(
     name: idTokenClaims.name ?? userInfoClaims.name,
     preferred_username:
       idTokenClaims.preferred_username ?? userInfoClaims.preferred_username,
+    ...((idTokenClaims.groups ?? userInfoClaims.groups)
+      ? { groups: idTokenClaims.groups ?? userInfoClaims.groups }
+      : {}),
   };
 }
 
@@ -831,11 +865,41 @@ export class OidcLoginService {
       callbackUrl,
       transaction,
     );
+    const enriched = await this.enrichClaimsFromUserInfo(claims, tokens);
+    // After token validation, before any caller can provision anything.
+    this.assertSignInAllowed(enriched);
     return {
-      claims: await this.enrichClaimsFromUserInfo(claims, tokens),
+      claims: enriched,
       tokens,
       ...(authTime !== undefined ? { authTime } : {}),
     };
+  }
+
+  /**
+   * Enforce the sign-in allowlist (#6060) on validated claims. No allowlist
+   * configured is a no-op. A refusal is logged (provider, issuer, subject;
+   * never tokens or the email) and thrown as {@link OidcSignInRefusedError}.
+   */
+  assertSignInAllowed(claims: OidcClaims): void {
+    const allowlist = this.signInAllowlist();
+    if (!allowlist) return;
+    const decision = evaluateOidcSignInAllowlist(allowlist, claims);
+    if (decision.allowed) return;
+    logger.warn('OIDC sign-in refused by allowlist', {
+      provider: this.providerName,
+      issuer: claims.iss,
+      subject: claims.sub,
+      emailVerified: decision.emailVerified,
+    });
+    throw new OidcSignInRefusedError();
+  }
+
+  private signInAllowlist() {
+    return resolveOidcSignInAllowlist(getUsersOidcConfig().allowlist);
+  }
+
+  private groupsClaimName(): string | undefined {
+    return this.signInAllowlist()?.groupsClaim;
   }
 
   /** Validate the callback, exchange the code and verify the ID token. */
@@ -1388,7 +1452,11 @@ export class OidcLoginService {
     claims: OidcClaims,
     tokens: OidcTokenSet,
   ): Promise<OidcClaims> {
-    if (claims.email || !tokens.accessToken) {
+    // Groups may live only on userinfo: fetch it when the allowlist reads
+    // groups and the ID token carried none.
+    const needsGroups =
+      this.signInAllowlist()?.groups.size && claims.groups === undefined;
+    if ((claims.email && !needsGroups) || !tokens.accessToken) {
       return claims;
     }
 
@@ -1418,7 +1486,12 @@ export class OidcLoginService {
 
     return mergeClaims(
       claims,
-      normalizeClaims(userInfo, metadata.issuer, 'OIDC userinfo'),
+      normalizeClaims(
+        userInfo,
+        metadata.issuer,
+        'OIDC userinfo',
+        this.groupsClaimName(),
+      ),
     );
   }
 
@@ -1449,7 +1522,12 @@ export class OidcLoginService {
         ? payload.auth_time
         : undefined;
     return {
-      claims: normalizeClaims(payload, metadata.issuer, 'OIDC ID token'),
+      claims: normalizeClaims(
+        payload,
+        metadata.issuer,
+        'OIDC ID token',
+        this.groupsClaimName(),
+      ),
       ...(authTime !== undefined ? { authTime } : {}),
     };
   }

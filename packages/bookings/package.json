@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-bookings",
-  "version": "0.77.1",
+  "version": "0.77.3",
   "description": "Operator-managed service reservations for SMRT",
   "type": "module",
   "author": "HappyVertical",

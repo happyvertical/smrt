@@ -47,6 +47,10 @@
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
   },
+  "budgets": {
+    "kind": "interface",
+    "reason": "Library-authored package and model presentation is explicitly cataloged in English and Spanish; budget names, notes, currencies, amounts, dates, IDs, filters and model records remain supplied content."
+  },
   "bundle-gate": {
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
@@ -210,6 +214,10 @@
   "reports": {
     "kind": "interface",
     "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "roadmaps": {
+    "kind": "interface",
+    "reason": "Library-authored package and model presentation is explicitly cataloged in English and Spanish; item titles, notes, evidence, group names, template text, IDs, filters and model records remain supplied content."
   },
   "sales": {
     "kind": "interface",

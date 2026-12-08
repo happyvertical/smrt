@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-support-contract",
-  "version": "0.77.1",
+  "version": "0.77.3",
   "description": "Public wire contract, request signing and fetch client for HappyVertical Work's signed product support intake API",
   "author": "HappyVertical",
   "license": "MIT",

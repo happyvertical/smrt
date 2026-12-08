@@ -61,6 +61,7 @@ import {
   OidcLoginError,
   OidcLoginService,
   type OidcProviderResolutionOptions,
+  OidcSignInRefusedError,
   type OidcTokenSet,
   type OidcTransaction,
   resolveOidcProviderConfig,
@@ -890,6 +891,13 @@ export class MobileAuthService {
         transaction,
       ));
     } catch (error) {
+      if (error instanceof OidcSignInRefusedError) {
+        throw new MobileAuthError(
+          403,
+          'signin_not_permitted',
+          'This account is not permitted to sign in.',
+        );
+      }
       const message =
         error instanceof OidcLoginError
           ? error.message

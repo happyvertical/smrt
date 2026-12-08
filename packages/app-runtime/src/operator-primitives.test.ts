@@ -394,7 +394,7 @@ describe('writer lease', () => {
 
 describe('provider readiness', () => {
   it('requires deployed provider modules to return verified readiness', async () => {
-    const context = { profile: 'self-hosted', provider: 'oidc' };
+    const context = { profile: 'self-hosted', provider: 'magic-link' };
     const probe = (environment: Record<string, string | undefined>) =>
       createProviderReadinessProbe('authentication', context, {
         environment,

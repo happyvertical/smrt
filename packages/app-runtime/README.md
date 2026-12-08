@@ -1158,6 +1158,15 @@ const initialized = await initializeDeployedApplicationRuntime({
 });
 ```
 
+When `providerReadiness: createProviderReadinessProbe` is used, the cloud
+providers need no `SMRT_*_READINESS_MODULE`: `oidc` / `hosted-identity`
+(`@happyvertical/smrt-users/oidc-readiness`), `s3-compatible` /
+`managed-object-storage` (`builtin:s3-compatible-storage`, reading
+`S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`,
+`S3_SECRET_ACCESS_KEY`) and `managed` secrets (`builtin:environment-secrets`,
+listing `SMRT_SECRET_MASTER_KEY` in `SMRT_SECRETS_REQUIRED`) have defaults. See
+the shell's `agents/cloud-profile.md`.
+
 Startup validates every binding, including the provider-owned database cleanup
 boundary, before opening a connection. A missing public-auth or secret binding,
 a selector mismatch, an unavailable provider, a failed

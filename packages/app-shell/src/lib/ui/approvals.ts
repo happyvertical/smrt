@@ -686,6 +686,14 @@ export function createLocalizedApprovals(
           ],
         };
       }
+      case 'apply-batch': {
+        const changes = Array.isArray(preview.changes)
+          ? preview.changes.filter(
+              (c): c is string => typeof c === 'string' && c.length > 0,
+            )
+          : [];
+        return { ...empty, lines: changes };
+      }
       case 'rest':
         return {
           ...empty,
@@ -712,6 +720,8 @@ export function createLocalizedApprovals(
                 ),
           ],
         };
+      default:
+        return empty;
     }
   }
   const OUTCOME: Record<string, string> = {

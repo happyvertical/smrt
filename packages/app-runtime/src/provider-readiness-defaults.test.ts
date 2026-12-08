@@ -47,10 +47,33 @@ describe('default stand-in readiness (#4864)', () => {
     ).rejects.toThrow('secrets provider readiness');
   });
 
+  it('uses the environment secrets check for the managed provider and the builtin: specifier', async () => {
+    const make = (environment: Record<string, string>) =>
+      createProviderReadinessProbe('secrets', context('managed'), {
+        environment,
+      });
+    await expect(
+      make({
+        SMRT_SECRETS_REQUIRED: 'SMRT_SECRET_MASTER_KEY',
+        SMRT_SECRET_MASTER_KEY: 'k',
+      })(),
+    ).resolves.toBeUndefined();
+    await expect(
+      make({ SMRT_SECRETS_REQUIRED: 'SMRT_SECRET_MASTER_KEY' })(),
+    ).rejects.toThrow('secrets provider readiness');
+    const explicit = createProviderReadinessProbe('secrets', context('vault'), {
+      environment: {
+        SMRT_SECRETS_READINESS_MODULE: 'builtin:environment-secrets',
+        SMRT_SECRETS_REQUIRED: 'A',
+      },
+    });
+    await expect(explicit()).rejects.toThrow('secrets provider readiness');
+  });
+
   it('still requires a named module for providers without a default', async () => {
     const probe = createProviderReadinessProbe(
       'assets',
-      context('s3-compatible'),
+      context('vault-store'),
       {
         environment: {},
       },
@@ -58,5 +81,30 @@ describe('default stand-in readiness (#4864)', () => {
     await expect(probe()).rejects.toThrow(
       /SMRT_ASSETS_READINESS_MODULE must name/,
     );
+  });
+
+  it.each([
+    'oidc',
+    'hosted-identity',
+  ])('defaults %s authentication to the smrt-users OIDC readiness entry', async (provider) => {
+    const probe = createProviderReadinessProbe(
+      'authentication',
+      { profile: 'cloud', provider },
+      { environment: {}, sourceRoot: '/nonexistent-app-root' },
+    );
+    await expect(probe()).rejects.toThrow(
+      '@happyvertical/smrt-users/oidc-readiness is not installed',
+    );
+  });
+
+  it('loads the installed smrt-users OIDC entry and runs its probe', async () => {
+    const probe = createProviderReadinessProbe(
+      'authentication',
+      { profile: 'cloud', provider: 'oidc' },
+      { environment: {}, sourceRoot: process.cwd() },
+    );
+    // Reaching the probe's own refusal proves the module resolved and exports
+    // a readiness function (no OIDC provider is configured in this test).
+    await expect(probe()).rejects.toThrow('no provider is configured');
   });
 });

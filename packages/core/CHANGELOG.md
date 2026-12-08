@@ -1,5 +1,24 @@
 # @happyvertical/smrt-core
 
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.77.3
+  - @happyvertical/smrt-scanner@0.77.3
+  - @happyvertical/smrt-types@0.77.3
+
+## 0.77.2
+
+### Patch Changes
+
+- ### Features
+  
+  - add smrt-roadmaps and smrt-budgets packages (#6016)
+- @happyvertical/smrt-config@0.77.2
+  - @happyvertical/smrt-scanner@0.77.2
+  - @happyvertical/smrt-types@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes

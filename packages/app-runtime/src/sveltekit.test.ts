@@ -1956,10 +1956,11 @@ describe('default provider readiness (#4864)', () => {
   const SELF_HOSTED = resolveApplicationRuntime({ profile: 'self-hosted' });
   it('wires the environment-named probes when the app passes none', async () => {
     const initializeDeployed = vi.fn(async (input: any) => {
-      // The probes are the default: no module is configured, so each fails
-      // closed with the setting that would name one.
+      // The probes are the default: the self-hosted profile's OIDC provider
+      // resolves the smrt-users OIDC readiness entry, which fails closed
+      // because no provider is configured.
       await expect(input.authentication.readiness()).rejects.toThrow(
-        /SMRT_AUTH_READINESS_MODULE must name/,
+        /OIDC readiness check failed: no provider is configured/,
       );
       return {} as never;
     });
