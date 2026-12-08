@@ -51,10 +51,11 @@ the host authorizes to read this manual.
 Keyword retrieval uses BM25 with emphasis on the section heading and its
 ancestors. Heading-only sections keep their Help anchors. Long sections are
 split into search passages that preferably end at paragraph, line, or word
-boundaries. Each result links to the section's Help anchor. A keyword query
-that only matches a title or heading returns the opening passage. A query
-with a keyword match in the body returns the best matching passage that
-contains it. Semantic-only matches return the closest passage.
+boundaries. Each result links to the section's Help anchor. When its title
+and headings cover all the query's keywords, the result shows the opening
+passage. When a passage contains a query keyword beyond those headings, the
+result shows the best matching passage containing such a keyword. Other
+queries use the best-ranked passage, including semantic matches.
 
 To opt into semantic retrieval, pass an `embed(texts)` callback returning one
 numeric vector per text, in order, using the same model and dimension for

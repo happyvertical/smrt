@@ -108,12 +108,12 @@ export function createProductManual(
         ([left, a], [right, b]) => b - a || left - right,
       );
 
-      // Keep the section's best fused rank. For lexical matches, show its best
-      // body match, or the opening when the query only names the section.
-      const lexicalSections = new Set<string>();
+      // Keep the section's best fused rank while choosing the excerpt by
+      // distinctive body terms or a query fully covered by its headings.
+      const headingOnlySections = new Set<string>();
       const bodyMatches = new Set<number>();
-      for (const { index, bodyMatch } of lexical) {
-        lexicalSections.add(passages[index].result.url);
+      for (const { index, bodyMatch, headingOnly } of lexical) {
+        if (headingOnly) headingOnlySections.add(passages[index].result.url);
         if (bodyMatch) bodyMatches.add(index);
       }
       const bestBodyPassages = new Map<string, ManualSearchResult>();
@@ -129,10 +129,9 @@ export function createProductManual(
       for (const [index] of ranked) {
         const { result } = passages[index];
         if (results.has(result.url)) continue;
-        const excerpt = lexicalSections.has(result.url)
-          ? (bestBodyPassages.get(result.url) ??
-            openingPassages.get(result.url))
-          : result;
+        const excerpt = headingOnlySections.has(result.url)
+          ? openingPassages.get(result.url)
+          : bestBodyPassages.get(result.url);
         results.set(result.url, { ...(excerpt ?? result) });
         if (results.size >= maxResults) break;
       }

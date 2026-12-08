@@ -50,6 +50,7 @@ interface IndexedPassage {
   length: number;
   frequencies: Map<string, number>;
   bodyTerms: ReadonlySet<string>;
+  sectionTerms: ReadonlySet<string>;
 }
 
 export interface RankedPassage {
@@ -59,6 +60,13 @@ export interface RankedPassage {
 
 interface LexicalRankedPassage extends RankedPassage {
   bodyMatch: boolean;
+  headingOnly: boolean;
+}
+
+interface LexicalMatch {
+  score: number;
+  bodyMatch: boolean;
+  headingTermCount: number;
 }
 
 export function createLexicalRanker(passages: readonly ManualPassage[]) {
@@ -84,6 +92,7 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
       length,
       frequencies,
       bodyTerms: new Set(bodyTerms),
+      sectionTerms: new Set([...titleTerms, ...headingTerms]),
     };
     for (const term of frequencies.keys()) {
       const matches = postings.get(term);
@@ -96,27 +105,42 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
   const b = 0.75;
 
   return (query: string): LexicalRankedPassage[] => {
-    const scores = new Map<number, number>();
-    const bodyMatches = new Set<number>();
-    for (const term of new Set(words(query))) {
+    const terms = new Set(words(query));
+    const matchesByIndex = new Map<number, LexicalMatch>();
+    for (const term of terms) {
       const matches = postings.get(term);
       if (!matches) continue;
       const idf = Math.log1p(
         (passages.length - matches.length + 0.5) / (matches.length + 0.5),
       );
-      for (const { index, length, frequencies, bodyTerms } of matches) {
-        if (bodyTerms.has(term)) bodyMatches.add(index);
+      for (const {
+        index,
+        length,
+        frequencies,
+        bodyTerms,
+        sectionTerms,
+      } of matches) {
+        const match = matchesByIndex.get(index) ?? {
+          score: 0,
+          bodyMatch: false,
+          headingTermCount: 0,
+        };
+        // Repeating a section word in its body helps rank the section but
+        // does not identify a more specific place to begin reading it.
+        if (sectionTerms.has(term)) match.headingTermCount += 1;
+        else if (bodyTerms.has(term)) match.bodyMatch = true;
         const tf = frequencies.get(term) ?? 0;
         const normalization = k1 * (1 - b + (b * length) / averageLength);
-        const score = (idf * tf * (k1 + 1)) / (tf + normalization);
-        scores.set(index, (scores.get(index) ?? 0) + score);
+        match.score += (idf * tf * (k1 + 1)) / (tf + normalization);
+        matchesByIndex.set(index, match);
       }
     }
-    return [...scores]
-      .map(([index, score]) => ({
+    return [...matchesByIndex]
+      .map(([index, { score, bodyMatch, headingTermCount }]) => ({
         index,
         score,
-        bodyMatch: bodyMatches.has(index),
+        bodyMatch,
+        headingOnly: headingTermCount === terms.size,
       }))
       .sort(
         (left, right) => right.score - left.score || left.index - right.index,

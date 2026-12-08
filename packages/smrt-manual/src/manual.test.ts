@@ -616,3 +616,69 @@ describe('recall regression', () => {
     }
   });
 });
+
+describe('heading vocabulary regression', () => {
+  const opening =
+    '1. To close the job, open the dashboard at the dispatch desk.';
+  const tail =
+    '8. Archive the packet when the job is closed at the dispatch desk.';
+  const bodyQuery = 'close a job and archive';
+  const mixedParaphrase = 'finish the paperwork for this order';
+  const longProcedure = [
+    {
+      id: 'work-orders',
+      title: 'Work orders',
+      markdown: [
+        '## Dispatch desk',
+        '### Close a job',
+        opening,
+        ...Array.from(
+          { length: 55 },
+          () =>
+            'Check the listed details before proceeding to the next screen.',
+        ),
+        tail,
+      ].join('\n\n'),
+    },
+  ];
+  const embed: ManualEmbeddingProvider = async (texts) =>
+    texts.map((text) =>
+      text.includes(opening) || text === bodyQuery ? [0, 1] : [1, 0],
+    );
+
+  it.each([
+    false,
+    true,
+  ])('keeps the opening when heading words recur in several chunks (embeddings enabled: %s)', async (withEmbeddings) => {
+    const manual = createProductManual({
+      chapters: longProcedure,
+      chapterUrl,
+      embed: withEmbeddings ? embed : undefined,
+    });
+    if (withEmbeddings) await manual.search('calibration');
+    for (const query of [
+      'how do I close a job',
+      'how do I close a job at the dispatch desk for work orders',
+    ]) {
+      const [match] = await manual.search(query, 1);
+      expect.soft(match.text).toContain(opening);
+      expect.soft(match.text).not.toContain(tail);
+      expect(match.url).toBe('/help/work-orders#close-a-job');
+    }
+    const [specific] = await manual.search(bodyQuery, 1);
+    expect(specific.text).toContain(tail);
+    expect(specific.url).toBe('/help/work-orders#close-a-job');
+  });
+
+  it('keeps the nearest excerpt when a semantic paraphrase shares only one title term', async () => {
+    const manual = createProductManual({
+      chapters: longProcedure,
+      chapterUrl,
+      embed,
+    });
+    await manual.search('calibration');
+    const [match] = await manual.search(mixedParaphrase, 1);
+    expect(match.text).toContain(tail);
+    expect(match.url).toBe('/help/work-orders#close-a-job');
+  });
+});
