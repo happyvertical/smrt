@@ -347,7 +347,12 @@ async function runResourceCommand(
   }
 
   const commandName = rest[0];
-  if (isHelpFlag(commandName)) {
+  // The bare word `help` shows resource help only when the resource has no
+  // command of that name: a custom action called `help` must stay callable.
+  if (
+    isHelpFlag(commandName) &&
+    (commandName !== 'help' || !findCommand(resource, commandName))
+  ) {
     stdout.write(renderResourceHelp(context.envPrefix.toLowerCase(), resource));
     return;
   }

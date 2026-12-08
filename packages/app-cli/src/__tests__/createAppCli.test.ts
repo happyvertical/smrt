@@ -290,6 +290,29 @@ describe('--help for resource commands', () => {
             httpMethod: 'POST',
             pathSegments: ['ping'],
           },
+          {
+            methodName: 'help',
+            commandName: 'help',
+            kind: 'custom',
+            scope: 'collection',
+            httpMethod: 'POST',
+            pathSegments: ['help'],
+            description: 'Topic help served by the app.',
+          },
+        ],
+      },
+      {
+        slug: 'plain',
+        apiPath: 'plain',
+        commands: [
+          {
+            methodName: 'ping',
+            commandName: 'ping',
+            kind: 'custom',
+            scope: 'collection',
+            httpMethod: 'POST',
+            pathSegments: ['ping'],
+          },
         ],
       },
     ],
@@ -341,6 +364,42 @@ describe('--help for resource commands', () => {
     await run(['items', 'ping', '--help']);
     expect(stdout.contents()).toMatch(/Usage: appcli items ping <id>/);
     expect(stdout.contents()).toMatch(/No field schema is published/);
+  });
+
+  it('runs a custom action named help instead of printing resource help', async () => {
+    const fetchMock = await run(['items', 'help']);
+    expect(stdout.contents()).not.toMatch(/Usage: appcli items/);
+    expect(
+      fetchMock.mock.calls.some(
+        ([url]) =>
+          !String(url).includes('/_resources') && String(url).includes('/help'),
+      ),
+    ).toBe(true);
+  });
+
+  it('still prints resource help for --help, -h and a bare help with no such action', async () => {
+    for (const args of [
+      ['items', '--help'],
+      ['items', '-h'],
+      ['plain', 'help'],
+    ]) {
+      const before = stdout.contents().length;
+      const fetchMock = await run(args);
+      expect(stdout.contents().slice(before)).toMatch(
+        /Usage: appcli (items|plain)/,
+      );
+      expect(
+        fetchMock.mock.calls.every(([url]) =>
+          String(url).includes('/_resources'),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('prints the help of a custom action named help with --help', async () => {
+    await run(['items', 'help', '--help']);
+    expect(stdout.contents()).toMatch(/Usage: appcli items help/);
+    expect(stdout.contents()).toMatch(/Topic help served by the app\./);
   });
 
   it('lists the commands of a resource', async () => {
