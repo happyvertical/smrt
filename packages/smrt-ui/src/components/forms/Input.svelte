@@ -65,17 +65,21 @@ const controlInteraction = tryGetControlInteractionContext();
 let inputEl = $state<HTMLInputElement | null>(null);
 let wrapperEl = $state<HTMLDivElement | null>(null);
 
+const DICTATION_COMPATIBLE_INPUT_TYPES = new Set([
+  'text',
+  'search',
+  'url',
+  'tel',
+  'email',
+]);
+
 const fieldDictation = createFieldDictation({
-  getProp: () => dictation,
+  getProp: () =>
+    DICTATION_COMPATIBLE_INPUT_TYPES.has(type ?? 'text') ? dictation : false,
   getElement: () => inputEl,
   isDisabled: () => Boolean(disabled || readonly),
   onValueSync: (nextValue) => {
-    value =
-      type === 'number' || type === 'range'
-        ? nextValue === ''
-          ? ''
-          : Number(nextValue)
-        : nextValue;
+    value = nextValue;
   },
 });
 

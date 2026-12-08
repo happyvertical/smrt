@@ -160,13 +160,30 @@ export function createFieldDictation(
   binding: FieldDictationBinding,
 ): FieldDictationController {
   let activeInstance: Dictation | null = null;
+  let activeSource: DictationSourceProvider | null | undefined;
+  const pendingDispose: Dictation[] = [];
   let cachedUrl: string | null = null;
   let cachedHttpOptions: HttpTranscriberOptions | undefined;
   let cachedHttpTranscriber: DictationTranscribe | null = null;
   let startedByLongPress = false;
+  let savedSelection: { start: number; end: number } | null = null;
 
   const options = $derived(normalizeOptions(binding.getProp()));
   const enabled = $derived(options !== null);
+
+  function captureSelection(
+    element: HTMLInputElement | HTMLTextAreaElement,
+  ): void {
+    try {
+      const start = element.selectionStart;
+      const end = element.selectionEnd;
+      if (typeof start === 'number' && typeof end === 'number') {
+        savedSelection = { start, end };
+      }
+    } catch {
+      // Input types without selection support leave savedSelection unchanged.
+    }
+  }
 
   function resolveTranscribe(
     opts: DictationFieldOptions,
@@ -214,7 +231,23 @@ export function createFieldDictation(
       onText: (text: string) => {
         const element = binding.getElement();
         if (element && !element.disabled && !element.readOnly) {
+          const isFocused =
+            typeof document !== 'undefined' &&
+            document.activeElement === element;
+          if (!isFocused && savedSelection !== null) {
+            element.focus({ preventScroll: true });
+            try {
+              const len = element.value.length;
+              element.setSelectionRange(
+                Math.min(savedSelection.start, len),
+                Math.min(savedSelection.end, len),
+              );
+            } catch {
+              // Ignore if selection range cannot be restored.
+            }
+          }
           insertTextAtCursor(element, text);
+          captureSelection(element);
           binding.onValueSync(element.value);
         }
         opts.onText?.(text);
@@ -222,11 +255,50 @@ export function createFieldDictation(
     };
   }
 
+  // Track the field's caret/selection whenever the user interacts with it so
+  // clicking the microphone button (which shifts focus) preserves an intentional
+  // caret position, including offset 0/0.
+  $effect(() => {
+    const element = binding.getElement();
+    if (!element || !enabled) {
+      savedSelection = null;
+      return;
+    }
+    const sync = () => captureSelection(element);
+    const events = [
+      'focus',
+      'keyup',
+      'mouseup',
+      'select',
+      'input',
+      'click',
+    ] as const;
+    for (const type of events) {
+      element.addEventListener(type, sync);
+    }
+    return () => {
+      for (const type of events) {
+        element.removeEventListener(type, sync);
+      }
+    };
+  });
+
   // Create synchronously when enabled so SSR and initial hydration share the
   // exact same DOM structure (DictationButton + DictationStatus) without mismatch.
+  // Recreate if the resolved speech source provider changes so Dictation never
+  // keeps using a stale cached source.
   const instance = $derived.by(() => {
     if (!options) return null;
-    if (!activeInstance) {
+    const nextSource =
+      options.source === undefined
+        ? DEFAULT_BROWSER_SPEECH_SOURCE
+        : options.source;
+    if (!activeInstance || activeSource !== nextSource) {
+      if (activeInstance) {
+        pendingDispose.push(activeInstance);
+      }
+      startedByLongPress = false;
+      activeSource = nextSource;
       activeInstance = new Dictation(buildDictationOptions(options));
     }
     return activeInstance;
@@ -234,24 +306,41 @@ export function createFieldDictation(
 
   // Keep options synchronized and dispose cleanly when disabled or unmounted.
   $effect(() => {
+    const current = instance;
+    if (pendingDispose.length > 0) {
+      for (const old of pendingDispose.splice(0)) {
+        old.dispose();
+      }
+    }
     if (!options) {
       if (activeInstance) {
         activeInstance.dispose();
         activeInstance = null;
       }
+      activeSource = undefined;
       startedByLongPress = false;
       return;
     }
-    if (activeInstance) {
-      activeInstance.setOptions(buildDictationOptions(options));
+    if (current) {
+      current.setOptions(buildDictationOptions(options));
     }
   });
 
-  // Stop active dictation if the field becomes disabled or read-only.
+  // Stop active dictation if the field becomes disabled/read-only, or if
+  // hold-to-speak is disabled while a release-to-stop gesture owns the session.
   $effect(() => {
-    if (binding.isDisabled() && activeInstance?.active) {
+    const disabled = binding.isDisabled();
+    const holdDisabled = !options || options.holdToSpeak === false || disabled;
+    const behavior: DictationLongPressBehavior =
+      options?.longPressBehavior ?? 'release-to-stop';
+    if (disabled && activeInstance?.active) {
       startedByLongPress = false;
       void activeInstance.stop();
+    } else if (holdDisabled && startedByLongPress && activeInstance?.active) {
+      startedByLongPress = false;
+      if (behavior === 'release-to-stop') {
+        void activeInstance.stop();
+      }
     }
   });
 
@@ -259,8 +348,12 @@ export function createFieldDictation(
   $effect(() => {
     return () => {
       startedByLongPress = false;
+      for (const old of pendingDispose.splice(0)) {
+        old.dispose();
+      }
       activeInstance?.dispose();
       activeInstance = null;
+      activeSource = undefined;
     };
   });
 

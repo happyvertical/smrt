@@ -102,6 +102,8 @@ export function createBrowserSpeechSource(
 
     const recognition = new Ctor();
     let listening = false;
+    let starting = false;
+    let stopRequested = false;
 
     const resultListeners = new Set<(result: DictationSpeechResult) => void>();
     const errorListeners = new Set<(error: Error) => void>();
@@ -109,11 +111,20 @@ export function createBrowserSpeechSource(
     const endListeners = new Set<() => void>();
 
     recognition.onstart = () => {
+      starting = false;
+      if (stopRequested) {
+        stopRequested = false;
+        listening = false;
+        recognition.abort();
+        return;
+      }
       listening = true;
       for (const cb of startListeners) cb();
     };
 
     recognition.onend = () => {
+      starting = false;
+      stopRequested = false;
       listening = false;
       for (const cb of endListeners) cb();
     };
@@ -132,6 +143,7 @@ export function createBrowserSpeechSource(
     };
 
     recognition.onerror = (event) => {
+      starting = false;
       const code = event.error || 'unknown';
       const error = Object.assign(
         new Error(event.message || `Speech recognition error: ${code}`),
@@ -142,15 +154,27 @@ export function createBrowserSpeechSource(
 
     return {
       async start(startOptions?: DictationStartOptions): Promise<void> {
-        if (listening) return;
+        if (listening || starting) return;
+        stopRequested = false;
+        starting = true;
         recognition.lang = startOptions?.language || defaultLanguage;
         recognition.continuous = startOptions?.continuous ?? true;
         recognition.interimResults = startOptions?.interimResults ?? true;
-        recognition.start();
+        try {
+          recognition.start();
+        } catch (error) {
+          starting = false;
+          throw error;
+        }
       },
       async stop(): Promise<void> {
         if (listening) {
+          stopRequested = false;
           recognition.stop();
+        } else if (starting) {
+          stopRequested = true;
+          starting = false;
+          recognition.abort();
         }
       },
       onResult(callback) {

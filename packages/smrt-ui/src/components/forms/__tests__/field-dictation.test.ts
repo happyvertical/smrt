@@ -462,4 +462,132 @@ describe('Input and Textarea dictation support', () => {
       expect(dictation?.state).toBe('idle');
     });
   });
+
+  describe('edge cases', () => {
+    it('preserves an intentional 0/0 caret position when activating dictation via the mic button', async () => {
+      const mock = createMockSource();
+      render(Input, {
+        props: {
+          'aria-label': 'Greeting',
+          value: 'world',
+          dictation: {
+            source: mock.provider,
+            beep: false,
+            requestMicrophone: false,
+          },
+        },
+      });
+
+      const input = screen.getByRole('textbox', {
+        name: 'Greeting',
+      }) as HTMLInputElement;
+      input.focus();
+      input.setSelectionRange(0, 0);
+      await fireEvent.select(input);
+
+      // Clicking the mic button moves focus away from the input
+      const micButton = screen.getByRole('button', {
+        name: 'Speak instead of typing',
+      });
+      await userEvent.click(micButton);
+      await vi.waitFor(() => expect(mock.start).toHaveBeenCalledTimes(1));
+
+      mock.emitResult('hello', true);
+      expect(input.value).toBe('hello world');
+    });
+
+    it('does not enable dictation on non-text input types like number', () => {
+      render(Input, {
+        props: {
+          'aria-label': 'Quantity',
+          type: 'number',
+          value: 42,
+          dictation: true,
+        },
+      });
+
+      expect(
+        screen.queryByRole('button', { name: 'Speak instead of typing' }),
+      ).not.toBeInTheDocument();
+      const input = screen.getByRole('spinbutton', {
+        name: 'Quantity',
+      }) as HTMLInputElement;
+      expect(input.value).toBe('42');
+    });
+
+    it('switches to a new speech source provider across sessions', async () => {
+      const first = createMockSource();
+      const second = createMockSource();
+      const { rerender } = render(Input, {
+        props: {
+          'aria-label': 'Summary',
+          dictation: {
+            source: first.provider,
+            beep: false,
+            requestMicrophone: false,
+          },
+        },
+      });
+
+      const micButton = screen.getByRole('button', {
+        name: 'Speak instead of typing',
+      });
+      await userEvent.click(micButton);
+      await vi.waitFor(() => expect(first.start).toHaveBeenCalledTimes(1));
+      await userEvent.click(micButton);
+      await vi.waitFor(() => expect(first.stop).toHaveBeenCalledTimes(1));
+
+      await rerender({
+        'aria-label': 'Summary',
+        dictation: {
+          source: second.provider,
+          beep: false,
+          requestMicrophone: false,
+        },
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Speak instead of typing' }),
+      );
+      await vi.waitFor(() => expect(second.start).toHaveBeenCalledTimes(1));
+      expect(first.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops a release-to-stop hold-to-speak session when holdToSpeak is disabled mid-gesture', async () => {
+      vi.useFakeTimers();
+      const mock = createMockSource();
+      const { rerender } = render(Input, {
+        props: {
+          'aria-label': 'Quick note',
+          dictation: {
+            source: mock.provider,
+            beep: false,
+            requestMicrophone: false,
+            longPressDelay: 300,
+            holdToSpeak: true,
+          },
+        },
+      });
+
+      const input = screen.getByRole('textbox', { name: 'Quick note' });
+      input.dispatchEvent(
+        pointerEvent('pointerdown', { clientX: 20, clientY: 20 }),
+      );
+      await vi.advanceTimersByTimeAsync(300);
+      expect(mock.start).toHaveBeenCalledTimes(1);
+
+      await rerender({
+        'aria-label': 'Quick note',
+        dictation: {
+          source: mock.provider,
+          beep: false,
+          requestMicrophone: false,
+          longPressDelay: 300,
+          holdToSpeak: false,
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mock.stop).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -118,4 +118,43 @@ describe('browser-speech-source', () => {
     expect(instance.stop).toHaveBeenCalledTimes(1);
     expect(ends).toHaveBeenCalledTimes(1);
   });
+
+  it('aborts a pending start when stop() is called before onstart fires', async () => {
+    let instance!: FakeSpeechRecognition;
+    class DelayedStartRecognition {
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string; message?: string }) => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      abort = vi.fn();
+
+      constructor() {
+        instance = this as unknown as FakeSpeechRecognition;
+      }
+    }
+
+    (window as unknown as Record<string, unknown>).SpeechRecognition =
+      DelayedStartRecognition;
+
+    const source = createBrowserSpeechSource()();
+    const starts = vi.fn();
+    source.onStart?.(starts);
+
+    await source.start();
+    expect(instance.start).toHaveBeenCalledTimes(1);
+
+    // Stop before native onstart fires
+    await source.stop();
+    expect(instance.abort).toHaveBeenCalledTimes(1);
+
+    // Even if a late onstart arrives, it aborts again and never emits start
+    instance.onstart?.();
+    expect(starts).not.toHaveBeenCalled();
+    expect(instance.abort).toHaveBeenCalledTimes(2);
+  });
 });
