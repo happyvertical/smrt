@@ -343,6 +343,12 @@ export interface CustomActionMetadata {
   idempotent?: boolean;
   /** Whether the opaque action may interact outside the SMRT application. */
   openWorld?: boolean;
+  /**
+   * Declared JSON Schema of the action's options bag (`@method({ inputSchema })`).
+   * Discovery advertises it in place of the opaque `object` a `Record` or named
+   * bag type scans to; it is documentation for callers, not enforced here.
+   */
+  inputSchema?: Record<string, unknown>;
 }
 
 /** Fully resolved metadata returned by {@link resolveCustomActionMetadata}. */
@@ -419,6 +425,7 @@ export function resolveCustomActionMetadata(
     // declare it explicitly.
     idempotent: configured.idempotent ?? false,
     openWorld: configured.openWorld ?? true,
+    ...(configured.inputSchema ? { inputSchema: configured.inputSchema } : {}),
   };
 }
 
@@ -478,6 +485,25 @@ function customActionParameterSchema(
   return convertTypeToJsonSchema(declaredParameterType(parameter));
 }
 
+/**
+ * The declared options-bag schema, with a default description when the author
+ * wrote none. Only an action that takes a single options bag (or the legacy
+ * untyped bag) can declare one: positional parameters already carry their own
+ * types.
+ */
+function declaredOptionsSchema(
+  inputSchema: Record<string, unknown>,
+  fallbackDescription: string,
+): JsonSchema {
+  return {
+    ...inputSchema,
+    description:
+      typeof inputSchema.description === 'string'
+        ? inputSchema.description
+        : fallbackDescription,
+  };
+}
+
 /** Build the custom-action portion of an MCP/WebMCP JSON Schema. */
 export function buildCustomActionInputSchema(
   metadata: CustomActionMetadata,
@@ -497,19 +523,28 @@ export function buildCustomActionInputSchema(
   // positional arguments from runtime function arity: it is lossy after
   // transpilation and would make discovery non-deterministic.
   if (!metadata.parameters) {
-    properties.options = {
-      type: 'object',
-      description: 'Additional options for the custom action',
-      additionalProperties: true,
-    };
+    properties.options = metadata.inputSchema
+      ? declaredOptionsSchema(metadata.inputSchema, 'Additional options')
+      : {
+          type: 'object',
+          description: 'Additional options for the custom action',
+          additionalProperties: true,
+        };
   } else if (
     metadata.parameters.length === 1 &&
     metadata.parameters[0]?.name === 'options'
   ) {
     const parameter = metadata.parameters[0];
     properties.options = {
-      ...customActionParameterSchema(parameter),
-      description: 'Options for the custom action',
+      ...(metadata.inputSchema
+        ? declaredOptionsSchema(
+            metadata.inputSchema,
+            'Options for the custom action',
+          )
+        : {
+            ...customActionParameterSchema(parameter),
+            description: 'Options for the custom action',
+          }),
       ...(parameter.default !== undefined
         ? { default: parameter.default }
         : {}),
@@ -677,6 +712,7 @@ function readConfiguredToolMetadata(
   effect?: ToolEffect;
   idempotent?: boolean;
   openWorld?: boolean;
+  inputSchema?: Record<string, unknown>;
 } {
   const effective = resolveEffectiveActionMetadata({
     actionName: options.actionName,
@@ -703,6 +739,7 @@ function readConfiguredToolMetadata(
     ...(effective.openWorld !== undefined
       ? { openWorld: effective.openWorld }
       : {}),
+    ...(effective.inputSchema ? { inputSchema: effective.inputSchema } : {}),
   };
 }
 
@@ -792,6 +829,13 @@ export interface MethodDecoratorConfig {
   openWorld?: boolean;
   /** AI/tool description. Migrates from `ai.descriptions[m]`. */
   description?: string;
+  /**
+   * JSON Schema (`type: 'object'`) of the action's options bag. A bag typed as
+   * `Record<string, unknown>` or a named interface scans to an opaque `object`;
+   * this is what MCP `tools/list` and the generated CLI advertise instead:
+   * property names, types, enums, descriptions and `required`.
+   */
+  inputSchema?: Record<string, unknown>;
 }
 
 /**
@@ -862,6 +906,9 @@ export function readMethodDecoratorConfig(
     ...(typeof raw.openWorld === 'boolean' ? { openWorld: raw.openWorld } : {}),
     ...(typeof raw.description === 'string'
       ? { description: raw.description }
+      : {}),
+    ...(isRecord(raw.inputSchema) && raw.inputSchema.type === 'object'
+      ? { inputSchema: raw.inputSchema }
       : {}),
   };
 }
@@ -1570,6 +1617,7 @@ export interface EffectiveActionMetadata {
   idempotent?: boolean;
   openWorld?: boolean;
   description?: string;
+  inputSchema?: Record<string, unknown>;
 }
 
 export function resolveEffectiveActionMetadata(options: {
@@ -1608,6 +1656,7 @@ export function resolveEffectiveActionMetadata(options: {
     ...(idempotent !== undefined ? { idempotent } : {}),
     ...(openWorld !== undefined ? { openWorld } : {}),
     ...(description !== undefined ? { description } : {}),
+    ...(declared?.inputSchema ? { inputSchema: declared.inputSchema } : {}),
   };
 }
 
