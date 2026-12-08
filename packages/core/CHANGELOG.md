@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.77.7
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - auth login start POST rejected by CSRF (HTTP 403) (#6068) (app-cli)
+- @happyvertical/smrt-config@0.77.7
+  - @happyvertical/smrt-scanner@0.77.7
+  - @happyvertical/smrt-types@0.77.7
+
 ## 0.77.6
 
 ### Patch Changes
