@@ -193,6 +193,12 @@
       "@happyvertical/smrt-assets/workbench": [
         "./packages/assets/src/workbench.ts"
       ],
+      "@happyvertical/smrt-attention": [
+        "./packages/attention/src/index.ts"
+      ],
+      "@happyvertical/smrt-attention/svelte": [
+        "./packages/attention/src/svelte/index.ts"
+      ],
       "@happyvertical/smrt-bookings": [
         "./packages/bookings/src/index.ts"
       ],
