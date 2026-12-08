@@ -8,6 +8,57 @@ Multi-tenant user management with RBAC, hierarchical tenants, session handling, 
 pnpm add @happyvertical/smrt-users
 ```
 
+## Audience-bound device enrollment
+
+Set `deviceEnrollmentAudience` on the host's `TerminalAuthService` to enable
+enrollment for a service such as a desktop executor. The host mounts a
+dedicated browser approval page at `deviceEnrollmentVerificationPath` (default
+`/device-enrollment`) and supplies its trusted verification origin when starting
+the flow.
+
+1. The device calls the host endpoint for `createDeviceEnrollmentRequest(origin,
+   { deviceId })`, keeps the returned device code secret, and displays the
+   verification URL and user code.
+2. The host looks up the pending device with
+   `getDeviceEnrollmentRequest(userCode)` and displays it for explicit
+   confirmation. The approval handler passes its authenticated browser session
+   cookie separately to `approveDeviceEnrollment(browserSessionId, { userCode,
+   deviceId })`. The cookie must be a first-class OIDC, magic-link, password, or
+   passkey session with an active direct membership in its current tenant.
+   Save the returned scope on the host as the approved device generation. Its
+   `enrollmentId` is a public handle and the approval returns no bearer.
+   Applications can map this handle to their own device execution epoch.
+3. The device polls its enrollment endpoint, which calls
+   `exchangeDeviceEnrollmentCode(deviceCode)`. The approved code can be used
+   once before the request expires. The ordinary terminal request lookup omits
+   device enrollment grants, and the enrollment lookup only describes pending
+   requests.
+4. At each protected operation, call
+   `SessionService.resolveDeviceEnrollment(token, expectedScope)`. Build the
+   expected scope from the configured audience and the server's target record
+   (device, tenant, user, membership, enrollment generation). Resolution returns that binding without
+   account permissions. Treat a null result as unauthenticated. The device ID
+   identifies the device the browser approved. It provides no hardware proof.
+
+After authorizing the owner action, call `revokeDeviceEnrollment(expectedScope)`
+with the stored generation. The host can revoke without retaining a bearer.
+Subsequent resolution reads the revoked binding directly. The bearer has a
+fixed expiry and requires the same active membership, user, and tenant on each
+use. Each approved code creates an independent generation. When replacing a
+device credential, revoke the previous generation and authorize operations
+against only the current generation. An unapproved code has no credential and
+expires on its own. Cookie auth, ordinary terminal bearer auth,
+session renewal, and tenant switching reject enrollment credentials.
+
+Before deploying, apply the generated schema migration for the nullable
+`users_cli_auth_requests.enrollment_intent` and
+`sessions.device_enrollment_binding` columns. The new fields are null on
+existing requests and sessions. Hosts keep their custom session data and authentication
+methods, including a method named `device-enrollment`. Only the dedicated
+binding identifies an enrolled session. Coordinate the rollout so every
+replica that can resolve a session uses this version before enabling enrollment.
+
+
 ## Usage
 
 ### Auth component adapter

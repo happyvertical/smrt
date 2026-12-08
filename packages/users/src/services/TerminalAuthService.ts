@@ -23,12 +23,24 @@ import {
   isUniqueViolationError,
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
-import { UsersCliAuthRequestCollection } from '../collections/CliAuthRequestCollection.js';
+import {
+  type CliAuthEnrollmentApproval,
+  CliAuthEnrollmentAuthorityError,
+  canApproveDeviceEnrollment,
+  encodeEnrollmentIntent,
+  UsersCliAuthRequestCollection,
+} from '../collections/CliAuthRequestCollection.js';
+import { SessionCollection } from '../collections/SessionCollection.js';
 import type {
   CliAuthRequestStatus,
   UsersCliAuthRequest,
 } from '../models/CliAuthRequest.js';
 import type { User } from '../models/User.js';
+import {
+  type DeviceEnrollmentScope,
+  isDeviceEnrollmentIdentifier,
+  isSessionCredential,
+} from './device-enrollment.js';
 import {
   LoginAttemptLimiter,
   type LoginAuditSink,
@@ -56,6 +68,10 @@ export interface TerminalAuthServiceOptions extends SmrtClassOptions {
    * resolve both browser cookies and CLI bearer tokens.
    */
   sessionCookieName?: string;
+  /** Server-selected audience. Omit to disable the opt-in enrollment flow. */
+  deviceEnrollmentAudience?: string;
+  /** Host-owned browser approval path. Defaults to `/device-enrollment`. */
+  deviceEnrollmentVerificationPath?: string;
   /**
    * Prefix prepended to randomly generated user codes — purely for human
    * recognition ("WG-1A2B3C4D"). Defaults to no prefix.
@@ -143,6 +159,31 @@ export interface ApproveCliAuthRequestInput {
   userAgent?: string;
 }
 
+function readEnrollmentInput(
+  input: unknown,
+  action: 'start' | 'approve',
+): { deviceId: string; userCode: string } {
+  if (input && typeof input === 'object') {
+    const body = input as Record<string, unknown>;
+    if (
+      Object.hasOwn(body, 'deviceId') &&
+      Object.keys(body).length === (action === 'start' ? 1 : 2) &&
+      isDeviceEnrollmentIdentifier(body.deviceId)
+    ) {
+      if (action === 'start') return { deviceId: body.deviceId, userCode: '' };
+      if (
+        Object.hasOwn(body, 'userCode') &&
+        typeof body.userCode === 'string' &&
+        body.userCode.trim() &&
+        body.userCode.length <= 192
+      ) {
+        return { deviceId: body.deviceId, userCode: body.userCode };
+      }
+    }
+  }
+  throw new TerminalAuthError('Invalid device enrollment input.');
+}
+
 function base64url(bytes: Buffer): string {
   return bytes.toString('base64url');
 }
@@ -160,11 +201,13 @@ function isExpired(request: UsersCliAuthRequest): boolean {
  */
 export class TerminalAuthService {
   private readonly options: TerminalAuthServiceOptions;
+  private readonly deviceEnrollmentAudience: string | undefined;
   private readonly userCodePrefix: string;
   private readonly requestTtlSeconds: number;
   private readonly sessionTtlSeconds: number;
   private readonly pollIntervalSeconds: number;
   private readonly verificationPath: string;
+  private readonly deviceEnrollmentVerificationPath: string;
   private readonly maxApproveAttempts: number;
   private readonly approveAttemptWindowMs: number;
   private readonly approveQueuesByUser = new Map<string, Promise<void>>();
@@ -174,6 +217,13 @@ export class TerminalAuthService {
 
   constructor(options: TerminalAuthServiceOptions) {
     this.options = options;
+    this.deviceEnrollmentAudience = options.deviceEnrollmentAudience;
+    if (
+      this.deviceEnrollmentAudience !== undefined &&
+      !isDeviceEnrollmentIdentifier(this.deviceEnrollmentAudience)
+    ) {
+      throw new TerminalAuthError('Invalid device enrollment audience.');
+    }
     // Lookups uppercase the submitted code before querying, so the stored
     // form must also be uppercase — normalize once here so consumers can
     // pass any case.
@@ -189,6 +239,11 @@ export class TerminalAuthService {
     this.approveAttemptWindowMs =
       (options.approveAttemptWindowSeconds ??
         DEFAULT_CLI_AUTH_APPROVE_ATTEMPT_WINDOW_SECONDS) * 1000;
+    const enrollmentPath =
+      options.deviceEnrollmentVerificationPath ?? '/device-enrollment';
+    this.deviceEnrollmentVerificationPath = enrollmentPath.startsWith('/')
+      ? enrollmentPath
+      : `/${enrollmentPath}`;
     const verificationPath = options.verificationPath ?? '/terminal-login';
     this.verificationPath = verificationPath.startsWith('/')
       ? verificationPath
@@ -251,7 +306,64 @@ export class TerminalAuthService {
    * open. The device code is stored only as a hash.
    */
   async createRequest(origin: string): Promise<CliAuthStartResult> {
+    return this.startRequest(origin, null);
+  }
+
+  /** Start an opt-in grant. Accepts only a device id from the caller. */
+  async createDeviceEnrollmentRequest(
+    origin: string,
+    input: unknown,
+  ): Promise<CliAuthStartResult> {
+    const audience = this.requireDeviceEnrollmentAudience();
+    const { deviceId } = readEnrollmentInput(input, 'start');
+    return this.startRequest(
+      origin,
+      encodeEnrollmentIntent(audience, deviceId),
+    );
+  }
+
+  private requireDeviceEnrollmentAudience(): string {
+    if (!this.deviceEnrollmentAudience)
+      throw new TerminalAuthError('Device enrollment is not enabled.');
+    return this.deviceEnrollmentAudience;
+  }
+
+  private enrollmentDeviceId(intent: string | null): string | null {
+    if (!intent || !this.deviceEnrollmentAudience) return null;
+    try {
+      const stored: unknown = JSON.parse(intent);
+      if (
+        Array.isArray(stored) &&
+        stored.length === 2 &&
+        stored[0] === this.deviceEnrollmentAudience &&
+        isDeviceEnrollmentIdentifier(stored[1])
+      )
+        return stored[1];
+    } catch {
+      // Refuse a malformed durable intent without reinterpreting it as CLI login.
+    }
+    return null;
+  }
+
+  /** Describe a pending device for the host's explicit browser approval UI. */
+  async getDeviceEnrollmentRequest(
+    userCode: string,
+  ): Promise<{ deviceId: string } | null> {
+    const request = await this.findRequestForUserCode(userCode);
+    if (request?.status !== 'pending') return null;
+    const deviceId = this.enrollmentDeviceId(request.enrollmentIntent);
+    return deviceId ? { deviceId } : null;
+  }
+
+  private async startRequest(
+    origin: string,
+    enrollmentIntent: string | null,
+  ): Promise<CliAuthStartResult> {
     const trimmedOrigin = origin.replace(/\/+$/u, '');
+    const verificationPath =
+      enrollmentIntent === null
+        ? this.verificationPath
+        : this.deviceEnrollmentVerificationPath;
     for (let attempt = 0; attempt < 5; attempt++) {
       const deviceCode = base64url(randomBytes(32));
       const userCode = await this.makeUniqueUserCode();
@@ -260,6 +372,7 @@ export class TerminalAuthService {
       try {
         await this.requestCollection.create({
           deviceCodeHash: hashDeviceCode(deviceCode),
+          enrollmentIntent,
           expiresAt,
           status: 'pending',
           userCode,
@@ -275,7 +388,7 @@ export class TerminalAuthService {
         interval: this.pollIntervalSeconds,
         issuer: trimmedOrigin,
         userCode,
-        verificationUrl: `${trimmedOrigin}${this.verificationPath}?code=${encodeURIComponent(userCode)}`,
+        verificationUrl: `${trimmedOrigin}${verificationPath}?code=${encodeURIComponent(userCode)}`,
       };
     }
 
@@ -285,18 +398,28 @@ export class TerminalAuthService {
   }
 
   /**
-   * Look up a request by user code. Performs lazy expiry: pending requests
-   * past their TTL are flipped to `expired` and persisted.
+   * Look up an ordinary terminal login request by its displayed user code.
    */
   async getRequestForUserCode(
+    userCode: string,
+  ): Promise<UsersCliAuthRequest | null> {
+    const request = await this.findRequestForUserCode(userCode);
+    return request?.enrollmentIntent === null ? request : null;
+  }
+
+  /** Shared internal lookup, including atomic lazy expiry of a pending grant. */
+  private async findRequestForUserCode(
     userCode: string,
   ): Promise<UsersCliAuthRequest | null> {
     const request = await this.requestCollection.findByUserCode(userCode);
     if (!request) return null;
 
     if (request.status === 'pending' && isExpired(request)) {
-      request.status = 'expired';
-      await request.save();
+      if (await this.requestCollection.expirePending(userCode)) {
+        request.status = 'expired';
+      } else {
+        return this.requestCollection.findByUserCode(userCode);
+      }
     }
     return request;
   }
@@ -310,6 +433,58 @@ export class TerminalAuthService {
   async approveRequest(
     input: ApproveCliAuthRequestInput,
   ): Promise<UsersCliAuthRequest> {
+    return (await this.approve(input)).request;
+  }
+
+  /**
+   * Approve the displayed device using the current first-class browser cookie.
+   * Takes the authenticated cookie separately from the untrusted form body.
+   */
+  async approveDeviceEnrollment(
+    browserSessionId: string,
+    input: unknown,
+  ): Promise<DeviceEnrollmentScope> {
+    const audience = this.requireDeviceEnrollmentAudience();
+    const { deviceId, userCode } = readEnrollmentInput(input, 'approve');
+    const sessions = await SessionCollection.create({
+      db: this.sessionService.getDatabase(),
+    });
+    const browser = isSessionCredential(browserSessionId)
+      ? await sessions.findValidSession(browserSessionId)
+      : null;
+    if (!canApproveDeviceEnrollment(browser))
+      throw new TerminalAuthError(
+        'An authenticated tenant browser session is required.',
+      );
+
+    try {
+      const result = await this.approve(
+        {
+          userCode,
+          tenantId: browser.tenantId,
+          user: { id: browser.userId, email: '' },
+        },
+        { audience, browserSessionId, deviceId },
+      );
+      if (!result.deviceEnrollment)
+        throw new Error('Missing approved device binding.');
+      return result.deviceEnrollment;
+    } catch (error) {
+      if (error instanceof CliAuthEnrollmentAuthorityError)
+        throw new TerminalAuthError(
+          'An active membership in the current tenant is required.',
+        );
+      throw error;
+    }
+  }
+
+  private async approve(
+    input: ApproveCliAuthRequestInput,
+    enrollment?: CliAuthEnrollmentApproval,
+  ): Promise<{
+    request: UsersCliAuthRequest;
+    deviceEnrollment: DeviceEnrollmentScope | null;
+  }> {
     if (!input.user.id || !input.tenantId) {
       throw new TerminalAuthError(
         'An authenticated tenant session is required.',
@@ -345,43 +520,53 @@ export class TerminalAuthService {
       // error hands it back untouched (release).
       let settle: 'fail' | 'succeed' | 'release' = 'release';
       try {
-        const request = await this.getRequestForUserCode(input.userCode);
-        if (!request) {
+        const request = await this.findRequestForUserCode(input.userCode);
+        const intent = enrollment
+          ? encodeEnrollmentIntent(enrollment.audience, enrollment.deviceId)
+          : null;
+        if (!request || request.enrollmentIntent !== intent) {
           settle = 'fail';
           throw new TerminalAuthError('Terminal login request not found.');
         }
         if (request.status === 'approved' || request.status === 'consumed') {
+          if (enrollment)
+            throw new TerminalAuthError(
+              'Device enrollment was already approved.',
+            );
           // Idempotent success — don't penalize a re-approval or a
           // double-click after the CLI already exchanged the approved token.
           // Released, not `succeed`: re-submitting an old approved code must
           // not clear the streak from guessing at other codes.
           settle = 'release';
-          return request;
+          return { request, deviceEnrollment: null };
         }
         if (request.status !== 'pending' || isExpired(request)) {
-          request.status = 'expired';
-          await request.save();
           settle = 'fail';
           throw new TerminalAuthError('Terminal login request has expired.');
         }
 
-        const approved = await this.requestCollection.approvePendingRequest({
-          approvedBy: input.user.email ?? userId,
-          ipAddress: input.ipAddress,
-          sessionTtlSeconds: this.sessionTtlSeconds,
-          tenantId,
-          userAgent: input.userAgent,
-          userCode: input.userCode,
-          userId,
-        });
+        const approved = await this.requestCollection.approvePendingRequest(
+          {
+            approvedBy: input.user.email ?? userId,
+            ipAddress: input.ipAddress,
+            sessionTtlSeconds: this.sessionTtlSeconds,
+            tenantId,
+            userAgent: input.userAgent,
+            userCode: input.userCode,
+            userId,
+          },
+          enrollment,
+        );
         if (!approved) {
           const concurrent = await this.getRequestForUserCode(input.userCode);
           if (
-            concurrent?.status === 'approved' ||
-            concurrent?.status === 'consumed'
+            !enrollment &&
+            concurrent?.enrollmentIntent === null &&
+            (concurrent.status === 'approved' ||
+              concurrent.status === 'consumed')
           ) {
             settle = 'release';
-            return concurrent;
+            return { request: concurrent, deviceEnrollment: null };
           }
           settle = 'fail';
           throw new TerminalAuthError('Terminal login request has expired.');
@@ -392,7 +577,7 @@ export class TerminalAuthService {
         request.tenantId = approved.tenantId;
         request.userId = approved.userId;
         settle = 'succeed';
-        return request;
+        return { request, deviceEnrollment: approved.deviceEnrollment };
       } finally {
         // A reservation that cannot be settled stays reserved: it is
         // fail-closed and expires with its window, which is the safe side
@@ -438,18 +623,57 @@ export class TerminalAuthService {
    * was never approved within its TTL.
    */
   async exchangeDeviceCode(deviceCode: string): Promise<CliAuthTokenResult> {
+    return this.exchange(deviceCode, false);
+  }
+
+  /** Exchange a device enrollment code only on its own audience's endpoint. */
+  async exchangeDeviceEnrollmentCode(
+    deviceCode: string,
+  ): Promise<CliAuthTokenResult> {
+    this.requireDeviceEnrollmentAudience();
+    return this.exchange(deviceCode, true);
+  }
+
+  private async exchange(
+    deviceCode: string,
+    enrollment: boolean,
+  ): Promise<CliAuthTokenResult> {
+    if (typeof deviceCode !== 'string') return { status: 'expired' };
     const deviceCodeHash = hashDeviceCode(deviceCode);
     const request =
       await this.requestCollection.findByDeviceCodeHash(deviceCodeHash);
-    if (!request) {
+    if (
+      !request ||
+      (enrollment
+        ? !this.enrollmentDeviceId(request.enrollmentIntent) ||
+          isExpired(request)
+        : request.enrollmentIntent !== null)
+    ) {
       return { status: 'expired' };
     }
 
-    // Approved requests stay claimable even after the original request TTL —
+    // Approved ordinary CLI requests stay claimable after the request TTL —
     // the session has its own (longer) lifetime, and the CLI may poll just
     // after approval but after `expiresAt`. Check this before TTL expiry so
     // freshly minted sessions don't get orphaned.
     if (request.status === 'approved' && request.sessionId) {
+      if (request.enrollmentIntent !== null) {
+        const consumed = await this.requestCollection.consumeApprovedSession(
+          deviceCodeHash,
+          request.enrollmentIntent,
+        );
+        if (!consumed) return { status: 'expired' };
+        return {
+          accessToken: consumed.sessionId,
+          expiresIn: Math.max(
+            0,
+            Math.floor((consumed.expiresAt.getTime() - Date.now()) / 1000),
+          ),
+          status: 'approved',
+          tokenType: 'Bearer',
+        };
+      }
+
       const accessToken =
         await this.requestCollection.consumeApprovedSession(deviceCodeHash);
       if (!accessToken) return { status: 'expired' };
@@ -463,8 +687,7 @@ export class TerminalAuthService {
 
     if (isExpired(request)) {
       if (request.status === 'pending') {
-        request.status = 'expired';
-        await request.save();
+        await this.requestCollection.expirePending(request.userCode);
       }
       return { status: 'expired' };
     }
