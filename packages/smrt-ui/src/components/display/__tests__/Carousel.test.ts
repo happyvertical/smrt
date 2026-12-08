@@ -37,8 +37,10 @@ describe('Carousel', () => {
 
     expect(
       screen.getByRole('button', { name: 'Previous slide' }),
-    ).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Next slide' })).toBeEnabled();
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Next slide' }),
+    ).not.toHaveAttribute('aria-disabled');
 
     await expectNoA11yViolations(container);
   });
@@ -65,14 +67,23 @@ describe('Carousel', () => {
     expect(screen.getByText('Second design')).toBeInTheDocument();
     expect(screen.getByTestId('bound-index')).toHaveTextContent('1');
     expect(onchange).toHaveBeenCalledWith(1, ITEMS[1]);
-    expect(prev).toBeEnabled();
+    expect(prev).not.toHaveAttribute('aria-disabled');
 
+    next.focus();
     await fireEvent.click(next);
     expect(screen.getByText('Third design')).toBeInTheDocument();
     expect(screen.getByTestId('bound-index')).toHaveTextContent('2');
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).not.toBeDisabled();
+    expect(document.activeElement).toBe(next);
 
-    await fireEvent.click(prev);
+    // Clicking an aria-disabled control at the endpoint is a no-op
+    await fireEvent.click(next);
+    expect(screen.getByTestId('bound-index')).toHaveTextContent('2');
+    expect(onchange).toHaveBeenCalledTimes(2);
+
+    // Keyboard shortcut still bubbles from the focused endpoint button
+    await fireEvent.keyDown(next, { key: 'ArrowLeft' });
     expect(screen.getByText('Second design')).toBeInTheDocument();
     expect(screen.getByTestId('bound-index')).toHaveTextContent('1');
   });
@@ -84,8 +95,8 @@ describe('Carousel', () => {
 
     const prev = screen.getByRole('button', { name: 'Previous slide' });
     const next = screen.getByRole('button', { name: 'Next slide' });
-    expect(prev).toBeEnabled();
-    expect(next).toBeEnabled();
+    expect(prev).not.toHaveAttribute('aria-disabled');
+    expect(next).not.toHaveAttribute('aria-disabled');
 
     await fireEvent.click(prev);
     expect(screen.getByText('Third design')).toBeInTheDocument();
@@ -245,6 +256,60 @@ describe('Carousel', () => {
     expect(screen.getByTestId('custom-empty')).toHaveTextContent(
       'Nothing here yet',
     );
+  });
+
+  it('clears pointer gesture state when a drag is released outside the viewport', async () => {
+    const { container } = render(CarouselTestHarness, {
+      props: { items: ITEMS },
+    });
+    const viewport = container.querySelector(
+      '[data-smrt-part="body"]',
+    ) as HTMLElement;
+
+    // Start mouse drag inside viewport, release outside on window
+    await fireEvent.pointerDown(viewport, {
+      pointerId: 10,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 200,
+      clientY: 100,
+    });
+    await fireEvent.pointerUp(window, {
+      pointerId: 10,
+      pointerType: 'mouse',
+      clientX: 40,
+      clientY: 100,
+    });
+    expect(screen.getByText('First design')).toBeInTheDocument();
+
+    // Subsequent click inside viewport at a different X should not trigger a stale swipe
+    await fireEvent.pointerDown(viewport, {
+      pointerId: 10,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 50,
+      clientY: 100,
+    });
+    await fireEvent.pointerUp(viewport, {
+      pointerId: 10,
+      pointerType: 'mouse',
+      clientX: 50,
+      clientY: 100,
+    });
+    expect(screen.getByText('First design')).toBeInTheDocument();
+  });
+
+  it('renders slide wrapper and passes undefined items to the snippet', () => {
+    render(CarouselTestHarness, {
+      props: { items: [undefined, ITEMS[1]] },
+    });
+
+    expect(screen.getByTestId('slide-content')).toHaveAttribute(
+      'data-slide-id',
+      'undefined',
+    );
+    expect(screen.getByTestId('slide-index')).toHaveTextContent('0');
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
   });
 
   it('hides the counter when showCounter is false', () => {

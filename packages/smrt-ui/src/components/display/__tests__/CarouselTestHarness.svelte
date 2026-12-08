@@ -9,7 +9,7 @@ export interface SlideItem {
 }
 
 export interface Props {
-  items: readonly SlideItem[];
+  items: readonly (SlideItem | undefined)[];
   index?: number;
   loop?: boolean;
   label?: string;
@@ -19,7 +19,7 @@ export interface Props {
   useCustomThumbnails?: boolean;
   useCustomEmpty?: boolean;
   includeInputInSlide?: boolean;
-  onchange?: (index: number, item: SlideItem) => void;
+  onchange?: (index: number, item: SlideItem | undefined) => void;
   labels?: Partial<CarouselLabels>;
 }
 
@@ -51,8 +51,8 @@ let {
     {labels}
   >
     {#snippet children(item, i)}
-      <article data-testid="slide-content" data-slide-id={item.id}>
-        <h3>{item.title}</h3>
+      <article data-testid="slide-content" data-slide-id={item?.id ?? 'undefined'}>
+        <h3>{item?.title ?? 'Undefined item'}</h3>
         <span data-testid="slide-index">{i}</span>
       </article>
     {/snippet}
@@ -69,14 +69,14 @@ let {
     {labels}
   >
     {#snippet slide(item, i)}
-      <article data-testid="slide-content" data-slide-id={item.id}>
-        <h3>{item.title}</h3>
+      <article data-testid="slide-content" data-slide-id={item?.id ?? 'undefined'}>
+        <h3>{item?.title ?? 'Undefined item'}</h3>
         <span data-testid="slide-index">{i}</span>
       </article>
     {/snippet}
     {#snippet thumbnail(item, i, active)}
       <span data-testid="thumb-{i}" data-active={active ? 'true' : 'false'}>
-        {item.title}
+        {item?.title ?? 'Undefined item'}
       </span>
     {/snippet}
   </Carousel>
@@ -92,7 +92,7 @@ let {
     {labels}
   >
     {#snippet slide(item)}
-      <p>{item.title}</p>
+      <p>{item?.title ?? 'Undefined item'}</p>
     {/snippet}
     {#snippet empty()}
       <p data-testid="custom-empty">Nothing here yet</p>
@@ -110,9 +110,9 @@ let {
     {labels}
   >
     {#snippet slide(item, i)}
-      <article data-testid="slide-content" data-slide-id={item.id}>
-        <h3>{item.title}</h3>
-        {#if item.caption}
+      <article data-testid="slide-content" data-slide-id={item?.id ?? 'undefined'}>
+        <h3>{item?.title ?? 'Undefined item'}</h3>
+        {#if item?.caption}
           <p>{item.caption}</p>
         {/if}
         <span data-testid="slide-index">{i}</span>

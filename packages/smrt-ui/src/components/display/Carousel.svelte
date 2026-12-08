@@ -82,7 +82,6 @@ const text = $derived<CarouselLabels>({
 const regionLabel = $derived(label ?? text.region);
 const count = $derived(items.length);
 const safeIndex = $derived(clampCarouselIndex(index, count));
-const activeItem = $derived(count > 0 ? items[safeIndex] : undefined);
 const renderSlide = $derived(slide ?? children);
 const hasMultiple = $derived(count > 1);
 const canPrev = $derived(hasMultiple && (loop || safeIndex > 0));
@@ -154,6 +153,15 @@ function handleKeydown(event: KeyboardEvent): void {
 let activePointerId: number | null = null;
 let pointerStartX = 0;
 let pointerStartY = 0;
+let removeWindowPointerListeners: (() => void) | null = null;
+
+function clearPointerGesture(): void {
+  activePointerId = null;
+  removeWindowPointerListeners?.();
+  removeWindowPointerListeners = null;
+}
+
+$effect(() => () => clearPointerGesture());
 
 function handlePointerDown(event: PointerEvent): void {
   if (!hasMultiple) return;
@@ -162,11 +170,31 @@ function handlePointerDown(event: PointerEvent): void {
   activePointerId = event.pointerId;
   pointerStartX = event.clientX;
   pointerStartY = event.clientY;
+  try {
+    (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(
+      event.pointerId,
+    );
+  } catch {
+    // Synthetic or unsupported pointer events may reject pointer capture.
+  }
+  if (typeof window !== 'undefined') {
+    const onWindowUp = (e: PointerEvent) => {
+      if (activePointerId === e.pointerId) {
+        clearPointerGesture();
+      }
+    };
+    window.addEventListener('pointerup', onWindowUp);
+    window.addEventListener('pointercancel', onWindowUp);
+    removeWindowPointerListeners = () => {
+      window.removeEventListener('pointerup', onWindowUp);
+      window.removeEventListener('pointercancel', onWindowUp);
+    };
+  }
 }
 
 function handlePointerUp(event: PointerEvent): void {
   if (activePointerId !== event.pointerId) return;
-  activePointerId = null;
+  clearPointerGesture();
   const delta = resolveSwipeDelta(
     event.clientX - pointerStartX,
     event.clientY - pointerStartY,
@@ -178,7 +206,7 @@ function handlePointerUp(event: PointerEvent): void {
 
 function handlePointerCancel(event: PointerEvent): void {
   if (activePointerId === event.pointerId) {
-    activePointerId = null;
+    clearPointerGesture();
   }
 }
 </script>
@@ -208,8 +236,9 @@ function handlePointerCancel(event: PointerEvent): void {
       onpointerdown={handlePointerDown}
       onpointerup={handlePointerUp}
       onpointercancel={handlePointerCancel}
+      onlostpointercapture={handlePointerCancel}
     >
-      {#if activeItem !== undefined}
+      {#if count > 0}
         <div
           class="smrt-carousel__slide"
           data-smrt-part="panel"
@@ -218,7 +247,7 @@ function handlePointerCancel(event: PointerEvent): void {
           aria-label={activeSlideLabel}
         >
           {#if renderSlide}
-            {@render renderSlide(activeItem, safeIndex)}
+            {@render renderSlide(items[safeIndex], safeIndex)}
           {/if}
         </div>
       {/if}
@@ -232,8 +261,10 @@ function handlePointerCancel(event: PointerEvent): void {
             class="smrt-carousel__control"
             data-smrt-part="previous"
             aria-label={text.previousSlide}
-            disabled={!canPrev}
-            onclick={() => step(-1)}
+            aria-disabled={!canPrev ? 'true' : undefined}
+            onclick={() => {
+              if (canPrev) step(-1);
+            }}
           >
             <span aria-hidden="true">&#8249;</span>
           </button>
@@ -256,8 +287,10 @@ function handlePointerCancel(event: PointerEvent): void {
             class="smrt-carousel__control"
             data-smrt-part="next"
             aria-label={text.nextSlide}
-            disabled={!canNext}
-            onclick={() => step(1)}
+            aria-disabled={!canNext ? 'true' : undefined}
+            onclick={() => {
+              if (canNext) step(1);
+            }}
           >
             <span aria-hidden="true">&#8250;</span>
           </button>
@@ -342,7 +375,7 @@ function handlePointerCancel(event: PointerEvent): void {
     touch-action: manipulation;
   }
 
-  .smrt-carousel__control:disabled {
+  .smrt-carousel__control[aria-disabled='true'] {
     cursor: not-allowed;
   }
 
@@ -355,7 +388,7 @@ function handlePointerCancel(event: PointerEvent): void {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
     gap: var(--smrt-spacing-2);
     overflow-x: auto;
     padding: var(--smrt-spacing-1);
@@ -412,7 +445,7 @@ function handlePointerCancel(event: PointerEvent): void {
       border-color var(--smrt-duration-short2) var(--smrt-easing-standard);
   }
 
-  .smrt-carousel__control:hover:not(:disabled) {
+  .smrt-carousel__control:hover:not([aria-disabled='true']) {
     background: var(--smrt-color-surface-container-highest);
   }
 
@@ -422,7 +455,7 @@ function handlePointerCancel(event: PointerEvent): void {
     outline-offset: var(--smrt-focus-ring-offset);
   }
 
-  .smrt-carousel__control:disabled {
+  .smrt-carousel__control[aria-disabled='true'] {
     opacity: 0.45;
   }
 
@@ -483,7 +516,7 @@ function handlePointerCancel(event: PointerEvent): void {
   }
 
   @media (forced-colors: active) {
-    .smrt-carousel__control:disabled {
+    .smrt-carousel__control[aria-disabled='true'] {
       opacity: 1;
       color: GrayText;
       border-color: GrayText;
