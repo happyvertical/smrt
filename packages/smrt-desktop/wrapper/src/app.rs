@@ -340,7 +340,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .find(|w| w.label == MAIN_WINDOW)
         .ok_or("missing main window configuration")?
         .clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?;
+    // The window carries the product's own name, not the wrapper's placeholder
+    // title; `package_info().name` is the overlay's `productName`.
+    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+        .title(app.package_info().name.clone());
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT

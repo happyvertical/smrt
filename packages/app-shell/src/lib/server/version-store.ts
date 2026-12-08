@@ -19,6 +19,8 @@ import { getCurrentTenant, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type AppDefinition,
+  DEFAULT_APP_NAME,
+  displayAppName,
   StaleStoreError,
   type VersionRecord,
   type VersionStore,
@@ -181,7 +183,7 @@ export class ShellVersionStore implements VersionStore {
       }
       const created = await apps.create({
         slug: APP_SLUG,
-        name: 'My app',
+        name: displayAppName(DEFAULT_APP_NAME),
         currentVersion: -1,
         definition: '',
       });

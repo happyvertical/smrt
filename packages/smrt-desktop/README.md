@@ -352,9 +352,11 @@ under `binaries/` or `resources/`, fails the bundle
 wrapper's Tauri configuration and builds with `tauri build --target <the same
 triple>`; to do it by hand, merge it and build. The sidecar manifest always carries
 `NODE_ENV=production`, empty `NODE_OPTIONS` and `NODE_PATH` (the wrapper passes
-the parent environment through) and `SMRT_APP_ID=<productId>`: the app runtime
+the parent environment through), `SMRT_APP_ID=<productId>` (the app runtime
 otherwise reads `package.json` from its working directory, which is the
-resource root and holds none. Because the sidecar is named per product, a
+resource root and holds none) and `SMRT_APP_SHELL_NAME=<displayName>` (the app
+shell shows it in the header and on Home instead of its placeholder). The
+build overlay's `productName` also becomes the main window's title. Because the sidecar is named per product, a
 `.deb` or `.rpm` never installs `/usr/bin/node`.
 
 ### Product configuration (`smrt-desktop.json`)

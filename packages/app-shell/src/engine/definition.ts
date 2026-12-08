@@ -93,9 +93,26 @@ export interface AppDefinition {
   reports?: Record<string, ReportDef>;
 }
 
+/** The name a brand-new app carries until its owner renames it. */
+export const DEFAULT_APP_NAME = 'My app';
+
+/**
+ * The name to show for an app (header, home, page title). An app still on the
+ * placeholder name shows the product's own name when the host sets
+ * `SMRT_APP_SHELL_NAME` (a packaged product such as a desktop app); a name the
+ * owner chose is always kept.
+ */
+export function displayAppName(
+  name: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const product = env.SMRT_APP_SHELL_NAME?.trim();
+  return name === DEFAULT_APP_NAME && product ? product.slice(0, 80) : name;
+}
+
 export const EMPTY_APP: AppDefinition = {
   format: 1,
-  name: 'My app',
+  name: DEFAULT_APP_NAME,
   recipes: [],
   models: {},
 };
@@ -668,7 +685,7 @@ export function describeApp(def: AppDefinition, version: number) {
     };
   }
   return {
-    name: def.name,
+    name: displayAppName(def.name),
     version,
     recipes: def.recipes,
     models,

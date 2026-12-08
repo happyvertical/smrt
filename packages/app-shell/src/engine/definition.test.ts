@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   type AppDefinition,
+  describeApp,
+  displayAppName,
   EMPTY_APP,
   MemoryVersionStore,
   refuseChanges,
@@ -220,4 +222,30 @@ it('explains which money units are missing and rejects units on other types', ()
   expect(
     validate(definition('text', { currency: 'CAD', scale: 2 })).join(' '),
   ).toContain('only money fields can have currency and decimal places');
+});
+
+describe('displayAppName', () => {
+  it('shows the product name only while the app has the placeholder name', () => {
+    expect(displayAppName('My app', {})).toBe('My app');
+    expect(displayAppName('My app', { SMRT_APP_SHELL_NAME: ' Tricia ' })).toBe(
+      'Tricia',
+    );
+    expect(displayAppName('My app', { SMRT_APP_SHELL_NAME: '  ' })).toBe(
+      'My app',
+    );
+    expect(displayAppName('Chores', { SMRT_APP_SHELL_NAME: 'Tricia' })).toBe(
+      'Chores',
+    );
+  });
+
+  it('feeds the description the shell shows', () => {
+    const prev = process.env.SMRT_APP_SHELL_NAME;
+    process.env.SMRT_APP_SHELL_NAME = 'Tricia';
+    try {
+      expect(describeApp(EMPTY_APP, 0).name).toBe('Tricia');
+    } finally {
+      if (prev === undefined) delete process.env.SMRT_APP_SHELL_NAME;
+      else process.env.SMRT_APP_SHELL_NAME = prev;
+    }
+  });
 });
