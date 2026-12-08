@@ -44,6 +44,7 @@
       "@happyvertical/smrt-jobs",
       "@happyvertical/smrt-languages",
       "@happyvertical/smrt-ledgers",
+      "@happyvertical/smrt-manual",
       "@happyvertical/smrt-manufacturing",
       "@happyvertical/smrt-marketing",
       "@happyvertical/smrt-mcp-apps",
