@@ -13,6 +13,7 @@ import type {
   SmartObjectManifest,
 } from '../scanner/types.js';
 import { convertTypeToJsonSchema } from '../tools/tool-generator.js';
+import { assertMcpJsonSchemaSafety } from './mcp-schema-safety.js';
 
 export type CustomActionScope = 'item' | 'collection';
 export type { ToolEffect } from '../registry/types.js';
@@ -893,6 +894,24 @@ export function readMethodDecoratorConfig(
       ? raw.effect
       : undefined;
 
+  const inputSchema =
+    isRecord(raw.inputSchema) && raw.inputSchema.type === 'object'
+      ? raw.inputSchema
+      : undefined;
+  // A declared schema is authored input like any inferred one: the same
+  // depth, node, size and `$ref` bounds apply, and an unsafe one fails loudly
+  // rather than being dropped (a dropped schema silently reverts to the opaque
+  // `options` object this field exists to replace).
+  if (inputSchema) {
+    try {
+      assertMcpJsonSchemaSafety(inputSchema);
+    } catch (error) {
+      throw new Error(
+        `Invalid @method({ inputSchema }): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   return {
     ...(typeof raw.expose === 'boolean' ? { expose: raw.expose } : {}),
     ...(typeof raw.reason === 'string' ? { reason: raw.reason } : {}),
@@ -907,9 +926,7 @@ export function readMethodDecoratorConfig(
     ...(typeof raw.description === 'string'
       ? { description: raw.description }
       : {}),
-    ...(isRecord(raw.inputSchema) && raw.inputSchema.type === 'object'
-      ? { inputSchema: raw.inputSchema }
-      : {}),
+    ...(inputSchema ? { inputSchema } : {}),
   };
 }
 

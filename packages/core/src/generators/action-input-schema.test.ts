@@ -53,6 +53,39 @@ describe('declared action input schema (pure)', () => {
     ).toEqual(SCHEMA);
   });
 
+  it('refuses an unsafe declared schema like an inferred one', () => {
+    const deep = (levels: number): Record<string, unknown> => {
+      let node: Record<string, unknown> = { type: 'string' };
+      for (let i = 0; i < levels; i += 1) {
+        node = { type: 'object', properties: { next: node } };
+      }
+      return node;
+    };
+    const wide = {
+      type: 'object',
+      properties: Object.fromEntries(
+        Array.from({ length: 2100 }, (_, i) => [`f${i}`, { type: 'string' }]),
+      ),
+    };
+    const external = {
+      type: 'object',
+      properties: { a: { $ref: 'https://example.com/schema.json' } },
+    };
+    const cyclic: Record<string, unknown> = { type: 'object', properties: {} };
+    (cyclic.properties as Record<string, unknown>).self = cyclic;
+    for (const inputSchema of [deep(40), wide, external, cyclic]) {
+      expect(() => readMethodDecoratorConfig(method({ inputSchema }))).toThrow(
+        /Invalid @method\(\{ inputSchema \}\)/,
+      );
+    }
+    expect(() =>
+      resolveEffectiveActionMetadata({
+        actionName: 'create',
+        method: method({ inputSchema: wide }),
+      }),
+    ).toThrow(/exceeds 2048 nodes/);
+  });
+
   it('ignores a declaration that is not an object schema', () => {
     for (const inputSchema of ['x', 3, null, [], { type: 'string' }, {}]) {
       expect(
