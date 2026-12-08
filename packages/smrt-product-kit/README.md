@@ -205,17 +205,44 @@ mints. `svelte` is an optional peer dependency (`^5.57`).
 
 - `ReportProblem`: category (the contract's categories: bug, feature request,
   question, account, other; narrow with `categories`), a description, an
-  optional PNG/JPEG/WebP screenshot, and auto-gathered diagnostics (user agent,
+  optional PNG/JPEG/WebP screenshot, a voice note, and auto-gathered diagnostics (user agent,
   language, time zone, viewport, page path; no cookies, storage or query
   string) shown to the person before sending and switchable off. Add product
   fields with `diagnosticsExtra`. `onsubmitted` receives the case number.
 - `MyRequests`: the person's cases with status, the conversation, and a reply
-  box. There is no unread marker: the contract carries no read state, only
-  "Support replied" from `lastOutboundAt`.
+  box with text and voice notes. The history shows attachment summaries and
+  transcripts when available. "Support replied" reflects `lastOutboundAt`.
 - Not signed in (401), the client starts a guest session and retries once; pass
   `allowGuest: false` to require sign-in. The guest token lives in
   `localStorage` (or pass `tokenStore`). Pass `fetch` to inject one in tests.
-- Voice notes are out of scope here; the server route exists.
+- Record up to 60 seconds with the microphone or choose a WebM, MP4, Ogg or WAV
+  audio file up to 2 MiB. Preview or remove the clip before sending, with or
+  without text. For an empty draft, **Add transcript to draft** sends the audio
+  to the relay for transcription. The note remains attached if transcription
+  is unavailable. Hosts using a custom `SupportApi` may implement `transcribe`
+  and `replyWithVoice` to enable those actions.
+
+### Drop-in support panel
+
+Mount `SupportPanel` on a Help page or inside your product's own dialog. It
+packages the Report a problem and My requests views with the BoxBones black,
+crisp-white and crimson palette. It preserves an unsent report when someone
+opens their history, stops active recording and refreshes history when selected.
+The report categories default to Bug and Suggestion.
+
+```svelte
+<script lang="ts">
+  import { SupportPanel } from '@happyvertical/smrt-product-kit/svelte';
+</script>
+
+<SupportPanel report={{ clientInfo: { platform: 'web' } }} />
+```
+
+Use the same support binding and handler as the standalone forms above. Pass
+`api={createSupportApi({ allowGuest: false })}` for a signed-in-only host. The
+product's identity controls My requests. Work owns triage and case actions.
+Work can surface cases that need a support operator in its Attention stream.
+The native game supplies its own frame capture, push-to-talk and diagnostics.
 
 ## Desktop client (`/desktop`)
 

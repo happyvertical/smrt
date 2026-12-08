@@ -249,5 +249,80 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'Unknown status',
     },
+    {
+      key: 'product_kit.voice.attached',
+      locale: 'en',
+      template: 'Voice note attached',
+    },
+    {
+      key: 'product_kit.voice.cancel',
+      locale: 'en',
+      template: 'Cancel microphone request',
+    },
+    {
+      key: 'product_kit.voice.choose',
+      locale: 'en',
+      template: 'Choose audio file',
+    },
+    {
+      key: 'product_kit.voice.label',
+      locale: 'en',
+      template: 'Voice note (optional)',
+    },
+    {
+      key: 'product_kit.voice.preview',
+      locale: 'en',
+      template: 'Voice note preview',
+    },
+    {
+      key: 'product_kit.voice.record',
+      locale: 'en',
+      template: 'Record voice note (up to 60 seconds)',
+    },
+    {
+      key: 'product_kit.voice.recording_error',
+      locale: 'en',
+      template: 'Could not record audio. You can choose an audio file instead.',
+    },
+    {
+      key: 'product_kit.voice.remove',
+      locale: 'en',
+      template: 'Remove voice note',
+    },
+    {
+      key: 'product_kit.voice.report_required',
+      locale: 'en',
+      template: 'Describe what happened or attach a voice note.',
+    },
+    {
+      key: 'product_kit.voice.size_limit',
+      locale: 'en',
+      template: 'Choose an audio file between 1 byte and 2 MiB.',
+    },
+    {
+      key: 'product_kit.voice.stop',
+      locale: 'en',
+      template: 'Stop recording',
+    },
+    {
+      key: 'product_kit.voice.transcribe',
+      locale: 'en',
+      template: 'Add transcript to draft',
+    },
+    {
+      key: 'product_kit.voice.transcribing',
+      locale: 'en',
+      template: 'Transcribing…',
+    },
+    {
+      key: 'product_kit.voice.transcription_error',
+      locale: 'en',
+      template: 'Could not transcribe the voice note. You can still send it.',
+    },
+    {
+      key: 'product_kit.voice.unsupported_type',
+      locale: 'en',
+      template: 'Choose a WebM, MP4, Ogg or WAV audio file.',
+    },
   ],
 };

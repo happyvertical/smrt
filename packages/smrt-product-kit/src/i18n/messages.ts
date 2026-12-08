@@ -56,4 +56,24 @@ export const M = defineMessages({
   'product_kit.date.unavailable': 'Date unavailable',
   'product_kit.screenshot.choose': 'Choose screenshot',
   'product_kit.screenshot.none': 'No screenshot selected',
+  'product_kit.voice.label': 'Voice note (optional)',
+  'product_kit.voice.record': 'Record voice note (up to 60 seconds)',
+  'product_kit.voice.stop': 'Stop recording',
+  'product_kit.voice.cancel': 'Cancel microphone request',
+  'product_kit.voice.choose': 'Choose audio file',
+  'product_kit.voice.remove': 'Remove voice note',
+  'product_kit.voice.preview': 'Voice note preview',
+  'product_kit.voice.transcribe': 'Add transcript to draft',
+  'product_kit.voice.transcribing': 'Transcribing…',
+  'product_kit.voice.transcription_error':
+    'Could not transcribe the voice note. You can still send it.',
+  'product_kit.voice.recording_error':
+    'Could not record audio. You can choose an audio file instead.',
+  'product_kit.voice.unsupported_type':
+    'Choose a WebM, MP4, Ogg or WAV audio file.',
+  'product_kit.voice.size_limit':
+    'Choose an audio file between 1 byte and 2 MiB.',
+  'product_kit.voice.report_required':
+    'Describe what happened or attach a voice note.',
+  'product_kit.voice.attached': 'Voice note attached',
 });

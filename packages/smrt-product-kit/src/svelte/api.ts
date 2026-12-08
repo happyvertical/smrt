@@ -9,6 +9,7 @@ import type {
   SupportReplyResponse,
   SupportSubmissionView,
   SupportSubmitResponse,
+  SupportTranscribeResponse,
   SupportUserSubmissionsResponse,
 } from '@happyvertical/smrt-support-contract';
 
@@ -47,6 +48,7 @@ export interface SubmitSupportInput {
   clientInfo?: { version?: string; platform?: string; build?: string };
   diagnostics?: Record<string, unknown>;
   screenshot?: SupportMedia;
+  voiceNote?: SupportMedia;
 }
 
 export interface TokenStore {
@@ -88,6 +90,8 @@ export interface SupportApi {
   submit(
     input: SubmitSupportInput,
   ): Promise<SupportSubmitResponse & { transcript?: string }>;
+  /** Draft transcription when the relay exposes `/transcribe`. */
+  transcribe?(voiceNote: SupportMedia): Promise<SupportTranscribeResponse>;
   list(): Promise<SupportUserSubmissionsResponse>;
   get(submissionId: string): Promise<SupportSubmissionView>;
   reply(
@@ -95,6 +99,13 @@ export interface SupportApi {
     body: string,
     messageId?: string,
   ): Promise<SupportReplyResponse>;
+  /** Optional so existing text-only client implementations keep working. */
+  replyWithVoice?(
+    submissionId: string,
+    body: string,
+    voiceNote: SupportMedia,
+    messageId?: string,
+  ): Promise<SupportReplyResponse & { transcript?: string }>;
 }
 
 export function createMemoryTokenStore(): TokenStore {
@@ -219,6 +230,9 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         submissionId: input.submissionId ?? newSupportId('sub'),
       });
     },
+    transcribe(voiceNote) {
+      return call('POST', '/transcribe', voiceNote);
+    },
     list() {
       return call('GET', '/requests');
     },
@@ -230,6 +244,13 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         'POST',
         `/requests/${encodeURIComponent(submissionId)}/messages`,
         { body, messageId: messageId ?? newSupportId('msg') },
+      );
+    },
+    replyWithVoice(submissionId, body, voiceNote, messageId) {
+      return call(
+        'POST',
+        `/requests/${encodeURIComponent(submissionId)}/messages`,
+        { body, voiceNote, messageId: messageId ?? newSupportId('msg') },
       );
     },
   };

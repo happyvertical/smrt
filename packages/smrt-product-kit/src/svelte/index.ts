@@ -19,3 +19,5 @@ export type { Props as MyRequestsProps } from './MyRequests.svelte';
 export { default as MyRequests } from './MyRequests.svelte';
 export type { Props as ReportProblemProps } from './ReportProblem.svelte';
 export { default as ReportProblem } from './ReportProblem.svelte';
+export type { Props as SupportPanelProps } from './SupportPanel.svelte';
+export { default as SupportPanel } from './SupportPanel.svelte';

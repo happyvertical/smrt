@@ -4,7 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   SUPPORT_API_BASE_PATH,
+  SUPPORT_ATTACHMENT_MIME_TYPES,
   SUPPORT_CATEGORIES,
+  SUPPORT_LIMITS,
   SUPPORT_PRODUCT_HEADER,
   SUPPORT_SIGNATURE_HEADER,
   SUPPORT_TIMESTAMP_HEADER,
@@ -13,8 +15,9 @@ import {
 import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { render, screen, userEvent } from '@happyvertical/smrt-vitest/svelte';
 import { tick } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { messageCatalog } from '../i18n/catalog.js';
+import { MAX_SUPPORT_REQUEST_BODY_BYTES } from '../support/body.js';
 import { createSupportHandler } from '../support/handler.js';
 import { createInMemorySupportClient } from '../support/testing.js';
 import LocalizedSupport from './__tests__/localized-support-harness.svelte';
@@ -25,6 +28,11 @@ import {
 } from './api.js';
 import MyRequests from './MyRequests.svelte';
 import ReportProblem from './ReportProblem.svelte';
+import {
+  RECORDING_LIMIT_MS,
+  SUPPORT_AUDIO_TYPES,
+  SUPPORT_VOICE_MAX_BYTES,
+} from './voice-media.js';
 
 const SECRET = 'fake-secret-value';
 const PRODUCT = 'example-product';
@@ -35,7 +43,7 @@ const env = {
 };
 
 /** A fake Work that checks the kit's signature, backed by the in-memory harness. */
-function createFakeWork() {
+function createFakeWork(transcriptionFailure?: number) {
   const memory = createInMemorySupportClient();
   const upstream: Array<{ method: string; path: string; signed: boolean }> = [];
   const fetchFn: typeof fetch = async (input, init) => {
@@ -65,6 +73,15 @@ function createFakeWork() {
     if (method === 'POST' && rel === '/attachments') {
       return ok(
         await memory.client.uploadAttachment(body as Uint8Array, {
+          contentType: headers.get('content-type') ?? '',
+        }),
+      );
+    }
+    if (method === 'POST' && rel === '/transcribe') {
+      if (transcriptionFailure)
+        return ok({ error: 'transcription unavailable' }, transcriptionFailure);
+      return ok(
+        await memory.client.transcribe(body as Uint8Array, {
           contentType: headers.get('content-type') ?? '',
         }),
       );
@@ -100,8 +117,8 @@ function createFakeWork() {
 }
 
 /** The browser's fetch, routed straight into the real kit handler. */
-function createApp() {
-  const work = createFakeWork();
+function createApp(transcriptionFailure?: number) {
+  const work = createFakeWork(transcriptionFailure);
   const handler = createSupportHandler({ env, fetch: work.fetchFn });
   const browser: Array<{ url: string; headers: Headers; body: string }> = [];
   const browserFetch: typeof fetch = async (input, init) => {
@@ -145,7 +162,307 @@ function snapshot(locale: 'en' | 'es', edits: Record<string, string> = {}) {
   };
 }
 
+function audioFile(size = 7, type = 'audio/webm') {
+  return new File([new Uint8Array(size)], 'voice.webm', { type });
+}
+
+const audioPicker = () => screen.getByLabelText('Choose audio file');
+
+function renderSupport(
+  api: ReturnType<typeof createSupportApi>,
+  view: 'report' | 'panel' | 'requests',
+) {
+  return render(LocalizedSupport, {
+    props: { view, store: createI18nContext(snapshot('en')), api },
+  });
+}
+
 describe('support Svelte client against the real kit handlers', () => {
+  it('keeps the browser voice formats and limits within the relay contract', () => {
+    expect([...SUPPORT_AUDIO_TYPES].sort()).toEqual(
+      SUPPORT_ATTACHMENT_MIME_TYPES.filter((type) =>
+        type.startsWith('audio/'),
+      ).sort(),
+    );
+    expect(RECORDING_LIMIT_MS).toBe(SUPPORT_LIMITS.transcribeMaxSeconds * 1000);
+    expect(SUPPORT_VOICE_MAX_BYTES).toBeLessThanOrEqual(
+      SUPPORT_LIMITS.transcribeMaxBytes,
+    );
+    const base64Bytes =
+      4 *
+      (Math.ceil(SUPPORT_LIMITS.attachmentMaxBytes / 3) +
+        Math.ceil(SUPPORT_VOICE_MAX_BYTES / 3));
+    expect(
+      base64Bytes +
+        6 * SUPPORT_LIMITS.descriptionMax +
+        SUPPORT_LIMITS.diagnosticsMaxBytes,
+    ).toBeLessThan(MAX_SUPPORT_REQUEST_BODY_BYTES);
+  });
+
+  it('sends a voice-only report and a voice reply through the signed relay', async () => {
+    const { api, work, browser } = createApp();
+    renderSupport(api, 'panel');
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Bug', 'Suggestion']);
+    expect(
+      screen.queryByRole('button', { name: /record voice note/i }),
+    ).toBeNull();
+    await userEvent.upload(audioPicker(), audioFile());
+    expect(browser).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(screen.getByRole('status').textContent).toContain('Thanks');
+    await userEvent.click(screen.getByRole('button', { name: 'My requests' }));
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Transcribed voice note/ }),
+    );
+    await flush();
+    expect(screen.getByText('Voice note attached')).toBeTruthy();
+    await userEvent.upload(audioPicker(), audioFile(12));
+    await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    await flush();
+    const {
+      submissions: [item],
+    } = await api.list();
+    expect(item).toBeDefined();
+    if (!item) throw new Error('Expected a support case');
+    const { timeline } = await api.get(item.submissionId);
+    expect(timeline.map((entry) => entry.attachments?.[0]?.bytes)).toEqual([
+      7, 12,
+    ]);
+    expect(screen.getAllByText('Voice note attached')).toHaveLength(2);
+    expect(
+      work.upstream.filter(({ path }) => path.endsWith('/transcribe')),
+    ).toHaveLength(2);
+    expect(work.upstream.every(({ signed }) => signed)).toBe(true);
+    expect(
+      browser.every(({ headers }) => !headers.has(SUPPORT_SIGNATURE_HEADER)),
+    ).toBe(true);
+  });
+
+  it('inserts a draft transcript only after an explicit request and removes the clip on demand', async () => {
+    const { api, work, browser } = createApp();
+    class PreviewURL extends URL {
+      static createObjectURL = vi.fn(() => 'blob:voice-preview');
+      static revokeObjectURL = vi.fn();
+    }
+    vi.stubGlobal('URL', PreviewURL);
+    try {
+      renderSupport(api, 'report');
+      await userEvent.upload(audioPicker(), audioFile());
+      expect(browser).toHaveLength(0);
+      expect(
+        screen.getByLabelText('Voice note preview').getAttribute('src'),
+      ).toBe('blob:voice-preview');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add transcript to draft' }),
+      );
+      await flush();
+      expect(
+        screen.getByLabelText<HTMLTextAreaElement>('What happened?').value,
+      ).toBe('Transcribed voice note.');
+      expect(
+        work.upstream.filter(
+          ({ path, signed }) => path.endsWith('/transcribe') && signed,
+        ),
+      ).toHaveLength(1);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remove voice note' }),
+      );
+      expect(screen.queryByLabelText('Voice note preview')).toBeNull();
+      expect(PreviewURL.revokeObjectURL).toHaveBeenCalledWith(
+        'blob:voice-preview',
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Send report' }),
+      );
+      await flush();
+      const submit = browser.find(({ url }) => url.endsWith('/requests'));
+      expect(JSON.parse(submit?.body ?? '{}')).not.toHaveProperty('voiceNote');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    404, 503,
+  ])('preserves upload and typed report after a %i transcription response', async (status) => {
+    const { api, work } = createApp(status);
+    renderSupport(api, 'report');
+    await userEvent.upload(
+      audioPicker(),
+      audioFile(SUPPORT_VOICE_MAX_BYTES + 1),
+    );
+    expect(screen.getByRole('alert').textContent).toContain('2 MiB');
+    await userEvent.upload(audioPicker(), audioFile());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add transcript to draft' }),
+    );
+    await flush();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'You can still send it.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Remove voice note' }),
+    ).toBeTruthy();
+    await userEvent.type(
+      screen.getByLabelText('What happened?'),
+      'There is a sound and a blank screen.',
+    );
+    await userEvent.upload(
+      screen.getByLabelText('Screenshot (optional)'),
+      new File(
+        [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])],
+        'shot.png',
+        { type: 'image/png' },
+      ),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(screen.getByRole('status').textContent).toContain('Thanks');
+    const {
+      submissions: [item],
+    } = await api.list();
+    if (!item) throw new Error('Expected a support case');
+    const { timeline } = await api.get(item.submissionId);
+    expect(timeline[0]?.body).toBe('There is a sound and a blank screen.');
+    expect(timeline[0]?.attachments?.map(({ kind }) => kind)).toEqual([
+      'image',
+      'audio',
+    ]);
+    expect(
+      work.upstream.filter(({ path }) => path.endsWith('/transcribe')),
+    ).toHaveLength(1);
+  });
+
+  it('stops the recorder at 60 seconds and releases the mic when leaving the report', async () => {
+    const { api } = createApp();
+    const stopTrack = vi.fn();
+    const getUserMedia = vi.fn(async () => ({
+      getTracks: () => [{ stop: stopTrack }],
+    }));
+    const mediaDevices = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    class TestRecorder {
+      static isTypeSupported = () => true;
+      mimeType = 'audio/webm';
+      state = 'inactive';
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: audioFile() });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestRecorder);
+    vi.useFakeTimers();
+    try {
+      const rendered = renderSupport(api, 'panel');
+      const record = () => screen.getByRole('button', { name: /^record/i });
+      record().click();
+      await vi.advanceTimersByTimeAsync(0);
+      await tick();
+      expect(screen.getByRole('button', { name: /^stop/i })).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(stopTrack).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(stopTrack).toHaveBeenCalledTimes(1);
+      screen.getByRole('button', { name: 'Remove voice note' }).click();
+      await tick();
+      record().click();
+      await vi.advanceTimersByTimeAsync(0);
+      await tick();
+      screen.getByRole('button', { name: 'My requests' }).click();
+      await tick();
+      expect(stopTrack).toHaveBeenCalledTimes(2);
+      screen.getByRole('button', { name: 'Report a problem' }).click();
+      await tick();
+      expect(
+        screen.queryByRole('button', { name: 'Remove voice note' }),
+      ).toBeNull();
+      record().click();
+      await vi.advanceTimersByTimeAsync(0);
+      await tick();
+      rendered.unmount();
+      expect(stopTrack).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+      vi.unstubAllGlobals();
+      if (mediaDevices)
+        Object.defineProperty(navigator, 'mediaDevices', mediaDevices);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it('switches the support panel from a draft report to its signed request history', async () => {
+    const { work, api, browser } = createApp();
+    render(LocalizedSupport, {
+      props: { view: 'panel', store: createI18nContext(snapshot('en')), api },
+    });
+    const report = screen.getByRole('button', { name: 'Report a problem' });
+    const history = screen.getByRole('button', { name: 'My requests' });
+    expect(report.getAttribute('aria-pressed')).toBe('true');
+    expect(browser).toHaveLength(0);
+
+    const subject = 'The account screen is frozen.';
+    await userEvent.type(screen.getByLabelText('What happened?'), subject);
+    await userEvent.click(history);
+    await flush();
+    expect(
+      screen.queryByRole('textbox', { name: 'What happened?' }),
+    ).toBeNull();
+    expect(
+      screen.getByText('You have not sent any requests yet.'),
+    ).toBeTruthy();
+    await userEvent.click(report);
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('What happened?').value,
+    ).toBe(subject);
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+
+    const {
+      submissions: [request],
+    } = await api.list();
+    expect(request?.subject).toBe(subject);
+    if (!request) throw new Error('Expected one persisted support request');
+    work.memory.pushSupportReply(
+      request.submissionId,
+      'Please retry the account screen.',
+    );
+    await userEvent.click(history);
+    await flush();
+    expect(history.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(
+      screen.getByRole('button', { name: /account screen is frozen/ }),
+    );
+    await flush();
+    expect(screen.getByText('Please retry the account screen.')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Reply'), 'It opens now.');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    await flush();
+    expect(screen.getByText('It opens now.')).toBeTruthy();
+    expect(work.upstream.every(({ signed }) => signed)).toBe(true);
+    for (const entry of browser) {
+      expect(entry.headers.has(SUPPORT_SIGNATURE_HEADER)).toBe(false);
+      expect(entry.headers.has(SUPPORT_PRODUCT_HEADER)).toBe(false);
+    }
+  });
+
   it('submits a report with a screenshot and diagnostics, then shows it with its reply', async () => {
     const { work, api, browser } = createApp();
 
