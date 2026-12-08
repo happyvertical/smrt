@@ -334,6 +334,7 @@ function parseArgs(argv) {
     else if (flag === '--timeout-ms') options.timeoutMs = Number(value());
     else if (flag === '--keep') options.keep = true;
     else if (flag === '--identifier') options.identifier = value();
+    else if (flag === '--cloud-origin') options.cloudOrigin = value();
     else if (flag === '--sidecar-only') options.sidecarOnly = true;
     else if (flag === '--list-route') options.listRoute = value();
     else if (flag === '--record-route') options.recordRoute = value();
@@ -621,75 +622,81 @@ async function main() {
     }, options.timeoutMs, 'the sidecar to report ready in the wrapper log');
     console.log('sidecar ready on the loopback origin');
 
-    const window = await waitFor(
-      () => parseWindowLine(readIfExists(logPath)),
-      30_000,
-      'the window line in the wrapper log',
-    );
-    const expectedRoute = manifest.ownerClaimRoute;
-    if (window.origin !== origin || window.route !== expectedRoute) {
-      throw new Error('the window did not open on origin + ownerClaimRoute');
-    }
-    console.log(`window opened on origin + ${expectedRoute}`);
-
     const health = await get(origin, manifest.healthRoute);
     if (health.status !== 200) throw new Error(`health answered ${health.status}`);
-    console.log('health: 200 from a first run on an empty data directory');
+    console.log('health: 200 from the companion');
 
-    const dataDir = join(dataRoot, manifest.dataDirectory);
-    if (!directoryHasFiles(dataDir)) {
-      throw new Error('the data directory is empty: the app created nothing');
-    }
-    console.log('data directory created and not empty');
-
-    // This script is not the wrapper window, so it has no launch secret: the
-    // owner link must refuse it, whatever else about the request is valid.
-    const link = await get(origin, expectedRoute);
-    if (link.status !== 403 || link.headers.location || link.body !== '') {
-      throw new Error(
-        `the owner link without the launch secret answered ${link.status}, expected an empty 403`,
+    if (options.cloudOrigin) {
+      const expectedLine = `window mode=cloud origin=${options.cloudOrigin}`;
+      await waitFor(
+        () => readIfExists(logPath).split(/\r?\n/).some((line) => line.endsWith(` ${expectedLine}`)),
+        30_000,
+        'the cloud window initialization line in the wrapper log',
       );
+      if (parseWindowLine(readIfExists(logPath))) {
+        throw new Error('cloud mode opened a loopback owner window');
+      }
+      console.log('cloud window initialized at the configured HTTPS origin');
+    } else {
+      const window = await waitFor(
+        () => parseWindowLine(readIfExists(logPath)),
+        30_000,
+        'the window line in the wrapper log',
+      );
+      const expectedRoute = manifest.ownerClaimRoute;
+      if (window.origin !== origin || window.route !== expectedRoute) {
+        throw new Error('the window did not open on origin + ownerClaimRoute');
+      }
+      console.log(`window opened on origin + ${expectedRoute}`);
+
+      const dataDir = join(dataRoot, manifest.dataDirectory);
+      if (!directoryHasFiles(dataDir)) {
+        throw new Error('the data directory is empty: the app created nothing');
+      }
+      console.log('data directory created and not empty');
+
+      // This script is not the wrapper window, so it has no launch secret: the
+      // owner link must refuse it, whatever else about the request is valid.
+      const link = await get(origin, expectedRoute);
+      if (link.status !== 403 || link.headers.location || link.body !== '') {
+        throw new Error(
+          `the owner link without the launch secret answered ${link.status}, expected an empty 403`,
+        );
+      }
+      console.log('owner link: 403 without the launch secret');
+
+      const wrong = await get(origin, `${expectedRoute}?launch=${'0'.repeat(64)}`);
+      if (wrong.status !== 403 || wrong.headers.location || wrong.body !== '') {
+        throw new Error(`a wrong launch secret got ${wrong.status} from the owner link`);
+      }
+      console.log('owner link: 403 for a wrong launch secret');
+
+      const foreign = await get(origin, expectedRoute, { host: 'evil.example' });
+      if (foreign.status !== 403) {
+        throw new Error(`a foreign Host got ${foreign.status} from the owner link`);
+      }
+      console.log('owner link: 403 for a foreign Host');
+
+      // The window signs the owner in on its own (the owner link creates the
+      // owner and a session; a person never fills in a form), so a visitor
+      // without a session sees no owner form and no terminal command, only the
+      // "quit and reopen" wording. This script has no session, so it can only
+      // observe those two pages, not the signed-in shell.
+      const setup = await get(origin, '/setup');
+      if (setup.status !== 200) throw new Error(`/setup answered ${setup.status}`);
+      assertDesktopPage(setup.body, { setup: true });
+      console.log('setup page: 200, no owner form and no terminal command');
+
+      const home = await get(origin, '/');
+      if (home.status !== 200) throw new Error(`/ answered ${home.status}`);
+      assertDesktopPage(home.body);
+      console.log('home page: 200, no terminal command');
     }
-    console.log('owner link: 403 without the launch secret');
-
-    const wrong = await get(origin, `${expectedRoute}?launch=${'0'.repeat(64)}`);
-    if (wrong.status !== 403 || wrong.headers.location || wrong.body !== '') {
-      throw new Error(`a wrong launch secret got ${wrong.status} from the owner link`);
-    }
-    console.log('owner link: 403 for a wrong launch secret');
-
-    const foreign = await get(origin, expectedRoute, { host: 'evil.example' });
-    if (foreign.status !== 403) {
-      throw new Error(`a foreign Host got ${foreign.status} from the owner link`);
-    }
-    console.log('owner link: 403 for a foreign Host');
-
-    // The window signs the owner in on its own (the owner link creates the
-    // owner and a session; a person never fills in a form), so a visitor
-    // without a session sees no owner form and no terminal command, only the
-    // "quit and reopen" wording. This script has no session, so it can only
-    // observe those two pages, not the signed-in shell.
-    const setup = await get(origin, '/setup');
-    if (setup.status !== 200) throw new Error(`/setup answered ${setup.status}`);
-    assertDesktopPage(setup.body, { setup: true });
-    console.log('setup page: 200, no owner form and no terminal command');
-
-    const home = await get(origin, '/');
-    if (home.status !== 200) {
-      throw new Error(`/ answered ${home.status} or shows a terminal command under the desktop wrapper`);
-    }
-    assertDesktopPage(home.body);
-    console.log('home page: 200, no terminal command');
-
     const log = readIfExists(logPath);
-    if (
-      containsLaunchSecretShape(log) ||
-      /launch=|token=/.test(log) ||
-      !/window origin=http:\/\/127\.0\.0\.1:\d{1,5} route=\//.test(log)
-    ) {
-      throw new Error('the wrapper log holds a secret or lacks the origin+route line');
+    if (containsLaunchSecretShape(log) || /launch=|token=/.test(log)) {
+      throw new Error('the wrapper log holds a secret');
     }
-    console.log('wrapper log shows origin + route and holds no secret');
+    console.log('wrapper log holds no secret');
 
     // Quit. POSIX: the signal the wrapper turns into an orderly quit. Windows
     // has no portable graceful signal for a GUI process, so the tree is ended

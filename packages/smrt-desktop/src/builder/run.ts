@@ -403,6 +403,15 @@ export async function runBuild(
       throw new BuildError('app_invalid', { stage: current });
     }
     if (
+      config.cloudOrigin !== undefined &&
+      plan.target !== 'aarch64-apple-darwin'
+    ) {
+      throw new BuildError('app_invalid', {
+        stage: current,
+        field: 'cloudOrigin',
+      });
+    }
+    if (
       config.privateDocuments !== undefined &&
       plan.target !== 'aarch64-apple-darwin'
     ) {
@@ -699,6 +708,14 @@ export async function runBuild(
     const kind = installerKindFor(plan.target);
     const endpoint =
       kind.bundles === 'deb' ? undefined : config.updaterEndpoint;
+    const wrapperConfig = {
+      ...(config.cloudOrigin === undefined
+        ? {}
+        : { cloudOrigin: config.cloudOrigin }),
+      ...(config.privateDocuments === undefined
+        ? {}
+        : { privateDocuments: config.privateDocuments }),
+    };
     const overlay = {
       productName: report.product.displayName,
       identifier: report.product.bundleId,
@@ -708,13 +725,14 @@ export async function runBuild(
         externalBin: [sidecarName],
         resources: { 'resources/': './' },
         createUpdaterArtifacts: false,
+        ...(config.cloudOrigin === undefined
+          ? {}
+          : { macOS: { minimumSystemVersion: '14.0' } }),
       },
       plugins: {
-        ...(config.privateDocuments === undefined
+        ...(Object.keys(wrapperConfig).length === 0
           ? {}
-          : {
-              'smrt-desktop': { privateDocuments: config.privateDocuments },
-            }),
+          : { 'smrt-desktop': wrapperConfig }),
         updater: {
           pubkey: config.updaterPublicKey ?? MISSING_UPDATER_KEY_PLACEHOLDER,
           endpoints: endpoint === undefined ? [] : [endpoint],
@@ -756,11 +774,29 @@ export async function runBuild(
     // ---- smoke -----------------------------------------------------------
     if (plan.smoke) {
       stage('smoke');
+      const cloudSmoke =
+        config.cloudOrigin === undefined
+          ? undefined
+          : {
+              // Keep the process and named browser store away from the
+              // installed product and any concurrent smoke run.
+              identifier: `com.happyvertical.smoke.${posix.basename(scratch).slice(1)}`,
+              origin: config.cloudOrigin,
+            };
       const cargoCode = await seams.run({
         command: 'cargo',
         args: ['build', '--locked'],
         cwd: scratch,
-        env: childEnv,
+        env:
+          cloudSmoke === undefined
+            ? childEnv
+            : {
+                ...childEnv,
+                TAURI_CONFIG: JSON.stringify({
+                  identifier: cloudSmoke.identifier,
+                  plugins: { 'smrt-desktop': wrapperConfig },
+                }),
+              },
       });
       if (cargoCode !== 0)
         throw new BuildError('smoke_failed', { stage: current });
@@ -775,6 +811,14 @@ export async function runBuild(
           plan.bundleDir,
           '--triple',
           plan.target,
+          ...(cloudSmoke === undefined
+            ? []
+            : [
+                '--identifier',
+                cloudSmoke.identifier,
+                '--cloud-origin',
+                cloudSmoke.origin,
+              ]),
         ],
         cwd: scratch,
         env: childEnv,

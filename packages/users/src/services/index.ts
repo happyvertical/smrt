@@ -61,6 +61,7 @@ export {
   type ResetPinInput,
   type SetPinInput,
 } from './DeviceCredentialService.js';
+export type { DeviceEnrollmentScope } from './device-enrollment.js';
 export {
   applyGuestCeiling,
   assertGuestRuntimeActive,
