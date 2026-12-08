@@ -130,7 +130,7 @@ describe('qualified Planner caption projection', () => {
       Object.keys(captionEnglishMessages).filter(
         (key) => key.endsWith('.plural_label') && !key.includes('.contexts.'),
       ),
-    ).toHaveLength(287);
+    ).toHaveLength(294);
     const screens = all.filter(hasScreen),
       ids = new Set(screens.map((m) => m.id));
     let shortened = 0;
@@ -162,9 +162,9 @@ describe('qualified Planner caption projection', () => {
           shortened++;
       }
     }
-    expect(screens).toHaveLength(275);
-    expect(ids.size).toBe(280);
-    expect(shortened).toBe(48);
+    expect(screens).toHaveLength(282);
+    expect(ids.size).toBe(287);
+    expect(shortened).toBe(49);
     expect(presentChildCaptions(catalog, line, invoice.id, es)).toEqual({
       title: 'Líneas',
       noun: 'línea',
@@ -237,8 +237,8 @@ describe('qualified Planner caption projection', () => {
         .name,
     ).toBe('OAuthState');
   });
-  it('projects all41package headings and descriptions by original npm identity', () => {
-    expect(catalog.packages).toHaveLength(41);
+  it('projects all43package headings and descriptions by original npm identity', () => {
+    expect(catalog.packages).toHaveLength(43);
     for (const pkg of catalog.packages) {
       expect(pkg.labelKey).toBe(packageCaptionMessageKey(pkg.packageName));
       expect(pkg.descriptionKey).toBe(

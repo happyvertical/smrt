@@ -48,6 +48,7 @@ import {
   OidcLoginService,
   type OidcProviderConfig,
   type OidcProviderResolutionOptions,
+  OidcSignInRefusedError,
   type OidcTransaction,
   type ResolvedOidcProviderConfig,
   resolveOidcProviderConfig,
@@ -947,7 +948,15 @@ function redirectResponse(location: string | URL): Response {
   });
 }
 
-function failureResponse(_error: unknown): Response {
+function failureResponse(error: unknown): Response {
+  // An allowlist refusal (#6060) is its own, equally generic, 403: it names
+  // neither the entry nor the claim that failed.
+  if (error instanceof OidcSignInRefusedError) {
+    return new Response('This account is not permitted to sign in.', {
+      status: 403,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
   // The callback is unauthenticated. Provisioning and resolver errors can
   // contain emails, Profile IDs, tenancy state, or database details; expose
   // the full Error only through the server-side failureRedirect callback.

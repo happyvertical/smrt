@@ -16,6 +16,22 @@ export interface MinimalRowExpectedFailure {
 export const minimalRowExpectedFailures: readonly MinimalRowExpectedFailure[] =
   [
     {
+      model: '@happyvertical/smrt-budgets:Budget',
+      kind: 'needs-domain-value',
+      field: 'currency',
+      error: 'currency must be a three-letter ISO 4217 code.',
+      reason:
+        'A budget is money in one currency; a silent default currency would let spend checks approve the wrong money, so currency is required domain input.',
+    },
+    {
+      model: '@happyvertical/smrt-budgets:BudgetCommitment',
+      kind: 'needs-domain-value',
+      field: 'budgetId.currency',
+      error: 'currency must be a three-letter ISO 4217 code.',
+      reason:
+        'A commitment needs a saved Budget parent, and Budget requires a currency.',
+    },
+    {
       model: '@happyvertical/smrt-commerce:BillingPeriodClose',
       field: 'periodEnd',
       reason:

@@ -140,6 +140,32 @@ describe('approval descriptions', () => {
     ).toBe(true);
   });
 
+  it('describes a decided apply-batch approval instead of crashing (#6059)', () => {
+    const d = describeApproval(
+      view({
+        status: 'approved',
+        action: {
+          kind: 'apply-batch',
+          batchId: 'b',
+          draftId: 'd',
+          generation: 1,
+          digest: 'x',
+          engineDigest: 'y',
+        },
+        preview: { changes: ['Adds Chore', 'Adds Room'], overwrites: [] },
+      }),
+    );
+    expect(d.lines).toEqual(['Adds Chore', 'Adds Room']);
+  });
+
+  it('never returns undefined for an unrecognised action kind', () => {
+    const d = describeApproval(
+      view({ action: { kind: 'future-kind' } as never }),
+    );
+    expect(d.lines).toEqual([]);
+    expect(d.blocks).toEqual([]);
+  });
+
   it('handles a missing action and splits by status', () => {
     expect(describeApproval(view({})).lines).toEqual([]);
     const s = splitApprovals([view({}), view({ status: 'denied' })]);

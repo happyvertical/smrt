@@ -206,6 +206,7 @@ export interface PrivateDocumentsPolicy {
 }
 
 export interface ProductConfig {
+  readonly cloudOrigin?: string;
   readonly privateDocuments?: PrivateDocumentsPolicy;
   readonly version: 1;
   readonly productId: string;
@@ -585,6 +586,33 @@ function parseAcknowledged(value: unknown): AcknowledgedImport[] {
   });
 }
 
+function parseCloudOrigin(value: unknown): string {
+  if (typeof value !== 'string') bad('cloudOrigin');
+  const url = URL.parse(value);
+  if (
+    url === null ||
+    url.protocol !== 'https:' ||
+    url.port === '0' ||
+    (value !== url.origin && value !== `${url.origin}/`)
+  ) {
+    bad('cloudOrigin');
+  }
+  const labels = url.hostname.split('.');
+  const last = labels.at(-1);
+  if (
+    url.hostname.length > 253 ||
+    labels.length < 2 ||
+    last === 'localhost' ||
+    /^[0-9]+$/.test(last ?? '') ||
+    labels.some(
+      (label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+    )
+  ) {
+    bad('cloudOrigin');
+  }
+  return url.origin;
+}
+
 /**
  * Parse `smrt-desktop.json` text. Throws `BundleTreeError`:
  * `config_invalid_json`, `config_duplicate_keys`, `invalid_product_config`
@@ -616,6 +644,7 @@ export function parseProductConfig(text: string): ProductConfig {
       ['version', 'productId', 'bundleId', 'displayName'],
       [
         'bridge',
+        'cloudOrigin',
         'privateDocuments',
         'sidecar',
         'features',
@@ -691,6 +720,13 @@ export function parseProductConfig(text: string): ProductConfig {
           record.updaterPublicKey,
           updaterEndpoint !== undefined,
         );
+  const cloudOrigin =
+    record.cloudOrigin === undefined
+      ? undefined
+      : parseCloudOrigin(record.cloudOrigin);
+  if (cloudOrigin !== undefined && record.privateDocuments !== undefined) {
+    bad('privateDocuments');
+  }
 
   const config: ProductConfig = {
     version: 1,
@@ -698,6 +734,7 @@ export function parseProductConfig(text: string): ProductConfig {
     bundleId: record.bundleId as string,
     displayName: record.displayName as string,
     ...(bridge === undefined ? {} : { bridge }),
+    ...(cloudOrigin === undefined ? {} : { cloudOrigin }),
     ...(record.privateDocuments === undefined
       ? {}
       : { privateDocuments: parsePrivateDocuments(record.privateDocuments) }),

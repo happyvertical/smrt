@@ -1,5 +1,30 @@
 # @happyvertical/smrt-products
 
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-scanner@0.77.3
+  - @happyvertical/smrt-svelte@0.77.3
+  - @happyvertical/smrt-ui@0.77.3
+  - @happyvertical/smrt-web@0.77.3
+  - @happyvertical/smrt-tenancy@0.77.3
+
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.2
+  - @happyvertical/smrt-assets@0.77.2
+  - @happyvertical/smrt-svelte@0.77.2
+  - @happyvertical/smrt-web@0.77.2
+  - @happyvertical/smrt-tenancy@0.77.2
+  - @happyvertical/smrt-scanner@0.77.2
+  - @happyvertical/smrt-ui@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes

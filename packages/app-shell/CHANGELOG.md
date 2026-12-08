@@ -1,5 +1,61 @@
 # @happyvertical/smrt-app-shell
 
+## 0.77.3
+
+### Patch Changes
+
+- e1f3f04: Fix the Approvals page returning 500 after an applied import: `describeApproval` now describes `apply-batch` approvals and falls back to an empty description for unknown action kinds (#6059).
+- @happyvertical/smrt-features@0.77.3
+  - @happyvertical/smrt-app-runtime@0.77.3
+  - @happyvertical/smrt-chat@0.77.3
+  - @happyvertical/smrt-config@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-inference@0.77.3
+  - @happyvertical/smrt-jobs@0.77.3
+  - @happyvertical/smrt-preferences@0.77.3
+  - @happyvertical/smrt-profiles@0.77.3
+  - @happyvertical/smrt-prompts@0.77.3
+  - @happyvertical/smrt-reports@0.77.3
+  - @happyvertical/smrt-secrets@0.77.3
+  - @happyvertical/smrt-app-mcp@0.77.3
+  - @happyvertical/smrt-product-kit@0.77.3
+  - @happyvertical/smrt-svelte@0.77.3
+  - @happyvertical/smrt-ui@0.77.3
+  - @happyvertical/smrt-web@0.77.3
+  - @happyvertical/smrt-spreadsheets@0.77.3
+  - @happyvertical/smrt-subscriptions@0.77.3
+  - @happyvertical/smrt-tenancy@0.77.3
+  - @happyvertical/smrt-users@0.77.3
+  - @happyvertical/smrt-workflows@0.77.3
+
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.2
+  - @happyvertical/smrt-app-runtime@0.77.2
+  - @happyvertical/smrt-chat@0.77.2
+  - @happyvertical/smrt-features@0.77.2
+  - @happyvertical/smrt-inference@0.77.2
+  - @happyvertical/smrt-jobs@0.77.2
+  - @happyvertical/smrt-preferences@0.77.2
+  - @happyvertical/smrt-profiles@0.77.2
+  - @happyvertical/smrt-prompts@0.77.2
+  - @happyvertical/smrt-reports@0.77.2
+  - @happyvertical/smrt-secrets@0.77.2
+  - @happyvertical/smrt-app-mcp@0.77.2
+  - @happyvertical/smrt-product-kit@0.77.2
+  - @happyvertical/smrt-svelte@0.77.2
+  - @happyvertical/smrt-web@0.77.2
+  - @happyvertical/smrt-subscriptions@0.77.2
+  - @happyvertical/smrt-tenancy@0.77.2
+  - @happyvertical/smrt-users@0.77.2
+  - @happyvertical/smrt-workflows@0.77.2
+  - @happyvertical/smrt-spreadsheets@0.77.2
+  - @happyvertical/smrt-config@0.77.2
+  - @happyvertical/smrt-ui@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes

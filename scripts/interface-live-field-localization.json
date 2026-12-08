@@ -65,6 +65,50 @@
       "helpKey": null
     },
     {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "metaId",
+      "type": "text",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.metaId.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "metaType",
+      "type": "text",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.metaType.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "role",
+      "type": "text",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.role.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "budgets",
+      "objectRef": "@happyvertical/smrt-budgets:Budget",
+      "field": "sortOrder",
+      "type": "integer",
+      "sourcePath": "packages/budgets/src/models/Budget.ts",
+      "sourceSha256": "22637ce2dd451a75990d03ccdc904e3515cd5afffba6a5e0f05b8a1d9eac7791",
+      "labelKey": "budgets.fields.Budget.sortOrder.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
       "package": "comments",
       "objectRef": "@happyvertical/smrt-comments:Comment",
       "field": "metaId",
@@ -809,6 +853,94 @@
       "sourcePath": "packages/reactions/src/models/Reaction.ts",
       "sourceSha256": "c325a88663de53c79a0591f17b8b2e7b87a6d05ff374a31ea41a7a9439ed7b89",
       "labelKey": "reactions.fields.Reaction.sortOrder.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "metaId",
+      "type": "text",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
+      "sourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846",
+      "labelKey": "roadmaps.fields.RoadmapGroup.metaId.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "metaType",
+      "type": "text",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
+      "sourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846",
+      "labelKey": "roadmaps.fields.RoadmapGroup.metaType.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "role",
+      "type": "text",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
+      "sourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846",
+      "labelKey": "roadmaps.fields.RoadmapGroup.role.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapGroup",
+      "field": "sortOrder",
+      "type": "integer",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapGroup.ts",
+      "sourceSha256": "aa959ce58b1ff44df9d0efc1bbe8c09fbce08194fb32c92450efbdf17ef66846",
+      "labelKey": "roadmaps.fields.RoadmapGroup.sortOrder.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "metaId",
+      "type": "text",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
+      "labelKey": "roadmaps.fields.RoadmapItem.metaId.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "metaType",
+      "type": "text",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
+      "labelKey": "roadmaps.fields.RoadmapItem.metaType.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "role",
+      "type": "text",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
+      "labelKey": "roadmaps.fields.RoadmapItem.role.label",
+      "description": null,
+      "helpKey": null
+    },
+    {
+      "package": "roadmaps",
+      "objectRef": "@happyvertical/smrt-roadmaps:RoadmapItem",
+      "field": "sortOrder",
+      "type": "integer",
+      "sourcePath": "packages/roadmaps/src/models/RoadmapItem.ts",
+      "sourceSha256": "b758b756f8978762f747023c292544fcdaaece7cb187d324c6bb734d62b8d393",
+      "labelKey": "roadmaps.fields.RoadmapItem.sortOrder.label",
       "description": null,
       "helpKey": null
     },
