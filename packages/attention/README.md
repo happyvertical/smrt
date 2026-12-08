@@ -37,7 +37,8 @@ Import `AttentionQueue`, `AttentionItemCard` and `AttentionCount` from
 Pass the projected `items` and an `item` snippet that receives one typed
 `AttentionItem<T>`. Supply an optional `label` for the list and an optional
 `empty` snippet for the host’s localized empty state. The card accepts `item` and renders its title, optional link
-and optional child snippet. The count displays the host-provided `count`.
+and optional child snippet. For an unsafe link supplied directly to the card,
+it renders the title as plain text. The count displays the host-provided `count`.
 
 Use the source's existing commands and ordinary host server authorization
 for item actions. The package provides the read projection and display

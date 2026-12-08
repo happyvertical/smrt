@@ -2,6 +2,7 @@ import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import {
+  type AttentionItem,
   type AttentionScope,
   type AttentionSource,
   listAttentionItems,
@@ -53,6 +54,27 @@ describe('attention components', () => {
     expect(body).toContain('&lt;script>untrusted input&lt;/script>');
     expect(body).not.toContain('<script>');
     expect(body).toContain('Answer recorded');
+  });
+
+  it.each([
+    '//example.com/',
+    'javascript:alert(1)',
+    '/\\example.com/',
+  ])('renders an unsafe href from a directly supplied item as plain text', (href) => {
+    const item: AttentionItem<{ prompt: string }> = {
+      ...scope,
+      sourceId: 'work',
+      key: 'direct-item',
+      id: '1',
+      title: 'Direct item',
+      status: 'pending',
+      href,
+      data: { prompt: 'Host content' },
+    };
+    const { body } = render(QueueExample, { props: { items: [item] } });
+    expect(body).toContain('Direct item');
+    expect(body).toContain('Host content');
+    expect(body).not.toContain('<a ');
   });
 
   it('renders the host empty state and omits the list without an empty snippet', () => {
