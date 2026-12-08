@@ -200,6 +200,7 @@ Status legend:
 | [`smrt-profiles`](./packages/profiles/README.md) | Stable | Identity profiles, authentication bindings, and relationships. |
 | [`smrt-personas`](./packages/personas/README.md) | Preview | Context-scoped agent personas and governed learning loop. |
 | [`smrt-approvals`](./packages/approvals/README.md) | Experimental | Revision-bound, single-use approvals with quorum, expiry, and an append-only decision ledger. |
+| [`smrt-attention`](./packages/attention/README.md) | Experimental | Tenant- and recipient-scoped attention projection and Svelte components. |
 | [`smrt-playbooks`](./packages/playbooks/README.md) | Preview | Layered playbook registry, overrides, and plan resolution. |
 | [`smrt-prompts`](./packages/prompts/README.md) | Stable | Typed prompt registry and tenant-aware overrides. |
 | [`smrt-workflows`](./packages/workflows/README.md) | Preview | Durable workflow runs: ordered prompt steps with checkpoints, repair, approval, budgets and background-job running. |

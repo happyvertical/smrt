@@ -13,7 +13,7 @@ SMRT is a multi-context monorepo. Use this map to find the package-level contrac
 | Mobile | `smrt-mobile`, `smrt-android`, `smrt-ios`, `smrt-mobile-contract` | Package `AGENTS.md` files |
 | Product kit | `smrt-product-kit`, `smrt-support-contract` | Package `AGENTS.md` files |
 | Desktop | `smrt-desktop` | [Sidecar manifest, runtime bundler and plugin launcher](packages/smrt-desktop/README.md) |
-| Web and application tooling | `smrt-web`, `smrt-svelte`, `preferences`, `smrt-ui`, `smrt-app-cli`, `smrt-dev-mcp`, `smrt-app-mcp`, `planner`, templates | Package `AGENTS.md` files, [`docs/adr/0003-smrt-add-declarative-package-install.md`](docs/adr/0003-smrt-add-declarative-package-install.md) |
+| Web and application tooling | `smrt-web`, `smrt-svelte`, `attention`, `preferences`, `smrt-ui`, `smrt-app-cli`, `smrt-dev-mcp`, `smrt-app-mcp`, `planner`, templates | Package `AGENTS.md` files, [`docs/adr/0003-smrt-add-declarative-package-install.md`](docs/adr/0003-smrt-add-declarative-package-install.md) |
 | Admin Shell | `smrt-svelte` workspace and shell surfaces | Root `CONTEXT.md` |
 
 For cross-context work, read every affected row. System-wide decisions belong in root `docs/adr/`; context-local decisions should live beside the relevant context.

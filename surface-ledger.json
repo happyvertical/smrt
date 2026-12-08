@@ -66,6 +66,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-attention",
+    "issue": 6091,
+    "nearest": [
+      "@happyvertical/smrt-approvals",
+      "@happyvertical/smrt-svelte"
+    ],
+    "reason": "Attention is a shared read projection of product-owned work across tenants and principals. Approvals owns a decision lifecycle and smrt-svelte owns UI primitives without a source or scoped read contract."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-bookings",
     "grandfathered": true
   },
@@ -983,6 +993,24 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-assets-local#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-attention#.",
+    "issue": 6091,
+    "nearest": [
+      "@happyvertical/smrt-approvals#."
+    ],
+    "reason": "Expose scoped provider contracts and projection directly for servers without loading Svelte or taking ownership of a source lifecycle."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-attention#./svelte",
+    "issue": 6091,
+    "nearest": [
+      "@happyvertical/smrt-svelte#."
+    ],
+    "reason": "Expose attention queue, item and count components for host renderers while keeping the server package root loadable in plain Node."
   },
   {
     "kind": "entry-point",
