@@ -1,3 +1,4 @@
+import { listAttentionItems } from '@happyvertical/smrt-attention';
 import {
   SUPPORT_API_BASE_PATH,
   SUPPORT_PRODUCT_HEADER,
@@ -6,7 +7,9 @@ import {
   verifySupportSignature,
 } from '@happyvertical/smrt-support-contract';
 import { describe, expect, it } from 'vitest';
+import type { SupportCallerIdentity } from './guest.js';
 import { createSupportHandler } from './handler.js';
+import { createSupportRequesterAttentionSource } from './requester-attention.js';
 import { createInMemorySupportClient } from './testing.js';
 
 const SECRET = 'fake-secret-value';
@@ -453,3 +456,294 @@ describe('support handler: admin tier', () => {
 const work_throws: typeof fetch = async () => {
   throw new Error('kaboom');
 };
+
+describe('requester support Attention', () => {
+  const scope = {
+    tenantId: 'product-tenant-1',
+    recipient: { type: 'human' as const, id: 'person-1' },
+  };
+  const anotherPerson = {
+    ...scope,
+    recipient: { type: 'human' as const, id: 'person-2' },
+  };
+  const caller = {
+    isAnonymous: false,
+    externalUserId: 'customer/one@example.test',
+  };
+  const anotherCaller = {
+    isAnonymous: false,
+    externalUserId: 'customer-two',
+  };
+  const myRequestsHref = '/help?view=requests#support';
+  const options = (fetch: typeof globalThis.fetch) => ({
+    scope,
+    caller,
+    config: {
+      baseUrl: env.WORK_SUPPORT_URL,
+      productKey: env.WORK_SUPPORT_PRODUCT_KEY,
+      secret: env.WORK_SUPPORT_SECRET,
+    },
+    myRequestsHref,
+    fetch,
+  });
+
+  it('projects each authenticated requester’s waiting cases and clears an item after their reply', async () => {
+    const work = createFakeWork();
+    const handlerFor = (signedIn: SupportCallerIdentity) =>
+      createSupportHandler({
+        env,
+        fetch: work.fetchFn,
+        authenticate: () => signedIn,
+      });
+    const request = (path: string, body?: unknown) =>
+      new Request(`https://app.test${path}`, {
+        ...(body !== undefined && {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: { 'content-type': 'application/json' },
+        }),
+      });
+    const firstHandler = handlerFor(caller);
+    const secondHandler = handlerFor(anotherCaller);
+    async function open(
+      handler: ReturnType<typeof handlerFor>,
+      submissionId: string,
+    ) {
+      const response = await handler(
+        request('/api/support/requests', {
+          submissionId,
+          subject: `Report ${submissionId}`,
+          description: 'Private request body must stay out of Attention.',
+          diagnostics: { privateValue: 'private diagnostic' },
+        }),
+      );
+      if (!response) throw new Error('Expected support route');
+      expect(response.status).toBe(201);
+      const { caseNumber } = (await response.json()) as { caseNumber: string };
+      return caseNumber;
+    }
+
+    const caseNumber = await open(firstHandler, 'first-waiting');
+    const anotherCaseNumber = await open(secondHandler, 'second-waiting');
+    work.pushSupportReply('first-waiting', 'Please reply');
+    work.pushSupportReply('second-waiting', 'Please reply');
+    for (const status of [
+      'received',
+      'in_progress',
+      'resolved',
+      'closed',
+    ] as const) {
+      await open(firstHandler, status);
+      if (status !== 'received')
+        work.pushSupportReply(status, 'Update', status);
+    }
+
+    const firstSource = createSupportRequesterAttentionSource(
+      options(work.fetchFn),
+    );
+    const secondSource = createSupportRequesterAttentionSource({
+      ...options(work.fetchFn),
+      scope: anotherPerson,
+      caller: anotherCaller,
+    });
+    const items = await listAttentionItems(scope, [firstSource]);
+    expect(items).toEqual([
+      {
+        id: 'first-waiting',
+        tenantId: scope.tenantId,
+        recipient: scope.recipient,
+        title: 'Report first-waiting',
+        status: 'pending',
+        href: myRequestsHref,
+        data: { caseNumber },
+        sourceId: 'product.support-requester',
+        key: JSON.stringify([
+          scope.tenantId,
+          'human',
+          scope.recipient.id,
+          'product.support-requester',
+          'first-waiting',
+        ]),
+      },
+    ]);
+    expect(
+      (await listAttentionItems(anotherPerson, [secondSource])).map(
+        ({ data }) => data,
+      ),
+    ).toEqual([{ caseNumber: anotherCaseNumber }]);
+    const userLists = work.calls.filter(({ path }) => path.includes('/users/'));
+    expect(userLists.map(({ path }) => path)).toEqual([
+      expect.stringContaining(
+        `/users/${encodeURIComponent(caller.externalUserId)}/submissions?`,
+      ),
+      expect.stringContaining(
+        `/users/${encodeURIComponent(anotherCaller.externalUserId)}/submissions?`,
+      ),
+    ]);
+    expect(work.calls.every(({ signed }) => signed)).toBe(true);
+
+    const unauthorizedReply = await secondHandler(
+      request('/api/support/requests/first-waiting/messages', {
+        messageId: 'wrong-person',
+        body: 'I cannot reply to this case.',
+      }),
+    );
+    expect(unauthorizedReply?.status).toBe(404);
+    const reply = await firstHandler(
+      request('/api/support/requests/first-waiting/messages', {
+        messageId: 'my-reply',
+        body: 'Here are the requested details.',
+      }),
+    );
+    expect(reply?.status).toBe(201);
+    expect(await listAttentionItems(scope, [firstSource])).toEqual([]);
+    expect(
+      await listAttentionItems(anotherPerson, [secondSource]),
+    ).toHaveLength(1);
+  });
+
+  it('rejects non-user identities and keeps the configured persona when input objects change', async () => {
+    const work = createFakeWork();
+    const setup = options(work.fetchFn);
+    for (const badCaller of [
+      { ...caller, isAnonymous: true },
+      { ...caller, externalUserId: 'guest:untrusted' },
+      { ...caller, externalUserId: '..' },
+      { ...caller, externalUserId: ' ' },
+    ]) {
+      expect(() =>
+        createSupportRequesterAttentionSource({ ...setup, caller: badCaller }),
+      ).toThrow('Authenticated product support identity');
+    }
+    const agent = {
+      ...scope,
+      recipient: { type: 'agent' as const, id: scope.recipient.id },
+    };
+    expect(() =>
+      createSupportRequesterAttentionSource({ ...setup, scope: agent }),
+    ).toThrow('Authenticated product support identity');
+
+    const mutableScope = { ...scope, recipient: { ...scope.recipient } };
+    const mutableCaller = { ...caller };
+    const source = createSupportRequesterAttentionSource({
+      ...setup,
+      scope: mutableScope,
+      caller: mutableCaller,
+    });
+    mutableScope.tenantId = 'different-tenant';
+    mutableScope.recipient.id = 'different-person';
+    mutableCaller.externalUserId = anotherCaller.externalUserId;
+    setup.config.productKey = 'different-product';
+    expect(
+      await source.list({ ...scope, tenantId: 'different-tenant' }),
+    ).toEqual([]);
+    expect(await source.list(anotherPerson)).toEqual([]);
+    expect(await source.list(agent)).toEqual([]);
+    expect(work.calls).toEqual([]);
+    expect(await source.list(scope)).toEqual([]);
+    expect(work.calls).toEqual([
+      {
+        method: 'GET',
+        path: expect.stringContaining(
+          `/users/${encodeURIComponent(caller.externalUserId)}/submissions`,
+        ),
+        signed: true,
+      },
+    ]);
+  });
+
+  it.each([
+    'https://other.test/help',
+    '//other.test',
+    '/\\other.test',
+    '/%2fother.test',
+    '/%255cother.test',
+    '/a/..//other.test',
+    '/a\t/b',
+  ])('rejects unsafe My Requests href %j without a Work read', (href) => {
+    const work = createFakeWork();
+    expect(() =>
+      createSupportRequesterAttentionSource({
+        ...options(work.fetchFn),
+        myRequestsHref: href,
+      }),
+    ).toThrow('site-local URL');
+    expect(work.calls).toEqual([]);
+  });
+
+  const waiting = {
+    submissionId: 'waiting-2',
+    caseNumber: 'CASE-2',
+    subject: 'Waiting on a later page',
+    status: 'waiting_on_you',
+    privateFields: 'must not escape the projection',
+  };
+  const page = (submissions: unknown[], nextCursor: unknown) => ({
+    ok: true,
+    submissions,
+    nextCursor,
+  });
+
+  function pagedSource(pages: Array<{ body: unknown; status?: number }>) {
+    const work = createFakeWork();
+    const fetchFn: typeof fetch = async (input, init) => {
+      const verified = await work.fetchFn(input, init);
+      if (!verified.ok) return verified;
+      const response = pages[work.calls.length - 1];
+      if (!response) throw new Error('Unexpected page request');
+      return Response.json(response.body, { status: response.status });
+    };
+    return {
+      work,
+      source: createSupportRequesterAttentionSource(options(fetchFn)),
+    };
+  }
+
+  it('follows and signs opaque cursors, excludes unknown states and projects only declared fields', async () => {
+    const cursor = 'two+/&= pages';
+    const { work, source } = pagedSource([
+      { body: page([{ ...waiting, status: 'future_status' }], cursor) },
+      { body: page([waiting], null) },
+    ]);
+    expect(await source.list(scope)).toEqual([
+      {
+        id: waiting.submissionId,
+        tenantId: scope.tenantId,
+        recipient: scope.recipient,
+        title: waiting.subject,
+        status: 'pending',
+        href: myRequestsHref,
+        data: { caseNumber: waiting.caseNumber },
+      },
+    ]);
+    expect(
+      new URL(
+        work.calls[1]?.path as string,
+        env.WORK_SUPPORT_URL,
+      ).searchParams.get('cursor'),
+    ).toBe(cursor);
+    expect(work.calls.every(({ signed }) => signed)).toBe(true);
+  });
+
+  it.each([
+    [{ body: page([], 'next') }, 'Invalid support requests cursor'],
+    [{ body: { ok: true, nextCursor: null } }, 'Invalid support requests page'],
+    [
+      { body: page([{ ...waiting, subject: null }], null) },
+      'Invalid support request summary',
+    ],
+    [{ body: page([], undefined) }, 'Invalid support requests cursor'],
+    [
+      { body: { error: 'private upstream detail' }, status: 503 },
+      'Upstream support service is temporarily unavailable',
+    ],
+  ])('does not return earlier waiting items after a malformed or failed next page (%j)', async (response, message) => {
+    const { work, source } = pagedSource([
+      { body: page([waiting], 'next') },
+      response,
+    ]);
+    await expect(source.list(scope)).rejects.toThrow(message);
+    expect(work.calls).toHaveLength(2);
+    expect(work.calls.every(({ signed }) => signed)).toBe(true);
+  });
+});

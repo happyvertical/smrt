@@ -66,6 +66,57 @@ Guests send the token as `Authorization: Bearer sg1....` or
 `createInMemorySupportClient` from `@happyvertical/smrt-product-kit/support/testing`
 with `createSupportHandler({ client })`.
 
+### Requester Attention
+
+Register `createSupportRequesterAttentionSource` when building Attention for a
+signed-in person. The source reads the same signed My Requests list as the
+product's support handler and projects that person's `waiting_on_you` cases.
+Replying through My Requests clears the item on the next read.
+
+```ts
+import { listAttentionItems } from '@happyvertical/smrt-attention';
+import {
+  createSupportHandler,
+  createSupportRequesterAttentionSource,
+  resolveSupportConfig,
+} from '@happyvertical/smrt-product-kit/support';
+
+const config = resolveSupportConfig();
+
+export const support = createSupportHandler({
+  config: config ?? null,
+  authenticate: async (request) =>
+    (await resolveProductSession(request))?.supportCaller ?? null,
+});
+
+export async function loadSupportAttention(request: Request) {
+  // The host verifies the session and its active tenant membership here.
+  const session = await resolveProductSession(request);
+  if (!session || session.supportCaller.isAnonymous || !config) return [];
+
+  const scope = {
+    tenantId: session.activeTenantId,
+    recipient: { type: 'human' as const, id: session.personId },
+  };
+  return listAttentionItems(scope, [
+    createSupportRequesterAttentionSource({
+      scope,
+      caller: session.supportCaller,
+      config,
+      myRequestsHref: '/help/requests',
+    }),
+  ]);
+}
+```
+
+Build both `scope` and `supportCaller` from trusted session data. Use the same
+stable external user ID as `createSupportHandler` and namespace it by tenant
+if the product treats the same person in two tenants as distinct support
+identities. Create the source for each request. Agents, guests and mismatched
+scopes cannot use it to read cases. Mount `MyRequests` at the site-local URL
+you configure as `myRequestsHref`. The projection contains the case number and subject, plus
+Attention's item identity and routing fields.
+
 ## Errors (`/errors`, `/errors/browser`)
 
 Error reporting to GlitchTip (Sentry protocol), lifted from the first hosted
