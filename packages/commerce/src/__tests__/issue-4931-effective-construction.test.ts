@@ -104,13 +104,13 @@ describe.each([false, true])('#4931 app replacement = %s', (replace) => {
   for (const [name, scenario] of Object.entries({
     customerFunds: proveCustomerFunds,
     historicalFunds: proveHistoricalCustomerFunds,
-    // The app-replacement variant keeps the 1110-line scale (past the
-    // 1000-row chunk) through the replaced constructors; the base variant
-    // needs only each site hit, and historical-customer-funds.test.ts proves
-    // the scale on base classes (#5682).
+    // Only each site needs hitting here: capturing a stack per resolve under
+    // the spy made 1110 rows time out on loaded CI runners (#6088). The
+    // 1110-row scale through the replaced constructors is proved without the
+    // spy in issue-4931-effective-construction-scale.test.ts.
     historicalLines: (
       db: Parameters<typeof proveHistoricalSourceChildren>[0],
-    ) => proveHistoricalSourceChildren(db, replace ? 1110 : 12),
+    ) => proveHistoricalSourceChildren(db, 12),
     observedPurchase: proveObservedPurchasePrice,
   })) {
     it(`uses the effective constructors throughout ${name}`, async () => {

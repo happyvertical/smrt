@@ -1,5 +1,14 @@
 # @happyvertical/smrt-ledgers
 
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+  - @happyvertical/smrt-prompts@0.77.5
+  - @happyvertical/smrt-tenancy@0.77.5
+
 ## 0.77.4
 
 ### Patch Changes

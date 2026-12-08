@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.77.5
+
+### Patch Changes
+
+- ### Features
+  
+  - add Carousel primitive for multi-item media and content galleries (#6082) (smrt-ui)
+- @happyvertical/smrt-config@0.77.5
+  - @happyvertical/smrt-scanner@0.77.5
+  - @happyvertical/smrt-types@0.77.5
+
 ## 0.77.4
 
 ### Patch Changes
