@@ -19,6 +19,11 @@ import {
   type SessionAuthMethod,
 } from '../models/Session.js';
 import type { User } from '../models/User.js';
+import {
+  type DeviceEnrollmentScope,
+  isDeviceEnrollmentScope,
+  isSessionCredential,
+} from './device-enrollment.js';
 import { PermissionResolver } from './PermissionResolver.js';
 
 /**
@@ -328,6 +333,56 @@ export class SessionService {
       };
     }
     return null;
+  }
+
+  /**
+   * Authenticate a device bearer for an exact server-selected target. The
+   * resulting scope carries no general-purpose authentication or permissions.
+   */
+  async resolveDeviceEnrollment(
+    token: string,
+    expected: DeviceEnrollmentScope,
+  ): Promise<DeviceEnrollmentScope | null> {
+    if (!isSessionCredential(token) || !isDeviceEnrollmentScope(expected))
+      return null;
+
+    const scope = { ...expected };
+    if (!(await this.sessionCollection.findDeviceEnrollment(token, scope)))
+      return null;
+
+    const [membership, user, tenant] = await Promise.all([
+      this.membershipCollection.findByUserAndTenant(
+        scope.userId,
+        scope.tenantId,
+      ),
+      this.userCollection.get(scope.userId),
+      this.tenantCollection.get(scope.tenantId),
+    ]);
+    if (
+      !membership?.isActive() ||
+      membership.id !== scope.membershipId ||
+      !user?.isActive() ||
+      !user.canHoldSession() ||
+      !tenant?.isActive()
+    )
+      return null;
+
+    // Re-read the binding after authority checks so a completed concurrent
+    // revocation cannot be hidden by the original snapshot.
+    return (await this.sessionCollection.findDeviceEnrollment(token, scope))
+      ? scope
+      : null;
+  }
+
+  /**
+   * Revoke the exact device generation by its public handle. The host must
+   * authorize revocation and supply the binding from trusted state.
+   */
+  async revokeDeviceEnrollment(
+    expected: DeviceEnrollmentScope,
+  ): Promise<boolean> {
+    if (!isDeviceEnrollmentScope(expected)) return false;
+    return this.sessionCollection.revokeDeviceEnrollment({ ...expected });
   }
 
   /**

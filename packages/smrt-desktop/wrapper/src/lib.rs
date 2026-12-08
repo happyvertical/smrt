@@ -15,6 +15,9 @@ pub mod signals;
 pub mod supervisor;
 
 mod app;
+mod cloud;
 mod document_ui;
+#[cfg(target_os = "macos")]
+mod updater;
 
 pub use app::run;

@@ -267,6 +267,14 @@ export class Session extends SmrtObject {
   authMethod: SessionAuthMethod | null = null;
 
   /**
+   * Server-issued device enrollment binding. A non-null value identifies an
+   * enrolled session independently of its application-defined auth method or
+   * custom data. Existing ordinary rows have no binding.
+   */
+  @field({ type: 'text', nullable: true, readonly: true, sensitive: true })
+  readonly deviceEnrollmentBinding: string | null = null;
+
+  /**
    * Session this one is layered on — the enrolled device's bearer session
    * under a per-person PIN session, for instance. A child is valid only while
    * its parent is, so revoking the device signs out everyone on it.
@@ -286,7 +294,9 @@ export class Session extends SmrtObject {
   @field({ sqlType: 'UUID', nullable: true, indexed: true, sensitive: true })
   parentSessionId: string | null = null;
 
-  constructor(options: SessionOptions = {}) {
+  constructor(
+    options: SessionOptions & { deviceEnrollmentBinding?: string | null } = {},
+  ) {
     super(options);
     if (options.userId !== undefined) this.userId = options.userId;
     if (options.tenantId !== undefined) this.tenantId = options.tenantId;
@@ -307,6 +317,7 @@ export class Session extends SmrtObject {
     }
     if (options.data !== undefined) this.data = options.data;
     if (options.authMethod !== undefined) this.authMethod = options.authMethod;
+    this.deviceEnrollmentBinding = options.deviceEnrollmentBinding ?? null;
     if (options.parentSessionId !== undefined) {
       this.parentSessionId = options.parentSessionId;
     }

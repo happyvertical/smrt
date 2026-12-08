@@ -13,6 +13,15 @@ import {
   type SessionAuthMethod,
 } from '../models/Session.js';
 import { ServicePrincipalError } from '../models/User.js';
+import {
+  DEVICE_ENROLLMENT_MINT,
+  type DeviceEnrollmentBinding,
+  type DeviceEnrollmentScope,
+  deviceEnrollmentId,
+  isDeviceEnrollmentBinding,
+  matchesDeviceEnrollment,
+  readDeviceEnrollmentBinding,
+} from '../services/device-enrollment.js';
 import { SessionStatus } from '../types/index.js';
 
 /**
@@ -103,11 +112,18 @@ export class SessionCollection extends SmrtCollection<Session> {
    * a service principal (#5245) is refused: no sign-in method, layered PIN
    * session, terminal approval, tenant switch or host call can mint one.
    */
-  async createSession(options: CreateSessionOptions): Promise<Session> {
+  async createSession(
+    options: CreateSessionOptions & {
+      [DEVICE_ENROLLMENT_MINT]?: DeviceEnrollmentBinding;
+    },
+  ): Promise<Session> {
     if (await this.isSessionlessPrincipal(options.userId))
       throw new ServicePrincipalError(
         'A service principal can never hold a session',
       );
+    const binding = options[DEVICE_ENROLLMENT_MINT];
+    if (binding !== undefined && !isDeviceEnrollmentBinding(binding))
+      throw new Error('Invalid device enrollment scope.');
     const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
     const session = await this.create({
       id: generateSessionId(),
@@ -121,6 +137,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       lastAccessedAt: new Date(),
       data: options.data ?? {},
       authMethod: options.authMethod ?? null,
+      deviceEnrollmentBinding: binding ? JSON.stringify(binding) : null,
       parentSessionId: options.parentSessionId ?? null,
     });
     await session.save();
@@ -216,6 +233,51 @@ export class SessionCollection extends SmrtCollection<Session> {
    * Returns null if session doesn't exist, is expired, or is revoked
    */
   async findValidSession(sessionId: string): Promise<Session | null> {
+    const session = await this.findLiveSession(sessionId);
+    if (!session || session.deviceEnrollmentBinding != null) return null;
+    return session;
+  }
+
+  /** Look up a restricted row only against the caller's exact expected scope. */
+  async findDeviceEnrollment(
+    sessionId: string,
+    expected: DeviceEnrollmentScope,
+  ): Promise<Session | null> {
+    if (deviceEnrollmentId(sessionId) !== expected.enrollmentId) return null;
+    const session = await this.findLiveSession(sessionId);
+    if (
+      !session ||
+      session.isLayered() ||
+      session.userId !== expected.userId ||
+      session.tenantId !== expected.tenantId ||
+      !matchesDeviceEnrollment(
+        readDeviceEnrollmentBinding(session.deviceEnrollmentBinding),
+        expected,
+      )
+    )
+      return null;
+    return session;
+  }
+
+  /** Revoke a restricted row by its public generation handle and exact scope. */
+  async revokeDeviceEnrollment(
+    expected: DeviceEnrollmentScope,
+  ): Promise<boolean> {
+    const result = await this.db.query(
+      `SELECT id FROM ${this.tableName}
+       WHERE user_id = ? AND status = ? AND device_enrollment_binding IS NOT NULL`,
+      expected.userId,
+      SessionStatus.ACTIVE,
+    );
+    const candidate = (result.rows ?? [])
+      .map((row) => String(row.id))
+      .find((id) => deviceEnrollmentId(id) === expected.enrollmentId);
+    if (!candidate || !(await this.findDeviceEnrollment(candidate, expected)))
+      return false;
+    return this.revokeSession(candidate);
+  }
+
+  private async findLiveSession(sessionId: string): Promise<Session | null> {
     const session = await this.get(sessionId);
     if (!session) return null;
     // A session row for a service principal (#5245) can only exist if it was
