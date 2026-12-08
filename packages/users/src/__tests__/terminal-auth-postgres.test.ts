@@ -15,6 +15,11 @@ import {
   TerminalAuthService,
 } from '../services/TerminalAuthService.js';
 
+import {
+  enrollmentTestObjects,
+  exerciseDeviceEnrollment,
+} from './terminal-enrollment-fixture.js';
+
 const describePostgres = isPostgresAvailable() ? describe : describe.skip;
 
 describePostgres('TerminalAuthService on PostgreSQL', () => {
@@ -62,6 +67,26 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
       userIds = [];
       tenantIdForCleanup = undefined;
       userCodeForCleanup = undefined;
+    }
+  });
+
+  it('only grants the exact approved device enrollment scope under concurrent approval', async () => {
+    isolated = await createIsolatedTestDbFromManifest({
+      includeObjects: enrollmentTestObjects,
+    });
+    if (isolated.config.type !== 'postgres')
+      throw new Error('Expected PostgreSQL.');
+    let cleanup: (() => Promise<void>) | undefined;
+    try {
+      await exerciseDeviceEnrollment(
+        { db: isolated.config },
+        true,
+        (callback) => {
+          cleanup = callback;
+        },
+      );
+    } finally {
+      await cleanup?.();
     }
   });
 
