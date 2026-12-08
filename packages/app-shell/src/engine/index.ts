@@ -55,6 +55,7 @@ export {
   type MethodParamDef,
   type Migration,
   type ModelDef,
+  productName,
   RECIPES,
   type Recipe,
   type RecipeModel,

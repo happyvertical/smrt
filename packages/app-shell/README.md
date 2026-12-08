@@ -274,7 +274,7 @@ refused.
   This app never reads it and never logs, returns or copies a token: the
   provider gets a `{ accessToken(clientId) }` handle, the browser sees
   signed in / signing in / an account label. Sign out clears it and asks OpenAI
-  to revoke. `SMRT_APP_SHELL_NAME` sets the app name OpenAI's page shows.
+  to revoke. `SMRT_APP_SHELL_NAME` sets the app name OpenAI's page shows and, while the app still has its placeholder name, the name in the header, Home and page title (smrt-desktop sets it from the product `displayName`).
 - **The turn** (`assistant/model.ts`): the `chatgpt` engine asks the resolver
   smrt-inference composed (`installShellInference`) with its own request name,
   and runs ONLY on the `chatgpt-plan` target that sign-in produced; with nobody

@@ -106,8 +106,14 @@ export function displayAppName(
   name: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  const product = env.SMRT_APP_SHELL_NAME?.trim();
-  return name === DEFAULT_APP_NAME && product ? product.slice(0, 80) : name;
+  return (name === DEFAULT_APP_NAME && productName(env)) || name;
+}
+
+/** The host-supplied product name (`SMRT_APP_SHELL_NAME`), or null. */
+export function productName(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | null {
+  return env.SMRT_APP_SHELL_NAME?.trim().slice(0, 80) || null;
 }
 
 export const EMPTY_APP: AppDefinition = {
