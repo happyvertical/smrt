@@ -190,10 +190,8 @@ describe('product manual', () => {
     });
     const capped = await longManual.search('inventory', 1000);
     expect(capped).toHaveLength(5);
-    expect(capped[0]).toMatchObject({
-      url: '/help/many#inventory',
-      text: 'x'.repeat(3_000),
-    });
+    expect(capped[0].url).toBe('/help/many#inventory');
+    expect(capped.every(({ text }) => text.length <= 3_000)).toBe(true);
     expect(capped[4].url).toBe('/help/many#inventory-5');
   });
 });
@@ -222,7 +220,7 @@ describe('embedding retrieval', () => {
         ...Array.from({ length: 18 }, (_, index) => ({
           id: `dummy-${index}`,
           title: 'Other',
-          markdown: `## Settings\n\n${'z'.repeat(4_000)}`,
+          markdown: `## Settings\n\n${'z'.repeat(1_000)}`,
         })),
       ],
       chapterUrl,
@@ -337,5 +335,182 @@ describe('assistant tool', () => {
         manualName: 'Guide',
       }),
     ).toContain('Guide link');
+  });
+});
+
+describe('review regression', () => {
+  it('keeps heading-only Help anchors and retrieves child steps by their ancestors', async () => {
+    const embed = vi.fn<ManualEmbeddingProvider>(async (texts) =>
+      texts.map(() => [1]),
+    );
+    const manual = createProductManual({
+      chapters: [
+        {
+          id: 'billing',
+          title: 'Billing',
+          markdown: [
+            '## Send an invoice',
+            '### Office',
+            '#### First time',
+            'Select Share and enter the address.',
+            '### Phone',
+            'Open the mobile app.',
+          ].join('\n\n'),
+        },
+      ],
+      chapterUrl,
+      embed,
+    });
+    expect(manual.getChapter('billing')?.sections.map(({ id }) => id)).toEqual([
+      'send-an-invoice',
+      'office',
+      'first-time',
+      'phone',
+    ]);
+    expect(await manual.search('send an invoice office', 1)).toEqual([
+      {
+        chapterId: 'billing',
+        chapterTitle: 'Billing',
+        heading: 'First time',
+        text: 'Select Share and enter the address.',
+        url: '/help/billing#first-time',
+      },
+    ]);
+    const corpus = embed.mock.calls[0][0];
+    expect(corpus).toHaveLength(2);
+    expect(corpus[0]).toContain('Send an invoice\nOffice\nFirst time');
+    expect(corpus[1]).toContain('Send an invoice\nPhone');
+    expect(corpus[1]).not.toContain('Office');
+  });
+
+  it('applies the host similarity floor to intermediate cosine scores', async () => {
+    const embed: ManualEmbeddingProvider = async (texts) =>
+      texts.map((text) => {
+        if (text === 'receivables') return [1, 0];
+        const score = text.includes('invoice') ? 0.4 : 0.25;
+        return [score, Math.sqrt(1 - score * score)];
+      });
+    const defaults = createProductManual({ chapters, chapterUrl, embed });
+    const configured = createProductManual({
+      chapters,
+      chapterUrl,
+      embed,
+      minimumSimilarity: 0.3,
+    });
+    expect(await defaults.search('receivables')).toEqual([]);
+    expect(await configured.search('receivables')).toEqual([]);
+    expect(await defaults.search('receivables')).toEqual([]);
+    expect(
+      (await configured.search('receivables')).map(
+        ({ chapterId }) => chapterId,
+      ),
+    ).toEqual(['invoices']);
+    for (const minimumSimilarity of [
+      -1,
+      1.1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
+      expect(() =>
+        createProductManual({ chapters, chapterUrl, embed, minimumSimilarity }),
+      ).toThrow('minimumSimilarity');
+    }
+    for (const minimumSimilarity of [0, 1]) {
+      expect(() =>
+        createProductManual({ chapters, chapterUrl, embed, minimumSimilarity }),
+      ).not.toThrow();
+    }
+    const exact = createProductManual({
+      chapters: [chapters[0]],
+      chapterUrl,
+      embed: async (texts) => texts.map(() => [1, 1]),
+      minimumSimilarity: 1,
+    });
+    expect(await exact.search('receivables')).toEqual([]);
+    expect((await exact.search('receivables'))[0].chapterId).toBe('invoices');
+  });
+
+  it('retrieves the late matched Markdown instead of truncating long sections', async () => {
+    const tail = '7. Select **Quarantine label** before release.';
+    const embed = vi.fn<ManualEmbeddingProvider>(async (texts) =>
+      texts.map((text) =>
+        /Quarantine label|isolate the shipment/.test(text) ? [1, 0] : [0, 1],
+      ),
+    );
+    const manual = createProductManual({
+      chapters: [
+        {
+          id: 'shipping',
+          title: 'Shipping',
+          markdown: [
+            '## Inspect inventory',
+            ...Array.from(
+              { length: 250 },
+              () => 'Follow the standard inventory checks.',
+            ),
+            tail,
+            ...Array.from(
+              { length: 5 },
+              (_, index) =>
+                `## Inventory station ${index + 1}\nCheck the station supplies.`,
+            ),
+          ].join('\n\n'),
+        },
+      ],
+      chapterUrl,
+      embed,
+    });
+    const [keyword] = await manual.search('quarantine label', 1);
+    expect(keyword).toMatchObject({
+      heading: 'Inspect inventory',
+      url: '/help/shipping#inspect-inventory',
+    });
+    expect(keyword.text).toContain(tail);
+    expect(keyword.text.length).toBeLessThanOrEqual(3_000);
+    expect(manual.getChapter('shipping')?.sections[0].html).toContain(
+      '<strong>Quarantine label</strong>',
+    );
+
+    await vi.waitFor(() =>
+      expect(embed.mock.calls.flat(2).some((text) => text.includes(tail))).toBe(
+        true,
+      ),
+    );
+    const [semantic] = await manual.search('isolate the shipment', 1);
+    expect(semantic).toEqual(keyword);
+    expect(embed.mock.calls.flat(2).every((text) => text.length <= 3_000)).toBe(
+      true,
+    );
+
+    const many = await manual.search('inventory', 5);
+    expect(many).toHaveLength(5);
+    expect(new Set(many.map(({ url }) => url)).size).toBe(5);
+  });
+
+  it('ignores apostrophe fragments while retaining possessives and meaningful short terms', async () => {
+    const manual = createProductManual({
+      chapters: [
+        {
+          id: 'settings',
+          title: 'Settings',
+          markdown:
+            "## Customer's access\n\nDon’t edit the customer’s PO or X7 access code.",
+        },
+      ],
+      chapterUrl,
+    });
+    for (const query of [
+      "What's the weather?",
+      'What’s the weather?',
+      "I don't know the weather",
+      'I can’t tell the weather',
+    ]) {
+      expect(await manual.search(query)).toEqual([]);
+    }
+    for (const query of ['customer', 'PO', 'X7']) {
+      expect((await manual.search(query))[0].url).toBe(
+        '/help/settings#customers-access',
+      );
+    }
   });
 });

@@ -13,6 +13,8 @@ export interface ProductManualOptions {
   /** Return a root-relative chapter URL with no fragment. */
   readonly chapterUrl: (chapterId: string) => string;
   readonly embed?: ManualEmbeddingProvider;
+  /** Minimum cosine similarity for semantic matches, from 0 to 1. Defaults to 0.5. */
+  readonly minimumSimilarity?: number;
 }
 
 export interface ManualChapterSummary {

@@ -48,13 +48,24 @@ HTTP(S), mail, and telephone links are supported. Raw HTML in Markdown is
 escaped. Publish only product-authored content suitable for every user that
 the host authorizes to read this manual.
 
-Keyword retrieval uses BM25 with heading emphasis. To opt into semantic
-retrieval, pass an `embed(texts)` callback returning one numeric vector per
-text, in order, using the same model and dimension for passages and queries.
+Keyword retrieval uses BM25 with emphasis on the section heading and its
+ancestors. Heading-only sections keep their Help anchors. Long sections are
+split into search passages that preferably end at paragraph, line, or word
+boundaries. Each result gives the best matching passage for that section and
+links to its existing Help anchor.
+
+To opt into semantic retrieval, pass an `embed(texts)` callback returning one
+numeric vector per text, in order, using the same model and dimension for
+passages and queries. Set `minimumSimilarity` between 0 and 1 to adjust the
+cosine similarity floor for the configured model. It defaults to 0.5. Use
+representative how-to questions and unrelated questions to check that the
+floor includes useful passages and filters weak matches.
+
 The first search returns keyword results while the optional in-memory index
-catches up in batches of at most 16 passages. The package fuses semantic and
-keyword rankings once every passage has a valid vector. It uses keyword
-results while indexing, during provider failures and when a query embedding
-exceeds its response budget. The configured provider receives bounded manual
-passages and search queries, so configure it with your app's privacy
-requirements in mind. The manual owns no credentials or persisted state.
+catches up in batches of at most 16 passages. Embedding input for each passage
+includes its heading context and is capped at 3,000 characters. The package
+fuses semantic and keyword rankings once every passage has a valid vector.
+It uses keyword results while indexing, during provider failures and when a
+query embedding exceeds its response budget. Configure the embedding provider
+with your app's privacy requirements in mind. The manual owns no credentials
+or persisted state.

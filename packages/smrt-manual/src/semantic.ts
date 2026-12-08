@@ -1,8 +1,8 @@
 import type { RankedPassage } from './lexical.js';
-import type { ManualEmbeddingProvider, ManualSearchResult } from './types.js';
+import type { ManualPassage } from './markdown.js';
+import type { ManualEmbeddingProvider } from './types.js';
 
 const BATCH_SIZE = 16;
-const MAX_PASSAGE_INPUT = 3_000;
 const MAX_QUERY_WAIT_MS = 350;
 const MAX_QUERY_IN_FLIGHT = 4;
 const INDEX_RETRY_MS = 30_000;
@@ -27,8 +27,9 @@ function unitVector(
 }
 
 export function createSemanticRanker(
-  passages: readonly ManualSearchResult[],
+  passages: readonly ManualPassage[],
   embed: ManualEmbeddingProvider,
+  minimumSimilarity: number,
 ) {
   let index: readonly number[][] | undefined;
   let building = false;
@@ -40,10 +41,9 @@ export function createSemanticRanker(
     for (let offset = 0; offset < passages.length; offset += BATCH_SIZE) {
       const batch = passages
         .slice(offset, offset + BATCH_SIZE)
-        .map((passage) =>
-          [passage.chapterTitle, passage.heading, passage.text]
-            .join('\n')
-            .slice(0, MAX_PASSAGE_INPUT),
+        .map(
+          ({ embeddingContext, result }) =>
+            `${embeddingContext}\n${result.text}`,
         );
       const vectors = await embed(batch);
       if (!Array.isArray(vectors) || vectors.length !== batch.length) return;
@@ -68,6 +68,8 @@ export function createSemanticRanker(
         ? unitVector(vectors[0])
         : undefined;
     if (!vector || vector.length !== prepared[0]?.length) return [];
+    // Allow for rounding when a dot product is at the configured floor.
+    const roundingTolerance = Number.EPSILON * vector.length;
     return prepared
       .map((passage, index) => ({
         index,
@@ -76,7 +78,7 @@ export function createSemanticRanker(
           0,
         ),
       }))
-      .filter(({ score }) => score >= 0.5)
+      .filter(({ score }) => score + roundingTolerance >= minimumSimilarity)
       .sort(
         (left, right) => right.score - left.score || left.index - right.index,
       );

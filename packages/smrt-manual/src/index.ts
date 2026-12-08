@@ -1,5 +1,5 @@
 import { createLexicalRanker } from './lexical.js';
-import { parseChapter } from './markdown.js';
+import { type ManualPassage, parseChapter } from './markdown.js';
 import { createSemanticRanker } from './semantic.js';
 import type {
   ManualChapter,
@@ -21,7 +21,6 @@ export type {
 
 const MAX_QUERY_LENGTH = 512;
 const MAX_RESULTS = 5;
-const MAX_RESULT_LENGTH = 3_000;
 
 function assertChapterUrl(url: string): void {
   if (
@@ -40,9 +39,19 @@ function assertChapterUrl(url: string): void {
 export function createProductManual(
   options: ProductManualOptions,
 ): ProductManual {
+  const { minimumSimilarity = 0.5 } = options;
+  if (
+    !Number.isFinite(minimumSimilarity) ||
+    minimumSimilarity < 0 ||
+    minimumSimilarity > 1
+  ) {
+    throw new RangeError(
+      'Manual minimumSimilarity must be a number between 0 and 1.',
+    );
+  }
   const byId = new Map<string, ManualChapter>();
   const usedUrls = new Set<string>();
-  const passages: ManualSearchResult[] = [];
+  const passages: ManualPassage[] = [];
   for (const source of options.chapters) {
     if (!source.id.trim() || !source.title.trim()) {
       throw new TypeError('Manual chapters require a non-empty id and title.');
@@ -62,7 +71,7 @@ export function createProductManual(
   }
   const lexicalRank = createLexicalRanker(passages);
   const semanticRank = options.embed
-    ? createSemanticRanker(passages, options.embed)
+    ? createSemanticRanker(passages, options.embed, minimumSimilarity)
     : undefined;
 
   return {
@@ -89,13 +98,18 @@ export function createProductManual(
           scores.set(index, (scores.get(index) ?? 0) + 1 / (60 + position));
         }
       }
-      return [...scores]
-        .sort(([left, a], [right, b]) => b - a || left - right)
-        .slice(0, Math.min(limit, MAX_RESULTS))
-        .map(([index]) => {
-          const passage = passages[index];
-          return { ...passage, text: passage.text.slice(0, MAX_RESULT_LENGTH) };
-        });
+      const maxResults = Math.min(Math.floor(limit), MAX_RESULTS);
+      const results = new Map<string, ManualSearchResult>();
+      const ranked = [...scores].sort(
+        ([left, a], [right, b]) => b - a || left - right,
+      );
+      for (const [index] of ranked) {
+        const { result } = passages[index];
+        if (results.has(result.url)) continue;
+        results.set(result.url, { ...result });
+        if (results.size >= maxResults) break;
+      }
+      return [...results.values()];
     },
   };
 }
