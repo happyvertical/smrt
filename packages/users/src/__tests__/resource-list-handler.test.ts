@@ -1189,6 +1189,65 @@ describe('createResourceListHandler', () => {
     expect(plain?.description).toBe('JSDoc text.');
   });
 
+  it('publishes nothing of a withheld or policy-denied action: no schema, no description', async () => {
+    const secret = (name: string) => ({
+      isStatic: false,
+      parameters: [{ name: 'options', type: 'Record<string, unknown>' }],
+      decoratorConfig: {
+        effect: 'write',
+        description: `${name}-DESCRIPTION`,
+        inputSchema: {
+          type: 'object',
+          properties: { [`${name}Field`]: { type: 'string' } },
+        },
+      },
+    });
+    mockRegistry({
+      Praeco: makeRegistered(
+        'Praeco',
+        {
+          api: { include: ['shown', 'denied', 'withheld'] },
+          cli: { mirror: 'api' },
+        },
+        {
+          shown: secret('SHOWN'),
+          denied: secret('DENIED'),
+          withheld: {
+            ...secret('WITHHELD'),
+            decoratorConfig: {
+              ...secret('WITHHELD').decoratorConfig,
+              expose: false,
+            },
+          },
+        },
+      ),
+    });
+
+    const res = await call(
+      {
+        ensureRegistry: noopRegistry,
+        commandPolicy: (ctx: CommandPolicyContext) =>
+          ctx.command.commandName !== 'denied',
+      },
+      { locals: authedLocals },
+    );
+    const commands = (res.body.resources[0] as CliResource).commands;
+    expect(commands.find((c) => c.commandName === 'shown')).toMatchObject({
+      description: 'SHOWN-DESCRIPTION',
+    });
+    expect(commands.map((c) => c.commandName)).not.toContain('denied');
+    expect(commands.map((c) => c.commandName)).not.toContain('withheld');
+    const everything = JSON.stringify(res.body);
+    for (const leaked of [
+      'DENIED-DESCRIPTION',
+      'DENIEDField',
+      'WITHHELD-DESCRIPTION',
+      'WITHHELDField',
+    ]) {
+      expect(everything).not.toContain(leaked);
+    }
+  });
+
   it('returns no resources for classes with api: false (regardless of cli config) — #1311 reviewer B4', async () => {
     mockRegistry({
       Private: makeRegistered('Private', { api: false, cli: true }),

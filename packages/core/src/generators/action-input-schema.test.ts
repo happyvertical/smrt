@@ -186,6 +186,17 @@ class SchemaPortfolio extends SmrtObject {
   static async plain(options: LoaderOptions): Promise<unknown> {
     return { options };
   }
+
+  @method({
+    description: 'NOT-INCLUDED-DESCRIPTION',
+    inputSchema: {
+      type: 'object',
+      properties: { notIncludedField: { type: 'string' } },
+    },
+  })
+  static async notIncluded(options: LoaderOptions): Promise<unknown> {
+    return { options };
+  }
 }
 
 describe('declared action input schema (scanner to MCP)', () => {
@@ -209,5 +220,18 @@ describe('declared action input schema (scanner to MCP)', () => {
     const plain = byName.get('schemaportfolio_plain');
     expect(plain?.description).toBe('Execute plain action on SchemaPortfolio');
     expect(plain?.inputSchema.properties.options.properties).toBeUndefined();
+  });
+
+  it('publishes nothing of an action the include list leaves out', async () => {
+    const tools = await new MCPGenerator(
+      {},
+      { user: { id: 'test-user' } },
+    ).generateTools();
+    const names = tools.map((tool) => tool.name);
+    expect(names).not.toContain('schemaportfolio_notincluded');
+    const everything = JSON.stringify(tools);
+    for (const secret of ['NOT-INCLUDED-DESCRIPTION', 'notIncludedField']) {
+      expect(everything).not.toContain(secret);
+    }
   });
 });
