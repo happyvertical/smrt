@@ -1,5 +1,14 @@
 # @happyvertical/smrt-mcp-openai
 
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-mcp-apps@0.77.4
+  - @happyvertical/smrt-app-mcp@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

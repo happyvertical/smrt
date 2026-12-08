@@ -1,5 +1,22 @@
 # @happyvertical/smrt-commerce
 
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-agents@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-ledgers@0.77.4
+  - @happyvertical/smrt-products@0.77.4
+  - @happyvertical/smrt-profiles@0.77.4
+  - @happyvertical/smrt-reports@0.77.4
+  - @happyvertical/smrt-svelte@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-subscriptions@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

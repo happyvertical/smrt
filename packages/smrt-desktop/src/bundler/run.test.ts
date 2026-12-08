@@ -212,6 +212,8 @@ describe('runBundle layout', () => {
       NODE_PATH: '',
       // The runtime would otherwise read package.json from the resource root.
       SMRT_APP_ID: 'smrt-start',
+      // The app shell shows the product's own name, not its placeholder.
+      SMRT_APP_SHELL_NAME: 'SMRT Start',
     });
   });
 
