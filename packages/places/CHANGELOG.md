@@ -1,5 +1,13 @@
 # @happyvertical/smrt-places
 
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-tenancy@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes

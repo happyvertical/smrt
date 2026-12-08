@@ -1008,6 +1008,16 @@ Other credential kinds (a fob or badge reader, say) implement
 `DeviceCredentialVerifier` and go through `service.signIn(verifier, input)`;
 `PinVerifier` is the reference implementation.
 
+### OIDC readiness
+
+For `oidc` / `hosted-identity` authentication app-runtime defaults
+`SMRT_AUTH_READINESS_MODULE` to `@happyvertical/smrt-users/oidc-readiness`
+(`checkOidcReadiness`). For the configured `packages.users.auth.oidc` provider
+(the `defaultProvider`, else every provider) it fetches the discovery document,
+requires the advertised `issuer` to match the configured one and the `jwks_uri`
+to serve keys, with a 5 s per-request timeout. Refusals name the provider and
+step only.
+
 ### Password sign-in
 
 For a self-hosted public password deployment, set

@@ -427,6 +427,9 @@ importers:
       '@happyvertical/auth':
         specifier: 'catalog:'
         version: 0.123.0(typescript@6.0.3)
+      '@happyvertical/files':
+        specifier: ^0.123.0
+        version: 0.123.0(supports-color@10.2.2)
       '@happyvertical/smrt-app-mcp':
         specifier: workspace:*
         version: link:../smrt-app-mcp
