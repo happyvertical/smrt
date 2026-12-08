@@ -1144,6 +1144,51 @@ describe('createResourceListHandler', () => {
     expect(cmd?.parameters).toBeUndefined();
   });
 
+  it('publishes a declared @method inputSchema and description as the command schema', async () => {
+    const inputSchema = {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Item title.' },
+        status: { type: 'string', enum: ['not_started', 'done'] },
+      },
+      required: ['title'],
+    };
+    mockRegistry({
+      Praeco: makeRegistered(
+        'Praeco',
+        { api: { include: ['analyse', 'plain'] }, cli: { mirror: 'api' } },
+        {
+          analyse: {
+            isStatic: false,
+            parameters: [{ name: 'options', type: 'Record<string, unknown>' }],
+            decoratorConfig: {
+              effect: 'write',
+              description: 'Analyse the thing.',
+              inputSchema,
+            },
+          },
+          plain: {
+            isStatic: false,
+            parameters: [{ name: 'options', type: 'Record<string, unknown>' }],
+            description: 'JSDoc text.',
+          },
+        },
+      ),
+    });
+
+    const res = await call(
+      { ensureRegistry: noopRegistry },
+      { locals: authedLocals },
+    );
+    const commands = (res.body.resources[0] as CliResource).commands;
+    const analyse = commands.find((c) => c.commandName === 'analyse');
+    expect(analyse?.parameters).toEqual(inputSchema);
+    expect(analyse?.description).toBe('Analyse the thing.');
+    const plain = commands.find((c) => c.commandName === 'plain');
+    expect(plain?.parameters).toBeUndefined();
+    expect(plain?.description).toBe('JSDoc text.');
+  });
+
   it('returns no resources for classes with api: false (regardless of cli config) — #1311 reviewer B4', async () => {
     mockRegistry({
       Private: makeRegistered('Private', { api: false, cli: true }),
