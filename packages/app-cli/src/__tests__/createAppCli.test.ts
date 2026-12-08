@@ -244,3 +244,110 @@ describe('createAppCli', () => {
     global.fetch = realFetch;
   });
 });
+
+describe('--help for resource commands', () => {
+  const discovery = {
+    user: { authenticated: true },
+    warnings: [],
+    resources: [
+      {
+        slug: 'items',
+        apiPath: 'items',
+        commands: [
+          {
+            methodName: 'createItems',
+            commandName: 'create-items',
+            kind: 'custom',
+            scope: 'collection',
+            httpMethod: 'POST',
+            pathSegments: ['createItems'],
+            description: 'Create items in bulk.\nSecond line.',
+            parameters: {
+              type: 'object',
+              required: ['projectId', 'items'],
+              properties: {
+                projectId: { type: 'string', description: 'The project.' },
+                items: {
+                  type: 'array',
+                  description: 'The items to create.',
+                  items: {
+                    type: 'object',
+                    required: ['title'],
+                    properties: {
+                      title: { type: 'string' },
+                      status: { type: 'string', enum: ['not_started', 'done'] },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            methodName: 'ping',
+            commandName: 'ping',
+            kind: 'custom',
+            scope: 'item',
+            httpMethod: 'POST',
+            pathSegments: ['ping'],
+          },
+        ],
+      },
+    ],
+  };
+
+  async function run(args: string[]) {
+    const realFetch = global.fetch;
+    const fetchMock = vi.fn(async (url: string) => {
+      const body = String(url).includes('/_resources')
+        ? discovery
+        : { ok: true };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    global.fetch = fetchMock as any;
+    try {
+      const cli = createAppCli({
+        name: 'appcli',
+        defaultServerUrl: 'https://srv.example',
+      });
+      await cli.run(args);
+    } finally {
+      global.fetch = realFetch;
+    }
+    return fetchMock;
+  }
+
+  it('prints every field with type, required, enum and description, nested, without calling the action', async () => {
+    const fetchMock = await run(['items', 'create-items', '--help']);
+    const out = stdout.contents();
+    expect(out).toMatch(/Usage: appcli items create-items/);
+    expect(out).toMatch(/Create items in bulk\./);
+    expect(out).toMatch(/projectId {2}\(string; required\)\n\s+The project\./);
+    expect(out).toMatch(/items {2}\(array of object; required\)/);
+    expect(out).toMatch(/title {2}\(string; required\)/);
+    expect(out).toMatch(
+      /status {2}\(string; optional; one of: not_started, done\)/,
+    );
+    expect(
+      fetchMock.mock.calls.every(([url]) =>
+        String(url).includes('/_resources'),
+      ),
+    ).toBe(true);
+  });
+
+  it('works before the id of an item command and says when no schema is published', async () => {
+    await run(['items', 'ping', '--help']);
+    expect(stdout.contents()).toMatch(/Usage: appcli items ping <id>/);
+    expect(stdout.contents()).toMatch(/No field schema is published/);
+  });
+
+  it('lists the commands of a resource', async () => {
+    await run(['items', '--help']);
+    expect(stdout.contents()).toMatch(
+      /create-items {2,}Create items in bulk\./,
+    );
+    expect(stdout.contents()).toMatch(/ping <id>/);
+  });
+});

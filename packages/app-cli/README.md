@@ -79,11 +79,16 @@ acme auth logout
 acme resources [--json] [--debug]
 acme mcp
 acme <resource> <command> [flags]
+acme <resource> --help
+acme <resource> <command> --help
 ```
 
 Resources and their commands are discovered from the app's `/_resources`
 surface. JSON Schema becomes CLI flags, while unsupported schema shapes are
-reported instead of silently guessed.
+reported instead of silently guessed. `--help` lists a resource's commands, or
+prints one command's usage, description and every field with its type,
+required flag, enum, default and description (nested fields indented), without
+calling the action.
 
 ## Discovery conformance artifact
 
