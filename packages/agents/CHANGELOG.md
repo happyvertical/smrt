@@ -1,5 +1,20 @@
 # @happyvertical/smrt-agents
 
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-jobs@0.77.3
+  - @happyvertical/smrt-playbooks@0.77.3
+  - @happyvertical/smrt-reports@0.77.3
+  - @happyvertical/smrt-secrets@0.77.3
+  - @happyvertical/smrt-ui@0.77.3
+  - @happyvertical/smrt-tenancy@0.77.3
+  - @happyvertical/smrt-types@0.77.3
+  - @happyvertical/smrt-users@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes

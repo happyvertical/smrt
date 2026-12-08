@@ -166,6 +166,7 @@ export {
   type OidcProviderMetadata,
   type OidcProviderResolution,
   type OidcProviderResolutionOptions,
+  OidcSignInRefusedError,
   type OidcStepUpResult,
   type OidcStepUpStart,
   type OidcTokenEndpointAuthMethod,
@@ -197,6 +198,12 @@ export {
   isClientIdMetadataDocumentUrl,
   withClientIdMetadataDocuments,
 } from './oauth-cimd.js';
+export {
+  evaluateOidcSignInAllowlist,
+  OIDC_ALLOWLIST_ENV,
+  type OidcSignInAllowlistConfig,
+  resolveOidcSignInAllowlist,
+} from './oidc-signin-allowlist.js';
 export {
   type BeginPasskeyRegistrationInput,
   DEFAULT_MAX_PASSKEYS_PER_USER,

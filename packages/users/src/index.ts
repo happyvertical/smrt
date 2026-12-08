@@ -443,6 +443,7 @@ export {
   type OidcProviderMetadata,
   type OidcProviderResolution,
   type OidcProviderResolutionOptions,
+  OidcSignInRefusedError,
   type OidcStepUpResult,
   type OidcStepUpStart,
   type OidcTokenEndpointAuthMethod,

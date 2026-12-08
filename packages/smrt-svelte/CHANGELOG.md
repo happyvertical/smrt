@@ -1,5 +1,19 @@
 # @happyvertical/smrt-svelte
 
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-fields@0.77.3
+  - @happyvertical/smrt-languages@0.77.3
+  - @happyvertical/smrt-chat@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-inference@0.77.3
+  - @happyvertical/smrt-mcp-apps@0.77.3
+  - @happyvertical/smrt-ui@0.77.3
+  - @happyvertical/smrt-web@0.77.3
+  - @happyvertical/smrt-types@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes
