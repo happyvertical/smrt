@@ -127,10 +127,10 @@ describe('generated budget routes', () => {
     const ours = tools.filter((tool) => /^budget/i.test(tool.name));
     const maySpend = ours.find((tool) => /maySpend$/i.test(tool.name));
     expect(maySpend, 'maySpend tool').toBeTruthy();
-    // The generator describes a named-interface parameter only as an
-    // `options` argument (it cannot expand interfaces), so the tool's contract
-    // is its description; the argument shape is pinned by the REST tests above.
-    expect(maySpend?.description).toMatch(/maySpend/);
+    // The tool publishes the @method description (the argument shape is
+    // pinned by the REST tests above), not the generic "Execute X action".
+    expect(maySpend?.description).toMatch(/may spend/i);
+    expect(maySpend?.description).not.toMatch(/^Execute /);
     expect(Object.keys(maySpend?.inputSchema?.properties ?? {})).toContain(
       'options',
     );
