@@ -1,5 +1,18 @@
 # @happyvertical/smrt-messages
 
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-profiles@0.77.4
+  - @happyvertical/smrt-secrets@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+  - @happyvertical/smrt-users@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

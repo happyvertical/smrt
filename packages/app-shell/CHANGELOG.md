@@ -1,5 +1,33 @@
 # @happyvertical/smrt-app-shell
 
+## 0.77.4
+
+### Patch Changes
+
+- ea6ba83: Show the product's own name in packaged desktop apps: the window title now follows the build overlay's `productName`, and the bundler sets `SMRT_APP_SHELL_NAME` from the product `displayName` so the app shell header and Home show it instead of "My app".
+- @happyvertical/smrt-features@0.77.4
+  - @happyvertical/smrt-app-runtime@0.77.4
+  - @happyvertical/smrt-chat@0.77.4
+  - @happyvertical/smrt-config@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-inference@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-preferences@0.77.4
+  - @happyvertical/smrt-profiles@0.77.4
+  - @happyvertical/smrt-prompts@0.77.4
+  - @happyvertical/smrt-reports@0.77.4
+  - @happyvertical/smrt-secrets@0.77.4
+  - @happyvertical/smrt-app-mcp@0.77.4
+  - @happyvertical/smrt-product-kit@0.77.4
+  - @happyvertical/smrt-svelte@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-web@0.77.4
+  - @happyvertical/smrt-spreadsheets@0.77.4
+  - @happyvertical/smrt-subscriptions@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-users@0.77.4
+  - @happyvertical/smrt-workflows@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes
