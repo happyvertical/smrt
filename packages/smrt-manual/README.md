@@ -55,7 +55,9 @@ boundaries. Each result links to the section's Help anchor. When its title
 and headings cover all the query's keywords, the result shows the opening
 passage. When a passage contains a query keyword beyond those headings, the
 result shows the best matching passage containing such a keyword. Other
-queries use the best-ranked passage, including semantic matches.
+queries use the best-ranked passage when that section has a semantic match.
+Otherwise, the result shows the opening passage, including while the vector
+index warms up.
 
 To opt into semantic retrieval, pass an `embed(texts)` callback returning one
 numeric vector per text, in order, using the same model and dimension for

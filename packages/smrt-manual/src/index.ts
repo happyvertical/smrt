@@ -95,6 +95,9 @@ export function createProductManual(
       if (!/[\p{L}\p{N}]/u.test(boundedQuery)) return [];
       const lexical = lexicalRank(boundedQuery);
       const semantic = (await semanticRank?.(boundedQuery)) ?? [];
+      const semanticSections = new Set(
+        semantic.map(({ index }) => passages[index].result.url),
+      );
 
       // Reciprocal rank fusion combines independent orderings without comparing
       // the BM25 and cosine score scales.
@@ -108,8 +111,8 @@ export function createProductManual(
         ([left, a], [right, b]) => b - a || left - right,
       );
 
-      // Keep the section's best fused rank while choosing the excerpt by
-      // distinctive body terms or a query fully covered by its headings.
+      // Keep the section's fused rank. Select an excerpt by its body terms
+      // or by semantic evidence from that section before defaulting to the opening.
       const headingOnlySections = new Set<string>();
       const bodyMatches = new Set<number>();
       for (const { index, bodyMatch, headingOnly } of lexical) {
@@ -129,9 +132,12 @@ export function createProductManual(
       for (const [index] of ranked) {
         const { result } = passages[index];
         if (results.has(result.url)) continue;
-        const excerpt = headingOnlySections.has(result.url)
-          ? openingPassages.get(result.url)
-          : bestBodyPassages.get(result.url);
+        const useOpening =
+          headingOnlySections.has(result.url) ||
+          !semanticSections.has(result.url);
+        const excerpt =
+          bestBodyPassages.get(result.url) ??
+          (useOpening ? openingPassages.get(result.url) : result);
         results.set(result.url, { ...(excerpt ?? result) });
         if (results.size >= maxResults) break;
       }

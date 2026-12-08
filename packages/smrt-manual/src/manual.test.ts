@@ -681,4 +681,51 @@ describe('heading vocabulary regression', () => {
     expect(match.text).toContain(tail);
     expect(match.url).toBe('/help/work-orders#close-a-job');
   });
+
+  const extraWordQuery = 'how do I close a job today';
+
+  it('starts at the opening for a partial heading match with no embeddings', async () => {
+    const manual = createProductManual({ chapters: longProcedure, chapterUrl });
+    const [match] = await manual.search(extraWordQuery, 1);
+    expect(match.text).toContain(opening);
+    expect(match.url).toBe('/help/work-orders#close-a-job');
+  });
+
+  it.each([
+    false,
+    true,
+  ])('starts at the opening with a cold index or no semantic match in this section (match elsewhere: %s)', async (matchElsewhere) => {
+    const embed = vi.fn<ManualEmbeddingProvider>(async (texts) =>
+      texts.map((text) =>
+        text === extraWordQuery ||
+        (matchElsewhere && text.includes('Track procurement'))
+          ? [1, 0]
+          : [0, 1],
+      ),
+    );
+    const manual = createProductManual({
+      chapters: [
+        ...longProcedure,
+        {
+          id: 'purchasing',
+          title: 'Purchasing',
+          markdown: '## Track procurement\n\nRecord incoming shipments.',
+        },
+      ],
+      chapterUrl,
+      embed,
+    });
+    const cold = await manual.search(extraWordQuery);
+    expect.soft(cold[0].text).toContain(opening);
+    expect(cold).toHaveLength(1);
+    expect(embed).toHaveBeenCalledTimes(1);
+    const warm = await manual.search(extraWordQuery);
+    const section = warm.find(({ chapterId }) => chapterId === 'work-orders');
+    expect.soft(section?.text).toContain(opening);
+    expect(section?.url).toBe('/help/work-orders#close-a-job');
+    expect(embed).toHaveBeenLastCalledWith([extraWordQuery]);
+    expect(warm.some(({ chapterId }) => chapterId === 'purchasing')).toBe(
+      matchElsewhere,
+    );
+  });
 });
