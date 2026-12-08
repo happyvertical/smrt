@@ -170,13 +170,6 @@ function handlePointerDown(event: PointerEvent): void {
   activePointerId = event.pointerId;
   pointerStartX = event.clientX;
   pointerStartY = event.clientY;
-  try {
-    (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(
-      event.pointerId,
-    );
-  } catch {
-    // Synthetic or unsupported pointer events may reject pointer capture.
-  }
   if (typeof window !== 'undefined') {
     const onWindowUp = (e: PointerEvent) => {
       if (activePointerId === e.pointerId) {
@@ -236,7 +229,6 @@ function handlePointerCancel(event: PointerEvent): void {
       onpointerdown={handlePointerDown}
       onpointerup={handlePointerUp}
       onpointercancel={handlePointerCancel}
-      onlostpointercapture={handlePointerCancel}
     >
       {#if count > 0}
         <div
