@@ -497,6 +497,48 @@ describe('Input and Textarea dictation support', () => {
       expect(document.activeElement).toBe(micButton);
     });
 
+    it('discards stale saved selection if the bound value is replaced while unfocused', async () => {
+      const mock = createMockSource();
+      const { rerender } = render(Input, {
+        props: {
+          'aria-label': 'Subject',
+          value: 'original text',
+          dictation: {
+            source: mock.provider,
+            beep: false,
+            requestMicrophone: false,
+          },
+        },
+      });
+
+      const input = screen.getByRole('textbox', {
+        name: 'Subject',
+      }) as HTMLInputElement;
+      input.focus();
+      input.setSelectionRange(0, 8);
+      await fireEvent.select(input);
+
+      const micButton = screen.getByRole('button', {
+        name: 'Speak instead of typing',
+      });
+      await userEvent.click(micButton);
+      await vi.waitFor(() => expect(mock.start).toHaveBeenCalledTimes(1));
+
+      // Programmatically replace value while unfocused
+      await rerender({
+        'aria-label': 'Subject',
+        value: 'replacement',
+        dictation: {
+          source: mock.provider,
+          beep: false,
+          requestMicrophone: false,
+        },
+      });
+
+      mock.emitResult('added', true);
+      expect(input.value).toBe('replacement added');
+    });
+
     it('does not enable dictation on non-selection input types like number or email', () => {
       const { rerender } = render(Input, {
         props: {

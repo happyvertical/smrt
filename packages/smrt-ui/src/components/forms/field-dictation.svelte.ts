@@ -166,7 +166,8 @@ export function createFieldDictation(
   let cachedHttpOptions: HttpTranscriberOptions | undefined;
   let cachedHttpTranscriber: DictationTranscribe | null = null;
   let longPressSessionBehavior: DictationLongPressBehavior | null = null;
-  let savedSelection: { start: number; end: number } | null = null;
+  let savedSelection: { start: number; end: number; value: string } | null =
+    null;
 
   const options = $derived(normalizeOptions(binding.getProp()));
   const enabled = $derived(options !== null);
@@ -178,7 +179,7 @@ export function createFieldDictation(
       const start = element.selectionStart;
       const end = element.selectionEnd;
       if (typeof start === 'number' && typeof end === 'number') {
-        savedSelection = { start, end };
+        savedSelection = { start, end, value: element.value };
       }
     } catch {
       // Input types without selection support leave savedSelection unchanged.
@@ -231,7 +232,11 @@ export function createFieldDictation(
       onText: (text: string) => {
         const element = binding.getElement();
         if (element && !element.disabled && !element.readOnly) {
-          insertTextAtCursor(element, text, savedSelection);
+          const selection =
+            savedSelection && savedSelection.value === element.value
+              ? savedSelection
+              : null;
+          insertTextAtCursor(element, text, selection);
           captureSelection(element);
           binding.onValueSync(element.value);
         }
@@ -308,6 +313,13 @@ export function createFieldDictation(
     }
     if (current) {
       current.setOptions(buildDictationOptions(options));
+    }
+  });
+
+  // Clear gesture ownership if its session ends before pointer release.
+  $effect(() => {
+    if (longPressSessionBehavior !== null && !instance?.active) {
+      longPressSessionBehavior = null;
     }
   });
 
