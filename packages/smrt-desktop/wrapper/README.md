@@ -651,6 +651,14 @@ cargo test --locked
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
+- The unsigned macOS verification jobs run the installed updater fixture on
+  arm64 and Intel. With Node and the pinned Tauri CLI on PATH, run
+  `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.
+  It creates a disposable app and updater key, then exercises native
+  verification and replacement after transport. It checks that signed
+  wrong-product, wrong-CPU and newer-macOS packages leave the original
+  companion healthy. A compatible package replaces the app and relaunches with
+  its state intact.
 - `.github/workflows/desktop-wrapper.yml` runs the same three commands on Ubuntu
   for changes under `packages/smrt-desktop/wrapper/` only. It is path filtered
   and is not a required check. The build and release workflow is described
@@ -720,6 +728,55 @@ Tauri's app_log_dir (`~/Library/Logs/<bundle-id>/supervisor.log` on macOS).
 - CI covers Linux only. The Windows code paths (`taskkill` stop, job-object
   kill via the shell plugin) were not compiled or run, and the GUI paths were
   only exercised on macOS (tray, window and quit were not inspected visually).
+
+### Cloud window verification
+
+The optional product `cloudOrigin` is read from the packaged
+`plugins.smrt-desktop.cloudOrigin` setting on Apple silicon. The installed
+bundle requires macOS 14 or later. Native startup independently checks the
+OS version and rejects an invalid origin or a statically created window.
+The cloud renderer has the separate `cloud` label and a persistent WebKit
+profile specific to the product bundle identifier and cloud origin. It
+loads the HTTPS page directly without the splash, sidecar URL, owner secret,
+or private document protocol. The companion's native health and restart
+path runs independently of that window.
+
+For a host-target debug launch, `smrt desktop build --smoke` builds with the
+same origin setting and supplies `--cloud-origin` to `scripts/launch-smoke.mjs`.
+The smoke verifies the window initialization log, loopback health, secret-free
+logs and the companion's exit after SIGTERM. An installed unsigned fixture
+can make the same checks by launching the executable in the generated
+`.app`. Confirm actual navigation separately using a controlled HTTPS
+origin and its redirect and popup pages. A test of local API isolation needs
+an authenticated local session created independently of the cloud WebView
+and a denial assertion for the cloud WebView.
+
+On Apple silicon with macOS 26.6.2, an unsigned fixture ran twice from its
+app bundle. It initialized the pinned window, supervised the loopback
+companion, denied unauthenticated and cloud-origin requests to fixture
+endpoints, and shut the companion down cleanly. A separate bundled WebKit
+probe reloaded a synthetic persistent cookie in a new process and found it
+absent in the default and a differently named data store.
+
+Tauri passes the profile ID to Wry through `data_store_identifier`. The native
+OS gate prevents Wry from falling back to the shared default WebKit store on
+older macOS releases.
+
+### Cloud tray lifecycle
+
+Close hides the cloud window and leaves the companion supervised. **Show
+Window** in the native tray restores and focuses that window when the
+companion is running, restarting, or unavailable. Reopening the app from
+the Dock also restores a hidden cloud window. The existing WebView keeps
+its cloud origin and browser profile.
+
+**Quit** in the tray or Cmd+Q starts the existing companion shutdown sequence.
+The wrapper waits for the supervisor before exiting. Repeated tray or
+keyboard quit requests share that shutdown. Show and restart requests are
+ignored during the drain. The wrapper does not register a launch-on-login item.
+
+Browser OIDC return links, real account session replay, startup preferences,
+and signed distribution and update trust have separate acceptance checks.
 
 For normal built apps, app-root cwd, optional quit-on-close, unsigned macOS
 archives and headless persistence smoke, see [built apps](../agents/built-apps.md).
