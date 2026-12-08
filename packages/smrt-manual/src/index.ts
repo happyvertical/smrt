@@ -52,6 +52,7 @@ export function createProductManual(
   const byId = new Map<string, ManualChapter>();
   const usedUrls = new Set<string>();
   const passages: ManualPassage[] = [];
+  const openingPassages = new Map<string, ManualSearchResult>();
   for (const source of options.chapters) {
     if (!source.id.trim() || !source.title.trim()) {
       throw new TypeError('Manual chapters require a non-empty id and title.');
@@ -67,7 +68,12 @@ export function createProductManual(
     usedUrls.add(url);
     const parsed = parseChapter(source, url);
     byId.set(source.id, parsed.chapter);
-    passages.push(...parsed.passages);
+    for (const passage of parsed.passages) {
+      const { result } = passage;
+      if (!openingPassages.has(result.url))
+        openingPassages.set(result.url, result);
+      passages.push(passage);
+    }
   }
   const lexicalRank = createLexicalRanker(passages);
   const semanticRank = options.embed
@@ -98,15 +104,36 @@ export function createProductManual(
           scores.set(index, (scores.get(index) ?? 0) + 1 / (60 + position));
         }
       }
-      const maxResults = Math.min(Math.floor(limit), MAX_RESULTS);
-      const results = new Map<string, ManualSearchResult>();
       const ranked = [...scores].sort(
         ([left, a], [right, b]) => b - a || left - right,
       );
+
+      // Keep the section's best fused rank. For lexical matches, show its best
+      // body match, or the opening when the query only names the section.
+      const lexicalSections = new Set<string>();
+      const bodyMatches = new Set<number>();
+      for (const { index, bodyMatch } of lexical) {
+        lexicalSections.add(passages[index].result.url);
+        if (bodyMatch) bodyMatches.add(index);
+      }
+      const bestBodyPassages = new Map<string, ManualSearchResult>();
+      for (const [index] of ranked) {
+        if (!bodyMatches.has(index)) continue;
+        const { result } = passages[index];
+        if (!bestBodyPassages.has(result.url))
+          bestBodyPassages.set(result.url, result);
+      }
+
+      const maxResults = Math.min(Math.floor(limit), MAX_RESULTS);
+      const results = new Map<string, ManualSearchResult>();
       for (const [index] of ranked) {
         const { result } = passages[index];
         if (results.has(result.url)) continue;
-        results.set(result.url, { ...result });
+        const excerpt = lexicalSections.has(result.url)
+          ? (bestBodyPassages.get(result.url) ??
+            openingPassages.get(result.url))
+          : result;
+        results.set(result.url, { ...(excerpt ?? result) });
         if (results.size >= maxResults) break;
       }
       return [...results.values()];

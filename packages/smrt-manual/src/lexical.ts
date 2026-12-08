@@ -23,6 +23,15 @@ function stem(word: string): string {
     .replace(/(?<=[a-z]{3})e$/, '');
 }
 
+function normalizeApostrophes(word: string): string[] {
+  const base = word.replace(/(?:'(?:s|m|re|ve|d|ll))+$/u, '');
+  const normalized =
+    negativeContractions.get(base) ?? base.replace(/n't$/u, '');
+  const parts = normalized.split("'");
+  // Elided prefixes should not create hits, while standalone letters still can.
+  return parts.length > 1 && parts[0].length === 1 ? parts.slice(1) : parts;
+}
+
 function words(text: string): string[] {
   return (
     text
@@ -31,11 +40,7 @@ function words(text: string): string[] {
       .replaceAll('’', "'")
       .match(/[\p{L}\p{M}\p{N}]+(?:'[\p{L}\p{M}\p{N}]+)*/gu) ?? []
   )
-    .map(
-      (word) =>
-        negativeContractions.get(word) ??
-        word.replace(/(?:n't|'(?:s|m|re|ve|d|ll))$/u, ''),
-    )
+    .flatMap(normalizeApostrophes)
     .filter((word) => !commonWords.has(word))
     .map(stem);
 }
@@ -44,11 +49,16 @@ interface IndexedPassage {
   index: number;
   length: number;
   frequencies: Map<string, number>;
+  bodyTerms: ReadonlySet<string>;
 }
 
 export interface RankedPassage {
   index: number;
   score: number;
+}
+
+interface LexicalRankedPassage extends RankedPassage {
+  bodyMatch: boolean;
 }
 
 export function createLexicalRanker(passages: readonly ManualPassage[]) {
@@ -69,7 +79,12 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
     }
     const length = bodyTerms.length + titleTerms.length + headingTerms.length;
     totalLength += length;
-    const passage = { index, length, frequencies };
+    const passage = {
+      index,
+      length,
+      frequencies,
+      bodyTerms: new Set(bodyTerms),
+    };
     for (const term of frequencies.keys()) {
       const matches = postings.get(term);
       if (matches) matches.push(passage);
@@ -80,15 +95,17 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
   const k1 = 1.2;
   const b = 0.75;
 
-  return (query: string): RankedPassage[] => {
+  return (query: string): LexicalRankedPassage[] => {
     const scores = new Map<number, number>();
+    const bodyMatches = new Set<number>();
     for (const term of new Set(words(query))) {
       const matches = postings.get(term);
       if (!matches) continue;
       const idf = Math.log1p(
         (passages.length - matches.length + 0.5) / (matches.length + 0.5),
       );
-      for (const { index, length, frequencies } of matches) {
+      for (const { index, length, frequencies, bodyTerms } of matches) {
+        if (bodyTerms.has(term)) bodyMatches.add(index);
         const tf = frequencies.get(term) ?? 0;
         const normalization = k1 * (1 - b + (b * length) / averageLength);
         const score = (idf * tf * (k1 + 1)) / (tf + normalization);
@@ -96,7 +113,11 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
       }
     }
     return [...scores]
-      .map(([index, score]) => ({ index, score }))
+      .map(([index, score]) => ({
+        index,
+        score,
+        bodyMatch: bodyMatches.has(index),
+      }))
       .sort(
         (left, right) => right.score - left.score || left.index - right.index,
       );

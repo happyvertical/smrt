@@ -514,3 +514,105 @@ describe('review regression', () => {
     }
   });
 });
+
+describe('recall regression', () => {
+  const opening = '1. Open the dashboard and select Active.';
+  const tail = '8. Archive the final packet.';
+  const headingQuery = 'How do I close a job?';
+  const titleQuery = 'Work orders';
+  const bodyQuery = 'close a job and archive';
+  const semanticQuery = 'finish the paperwork';
+  const longProcedure = [
+    {
+      id: 'work-orders',
+      title: 'Work orders',
+      markdown: [
+        '## Close a job',
+        opening,
+        ...Array.from(
+          { length: 55 },
+          () =>
+            '   Check the listed details before proceeding to the next screen.',
+        ),
+        tail,
+      ].join('\n\n'),
+    },
+  ];
+
+  it.each([
+    false,
+    true,
+  ])('starts at the beginning for heading and title matches (embeddings enabled: %s)', async (withEmbeddings) => {
+    const embed = vi.fn<ManualEmbeddingProvider>(async (texts) =>
+      texts.map((text) => {
+        if (text.includes(opening) || text === bodyQuery) return [0, 1];
+        return [1, 0];
+      }),
+    );
+    const manual = createProductManual({
+      chapters: longProcedure,
+      chapterUrl,
+      embed: withEmbeddings ? embed : undefined,
+    });
+    if (withEmbeddings) {
+      await manual.search('uncovered topic');
+      expect(embed.mock.calls[0][0].length).toBeGreaterThan(1);
+    }
+    for (const query of [headingQuery, titleQuery]) {
+      const [match] = await manual.search(query, 1);
+      expect(match.url).toBe('/help/work-orders#close-a-job');
+      expect(match.text).toContain(opening);
+      expect(match.text).not.toContain(tail);
+    }
+
+    const [specific] = await manual.search(bodyQuery, 1);
+    expect(specific.text).toContain(tail);
+    expect(specific.url).toBe('/help/work-orders#close-a-job');
+    if (withEmbeddings) {
+      const [paraphrase] = await manual.search(semanticQuery, 1);
+      expect(paraphrase).toEqual(specific);
+    }
+  });
+
+  it('finds elided words and names while ignoring one-letter prefixes and English contraction fragments', async () => {
+    const manual = createProductManual({
+      chapters: [
+        {
+          id: 'accounting',
+          title: 'Comptabilité',
+          markdown: [
+            '## Articles',
+            "Ouvrez l'inventaire.",
+            '## Pièces',
+            'Imprimez le contenu d’une facture.',
+            '## Personnel',
+            'Envoyez le formulaire à O’Brien.',
+            '## Accès',
+            "You shouldn't've edited the customer’s PO or X7 access code.",
+          ].join('\n\n'),
+        },
+      ],
+      chapterUrl,
+    });
+    for (const [query, anchor] of [
+      ['inventaire', 'articles'],
+      ['facture', 'pièces'],
+      ['Brien', 'personnel'],
+      ['customer', 'accès'],
+      ['PO', 'accès'],
+      ['X7', 'accès'],
+    ]) {
+      expect((await manual.search(query))[0]?.url).toBe(
+        `/help/accounting#${encodeURIComponent(anchor)}`,
+      );
+    }
+    for (const query of [
+      'l',
+      'o',
+      'What’s the weather?',
+      "I shouldn't've checked the weather",
+    ]) {
+      expect(await manual.search(query)).toEqual([]);
+    }
+  });
+});
