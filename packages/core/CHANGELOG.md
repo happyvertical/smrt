@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.77.6
+
+### Patch Changes
+
+- ### Features
+  
+  - declare custom action options schemas and print them in CLI --help (#6084)
+  
+  ### Other Changes
+  
+  - test: prove 1110-line scale outside the stack-capturing constructor sweep (#6089) (commerce)
+- @happyvertical/smrt-config@0.77.6
+  - @happyvertical/smrt-scanner@0.77.6
+  - @happyvertical/smrt-types@0.77.6
+
 ## 0.77.5
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @happyvertical/smrt-config
 
+## 0.77.6
+
+### Patch Changes
+
+- @happyvertical/smrt-types@0.77.6
+
 ## 0.77.5
 
 ### Patch Changes
