@@ -190,6 +190,14 @@ jobs:
       - name: Install the pinned Tauri CLI
         run: npm install --global --ignore-scripts "@tauri-apps/cli@${TAURI_CLI_VERSION}"
 
+      - name: Verify installed macOS updater with disposable fixtures
+        if: runner.os == 'macOS'
+        working-directory: packages/smrt-desktop/wrapper
+        env:
+          SMRT_NATIVE_UPDATER_PROOF: '1'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: cargo test --locked --lib --test native-updater
+
       # No product bundle exists in this repository, so there is no
       # externalBin, no resources and nothing to package: the wrapper is
       # compiled and linked, and `--no-bundle` stops there. A product build
@@ -762,6 +770,7 @@ jobs:
         with:
           name: desktop-release-${{ matrix.target }}
           path: .desktop-leg
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 

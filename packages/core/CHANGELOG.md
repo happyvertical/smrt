@@ -1,5 +1,47 @@
 # @happyvertical/smrt-core
 
+## 0.77.6
+
+### Patch Changes
+
+- ### Features
+  
+  - declare custom action options schemas and print them in CLI --help (#6084)
+  
+  ### Other Changes
+  
+  - test: prove 1110-line scale outside the stack-capturing constructor sweep (#6089) (commerce)
+- @happyvertical/smrt-config@0.77.6
+  - @happyvertical/smrt-scanner@0.77.6
+  - @happyvertical/smrt-types@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- ### Features
+  
+  - add Carousel primitive for multi-item media and content galleries (#6082) (smrt-ui)
+- @happyvertical/smrt-config@0.77.5
+  - @happyvertical/smrt-scanner@0.77.5
+  - @happyvertical/smrt-types@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.77.4
+  - @happyvertical/smrt-scanner@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.77.3
+  - @happyvertical/smrt-scanner@0.77.3
+  - @happyvertical/smrt-types@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes

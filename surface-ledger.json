@@ -4454,6 +4454,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./oidc-readiness",
+    "issue": 6054,
+    "nearest": [
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "The package root already exports the password provider's checkReadiness, and app-runtime resolves a provider readiness module by specifier and calls its single checkReadiness; the OIDC probe needs its own entry so oidc and hosted-identity do not share the root export (#6054)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-users#./permission-registry",
     "grandfathered": true
   },
@@ -6471,6 +6480,17 @@
       "@happyvertical/smrt-jobs:SmrtWorker"
     ],
     "reason": "Local jobs start on claim and recover by worker liveness. Device work requires target and enrollment fences, a separate durable start, and an uncertain terminal state that local job recovery cannot replay. This model supports schema activation with generated API, CLI and MCP disabled."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-jobs:SmrtDeviceScheduleSlot",
+    "issue": 5979,
+    "nearest": [
+      "@happyvertical/smrt-agents:AgentSchedule",
+      "@happyvertical/smrt-jobs:SmrtJobDedupeSlot",
+      "@happyvertical/smrt-jobs:SmrtDeviceExecution"
+    ],
+    "reason": "AgentSchedule owns due time and policy, and the local job slot deduplicates only while a job is in flight. Device occurrence admission needs a durable admission lock and watermark per schedule and enrollment generation that survive pruning of execution receipts. This model supports schema activation with generated API, CLI and MCP disabled."
   },
   {
     "kind": "model",

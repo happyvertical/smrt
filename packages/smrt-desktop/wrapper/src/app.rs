@@ -1,7 +1,7 @@
 //! Thin Tauri glue: single instance, tray, window, sidecar launch.
 //!
-//! Everything with real logic lives in the tested modules; this file wires
-//! them to Tauri and is verified by running the app, not by unit tests.
+//! The supervisor owns child-process state. Unit tests cover native lifecycle
+//! decisions here, and installed smoke exercises their Tauri wiring.
 
 use std::ffi::OsString;
 use std::io;
@@ -16,6 +16,7 @@ use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
+use crate::cloud::CloudOrigin;
 use crate::env::{resolve_data_dir, window_log_line, window_url};
 use crate::log::Logger;
 use crate::manifest::{read_manifest_file, MANIFEST_FILE_NAME};
@@ -24,8 +25,16 @@ use crate::process::{
 };
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
+#[cfg(target_os = "macos")]
+use crate::updater;
 
-const MAIN_WINDOW: &str = "main";
+pub(crate) const MAIN_WINDOW: &str = "main";
+const CLOUD_WINDOW: &str = "cloud";
+const TRAY_OPEN: &str = "smrt-desktop:show-window";
+const TRAY_RETRY: &str = "smrt-desktop:restart-companion";
+#[cfg(target_os = "macos")]
+const TRAY_UPDATE: &str = "smrt-desktop:check-for-updates";
+const TRAY_QUIT: &str = "smrt-desktop:quit";
 const LOG_FILE: &str = "supervisor.log";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/32x32.png");
 /// Opt-in debugging switch: log a truncated tail of the child's output when a
@@ -36,14 +45,138 @@ struct TrayUi {
     tray: TrayIcon<Wry>,
     status: MenuItem<Wry>,
     retry: MenuItem<Wry>,
+    #[cfg(target_os = "macos")]
+    update: Option<MenuItem<Wry>>,
 }
 
 #[derive(Default)]
-struct Wrapper {
+pub(crate) struct Wrapper {
     supervisor: Mutex<Option<Supervisor>>,
     tray: Mutex<Option<TrayUi>>,
-    quitting: AtomicBool,
+    lifecycle: Mutex<Lifecycle>,
     shown_once: AtomicBool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Lifecycle {
+    #[default]
+    Running,
+    #[cfg(target_os = "macos")]
+    CheckingForUpdate,
+    #[cfg(target_os = "macos")]
+    InstallingUpdate,
+    #[cfg(target_os = "macos")]
+    RepairRequired,
+    Quitting,
+}
+
+impl Lifecycle {
+    fn start_quit(&mut self) -> bool {
+        match self {
+            Self::Quitting => return false,
+            #[cfg(target_os = "macos")]
+            Self::InstallingUpdate => return false,
+            _ => {}
+        }
+        *self = Self::Quitting;
+        true
+    }
+
+    #[cfg(target_os = "macos")]
+    fn transition(&mut self, from: Self, to: Self) -> bool {
+        if *self != from {
+            return false;
+        }
+        *self = to;
+        true
+    }
+}
+
+impl Wrapper {
+    #[cfg(all(test, target_os = "macos"))]
+    #[allow(
+        dead_code,
+        reason = "used by the standalone installed updater test target"
+    )]
+    pub(crate) fn with_fixture_supervisor(supervisor: Supervisor) -> Self {
+        Self {
+            supervisor: Mutex::new(Some(supervisor)),
+            ..Self::default()
+        }
+    }
+
+    fn is_quitting(&self) -> bool {
+        *locked(&self.lifecycle) == Lifecycle::Quitting
+    }
+
+    fn start_quit(&self) -> bool {
+        locked(&self.lifecycle).start_quit()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn lifecycle(&self) -> Lifecycle {
+        *locked(&self.lifecycle)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn transition(&self, from: Lifecycle, to: Lifecycle) -> bool {
+        locked(&self.lifecycle).transition(from, to)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn record_restore_failure(&self, error: &tauri_plugin_updater::Error) -> bool {
+        if !matches!(
+            error,
+            tauri_plugin_updater::Error::PreviousAppNotRestored(_)
+        ) {
+            return false;
+        }
+        self.transition(Lifecycle::InstallingUpdate, Lifecycle::RepairRequired);
+        true
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum TrayAction {
+    ShowWindow,
+    RestartCompanion,
+    #[cfg(target_os = "macos")]
+    CheckForUpdates,
+    Quit,
+}
+
+impl TrayAction {
+    fn from_menu_id(id: &str) -> Option<Self> {
+        match id {
+            TRAY_OPEN => Some(Self::ShowWindow),
+            TRAY_RETRY => Some(Self::RestartCompanion),
+            #[cfg(target_os = "macos")]
+            TRAY_UPDATE => Some(Self::CheckForUpdates),
+            TRAY_QUIT => Some(Self::Quit),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum CloseAction {
+    Allow,
+    Hide,
+    Quit,
+}
+
+/// Cloud windows stay supervised when closed. Only the legacy local window
+/// honors the native packager's opt-in quit-on-close setting.
+fn close_action(label: &str, quitting: bool, local_quits_on_close: bool) -> CloseAction {
+    if quitting {
+        return CloseAction::Allow;
+    }
+    match label {
+        CLOUD_WINDOW => CloseAction::Hide,
+        MAIN_WINDOW if local_quits_on_close => CloseAction::Quit,
+        MAIN_WINDOW => CloseAction::Hide,
+        _ => CloseAction::Allow,
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -172,8 +305,19 @@ impl ManagedChild for TauriChild {
     }
 }
 
-fn show_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+pub(crate) fn product_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    app.get_webview_window(MAIN_WINDOW)
+        .or_else(|| app.get_webview_window(CLOUD_WINDOW))
+}
+
+pub(crate) fn show_product_window(app: &AppHandle) {
+    if app
+        .try_state::<Wrapper>()
+        .is_some_and(|wrapper| wrapper.is_quitting())
+    {
+        return;
+    }
+    if let Some(window) = product_window(app) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -196,10 +340,19 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let wrapper = handle.state::<Wrapper>();
+        if wrapper.is_quitting() {
+            return;
+        }
         if let Some(ui) = locked(&wrapper.tray).as_ref() {
             let _ = ui.status.set_text(&status);
             let _ = ui.retry.set_enabled(retryable);
             let _ = ui.tray.set_tooltip(Some(&status));
+            #[cfg(target_os = "macos")]
+            if wrapper.lifecycle() == Lifecycle::RepairRequired {
+                if let Some(update) = &ui.update {
+                    let _ = update.set_enabled(false);
+                }
+            }
         }
         let Some(target) = ready_url else { return };
         let Some(window) = handle.get_webview_window(MAIN_WINDOW) else {
@@ -211,19 +364,36 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
         // Only the first ready state raises the window; later restarts must
         // not pop it up if the user hid it.
         if !wrapper.shown_once.swap(true, Ordering::SeqCst) {
-            show_main_window(&handle);
+            show_product_window(&handle);
         }
     });
 }
 
-fn on_phase(app: &AppHandle, logger: &Logger, owner_route: Option<&str>, phase: &Phase) {
+fn on_phase(
+    app: &AppHandle,
+    logger: &Logger,
+    owner_route: Option<&str>,
+    cloud_mode: bool,
+    phase: &Phase,
+) {
+    logger.info(&format!("phase: {}", phase.status_line()));
+    if cloud_mode {
+        // Companion restarts update the tray only. The cloud window never
+        // receives the companion URL or its per-launch owner-link secret.
+        publish(
+            app,
+            status_text(&phase.status_line()),
+            matches!(phase, Phase::Failed(_)),
+            None,
+        );
+        return;
+    }
     if let Some(documents) = app.try_state::<crate::document_ui::Documents>() {
         *locked(&documents.origin) = match phase {
             Phase::Ready { origin, .. } => origin.parse().ok(),
             _ => None,
         };
     }
-    logger.info(&format!("phase: {}", phase.status_line()));
     let (retryable, target) = match phase {
         Phase::Failed(_) => (true, None),
         Phase::Ready {
@@ -242,41 +412,65 @@ fn on_phase(app: &AppHandle, logger: &Logger, owner_route: Option<&str>, phase: 
     publish(app, status_text(&phase.status_line()), retryable, target);
 }
 
-fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
-    let status = MenuItem::with_id(app, "status", "Starting\u{2026}", false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
-    let retry = MenuItem::with_id(app, "retry", "Restart", false, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
+    let status = MenuItem::with_id(
+        app,
+        "smrt-desktop:status",
+        "Starting\u{2026}",
+        false,
+        None::<&str>,
+    )?;
+    let open_label = if cloud_mode { "Show Window" } else { "Open" };
+    let open = MenuItem::with_id(app, TRAY_OPEN, open_label, true, None::<&str>)?;
+    let retry = MenuItem::with_id(app, TRAY_RETRY, "Restart", false, None::<&str>)?;
+    let quit = MenuItem::with_id(app, TRAY_QUIT, "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&status, &open, &retry, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&status, &open, &retry, &separator])?;
+    #[cfg(target_os = "macos")]
+    let update = if updater::configured(app) {
+        let item = MenuItem::with_id(app, TRAY_UPDATE, "Check for Updates…", true, None::<&str>)?;
+        menu.append(&item)?;
+        Some(item)
+    } else {
+        None
+    };
+    menu.append(&quit)?;
     let tray = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY_ICON)?)
         .tooltip("Starting\u{2026}")
         .menu(&menu)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_main_window(app),
-            "retry" => {
-                let wrapper = app.state::<Wrapper>();
-                let supervisor = locked(&wrapper.supervisor);
-                if let Some(supervisor) = supervisor.as_ref() {
-                    supervisor.retry();
+        .on_menu_event(
+            |app, event| match TrayAction::from_menu_id(event.id().as_ref()) {
+                Some(TrayAction::ShowWindow) => show_product_window(app),
+                Some(TrayAction::RestartCompanion) => {
+                    let wrapper = app.state::<Wrapper>();
+                    let supervisor = locked(&wrapper.supervisor);
+                    if !wrapper.is_quitting() {
+                        if let Some(supervisor) = supervisor.as_ref() {
+                            supervisor.retry();
+                        }
+                    }
                 }
-            }
-            "quit" => begin_quit(app),
-            _ => {}
-        })
+                #[cfg(target_os = "macos")]
+                Some(TrayAction::CheckForUpdates) => updater::check(app),
+                Some(TrayAction::Quit) => begin_quit(app),
+                None => {}
+            },
+        )
         .build(app)?;
     Ok(TrayUi {
         tray,
         status,
         retry,
+        #[cfg(target_os = "macos")]
+        update,
     })
 }
 
 /// Stop the sidecar (blocking) exactly once, then leave the process.
 fn begin_quit(app: &AppHandle) {
     let wrapper = app.state::<Wrapper>();
-    if wrapper.quitting.swap(true, Ordering::SeqCst) {
+    if !wrapper.start_quit() {
         return;
     }
     let handle = app.clone();
@@ -300,17 +494,49 @@ fn stop_supervisor(app: &AppHandle) {
     }
 }
 
-fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let handle = app.handle().clone();
-    // The machine-local root, never the roaming one: on Windows `app_data_dir`
-    // is `%APPDATA%` (Roaming), which would copy the SQLite files, pid and
-    // socket state to other machines. On macOS and Linux the two coincide.
-    let app_local_data_dir = app.path().app_local_data_dir()?;
-    let resource_dir = app.path().resource_dir()?;
-    let logger = Arc::new(Logger::new(app.path().app_log_dir()?, LOG_FILE));
-    logger.info("wrapper starting");
+#[cfg(target_os = "macos")]
+pub(crate) fn install_update(
+    app: &AppHandle,
+    update: updater::VerifiedUpdate,
+) -> Result<(), &'static str> {
+    let wrapper = app.state::<Wrapper>();
+    let supervisor = locked(&wrapper.supervisor).take();
+    if let Some(previous) = &supervisor {
+        if !previous.shutdown_confirmed() {
+            *locked(&wrapper.supervisor) = supervisor;
+            return Err(
+                "The companion could not be stopped. Quit and reopen the app before trying again.",
+            );
+        }
+    }
 
-    app.manage(Wrapper::default());
+    match update.install() {
+        Ok(()) => return Ok(()),
+        Err(error) if wrapper.record_restore_failure(&error) => {
+            publish(app, "Reinstall required".into(), false, None);
+            return Err(
+                "The previous app could not be restored. Quit and manually reinstall the app.",
+            );
+        }
+        Err(_) => {}
+    }
+
+    if let Some(previous) = supervisor {
+        match previous.restart_stopped() {
+            Ok(restarted) => *locked(&wrapper.supervisor) = Some(restarted),
+            Err(_) => {
+                publish(app, "Companion unavailable".into(), false, None);
+                return Err("The update could not be installed and the companion could not restart. Quit and reopen the app.");
+            }
+        }
+    }
+    Err("The update could not be installed. You can try again later.")
+}
+
+fn build_local_window(
+    app: &tauri::App,
+    main_config: &tauri::utils::config::WindowConfig,
+) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(crate::document_ui::Documents::default());
     let documents_enabled = app
         .config()
@@ -330,17 +556,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         String::new()
     };
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
-    let popup_app = handle.clone();
-    let nav_app = handle.clone();
-    let main_config = app
-        .config()
-        .app
-        .windows
-        .iter()
-        .find(|w| w.label == MAIN_WINDOW)
-        .ok_or("missing main window configuration")?
-        .clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?;
+    let popup_app = app.handle().clone();
+    let nav_app = app.handle().clone();
+    let main = tauri::WebviewWindowBuilder::from_config(app, main_config)?;
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -383,8 +601,63 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             })
     })
     .build()?;
-    let ui = build_tray(&handle)?;
-    *locked(&handle.state::<Wrapper>().tray) = Some(ui);
+    Ok(())
+}
+
+fn setup(
+    app: &mut tauri::App,
+    cloud: Option<(CloudOrigin, [u8; 16])>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.handle().clone();
+    // The machine-local root, never the roaming one: on Windows `app_data_dir`
+    // is `%APPDATA%` (Roaming), which would copy the SQLite files, pid and
+    // socket state to other machines. On macOS and Linux the two coincide.
+    let app_local_data_dir = app.path().app_local_data_dir()?;
+    let resource_dir = app.path().resource_dir()?;
+    let logger = Arc::new(Logger::new(app.path().app_log_dir()?, LOG_FILE));
+    logger.info("wrapper starting");
+
+    app.manage(Wrapper::default());
+    let mut main_config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == MAIN_WINDOW)
+        .ok_or("missing main window configuration")?
+        .clone();
+    // Both windows carry the product's own name, not the wrapper's placeholder
+    // title: the overlay's `productName`.
+    main_config.title = app
+        .config()
+        .product_name
+        .clone()
+        .unwrap_or_else(|| app.package_info().name.clone());
+    let cloud_mode = cloud.is_some();
+    if let Some((origin, profile_id)) = cloud {
+        let log_line = origin.log_line();
+        main_config.label = CLOUD_WINDOW.into();
+        main_config.url = origin.window_url();
+        tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+            // A named store keeps cloud cookies across launches without
+            // sharing the default profile used by the loopback window.
+            .incognito(false)
+            .data_store_identifier(profile_id)
+            .devtools(false)
+            .on_navigation(move |url| origin.permits(url))
+            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            .build()?;
+        logger.info(&log_line);
+        show_product_window(&handle);
+    } else {
+        build_local_window(app, &main_config)?;
+    }
+    let ui = build_tray(&handle, cloud_mode)?;
+    let wrapper = handle.state::<Wrapper>();
+    *locked(&wrapper.tray) = Some(ui);
+    // A termination signal during setup must wait until supervisor creation
+    // either installs the handle or returns without a child.
+    let mut supervisor_slot = locked(&wrapper.supervisor);
     spawn_signal_thread(&handle, logger.clone());
 
     let manifest = match read_manifest_file(&resource_dir.join(MANIFEST_FILE_NAME)) {
@@ -415,7 +688,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let owner_route = manifest.owner_claim_route.clone();
-    *locked(&handle.state::<crate::document_ui::Documents>().owner_route) = owner_route.clone();
+    if let Some(documents) = handle.try_state::<crate::document_ui::Documents>() {
+        *locked(&documents.owner_route) = owner_route.clone();
+    }
     let config = SupervisorConfig {
         log_failure_output: std::env::var_os(LOG_OUTPUT_ENV).is_some_and(|v| v == "1"),
         ..SupervisorConfig::default()
@@ -433,10 +708,16 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         logger,
         config,
         listener: Arc::new(move |phase| {
-            on_phase(&listener_app, &listener_log, owner_route.as_deref(), phase)
+            on_phase(
+                &listener_app,
+                &listener_log,
+                owner_route.as_deref(),
+                cloud_mode,
+                phase,
+            )
         }),
     })?;
-    *locked(&handle.state::<Wrapper>().supervisor) = Some(supervisor);
+    *supervisor_slot = Some(supervisor);
     Ok(())
 }
 
@@ -458,7 +739,7 @@ fn spawn_signal_thread(app: &AppHandle, logger: Arc<Logger>) {
         .name("smrt-signals".into())
         .spawn(move || {
             while let Some(signal) = wait_for_termination_signal() {
-                if app.state::<Wrapper>().quitting.load(Ordering::SeqCst) {
+                if app.state::<Wrapper>().is_quitting() {
                     logger.warn(&format!("signal {signal} during quit; killing the sidecar"));
                     emergency_kill();
                     std::process::exit(1);
@@ -489,39 +770,80 @@ fn quits_on_close(config: Option<&serde_json::Value>) -> bool {
         == Some("quit")
 }
 
+fn cloud_launch(
+    config: &tauri::utils::config::Config,
+) -> Result<Option<(CloudOrigin, [u8; 16])>, &'static str> {
+    let Some(origin) = CloudOrigin::from_config(config)? else {
+        return Ok(None);
+    };
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        crate::cloud::macos::require_named_store()?;
+        let profile_id = crate::cloud::macos::profile_id(&config.identifier, &origin)?;
+        Ok(Some((origin, profile_id)))
+    }
+    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    {
+        let _ = origin;
+        Err("cloudOrigin requires Darwin arm64")
+    }
+}
+
 /// Run the desktop wrapper.
+pub(crate) fn desktop_context() -> tauri::Context<Wry> {
+    tauri::generate_context!()
+}
+
 pub fn run() {
     // Before any other thread exists, so every thread inherits the mask.
     block_termination_signals();
     install_panic_hook();
-    let app = tauri::Builder::default()
-        .register_uri_scheme_protocol("smrt-document", crate::document_ui::protocol)
-        // Must be registered first. A second launch focuses the first window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main_window(app);
-        }))
+    let context = desktop_context();
+    let cloud = match cloud_launch(context.config()) {
+        Ok(cloud) => cloud,
+        Err(error) => {
+            eprintln!("smrt-desktop-wrapper failed to start: {error}");
+            std::process::exit(1);
+        }
+    };
+    let mut builder = tauri::Builder::default();
+    if cloud.is_none() {
+        builder =
+            builder.register_uri_scheme_protocol("smrt-document", crate::document_ui::protocol);
+    }
+    // Must be registered first. A second launch focuses the first window.
+    builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        show_product_window(app);
+    }));
+    #[cfg(target_os = "macos")]
+    if let Some(updater) = updater::native_plugin(context.config()) {
+        builder = builder.plugin(updater);
+    }
+    let app = builder
         .plugin(tauri_plugin_shell::init())
-        .setup(setup)
+        .setup(move |app| setup(app, cloud))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let quitting = window
-                    .app_handle()
+                let handle = window.app_handle();
+                let quitting = handle
                     .try_state::<Wrapper>()
-                    .is_some_and(|wrapper| wrapper.quitting.load(Ordering::SeqCst));
-                if !quitting {
-                    if window.label() != MAIN_WINDOW {
-                        return;
-                    }
-                    api.prevent_close();
-                    if quits_on_close(window.app_handle().config().plugins.0.get("smrt-desktop")) {
-                        begin_quit(window.app_handle());
-                    } else {
+                    .is_some_and(|wrapper| wrapper.is_quitting());
+                let local_quits_on_close =
+                    quits_on_close(handle.config().plugins.0.get("smrt-desktop"));
+                match close_action(window.label(), quitting, local_quits_on_close) {
+                    CloseAction::Hide => {
+                        api.prevent_close();
                         let _ = window.hide();
                     }
+                    CloseAction::Quit => {
+                        api.prevent_close();
+                        begin_quit(handle);
+                    }
+                    CloseAction::Allow => {}
                 }
             }
         })
-        .build(tauri::generate_context!());
+        .build(context);
     let app = match app {
         Ok(app) => app,
         Err(error) => {
@@ -535,6 +857,13 @@ pub fn run() {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => {
             api.prevent_exit();
             begin_quit(handle);
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } if handle.get_webview_window(CLOUD_WINDOW).is_some() => {
+            show_product_window(handle);
         }
         RunEvent::Exit => stop_supervisor(handle),
         _ => {}
@@ -573,6 +902,118 @@ mod tests {
         assert!(quits_on_close(Some(
             &serde_json::json!({"closeBehavior":"quit"})
         )));
+    }
+
+    #[test]
+    fn cloud_close_hides_even_with_legacy_quit_configuration() {
+        for local_quits in [false, true] {
+            assert_eq!(
+                close_action(CLOUD_WINDOW, false, local_quits),
+                CloseAction::Hide
+            );
+            assert_eq!(
+                close_action(CLOUD_WINDOW, true, local_quits),
+                CloseAction::Allow
+            );
+        }
+        assert_eq!(close_action(MAIN_WINDOW, false, false), CloseAction::Hide);
+        assert_eq!(close_action(MAIN_WINDOW, false, true), CloseAction::Quit);
+        assert_eq!(close_action(MAIN_WINDOW, true, true), CloseAction::Allow);
+        assert_eq!(
+            close_action("private-pdf-7", false, true),
+            CloseAction::Allow
+        );
+    }
+
+    #[test]
+    fn tray_accepts_only_the_wrappers_namespaced_actions() {
+        assert_eq!(
+            TrayAction::from_menu_id(TRAY_OPEN),
+            Some(TrayAction::ShowWindow)
+        );
+        assert_eq!(
+            TrayAction::from_menu_id(TRAY_RETRY),
+            Some(TrayAction::RestartCompanion)
+        );
+        assert_eq!(TrayAction::from_menu_id(TRAY_QUIT), Some(TrayAction::Quit));
+        for unknown in ["", "quit", "open", "retry", "smrt-desktop:status"] {
+            assert_eq!(TrayAction::from_menu_id(unknown), None);
+        }
+    }
+
+    #[test]
+    fn duplicate_quit_requests_admit_one_shutdown() {
+        let wrapper = Wrapper::default();
+        assert!(!wrapper.is_quitting());
+        let admitted = thread::scope(|scope| {
+            let first = scope.spawn(|| wrapper.start_quit());
+            let second = scope.spawn(|| wrapper.start_quit());
+            usize::from(first.join().unwrap()) + usize::from(second.join().unwrap())
+        });
+        assert_eq!(admitted, 1);
+        assert!(wrapper.is_quitting());
+        assert!(!wrapper.start_quit());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn tray_update_is_a_distinct_native_action() {
+        assert_eq!(
+            TrayAction::from_menu_id(TRAY_UPDATE),
+            Some(TrayAction::CheckForUpdates)
+        );
+        assert_eq!(TrayAction::from_menu_id("plugin:updater|check"), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn cancel_or_check_failure_allows_another_check_and_quit_cancels_install() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, Running));
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.start_quit());
+        assert!(!wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        assert!(!wrapper.transition(CheckingForUpdate, Running));
+        assert_eq!(wrapper.lifecycle(), Quitting);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_admitted_install_owns_shutdown_and_failure_reenables_quit() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.start_quit());
+        let error = tauri_plugin_updater::Error::Io(io::Error::other("replace failed"));
+        assert!(!wrapper.record_restore_failure(&error));
+        assert!(wrapper.transition(InstallingUpdate, CheckingForUpdate));
+        assert!(wrapper.start_quit());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn failed_bundle_restore_blocks_further_updates_and_allows_quit_without_a_companion() {
+        use Lifecycle::*;
+        let wrapper = Wrapper::default();
+        assert!(wrapper.transition(Running, CheckingForUpdate));
+        assert!(wrapper.transition(CheckingForUpdate, InstallingUpdate));
+        let error = tauri_plugin_updater::Error::PreviousAppNotRestored("previous.app".into());
+        assert!(wrapper.record_restore_failure(&error));
+        assert_eq!(wrapper.lifecycle(), RepairRequired);
+        // Neither an already-dispatched check nor finishing and dismissing the
+        // native error dialog may return to the runnable state.
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(!wrapper.transition(InstallingUpdate, CheckingForUpdate));
+        assert!(!wrapper.transition(CheckingForUpdate, Running));
+        assert!(!wrapper.transition(Running, CheckingForUpdate));
+        assert!(locked(&wrapper.supervisor).is_none());
+        assert!(wrapper.start_quit());
+        assert_eq!(wrapper.lifecycle(), Quitting);
     }
 
     #[test]

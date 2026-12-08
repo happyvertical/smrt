@@ -227,6 +227,7 @@ describe('SessionCollection', () => {
             last_accessed_at TIMESTAMP,
             data JSON DEFAULT '{}',
             auth_method TEXT,
+            device_enrollment_binding TEXT,
             parent_session_id UUID
           );
           CREATE UNIQUE INDEX sessions_slug_context_idx

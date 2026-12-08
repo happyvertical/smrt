@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-runtime",
-  "version": "0.77.2",
+  "version": "0.77.6",
   "description": "Validated local, self-hosted, and cloud runtime composition for s-m-r-t applications",
   "type": "module",
   "main": "./dist/index.js",
@@ -72,9 +72,13 @@
     "test:kit-peer": "node scripts/kit-peer-consumer.mjs"
   },
   "peerDependencies": {
+    "@happyvertical/files": "catalog:",
     "@sveltejs/kit": "^3.4.1"
   },
   "peerDependenciesMeta": {
+    "@happyvertical/files": {
+      "optional": true
+    },
     "@sveltejs/kit": {
       "optional": true
     }
@@ -91,6 +95,7 @@
     "@happyvertical/sql": "catalog:"
   },
   "devDependencies": {
+    "@happyvertical/files": "catalog:",
     "@happyvertical/auth": "catalog:",
     "@happyvertical/smrt-app-mcp": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",

@@ -35,6 +35,8 @@ export interface OidcTestServerOptions {
   userInfoEmailVerified?: boolean;
   /** `hd` returned by userinfo only (never in the ID token). */
   userInfoHostedDomain?: string;
+  /** `groups` claim stamped into the ID token (omitted when unset). */
+  idTokenGroups?: string[];
   /** Reject an authorization code the second time it is exchanged. */
   singleUseCodes?: boolean;
 }
@@ -182,6 +184,7 @@ CREATE TABLE IF NOT EXISTS "sessions" (
   "last_accessed_at" TIMESTAMP,
   "data" JSON DEFAULT '{}',
   "auth_method" TEXT,
+  "device_enrollment_binding" TEXT,
   "parent_session_id" TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "sessions_slug_context_idx" ON "sessions" ("slug", "context");
@@ -336,6 +339,7 @@ export async function startOidcServer(
       if (authTime !== undefined) {
         idTokenClaims.auth_time = authTime;
       }
+      if (options.idTokenGroups) idTokenClaims.groups = options.idTokenGroups;
       if (hostedDomain !== undefined) {
         idTokenClaims.hd = hostedDomain;
       }

@@ -95,7 +95,7 @@ function sourceViolations(dir: string): string[] {
  * either alone is enough to notice a lone `remote` block, and this one runs
  * wherever `smrt test` does.
  */
-describe('the wrapper grants the sidecar origin no IPC', () => {
+describe('the wrapper grants web content no IPC', () => {
   it('has no capability with a remote block, and the default one grants nothing', () => {
     expect(capabilityViolations(resolve(wrapperDir, 'capabilities'))).toEqual(
       [],
@@ -111,7 +111,7 @@ describe('the wrapper grants the sidecar origin no IPC', () => {
     }
   });
 
-  it('registers no command handler and no remote origin in the wrapper sources yet', () => {
+  it('registers no command handler or runtime capability', () => {
     expect(sourceViolations(resolve(wrapperDir, 'src'))).toEqual([]);
   });
 });

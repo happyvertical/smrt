@@ -352,9 +352,11 @@ under `binaries/` or `resources/`, fails the bundle
 wrapper's Tauri configuration and builds with `tauri build --target <the same
 triple>`; to do it by hand, merge it and build. The sidecar manifest always carries
 `NODE_ENV=production`, empty `NODE_OPTIONS` and `NODE_PATH` (the wrapper passes
-the parent environment through) and `SMRT_APP_ID=<productId>`: the app runtime
+the parent environment through), `SMRT_APP_ID=<productId>` (the app runtime
 otherwise reads `package.json` from its working directory, which is the
-resource root and holds none. Because the sidecar is named per product, a
+resource root and holds none) and `SMRT_APP_SHELL_NAME=<displayName>` (the app
+shell shows it in the header and on Home instead of its placeholder). The
+build overlay's `productName` also becomes the main window's title. Because the sidecar is named per product, a
 `.deb` or `.rpm` never installs `/usr/bin/node`.
 
 ### Product configuration (`smrt-desktop.json`)
@@ -823,8 +825,29 @@ The consumer build clears updater settings from the wrapper template. It
 embeds the product key and either the one configured endpoint for macOS or
 Windows, or an empty endpoint list when the field is omitted or the target is
 Linux. Updater artifact generation stays off for unsigned builds. This
-configuration prepares the Tauri build plan. The installed updater client and
-signed multi-version verification are tracked in #5955.
+configuration enables **Check for Updates…** in the native macOS tray for an
+installed app. A check compares the current version with the HTTPS feed and
+asks before downloading an update. Update requests and redirects use HTTPS.
+The feed is limited to 1 MiB and the download to 256 MiB, including responses
+without a declared length. The updater verifies the package against the
+product’s key and signed version, then checks that its bundle identifier,
+version, and macOS executable match the installed app and its architecture.
+The declared bundle and executable deployment requirements must support the
+running macOS release. Malformed deployment metadata or a main entry point
+outside a file-backed executable segment rejects the update before shutdown.
+Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
+128 path components per entry, and 64 KiB per extended tar record.
+It stages path markers on the installation volume and reads at most 1 MiB of
+bundle metadata and 64 MiB of the main executable.
+The companion keeps running until these checks succeed. The updater then
+stops it, replaces the app bundle, and relaunches from the same location.
+
+Releases signed manually with the pinned Tauri CLI must use
+`signer sign --app-version` with the version announced by the feed. Leave the
+endpoint unset for apps without a feed. If a failed replacement cannot restore
+the previous macOS bundle, the tray disables update checks. Quit and manually
+reinstall the app from its normal distribution channel. Windows retains the
+build configuration for future client support.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
@@ -973,6 +996,47 @@ repository's own release workflow structure, never with real Apple
 credentials. A builder without `updaterPublicKey` writes an invalid
 placeholder key into the installer (never the wrapper's own key), which the
 release preflight rejects.
+
+### Cloud window (Apple silicon, macOS 14 or later)
+
+Set `cloudOrigin` in `smrt-desktop.json` to open a product's HTTPS UI while
+the wrapper supervises its bundled local companion.
+
+```json
+{
+  "cloudOrigin": "https://work.example"
+}
+```
+
+Use a canonical lower-case HTTPS DNS origin. A nondefault port and a single
+trailing slash are allowed. URLs with paths, queries, fragments, user
+information, wildcards, IP address literals or localhost names are rejected.
+Cloud mode is incompatible with `privateDocuments`. Omit `cloudOrigin` to
+open the loopback UI with its existing owner-link flow.
+
+The native wrapper starts the cloud window at the configured origin and applies
+the same scheme, host and port check to every subsequent navigation target.
+It denies popups, including same-origin popups. Reopening raises the existing
+window with its navigation policy in place. Cloud mode uses a persistent
+WebKit store specific to the product bundle identifier and cloud origin.
+WebKit retains eligible cookies across launches. Changing the bundle
+identifier or origin selects a different store.
+
+The cloud window receives no Tauri command permissions, native document
+protocol, companion owner link, launch secret or local session cookies.
+The companion still starts on loopback and the supervisor controls its health,
+restart and shutdown. Protect companion endpoints with the companion's own
+authentication and request-origin checks. The native navigation policy does
+not filter ordinary browser network requests to public endpoints.
+
+`smrt desktop build --smoke` checks that the unsigned wrapper initializes the
+configured window, supervises the companion on loopback and shuts it down
+without logging secrets. The window log records native initialization. A
+rendered HTTPS page, real navigation redirects and popups, authenticated
+companion requests from the renderer, browser OIDC return links,
+real account session replay across launches, tray lifecycle behavior and signed installers
+or updates each require their own installed validation. See the
+[wrapper verification guide](wrapper/README.md#cloud-window-verification).
 
 ### Private PDF windows and native Save (Darwin arm64)
 

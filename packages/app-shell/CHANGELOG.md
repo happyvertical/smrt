@@ -1,5 +1,117 @@
 # @happyvertical/smrt-app-shell
 
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.6
+  - @happyvertical/smrt-app-runtime@0.77.6
+  - @happyvertical/smrt-chat@0.77.6
+  - @happyvertical/smrt-features@0.77.6
+  - @happyvertical/smrt-inference@0.77.6
+  - @happyvertical/smrt-jobs@0.77.6
+  - @happyvertical/smrt-preferences@0.77.6
+  - @happyvertical/smrt-profiles@0.77.6
+  - @happyvertical/smrt-prompts@0.77.6
+  - @happyvertical/smrt-reports@0.77.6
+  - @happyvertical/smrt-secrets@0.77.6
+  - @happyvertical/smrt-app-mcp@0.77.6
+  - @happyvertical/smrt-product-kit@0.77.6
+  - @happyvertical/smrt-svelte@0.77.6
+  - @happyvertical/smrt-web@0.77.6
+  - @happyvertical/smrt-subscriptions@0.77.6
+  - @happyvertical/smrt-tenancy@0.77.6
+  - @happyvertical/smrt-users@0.77.6
+  - @happyvertical/smrt-workflows@0.77.6
+  - @happyvertical/smrt-spreadsheets@0.77.6
+  - @happyvertical/smrt-config@0.77.6
+  - @happyvertical/smrt-ui@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+  - @happyvertical/smrt-app-runtime@0.77.5
+  - @happyvertical/smrt-chat@0.77.5
+  - @happyvertical/smrt-features@0.77.5
+  - @happyvertical/smrt-inference@0.77.5
+  - @happyvertical/smrt-jobs@0.77.5
+  - @happyvertical/smrt-preferences@0.77.5
+  - @happyvertical/smrt-profiles@0.77.5
+  - @happyvertical/smrt-prompts@0.77.5
+  - @happyvertical/smrt-reports@0.77.5
+  - @happyvertical/smrt-secrets@0.77.5
+  - @happyvertical/smrt-app-mcp@0.77.5
+  - @happyvertical/smrt-product-kit@0.77.5
+  - @happyvertical/smrt-svelte@0.77.5
+  - @happyvertical/smrt-web@0.77.5
+  - @happyvertical/smrt-subscriptions@0.77.5
+  - @happyvertical/smrt-tenancy@0.77.5
+  - @happyvertical/smrt-users@0.77.5
+  - @happyvertical/smrt-workflows@0.77.5
+  - @happyvertical/smrt-spreadsheets@0.77.5
+  - @happyvertical/smrt-config@0.77.5
+  - @happyvertical/smrt-ui@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- ea6ba83: Show the product's own name in packaged desktop apps: the window title now follows the build overlay's `productName`, and the bundler sets `SMRT_APP_SHELL_NAME` from the product `displayName` so the app shell header and Home show it instead of "My app".
+- @happyvertical/smrt-features@0.77.4
+  - @happyvertical/smrt-app-runtime@0.77.4
+  - @happyvertical/smrt-chat@0.77.4
+  - @happyvertical/smrt-config@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-inference@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-preferences@0.77.4
+  - @happyvertical/smrt-profiles@0.77.4
+  - @happyvertical/smrt-prompts@0.77.4
+  - @happyvertical/smrt-reports@0.77.4
+  - @happyvertical/smrt-secrets@0.77.4
+  - @happyvertical/smrt-app-mcp@0.77.4
+  - @happyvertical/smrt-product-kit@0.77.4
+  - @happyvertical/smrt-svelte@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-web@0.77.4
+  - @happyvertical/smrt-spreadsheets@0.77.4
+  - @happyvertical/smrt-subscriptions@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-users@0.77.4
+  - @happyvertical/smrt-workflows@0.77.4
+
+## 0.77.3
+
+### Patch Changes
+
+- e1f3f04: Fix the Approvals page returning 500 after an applied import: `describeApproval` now describes `apply-batch` approvals and falls back to an empty description for unknown action kinds (#6059).
+- @happyvertical/smrt-features@0.77.3
+  - @happyvertical/smrt-app-runtime@0.77.3
+  - @happyvertical/smrt-chat@0.77.3
+  - @happyvertical/smrt-config@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-inference@0.77.3
+  - @happyvertical/smrt-jobs@0.77.3
+  - @happyvertical/smrt-preferences@0.77.3
+  - @happyvertical/smrt-profiles@0.77.3
+  - @happyvertical/smrt-prompts@0.77.3
+  - @happyvertical/smrt-reports@0.77.3
+  - @happyvertical/smrt-secrets@0.77.3
+  - @happyvertical/smrt-app-mcp@0.77.3
+  - @happyvertical/smrt-product-kit@0.77.3
+  - @happyvertical/smrt-svelte@0.77.3
+  - @happyvertical/smrt-ui@0.77.3
+  - @happyvertical/smrt-web@0.77.3
+  - @happyvertical/smrt-spreadsheets@0.77.3
+  - @happyvertical/smrt-subscriptions@0.77.3
+  - @happyvertical/smrt-tenancy@0.77.3
+  - @happyvertical/smrt-users@0.77.3
+  - @happyvertical/smrt-workflows@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes

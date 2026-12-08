@@ -1,5 +1,63 @@
 # @happyvertical/smrt-support
 
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.6
+  - @happyvertical/smrt-chat@0.77.6
+  - @happyvertical/smrt-jobs@0.77.6
+  - @happyvertical/smrt-messages@0.77.6
+  - @happyvertical/smrt-projects@0.77.6
+  - @happyvertical/smrt-tenancy@0.77.6
+  - @happyvertical/smrt-timesheets@0.77.6
+  - @happyvertical/smrt-users@0.77.6
+  - @happyvertical/smrt-ui@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+  - @happyvertical/smrt-chat@0.77.5
+  - @happyvertical/smrt-jobs@0.77.5
+  - @happyvertical/smrt-messages@0.77.5
+  - @happyvertical/smrt-projects@0.77.5
+  - @happyvertical/smrt-tenancy@0.77.5
+  - @happyvertical/smrt-timesheets@0.77.5
+  - @happyvertical/smrt-users@0.77.5
+  - @happyvertical/smrt-ui@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-projects@0.77.4
+  - @happyvertical/smrt-chat@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-messages@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-timesheets@0.77.4
+  - @happyvertical/smrt-users@0.77.4
+
+## 0.77.3
+
+### Patch Changes
+
+- @happyvertical/smrt-projects@0.77.3
+  - @happyvertical/smrt-chat@0.77.3
+  - @happyvertical/smrt-core@0.77.3
+  - @happyvertical/smrt-jobs@0.77.3
+  - @happyvertical/smrt-messages@0.77.3
+  - @happyvertical/smrt-ui@0.77.3
+  - @happyvertical/smrt-tenancy@0.77.3
+  - @happyvertical/smrt-timesheets@0.77.3
+  - @happyvertical/smrt-users@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes

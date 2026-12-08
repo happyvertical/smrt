@@ -51,6 +51,7 @@ import {
   findResourceBySlug,
   type ResourceListResponse,
 } from './discovery.js';
+import { isHelpFlag, renderCommandHelp, renderResourceHelp } from './help.js';
 
 export {
   type DesktopPluginLauncher,
@@ -67,6 +68,7 @@ export {
   findResourceBySlug,
   type ResourceListResponse,
 } from './discovery.js';
+export { isHelpFlag, renderCommandHelp, renderResourceHelp } from './help.js';
 export { buildUrl, invokeCommand } from './invoke.js';
 export {
   createMcpClientIdMetadataDocument,
@@ -345,6 +347,15 @@ async function runResourceCommand(
   }
 
   const commandName = rest[0];
+  // The bare word `help` shows resource help only when the resource has no
+  // command of that name: a custom action called `help` must stay callable.
+  if (
+    isHelpFlag(commandName) &&
+    (commandName !== 'help' || !findCommand(resource, commandName))
+  ) {
+    stdout.write(renderResourceHelp(context.envPrefix.toLowerCase(), resource));
+    return;
+  }
   if (!commandName) {
     throw new Error(
       `Usage: ${slug} <command> [id] [...]. Available: ${resource.commands
@@ -359,6 +370,13 @@ async function runResourceCommand(
       `Unknown command \`${commandName}\` on resource \`${slug}\`. ` +
         `Available: ${resource.commands.map((c) => c.commandName).join(', ')}`,
     );
+  }
+
+  if (rest.slice(1).some((arg) => isHelpFlag(arg) && arg !== 'help')) {
+    stdout.write(
+      renderCommandHelp(context.envPrefix.toLowerCase(), resource, command),
+    );
+    return;
   }
 
   let positional = rest.slice(1);

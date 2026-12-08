@@ -194,7 +194,15 @@ export type ApprovalAction =
   | { kind: 'command'; command: Record<string, unknown> }
   | { kind: 'tool'; name: string; args: Record<string, unknown> }
   | { kind: 'rest'; method: string; url: string; body?: string }
-  | { kind: 'record-delete'; model: string; id: string };
+  | { kind: 'record-delete'; model: string; id: string }
+  | {
+      kind: 'apply-batch';
+      batchId: string;
+      draftId: string;
+      generation: number;
+      digest: string;
+      engineDigest: string;
+    };
 
 export interface ApprovalView {
   id: string;

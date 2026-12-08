@@ -133,6 +133,11 @@ export interface OidcClaims {
    * used to provision or select an account.
    */
   hd?: string;
+  /**
+   * Group names from the provider's groups claim, read only for the sign-in
+   * allowlist (#6060). Never used to provision or select an account.
+   */
+  groups?: string[];
 }
 
 /** OIDC claims after the provisioning boundary validates and normalizes email. */

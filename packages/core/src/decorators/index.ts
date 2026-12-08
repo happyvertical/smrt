@@ -999,6 +999,19 @@ export interface MethodOptions {
    * Migrates from `ai.descriptions[methodName]`.
    */
   description?: string;
+
+  /**
+   * JSON Schema (`type: 'object'`) of the action's single `options` bag.
+   *
+   * The scanner records a bag typed `Record<string, unknown>` or a named
+   * interface as an opaque `object`, so MCP `tools/list` and the generated CLI
+   * showed callers no field names, types, enums or required fields. Declare the
+   * schema here and discovery advertises it under `options` (MCP) and as the
+   * flat flag/body schema (CLI, REST). It documents the bag for callers; the
+   * action's own validation stays the authority. Must be a literal object (the
+   * scanner reads it from source). Not a route declaration.
+   */
+  inputSchema?: Record<string, unknown>;
 }
 
 /**

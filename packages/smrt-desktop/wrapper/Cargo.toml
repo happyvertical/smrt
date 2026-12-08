@@ -1,6 +1,6 @@
 [package]
 name = "smrt-desktop-wrapper"
-version = "0.77.2"
+version = "0.77.6"
 description = "Reusable Tauri 2 wrapper that supervises a Node sidecar for SMRT desktop apps"
 authors = ["HappyVertical"]
 license = "MIT"
@@ -15,6 +15,11 @@ path = "src/lib.rs"
 [[bin]]
 name = "smrt-desktop-wrapper"
 path = "src/main.rs"
+
+[[test]]
+name = "native-updater"
+path = "tests/native_updater/main.rs"
+harness = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -35,7 +40,16 @@ ureq = { version = "3", default-features = false }
 getrandom = "0.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Share the pinned updater's transport and macOS archive dependencies.
+flate2 = "=1.1.11"
+object = { version = "=0.41.0", default-features = false, features = ["read_core", "macho", "std", "unaligned"] }
+plist = "=1.10.3"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
 rfd = { version = "0.17", default-features = false }
+rustls = { version = "=0.23.48", default-features = false, features = ["ring"] }
+tar = "=0.4.46"
+tempfile = "=3.27.0"
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

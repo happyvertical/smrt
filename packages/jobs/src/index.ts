@@ -68,8 +68,11 @@ export {
   type DeviceExecutionStatus,
   DeviceExecutionStore,
   type DeviceExecutionTarget,
+  type DeviceScheduleOccurrenceAdmission,
+  type DeviceScheduleOccurrenceInput,
   type EnqueueDeviceExecutionInput,
   SmrtDeviceExecution,
+  SmrtDeviceScheduleSlot,
 } from './device-execution-lease.js';
 export {
   createHmacDurableJobPayloadSigner,
