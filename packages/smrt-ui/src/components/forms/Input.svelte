@@ -70,7 +70,6 @@ const DICTATION_COMPATIBLE_INPUT_TYPES = new Set([
   'search',
   'url',
   'tel',
-  'email',
 ]);
 
 const fieldDictation = createFieldDictation({

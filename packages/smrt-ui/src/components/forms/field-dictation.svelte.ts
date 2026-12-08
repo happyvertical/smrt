@@ -165,7 +165,7 @@ export function createFieldDictation(
   let cachedUrl: string | null = null;
   let cachedHttpOptions: HttpTranscriberOptions | undefined;
   let cachedHttpTranscriber: DictationTranscribe | null = null;
-  let startedByLongPress = false;
+  let longPressSessionBehavior: DictationLongPressBehavior | null = null;
   let savedSelection: { start: number; end: number } | null = null;
 
   const options = $derived(normalizeOptions(binding.getProp()));
@@ -231,22 +231,7 @@ export function createFieldDictation(
       onText: (text: string) => {
         const element = binding.getElement();
         if (element && !element.disabled && !element.readOnly) {
-          const isFocused =
-            typeof document !== 'undefined' &&
-            document.activeElement === element;
-          if (!isFocused && savedSelection !== null) {
-            element.focus({ preventScroll: true });
-            try {
-              const len = element.value.length;
-              element.setSelectionRange(
-                Math.min(savedSelection.start, len),
-                Math.min(savedSelection.end, len),
-              );
-            } catch {
-              // Ignore if selection range cannot be restored.
-            }
-          }
-          insertTextAtCursor(element, text);
+          insertTextAtCursor(element, text, savedSelection);
           captureSelection(element);
           binding.onValueSync(element.value);
         }
@@ -297,7 +282,7 @@ export function createFieldDictation(
       if (activeInstance) {
         pendingDispose.push(activeInstance);
       }
-      startedByLongPress = false;
+      longPressSessionBehavior = null;
       activeSource = nextSource;
       activeInstance = new Dictation(buildDictationOptions(options));
     }
@@ -318,7 +303,7 @@ export function createFieldDictation(
         activeInstance = null;
       }
       activeSource = undefined;
-      startedByLongPress = false;
+      longPressSessionBehavior = null;
       return;
     }
     if (current) {
@@ -331,14 +316,17 @@ export function createFieldDictation(
   $effect(() => {
     const disabled = binding.isDisabled();
     const holdDisabled = !options || options.holdToSpeak === false || disabled;
-    const behavior: DictationLongPressBehavior =
-      options?.longPressBehavior ?? 'release-to-stop';
     if (disabled && activeInstance?.active) {
-      startedByLongPress = false;
+      longPressSessionBehavior = null;
       void activeInstance.stop();
-    } else if (holdDisabled && startedByLongPress && activeInstance?.active) {
-      startedByLongPress = false;
-      if (behavior === 'release-to-stop') {
+    } else if (
+      holdDisabled &&
+      longPressSessionBehavior !== null &&
+      activeInstance?.active
+    ) {
+      const startedBehavior = longPressSessionBehavior;
+      longPressSessionBehavior = null;
+      if (startedBehavior === 'release-to-stop') {
         void activeInstance.stop();
       }
     }
@@ -347,7 +335,7 @@ export function createFieldDictation(
   // Final cleanup on component unmount.
   $effect(() => {
     return () => {
-      startedByLongPress = false;
+      longPressSessionBehavior = null;
       for (const old of pendingDispose.splice(0)) {
         old.dispose();
       }
@@ -375,16 +363,17 @@ export function createFieldDictation(
       onLongPress: () => {
         if (!activeInstance || binding.isDisabled()) return;
         if (!activeInstance.active) {
-          startedByLongPress = true;
+          longPressSessionBehavior = behavior;
           void activeInstance.start();
         }
       },
       onRelease: () => {
         if (!activeInstance) return;
         void activeInstance.unlock();
-        if (startedByLongPress) {
-          startedByLongPress = false;
-          if (behavior === 'release-to-stop' && activeInstance.active) {
+        if (longPressSessionBehavior !== null) {
+          const startedBehavior = longPressSessionBehavior;
+          longPressSessionBehavior = null;
+          if (startedBehavior === 'release-to-stop' && activeInstance.active) {
             void activeInstance.stop();
           }
         }
@@ -417,12 +406,12 @@ export function createFieldDictation(
       }
       event.preventDefault();
       event.stopPropagation();
-      startedByLongPress = false;
+      longPressSessionBehavior = null;
       void activeInstance.stop();
       return true;
     },
     dispose() {
-      startedByLongPress = false;
+      longPressSessionBehavior = null;
       activeInstance?.dispose();
       activeInstance = null;
     },

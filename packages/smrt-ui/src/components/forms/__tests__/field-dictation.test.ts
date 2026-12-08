@@ -494,10 +494,11 @@ describe('Input and Textarea dictation support', () => {
 
       mock.emitResult('hello', true);
       expect(input.value).toBe('hello world');
+      expect(document.activeElement).toBe(micButton);
     });
 
-    it('does not enable dictation on non-text input types like number', () => {
-      render(Input, {
+    it('does not enable dictation on non-selection input types like number or email', () => {
+      const { rerender } = render(Input, {
         props: {
           'aria-label': 'Quantity',
           type: 'number',
@@ -513,6 +514,16 @@ describe('Input and Textarea dictation support', () => {
         name: 'Quantity',
       }) as HTMLInputElement;
       expect(input.value).toBe('42');
+
+      rerender({
+        'aria-label': 'Email',
+        type: 'email',
+        value: 'user@example.com',
+        dictation: true,
+      });
+      expect(
+        screen.queryByRole('button', { name: 'Speak instead of typing' }),
+      ).not.toBeInTheDocument();
     });
 
     it('switches to a new speech source provider across sessions', async () => {
@@ -584,6 +595,7 @@ describe('Input and Textarea dictation support', () => {
           requestMicrophone: false,
           longPressDelay: 300,
           holdToSpeak: false,
+          longPressBehavior: 'hold-to-start',
         },
       });
       await vi.advanceTimersByTimeAsync(0);
