@@ -14,6 +14,7 @@ import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
 import { loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
+import { productName as hostProductName } from '../engine/index.ts';
 import { applicationCatalog } from '../i18n/application.js';
 import {
   languageCookie,
@@ -145,5 +146,7 @@ export const load: LayoutServerLoad = async (event) => {
   const direction = localeDirection(locale);
   event.locals.i18n = i18n;
   event.locals.direction = direction;
-  return { ...(await loadShell(event)), i18n, direction };
+  // The host's product name, for the places with no description (signed out).
+  const productName = hostProductName();
+  return { ...(await loadShell(event)), i18n, direction, productName };
 };

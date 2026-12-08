@@ -626,6 +626,13 @@ fn setup(
         .find(|window| window.label == MAIN_WINDOW)
         .ok_or("missing main window configuration")?
         .clone();
+    // Both windows carry the product's own name, not the wrapper's placeholder
+    // title: the overlay's `productName`.
+    main_config.title = app
+        .config()
+        .product_name
+        .clone()
+        .unwrap_or_else(|| app.package_info().name.clone());
     let cloud_mode = cloud.is_some();
     if let Some((origin, profile_id)) = cloud {
         let log_line = origin.log_line();

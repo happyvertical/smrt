@@ -176,7 +176,7 @@ onMount(() => {
 <AppShell
   i18n={data.i18n}
   storageKey={shellStorageKey(data.session.user?.id)}
-  title={data.description?.name ?? shellT(ShellM["app_shell.layout.my_app"])}
+  title={data.description?.name ?? data.productName ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}
   currentHref={page.url.pathname}
   runtimeDiagnostics={isOwner}

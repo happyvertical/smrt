@@ -218,14 +218,19 @@ const BRIDGE_ENTRY = 'bridge/smrt-mcp-bridge.mjs';
  * are emptied because the wrapper passes the parent's environment through.
  * `SMRT_APP_ID` fixes the application identity: the runtime otherwise reads
  * `package.json` from its working directory, which is the resource root and
- * holds none (the app's lives under `app/`).
+ * holds none (the app's lives under `app/`). `SMRT_APP_SHELL_NAME` carries the
+ * product's display name so the app shell shows it, not its placeholder.
  */
-function sidecarEnv(productId: string): Record<string, string> {
+function sidecarEnv(
+  productId: string,
+  displayName: string,
+): Record<string, string> {
   return {
     NODE_ENV: 'production',
     NODE_OPTIONS: '',
     NODE_PATH: '',
     SMRT_APP_ID: productId,
+    SMRT_APP_SHELL_NAME: displayName,
   };
 }
 
@@ -1286,7 +1291,7 @@ export async function runBundle(
         : { workingDirectory: plan.sidecar.workingDirectory }),
       healthRoute: plan.sidecar.healthRoute,
       dataDirectory: plan.sidecar.dataDirectory,
-      env: sidecarEnv(plan.product.productId),
+      env: sidecarEnv(plan.product.productId, plan.product.displayName),
       ...(plan.sidecar.ownerClaimRoute === undefined
         ? {}
         : { ownerClaimRoute: plan.sidecar.ownerClaimRoute }),
