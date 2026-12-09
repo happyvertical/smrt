@@ -13,6 +13,7 @@ import {
   CARGO_LOCK,
   containsLaunchSecretShape,
   desktopPageEvidence,
+  isSetupRedirect,
   STAGE_RUN_DIR,
   parseReadyOrigin,
   parseWindowLine,
@@ -510,5 +511,27 @@ test('launch-smoke imports nothing from outside the wrapper directory', async ()
         `${name} imports ${specifier}`,
       );
     }
+  }
+});
+
+test('a signed-out / may redirect to exactly /setup and nothing else (smrt#5764)', () => {
+  for (const status of [302, 303, 307]) {
+    assert.equal(isSetupRedirect({ status, headers: { location: '/setup' } }), true, String(status));
+  }
+  const token = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AB';
+  for (const response of [
+    { status: 200, headers: { location: '/setup' } },
+    { status: 301, headers: { location: '/setup' } },
+    { status: 303, headers: {} },
+    { status: 303, headers: { location: '/' } },
+    { status: 303, headers: { location: '/login' } },
+    { status: 303, headers: { location: '/setup/' } },
+    { status: 303, headers: { location: `/setup?token=${token}` } },
+    { status: 303, headers: { location: 'https://evil.example/setup' } },
+    { status: 303, headers: { location: 'http://127.0.0.1:5000/setup' } },
+    { status: 404, headers: {} },
+    undefined,
+  ]) {
+    assert.equal(isSetupRedirect(response), false, JSON.stringify(response));
   }
 });
