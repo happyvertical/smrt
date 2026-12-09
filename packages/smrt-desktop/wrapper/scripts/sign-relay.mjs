@@ -3,7 +3,8 @@
 // once for every binary it would sign (the app executable, sidecars, resource
 // DLLs, the NSIS plugins, the uninstaller and the installer):
 //
-//   node sign-relay.mjs record <dir> <file>   (a `*-setup.exe` is left alone)
+//   node sign-relay.mjs record <dir> <file>   (a `*-setup.exe` is left alone;
+//     the NSIS uninstaller arrives as a `*.tmp` PE and is stored as an .exe)
 //     Copies <file> into <dir>/files/ and appends it to <dir>/record.json.
 //     The build leaves the binary untouched, so the installer from this pass
 //     is unsigned and is never published.
@@ -37,6 +38,14 @@ export const MAX_ENTRIES = 64;
  * installer (with unsigned binaries inside) over the repacked one.
  */
 export const isInstaller = (file) => /-setup\.exe$/i.test(basename(file));
+/**
+ * NSIS builds the uninstaller by running a stub that writes it to a temporary
+ * `*.tmp` file, then hands that file to `!uninstfinalize` (Tauri wires the
+ * signCommand there). It is relayed like any binary, but stored as an `.exe`
+ * (so the signer picks it up) and marked `kind: 'uninstaller'`; only that
+ * entry may be applied over a `.tmp` file.
+ */
+export const isUninstallerTemp = (file) => extname(file).toLowerCase() === '.tmp';
 export const SIGNABLE_EXTENSIONS = Object.freeze(['.exe', '.dll']);
 
 const safeName = (name) =>
@@ -68,23 +77,33 @@ function entryPath(dir, entry) {
 
 export function record(dir, file) {
   if (isInstaller(file)) return;
-  const extension = extname(file).toLowerCase();
-  if (!SIGNABLE_EXTENSIONS.includes(extension)) {
+  const uninstaller = isUninstallerTemp(file);
+  const extension = uninstaller ? '.exe' : extname(file).toLowerCase();
+  if (!uninstaller && !SIGNABLE_EXTENSIONS.includes(extension)) {
     throw new Error(`refusing to relay a ${extension || 'extensionless'} file`);
   }
   if (!lstatSync(file).isFile()) throw new Error('not a regular file');
+  if (uninstaller) {
+    const head = readFileSync(file).subarray(0, 2);
+    if (head[0] !== 0x4d || head[1] !== 0x5a) {
+      throw new Error('a .tmp file that is not a PE executable');
+    }
+  }
   mkdirSync(join(dir, FILES_DIR), { recursive: true });
   const existing = existsSync(join(dir, RECORD_FILE))
     ? readRecord(dir)
     : { version: 1, entries: [] };
   if (existing.entries.length >= MAX_ENTRIES) throw new Error('too many files');
   const index = existing.entries.length;
-  const stored = `${String(index).padStart(3, '0')}-${safeName(file)}`;
+  const stored = `${String(index).padStart(3, '0')}-${
+    uninstaller ? 'uninstall.exe' : safeName(file)
+  }`;
   copyFileSync(file, join(dir, FILES_DIR, stored));
   existing.entries.push({
     index,
     file: stored,
     extension,
+    ...(uninstaller ? { kind: 'uninstaller' } : {}),
     size: lstatSync(file).size,
     sha256: sha256File(file),
   });
@@ -102,7 +121,11 @@ export function apply(dir, file) {
   if (entry === undefined) {
     throw new Error('the build asked to sign more files than were recorded');
   }
-  if (extname(file).toLowerCase() !== entry.extension) {
+  const uninstaller = isUninstallerTemp(file);
+  if (uninstaller !== (entry.kind === 'uninstaller')) {
+    throw new Error('the file to sign differs in kind from the recorded one');
+  }
+  if (!uninstaller && extname(file).toLowerCase() !== entry.extension) {
     throw new Error('the file to sign differs in kind from the recorded one');
   }
   const signed = entryPath(dir, entry);
