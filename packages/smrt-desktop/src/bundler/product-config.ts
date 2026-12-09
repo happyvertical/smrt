@@ -232,6 +232,19 @@ export interface ProductConfig {
   readonly runtimeFiles?: readonly string[];
   readonly maxSizeMB?: number;
   /**
+   * The product accent colour for the app shell: one `#rrggbb` colour, plus an
+   * optional dark-mode variant. Restrained use only (primary buttons, links,
+   * focus rings, the selected nav item, the attention count); the shell checks
+   * contrast and ignores a colour that cannot read.
+   */
+  readonly accent?: string;
+  readonly accentDark?: string;
+  /**
+   * The product's Help: a portable app-relative directory of Markdown chapters.
+   * Its files must be listed in `runtimeFiles` so they ship in the bundle.
+   */
+  readonly manual?: string;
+  /**
    * Installer icons (`smrt desktop build`): portable app-relative paths to
    * `.png`, `.ico` or `.icns` files. Owner input; there is no default.
    */
@@ -650,6 +663,9 @@ export function parseProductConfig(text: string): ProductConfig {
         'features',
         'exclude',
         'runtimeFiles',
+        'accent',
+        'accentDark',
+        'manual',
         'icons',
         'updaterPublicKey',
         'updaterEndpoint',
@@ -709,6 +725,29 @@ export function parseProductConfig(text: string): ProductConfig {
     maxSizeMB = record.maxSizeMB as number;
   }
 
+  const hexColor = /^#[0-9a-fA-F]{6}$/;
+  if (record.accent !== undefined && !hexColor.test(String(record.accent)))
+    bad('accent');
+  if (record.accentDark !== undefined) {
+    if (
+      record.accent === undefined ||
+      !hexColor.test(String(record.accentDark))
+    )
+      bad('accentDark');
+  }
+  if (
+    record.manual !== undefined &&
+    (!isPortablePath(record.manual) ||
+      !Array.isArray(record.runtimeFiles) ||
+      !record.runtimeFiles.some(
+        (file) =>
+          typeof file === 'string' &&
+          file.startsWith(`${record.manual as string}/`),
+      ))
+  ) {
+    bad('manual');
+  }
+
   const updaterEndpoint =
     record.updaterEndpoint === undefined
       ? undefined
@@ -751,6 +790,11 @@ export function parseProductConfig(text: string): ProductConfig {
             isPortablePath,
           ),
         }),
+    ...(record.accent === undefined ? {} : { accent: record.accent as string }),
+    ...(record.accentDark === undefined
+      ? {}
+      : { accentDark: record.accentDark as string }),
+    ...(record.manual === undefined ? {} : { manual: record.manual as string }),
     ...(record.icons === undefined
       ? {}
       : {

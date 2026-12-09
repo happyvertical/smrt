@@ -472,6 +472,9 @@ importers:
       '@happyvertical/smrt-app-runtime':
         specifier: workspace:*
         version: link:../app-runtime
+      '@happyvertical/smrt-attention':
+        specifier: workspace:*
+        version: link:../attention
       '@happyvertical/smrt-chat':
         specifier: workspace:*
         version: link:../chat
@@ -490,6 +493,9 @@ importers:
       '@happyvertical/smrt-jobs':
         specifier: workspace:*
         version: link:../jobs
+      '@happyvertical/smrt-manual':
+        specifier: workspace:*
+        version: link:../smrt-manual
       '@happyvertical/smrt-preferences':
         specifier: workspace:*
         version: link:../preferences

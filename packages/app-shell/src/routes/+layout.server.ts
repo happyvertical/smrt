@@ -8,11 +8,13 @@ import {
 import { shellProfile } from '#lib/server/host.js';
 import { callerOf } from '#lib/server/http.js';
 import { readLimitNotices } from '#lib/server/limit-notices.js';
+import { productManual } from '#lib/server/manual.js';
 import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
 import { staffDescription } from '#lib/server/staff-access.js';
+import { accentCss as productAccentCss } from '#lib/ui/accent.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
-import { loadChanges, loadDescription } from '#lib/ui/load.js';
+import { loadAttention, loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
 import { productName as hostProductName } from '../engine/index.ts';
 import { applicationCatalog } from '../i18n/application.js';
@@ -78,6 +80,9 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
   // The ONE source of the waiting count: the header pill, /changes and
   // History all read it from here.
   const changes = description ? await loadChanges(event.fetch) : null;
+  // The attention queue (approvals, changes waiting): its count is the header's.
+  event.depends(DEPENDS.approvals);
+  const attention = description ? await loadAttention(event.fetch) : null;
   // First run: an owner with an empty app who has not finished or skipped the
   // welcome steps is sent there once. An app that already has models is in
   // use, so it is never interrupted (the steps stay open from Settings).
@@ -122,6 +127,9 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
     description,
     liveDescription,
     changes,
+    attention,
+    // Help exists only when the product ships a manual.
+    hasHelp: description !== null && productManual() !== null,
     embedded,
     onboardingComplete,
     limitNotices,
@@ -148,5 +156,13 @@ export const load: LayoutServerLoad = async (event) => {
   event.locals.direction = direction;
   // The host's product name, for the places with no description (signed out).
   const productName = hostProductName();
-  return { ...(await loadShell(event)), i18n, direction, productName };
+  // The product's accent colour (config), as CSS the layout puts in <head>.
+  const accentCss = productAccentCss();
+  return {
+    ...(await loadShell(event)),
+    i18n,
+    direction,
+    productName,
+    accentCss,
+  };
 };

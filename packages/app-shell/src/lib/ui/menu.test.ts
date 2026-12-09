@@ -37,4 +37,29 @@ describe('user menu', () => {
     expect(some.badgeLabel).toBe('3 waiting for your decision');
     expect(userMenuItems(3)[1].badge).toBeNull();
   });
+
+  it('offers Needs your attention first, with its count, only when asked', () => {
+    expect(userMenuItems(0).map((i) => i.id)).toEqual([
+      'approvals',
+      'history',
+      'import',
+    ]);
+    const some = userMenuItems(0, { attention: 4 });
+    expect(some.map((i) => i.id)).toEqual([
+      'attention',
+      'approvals',
+      'history',
+      'import',
+    ]);
+    expect(some[0]).toMatchObject({ href: '/attention', badge: 4 });
+    expect(some[0].badgeLabel).toBe('Waiting for you: 4');
+    // unreadable queue: the entry stays, with no count
+    expect(userMenuItems(0, { attention: null })[0].badge).toBeNull();
+  });
+
+  it('offers Help last, only for a product with a manual', () => {
+    expect(userMenuItems(0).some((i) => i.id === 'help')).toBe(false);
+    const items = userMenuItems(0, { help: true });
+    expect(items.at(-1)).toMatchObject({ id: 'help', href: '/help' });
+  });
 });

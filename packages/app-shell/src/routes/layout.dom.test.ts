@@ -513,6 +513,42 @@ describe('the user menu', () => {
     expect(menuItems()[4]?.getAttribute('href')).toBe('/settings');
   });
 
+  it('adds Needs your attention (with its count) and Help when the data offers them', async () => {
+    await render(
+      data({
+        attention: { ok: true, count: 3, items: [] },
+        hasHelp: true,
+      }),
+    );
+    trigger()?.click();
+    await tick();
+    const labels = menuItems().map((el) =>
+      el.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(labels.slice(0, 2)).toEqual(['Needs your attention3', 'Approvals2']);
+    expect(labels).toContain('Help');
+    expect(menuItems()[0]?.getAttribute('href')).toBe('/attention');
+    expect(
+      menuItems()
+        .find((el) => el.textContent?.includes('Help'))
+        ?.getAttribute('href'),
+    ).toBe('/help');
+    // the header link carries the same count
+    expect(
+      q('[data-testid="attention-link"]')?.getAttribute('aria-label'),
+    ).toBe('Needs your attention: 3');
+  });
+
+  it('puts the product accent CSS in the document head, nothing without one', async () => {
+    await render(
+      data({
+        accentCss:
+          ":root[data-color-scheme='light']{--smrt-color-primary:#0b6a5a}",
+      }),
+    );
+    expect(document.head.innerHTML).toContain('--smrt-color-primary:#0b6a5a');
+  });
+
   it('opens upward from the footer', async () => {
     await render();
     trigger()?.click();

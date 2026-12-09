@@ -523,6 +523,44 @@ gets no undo, apply or draft tool; its turn input says changes are collected.
   Apply, are not in the digest, and nothing here applies, approves or undoes
   (`invariants.test.ts`).
 
+## Needs your attention
+
+`/attention` is the owner's queue of what is waiting for them, with a count in
+the header link and the user menu (`@happyvertical/smrt-attention`). Sources are
+what the shell already holds: approvals waiting for a decision (`/approvals`)
+and changes waiting to apply (`/changes`). `GET /api/shell/attention` returns
+`{ items, count }` for the verified owner only. The tenant and recipient come
+from the owner session, never from a request field; each source re-checks the
+owner in its tenant and compares the scope before returning a row, and a failing
+source fails the whole read (the page and menu say it is unavailable, they
+never show an empty queue or a guessed count). Staff and signed-out visitors
+have no queue. Implementation: `src/lib/server/attention.ts`.
+
+## Help and `manual_search`
+
+A product ships its own Help as Markdown chapters (`@happyvertical/smrt-manual`).
+`SMRT_APP_SHELL_MANUAL_DIR` names a directory of `.md` files (smrt-desktop sets
+it from `manual` in `smrt-desktop.json`). One file is a chapter: the id is the
+file name without `.md` and without a leading `01-` ordering prefix, the title
+is its first `# ` heading, and files list in name order (at most 64, 256 KiB
+each, regular files only). With chapters the shell has a Help entry in the user
+menu, `/help/<chapter>` pages (owner only) and registers the assistant's
+`manual_search` tool and its instruction; the tool checks the owner again on
+every call. With no directory, or none holding a chapter, there is no Help area,
+no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
+
+## Product accent
+
+A product sets one accent colour: `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and
+an optional `SMRT_APP_SHELL_ACCENT_DARK` (smrt-desktop sets them from `accent`
+and `accentDark`). It is a restrained accent, not a theme: primary buttons,
+links, focus rings, the selected nav item and the attention count. Backgrounds,
+surfaces, text and borders stay on the shell's neutral palette. The layout adds
+CSS for the primary colour (buttons, links, focus rings, the attention count) and the selected navigation item's faint fill, for light and dark modes; every other container token (chat bubbles, chips, pills, labels) is pinned to the neutral palette. A colour that cannot
+reach WCAG AA text contrast (4.5:1) on the shell's surfaces in its mode is not
+used: light mode then keeps the shell default, dark mode uses a lighter shade of
+the same hue. Implementation: `src/lib/ui/accent.ts`.
+
 ## Draft then publish (engine API)
 
 The engine can run a second host, a draft, over a copy of the live data and

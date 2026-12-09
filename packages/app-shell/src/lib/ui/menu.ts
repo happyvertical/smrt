@@ -63,9 +63,39 @@ export function createLocalizedMenu(
       });
     return items;
   }
-  function userMenuItems(pending = 0): UserMenuItem[] {
+  /**
+   * The user menu. `extras.attention` (a count, or null when the queue could
+   * not be read) offers "Needs your attention"; `extras.help` offers Help
+   * (only a product that ships a manual has it).
+   */
+  function userMenuItems(
+    pending = 0,
+    extras: { attention?: number | null; help?: boolean } = {},
+  ): UserMenuItem[] {
     const waiting = pending > 0 ? Math.floor(pending) : 0;
+    const needs =
+      extras.attention && extras.attention > 0
+        ? Math.floor(extras.attention)
+        : 0;
     return [
+      ...(extras.attention !== undefined
+        ? [
+            {
+              id: 'attention',
+              href: '/attention',
+              label: shellTranslate('app_shell.menu.attention'),
+              badge: needs || null,
+              ...(needs
+                ? {
+                    badgeLabel: shellTranslate(
+                      'app_shell.menu.attention_waiting',
+                      { count: needs },
+                    ),
+                  }
+                : {}),
+            },
+          ]
+        : []),
       {
         id: 'approvals',
         href: '/approvals',
@@ -92,6 +122,16 @@ export function createLocalizedMenu(
         label: shellTranslate('app_shell.menu.import_workbook_690023'),
         badge: null,
       },
+      ...(extras.help
+        ? [
+            {
+              id: 'help',
+              href: '/help',
+              label: shellTranslate('app_shell.menu.help'),
+              badge: null,
+            },
+          ]
+        : []),
     ];
   }
   return { modelHref, buildMenu, userMenuItems };

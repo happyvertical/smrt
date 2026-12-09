@@ -5,6 +5,7 @@ import { error } from '@sveltejs/kit';
 import { ApiError, api } from './api.ts';
 import { referencedModels } from './columns.ts';
 import type {
+  AttentionState,
   ChangesState,
   Description,
   FieldDef,
@@ -130,5 +131,18 @@ export async function loadChanges(
     ).data;
   } catch {
     return null;
+  }
+}
+
+/** The attention queue; a failed read is `{ ok: false }` (the page says so, the count hides). */
+export async function loadAttention(fetchImpl: Fetch): Promise<AttentionState> {
+  try {
+    const { data } = await api<{
+      items: Extract<AttentionState, { ok: true }>['items'];
+      count: number;
+    }>('/api/shell/attention', { fetch: fetchImpl, target: null });
+    return { ok: true, items: data.items, count: data.count };
+  } catch {
+    return { ok: false };
   }
 }

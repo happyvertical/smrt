@@ -67,6 +67,34 @@ describe('parseProductConfig', () => {
     expect(Object.isFrozen(config.features.default)).toBe(true);
   });
 
+  it('accepts a product accent with a dark variant and a Help directory shipped as runtime files', () => {
+    const config = parse({
+      accent: '#0b6a5a',
+      accentDark: '#6fd9be',
+      manual: 'help',
+      runtimeFiles: ['help/start.md'],
+    });
+    expect(config).toMatchObject({
+      accent: '#0b6a5a',
+      accentDark: '#6fd9be',
+      manual: 'help',
+    });
+    expect(parse(null).accent).toBeUndefined();
+  });
+
+  it('refuses a malformed accent, a dark accent alone, and a manual that does not ship', () => {
+    for (const bad of [
+      { accent: 'teal' },
+      { accent: '#0b6' },
+      { accent: '#0b6a5a', accentDark: 'rgb(1,2,3)' },
+      { accentDark: '#6fd9be' },
+      { manual: 'help' },
+      { manual: 'help', runtimeFiles: ['other/start.md'] },
+      { manual: '../help', runtimeFiles: ['../help/start.md'] },
+    ])
+      expect(failure(() => parse(bad)).code).toBe('config_invalid_field');
+  });
+
   it('accepts the minimal document and fills defaults', () => {
     const config = parseProductConfig(
       JSON.stringify({

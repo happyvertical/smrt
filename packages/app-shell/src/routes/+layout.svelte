@@ -9,8 +9,10 @@ import { page } from '$app/state';
 import { M as ShellM } from '../i18n/messages.js';
 import '#lib/ui/ui.css';
 import AssistantPanel from '#lib/assistant/AssistantPanel.svelte';
+import AttentionLink from '#lib/components/AttentionLink.svelte';
 import ChangesPill from '#lib/components/ChangesPill.svelte';
 import LimitNotices from '#lib/components/LimitNotices.svelte';
+import { accentStyleTag } from '#lib/ui/accent.js';
 import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import {
@@ -85,6 +87,9 @@ async function applyFromChat(applyNow: boolean): Promise<void> {
   });
   await invalidateAll();
 }
+// Only the owner's load has them (staff and signed-out visitors have no queue or Help).
+const attention = $derived('attention' in data ? data.attention : null);
+const hasHelp = $derived('hasHelp' in data && data.hasHelp === true);
 const isStaff = $derived(data.description?.staff === true);
 const isOwner = $derived(data.description !== null && !isStaff);
 
@@ -103,7 +108,16 @@ const nav: ShellNavItem[] = $derived(
     : [],
 );
 const accountItems = $derived(
-  isOwner ? userMenuItems(data.description?.pendingApprovals ?? 0) : [],
+  isOwner
+    ? userMenuItems(data.description?.pendingApprovals ?? 0, {
+        attention: attention
+          ? attention.ok
+            ? attention.count
+            : null
+          : undefined,
+        help: hasHelp,
+      })
+    : [],
 );
 
 // Voice mode is not available yet: nothing in the repository connects speech
@@ -170,8 +184,14 @@ onMount(() => {
 </script>
 
 {#snippet headerEnd()}
+  {#if isOwner && !plugin && !onboarding}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
   {#if isOwner && !plugin && !onboarding}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
 {/snippet}
+
+<svelte:head>
+  <!-- The product accent (config): validated hex only, built on the server. -->
+  {@html accentStyleTag(data.accentCss)}
+</svelte:head>
 
 <AppShell
   i18n={data.i18n}

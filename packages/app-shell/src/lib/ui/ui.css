@@ -403,3 +403,9 @@
 [data-color-scheme='dark'] {
   --smrt-app-shell-action: var(--smrt-color-primary);
 }
+
+/* The selected-item fill a product accent sets (accent.ts); neutral without one. */
+:root {
+  --smrt-app-shell-accent-container: var(--smrt-color-surface-container-high);
+  --smrt-app-shell-on-accent-container: var(--smrt-color-on-surface);
+}

@@ -692,6 +692,47 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Report: {value1}',
     },
     {
+      key: 'app_shell.attention.count_label',
+      locale: 'en',
+      template: 'Needs your attention: {count}',
+    },
+    {
+      key: 'app_shell.attention.empty',
+      locale: 'en',
+      template: 'Nothing needs your attention.',
+    },
+    {
+      key: 'app_shell.attention.intro',
+      locale: 'en',
+      template: 'Decisions waiting for you and changes waiting to be applied.',
+    },
+    {
+      key: 'app_shell.attention.kind_approval',
+      locale: 'en',
+      template: 'Waiting for your decision',
+    },
+    {
+      key: 'app_shell.attention.kind_change',
+      locale: 'en',
+      template: 'Change waiting to apply',
+    },
+    {
+      key: 'app_shell.attention.link',
+      locale: 'en',
+      template: 'Needs attention',
+    },
+    {
+      key: 'app_shell.attention.title',
+      locale: 'en',
+      template: 'Needs your attention',
+    },
+    {
+      key: 'app_shell.attention.unavailable',
+      locale: 'en',
+      template:
+        'Your attention list is unavailable right now. Try again in a moment.',
+    },
+    {
       key: 'app_shell.attribution.by',
       locale: 'en',
       template: ' by ',
@@ -1863,6 +1904,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Hello, {name}.',
     },
     {
+      key: 'app_shell.help.chapters',
+      locale: 'en',
+      template: 'Help chapters',
+    },
+    {
+      key: 'app_shell.help.title',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
       key: 'app_shell.history.batch_undo_one',
       locale: 'en',
       template:
@@ -2425,6 +2476,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.menu.approvals_2bfc34',
       locale: 'en',
       template: 'Approvals',
+    },
+    {
+      key: 'app_shell.menu.attention',
+      locale: 'en',
+      template: 'Needs your attention',
+    },
+    {
+      key: 'app_shell.menu.attention_waiting',
+      locale: 'en',
+      template: 'Waiting for you: {count}',
+    },
+    {
+      key: 'app_shell.menu.help',
+      locale: 'en',
+      template: 'Help',
     },
     {
       key: 'app_shell.menu.history_0e7696',
