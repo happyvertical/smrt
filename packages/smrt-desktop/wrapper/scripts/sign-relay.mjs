@@ -3,7 +3,7 @@
 // once for every binary it would sign (the app executable, sidecars, resource
 // DLLs, the NSIS plugins, the uninstaller and the installer):
 //
-//   node sign-relay.mjs record <dir> <file>
+//   node sign-relay.mjs record <dir> <file>   (a `*-setup.exe` is left alone)
 //     Copies <file> into <dir>/files/ and appends it to <dir>/record.json.
 //     The build leaves the binary untouched, so the installer from this pass
 //     is unsigned and is never published.
@@ -31,6 +31,12 @@ export const RECORD_FILE = 'record.json';
 export const APPLIED_FILE = 'applied.json';
 export const FILES_DIR = 'files';
 export const MAX_ENTRIES = 64;
+/**
+ * The finished installer is signed by its own job after the repack. Tauri
+ * calls signCommand for it last; relaying it would put the first pass's
+ * installer (with unsigned binaries inside) over the repacked one.
+ */
+export const isInstaller = (file) => /-setup\.exe$/i.test(basename(file));
 export const SIGNABLE_EXTENSIONS = Object.freeze(['.exe', '.dll']);
 
 const safeName = (name) =>
@@ -61,6 +67,7 @@ function entryPath(dir, entry) {
 }
 
 export function record(dir, file) {
+  if (isInstaller(file)) return;
   const extension = extname(file).toLowerCase();
   if (!SIGNABLE_EXTENSIONS.includes(extension)) {
     throw new Error(`refusing to relay a ${extension || 'extensionless'} file`);
@@ -85,6 +92,7 @@ export function record(dir, file) {
 }
 
 export function apply(dir, file) {
+  if (isInstaller(file)) return;
   const { entries } = readRecord(dir);
   const statePath = join(dir, APPLIED_FILE);
   const applied = existsSync(statePath)

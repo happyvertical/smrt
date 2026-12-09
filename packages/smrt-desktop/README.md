@@ -942,7 +942,7 @@ substring of the signer subject.
 NSIS packs the executables into the installer, so the Windows leg is four hops
 around the signing identity: `build` runs `smrt desktop build --sign-relay
 record`, which routes every binary Tauri would sign (app executable, sidecars
-that are not already signed, resource DLLs, NSIS plugins, uninstaller) through a
+that are not already signed, resource DLLs, NSIS plugins, uninstaller; not the finished installer, which `sign-windows` signs) through a
 `signCommand` that only copies it out; `sign-windows-binaries` signs exactly
 those files and checks each; `repack-windows` (no environment, no identity) runs
 `smrt desktop build --sign-relay apply` to package again with the signed files

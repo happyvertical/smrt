@@ -60,6 +60,24 @@ describe('the sign relay', () => {
     assert.throws(() => apply(relay, x), /more files/);
   });
 
+  it('leaves the finished installer alone in both modes', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    const app = join(work, 'app.exe');
+    const setup = join(work, 'Demo_1.0.0_x64-setup.exe');
+    writeFileSync(app, pe('a'));
+    writeFileSync(setup, pe('repacked'));
+    record(relay, app);
+    record(relay, setup);
+    assert.equal(checkRecord(relay), 1);
+    writeFileSync(join(relay, 'files', '000-app.exe'), pe('signed'));
+    apply(relay, join(work, 'app.exe'));
+    const before = readFileSync(setup);
+    apply(relay, setup);
+    assert.deepEqual(readFileSync(setup), before);
+    assert.equal(JSON.parse(readFileSync(join(relay, 'applied.json'))).applied, 1);
+  });
+
   it('refuses another file kind and a changed kind on apply', () => {
     const work = tmp();
     const relay = join(work, 'relay');
