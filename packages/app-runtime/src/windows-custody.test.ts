@@ -1045,7 +1045,7 @@ describe('inspector invocation (WT9: no injection through the path)', () => {
     );
     expect(options.shell).toBe(false);
     expect(options.windowsHide).toBe(true);
-    expect(options.timeout).toBe(10_000);
+    expect(options.timeout).toBe(60_000);
     expect(options.maxBuffer).toBe(256 * 1024);
     expect(options.stdio).toEqual(['ignore', 'pipe', 'pipe']);
     expect(Object.keys(options.env).sort()).toEqual([

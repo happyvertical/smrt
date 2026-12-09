@@ -260,6 +260,20 @@ describe('runBuild', () => {
       CARGO_TERM_COLOR: 'never',
       CARGO_INCREMENTAL: '0',
     });
+    // The Windows custody check in the smoke's sidecar needs the runner's
+    // PowerShell module analysis cache (smrt#6114); nothing else of
+    // PowerShell's environment is forwarded.
+    expect(
+      buildToolchainEnv({
+        PSModuleAnalysisCachePath: 'C:\\PSModuleAnalysisCachePath\\Cache',
+        PSModulePath: 'C:\\elsewhere',
+        NPM_TOKEN: 'x',
+      }),
+    ).toEqual({
+      PSModuleAnalysisCachePath: 'C:\\PSModuleAnalysisCachePath\\Cache',
+      CARGO_TERM_COLOR: 'never',
+      CARGO_INCREMENTAL: '0',
+    });
     expect(buildToolchainEnv({ NPM_TOKEN: 'x', PATH: '/a' })).toEqual({
       PATH: '/a',
       CARGO_TERM_COLOR: 'never',
