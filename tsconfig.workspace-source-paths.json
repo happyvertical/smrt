@@ -763,6 +763,12 @@
       "@happyvertical/smrt-ledgers/i18n/catalogs": [
         "./packages/ledgers/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-manual": [
+        "./packages/smrt-manual/src/index.ts"
+      ],
+      "@happyvertical/smrt-manual/svelte": [
+        "./packages/smrt-manual/src/svelte/index.ts"
+      ],
       "@happyvertical/smrt-manufacturing": [
         "./packages/manufacturing/src/index.ts"
       ],

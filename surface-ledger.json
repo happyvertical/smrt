@@ -231,6 +231,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-manual",
+    "issue": 6094,
+    "nearest": [
+      "@happyvertical/smrt-chat",
+      "@happyvertical/smrt-ui"
+    ],
+    "reason": "A product manual needs one framework-neutral owner for authored Help and assistant retrieval that either a chat host or a Help route can use independently."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-manufacturing",
     "grandfathered": true
   },
@@ -2430,6 +2440,24 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-ledgers#./manifest.json",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-manual#.",
+    "issue": 6094,
+    "nearest": [
+      "@happyvertical/smrt-chat#."
+    ],
+    "reason": "Expose one browser- and Node-compatible entry for chapter parsing, retrieval, and the host-gated assistant tool."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-manual#./svelte",
+    "issue": 6094,
+    "nearest": [
+      "@happyvertical/smrt-ui#."
+    ],
+    "reason": "Keep the Svelte dependency optional for hosts that only need retrieval or have their own Help renderer."
   },
   {
     "kind": "entry-point",
