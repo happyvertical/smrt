@@ -155,7 +155,9 @@ function layoutPolicyBody(raw: string): string | null {
         !ts.isSpreadAssignment(node) &&
         !(
           ts.isShorthandPropertyAssignment(node) &&
-          ['i18n', 'direction', 'productName'].includes(node.name.text)
+          ['i18n', 'direction', 'productName', 'accentCss'].includes(
+            node.name.text,
+          )
         ),
     )
   )

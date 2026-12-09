@@ -1,0 +1,178 @@
+// The product accent colour: ONE colour (plus an optional dark-mode variant) a
+// product sets through config (`SMRT_APP_SHELL_ACCENT`, `SMRT_APP_SHELL_ACCENT_DARK`;
+// smrt-desktop sets them from `accent` / `accentDark` in smrt-desktop.json).
+//
+// It is a restrained accent, not a theme: primary buttons, links, focus rings,
+// the selected navigation item and the attention count. Backgrounds, surfaces,
+// text and borders stay on the shell's neutral palette. A value that cannot
+// meet WCAG AA text contrast on the shell's surfaces in its mode is not used:
+// light mode then keeps the shell default, dark mode derives a lighter shade of
+// the same hue. Pure functions; no DOM, so the server renders the CSS.
+
+type Rgb = readonly [number, number, number];
+
+/** Surfaces the accent is used on as text, per mode (smrt preset: the lowest and highest ones). */
+const LIGHT_SURFACES: readonly Rgb[] = [
+  [255, 255, 255],
+  [237, 239, 242],
+];
+const DARK_SURFACES: readonly Rgb[] = [
+  [18, 20, 23],
+  [31, 36, 43],
+];
+const LIGHT_BASE: Rgb = [255, 255, 255];
+const DARK_BASE: Rgb = [18, 20, 23];
+const WHITE: Rgb = [255, 255, 255];
+const NEAR_BLACK: Rgb = [16, 18, 20];
+/** WCAG AA for normal text. */
+const MIN_CONTRAST = 4.5;
+
+export interface HostEnv {
+  readonly [name: string]: string | undefined;
+}
+
+/** `#rgb` or `#rrggbb` to channels, or null. */
+export function parseHexColor(value: unknown): Rgb | null {
+  if (typeof value !== 'string') return null;
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
+  if (!m) return null;
+  const hex =
+    m[1].length === 3
+      ? [...m[1]].map((c) => c + c).join('')
+      : m[1].toLowerCase();
+  return [
+    Number.parseInt(hex.slice(0, 2), 16),
+    Number.parseInt(hex.slice(2, 4), 16),
+    Number.parseInt(hex.slice(4, 6), 16),
+  ];
+}
+
+function toHex(rgb: Rgb): string {
+  return `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function luminance([r, g, b]: Rgb): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** WCAG contrast ratio, 1 to 21. */
+export function contrastRatio(a: Rgb, b: Rgb): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function mix(from: Rgb, to: Rgb, amount: number): Rgb {
+  return [
+    from[0] + (to[0] - from[0]) * amount,
+    from[1] + (to[1] - from[1]) * amount,
+    from[2] + (to[2] - from[2]) * amount,
+  ];
+}
+
+const passesOn = (color: Rgb, surfaces: readonly Rgb[]) =>
+  surfaces.every((s) => contrastRatio(color, s) >= MIN_CONTRAST);
+
+/** Move `color` toward `toward` in 2% steps until it reads on every surface. */
+function until(color: Rgb, toward: Rgb, surfaces: readonly Rgb[]): Rgb {
+  for (let step = 0; step <= 50; step++) {
+    const candidate = mix(color, toward, step / 50);
+    if (passesOn(candidate, surfaces)) return candidate;
+  }
+  return toward;
+}
+
+export interface AccentTokens {
+  primary: string;
+  onPrimary: string;
+  container: string;
+  onContainer: string;
+}
+
+function tokens(
+  accent: Rgb,
+  base: Rgb,
+  surfaces: readonly Rgb[],
+): AccentTokens {
+  const onPrimary =
+    contrastRatio(accent, WHITE) >= contrastRatio(accent, NEAR_BLACK)
+      ? WHITE
+      : NEAR_BLACK;
+  // The selected-item fill is the accent faintly over the neutral surface; its
+  // text is the accent pushed toward the readable end until it passes on it.
+  const container = mix(base, accent, base === LIGHT_BASE ? 0.12 : 0.22);
+  const readable = base === LIGHT_BASE ? NEAR_BLACK : WHITE;
+  return {
+    primary: toHex(accent),
+    onPrimary: toHex(onPrimary),
+    container: toHex(container),
+    onContainer: toHex(until(accent, readable, [...surfaces, container])),
+  };
+}
+
+export interface ProductAccent {
+  light: AccentTokens | null;
+  dark: AccentTokens | null;
+}
+
+/**
+ * The tokens for a product accent. Light mode needs the accent itself to read
+ * as text on the light surfaces, else there is none (the shell default stays).
+ * Dark mode uses the product's dark colour when it reads on the dark surfaces,
+ * else a lighter shade of the light (or dark) colour that does.
+ */
+export function productAccent(light: unknown, dark?: unknown): ProductAccent {
+  const lightRgb = parseHexColor(light);
+  const darkRgb = parseHexColor(dark);
+  const lightOk = lightRgb && passesOn(lightRgb, LIGHT_SURFACES);
+  const seed = darkRgb ?? lightRgb;
+  if (!seed) return { light: null, dark: null };
+  const darkUse = passesOn(seed, DARK_SURFACES)
+    ? seed
+    : until(seed, WHITE, DARK_SURFACES);
+  return {
+    light: lightOk ? tokens(lightRgb, LIGHT_BASE, LIGHT_SURFACES) : null,
+    dark: tokens(darkUse, DARK_BASE, DARK_SURFACES),
+  };
+}
+
+const declarations = (t: AccentTokens) =>
+  [
+    `--smrt-color-primary:${t.primary}`,
+    `--smrt-color-on-primary:${t.onPrimary}`,
+    `--smrt-color-primary-container:${t.container}`,
+    `--smrt-color-on-primary-container:${t.onContainer}`,
+    // The shell's button shade (ui.css) follows the accent in both modes.
+    `--smrt-app-shell-action:${t.primary}`,
+  ].join(';');
+
+/**
+ * The CSS for the host's accent, or '' when none is set or usable. Only
+ * validated hex values reach the output. The selectors outrank the preset's
+ * own `[data-theme][data-color-scheme]` rules and set nothing but the primary
+ * family (focus ring, caret and `accent-color` follow it in the preset).
+ */
+export function accentCss(env: HostEnv = readEnv()): string {
+  const { light, dark } = productAccent(
+    env.SMRT_APP_SHELL_ACCENT,
+    env.SMRT_APP_SHELL_ACCENT_DARK,
+  );
+  const rules: string[] = [];
+  if (light)
+    rules.push(`:root[data-color-scheme='light']{${declarations(light)}}`);
+  if (dark)
+    rules.push(`:root[data-color-scheme='dark']{${declarations(dark)}}`);
+  return rules.join('\n');
+}
+
+function readEnv(): HostEnv {
+  return typeof process === 'undefined' ? {} : process.env;
+}
+
+/** The `<style>` element for `css` (from {@link accentCss}), or '' for none. */
+export function accentStyleTag(css: string | undefined): string {
+  return css ? `<style>${css}</style>` : '';
+}

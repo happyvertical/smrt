@@ -217,6 +217,56 @@ describe('runBundle layout', () => {
     });
   });
 
+  it('hands the product accent and Help directory to the app shell, relative to the sidecar cwd', async () => {
+    for (const [workingDirectory, manualDir] of [
+      [undefined, 'app/help'],
+      ['app', 'help'],
+    ] as const) {
+      const item = fixture({
+        config: {
+          accent: '#0b6a5a',
+          accentDark: '#6fd9be',
+          manual: 'help',
+          runtimeFiles: ['help/start.md'],
+          ...(workingDirectory
+            ? { sidecar: { workingDirectory, args: ['build/index.js'] } }
+            : {}),
+        },
+      });
+      mkdirSync(join(item.appDir, 'help'));
+      writeFileSync(join(item.appDir, 'help/start.md'), '# Start\n');
+      await runBundle(await item.plan(), item.seams());
+      const sidecar = parseSidecarManifest(
+        readFileSync(
+          join(item.outDir, 'resources/sidecar-manifest.json'),
+          'utf8',
+        ),
+      );
+      expect(sidecar.env).toMatchObject({
+        SMRT_APP_SHELL_ACCENT: '#0b6a5a',
+        SMRT_APP_SHELL_ACCENT_DARK: '#6fd9be',
+        SMRT_APP_SHELL_MANUAL_DIR: manualDir,
+      });
+      expect(readTree(item.outDir).has('resources/app/help/start.md')).toBe(
+        true,
+      );
+    }
+  });
+
+  it('sets no accent or Help variable for a product without them', async () => {
+    const item = fixture();
+    await runBundle(await item.plan(), item.seams());
+    const sidecar = parseSidecarManifest(
+      readFileSync(
+        join(item.outDir, 'resources/sidecar-manifest.json'),
+        'utf8',
+      ),
+    );
+    expect(
+      Object.keys(sidecar.env ?? {}).filter((k) => /ACCENT|MANUAL/.test(k)),
+    ).toEqual([]);
+  });
+
   it('names the Node binary with the .exe suffix and no license for a Windows target', async () => {
     const item = fixture();
     await runBundle(

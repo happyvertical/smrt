@@ -155,6 +155,12 @@ export interface BundlePlan {
     readonly channel: string;
   };
   readonly runtimeFiles?: readonly string[];
+  /** App shell appearance and Help, from the product configuration. */
+  readonly shell?: {
+    readonly accent?: string;
+    readonly accentDark?: string;
+    readonly manual?: string;
+  };
   readonly sidecar: {
     readonly workingDirectory?: 'app';
     /** Product-scoped: `<productId>-node`. */
@@ -470,6 +476,17 @@ export async function createBundlePlan(
     ...(config?.runtimeFiles === undefined
       ? {}
       : { runtimeFiles: config.runtimeFiles }),
+    ...(config?.accent === undefined && config?.manual === undefined
+      ? {}
+      : {
+          shell: {
+            ...(config.accent === undefined ? {} : { accent: config.accent }),
+            ...(config.accentDark === undefined
+              ? {}
+              : { accentDark: config.accentDark }),
+            ...(config.manual === undefined ? {} : { manual: config.manual }),
+          },
+        }),
     sidecar: {
       ...(sidecarConfig?.workingDirectory === undefined
         ? {}

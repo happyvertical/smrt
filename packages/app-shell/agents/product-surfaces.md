@@ -1,0 +1,40 @@
+# Attention, Help and product accent
+
+Three product-facing surfaces of the shell. Their user-facing contracts are in the
+README ("Needs your attention", "Help and `manual_search`", "Product accent").
+
+## Attention (`@happyvertical/smrt-attention`)
+
+- `src/lib/server/attention.ts`: sources are approvals waiting for a decision and
+  changes waiting to apply. The scope (tenant, `human` recipient) is built from
+  the verified owner principal only (`ownerOf` in `GET /api/shell/attention`).
+- Every source calls `assertOwner()` inside `runAs(owner)` and compares the
+  scope with that owner before returning a row. A recipient match alone never
+  authorizes a record. A new source must do the same.
+- Any failing source rejects the whole read. The layout turns that into
+  `attention: { ok: false }`: the page says "unavailable", the header link and
+  menu badge show no count. Never render a failed read as an empty queue.
+- Owner only: staff and signed-out visitors get `attention: null` from the layout.
+
+## Help (`@happyvertical/smrt-manual`)
+
+- `src/lib/server/manual.ts`: chapters come from `SMRT_APP_SHELL_MANUAL_DIR`
+  (regular `.md` files only, at most 64, 256 KiB each). No chapters means no
+  `/help`, no menu entry and no `manual_search`: do not register anything from
+  an empty manual.
+- `manual_search` is added in `catalog.ts` only with a manual and the owner is
+  re-checked on every execution (`isOwner` bound to the calling principal). The
+  assistant instruction is appended by `composeSystemPrompt`.
+- Help routes call `ownerOf` before reading chapter data.
+
+## Product accent
+
+- `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from
+  `SMRT_APP_SHELL_ACCENT[_DARK]`. Output is CSS for the primary token family
+  only (`--smrt-color-primary`, `-on-primary`, `-primary-container`,
+  `-on-primary-container`, `--smrt-app-shell-action`) under
+  `:root[data-color-scheme=...]`. Do not tint backgrounds, surfaces, text or
+  borders, and add no second colour or palette.
+- A colour that cannot reach 4.5:1 on the shell's light surfaces is dropped in
+  light mode; dark mode derives a lighter shade. Only validated hex reaches the
+  `<style>` the layout writes.

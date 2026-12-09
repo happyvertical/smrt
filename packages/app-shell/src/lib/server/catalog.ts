@@ -29,6 +29,7 @@ import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
 import { getShellDb, hostFor, shellDbSync } from './host.ts';
 import { HttpError } from './http.ts';
 import { ownerSession, shellInferenceController } from './inference.ts';
+import { manualSearchToolFor } from './manual.ts';
 import {
   principalFor,
   requireOwner,
@@ -241,8 +242,30 @@ export async function listShellTools(
       side: 'shell' as const,
       risky: false,
     }));
+  const manualTool = manualSearchToolFor({
+    id: principal.id ?? '',
+    tenantId: principal.tenantId ?? '',
+  });
   return [
     ...generated,
+    // Help search: present only when the product ships a manual.
+    ...(manualTool
+      ? [
+          {
+            name: manualTool.name,
+            description: manualTool.description,
+            inputSchema: manualTool.parameters,
+            annotations: {
+              readOnlyHint: true,
+              destructiveHint: false,
+              idempotentHint: true,
+              openWorldHint: false,
+            },
+            side: 'shell' as const,
+            risky: false,
+          },
+        ]
+      : []),
     ...[createInferenceTranscriptMcpTool(getShellDb)].map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -420,6 +443,18 @@ async function dispatchInner(
             historyTool.operation
           ](ownerSession(owner), args);
           return { content: asText(output), structuredContent: output };
+        }
+        if (tool.name === 'manual_search') {
+          // Re-checked as the owner on this call, before any retrieval.
+          const manualTool = manualSearchToolFor({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          if (!manualTool)
+            throw new EngineError('Help is not available', 'refused');
+          const { execute: searchManual } = manualTool;
+          const value = await searchManual(args);
+          return { content: asText(value), structuredContent: value };
         }
         if (tool.name === CHANGE_REVISE_TOOL.name) {
           // Only the card this turn was scoped to, whatever the model asks for.

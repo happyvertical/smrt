@@ -351,3 +351,17 @@ export type ShellEvent =
       summary: string;
       humanSummary?: string;
     };
+
+/** What each entry of the queue carries beyond the package's fields. */
+export type AttentionData =
+  | { kind: 'approval'; summary: string; requestedBy: string }
+  | { kind: 'change'; group: string };
+
+/** One entry of the owner's "needs your attention" queue (`GET /api/shell/attention`). */
+export type AttentionEntry =
+  import('@happyvertical/smrt-attention').AttentionItem<AttentionData>;
+
+/** The queue as the layout reads it; `ok: false` is "unavailable", never "empty". */
+export type AttentionState =
+  | { ok: true; items: AttentionEntry[]; count: number }
+  | { ok: false };
