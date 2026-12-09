@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.77.8
+
+### Patch Changes
+
+- ### Features
+  
+  - add reusable Help and Ask manuals (#6101) (manual)
+  - add the shared SMRT Attention Stream (#6098) (attention)
+  
+  ### Other Changes
+  
+  - docs: show an end-to-end review queue (#6104) (attention)
+- @happyvertical/smrt-config@0.77.8
+  - @happyvertical/smrt-scanner@0.77.8
+  - @happyvertical/smrt-types@0.77.8
+
 ## 0.77.7
 
 ### Patch Changes

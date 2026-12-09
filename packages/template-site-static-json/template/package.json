@@ -18,7 +18,7 @@
     "docs:agents": "smrt docs:agents"
   },
   "devDependencies": {
-    "@happyvertical/smrt-cli": "^0.77.7"
+    "@happyvertical/smrt-cli": "^0.77.8"
   },
   "dependencies": {},
   "engines": {
