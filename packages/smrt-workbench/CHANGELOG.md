@@ -1,5 +1,14 @@
 # @happyvertical/smrt-workbench
 
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-playground@0.78.0
+  - @happyvertical/smrt-svelte@0.78.0
+  - @happyvertical/smrt-ui@0.78.0
+
 ## 0.77.9
 
 ### Patch Changes

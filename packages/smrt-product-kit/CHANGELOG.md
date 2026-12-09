@@ -1,5 +1,13 @@
 # @happyvertical/smrt-product-kit
 
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-analytics@0.78.0
+  - @happyvertical/smrt-support-contract@0.78.0
+  - @happyvertical/smrt-ui@0.78.0
+
 ## 0.77.9
 
 ### Patch Changes

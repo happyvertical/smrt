@@ -1,5 +1,17 @@
 # @happyvertical/smrt-expenses
 
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.78.0
+  - @happyvertical/smrt-commerce@0.78.0
+  - @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-ui@0.78.0
+  - @happyvertical/smrt-tenancy@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+  - @happyvertical/smrt-users@0.78.0
+
 ## 0.77.9
 
 ### Patch Changes

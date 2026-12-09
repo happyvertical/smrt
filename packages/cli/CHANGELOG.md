@@ -1,5 +1,27 @@
 # @happyvertical/smrt-cli
 
+## 0.78.0
+
+### Minor Changes
+
+- c6af8fa: Consumer desktop releases can sign Windows x64 installers and executables with Authenticode through Azure Artifact Signing (GitHub OIDC, no client secret). `smrt desktop build` gains `--sign-relay record|apply` and `--sign-relay-dir`, which route every binary Tauri would sign through a relay so the reusable workflow can sign them in a separate job and package the NSIS installer again; the package ships `sign-relay.mjs` and `release-windows.mjs`. Callers of `desktop-consumer-build.yml` must grant `id-token: write`.
+
+### Patch Changes
+
+- Updated dependencies [c6af8fa]
+  - @happyvertical/smrt-desktop@0.78.0
+  - @happyvertical/smrt-agents@0.78.0
+  - @happyvertical/smrt-app-runtime@0.78.0
+  - @happyvertical/smrt-assets@0.78.0
+  - @happyvertical/smrt-config@0.78.0
+  - @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-inference@0.78.0
+  - @happyvertical/smrt-ledgers@0.78.0
+  - @happyvertical/smrt-dev-mcp@0.78.0
+  - @happyvertical/smrt-playground@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+  - @happyvertical/smrt-users@0.78.0
+
 ## 0.77.9
 
 ### Patch Changes

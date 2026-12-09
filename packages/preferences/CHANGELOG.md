@@ -1,5 +1,15 @@
 # @happyvertical/smrt-preferences
 
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-inference@0.78.0
+  - @happyvertical/smrt-svelte@0.78.0
+  - @happyvertical/smrt-tenancy@0.78.0
+  - @happyvertical/smrt-users@0.78.0
+
 ## 0.77.9
 
 ### Patch Changes

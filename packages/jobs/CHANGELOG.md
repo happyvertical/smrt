@@ -1,5 +1,15 @@
 # @happyvertical/smrt-jobs
 
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.78.0
+  - @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-ui@0.78.0
+  - @happyvertical/smrt-tenancy@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+
 ## 0.77.9
 
 ### Patch Changes
