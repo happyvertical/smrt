@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.77.9
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - launch smoke accepts the signed-out / redirect to /setup (#6008) (desktop)
+- @happyvertical/smrt-config@0.77.9
+  - @happyvertical/smrt-scanner@0.77.9
+  - @happyvertical/smrt-types@0.77.9
+
 ## 0.77.8
 
 ### Patch Changes

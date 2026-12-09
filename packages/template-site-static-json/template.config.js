@@ -23,13 +23,13 @@ export default {
   // the scaffolder injects the entries below at generation time, so this file is
   // the single source of truth for dependency versions.
   dependencies: {
-    '@happyvertical/smrt-core': '^0.77.8',
-    '@happyvertical/smrt-config': '^0.77.8',
-    '@happyvertical/smrt-ui': '^0.77.8',
-    '@happyvertical/smrt-content': '^0.77.8',
-    '@happyvertical/smrt-events': '^0.77.8',
-    '@happyvertical/smrt-places': '^0.77.8',
-    '@happyvertical/smrt-profiles': '^0.77.8',
+    '@happyvertical/smrt-core': '^0.77.9',
+    '@happyvertical/smrt-config': '^0.77.9',
+    '@happyvertical/smrt-ui': '^0.77.9',
+    '@happyvertical/smrt-content': '^0.77.9',
+    '@happyvertical/smrt-events': '^0.77.9',
+    '@happyvertical/smrt-places': '^0.77.9',
+    '@happyvertical/smrt-profiles': '^0.77.9',
   },
 
   devDependencies: {
