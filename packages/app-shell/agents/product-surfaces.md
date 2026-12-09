@@ -30,10 +30,11 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
 ## Product accent
 
 - `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from
-  `SMRT_APP_SHELL_ACCENT[_DARK]`. Output is CSS for the primary token family
-  only (`--smrt-color-primary`, `-on-primary`, `-primary-container`,
-  `-on-primary-container`, `--smrt-app-shell-action`) under
-  `:root[data-color-scheme=...]`. Do not tint backgrounds, surfaces, text or
+  `SMRT_APP_SHELL_ACCENT[_DARK]`. Output is CSS under
+  `:root[data-color-scheme=...]`: `--smrt-color-primary`, `-on-primary` and
+  `--smrt-app-shell-action`; the global container pair is pinned to neutral shell
+  tokens and only `.smrt-tenant-nav` (the selected item) and Help's chapter list
+  read the accent fill (`--smrt-app-shell-accent-container`). Do not tint backgrounds, surfaces, text or
   borders, and add no second colour or palette.
 - A colour that cannot reach 4.5:1 on the shell's light surfaces is dropped in
   light mode; dark mode derives a lighter shade. Only validated hex reaches the

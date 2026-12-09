@@ -57,7 +57,7 @@ describe('product accent', () => {
     expect(productAccent(undefined)).toEqual({ light: null, dark: null });
   });
 
-  it('writes the primary family only: no surface, text or border token', () => {
+  it('writes the primary colour and the selected-item fill only: no surface, text or border token', () => {
     const css = accentCss({
       SMRT_APP_SHELL_ACCENT: '#0b6a5a',
       SMRT_APP_SHELL_ACCENT_DARK: '#6fd9be',
@@ -69,12 +69,39 @@ describe('product accent', () => {
       new Set([
         '--smrt-color-primary',
         '--smrt-color-on-primary',
+        '--smrt-app-shell-action',
+        '--smrt-app-shell-accent-container',
+        '--smrt-app-shell-on-accent-container',
         '--smrt-color-primary-container',
         '--smrt-color-on-primary-container',
-        '--smrt-app-shell-action',
       ]),
     );
-    // validated hex only: nothing from the input reaches the CSS verbatim
+  });
+
+  it('keeps every container except the selected nav item neutral', () => {
+    const css = accentCss({ SMRT_APP_SHELL_ACCENT: '#0b6a5a' });
+    const rules = css.split('\n');
+    // root rules: the container pair points at neutral shell tokens
+    for (const rule of rules.filter((r) =>
+      r.includes('{--smrt-color-primary:'),
+    )) {
+      expect(rule).toContain(
+        '--smrt-color-primary-container:var(--smrt-color-surface-container-high)',
+      );
+      expect(rule).toContain(
+        '--smrt-color-on-primary-container:var(--smrt-color-on-surface)',
+      );
+    }
+    // the accent fill is applied to the navigation alone
+    const scoped = rules.filter((r) => r.includes('.smrt-tenant-nav{'));
+    expect(scoped).toHaveLength(2);
+    for (const rule of scoped)
+      expect(rule).toContain(
+        '--smrt-color-primary-container:var(--smrt-app-shell-accent-container)',
+      );
+  });
+
+  it('never lets input text reach the CSS', () => {
     expect(accentCss({ SMRT_APP_SHELL_ACCENT: '#fff;}</style><script>' })).toBe(
       '',
     );

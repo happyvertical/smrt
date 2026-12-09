@@ -556,7 +556,7 @@ an optional `SMRT_APP_SHELL_ACCENT_DARK` (smrt-desktop sets them from `accent`
 and `accentDark`). It is a restrained accent, not a theme: primary buttons,
 links, focus rings, the selected nav item and the attention count. Backgrounds,
 surfaces, text and borders stay on the shell's neutral palette. The layout adds
-CSS for the primary tokens only, for light and dark modes. A colour that cannot
+CSS for the primary colour (buttons, links, focus rings, the attention count) and the selected navigation item's faint fill, for light and dark modes; every other container token (chat bubbles, chips, pills, labels) is pinned to the neutral palette. A colour that cannot
 reach WCAG AA text contrast (4.5:1) on the shell's surfaces in its mode is not
 used: light mode then keeps the shell default, dark mode uses a lighter shade of
 the same hue. Implementation: `src/lib/ui/accent.ts`.

@@ -60,8 +60,8 @@ let { data }: PageProps = $props();
   }
   /* The current chapter is the accent's selected item: container fill and its text. */
   .smrt-app-shell-help__root :global(nav a[aria-current='page']) {
-    background: var(--smrt-color-primary-container);
-    color: var(--smrt-color-on-primary-container);
+    background: var(--smrt-app-shell-accent-container);
+    color: var(--smrt-app-shell-on-accent-container);
     font-weight: 600;
   }
 }

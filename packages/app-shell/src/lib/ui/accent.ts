@@ -143,17 +143,27 @@ const declarations = (t: AccentTokens) =>
   [
     `--smrt-color-primary:${t.primary}`,
     `--smrt-color-on-primary:${t.onPrimary}`,
-    `--smrt-color-primary-container:${t.container}`,
-    `--smrt-color-on-primary-container:${t.onContainer}`,
     // The shell's button shade (ui.css) follows the accent in both modes.
     `--smrt-app-shell-action:${t.primary}`,
+    // The accent's selected-item fill and its text. Only the navigation (below)
+    // and Help's chapter list read them.
+    `--smrt-app-shell-accent-container:${t.container}`,
+    `--smrt-app-shell-on-accent-container:${t.onContainer}`,
+    // Everything else that reads the container pair (chat bubbles, chips,
+    // pills, labels) stays on the neutral palette: no tinted panels.
+    '--smrt-color-primary-container:var(--smrt-color-surface-container-high)',
+    '--smrt-color-on-primary-container:var(--smrt-color-on-surface)',
   ].join(';');
+
+const selected =
+  '--smrt-color-primary-container:var(--smrt-app-shell-accent-container);--smrt-color-on-primary-container:var(--smrt-app-shell-on-accent-container)';
 
 /**
  * The CSS for the host's accent, or '' when none is set or usable. Only
  * validated hex values reach the output. The selectors outrank the preset's
- * own `[data-theme][data-color-scheme]` rules and set nothing but the primary
- * family (focus ring, caret and `accent-color` follow it in the preset).
+ * own `[data-theme][data-color-scheme]` rules. The primary colour (buttons,
+ * links, focus ring, caret) follows the accent; the selected navigation item
+ * alone gets the accent's faint fill; every other container stays neutral.
  */
 export function accentCss(env: HostEnv = readEnv()): string {
   const { light, dark } = productAccent(
@@ -161,18 +171,25 @@ export function accentCss(env: HostEnv = readEnv()): string {
     env.SMRT_APP_SHELL_ACCENT_DARK,
   );
   const rules: string[] = [];
-  if (light)
-    rules.push(`:root[data-color-scheme='light']{${declarations(light)}}`);
-  if (dark)
-    rules.push(`:root[data-color-scheme='dark']{${declarations(dark)}}`);
+  for (const [scheme, tokens] of [
+    ['light', light],
+    ['dark', dark],
+  ] as const) {
+    if (!tokens) continue;
+    const root = `:root[data-color-scheme='${scheme}']`;
+    rules.push(
+      `${root}{${declarations(tokens)}}`,
+      `${root} .smrt-tenant-nav{${selected}}`,
+    );
+  }
   return rules.join('\n');
-}
-
-function readEnv(): HostEnv {
-  return typeof process === 'undefined' ? {} : process.env;
 }
 
 /** The `<style>` element for `css` (from {@link accentCss}), or '' for none. */
 export function accentStyleTag(css: string | undefined): string {
   return css ? `<style>${css}</style>` : '';
+}
+
+function readEnv(): HostEnv {
+  return typeof process === 'undefined' ? {} : process.env;
 }
