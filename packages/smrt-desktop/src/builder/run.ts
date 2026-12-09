@@ -237,6 +237,13 @@ export const TOOLCHAIN_ENV_ALLOWLIST: readonly string[] = Object.freeze([
   'PATH',
   'PATHEXT',
   'PKG_CONFIG_PATH',
+  // The launch smoke runs the wrapper and its Node sidecar with this
+  // environment. The sidecar's Windows custody check starts Windows PowerShell,
+  // which on a GitHub Windows runner needs the image's prepared module
+  // analysis cache: without it every cmdlet module load took 20 to 40 s and
+  // overran the inspector's limit (smrt#6114, smrt#4955). A cache file path,
+  // never a secret.
+  'PSModuleAnalysisCachePath',
   'ProgramData',
   'ProgramFiles',
   'ProgramFiles(x86)',
