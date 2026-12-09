@@ -116,6 +116,14 @@ export interface BuildOptionsInput {
   readonly target?: string;
   /** Run the launch smoke against the bundle (host target only). */
   readonly smoke?: boolean;
+  /**
+   * Windows release split (smrt#5954). `record` leaves every binary Tauri
+   * would sign untouched and copies it to `signRelayDir`; `apply` replaces each
+   * with the signed counterpart from `signRelayDir`. Neither signs or reads a
+   * credential. Windows targets only; incompatible with `smoke`.
+   */
+  readonly signRelay?: 'record' | 'apply';
+  readonly signRelayDir?: string;
 }
 
 export interface BuildPlan {
@@ -124,6 +132,10 @@ export interface BuildPlan {
   readonly outDir: string;
   readonly target: TargetTriple;
   readonly smoke: boolean;
+  readonly signRelay?: {
+    readonly mode: 'record' | 'apply';
+    readonly dir: string;
+  };
 }
 
 /** Same mapping as the bundler's `hostTriple`, restricted to supported ones. */
@@ -161,6 +173,23 @@ export function createBuildPlan(
   if (smoke && target !== hostTriple) {
     throw new BuildError('smoke_needs_host_target', { field: 'smoke' });
   }
+  let signRelay: BuildPlan['signRelay'];
+  if (input.signRelay !== undefined || input.signRelayDir !== undefined) {
+    if (
+      (input.signRelay !== 'record' && input.signRelay !== 'apply') ||
+      typeof input.signRelayDir !== 'string' ||
+      input.signRelayDir.length === 0
+    ) {
+      throw new BuildError('invalid_option', { field: 'signRelay' });
+    }
+    if (!target.endsWith('-pc-windows-msvc') || smoke) {
+      throw new BuildError('invalid_option', { field: 'signRelay' });
+    }
+    signRelay = {
+      mode: input.signRelay,
+      dir: resolve(host.cwd, input.signRelayDir),
+    };
+  }
   return {
     // Absolute: the child processes run in a scratch directory, so a relative
     // path would resolve against the wrong place.
@@ -169,6 +198,7 @@ export function createBuildPlan(
     outDir: resolve(host.cwd, input.outDir),
     target,
     smoke,
+    ...(signRelay === undefined ? {} : { signRelay }),
   };
 }
 
@@ -375,6 +405,33 @@ export interface BuildResult {
 // ---------------------------------------------------------------------------
 // The pipeline
 // ---------------------------------------------------------------------------
+
+/**
+ * After a relay pass, the relay recorded something (record) or applied every
+ * recorded binary exactly once (apply); anything else would ship a binary that
+ * was never signed.
+ */
+async function verifyRelay(
+  fs: BuildFs,
+  relay: { readonly mode: 'record' | 'apply'; readonly dir: string },
+  stage: BuildStage,
+): Promise<void> {
+  try {
+    const record = JSON.parse(
+      decode(await fs.readFile(join(relay.dir, 'record.json'), MAX_SMALL)),
+    ) as { entries?: unknown };
+    const total = Array.isArray(record.entries) ? record.entries.length : 0;
+    if (total === 0) throw new Error('empty');
+    if (relay.mode === 'apply') {
+      const state = JSON.parse(
+        decode(await fs.readFile(join(relay.dir, 'applied.json'), MAX_SMALL)),
+      ) as { applied?: unknown };
+      if (state.applied !== total) throw new Error('count');
+    }
+  } catch {
+    throw new BuildError('relay_failed', { stage });
+  }
+}
 
 export async function runBuild(
   plan: BuildPlan,
@@ -643,6 +700,31 @@ export async function runBuild(
       throw new BuildError('output_exists', { stage: current });
     }
 
+    // The relay directory: new or empty to record, a recorded set to apply.
+    if (plan.signRelay !== undefined) {
+      const relayKind = await fs.kind(plan.signRelay.dir);
+      if (plan.signRelay.mode === 'record') {
+        if (
+          relayKind === 'file' ||
+          relayKind === 'other' ||
+          (relayKind === 'dir' &&
+            (await fs.readdir(plan.signRelay.dir)).length > 0)
+        ) {
+          throw new BuildError('output_exists', {
+            stage: current,
+            field: 'signRelayDir',
+          });
+        }
+      } else if (
+        (await fs.kind(join(plan.signRelay.dir, 'record.json'))) !== 'file'
+      ) {
+        throw new BuildError('invalid_option', {
+          stage: current,
+          field: 'signRelayDir',
+        });
+      }
+    }
+
     // ---- materialize -----------------------------------------------------
     stage('materialize');
     const parent = join(plan.outDir, '..');
@@ -725,6 +807,23 @@ export async function runBuild(
         externalBin: [sidecarName],
         resources: { 'resources/': './' },
         createUpdaterArtifacts: false,
+        // Tauri calls this for every Windows binary it would sign; the relay
+        // only records or substitutes them (see wrapper/scripts/sign-relay.mjs).
+        ...(plan.signRelay === undefined
+          ? {}
+          : {
+              windows: {
+                signCommand: {
+                  cmd: seams.nodePath,
+                  args: [
+                    join(scratch, 'scripts', 'sign-relay.mjs'),
+                    plan.signRelay.mode,
+                    plan.signRelay.dir,
+                    '%1',
+                  ],
+                },
+              },
+            }),
         ...(config.cloudOrigin === undefined
           ? {}
           : { macOS: { minimumSystemVersion: '14.0' } }),
@@ -755,7 +854,9 @@ export async function runBuild(
       command: 'tauri',
       args: [
         'build',
-        '--no-sign',
+        // With the relay Tauri must call its signCommand; the relay signs
+        // nothing, so the output stays unsigned either way.
+        ...(plan.signRelay === undefined ? ['--no-sign'] : []),
         '--target',
         plan.target,
         '--config',
@@ -770,6 +871,10 @@ export async function runBuild(
     });
     if (buildCode !== 0)
       throw new BuildError('tauri_failed', { stage: current });
+
+    if (plan.signRelay !== undefined) {
+      await verifyRelay(fs, plan.signRelay, current);
+    }
 
     // ---- smoke -----------------------------------------------------------
     if (plan.smoke) {

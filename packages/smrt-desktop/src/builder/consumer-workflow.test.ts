@@ -17,6 +17,7 @@ import {
   TAURI_CLI_VERSION,
   WRAPPER_SIGNING_TOOLS,
   WRAPPER_TOOLS,
+  WRAPPER_WINDOWS_TOOLS,
 } from './constants.js';
 
 /**
@@ -32,6 +33,10 @@ const text = readFileSync(
 );
 const preflightSource = readFileSync(
   join(packageDir, 'wrapper/scripts/release-preflight.mjs'),
+  'utf8',
+);
+const windowsSource = readFileSync(
+  join(packageDir, 'wrapper/scripts/release-windows.mjs'),
   'utf8',
 );
 
@@ -74,6 +79,15 @@ const SECRETS = [
   'TAURI_SIGNING_PRIVATE_KEY',
   'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
 ];
+const WINDOWS_SECRETS = [
+  'AZURE_TENANT_ID',
+  'AZURE_CLIENT_ID',
+  'AZURE_SUBSCRIPTION_ID',
+  'AZURE_SIGNING_ENDPOINT',
+  'AZURE_SIGNING_ACCOUNT',
+  'AZURE_SIGNING_CERT_PROFILE',
+];
+const WINDOWS_JOBS = ['sign-windows-binaries', 'sign-windows'];
 const secretNames = (body: string) =>
   [...body.matchAll(/\$\{\{\s*secrets\.([A-Z_]+)\s*\}\}/g)].map((m) => m[1]);
 const nonComment = (body: string) =>
@@ -119,13 +133,16 @@ const plan = (env: Record<string, string>) => {
 };
 
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
-  it('has the jobs plan, release-preflight, build, sign and publish', () => {
+  it('has the jobs plan, release-preflight, build, sign, the Windows legs and publish', () => {
     expect(jobs.map((j) => j.id)).toEqual([
       'plan',
       'tools',
       'release-preflight',
       'build',
       'sign',
+      'sign-windows-binaries',
+      'repack-windows',
+      'sign-windows',
       'publish',
     ]);
   });
@@ -145,13 +162,53 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     ]
       .map((m) => m[1])
       .sort();
-    expect(declared).toEqual([...SECRETS].sort());
-    expect(required).toEqual(declared);
+    expect(declared).toEqual([...SECRETS, ...WINDOWS_SECRETS].sort());
+    expect(required).toEqual([...SECRETS].sort());
+    // the Windows inputs are checked by their own script, by the same names
+    const windowsRequired = [
+      ...(
+        /WINDOWS_SECRETS = Object\.freeze\(\[([^\]]*)\]/.exec(
+          windowsSource,
+        )?.[1] ?? ''
+      ).matchAll(/'([A-Z_]+)'/g),
+    ].map((m) => m[1]);
+    expect(windowsRequired.sort()).toEqual([...WINDOWS_SECRETS].sort());
   });
 
   it('reads a secret only in the named steps of the preflight and sign jobs', () => {
     const allowed: Record<string, Record<string, string[]>> = {
-      'release-preflight': { 'Check secrets and product inputs': SECRETS },
+      'release-preflight': {
+        'Check secrets and product inputs': SECRETS,
+        'Check the Windows signing secrets': WINDOWS_SECRETS,
+      },
+      'sign-windows-binaries': {
+        'Log in to Azure (OIDC)': [
+          'AZURE_CLIENT_ID',
+          'AZURE_TENANT_ID',
+          'AZURE_SUBSCRIPTION_ID',
+        ],
+        'Sign the relayed binaries': [
+          'AZURE_SIGNING_ENDPOINT',
+          'AZURE_SIGNING_ACCOUNT',
+          'AZURE_SIGNING_CERT_PROFILE',
+        ],
+      },
+      'sign-windows': {
+        'Log in to Azure (OIDC)': [
+          'AZURE_CLIENT_ID',
+          'AZURE_TENANT_ID',
+          'AZURE_SUBSCRIPTION_ID',
+        ],
+        'Sign the installer': [
+          'AZURE_SIGNING_ENDPOINT',
+          'AZURE_SIGNING_ACCOUNT',
+          'AZURE_SIGNING_CERT_PROFILE',
+        ],
+        'Sign the updater payload': [
+          'TAURI_SIGNING_PRIVATE_KEY',
+          'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
+        ],
+      },
       sign: {
         'Import the signing certificate (macOS)': [
           'APPLE_CERTIFICATE',
@@ -183,7 +240,17 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
         );
         // always in the step's own env mapping, never inline in a script
         for (const name of expected) {
-          expect(step.body).toContain(`${name}: \${{ secrets.${name} }}`);
+          // an action's `with:` input, or a script step's own env mapping:
+          // never inline in a script
+          expect(step.body).toMatch(
+            new RegExp(
+              `^ {10}[A-Za-z_-]+: \\$\\{\\{ secrets\\.${name} \\}\\}$`,
+              'm',
+            ),
+          );
+          if (!/^ {8}uses:/m.test(step.body)) {
+            expect(step.body).toContain(`${name}: \${{ secrets.${name} }}`);
+          }
         }
       }
     }
@@ -233,13 +300,26 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       expect(writes, j.id).toBe(j.id === 'publish');
     }
     expect(secretNames(job('publish').body)).toEqual([]);
-    expect(job('publish').body).toMatch(/needs: \[plan, tools, sign\]/);
+    expect(job('publish').body).toMatch(
+      /needs: \[plan, tools, sign, sign-windows\]/,
+    );
   });
 
   it('runs the release legs in the desktop-release environment, on a release only', () => {
-    for (const id of ['release-preflight', 'sign', 'publish']) {
+    for (const id of [
+      'release-preflight',
+      'sign',
+      ...WINDOWS_JOBS,
+      'publish',
+    ]) {
       expect(job(id).body, id).toMatch(/environment: desktop-release/);
-      expect(job(id).body, id).toMatch(/if: inputs\.release/);
+      expect(job(id).body, id).toMatch(/inputs\.release/);
+    }
+    // the Windows legs are a Windows release only
+    for (const id of [...WINDOWS_JOBS, 'repack-windows']) {
+      expect(job(id).body, id).toContain(
+        "if: inputs.release && needs.plan.outputs.windows == 'true'",
+      );
     }
     // nothing builds before the preflight passed, and a failed one stops it
     const build = job('build').body;
@@ -261,7 +341,12 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   it('resolves every release script from the installed package', () => {
     const code = nonComment(text);
     expect(code).not.toMatch(/packages\/smrt-desktop|WRAPPER_DIR|\.github\//);
-    for (const id of ['release-preflight', 'sign', 'publish']) {
+    for (const id of [
+      'release-preflight',
+      'sign',
+      ...WINDOWS_JOBS,
+      'publish',
+    ]) {
       const body = job(id).body;
       expect(body, id).toContain('Download the release tools');
       expect(body, id).toContain(
@@ -328,6 +413,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(withEnvironment.map((j) => j.id)).toEqual([
       'release-preflight',
       'sign',
+      ...WINDOWS_JOBS,
       'publish',
     ]);
     for (const j of withEnvironment) {
@@ -339,7 +425,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       expect(code, j.id).not.toContain('pnpm-lock');
       // the one npm call is the locked, script-less signing CLI install
       for (const call of code.matchAll(/\bnpm\s+ci\b[^\n]*/g)) {
-        expect(j.id).toBe('sign');
+        expect(['sign', 'sign-windows']).toContain(j.id);
         expect(call[0]).toContain('--ignore-scripts');
         expect(call[0]).toContain('--prefix "$SIGNING_TOOLS"');
       }
@@ -354,17 +440,35 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
 
   it('hands over exactly the packaged tools the legs run', () => {
     const body = job('tools').body;
-    for (const file of [...WRAPPER_TOOLS, ...WRAPPER_SIGNING_TOOLS]) {
+    for (const file of [
+      ...WRAPPER_TOOLS,
+      ...WRAPPER_WINDOWS_TOOLS,
+      'scripts/sign-relay.mjs',
+      ...WRAPPER_SIGNING_TOOLS,
+    ]) {
       expect(body, file).toContain(file.split('/').pop() as string);
     }
+    // Windows tools are collected only for a Windows release
+    expect(
+      job('tools').steps.find(
+        (s) => s.name === 'Collect the Windows release tools',
+      )?.body,
+    ).toContain("if: needs.plan.outputs.windows == 'true'");
     expect(body).toContain(NODE_PINS_PACKAGE_PATH);
     expect(WRAPPER_TOOLS).toContain('scripts/release-environment.mjs');
     // every script an environment job runs is one of the handed-over files
-    for (const id of ['release-preflight', 'sign', 'publish']) {
+    for (const id of [
+      'release-preflight',
+      'sign',
+      ...WINDOWS_JOBS,
+      'publish',
+    ]) {
       for (const m of job(id).body.matchAll(
         /\$DESKTOP_PKG\/wrapper\/scripts\/([a-z-]+\.mjs)/g,
       )) {
-        expect(WRAPPER_TOOLS, m[1]).toContain(`scripts/${m[1]}`);
+        expect([...WRAPPER_TOOLS, ...WRAPPER_WINDOWS_TOOLS], m[1]).toContain(
+          `scripts/${m[1]}`,
+        );
       }
     }
   });
@@ -439,19 +543,38 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(plan({ TARGETS: 'aarch64-pc-windows-msvc' }).status).toBe(1);
   });
 
-  it('rejects Windows releases in the planner before producing any outputs', () => {
-    expect(job('plan').body).toContain('RELEASE: ${{ inputs.release }}');
-    for (const TARGETS of [
-      'x86_64-pc-windows-msvc',
-      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-msvc',
-    ]) {
-      const result = plan({ TARGETS, RELEASE: 'true' });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        'Windows consumer releases require Authenticode signing',
-      );
-      expect([...result.outputs]).toEqual([]);
-    }
+  it('plans a Windows release only alongside a macOS or Linux target', () => {
+    const windowsOnly = plan({
+      TARGETS: 'x86_64-pc-windows-msvc',
+      RELEASE: 'true',
+    });
+    expect(windowsOnly.status).toBe(1);
+    expect(windowsOnly.stderr).toContain(
+      'A Windows release needs a macOS or Linux target alongside it',
+    );
+    expect([...windowsOnly.outputs]).toEqual([]);
+    const mixed = plan({
+      TARGETS: 'aarch64-apple-darwin,x86_64-pc-windows-msvc',
+      RELEASE: 'true',
+    });
+    expect(mixed.status, mixed.stderr).toBe(0);
+    expect(mixed.outputs.get('windows')).toBe('true');
+    // the Windows leg has its own jobs; the generic signing matrix omits it
+    expect(JSON.parse(mixed.outputs.get('sign_matrix') ?? '')).toEqual({
+      include: [{ target: 'aarch64-apple-darwin', runner: 'macos-15' }],
+    });
+    expect(mixed.outputs.get('targets')).toBe(
+      'aarch64-apple-darwin,x86_64-pc-windows-msvc',
+    );
+    // unsigned builds and Windows-free releases never plan a Windows leg
+    expect(
+      plan({ TARGETS: 'x86_64-pc-windows-msvc' }).outputs.get('windows'),
+    ).toBe('false');
+    expect(
+      plan({ TARGETS: 'aarch64-apple-darwin', RELEASE: 'true' }).outputs.get(
+        'windows',
+      ),
+    ).toBe('false');
   });
 
   it('keeps the macOS and Linux signing matrix for release requests', () => {
@@ -493,11 +616,20 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   it('signs and publishes only after every job they need succeeded', () => {
     // A status function (always, failure, !cancelled) in either condition
     // would let the leg run after a refused preflight.
-    for (const id of ['sign', 'publish']) {
-      expect(job(id).body.match(/^ {4}if: .*$/m)?.[0], id).toBe(
-        '    if: inputs.release',
-      );
-    }
+    expect(job('sign').body.match(/^ {4}if: .*$/m)?.[0]).toBe(
+      '    if: inputs.release',
+    );
+    // publish needs a status function only for the skippable Windows leg, and
+    // names every result it accepts: a refused preflight skips `sign`, which
+    // is not 'success'
+    const publishIf = /^ {4}if: >-\n((?: {6}.*\n)+)/m.exec(
+      job('publish').body,
+    )?.[1];
+    expect(publishIf).toContain("needs.tools.result == 'success'");
+    expect(publishIf).toContain("needs.sign.result == 'success'");
+    expect(publishIf).toContain("needs.sign-windows.result == 'success'");
+    expect(publishIf).toContain('inputs.release');
+    expect(publishIf).not.toMatch(/always\(\)|failure\(\)/);
   });
 
   it('says the bridge is required for a release', () => {
@@ -511,7 +643,12 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(job('tools').body).toContain(
       'digest: ${{ steps.manifest.outputs.digest }}',
     );
-    for (const id of ['release-preflight', 'sign', 'publish']) {
+    for (const id of [
+      'release-preflight',
+      'sign',
+      ...WINDOWS_JOBS,
+      'publish',
+    ]) {
       const j = job(id);
       expect(j.body, id).toContain('needs: [');
       expect(j.body, id).toMatch(/needs: \[[^\]]*\btools\b/);
@@ -541,7 +678,12 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       /const files = \[\];[\s\S]*?const digest = [^\n]*\n/.exec(body)?.[0];
     const reference = digestCode(job('tools').body);
     expect(reference).toBeTruthy();
-    for (const id of ['release-preflight', 'sign', 'publish']) {
+    for (const id of [
+      'release-preflight',
+      'sign',
+      ...WINDOWS_JOBS,
+      'publish',
+    ]) {
       expect(digestCode(job(id).body), id).toBe(reference);
     }
   });
@@ -602,7 +744,12 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       expect(verifier).toContain('createHash');
       expect(verifyStep?.body).not.toMatch(/^ {8}if:/m);
       expect(verifyStep?.body).not.toContain('continue-on-error');
-      for (const id of ['release-preflight', 'sign', 'publish']) {
+      for (const id of [
+        'release-preflight',
+        'sign',
+        ...WINDOWS_JOBS,
+        'publish',
+      ]) {
         const j = job(id);
         const download = j.steps.find(
           (step) => step.name === 'Download the release tools',
@@ -685,5 +832,123 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
         'windows-latest',
       ]).toContain(m[1]);
     }
+  });
+});
+
+describe('the Windows signing legs (smrt#5954)', () => {
+  it('pins the Azure actions by full commit SHA and runs no cache or secret fallback', () => {
+    for (const id of WINDOWS_JOBS) {
+      for (const use of job(id).body.matchAll(
+        /uses: (Azure\/[^\s]+|azure\/[^\s]+)/g,
+      )) {
+        expect(use[1], id).toMatch(/@[0-9a-f]{40}$/);
+      }
+    }
+    expect(text).not.toMatch(/AZURE_CLIENT_SECRET|azure-client-secret/);
+    for (const id of WINDOWS_JOBS) {
+      const signSteps = job(id).steps.filter((s) =>
+        s.body.includes('artifact-signing-action'),
+      );
+      expect(signSteps.length, id).toBeGreaterThan(0);
+      for (const step of signSteps) {
+        expect(step.body).toContain('cache-dependencies: false');
+        expect(step.body).toContain('exclude-environment-credential: true');
+        expect(step.body).toContain(
+          'timestamp-rfc3161: http://timestamp.acs.microsoft.com',
+        );
+      }
+    }
+  });
+
+  it('grants id-token only to the two environment jobs that sign', () => {
+    for (const j of jobs) {
+      const grants = /id-token:\s*write/.test(nonComment(j.body));
+      expect(grants, j.id).toBe(WINDOWS_JOBS.includes(j.id));
+    }
+    // the caller must grant it too, and the header says so
+    expect(text).toContain('id-token: write');
+  });
+
+  it('runs no cargo, no smrt and no install of the caller in the signing jobs', () => {
+    for (const id of WINDOWS_JOBS) {
+      const code = nonComment(job(id).body);
+      for (const forbidden of [
+        /\bcargo\b/,
+        /\brustup\b/,
+        /\bsmrt\b\s+(app|desktop)/,
+        /tauri\s+build/,
+        /pnpm/,
+        /actions\/cache/,
+      ]) {
+        expect(code, id).not.toMatch(forbidden);
+      }
+      const last = job(id).steps[job(id).steps.length - 1];
+      expect(last?.body, id).toMatch(/if: always\(\)/);
+      expect(last?.body, id).toContain('az logout');
+    }
+  });
+
+  it('keeps the repack and the recording build free of the identity', () => {
+    for (const id of ['build', 'repack-windows']) {
+      const body = nonComment(job(id).body);
+      expect(body, id).not.toMatch(/\benvironment:|id-token|secrets\./);
+    }
+    const repack = job('repack-windows').body;
+    expect(repack).toContain('needs: [plan, build, sign-windows-binaries]');
+    expect(repack).toContain('--sign-relay apply');
+    expect(job('build').body).toContain('--sign-relay record');
+  });
+
+  it('signs the binaries, then repackages, then signs the installer and the updater payload', () => {
+    const names = (id: string) => job(id).steps.map((s) => s.name);
+    const order = (id: string, ...steps: string[]) => {
+      const at = steps.map((name) => names(id).indexOf(name));
+      expect(
+        at.every((i) => i >= 0),
+        `${id}: ${steps.join(' < ')}`,
+      ).toBe(true);
+      expect([...at].sort((x, y) => x - y)).toEqual(at);
+    };
+    order(
+      'sign-windows-binaries',
+      'Verify the recorded binaries',
+      'Log in to Azure (OIDC)',
+      'Sign the relayed binaries',
+      'Verify the signed binaries',
+      'Upload the signed binaries',
+    );
+    order(
+      'sign-windows',
+      'Log in to Azure (OIDC)',
+      'Sign the installer',
+      'Verify the installer and every shipped executable',
+      'Sign the updater payload',
+      'Stage the leg output',
+      'Upload the leg',
+    );
+    expect(job('sign-windows').body).toContain(
+      'needs: [plan, tools, release-preflight, repack-windows]',
+    );
+    expect(job('sign-windows-binaries').body).toContain(
+      'needs: [plan, tools, release-preflight, build]',
+    );
+    // a signature must be Valid and timestamped, with one signer
+    const verify = job('sign-windows').steps.find((s) =>
+      s.name.startsWith('Verify the installer'),
+    );
+    expect(verify?.body).toContain("-ne 'Valid'");
+    expect(verify?.body).toContain('TimeStamperCertificate');
+    expect(verify?.body).toContain('Get-AuthenticodeSignature');
+  });
+
+  it('refuses a Windows release whose signing inputs are missing, before anything builds', () => {
+    const step = job('release-preflight').steps.find(
+      (s) => s.name === 'Check the Windows signing secrets',
+    );
+    expect(step?.body).toContain("if: needs.plan.outputs.windows == 'true'");
+    expect(step?.body).toContain('release-windows.mjs" check-secrets');
+    const names = job('release-preflight').steps.map((s) => s.name);
+    expect(names).toContain('Check the Windows signing secrets');
+    expect(job('build').body).toContain('needs: [plan, release-preflight]');
   });
 });

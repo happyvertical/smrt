@@ -540,3 +540,111 @@ describe('cloud window build', () => {
     expect(fixture.calls).toEqual([]);
   });
 });
+
+describe('the Windows sign relay (smrt#5954)', () => {
+  const WIN = 'x86_64-pc-windows-msvc' as TargetTriple;
+  const RELAY = '/work/relay';
+  const relayPlan = (mode: 'record' | 'apply', extra = {}) =>
+    plan({ target: WIN, signRelay: mode, signRelayDir: RELAY, ...extra });
+
+  it('is a Windows-only option that never combines with the smoke', () => {
+    expect(() => plan({ signRelay: 'record', signRelayDir: RELAY })).toThrow(
+      BuildError,
+    );
+    expect(() => plan({ target: WIN, signRelay: 'record' })).toThrow(
+      BuildError,
+    );
+    expect(() =>
+      plan({ target: WIN, signRelay: 'sign', signRelayDir: RELAY }),
+    ).toThrow(BuildError);
+    expect(() =>
+      createBuildPlan(
+        {
+          appDir: APP,
+          bundleDir: BUNDLE,
+          outDir: OUT,
+          smoke: true,
+          signRelay: 'record',
+          signRelayDir: RELAY,
+        },
+        { platform: 'win32', arch: 'x64', cwd: '/' },
+      ),
+    ).toThrow(BuildError);
+  });
+
+  it('routes every Tauri signing call to the relay and signs nothing itself', async () => {
+    const fixture = createFixture({ target: WIN });
+    let overlay: Record<string, unknown> = {};
+    const result = await runBuild(relayPlan('record'), {
+      ...fixture.seams,
+      async run(request) {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          overlay = JSON.parse(
+            new TextDecoder().decode(
+              fixture.fs.files.get(`${request.cwd}/tauri.build.json`),
+            ),
+          );
+          expect(request.args).not.toContain('--no-sign');
+          // what the relay would have left behind
+          fixture.fs.put(
+            `${RELAY}/record.json`,
+            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    });
+    expect(result.signed).toBe(false);
+    const signCommand = (
+      overlay.bundle as {
+        windows: { signCommand: { cmd: string; args: string[] } };
+      }
+    ).windows.signCommand;
+    expect(signCommand.args.slice(1)).toEqual(['record', RELAY, '%1']);
+    expect(signCommand.args[0]).toMatch(/scripts\/sign-relay\.mjs$/);
+    expect(JSON.stringify(overlay)).not.toMatch(/AZURE|secret|token/i);
+  });
+
+  it('fails closed when the relay recorded nothing', async () => {
+    const fixture = createFixture({ target: WIN });
+    expect(await code(runBuild(relayPlan('record'), fixture.seams))).toBe(
+      'relay_failed',
+    );
+  });
+
+  it('refuses a record directory that is not new or empty', async () => {
+    const fixture = createFixture({ target: WIN });
+    fixture.fs.put(`${RELAY}/old.json`, '{}');
+    expect(await code(runBuild(relayPlan('record'), fixture.seams))).toBe(
+      'output_exists',
+    );
+  });
+
+  it('applies only from a recorded set and only when every binary was applied', async () => {
+    const missing = createFixture({ target: WIN });
+    expect(await code(runBuild(relayPlan('apply'), missing.seams))).toBe(
+      'invalid_option',
+    );
+    const run = (applied: number) => {
+      const fixture = createFixture({ target: WIN });
+      fixture.fs.put(
+        `${RELAY}/record.json`,
+        JSON.stringify({ version: 1, entries: [{}, {}] }),
+      );
+      return runBuild(relayPlan('apply'), {
+        ...fixture.seams,
+        async run(request) {
+          if (request.command === 'tauri' && request.args[0] === 'build') {
+            fixture.fs.put(
+              `${RELAY}/applied.json`,
+              JSON.stringify({ applied }),
+            );
+          }
+          return fixture.seams.run(request);
+        },
+      });
+    };
+    expect((await run(2)).installers.length).toBeGreaterThan(0);
+    expect(await code(run(1))).toBe('relay_failed');
+  });
+});

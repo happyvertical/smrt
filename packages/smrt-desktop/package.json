@@ -22,6 +22,8 @@
     "wrapper/src",
     "wrapper/scripts/launch-smoke.mjs",
     "wrapper/scripts/smoke-support.mjs",
+    "wrapper/scripts/sign-relay.mjs",
+    "wrapper/scripts/release-windows.mjs",
     "wrapper/scripts/release-preflight.mjs",
     "wrapper/scripts/release-environment.mjs",
     "wrapper/scripts/release-feed.mjs",

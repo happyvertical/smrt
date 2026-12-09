@@ -32,6 +32,8 @@ export const WRAPPER_DIRS: readonly string[] = Object.freeze([
 export const WRAPPER_SCRIPTS: readonly string[] = Object.freeze([
   'scripts/launch-smoke.mjs',
   'scripts/smoke-support.mjs',
+  // The Windows release relay (smrt#5954): Tauri's signCommand, in the scratch.
+  'scripts/sign-relay.mjs',
 ]);
 
 /**
@@ -45,6 +47,16 @@ export const WRAPPER_TOOLS: readonly string[] = Object.freeze([
   'scripts/release-environment.mjs',
   'scripts/release-feed.mjs',
   'scripts/minisign.mjs',
+]);
+
+/**
+ * Packaged for the Windows leg of the reusable workflow only (a release that
+ * targets Windows resolves them from the caller's installed package; macOS and
+ * Linux releases never read them). `release-windows.mjs` imports
+ * `sign-relay.mjs`, which is also in `WRAPPER_SCRIPTS`.
+ */
+export const WRAPPER_WINDOWS_TOOLS: readonly string[] = Object.freeze([
+  'scripts/release-windows.mjs',
 ]);
 
 /**
@@ -68,6 +80,7 @@ export const WRAPPER_PACKAGE_PATHS: readonly string[] = Object.freeze([
   ...WRAPPER_DIRS,
   ...WRAPPER_SCRIPTS,
   ...WRAPPER_TOOLS,
+  ...WRAPPER_WINDOWS_TOOLS,
   ...WRAPPER_SIGNING_TOOLS,
   'README.md',
 ]);
