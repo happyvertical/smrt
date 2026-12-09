@@ -193,6 +193,7 @@ export function createFixture(
   fs.put(`${pkg}/wrapper/src/main.rs`, 'fn main() {}');
   fs.put(`${pkg}/wrapper/scripts/launch-smoke.mjs`, '//');
   fs.put(`${pkg}/wrapper/scripts/smoke-support.mjs`, '//');
+  fs.put(`${pkg}/wrapper/scripts/sign-relay.mjs`, '//');
 
   const calls: ChildRequest[] = [];
   const stages: string[] = [];

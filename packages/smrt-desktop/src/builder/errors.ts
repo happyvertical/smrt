@@ -70,6 +70,10 @@ const TABLE = {
     'invalid_input',
     'The output directory exists and is not empty',
   ],
+  relay_failed: [
+    'verification',
+    'The Windows sign relay did not record or apply every binary Tauri asked to sign',
+  ],
   tauri_failed: ['child_failed', 'tauri build failed'],
   smoke_failed: ['child_failed', 'The launch smoke failed'],
   no_installer: [

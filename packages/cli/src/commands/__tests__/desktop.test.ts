@@ -460,6 +460,44 @@ describe('desktop build', () => {
     return { harness, out, err, runBuild, createBuildSeams };
   }
 
+  it('passes the Windows sign relay through to the plan and refuses it elsewhere', async () => {
+    const h = io();
+    expect(
+      await runDesktopBuild(
+        [],
+        {
+          bundle: 'b',
+          out: 'o',
+          target: 'x86_64-pc-windows-msvc',
+          'sign-relay': 'record',
+          'sign-relay-dir': 'r',
+        },
+        h.harness,
+      ),
+    ).toBe(0);
+    expect(h.runBuild).toHaveBeenCalledWith(
+      expect.objectContaining({
+        signRelay: { mode: 'record', dir: resolve('r') },
+      }),
+      expect.anything(),
+    );
+    const bad = io();
+    expect(
+      await runDesktopBuild(
+        [],
+        {
+          bundle: 'b',
+          out: 'o',
+          target: 'aarch64-apple-darwin',
+          'sign-relay': 'record',
+          'sign-relay-dir': 'r',
+        },
+        bad.harness,
+      ),
+    ).toBe(2);
+    expect(bad.runBuild).not.toHaveBeenCalled();
+  });
+
   it('builds from a plan made of the options and prints a summary', async () => {
     const h = io();
     const code = await runDesktopBuild(
@@ -554,7 +592,16 @@ describe('desktop build', () => {
     const command = desktopCommands['desktop build'];
     expect(command?.args).toEqual([]);
     expect(Object.keys(command?.options ?? {}).sort()).toEqual(
-      ['app', 'bundle', 'json', 'out', 'smoke', 'target'].sort(),
+      [
+        'app',
+        'bundle',
+        'json',
+        'out',
+        'sign-relay',
+        'sign-relay-dir',
+        'smoke',
+        'target',
+      ].sort(),
     );
     expect(command?.description).toContain('UNSIGNED');
     const source = readFileSync(

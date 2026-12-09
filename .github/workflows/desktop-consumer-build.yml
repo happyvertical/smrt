@@ -54,12 +54,34 @@
 #                      writes the rolling release and latest.json in the
 #                      CALLER's repository. All targets or nothing.
 #
+# Windows (x86_64-pc-windows-msvc) joins a release with Authenticode signing
+# through Azure Artifact Signing and GitHub OIDC (no client secret). NSIS packs
+# the executables, so the leg is four hops around the signing identity:
+#
+#   build                   (above) records every binary Tauri would sign through
+#                           the packaged sign relay and signs none.
+#   sign-windows-binaries   environment, id-token: signs only those recorded
+#                           binaries, checks each signature.
+#   repack-windows          no environment: packages NSIS again with the signed
+#                           binaries put back (relay apply mode).
+#   sign-windows            environment, id-token: signs the installer, checks it
+#                           and every executable extracted from it (Valid,
+#                           timestamped, one signer), then signs the updater
+#                           payload over those exact bytes.
+#
+# The calling job must grant `id-token: write` (GitHub checks it even when the
+# Windows jobs are skipped) and the caller's `desktop-release` environment holds
+# AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, AZURE_SIGNING_ENDPOINT,
+# AZURE_SIGNING_ACCOUNT and AZURE_SIGNING_CERT_PROFILE. The Entra app's federated
+# credential subject is repo:<owner>/<repo>:environment:desktop-release.
+#
 # Every script (release-preflight.mjs, release-feed.mjs, minisign.mjs, the
 # signing-tools lockfile, the Node pin table) is resolved from the caller's
 # installed @happyvertical/smrt-desktop package; nothing is checked out from or
 # copied out of this repository.
 #
-# The calling job needs `permissions: contents: write` and `actions: read` (GitHub checks a
+# The calling job needs `permissions: contents: write`, `actions: read` and
+# `id-token: write` (GitHub checks a
 # called workflow's requested permissions against the caller's even for jobs
 # that are skipped); every job here narrows its own token again.
 #
@@ -87,7 +109,8 @@ on:
         description: >-
           Comma-separated Rust targets: aarch64-apple-darwin,
           x86_64-apple-darwin, x86_64-unknown-linux-gnu,
-          and x86_64-pc-windows-msvc (unsigned builds only).
+          and x86_64-pc-windows-msvc (a release needs the six Azure Artifact
+          Signing secrets and `id-token: write` on the calling job).
         type: string
         default: 'aarch64-apple-darwin,x86_64-unknown-linux-gnu'
       release:
@@ -116,6 +139,15 @@ on:
           (prefixed with app_dir when that is not the repository root).
         type: string
         default: ''
+      windows_publisher:
+        description: >-
+          Optional. A substring the Authenticode signer subject of the Windows
+          installer and executables must contain (for example the verified
+          organization name on the certificate profile). Empty only requires a
+          valid, timestamped signature, with every signed binary sharing one
+          signer.
+        type: string
+        default: ''
       node_version:
         description: Node.js version for the app build.
         type: string
@@ -141,6 +173,20 @@ on:
         required: false
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
         required: false
+      # Windows Authenticode through Azure Artifact Signing (GitHub OIDC, no
+      # client secret). Required only when the release targets Windows.
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_SUBSCRIPTION_ID:
+        required: false
+      AZURE_SIGNING_ENDPOINT:
+        required: false
+      AZURE_SIGNING_ACCOUNT:
+        required: false
+      AZURE_SIGNING_CERT_PROFILE:
+        required: false
 
 permissions:
   contents: read
@@ -165,6 +211,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       sign_matrix: ${{ steps.plan.outputs.sign_matrix }}
       targets: ${{ steps.plan.outputs.targets }}
+      windows: ${{ steps.plan.outputs.windows }}
     steps:
       - name: Validate the inputs and plan the matrix
         id: plan
@@ -193,8 +240,9 @@ jobs:
             };
             const targets = TARGETS.split(",").map((value) => value.trim());
             if (targets.length === 0 || new Set(targets).size !== targets.length) fail("targets must be a non-empty list without duplicates");
-            if (RELEASE === "true" && targets.includes(windows)) {
-              fail("Windows consumer releases require Authenticode signing; omit the Windows target or run an unsigned build");
+            const hasWindows = RELEASE === "true" && targets.includes(windows);
+            if (hasWindows && targets.every((target) => target === windows)) {
+              fail("A Windows release needs a macOS or Linux target alongside it");
             }
             const include = targets.map((target) => {
               if (!Object.hasOwn(table, target)) fail("unsupported target: " + target);
@@ -203,13 +251,14 @@ jobs:
             // Both macOS arches sign on the hosted arm64 runner; nothing here
             // reads a repository variable, so no other runner can appear.
             const sign = RELEASE === "true"
-              ? targets.map((target) => target.endsWith("-apple-darwin")
+              ? targets.filter((target) => target !== windows).map((target) => target.endsWith("-apple-darwin")
                 ? { target, runner: "macos-15" }
                 : { target, runner: "ubuntu-latest", installer_dir: "deb" })
               : [];
             appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.join(",") + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "sign_matrix=" + JSON.stringify({ include: sign }) + "\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, "windows=" + String(hasWindows) + "\n");
           '
 
   # Only when release is requested. The one job that sees the secrets, and
@@ -289,6 +338,27 @@ jobs:
           done
           test -f "$pkg/src/bundler/node-pins.ts" || { echo "The installed smrt-desktop does not ship the Node pin table." >&2; exit 1; }
           cp "$pkg/src/bundler/node-pins.ts" "$out/src/bundler/node-pins.ts"
+
+      # Only a release that targets Windows reads these, so a macOS or Linux
+      # consumer on an older smrt-desktop keeps working.
+      - name: Collect the Windows release tools
+        if: needs.plan.outputs.windows == 'true'
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          pkg="$(pnpm --dir "$APP_DIR" exec node --input-type=module -e '
+            import { createRequire } from "node:module";
+            import { dirname } from "node:path";
+            import { fileURLToPath } from "node:url";
+            const cli = fileURLToPath(import.meta.resolve("@happyvertical/smrt-cli"));
+            const desktop = createRequire(cli).resolve("@happyvertical/smrt-desktop/package.json");
+            console.log(dirname(desktop));
+          ')"
+          out="$RUNNER_TEMP/release-tools"
+          for file in release-windows.mjs sign-relay.mjs; do
+            test -f "$pkg/wrapper/scripts/$file" || { echo "The installed smrt-desktop does not ship $file; pin a version that signs Windows releases." >&2; exit 1; }
+            cp "$pkg/wrapper/scripts/$file" "$out/wrapper/scripts/$file"
+          done
 
       # One digest over every file: sha256 of the JSON of the sorted
       # [sha256, path] pairs. A job output cannot be changed by a later job, so
@@ -455,6 +525,20 @@ jobs:
             --config "$APP_DIR/smrt-desktop.json" \
             --inputs "$APP_DIR" "$BRIDGE_PATH"
 
+      # Windows only: presence of the six Azure Artifact Signing inputs. Fails
+      # before anything builds. The values are read only here and in the two
+      # named Azure steps of the Windows signing jobs.
+      - name: Check the Windows signing secrets
+        if: needs.plan.outputs.windows == 'true'
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_CERT_PROFILE: ${{ secrets.AZURE_SIGNING_CERT_PROFILE }}
+        run: node "$DESKTOP_PKG/wrapper/scripts/release-windows.mjs" check-secrets
+
   # On a release nothing is built until the preflight passed; otherwise the
   # preflight is skipped and the build runs as before.
   build:
@@ -571,10 +655,19 @@ jobs:
           APP_DIR: ${{ inputs.app_dir }}
           TARGET: ${{ matrix.target }}
           SMOKE: ${{ matrix.smoke }}
+          RELEASE: ${{ inputs.release }}
         run: |
-          rm -rf "$RUNNER_TEMP/installer"
+          rm -rf "$RUNNER_TEMP/installer" "$RUNNER_TEMP/pe-record"
           args=(desktop build --app "$GITHUB_WORKSPACE/$APP_DIR" --bundle "$RUNNER_TEMP/bundle" --target "$TARGET" --out "$RUNNER_TEMP/installer")
-          if [ "$SMOKE" = "true" ]; then args+=(--smoke); fi
+          if [ "$RELEASE" = "true" ] && [ "$TARGET" = "x86_64-pc-windows-msvc" ]; then
+            # The Windows release is built twice around the signing job: this
+            # pass records every binary Tauri would sign (and signs none); the
+            # repack job puts the signed ones back. The smoke runs on the
+            # unsigned pull request build.
+            args+=(--sign-relay record --sign-relay-dir "$RUNNER_TEMP/pe-record")
+          elif [ "$SMOKE" = "true" ]; then
+            args+=(--smoke)
+          fi
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a pnpm --dir "$APP_DIR" exec smrt "${args[@]}"
           else
@@ -610,6 +703,16 @@ jobs:
           name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/bundle
           include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+      # Windows release only: the binaries Tauri asked to sign, as a directory.
+      - name: Upload the Windows binaries for signing
+        if: inputs.release && matrix.target == 'x86_64-pc-windows-msvc'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: desktop-pe-record
+          path: ${{ runner.temp }}/pe-record
           if-no-files-found: error
           retention-days: 1
 
@@ -936,6 +1039,474 @@ jobs:
           fi
           rm -rf "$RUNNER_TEMP"/desktop-* "$RUNNER_TEMP/release-tools" .desktop-leg
 
+  # Windows release, stage 2 of 4. Signs only the binaries the build job
+  # recorded through the sign relay (checked as PE files against the recorded
+  # digests first) and verifies each signature. It installs and builds nothing
+  # of the caller's and runs no cargo. The OIDC token is the only credential:
+  # the Entra app's federated credential must name this repository's
+  # `desktop-release` environment, so a job without that environment cannot
+  # sign even with `id-token: write`.
+  sign-windows-binaries:
+    name: Sign the Windows binaries
+    if: inputs.release && needs.plan.outputs.windows == 'true'
+    needs: [plan, tools, release-preflight, build]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: desktop-release
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Download the release tools
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          artifact-ids: ${{ needs.tools.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/release-tools
+
+      # Fail closed BEFORE anything from the artifact runs: the files must be
+      # exactly the ones the `tools` job hashed (job outputs cannot be changed by
+      # a later job, an artifact can). An extra, missing, changed or non-regular
+      # file changes the digest. The verifier is inline, never from the artifact.
+      # It proves the artifact is what the tools job uploaded, nothing more.
+      - name: Verify the release tools
+        env:
+          EXPECTED_DIGEST: ${{ needs.tools.outputs.digest }}
+        run: |
+          node --input-type=module -e '
+            import { createHash } from "node:crypto";
+            import { lstatSync, readdirSync, readFileSync } from "node:fs";
+            import { join } from "node:path";
+            const root = process.argv[1];
+            const files = [];
+            const walk = (dir, rel) => {
+              for (const name of readdirSync(dir)) {
+                const path = join(dir, name);
+                const relative = rel === "" ? name : rel + "/" + name;
+                const stat = lstatSync(path);
+                if (stat.isDirectory()) walk(path, relative);
+                else if (stat.isFile()) files.push(relative);
+                else { console.error("The release tools hold something that is not a regular file."); process.exit(1); }
+              }
+            };
+            walk(root, "");
+            if (files.length === 0) { console.error("The release tools are empty."); process.exit(1); }
+            files.sort();
+            const manifest = files.map((file) => [createHash("sha256").update(readFileSync(join(root, file))).digest("hex"), file]);
+            const digest = createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
+            if (!/^[0-9a-f]{64}$/.test(process.env.EXPECTED_DIGEST ?? "") || digest !== process.env.EXPECTED_DIGEST) {
+              console.error("The release tools do not match the digest of the tools job.");
+              process.exit(1);
+            }
+          ' "$RUNNER_TEMP/release-tools"
+
+      - name: Point at the release tools
+        run: echo "DESKTOP_PKG=$RUNNER_TEMP/release-tools" >> "$GITHUB_ENV"
+
+      - name: Download the recorded binaries
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: desktop-pe-record
+          path: ${{ runner.temp }}/pe-record
+
+      - name: Verify the recorded binaries
+        run: |
+          node "$DESKTOP_PKG/wrapper/scripts/release-windows.mjs" check-record --dir "$RUNNER_TEMP/pe-record"
+
+      # SECRET STEP 1 of 2: the federated identity only. No client secret
+      # exists; the token is minted from this job's OIDC claim.
+      - name: Log in to Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # SECRET STEP 2 of 2: the signing account. Only the recorded files are
+      # named; dependency caching is off so no cache can substitute the signer.
+      - name: Sign the relayed binaries
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_CERT_PROFILE }}
+          files-folder: ${{ runner.temp }}\pe-record\files
+          files-folder-filter: exe,dll
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          cache-dependencies: false
+
+      - name: Verify the signed binaries
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ inputs.windows_publisher }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'pe-record/files'
+          $files = Get-ChildItem -Path $dir -File
+          if ($files.Count -eq 0) { throw 'No relayed binaries to verify.' }
+          $subjects = @{}
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($sig.Status -ne 'Valid') { throw "Authenticode status of $($file.Name) is $($sig.Status)." }
+            if ($null -eq $sig.TimeStamperCertificate) { throw "$($file.Name) carries no timestamp." }
+            if ($env:PUBLISHER -ne '' -and -not $sig.SignerCertificate.Subject.Contains($env:PUBLISHER)) { throw "The signer of $($file.Name) is not the expected publisher." }
+            $subjects[$sig.SignerCertificate.Subject] = $true
+          }
+          if ($subjects.Count -ne 1) { throw 'The relayed binaries are not all signed by one signer.' }
+          Write-Host "$($files.Count) binaries are signed, timestamped and share one signer."
+
+      - name: Check the signed set
+        run: |
+          node "$DESKTOP_PKG/wrapper/scripts/release-windows.mjs" check-record --dir "$RUNNER_TEMP/pe-record" --signed
+
+      - name: Upload the signed binaries
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: desktop-pe-signed
+          path: ${{ runner.temp }}/pe-record
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Clean up
+        if: always()
+        shell: pwsh
+        run: |
+          az logout 2>$null
+          Remove-Item -Recurse -Force "$env:RUNNER_TEMP/pe-record", "$env:RUNNER_TEMP/release-tools" -ErrorAction SilentlyContinue
+          exit 0
+
+  # Windows release, stage 3 of 4. No environment, no id-token and no secret:
+  # it runs the caller's tree and cargo, exactly like `build`, to package the
+  # NSIS installer again with the signed binaries put back (sign relay, apply
+  # mode). The installer it produces is still unsigned.
+  repack-windows:
+    name: Repackage the Windows installer
+    if: inputs.release && needs.plan.outputs.windows == 'true'
+    needs: [plan, build, sign-windows-binaries]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout the caller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install pnpm and the pinned Tauri CLI (scripts disabled)
+        env:
+          PNPM_VERSION: ${{ inputs.pnpm_version }}
+        run: |
+          npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "@tauri-apps/cli@${TAURI_CLI_VERSION}"
+
+      - name: Require the app's own lockfile
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          if [ ! -f "$APP_DIR/pnpm-lock.yaml" ]; then
+            echo "app_dir must be a standalone pnpm project with its own pnpm-lock.yaml (a workspace member is not supported)." >&2
+            exit 1
+          fi
+
+      - name: Install the app (frozen lockfile, no lifecycle scripts)
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: pnpm --dir "$APP_DIR" install --frozen-lockfile --ignore-scripts
+
+      - name: Download the bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: desktop-bundle-x86_64-pc-windows-msvc
+          path: ${{ runner.temp }}/bundle
+
+      - name: Download the signed binaries
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: desktop-pe-signed
+          path: ${{ runner.temp }}/pe-signed
+
+      # Fails unless Tauri asked to sign exactly as many binaries as were
+      # recorded and every one was replaced by its signed counterpart.
+      - name: Package the installer with the signed binaries
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          rm -rf "$RUNNER_TEMP/installer"
+          pnpm --dir "$APP_DIR" exec smrt desktop build \
+            --app "$GITHUB_WORKSPACE/$APP_DIR" \
+            --bundle "$RUNNER_TEMP/bundle" \
+            --target x86_64-pc-windows-msvc \
+            --out "$RUNNER_TEMP/installer" \
+            --sign-relay apply --sign-relay-dir "$RUNNER_TEMP/pe-signed"
+
+      - name: Upload the repackaged installer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: desktop-repacked-x86_64-pc-windows-msvc
+          path: ${{ runner.temp }}/installer
+          if-no-files-found: error
+          retention-days: 1
+
+  # Windows release, stage 4 of 4. Signs the finished installer, checks every
+  # executable inside it, signs the updater payload over the final bytes and
+  # stages the leg. Runs no cargo, no `smrt` and nothing of the caller's.
+  sign-windows:
+    name: Sign and verify (x86_64-pc-windows-msvc)
+    if: inputs.release && needs.plan.outputs.windows == 'true'
+    needs: [plan, tools, release-preflight, repack-windows]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    environment: desktop-release
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - name: Checkout the caller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Download the release tools
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          artifact-ids: ${{ needs.tools.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/release-tools
+
+      # Fail closed BEFORE anything from the artifact runs: the files must be
+      # exactly the ones the `tools` job hashed (job outputs cannot be changed by
+      # a later job, an artifact can). An extra, missing, changed or non-regular
+      # file changes the digest. The verifier is inline, never from the artifact.
+      # It proves the artifact is what the tools job uploaded, nothing more.
+      - name: Verify the release tools
+        env:
+          EXPECTED_DIGEST: ${{ needs.tools.outputs.digest }}
+        run: |
+          node --input-type=module -e '
+            import { createHash } from "node:crypto";
+            import { lstatSync, readdirSync, readFileSync } from "node:fs";
+            import { join } from "node:path";
+            const root = process.argv[1];
+            const files = [];
+            const walk = (dir, rel) => {
+              for (const name of readdirSync(dir)) {
+                const path = join(dir, name);
+                const relative = rel === "" ? name : rel + "/" + name;
+                const stat = lstatSync(path);
+                if (stat.isDirectory()) walk(path, relative);
+                else if (stat.isFile()) files.push(relative);
+                else { console.error("The release tools hold something that is not a regular file."); process.exit(1); }
+              }
+            };
+            walk(root, "");
+            if (files.length === 0) { console.error("The release tools are empty."); process.exit(1); }
+            files.sort();
+            const manifest = files.map((file) => [createHash("sha256").update(readFileSync(join(root, file))).digest("hex"), file]);
+            const digest = createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
+            if (!/^[0-9a-f]{64}$/.test(process.env.EXPECTED_DIGEST ?? "") || digest !== process.env.EXPECTED_DIGEST) {
+              console.error("The release tools do not match the digest of the tools job.");
+              process.exit(1);
+            }
+          ' "$RUNNER_TEMP/release-tools"
+
+      - name: Point at the release tools
+        run: echo "DESKTOP_PKG=$RUNNER_TEMP/release-tools" >> "$GITHUB_ENV"
+
+      - name: Prepare empty directories
+        run: |
+          {
+            echo "UNSIGNED_DIR=$RUNNER_TEMP/desktop-unsigned"
+            echo "SIGNED_DIR=$RUNNER_TEMP/desktop-signed"
+            echo "OVERLAY_FILE=$RUNNER_TEMP/desktop-overlay.json"
+            echo "SIGNING_TOOLS=$RUNNER_TEMP/desktop-signing-tools"
+          } >> "$GITHUB_ENV"
+          rm -rf "$RUNNER_TEMP"/desktop-*
+          mkdir -p "$RUNNER_TEMP/desktop-bundle" "$RUNNER_TEMP/desktop-unsigned" "$RUNNER_TEMP/desktop-signed"
+
+      - name: Download the bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: desktop-bundle-x86_64-pc-windows-msvc
+          path: ${{ runner.temp }}/desktop-bundle
+
+      - name: Download the repackaged installer
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: desktop-repacked-x86_64-pc-windows-msvc
+          path: ${{ runner.temp }}/desktop-unsigned
+
+      # Derives the product identity from the bundle, checked against the
+      # Node pin table committed in the caller's installed package, never from
+      # the unsigned build's own claim, and re-checks the updater key.
+      - name: Re-verify the bundle and read the product identity
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          node "$DESKTOP_PKG/wrapper/scripts/release-preflight.mjs" \
+            --config "$APP_DIR/smrt-desktop.json" \
+            --bundle "$RUNNER_TEMP/desktop-bundle" \
+            --target "$TARGET" \
+            --node-pins "$DESKTOP_PKG/src/bundler/node-pins.ts" \
+            --write-overlay "$OVERLAY_FILE"
+          node -e '
+            const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            process.stdout.write("PRODUCT_NAME=" + o.productName + "\n");
+            process.stdout.write("PRODUCT_VERSION=" + o.version + "\n");
+          ' "$OVERLAY_FILE" >> "$GITHUB_ENV"
+
+      - name: Install the locked Tauri CLI
+        run: |
+          mkdir -p "$SIGNING_TOOLS"
+          cp "$DESKTOP_PKG/wrapper/signing-tools/package.json" "$DESKTOP_PKG/wrapper/signing-tools/package-lock.json" "$SIGNING_TOOLS/"
+          npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$SIGNING_TOOLS"
+
+      - name: Stage the installer
+        run: |
+          set -euo pipefail
+          test "$(find "$UNSIGNED_DIR" -maxdepth 1 -name '*-setup.exe' -type f | wc -l)" -eq 1
+          mkdir -p "$SIGNED_DIR/nsis"
+          cp "$UNSIGNED_DIR"/*-setup.exe "$SIGNED_DIR/nsis/"
+
+      # SECRET STEP 1 of 3: the federated identity only.
+      - name: Log in to Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # SECRET STEP 2 of 3: the signing account, for the one staged installer.
+      - name: Sign the installer
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_CERT_PROFILE }}
+          files-folder: ${{ runner.temp }}\desktop-signed\nsis
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          cache-dependencies: false
+
+      # Fails closed BEFORE the updater payload is signed or the leg uploaded:
+      # the installer and every executable extracted from it must carry a Valid,
+      # timestamped signature. A third-party signature on the Node sidecar is
+      # accepted; every other binary must be signed by one signer (and the
+      # expected publisher, when windows_publisher is set).
+      - name: Verify the installer and every shipped executable
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ inputs.windows_publisher }}
+        run: |
+          $installer = Get-ChildItem -Path (Join-Path $env:SIGNED_DIR 'nsis') -Filter '*-setup.exe' | Select-Object -First 1
+          if ($null -eq $installer) { throw 'No installer to verify.' }
+          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          $extract = Join-Path $env:RUNNER_TEMP 'desktop-extract'
+          Remove-Item -Recurse -Force $extract -ErrorAction SilentlyContinue
+          & $sevenZip x -y "-o$extract" $installer.FullName | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'The installer could not be extracted for verification.' }
+          $extensions = '.exe', '.dll', '.node', '.sys', '.ocx'
+          $binaries = @($installer) + @(Get-ChildItem -Path $extract -Recurse -File | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() })
+          $ours = @{}
+          foreach ($file in $binaries) {
+            $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($sig.Status -ne 'Valid') { throw "Authenticode status of $($file.Name) is $($sig.Status)." }
+            if ($null -eq $sig.TimeStamperCertificate) { throw "$($file.Name) carries no timestamp." }
+            if ($file.Name -like '*-node.exe') { continue }
+            if ($env:PUBLISHER -ne '' -and -not $sig.SignerCertificate.Subject.Contains($env:PUBLISHER)) { throw "The signer of $($file.Name) is not the expected publisher." }
+            $ours[$sig.SignerCertificate.Subject] = $true
+          }
+          if ($ours.Count -ne 1) { throw 'The shipped executables are not all signed by one signer.' }
+          Write-Host "$($binaries.Count) executables verified (Valid, timestamped)."
+
+      # SECRET STEP 3 of 3: the updater signing key and its password only,
+      # over the final Authenticode-signed installer bytes.
+      - name: Sign the updater payload
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          payloads=("$SIGNED_DIR"/nsis/*-setup.exe)
+          test "${#payloads[@]}" -eq 1
+          "$SIGNING_TOOLS/node_modules/.bin/tauri" signer sign "${payloads[0]}"
+
+      # Collect exactly one installer (and, where the updater can use it, one
+      # archive with its signature) under safe unique names. The updater
+      # signature is verified here against the public key committed in the
+      # caller's smrt-desktop.json, so a private key that is not its pair stops
+      # this leg.
+      - name: Stage the leg output
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          node "$DESKTOP_PKG/wrapper/scripts/release-feed.mjs" leg \
+            --target "$TARGET" \
+            --bundle-dir "$SIGNED_DIR" \
+            --overlay "$OVERLAY_FILE" \
+            --pubkey-config "$APP_DIR/smrt-desktop.json" \
+            --out .desktop-leg
+
+      - name: Upload the leg
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: desktop-release-${{ env.TARGET }}
+          path: .desktop-leg
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Clean up
+        if: always()
+        shell: pwsh
+        run: |
+          az logout 2>$null
+          Remove-Item -Recurse -Force "$env:RUNNER_TEMP/release-tools", '.desktop-leg' -ErrorAction SilentlyContinue
+          Get-ChildItem -Path $env:RUNNER_TEMP -Filter 'desktop-*' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
+
   # The only job that can write the release. It needs every leg, so a failed
   # leg, a failed signature check or a missing artifact publishes nothing. New
   # assets are uploaded first and latest.json last, so the feed never points at
@@ -943,8 +1514,15 @@ jobs:
   # `desktop-release` environment. The release lives in the CALLER's repository.
   publish:
     name: Publish the release (all legs verified)
-    if: inputs.release
-    needs: [plan, tools, sign]
+    # A status function is needed only because the Windows leg is skipped when
+    # no Windows target is planned; every result is still checked explicitly,
+    # and `release-feed.mjs feed` refuses a missing leg.
+    if: >-
+      ${{ !cancelled() && inputs.release && needs.tools.result == 'success' &&
+      needs.sign.result == 'success' &&
+      (needs.plan.outputs.windows != 'true' ||
+      needs.sign-windows.result == 'success') }}
+    needs: [plan, tools, sign, sign-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: desktop-release

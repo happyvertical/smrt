@@ -898,17 +898,66 @@ publishes, in these jobs:
 | `tools` | none | none | installs the caller's locked tree (`--ignore-scripts`) and hands the packaged release scripts, signing-tools lockfile and Node pin table to the environment jobs as an artifact; the environment jobs never install the caller's dependencies, so no caller-controlled code runs next to a secret |
 | `release-preflight` | `desktop-release` | all eight, one step, presence only | fail closed: the environment is protected (required reviewers, no admin bypass, deployment branch exactly the default branch; needs `actions: read`), every secret, a real `updaterPublicKey` in `smrt-desktop.json`, a non-empty `bridge_path`. Nothing builds until it passes |
 | `build` | none | none | bundle (`--require-verified-pins`) and unsigned installer per target; uploads the bundle and the unsigned output as artifact directories |
-| `sign` | `desktop-release` | three named steps | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
+| `sign` | `desktop-release` | three named steps (macOS and Linux) | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
 | `publish` | `desktop-release` | none (`contents: write`) | serialized by a `desktop-release-publish-<repo>` concurrency group (`cancel-in-progress: false`); needs every leg; verifies every updater signature against the committed key, writes the `desktop-latest` prerelease and `latest.json` in the CALLER's repository |
 
-The eight secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
 copied through as `.deb` (no code signing, no updater entry). Choose
 `x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
-unsigned NSIS installer. A release request containing that target fails during
-planning until the workflow supports Authenticode signing.
+unsigned NSIS installer.
+
+#### Windows releases (Authenticode through Azure Artifact Signing)
+
+Adding `x86_64-pc-windows-msvc` to a `release: true` call signs the Windows
+leg. It needs at least one macOS or Linux target alongside it, and a
+`@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
+`release-windows.mjs` (the `tools` job fails with "pin a version that signs
+Windows releases" otherwise; macOS and Linux releases never read them).
+
+Authentication is GitHub OIDC only; there is no client secret. Set these six
+secrets in the caller's `desktop-release` environment (all are required once
+Windows is a release target and the preflight names any that are missing):
+
+| Secret | Value |
+| --- | --- |
+| `AZURE_TENANT_ID` | Entra tenant of the signing app |
+| `AZURE_CLIENT_ID` | the app registration |
+| `AZURE_SUBSCRIPTION_ID` | subscription holding the signing account (for `azure/login`) |
+| `AZURE_SIGNING_ENDPOINT` | regional endpoint, for example `https://eus.codesigning.azure.net/` |
+| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account |
+| `AZURE_SIGNING_CERT_PROFILE` | the certificate profile (public trust) |
+
+In Azure the app needs a federated credential with subject
+`repo:<owner>/<repo>:environment:desktop-release` and the `Artifact Signing
+Certificate Profile Signer` role on the account or profile. Because the
+subject is bound to the environment, a job without it cannot sign even with
+`id-token: write`. The calling job must grant `id-token: write` (GitHub checks
+the caller's permissions even for skipped jobs, so every caller that picks up
+this workflow version adds it). The optional `windows_publisher` input pins a
+substring of the signer subject.
+
+NSIS packs the executables into the installer, so the Windows leg is four hops
+around the signing identity: `build` runs `smrt desktop build --sign-relay
+record`, which routes every binary Tauri would sign (app executable, sidecars
+that are not already signed, resource DLLs, NSIS plugins, uninstaller; not the finished installer, which `sign-windows` signs) through a
+`signCommand` that only copies it out; `sign-windows-binaries` signs exactly
+those files and checks each; `repack-windows` (no environment, no identity) runs
+`smrt desktop build --sign-relay apply` to package again with the signed files
+put back; `sign-windows` signs the installer, extracts it and requires `Valid`
+and timestamped on every executable inside (the Node sidecar keeps its own
+publisher signature) and a single signer for everything else, then signs the
+updater payload over those exact bytes. `publish` takes the Windows entry
+(`windows-x86_64`, `windows-x86_64-nsis`) into `latest.json` like the macOS one
+and still needs every target. The launch smoke runs on the unsigned pull
+request build; the release pass cannot combine it with the relay.
+
+Known limits: the extraction check fails closed on an unsigned `.node` addon or
+other executable Tauri does not sign, and the relay relies on Tauri calling its
+`signCommand` in the same order in both passes (the apply pass fails if the
+counts or kinds differ). Neither has run against a real certificate profile.
 
 What the caller commits: `smrt-desktop.json` with the product identity,
 `icons` and `updaterPublicKey` (the public half of the Tauri updater key; the
@@ -929,14 +978,15 @@ on:
   pull_request:
   push:
     branches: [main]
-# The called workflow asks for contents: write (publish) and actions: read (the
-# environment check), and GitHub checks that against the caller even for runs
+# The called workflow asks for contents: write (publish), actions: read (the
+# environment check) and id-token: write (the Windows signing jobs), and GitHub checks that against the caller even for runs
 # that never release. Every job in the
 # called workflow narrows its own token again; pull requests from forks get a
 # read-only token regardless.
 permissions:
   contents: write   # publish
   actions: read     # the environment-protection check
+  id-token: write   # Windows signing (OIDC); required even if no Windows target
 concurrency:        # one release run at a time; never cancel one mid-publish
   group: desktop-${{ github.ref }}
   cancel-in-progress: false
