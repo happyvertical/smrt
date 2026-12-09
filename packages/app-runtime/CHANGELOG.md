@@ -1,5 +1,18 @@
 # @happyvertical/smrt-app-runtime
 
+## 0.78.1
+
+### Patch Changes
+
+- ede4b9e: Fix the Windows launch smoke (smrt#6114): forward `PSModuleAnalysisCachePath` to the smoke's child environment so the sidecar's PowerShell ACL check no longer rebuilds the module analysis cache on every cmdlet (22 to 41 s measured on a Windows runner), and bound the inspector at 60 s instead of 10 s for first starts without a cache. Timeouts still refuse local storage.
+- @happyvertical/smrt-approvals@0.78.1
+  - @happyvertical/smrt-config@0.78.1
+  - @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-jobs@0.78.1
+  - @happyvertical/smrt-profiles@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-users@0.78.1
+
 ## 0.78.0
 
 ### Patch Changes

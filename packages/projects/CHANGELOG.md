@@ -1,5 +1,19 @@
 # @happyvertical/smrt-projects
 
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-svelte@0.78.1
+  - @happyvertical/smrt-config@0.78.1
+  - @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-prompts@0.78.1
+  - @happyvertical/smrt-ui@0.78.1
+  - @happyvertical/smrt-subscriptions@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-timesheets@0.78.1
+  - @happyvertical/smrt-types@0.78.1
+
 ## 0.78.0
 
 ### Patch Changes

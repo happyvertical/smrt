@@ -1,5 +1,18 @@
 # @happyvertical/smrt-ingestion
 
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-agents@0.78.1
+  - @happyvertical/smrt-assets@0.78.1
+  - @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-jobs@0.78.1
+  - @happyvertical/smrt-playbooks@0.78.1
+  - @happyvertical/smrt-ui@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-types@0.78.1
+
 ## 0.78.0
 
 ### Patch Changes

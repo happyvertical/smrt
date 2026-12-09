@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-roadmaps",
-  "version": "0.78.0",
+  "version": "0.78.1",
   "description": "Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the SMRT framework",
   "type": "module",
   "main": "./dist/index.js",

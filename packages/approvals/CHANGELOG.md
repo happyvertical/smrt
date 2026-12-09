@@ -1,5 +1,13 @@
 # @happyvertical/smrt-approvals
 
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-users@0.78.1
+
 ## 0.78.0
 
 ### Patch Changes
