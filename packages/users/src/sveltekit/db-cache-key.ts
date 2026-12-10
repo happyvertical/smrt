@@ -6,17 +6,16 @@
  * linked-list pointers are circular, so `JSON.stringify` throws, and two
  * distinct handles could otherwise serialize to the same string and share a
  * service bound to the wrong database. Plain config objects and URL strings
- * keep their value key.
+ * keep their value key. The caches hold their services strongly, so callers
+ * pass a long-lived handle, not a per-request wrapper.
  */
+import { isDatabaseInterface } from '@happyvertical/smrt-core';
+
 const instanceIds = new WeakMap<object, number>();
 let nextInstanceId = 1;
 
 export function dbCacheKey(db: unknown): string | undefined {
-  if (
-    db !== null &&
-    typeof db === 'object' &&
-    typeof (db as { query?: unknown }).query === 'function'
-  ) {
+  if (isDatabaseInterface(db)) {
     let id = instanceIds.get(db);
     if (id === undefined) {
       id = nextInstanceId++;
