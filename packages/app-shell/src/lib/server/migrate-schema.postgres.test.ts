@@ -17,7 +17,11 @@ import {
   registerBuildSchema,
   registeredBuildSchema,
 } from '@happyvertical/smrt-core';
-import { MigrationRefusedError } from '@happyvertical/smrt-core/migrations';
+import {
+  BackfillTracker,
+  MigrationRefusedError,
+} from '@happyvertical/smrt-core/migrations';
+import { PROFILE_EMAIL_KEY_BACKFILL_NAME } from '@happyvertical/smrt-profiles';
 import type { getDatabase as GetDatabase } from '@happyvertical/sql';
 import { importPGlite } from '@happyvertical/sql/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -27,6 +31,10 @@ import {
   migrateShellSchema,
   runMigrateSchemaCommand,
 } from './migrate-schema.ts';
+
+/** smrt-users' marker name (not exported; `backfillUserEmailKeys.ts`). */
+const USER_EMAIL_KEY_BACKFILL_NAME =
+  '@happyvertical/smrt-users:user-email-keys:v1';
 
 const serverUrl = process.env.SMRT_TEST_POSTGRES_URL;
 const backends = ['pglite', ...(serverUrl ? ['postgres'] : [])] as const;
@@ -176,6 +184,15 @@ describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
     // The framework's system tables a freshly migrated database needs.
     for (const table of ['_smrt_jobs', '_smrt_ai_usage', '_smrt_ai_runs'])
       expect(have, table).toContain(table);
+
+    // The email-key backfills OIDC provisioning requires (#6117): without
+    // them the first account can never sign in.
+    const tracker = new BackfillTracker({ db });
+    for (const name of [
+      PROFILE_EMAIL_KEY_BACKFILL_NAME,
+      USER_EMAIL_KEY_BACKFILL_NAME,
+    ])
+      expect(await tracker.isApplied(name), name).toBe(true);
 
     // The comparison the server's startup check makes.
     const record = await readLastMigrateRecord(db, { engineHint: 'postgres' });
