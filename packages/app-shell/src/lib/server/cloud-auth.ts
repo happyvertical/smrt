@@ -30,8 +30,38 @@ export async function cloudSignInOptions(): Promise<OidcSvelteKitOptions> {
         email: (result.claims as { email?: string }).email,
       }),
     successRedirect: SUCCESS_PATH,
-    failureRedirect: FAILURE_PATH,
+    failureRedirect: (error) => {
+      logSignInFailure(error);
+      return FAILURE_PATH;
+    },
   };
+}
+
+const EMAIL = /[^\s@"'<>]+@[^\s@"'<>]+/gu;
+
+/**
+ * Why a sign-in failed, server-side only (#6117): the redirect itself says
+ * nothing. The error's class, code and message (addresses redacted); never the
+ * request, its query (code, state), cookies or tokens, which no error here
+ * carries in its message.
+ */
+export function logSignInFailure(
+  error: unknown,
+  log: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
+): void {
+  const code = (error as { code?: unknown } | null)?.code;
+  log(
+    JSON.stringify({
+      level: 'warn',
+      event: 'oidc_sign_in_failed',
+      error: error instanceof Error ? error.name : typeof error,
+      ...(typeof code === 'string' ? { code } : {}),
+      message:
+        error instanceof Error
+          ? error.message.replace(EMAIL, '<email>').slice(0, 500)
+          : undefined,
+    }),
+  );
 }
 
 /**
