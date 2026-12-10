@@ -41,9 +41,11 @@ const EMAIL = /[^\s@"'<>]+@[^\s@"'<>]+/gu;
 
 /**
  * Why a sign-in failed, server-side only (#6117): the redirect itself says
- * nothing. The error's class, code and message (addresses redacted); never the
- * request, its query (code, state), cookies or tokens, which no error here
- * carries in its message.
+ * nothing. The error's class, code and message (addresses redacted, at most
+ * 500 characters); never the request, the authorization code, state, cookies or
+ * tokens. A provider `error` / `error_description` returned to the callback is
+ * part of the message: it is caller-controlled, so it is bounded BEFORE the
+ * redaction regex runs (an unbounded scan would cost quadratic time).
  */
 export function logSignInFailure(
   error: unknown,
@@ -58,7 +60,7 @@ export function logSignInFailure(
       ...(typeof code === 'string' ? { code } : {}),
       message:
         error instanceof Error
-          ? error.message.replace(EMAIL, '<email>').slice(0, 500)
+          ? error.message.slice(0, 1000).replace(EMAIL, '<email>').slice(0, 500)
           : undefined,
     }),
   );

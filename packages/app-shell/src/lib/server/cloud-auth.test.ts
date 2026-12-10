@@ -18,6 +18,17 @@ describe('logSignInFailure (#6117)', () => {
     });
   });
 
+  it('bounds a caller-controlled message before redacting it', () => {
+    const lines: string[] = [];
+    const started = performance.now();
+    logSignInFailure(
+      new Error(`OIDC provider returned "x": ${'a'.repeat(200_000)}`),
+      (l) => lines.push(l),
+    );
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(JSON.parse(lines[0]).message).toHaveLength(500);
+  });
+
   it('logs no message for a thrown non-Error', () => {
     const lines: string[] = [];
     logSignInFailure('raw', (l) => lines.push(l));
