@@ -29,6 +29,8 @@ import {
   readLastMigrateRecord,
   resolveBuildSchema,
 } from '@happyvertical/smrt-core/migrations';
+import { backfillProfileEmailKeys } from '@happyvertical/smrt-profiles';
+import { backfillUserEmailKeys } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { getDatabase } from '@happyvertical/sql';
 import { shellProfile } from './host.ts';
@@ -134,6 +136,11 @@ export async function migrateShellSchema(
     // tables, so a freshly migrated database is complete before first start.
     await ensureSystemTables(db, 'postgres');
     await ensureDeferredSystemTableCompatibility(db, 'postgres');
+    // The deploy-time email-key backfills OIDC provisioning refuses to run
+    // without (`email_key_backfill_required`, #6117): without their markers the
+    // first account can never sign in. Idempotent, one transaction each.
+    await backfillProfileEmailKeys(db);
+    await backfillUserEmailKeys(db);
     // The record the startup check reads. In a development environment that
     // check only warns, so compare here, always.
     const last = await readLastMigrateRecord(db, { engineHint: 'postgres' });
