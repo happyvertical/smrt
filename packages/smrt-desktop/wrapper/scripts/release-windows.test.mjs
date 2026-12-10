@@ -1,6 +1,6 @@
 // Run with: node --test scripts/release-windows.test.mjs
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -76,6 +76,43 @@ describe('the sign relay', () => {
     apply(relay, setup);
     assert.deepEqual(readFileSync(setup), before);
     assert.equal(JSON.parse(readFileSync(join(relay, 'applied.json'))).applied, 1);
+  });
+
+  it('relays the NSIS uninstaller temp file as a signable exe', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    const app = join(work, 'app.exe');
+    const tmpUninstaller = join(work, 'nsh1A2B.tmp');
+    writeFileSync(app, pe('a'));
+    writeFileSync(tmpUninstaller, pe('u'));
+    record(relay, app);
+    record(relay, tmpUninstaller);
+    assert.equal(checkRecord(relay), 2);
+    assert.deepEqual(readdirSync(join(relay, 'files')).sort(), [
+      '000-app.exe',
+      '001-uninstall.exe',
+    ]);
+    writeFileSync(join(relay, 'files', '000-app.exe'), pe('A-signed'));
+    writeFileSync(join(relay, 'files', '001-uninstall.exe'), pe('U-signed'));
+    assert.equal(checkRecord(relay, { signed: true }), 2);
+    const app2 = join(work, 'app2.exe');
+    const tmp2 = join(work, 'nsh9.tmp');
+    writeFileSync(app2, pe('x'));
+    writeFileSync(tmp2, pe('y'));
+    apply(relay, app2);
+    apply(relay, tmp2);
+    assert.equal(readFileSync(tmp2).toString().endsWith('U-signed'), true);
+  });
+
+  it('refuses a .tmp that is not a PE or does not match the record', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    writeFileSync(join(work, 'bad.tmp'), 'text'.repeat(40));
+    assert.throws(() => record(relay, join(work, 'bad.tmp')), /not a PE/);
+    writeFileSync(join(work, 'a.exe'), pe('a'));
+    record(relay, join(work, 'a.exe'));
+    writeFileSync(join(work, 'ok.tmp'), pe('u'));
+    assert.throws(() => apply(relay, join(work, 'ok.tmp')), /differs in kind/);
   });
 
   it('refuses another file kind and a changed kind on apply', () => {
