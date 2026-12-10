@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.78.2
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - sign the NSIS uninstaller through the sign relay (#6116) (smrt-desktop)
+- @happyvertical/smrt-config@0.78.2
+  - @happyvertical/smrt-scanner@0.78.2
+  - @happyvertical/smrt-types@0.78.2
+
 ## 0.78.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @happyvertical/smrt-desktop
 
+## 0.78.2
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.2
+
 ## 0.78.1
 
 ### Patch Changes
