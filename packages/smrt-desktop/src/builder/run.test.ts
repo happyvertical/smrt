@@ -646,11 +646,12 @@ describe('the Windows sign relay (smrt#5954)', () => {
         return fixture.seams.run(request);
       },
     });
-    expect(calls.map(([mode, dir, file]) => [mode, dir, file?.split('/').pop()]))
-      .toEqual([
-        ['record', RELAY, 'b.dll'],
-        ['record', RELAY, 'index.node'],
-      ]);
+    expect(
+      calls.map(([mode, dir, file]) => [mode, dir, file?.split('/').pop()]),
+    ).toEqual([
+      ['record', RELAY, 'b.dll'],
+      ['record', RELAY, 'index.node'],
+    ]);
   });
 
   it('fails closed when the relay recorded nothing', async () => {

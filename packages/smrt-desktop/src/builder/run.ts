@@ -862,8 +862,7 @@ export async function runBuild(
       const resourcePes = [...bundleBytes.keys()]
         .filter(
           (path) =>
-            path.startsWith('resources/') &&
-            /\.(?:node|dll|exe)$/i.test(path),
+            path.startsWith('resources/') && /\.(?:node|dll|exe)$/i.test(path),
         )
         .sort();
       for (const path of resourcePes) {
