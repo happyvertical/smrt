@@ -966,8 +966,13 @@ updater payload over those exact bytes. `publish` takes the Windows entry
 and still needs every target. The launch smoke runs on the unsigned pull
 request build; the release pass cannot combine it with the relay.
 
-Known limits: the extraction check fails closed on an unsigned `.node` addon or
-other executable Tauri does not sign, and the relay relies on Tauri calling its
+The relay also carries what Tauri's `signCommand` never sees on its own: the
+`*.node` addons and DLLs shipped as resources (relayed before Tauri builds, in
+sorted order) and the NSIS uninstaller (handed over as a `*.tmp` PE by
+`!uninstfinalize`). Both are signed as `.dll`/`.exe` and put back by kind.
+
+Known limits: the extraction check fails closed on any other executable that is
+neither relayed nor signed, and the relay relies on Tauri calling its
 `signCommand` in the same order in both passes (the apply pass fails if the
 counts or kinds differ). Neither has run against a real certificate profile.
 

@@ -39,13 +39,20 @@ export const MAX_ENTRIES = 64;
  */
 export const isInstaller = (file) => /-setup\.exe$/i.test(basename(file));
 /**
+ * Files the relay accepts although the signer cannot take them as they are.
  * NSIS builds the uninstaller by running a stub that writes it to a temporary
- * `*.tmp` file, then hands that file to `!uninstfinalize` (Tauri wires the
- * signCommand there). It is relayed like any binary, but stored as an `.exe`
- * (so the signer picks it up) and marked `kind: 'uninstaller'`; only that
- * entry may be applied over a `.tmp` file.
+ * `*.tmp` file, then hands that to `!uninstfinalize` (Tauri wires the
+ * signCommand there). A native addon (`*.node`) is a PE that Tauri never signs
+ * but the installer ships. Both are stored under a signable extension (the
+ * signing step filters on `exe,dll`) and marked with a `kind`; only an entry
+ * of the same kind can be applied back over such a file.
  */
-export const isUninstallerTemp = (file) => extname(file).toLowerCase() === '.tmp';
+export const relayKind = (file) => {
+  const extension = extname(file).toLowerCase();
+  if (extension === '.tmp') return { kind: 'uninstaller', stored: '.exe' };
+  if (extension === '.node') return { kind: 'addon', stored: '.dll' };
+  return undefined;
+};
 export const SIGNABLE_EXTENSIONS = Object.freeze(['.exe', '.dll']);
 
 const safeName = (name) =>
@@ -77,16 +84,16 @@ function entryPath(dir, entry) {
 
 export function record(dir, file) {
   if (isInstaller(file)) return;
-  const uninstaller = isUninstallerTemp(file);
-  const extension = uninstaller ? '.exe' : extname(file).toLowerCase();
-  if (!uninstaller && !SIGNABLE_EXTENSIONS.includes(extension)) {
+  const special = relayKind(file);
+  const extension = special?.stored ?? extname(file).toLowerCase();
+  if (special === undefined && !SIGNABLE_EXTENSIONS.includes(extension)) {
     throw new Error(`refusing to relay a ${extension || 'extensionless'} file`);
   }
   if (!lstatSync(file).isFile()) throw new Error('not a regular file');
-  if (uninstaller) {
+  if (special !== undefined) {
     const head = readFileSync(file).subarray(0, 2);
     if (head[0] !== 0x4d || head[1] !== 0x5a) {
-      throw new Error('a .tmp file that is not a PE executable');
+      throw new Error('a relayed .tmp or .node file that is not a PE executable');
     }
   }
   mkdirSync(join(dir, FILES_DIR), { recursive: true });
@@ -96,14 +103,16 @@ export function record(dir, file) {
   if (existing.entries.length >= MAX_ENTRIES) throw new Error('too many files');
   const index = existing.entries.length;
   const stored = `${String(index).padStart(3, '0')}-${
-    uninstaller ? 'uninstall.exe' : safeName(file)
+    special === undefined
+      ? safeName(file)
+      : `${safeName(file).replace(/\.[^.]*$/, '')}${special.stored}`
   }`;
   copyFileSync(file, join(dir, FILES_DIR, stored));
   existing.entries.push({
     index,
     file: stored,
     extension,
-    ...(uninstaller ? { kind: 'uninstaller' } : {}),
+    ...(special === undefined ? {} : { kind: special.kind }),
     size: lstatSync(file).size,
     sha256: sha256File(file),
   });
@@ -121,11 +130,11 @@ export function apply(dir, file) {
   if (entry === undefined) {
     throw new Error('the build asked to sign more files than were recorded');
   }
-  const uninstaller = isUninstallerTemp(file);
-  if (uninstaller !== (entry.kind === 'uninstaller')) {
+  const special = relayKind(file);
+  if (special?.kind !== entry.kind) {
     throw new Error('the file to sign differs in kind from the recorded one');
   }
-  if (!uninstaller && extname(file).toLowerCase() !== entry.extension) {
+  if (special === undefined && extname(file).toLowerCase() !== entry.extension) {
     throw new Error('the file to sign differs in kind from the recorded one');
   }
   const signed = entryPath(dir, entry);
