@@ -1,5 +1,18 @@
 # @happyvertical/smrt-core
 
+## 0.78.3
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - relay native addons and DLL resources for Authenticode signing (#6119) (smrt-desktop)
+  - key session service cache by live db identity (#6121) (users)
+  - migrate-schema records the email-key backfills OIDC sign-in requires (#6118) (app-shell)
+- @happyvertical/smrt-config@0.78.3
+  - @happyvertical/smrt-scanner@0.78.3
+  - @happyvertical/smrt-types@0.78.3
+
 ## 0.78.2
 
 ### Patch Changes
