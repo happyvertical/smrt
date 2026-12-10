@@ -119,6 +119,7 @@ export function createFixture(
     cargoVersion?: string;
     reportTarget?: string;
     target?: TargetTriple;
+    extraResources?: Record<string, string>;
   } = {},
 ): Fixture {
   const fs = new FakeFs();
@@ -144,6 +145,7 @@ export function createFixture(
   const files: Record<string, string> = {
     [sidecar]: 'node-binary',
     'resources/sidecar-manifest.json': '{}',
+    ...overrides.extraResources,
   };
   for (const [path, content] of Object.entries(files)) {
     fs.put(`${bundle}/${path}`, content);

@@ -855,6 +855,34 @@ export async function runBuild(
       throw new BuildError('io_failed', { stage: current });
     }
 
+    // Tauri signs only the executables it builds or generates, never the
+    // native addons and DLLs shipped as resources. Relay those first, in the
+    // same (sorted) order in both passes, so the installer signer sees them.
+    if (plan.signRelay !== undefined) {
+      const resourcePes = [...bundleBytes.keys()]
+        .filter(
+          (path) =>
+            path.startsWith('resources/') &&
+            /\.(?:node|dll|exe)$/i.test(path),
+        )
+        .sort();
+      for (const path of resourcePes) {
+        const relayCode = await seams.run({
+          command: seams.nodePath,
+          args: [
+            join(scratch, 'scripts', 'sign-relay.mjs'),
+            plan.signRelay.mode,
+            plan.signRelay.dir,
+            join(scratch, ...path.split('/')),
+          ],
+          cwd: scratch,
+          env: childEnv,
+        });
+        if (relayCode !== 0)
+          throw new BuildError('relay_failed', { stage: current });
+      }
+    }
+
     // ---- tauri_build -----------------------------------------------------
     stage('tauri_build');
     const buildCode = await seams.run({

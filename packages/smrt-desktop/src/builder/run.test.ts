@@ -619,6 +619,40 @@ describe('the Windows sign relay (smrt#5954)', () => {
     expect(JSON.stringify(overlay)).not.toMatch(/AZURE|secret|token/i);
   });
 
+  it('relays the PE resources (native addons, DLLs) before Tauri builds', async () => {
+    const fixture = createFixture({
+      target: WIN,
+      extraResources: {
+        'resources/app/node_modules/@libsql/index.node': 'addon',
+        'resources/app/b.dll': 'dll',
+        'resources/app/readme.txt': 'text',
+      },
+    });
+    const calls: string[][] = [];
+    await runBuild(relayPlan('record'), {
+      ...fixture.seams,
+      async run(request) {
+        if (request.args[0]?.endsWith('sign-relay.mjs')) {
+          calls.push(request.args.slice(1));
+          return 0;
+        }
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          expect(calls).toHaveLength(2);
+          fixture.fs.put(
+            `${RELAY}/record.json`,
+            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    });
+    expect(calls.map(([mode, dir, file]) => [mode, dir, file?.split('/').pop()]))
+      .toEqual([
+        ['record', RELAY, 'b.dll'],
+        ['record', RELAY, 'index.node'],
+      ]);
+  });
+
   it('fails closed when the relay recorded nothing', async () => {
     const fixture = createFixture({ target: WIN });
     expect(await code(runBuild(relayPlan('record'), fixture.seams))).toBe(

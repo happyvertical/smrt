@@ -90,10 +90,10 @@ describe('the sign relay', () => {
     assert.equal(checkRecord(relay), 2);
     assert.deepEqual(readdirSync(join(relay, 'files')).sort(), [
       '000-app.exe',
-      '001-uninstall.exe',
+      '001-nsh1A2B.exe',
     ]);
     writeFileSync(join(relay, 'files', '000-app.exe'), pe('A-signed'));
-    writeFileSync(join(relay, 'files', '001-uninstall.exe'), pe('U-signed'));
+    writeFileSync(join(relay, 'files', '001-nsh1A2B.exe'), pe('U-signed'));
     assert.equal(checkRecord(relay, { signed: true }), 2);
     const app2 = join(work, 'app2.exe');
     const tmp2 = join(work, 'nsh9.tmp');
@@ -102,6 +102,21 @@ describe('the sign relay', () => {
     apply(relay, app2);
     apply(relay, tmp2);
     assert.equal(readFileSync(tmp2).toString().endsWith('U-signed'), true);
+  });
+
+  it('relays a native addon as a signable dll and applies it back', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    const addon = join(work, 'index.node');
+    writeFileSync(addon, pe('n'));
+    record(relay, addon);
+    assert.deepEqual(readdirSync(join(relay, 'files')), ['000-index.dll']);
+    writeFileSync(join(relay, 'files', '000-index.dll'), pe('N-signed'));
+    apply(relay, addon);
+    assert.equal(readFileSync(addon).toString().endsWith('N-signed'), true);
+    const dll = join(work, 'x.dll');
+    writeFileSync(dll, pe('d'));
+    assert.throws(() => apply(relay, dll), /more files|differs in kind/);
   });
 
   it('refuses a .tmp that is not a PE or does not match the record', () => {
