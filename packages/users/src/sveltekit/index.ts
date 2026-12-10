@@ -62,6 +62,7 @@ import {
   TerminalAuthService,
   type TerminalAuthServiceOptions,
 } from '../services/TerminalAuthService.js';
+import { dbCacheKey } from './db-cache-key.js';
 import type { SessionLocals } from './types.js';
 
 export {
@@ -470,8 +471,8 @@ async function getOrCreateSessionService(
   options: SmrtClassOptions,
   ttl: number,
 ): Promise<SessionService> {
-  // Simple cache key based on db config
-  const cacheKey = JSON.stringify(options.db);
+  // Live handles by identity, config by value (#6120).
+  const cacheKey = dbCacheKey(options.db) ?? '';
 
   let service = sessionServiceCache.get(cacheKey);
   if (!service) {
@@ -1220,7 +1221,7 @@ const terminalAuthServiceCache = new Map<string, TerminalAuthService>();
 
 function terminalAuthCacheKey(options: TerminalAuthServiceOptions): string {
   return JSON.stringify({
-    db: options.db,
+    db: dbCacheKey(options.db),
     cookie: options.sessionCookieName,
     prefix: options.userCodePrefix,
     reqTtl: options.requestTtlSeconds,
