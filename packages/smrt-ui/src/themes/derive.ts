@@ -178,13 +178,21 @@ export function generateBaselineVariables(
   const frosted = glass.blur !== '0px' && glass.blur !== '0';
   const filter = `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`;
   const rim = `inset 0 1px 0 var(${prefix}-glass-edge)`;
-  // Opaque alternatives are always concrete. The source colours may carry
-  // alpha; dropping alpha is intentional for the accessibility fallback.
+  // Composite translucent fills over the scheme ground. Dropping alpha would
+  // turn a light recessed well into dark grey and destroy its boundary contrast.
   const opaque = (value: string): string => {
-    const mix = value.match(/color-mix\(in srgb, (#[\da-f]+) /i);
+    const mix = value.match(
+      /color-mix\(in srgb, (#[\da-f]+) ([\d.]+)%, transparent\)/i,
+    );
     const { r, g, b } = hexToRgb(mix?.[1] ?? value);
+    const channels = value
+      .match(/^rgba?\(([^)]+)\)$/i)?.[1]
+      .split(/[\s,/]+/)
+      .filter(Boolean);
+    const alpha = mix ? Number(mix[2]) / 100 : Number(channels?.[3] ?? 1);
+    const ground = hexToRgb(colors.background);
     return [r, g, b].every(Number.isFinite)
-      ? `rgb(${r} ${g} ${b})`
+      ? `rgb(${[r, g, b].map((channel, i) => Math.round(channel * alpha + [ground.r, ground.g, ground.b][i] * (1 - alpha))).join(' ')})`
       : colors.background;
   };
   const shadowColor =
