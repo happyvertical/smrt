@@ -75,6 +75,18 @@ describe('default is a no-op', () => {
     expect(root.getAttribute('style')).toBeNull();
   });
 
+  it('marks the root hydrated once mounted, ending the pre-hydration rule even under a stale <html> pick', async () => {
+    document.documentElement.setAttribute('data-palette', 'violet');
+    document.documentElement.setAttribute('data-palette-picked', '');
+    const { container } = render(ThemeProvider, {
+      props: { children: child(), persist: false, scope: 'local' },
+    });
+    await tick();
+    const [root] = wrappers(container);
+    expect(root.hasAttribute('data-palette-hydrated')).toBe(true);
+    expect(root.hasAttribute('data-palette-picked')).toBe(false);
+  });
+
   it('inline runtime output is unchanged with no palette', () => {
     const { container } = render(ThemeProvider, {
       props: { children: child(), persist: false, inlineVariables: true },

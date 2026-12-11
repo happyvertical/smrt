@@ -402,7 +402,9 @@ theme.state.palette;        // effective id; state.palettePicked tells pick from
   A pick made through such a nested provider's own setter lasts for the session only. A
   nested provider with a different `storageKey` has an independent record.
 - `happyvertical` is a brand theme (`fixedPalette: true`) and ignores palettes entirely:
-  nothing is stamped or generated for it. A custom theme can opt out the same way.
+  nothing is stamped or generated for it. A custom theme can opt out the same way. The
+  cookbook's brand-colour theme (`theme.custom.primary`) opts out too, so an explicit brand
+  colour is never repainted; the document still keeps `theme.palette` for when it is cleared.
 - `themeScript({ palette })` takes the app default and stamps the stored pick before first
   paint. Register custom palettes before calling it.
 
@@ -457,8 +459,9 @@ nested providers, a stored pick, clearing the pick).
 Before hydration a stored pick is on `<html>` (stamped by `themeScript`) but the
 server-rendered provider element does not know it yet, so it would repaint the unpicked
 colours and an inline `primaryColor`. A second rule keyed on `html[data-palette-picked]`
-covers the provider element until it stamps its own attributes; its primary family is
-`!important` for that window only. There is no flash of the accent or of blue.
+covers the provider element until it mounts and stamps `data-palette-hydrated` on its root; its
+primary family is `!important` for that window only, and the rule stops matching once the root
+carries that attribute (so a `scope="local"` provider cannot be held by a stale `<html>` pick). There is no flash of the accent or of blue.
 
 **The user-pick signal is `data-palette-picked`** (a boolean attribute) on the themed
 element: `<html>` for a root provider, the wrapper for any provider. A product accent

@@ -48,7 +48,7 @@
   --smrt-color-inverse-primary: #78afff;
 }
 
-html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #1d4ed8 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #dbe7ff !important;
@@ -112,7 +112,7 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #1d4ed8;
 }
 
-html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #78afff !important;
   --smrt-color-on-primary: #0b1a33 !important;
   --smrt-color-primary-container: #14233d !important;
@@ -176,7 +176,7 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #78afff;
 }
 
-html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="glass"]) {
   --smrt-color-primary: #1d4ed8 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: rgba(29, 78, 216, 0.15) !important;
@@ -240,7 +240,7 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #1d4ed8;
 }
 
-html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="glass"]) {
   --smrt-color-primary: #78afff !important;
   --smrt-color-on-primary: #0b1a33 !important;
   --smrt-color-primary-container: rgba(120, 175, 255, 0.25) !important;
@@ -305,7 +305,7 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #b9a2ff;
 }
 
-html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #6d3fd4 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #e6dbff !important;
@@ -370,7 +370,7 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #6d3fd4;
 }
 
-html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #b9a2ff !important;
   --smrt-color-on-primary: #150b32 !important;
   --smrt-color-primary-container: #1e143e !important;
@@ -435,7 +435,7 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #b9a2ff;
 }
 
-html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="glass"]) {
   --smrt-color-primary: #6d3fd4 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: rgba(109, 63, 212, 0.15) !important;
@@ -500,7 +500,7 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #6d3fd4;
 }
 
-html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="glass"]) {
   --smrt-color-primary: #b9a2ff !important;
   --smrt-color-on-primary: #150b32 !important;
   --smrt-color-primary-container: rgba(185, 162, 255, 0.25) !important;
@@ -565,7 +565,7 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #4fd1c5;
 }
 
-html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #0e6c65 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #dbfffc !important;
@@ -630,7 +630,7 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #0e6c65;
 }
 
-html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #4fd1c5 !important;
   --smrt-color-on-primary: #0b322f !important;
   --smrt-color-primary-container: #143e3a !important;
@@ -695,7 +695,7 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #4fd1c5;
 }
 
-html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="glass"]) {
   --smrt-color-primary: #0e6c65 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: rgba(14, 108, 101, 0.15) !important;
@@ -760,7 +760,7 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #0e6c65;
 }
 
-html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="glass"]) {
   --smrt-color-primary: #4fd1c5 !important;
   --smrt-color-on-primary: #0b322f !important;
   --smrt-color-primary-container: rgba(79, 209, 197, 0.25) !important;
@@ -825,7 +825,7 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #6fd08c;
 }
 
-html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #126e35 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #dbffe9 !important;
@@ -890,7 +890,7 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #126e35;
 }
 
-html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #6fd08c !important;
   --smrt-color-on-primary: #0b3217 !important;
   --smrt-color-primary-container: #143e20 !important;
@@ -955,7 +955,7 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #6fd08c;
 }
 
-html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="glass"]) {
   --smrt-color-primary: #126e35 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: rgba(18, 110, 53, 0.15) !important;
@@ -1020,7 +1020,7 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #126e35;
 }
 
-html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="glass"]) {
   --smrt-color-primary: #6fd08c !important;
   --smrt-color-on-primary: #0b3217 !important;
   --smrt-color-primary-container: rgba(111, 208, 140, 0.25) !important;
@@ -1085,7 +1085,7 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #ff9a5c;
 }
 
-html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #ab390b !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #ffe6db !important;
@@ -1150,7 +1150,7 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ab390b;
 }
 
-html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #ff9a5c !important;
   --smrt-color-on-primary: #321a0b !important;
   --smrt-color-primary-container: #3e2414 !important;
@@ -1215,7 +1215,7 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ff9a5c;
 }
 
-html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="glass"]) {
   --smrt-color-primary: #ab390b !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: rgba(171, 57, 11, 0.15) !important;
@@ -1280,7 +1280,7 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ab390b;
 }
 
-html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="glass"]) {
   --smrt-color-primary: #ff9a5c !important;
   --smrt-color-on-primary: #321a0b !important;
   --smrt-color-primary-container: rgba(255, 154, 92, 0.25) !important;
@@ -1345,7 +1345,7 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ff8fa3;
 }
 
-html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #be123c !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #ffdbe4 !important;
@@ -1410,7 +1410,7 @@ html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #be123c;
 }
 
-html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
   --smrt-color-primary: #ff8fa3 !important;
   --smrt-color-on-primary: #320b12 !important;
   --smrt-color-primary-container: #3e141b !important;
@@ -1475,7 +1475,7 @@ html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #ff8fa3;
 }
 
-html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="light"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="glass"]) {
   --smrt-color-primary: #be123c !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: rgba(190, 18, 60, 0.15) !important;
@@ -1540,7 +1540,7 @@ html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #be123c;
 }
 
-html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked])[data-color-scheme="dark"]:where([data-theme="glass"]) {
+html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="glass"]) {
   --smrt-color-primary: #ff8fa3 !important;
   --smrt-color-on-primary: #320b12 !important;
   --smrt-color-primary-container: rgba(255, 143, 163, 0.25) !important;
