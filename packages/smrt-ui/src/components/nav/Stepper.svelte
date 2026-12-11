@@ -2,7 +2,34 @@
 /**
  * Stepper - the steps of a short flow, named, in order.
  *
- * A labelled `<nav aria-label={label} class="smrt-stepper__root" data-smrt-component="Stepper">
+ * A labelled `<nav>` with an ordered list. The current step carries
+ * `aria-current="step"`; steps before it (or listed in `completed`) are marked
+ * done with a check. Each step is a real button, so Tab / Enter / Space work,
+ * and `onselect` moves between steps (omit it for a read-only indicator).
+ */
+import type { Step } from './types.js';
+
+export interface Props {
+  /** The steps, in order. */
+  steps: Step[];
+  /** `id` of the current step. */
+  current: string;
+  /** Step ids that are done; defaults to every step before the current one. */
+  completed?: string[];
+  /** Called with the step's `id` when a step is chosen. */
+  onselect?: (id: string) => void;
+  /** Accessible name of the navigation (required: say what the steps are). */
+  label: string;
+}
+
+const { steps, current, completed, onselect, label }: Props = $props();
+
+const currentIndex = $derived(steps.findIndex((step) => step.id === current));
+const isDone = (id: string, index: number) =>
+  id !== current && (completed ? completed.includes(id) : index < currentIndex);
+</script>
+
+<nav aria-label={label} class="smrt-stepper__root" data-smrt-component="Stepper">
   <ol class="smrt-stepper__list">
     {#each steps as step, index (step.id)}
       {@const done = isDone(step.id, index)}
