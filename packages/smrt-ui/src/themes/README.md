@@ -431,7 +431,8 @@ Modern Google Material Design 3 with refined colors and typography.
 
 Apple-inspired glass morphism with backdrop blur effects. Its role colours
 (primary, secondary, tertiary, info, error, warning, success) come from the
-shared set in `role-colors.ts`, not Apple system colours. Every preset's primary
+shared set in `role-colors.ts`, not Apple system colours; only the container fills are Glass-specific
+(translucent tints of the shared hues, 0.15 alpha light and 0.25 dark). Every preset's primary
 is pinned to at least 4.5:1 as text on every surface by
 `__tests__/primary-text-contrast.test.ts` (no allow-list).
 

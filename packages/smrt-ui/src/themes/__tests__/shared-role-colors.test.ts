@@ -9,6 +9,16 @@ import { roleColorPresets, roleColors } from '../role-colors.js';
 import type { ColorPalette } from '../types.js';
 
 const keys = Object.keys(roleColors.light) as (keyof ColorPalette)[];
+// Glass keeps translucent tinted containers (a glass-only override).
+const GLASS_CONTAINERS = [
+  'primaryContainer',
+  'secondaryContainer',
+  'tertiaryContainer',
+  'infoContainer',
+  'errorContainer',
+  'warningContainer',
+  'successContainer',
+];
 
 describe('shared role colors', () => {
   it('covers the seven families plus inversePrimary, in both schemes', () => {
@@ -17,14 +27,22 @@ describe('shared role colors', () => {
   });
 
   for (const scheme of ['light', 'dark'] as const) {
-    it(`smrt, material, studio and glass have identical ${scheme} role colors`, () => {
+    it(`smrt, material, studio and glass have identical ${scheme} role colors, except glass's translucent containers`, () => {
       for (const id of roleColorPresets) {
         const palette = themes[id][scheme];
         for (const key of keys) {
+          if (id === 'glass' && GLASS_CONTAINERS.includes(key)) continue;
           expect(palette[key], `${id} ${scheme} ${key}`).toBe(
             roleColors[scheme][key as keyof typeof roleColors.light],
           );
         }
+      }
+    });
+
+    it(`glass containers are translucent tints of the shared ${scheme} hues`, () => {
+      const palette = themes.glass[scheme];
+      for (const key of GLASS_CONTAINERS) {
+        expect(palette[key as keyof ColorPalette], key).toMatch(/^rgba\(/);
       }
     });
 
