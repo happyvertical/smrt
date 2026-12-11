@@ -1055,11 +1055,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Local Models',
     },
     {
-      key: 'ui.connect_ai.simple_none_found',
-      locale: 'en',
-      template: 'None found. Start one, then tap it.',
-    },
-    {
       key: 'ui.connect_ai.simple_use_key',
       locale: 'en',
       template: 'Use an API key',

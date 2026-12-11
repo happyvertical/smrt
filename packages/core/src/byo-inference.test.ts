@@ -163,28 +163,6 @@ describe('discoverLocalInferenceModels', () => {
             available: true,
             models: ['lemonade-model', 'older-model'],
           },
-          {
-            service: 'lm-studio',
-            baseUrl: 'http://127.0.0.1:1234/v1',
-            available: true,
-            models: [
-              'lemonade-model',
-              'older-model',
-              'not-installed',
-              'offloaded-model',
-            ],
-          },
-          {
-            service: 'llama.cpp',
-            baseUrl: 'http://127.0.0.1:8080/v1',
-            available: true,
-            models: [
-              'lemonade-model',
-              'older-model',
-              'not-installed',
-              'offloaded-model',
-            ],
-          },
         ]);
         expect(
           vi
@@ -196,12 +174,8 @@ describe('discoverLocalInferenceModels', () => {
         ).toEqual([
           ['http://127.0.0.1:11434/api/tags', false],
           ['http://127.0.0.1:13305/v1/models', false],
-          ['http://127.0.0.1:1234/v1/models', false],
-          ['http://127.0.0.1:8080/v1/models', false],
         ]);
         expect(requests).toEqual([
-          ['GET', undefined],
-          ['GET', undefined],
           ['GET', undefined],
           ['GET', undefined],
         ]);
@@ -266,25 +240,8 @@ describe('discoverLocalInferenceModels', () => {
             available: true,
             models: [],
           },
-          {
-            service: 'lm-studio',
-            baseUrl: 'http://127.0.0.1:1234/v1',
-            available: true,
-            models: [],
-          },
-          {
-            service: 'llama.cpp',
-            baseUrl: 'http://127.0.0.1:8080/v1',
-            available: true,
-            models: [],
-          },
         ]);
-        expect(paths.sort()).toEqual([
-          '/api/tags',
-          '/v1/models',
-          '/v1/models',
-          '/v1/models',
-        ]);
+        expect(paths.sort()).toEqual(['/api/tags', '/v1/models']);
       },
     );
   });

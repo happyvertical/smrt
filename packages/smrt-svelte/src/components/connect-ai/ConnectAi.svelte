@@ -358,7 +358,7 @@ onMount(() => {
     <p class="smrt-app-shell__muted" role="status">{t(M['ui.connect_ai.compact_loading'])}</p>
   {:else if simple}
     {@const gpt = chatgptAction(compactInfo, t)}
-    {@const servers = localInfo?.servers ?? []}
+    {@const servers = (localInfo?.servers ?? []).filter((server) => server.available)}
     <div class="smrt-connect-ai__simple">
       <div class="smrt-connect-ai__section" role="group" aria-labelledby="{titleId}-account">
         <p class="smrt-connect-ai__group" id="{titleId}-account">{t(M['ui.connect_ai.simple_account'])}</p>
@@ -382,6 +382,7 @@ onMount(() => {
 
       </div>
 
+      {#if servers.length > 0}
       <div class="smrt-connect-ai__section smrt-connect-ai__simple-local" role="group" aria-labelledby="{titleId}-local">
         <p class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</p>
         <!-- Provider logos are a later slot: .smrt-connect-ai__local-mark stays empty until a brand is cleared. -->
@@ -395,8 +396,7 @@ onMount(() => {
                 class="smrt-app-shell__btn smrt-connect-ai__local-btn {inUse ? 'smrt-app-shell__btn-primary' : ''}"
                 disabled={busy}
                 aria-pressed={inUse}
-                data-available={server.available ? 'true' : 'false'}
-                onclick={() => useLocal(server)}
+                                onclick={() => useLocal(server)}
               >
                 <span class="smrt-connect-ai__local-mark" aria-hidden="true"></span>
                 <span class="smrt-connect-ai__local-text">
@@ -408,10 +408,8 @@ onMount(() => {
             </li>
           {/each}
         </ul>
-        {#if localInfo && !servers.some((server) => server.available)}
-          <p class="smrt-app-shell__muted smrt-connect-ai__hint">{t(M['ui.connect_ai.simple_none_found'])}</p>
-        {/if}
       </div>
+      {/if}
 
       <p class="smrt-connect-ai__simple-more">
         <a class="smrt-app-shell__link" href={safeHref(apiKeyHref) ?? undefined}>{t(M['ui.connect_ai.simple_use_key'])}</a>

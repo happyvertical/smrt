@@ -4,7 +4,6 @@ export const M = defineMessages({
   'ui.connect_ai.simple_chatgpt': 'Continue with ChatGPT',
   'ui.connect_ai.simple_account': 'Existing Account',
   'ui.connect_ai.simple_local': 'Local Models',
-  'ui.connect_ai.simple_none_found': 'None found. Start one, then tap it.',
   'ui.connect_ai.simple_use_key': 'Use an API key',
   'ui.connect_ai.simple_help': 'Help',
   'ui.connect_ai.simple_help_text':

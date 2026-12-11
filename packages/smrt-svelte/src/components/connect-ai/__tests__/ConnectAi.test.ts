@@ -538,9 +538,9 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
       available: true,
     },
     {
-      id: 'lm-studio',
-      label: 'LM Studio',
-      address: 'localhost:1234',
+      id: 'lemonade',
+      label: 'Lemonade',
+      address: 'localhost:13305',
       available: false,
     },
   ];
@@ -569,9 +569,8 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     expect(
       await screen.findByRole('button', { name: /Ollama\s+localhost:11434/ }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /LM Studio\s+localhost:1234/ }),
-    ).toBeInTheDocument();
+    // Only what is detected shows: Lemonade is not running here.
+    expect(screen.queryByRole('button', { name: /Lemonade/ })).toBeNull();
     expect(
       screen.getByRole('link', { name: 'Use an API key' }),
     ).toHaveAttribute('href', '/settings/inference?from=welcome');
@@ -581,7 +580,7 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     await expectNoA11yViolations(container);
   });
 
-  it('a local button binds that server; a missing one explains in a line', async () => {
+  it('a local button binds that server', async () => {
     const info = state();
     const api = simpleClient(info);
     const user = userEvent.setup();
@@ -596,19 +595,16 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     expect(await screen.findByText('Using Ollama.')).toBeInTheDocument();
   });
 
-  it('with nothing detected the defaults still show, with one hint', async () => {
+  it('with nothing detected the Local Models section is hidden', async () => {
     show(
       simpleClient(
         state(),
         servers.map((server) => ({ ...server, available: false })),
       ),
     );
-    expect(
-      await screen.findByText('None found. Start one, then tap it.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Ollama\s+localhost:11434/ }),
-    ).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Continue with ChatGPT' });
+    expect(screen.queryByText('Local Models')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ollama/ })).toBeNull();
   });
 
   it('the ChatGPT button starts the existing sign-in', async () => {

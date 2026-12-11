@@ -75,14 +75,6 @@ type Handler = ReturnType<typeof guarded>;
  */
 export const LOCAL_MODEL_SERVERS = [
   { id: 'ollama', label: 'Ollama', address: 'localhost:11434' },
-  { id: 'lm-studio', label: 'LM Studio', address: 'localhost:1234' },
-  {
-    id: 'llama.cpp',
-    label: 'llama.cpp',
-    address: 'localhost:8080',
-    // llama-server's own default; the `llama.cpp` preset's address differs.
-    baseUrl: 'http://127.0.0.1:8080/v1',
-  },
   { id: 'lemonade', label: 'Lemonade', address: 'localhost:13305' },
 ] as const;
 

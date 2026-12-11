@@ -8,7 +8,7 @@ const probe = vi.hoisted(() => ({
 }));
 vi.mock('@happyvertical/smrt-core/byo-inference', () => ({
   discoverLocalInferenceModels: async () =>
-    ['ollama', 'lemonade', 'lm-studio', 'llama.cpp'].map((service) => {
+    ['ollama', 'lemonade'].map((service) => {
       const hit = probe.answers.find((a) => a.service === service);
       return hit
         ? {
@@ -83,22 +83,20 @@ describe('local model buttons', () => {
     expect((await connect('ollama', h.member)).status).toBe(403);
   });
 
-  it('always offers the four defaults, and says which answer', async () => {
+  it('lists the servers the existing detection knows, and says which answer', async () => {
     probe.answers = [];
     const none = await list();
     expect(
       none.body.servers.map((s: any) => [s.id, s.address, s.available]),
     ).toEqual([
       ['ollama', 'localhost:11434', false],
-      ['lm-studio', 'localhost:1234', false],
-      ['llama.cpp', 'localhost:8080', false],
       ['lemonade', 'localhost:13305', false],
     ]);
     expect(none.body.active).toBeNull();
-    probe.answers = [{ service: 'lm-studio', models: ['qwen3-4b'] }];
+    probe.answers = [{ service: 'lemonade', models: ['qwen3-4b'] }];
     const some = await list();
     expect(
-      some.body.servers.find((s: any) => s.id === 'lm-studio').available,
+      some.body.servers.find((s: any) => s.id === 'lemonade').available,
     ).toBe(true);
     expect(JSON.stringify(some.body)).not.toContain('qwen3-4b');
   });
@@ -116,13 +114,11 @@ describe('local model buttons', () => {
   });
 
   it('binds the detected server as the local model server and the assistant is configured', async () => {
-    probe.answers = [
-      { service: 'llama.cpp', models: ['has space', 'tiny-q4'] },
-    ];
-    const done = await connect('llama.cpp');
+    probe.answers = [{ service: 'lemonade', models: ['has space', 'tiny-q4'] }];
+    const done = await connect('lemonade');
     expect(done.status).toBe(200);
-    expect(done.body).toEqual({ engine: 'api', server: 'llama.cpp' });
-    expect((await list()).body.active).toBe('llama.cpp');
+    expect(done.body).toEqual({ engine: 'api', server: 'lemonade' });
+    expect((await list()).body.active).toBe('lemonade');
     const state = await call(
       h.owner,
       routes.state,
@@ -146,8 +142,6 @@ describe('local model buttons', () => {
 
   it.each([
     ['ollama', 'http://127.0.0.1:11434'],
-    ['lm-studio', 'http://127.0.0.1:1234/v1'],
-    ['llama.cpp', 'http://127.0.0.1:8080/v1'],
     ['lemonade', 'http://127.0.0.1:13305/v1'],
   ])("%s: the assistant runs on that server's own address", async (id, url) => {
     probe.answers = [{ service: id, models: ['m1'] }];
