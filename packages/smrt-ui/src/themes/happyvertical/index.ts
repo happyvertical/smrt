@@ -476,6 +476,7 @@ const calmEasing: EasingScale = {
  */
 export const happyverticalTheme: Theme = {
   id: 'happyvertical',
+  fontStylesheet: 'happyvertical-fonts.css',
   name: 'Day Shift',
   light: lightColors,
   dark: darkColors,

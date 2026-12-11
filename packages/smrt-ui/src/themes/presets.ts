@@ -59,6 +59,8 @@ import type { ColorPalette, ThemePreset } from './types.js';
 export interface ThemePresetSummary {
   id: ThemePreset;
   label: string;
+  /** Web-font stylesheet, or null when this preset needs none. */
+  fontStylesheet?: string | null;
   light: ColorPalette;
   dark: ColorPalette;
 }
@@ -68,6 +70,7 @@ export const themePresets: readonly ThemePresetSummary[] = availablePresets.map(
   (id) => ({
     id,
     label: themes[id].name,
+    fontStylesheet: themes[id].fontStylesheet,
     light: themes[id].light,
     dark: themes[id].dark,
   }),

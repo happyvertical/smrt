@@ -387,6 +387,12 @@ export interface Theme {
    * the palette's solid containers.
    */
   paletteContainerAlpha?: PerScheme<number>;
+  /**
+   * Optional web-font stylesheet under themes/styles, or null for system fonts.
+   * Hosts load this for the resolved preset, including persisted selections.
+   * Absent keeps the host's existing font-loading policy for custom themes.
+   */
+  fontStylesheet?: string | null;
   /** Primary font family */
   fontFamily: string;
   /**

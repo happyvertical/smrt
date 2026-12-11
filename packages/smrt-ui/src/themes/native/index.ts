@@ -8,6 +8,7 @@ import type { Theme } from '../types.js';
 export const nativeTheme: Theme = {
   ...studioTheme,
   id: 'native',
+  fontStylesheet: null,
   name: 'Native',
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   fontFamilyMono: 'ui-monospace, "SFMono-Regular", Consolas, monospace',

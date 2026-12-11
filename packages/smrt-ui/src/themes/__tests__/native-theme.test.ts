@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateThemeVariables } from '../css-generator.js';
 import { nativeTheme } from '../native/index.js';
+import { themePresets } from '../presets.js';
 import { availablePresets, getTheme } from '../registry.js';
 import { roleColors } from '../role-colors.js';
 
@@ -13,6 +14,19 @@ describe('native desktop preset', () => {
     );
     expect(nativeTheme.fontFamilyMono).toMatch(/^ui-monospace/);
     expect(nativeTheme.borderRadius.md).toBe('0.375rem');
+  });
+
+  it('declares web-font loading per resolved preset', () => {
+    for (const id of ['native', 'glass', 'studio', 'material'] as const) {
+      expect(getTheme(id).fontStylesheet).toBeNull();
+    }
+    expect(getTheme('smrt').fontStylesheet).toBe('fonts.css');
+    expect(getTheme('happyvertical').fontStylesheet).toBe(
+      'happyvertical-fonts.css',
+    );
+    expect(
+      themePresets.find((p) => p.id === 'native')?.fontStylesheet,
+    ).toBeNull();
   });
 
   for (const isDark of [false, true]) {

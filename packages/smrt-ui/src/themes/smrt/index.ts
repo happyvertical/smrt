@@ -318,6 +318,7 @@ const smrtEasing: EasingScale = {
  */
 export const smrtTheme: Theme = {
   id: 'smrt',
+  fontStylesheet: 'fonts.css',
   name: 's-m-r-t',
   light: lightColors,
   dark: darkColors,

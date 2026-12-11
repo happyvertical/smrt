@@ -1169,3 +1169,9 @@ The `native` preset uses system UI and monospace fonts, shared role colours,
 small radii, hairline boundaries and restrained shadows without blur. It is
 available in the preset registry, gallery and cookbook `set_theme` command;
 light/dark scheme and palettes remain independent choices.
+
+Each preset exposes `fontStylesheet`: a filename beneath `themes/styles`,
+or `null` when it needs no web fonts. Native, Glass, Studio and Material need
+none; SMRT uses `fonts.css`, HappyVertical `happyvertical-fonts.css`.
+Hosts should load only the resolved preset's stylesheet (including stored user
+preferences). An absent option on a custom preset preserves the host's policy.
