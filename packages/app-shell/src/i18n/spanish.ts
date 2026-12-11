@@ -113,6 +113,14 @@ export const spanishMessages = {
   'app_shell.welcome.template_failed':
     'No se pudo aplicar esa plantilla. Inténtalo de nuevo.',
   'app_shell.welcome.skipped': 'omitido',
+  'app_shell.templates.title': 'Nuevo desde una plantilla',
+  'app_shell.templates.intro':
+    'Empieza con un conjunto de listas ya preparado. Después puedes cambiar lo que quieras pidiéndoselo al asistente.',
+  'app_shell.templates.creates': 'Qué crea',
+  'app_shell.templates.add': 'Añadir a mi app',
+  'app_shell.templates.adding': 'Añadiendo…',
+  'app_shell.templates.empty': 'No hay plantillas disponibles.',
+  'app_shell.menu.new_from_template': 'Nuevo desde una plantilla',
   'app_shell.welcome.step_start': 'Cómo quieres empezar',
   'app_shell.welcome.step_connect': 'Conecta tu IA',
   'app_shell.welcome.step_look': 'Elige un aspecto',

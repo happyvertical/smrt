@@ -6,7 +6,7 @@
 import { shellProfile } from '#lib/server/host.js';
 import { shellInferenceController } from '#lib/server/inference.js';
 import { ownedInference } from '#lib/server/inference-owned.js';
-import { RECIPES } from '../../engine/definition.ts';
+import { listTemplateSummaries } from '#lib/server/templates.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -21,7 +21,6 @@ export const load: PageServerLoad = async (event) => {
     },
     event,
   ).catch(() => null);
-  // The templates on offer: the engine's shipped recipes, applied through the
-  // same `enableRecipe` command the assistant uses.
-  return { hosted, inference, templates: Object.keys(RECIPES) };
+  // The template catalog (shipped plus the product's own).
+  return { hosted, inference, templates: listTemplateSummaries() };
 };

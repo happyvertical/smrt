@@ -114,6 +114,14 @@ export const M = defineMessages({
   'app_shell.welcome.template_failed':
     'That template could not be applied. Try again.',
   'app_shell.welcome.skipped': 'skipped',
+  'app_shell.templates.title': 'New from template',
+  'app_shell.templates.intro':
+    'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
+  'app_shell.templates.creates': 'What this creates',
+  'app_shell.templates.add': 'Add to my app',
+  'app_shell.templates.adding': 'Adding…',
+  'app_shell.templates.empty': 'No templates are available.',
+  'app_shell.menu.new_from_template': 'New from template',
   'app_shell.welcome.step_start': 'How do you want to start',
   'app_shell.welcome.step_connect': 'Connect your AI',
   'app_shell.welcome.step_look': 'Choose a look',

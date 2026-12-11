@@ -117,6 +117,12 @@ export function createLocalizedMenu(
         badge: null,
       },
       {
+        id: 'templates',
+        href: '/templates',
+        label: shellTranslate('app_shell.menu.new_from_template'),
+        badge: null,
+      },
+      {
         id: 'import',
         href: '/import',
         label: shellTranslate('app_shell.menu.import_workbook_690023'),

@@ -2563,6 +2563,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Import workbook',
     },
     {
+      key: 'app_shell.menu.new_from_template',
+      locale: 'en',
+      template: 'New from template',
+    },
+    {
       key: 'app_shell.menu.reports_dacca3',
       locale: 'en',
       template: 'Reports',
@@ -4836,6 +4841,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.table.descending',
       locale: 'en',
       template: 'descending',
+    },
+    {
+      key: 'app_shell.templates.add',
+      locale: 'en',
+      template: 'Add to my app',
+    },
+    {
+      key: 'app_shell.templates.adding',
+      locale: 'en',
+      template: 'Adding…',
+    },
+    {
+      key: 'app_shell.templates.creates',
+      locale: 'en',
+      template: 'What this creates',
+    },
+    {
+      key: 'app_shell.templates.empty',
+      locale: 'en',
+      template: 'No templates are available.',
+    },
+    {
+      key: 'app_shell.templates.intro',
+      locale: 'en',
+      template:
+        'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
+    },
+    {
+      key: 'app_shell.templates.title',
+      locale: 'en',
+      template: 'New from template',
     },
     {
       key: 'app_shell.tool_summary.a_record_with_those_details_already_exists_47d475',
