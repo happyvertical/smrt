@@ -239,7 +239,10 @@ export function hairlineMix(
 ): { color: string; strongColor: string; insetHighlight: string } {
   return {
     color: `color-mix(in srgb, var(--smrt-color-on-surface) ${quietPercent}%, transparent)`,
-    strongColor: `color-mix(in srgb, var(--smrt-color-on-surface) ${strongPercent}%, transparent)`,
+    // The actual input/select boundary uses this mix, not palette.outline.
+    // Keep quiet dividers independent; the strong edge needs enough opacity
+    // to clear 3:1 even on the lightest dark / darkest light surface rungs.
+    strongColor: `color-mix(in srgb, var(--smrt-color-on-surface) ${Math.max(strongPercent, 56)}%, transparent)`,
     insetHighlight,
   };
 }

@@ -254,10 +254,11 @@ function handleKeydown(e: KeyboardEvent) {
   }
   .smrt-confirm-dialog__root::backdrop {
     background-color: var(--smrt-color-scrim, rgba(0, 0, 0, 0.4));
-    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-dialog-scrim-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-dialog-scrim-backdrop-filter));
   }
   .smrt-confirm-dialog__content {
-    background-color: var(--smrt-color-surface-container-high);
+    background-color: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-high));
     border-radius: var(--smrt-radius-3xl);
     box-shadow: var(--smrt-elevation-3);
     animation: dialogEnter 300ms cubic-bezier(0.2, 0, 0, 1);
@@ -296,7 +297,7 @@ function handleKeydown(e: KeyboardEvent) {
     color: var(--smrt-color-primary);
   }
   .smrt-confirm-dialog__button--text:hover:not(:disabled) {
-    background-color: var(--smrt-color-surface-container-highest);
+    background-color: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-highest));
   }
   .smrt-confirm-dialog__button--filled {
     background-color: var(--smrt-color-primary);

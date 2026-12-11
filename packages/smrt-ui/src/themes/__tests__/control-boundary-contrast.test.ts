@@ -3,11 +3,9 @@
  *
  * WCAG 2.2 SC 1.4.11 requires the visual boundary that identifies a UI
  * component to clear 3:1 against its adjacent background. The form primitives
- * used to draw their resting border with `outline-variant` — the divider role,
- * which measures 1.2–1.7:1 in every preset — so an input's edge was effectively
- * invisible. They now consume `outline`, and this test pins the other half of
- * that contract: `outline` must actually be a boundary-strength value in every
- * preset and scheme, on every surface a control can sit on.
+ * draw `--smrt-hairline-strong`, not the palette's `outline` field. Resolve
+ * the actual generated token, including alpha mixes and aliases, so a quiet
+ * divider accidentally used for a control boundary cannot pass this gate.
  *
  * `outlineVariant` is deliberately NOT held to this floor. It is the quiet
  * hairline for dividers, panel edges, and readout rows; raising it would erase
@@ -15,6 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { generateThemeVariables } from '../css-generator.js';
 import { themes } from '../registry.js';
 import type { ColorPalette } from '../types.js';
 
@@ -61,6 +60,26 @@ function parseColor(value: string): { rgb: Rgb; alpha: number } | null {
   return null;
 }
 
+/** Resolve the concrete token inputs rather than assuming the palette role. */
+function resolve(
+  value: string,
+  variables: Record<string, string>,
+  depth = 0,
+): string {
+  if (depth > 20) throw new Error(`Cyclic token: ${value}`);
+  const expanded = value.replace(/var\((--[\w-]+)\)/g, (_, token: string) => {
+    if (!(token in variables)) throw new Error(`Missing token: ${token}`);
+    return resolve(variables[token], variables, depth + 1);
+  });
+  const mix = expanded.match(
+    /^color-mix\(in srgb, (.+) ([\d.]+)%, transparent\)$/,
+  );
+  if (!mix) return expanded;
+  const color = parseColor(mix[1]);
+  if (!color) throw new Error(`Unparseable mix: ${expanded}`);
+  return `rgba(${color.rgb.join(', ')}, ${(color.alpha * Number(mix[2])) / 100})`;
+}
+
 /** Composite `value` over an opaque backdrop, resolving any alpha. */
 function flatten(value: string, backdrop: Rgb): Rgb | null {
   const parsed = parseColor(value);
@@ -90,8 +109,11 @@ describe('control boundaries clear the 3:1 non-text floor (#2322)', () => {
   for (const theme of Object.values(themes)) {
     for (const scheme of ['light', 'dark'] as const) {
       const palette = theme[scheme];
+      const variables = generateThemeVariables(theme, scheme === 'dark');
+      const border = resolve(variables['--smrt-hairline-strong'], variables);
+      const boundary = border.replace(/^1px solid /, '');
 
-      it(`${theme.id} ${scheme}: outline is boundary-strength on every surface`, () => {
+      it(`${theme.id} ${scheme}: drawn hairline is boundary-strength on every surface`, () => {
         // Translucent surfaces resolve against the scheme's own background,
         // which is the only backdrop the theme can promise.
         const page = flatten(palette.background, [255, 255, 255]);
@@ -101,28 +123,46 @@ describe('control boundaries clear the 3:1 non-text floor (#2322)', () => {
         ).not.toBeNull();
 
         const failures: string[] = [];
-        for (const surfaceName of SURFACES) {
+        const surfaceInputs: [string, string][] = SURFACES.map((name) => [
+          name,
+          palette[name] as string,
+        ]);
+        for (const role of [
+          'ground',
+          'panel',
+          'control',
+          'raised',
+          'sunken',
+          'control-opaque',
+        ]) {
+          const token = `--smrt-surface-${role}`;
+          surfaceInputs.push([token, resolve(variables[token], variables)]);
+        }
+        for (const [surfaceName, fill] of surfaceInputs) {
           // Assert each parse BEFORE it is used as the next one's backdrop.
           // Folding these together would let an unparseable surface reach
           // `flatten` as a null backdrop, and the test would die on a
           // TypeError instead of naming the token that could not be read.
-          const surface = flatten(palette[surfaceName] as string, page as Rgb);
+          const surface = flatten(fill, page as Rgb);
           expect(
             surface,
             `${theme.id} ${scheme} ${surfaceName} must be parseable`,
           ).not.toBeNull();
 
-          const outline = flatten(palette.outline, surface as Rgb);
+          const outline = flatten(boundary, surface as Rgb);
           expect(
             outline,
-            `${theme.id} ${scheme} outline must be parseable`,
+            `${theme.id} ${scheme} hairline-strong must be parseable`,
           ).not.toBeNull();
 
           const ratio = contrast(outline as Rgb, surface as Rgb);
           if (ratio < 3) failures.push(`${surfaceName} ${ratio.toFixed(2)}:1`);
         }
 
-        expect(failures, `${theme.id} ${scheme} outline below 3:1`).toEqual([]);
+        expect(
+          failures,
+          `${theme.id} ${scheme} hairline-strong below 3:1`,
+        ).toEqual([]);
       });
     }
   }
@@ -140,5 +180,64 @@ describe('control boundaries clear the 3:1 non-text floor (#2322)', () => {
         ).not.toBe(theme[scheme].outline);
       }
     }
+  });
+});
+
+// Token values are public styling API; these protect opt-in defaults and the
+// opaque branch used when effects are unavailable or transparency is reduced.
+describe('neutral surface effect contracts (#6143)', () => {
+  for (const theme of Object.values(themes)) {
+    for (const isDark of [false, true]) {
+      it(`${theme.id} ${isDark ? 'dark' : 'light'} supplies opaque fallback fills`, () => {
+        const variables = generateThemeVariables(theme, isDark);
+        for (const name of [
+          'panel-opaque-fill',
+          'floating-opaque-fill',
+          'surface-control-opaque',
+        ]) {
+          const color = parseColor(
+            resolve(variables[`--smrt-${name}`], variables),
+          );
+          expect(color, name).not.toBeNull();
+          expect(color?.alpha, name).toBe(1);
+        }
+        expect(variables['--smrt-backdrop-filter-disabled']).toBe('none');
+        expect(variables['--smrt-glass-border']).toBe('var(--smrt-glass-edge)');
+        expect(variables['--smrt-color-glass-border']).toBe(
+          'var(--smrt-glass-edge)',
+        );
+      });
+    }
+  }
+
+  it('preserves role-specific geometry and ground for opaque presets', () => {
+    for (const theme of Object.values(themes).filter(
+      (theme) => !theme.glass || theme.glass.blur === '0px',
+    )) {
+      for (const isDark of [false, true]) {
+        const variables = generateThemeVariables(theme, isDark);
+        expect(variables['--smrt-ground-image']).toBe('none');
+        expect(variables['--smrt-chrome-radius']).toBe('0');
+        expect(variables['--smrt-panel-radius']).toBe('initial');
+        expect(variables['--smrt-floating-radius']).toBe('initial');
+        expect(variables['--smrt-fallback-panel-fill']).toBe('initial');
+        expect(variables['--smrt-fallback-floating-fill']).toBe('initial');
+      }
+    }
+  });
+
+  it('selects effects by capability rather than preset id', () => {
+    const variables = generateThemeVariables(
+      { ...themes.glass, id: 'material' },
+      false,
+    );
+    expect(variables['--smrt-ground-image']).toContain('radial-gradient');
+    expect(variables['--smrt-panel-backdrop-filter']).toContain('blur(');
+    expect(variables['--smrt-chrome-sidebar-backdrop-filter']).toContain(
+      'blur(',
+    );
+    expect(variables['--smrt-fallback-panel-fill']).toBe(
+      'var(--smrt-panel-opaque-fill)',
+    );
   });
 });
