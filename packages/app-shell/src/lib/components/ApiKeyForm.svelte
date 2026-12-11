@@ -73,7 +73,7 @@ async function discover(): Promise<void> {
 
 <div class="smrt-app-shell-apikey">
   <p>
-    <button type="button" class="smrt-app-shell__link smrt-app-shell-apikey__back" onclick={onback}>{t(ShellM['app_shell.page.back'])}</button>
+    <button type="button" class="smrt-app-shell__btn" onclick={onback}>{t(ShellM['app_shell.page.back'])}</button>
   </p>
   <InferenceDefaultView
     {defaults}
