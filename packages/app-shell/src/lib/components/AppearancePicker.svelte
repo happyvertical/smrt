@@ -5,7 +5,7 @@
   (see AppearanceSync). The welcome step and Settings > Appearance share it.
 -->
 <script lang="ts">
-import { SegmentedControl } from '@happyvertical/smrt-ui';
+import { SegmentedControl } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { getThemeContext } from '@happyvertical/smrt-ui/themes';
 import type { Snippet } from 'svelte';
@@ -166,7 +166,12 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__group {
     border: 0;
   }
-  .smrt-app-shell-appearance__tile,
+  .smrt-app-shell-appearance__tile {
+    border: thin solid var(--smrt-color-outline-variant);
+    border-radius: var(--smrt-radius-md);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+  }
   .smrt-app-shell-appearance__tile[data-selected='true'] {
     border-color: var(--smrt-color-primary);
     box-shadow: inset 0 0 0 0.125rem var(--smrt-color-primary);
