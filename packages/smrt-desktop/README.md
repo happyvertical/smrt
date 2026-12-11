@@ -332,7 +332,7 @@ archive transfer for an online cache miss. The transfer receives a fixed HTTPS
 URL, the committed SHA-256, the 128 MiB ceiling, a deadline, a strict
 no-redirect policy, and an attempt-specific private staging directory. It
 must enforce those transport restrictions and write the archive to the
-requested relative path. SMRT checks the staged bytes independently, places
+requested relative path. The bundler checks the staged bytes independently, places
 the file at the usual cache path atomically, and removes the staging
 directory, including any failed transfer state. It then reads the cache via
 the same bounded, no-follow file descriptor as an offline build and extracts

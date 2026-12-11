@@ -145,6 +145,9 @@
       "@happyvertical/smrt-app-shell/i18n/catalogs": [
         "./packages/app-shell/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-app-shell/local-help": [
+        "./packages/app-shell/src/lib/server/local-help-provider.ts"
+      ],
       "@happyvertical/smrt-app-shell/runner": [
         "./packages/app-shell/src/runner/wire.ts"
       ],
@@ -493,6 +496,15 @@
       "@happyvertical/smrt-desktop/launcher": [
         "./packages/smrt-desktop/src/launcher/index.ts"
       ],
+      "@happyvertical/smrt-desktop/local-inference": [
+        "./packages/smrt-desktop/src/local-inference/index.ts"
+      ],
+      "@happyvertical/smrt-desktop/local-llama": [
+        "./packages/smrt-desktop/src/local-llama/index.ts"
+      ],
+      "@happyvertical/smrt-desktop/model-bank": [
+        "./packages/smrt-desktop/src/model-bank/index.ts"
+      ],
       "@happyvertical/smrt-dev-mcp": [
         "./packages/smrt-dev-mcp/src/index.ts"
       ],
@@ -651,6 +663,9 @@
       ],
       "@happyvertical/smrt-inference/i18n/catalogs": [
         "./packages/inference/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-inference/local-apple": [
+        "./packages/inference/src/local-apple.ts"
       ],
       "@happyvertical/smrt-inference/models": [
         "./packages/inference/src/models.ts"
