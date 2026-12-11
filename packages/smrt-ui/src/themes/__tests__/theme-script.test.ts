@@ -4,6 +4,7 @@
  * hand-duplicating it in app.html.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPalette, registerPalette } from '../create-palette.js';
 import { createTheme, registerTheme } from '../create-theme.js';
 import { themeScript } from '../theme-script.js';
 
@@ -27,7 +28,13 @@ describe('themeScript', () => {
     localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-color-scheme');
-    for (const a of ['data-contrast', 'data-density', 'data-forced-colors']) {
+    for (const a of [
+      'data-contrast',
+      'data-density',
+      'data-forced-colors',
+      'data-palette',
+      'data-palette-picked',
+    ]) {
       document.documentElement.removeAttribute(a);
     }
     document.documentElement.classList.remove('dark');
@@ -73,7 +80,8 @@ describe('themeScript', () => {
     // the static per-preset stylesheets selected by those attributes.
     expect(script).not.toContain('--smrt-');
     expect(script).not.toContain('bootstrap');
-    expect(script.length).toBeLessThan(1400);
+    // Grew from 1400 for the palette contract (id list, stored pick, fixed themes).
+    expect(script.length).toBeLessThan(1600);
 
     run(script);
     for (const property of Array.from(document.documentElement.style)) {
@@ -228,5 +236,94 @@ describe('themeScript', () => {
     localStorage.setItem('smrt-theme', JSON.stringify({ density: 'huge' }));
     run(themeScript());
     expect(document.documentElement.hasAttribute('data-density')).toBe(false);
+  });
+
+  describe('palette contract (#6137)', () => {
+    const attr = (name: string) => document.documentElement.getAttribute(name);
+    const has = (name: string) => document.documentElement.hasAttribute(name);
+
+    it('stamps nothing with no palette stored or configured (default no-op)', () => {
+      mockSystemDark(false);
+      run(themeScript());
+      expect(has('data-palette')).toBe(false);
+      expect(has('data-palette-picked')).toBe(false);
+      localStorage.setItem('smrt-theme', JSON.stringify({ preset: 'smrt' }));
+      run(themeScript());
+      expect(has('data-palette')).toBe(false);
+    });
+
+    it('applies a stored pick pre-hydration and marks it picked', () => {
+      mockSystemDark(false);
+      localStorage.setItem('smrt-theme', JSON.stringify({ palette: 'rose' }));
+      run(themeScript({ palette: 'violet' }));
+      expect(attr('data-palette')).toBe('rose');
+      expect(has('data-palette-picked')).toBe(true);
+    });
+
+    it('a stored blue pick still counts as a pick', () => {
+      mockSystemDark(false);
+      localStorage.setItem('smrt-theme', JSON.stringify({ palette: 'blue' }));
+      run(themeScript());
+      expect(attr('data-palette')).toBe('blue');
+      expect(has('data-palette-picked')).toBe(true);
+    });
+
+    it('stamps the app default without a pick, and not at all for blue', () => {
+      mockSystemDark(false);
+      run(themeScript({ palette: 'teal' }));
+      expect(attr('data-palette')).toBe('teal');
+      expect(has('data-palette-picked')).toBe(false);
+      document.documentElement.removeAttribute('data-palette');
+      run(themeScript({ palette: 'blue' }));
+      expect(has('data-palette')).toBe(false);
+      run(themeScript({ palette: 'not-a-palette' }));
+      expect(has('data-palette')).toBe(false);
+    });
+
+    it('an unknown stored id is not a pick', () => {
+      mockSystemDark(false);
+      localStorage.setItem(
+        'smrt-theme',
+        JSON.stringify({ palette: 'chartreuse' }),
+      );
+      run(themeScript({ palette: 'green' }));
+      expect(attr('data-palette')).toBe('green');
+      expect(has('data-palette-picked')).toBe(false);
+      localStorage.setItem('smrt-theme', JSON.stringify({ palette: 7 }));
+      run(themeScript());
+      expect(has('data-palette-picked')).toBe(false);
+    });
+
+    it('knows custom palettes registered before it was generated', () => {
+      mockSystemDark(false);
+      registerPalette(createPalette({ id: 'script-forest', name: 'Forest' }));
+      localStorage.setItem(
+        'smrt-theme',
+        JSON.stringify({ palette: 'script-forest' }),
+      );
+      run(themeScript());
+      expect(attr('data-palette')).toBe('script-forest');
+      expect(has('data-palette-picked')).toBe(true);
+    });
+
+    it('ignores the stored pick when persist is false', () => {
+      mockSystemDark(false);
+      localStorage.setItem('smrt-theme', JSON.stringify({ palette: 'rose' }));
+      run(themeScript({ persist: false }));
+      expect(has('data-palette')).toBe(false);
+      expect(has('data-palette-picked')).toBe(false);
+    });
+
+    it('stamps no palette for a brand theme with fixed colours', () => {
+      mockSystemDark(false);
+      localStorage.setItem(
+        'smrt-theme',
+        JSON.stringify({ preset: 'happyvertical', palette: 'rose' }),
+      );
+      run(themeScript());
+      expect(attr('data-theme')).toBe('happyvertical');
+      expect(has('data-palette')).toBe(false);
+      expect(has('data-palette-picked')).toBe(false);
+    });
   });
 });

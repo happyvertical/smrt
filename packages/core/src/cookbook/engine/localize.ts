@@ -101,6 +101,8 @@ const RECEIPT_VARIABLES: Readonly<
   'cookbook.receipts.kept': { names: 'string' },
   'cookbook.receipts.theme.brand': { color: 'string' },
   'cookbook.receipts.theme.preset': { name: 'string' },
+  'cookbook.receipts.theme.palette': { name: 'string' },
+  'cookbook.receipts.theme.palette_default': {},
   'cookbook.receipts.settings.currency': { value: 'string' },
   'cookbook.receipts.settings.taxRate': { value: 'string' },
   'cookbook.receipts.settings.paymentTerms': { value: 'string' },

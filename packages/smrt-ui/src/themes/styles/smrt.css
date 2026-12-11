@@ -625,13 +625,19 @@
   background: var(--smrt-color-outline-variant);
   overflow: hidden;
 }
+[data-color-scheme="dark"] .smrt-scope-fill {
+  --smrt-scope-fill-start: var(--smrt-color-inverse-primary);
+}
 .smrt-scope-fill {
   display: block;
   height: 100%;
   width: 0;
+  /* The darker start follows the palette: in dark it mixes toward the light
+     scheme's primary (inverse-primary), in light the start is the primary. */
+  --smrt-scope-fill-start: var(--smrt-color-primary);
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--smrt-color-primary) 80%, #1d4ed8),
+    color-mix(in srgb, var(--smrt-color-primary) 80%, var(--smrt-scope-fill-start)),
     var(--smrt-color-primary)
   );
   box-shadow: 0 0 10px color-mix(in srgb, var(--smrt-color-primary) 70%, transparent);

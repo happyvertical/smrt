@@ -436,6 +436,7 @@
       "type": "object",
       "properties": {
         "preset": { "type": "string" },
+        "palette": { "type": "string", "minLength": 1, "description": "Colour palette id, independent of the preset and scheme." },
         "colorScheme": { "enum": ["light", "dark", "system"] },
         "borderRadius": { "enum": ["none", "sm", "md", "lg", "xl", "full"] },
         "density": { "enum": ["comfortable", "touch"] },

@@ -9,12 +9,18 @@
  * match `generateThemeCSS` output verbatim, so run this after editing any
  * `src/themes/<preset>/index.ts` definition.
  *
+ * `styles/palettes.css` is written whole: it is entirely generated (the shipped
+ * palettes' rules, `generatePalettesCSS(shippedPalettes)`), so the preset files
+ * above never change when a palette is added or retuned.
+ *
  * Usage: pnpm --filter @happyvertical/smrt-ui generate:themes
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateThemeCSS } from '../src/themes/css-generator.js';
+import { generatePalettesStylesheet } from '../src/themes/palette-css.js';
+import { shippedPalettes } from '../src/themes/palettes.js';
 import { availablePresets, getTheme } from '../src/themes/registry.js';
 
 const stylesDir = join(import.meta.dirname, '../src/themes/styles');
@@ -43,3 +49,10 @@ for (const preset of availablePresets) {
   writeFileSync(file, css);
   console.log(`regenerated token blocks: src/themes/styles/${preset}.css`);
 }
+
+// Shipped palettes: one generated stylesheet, never hand-edited.
+writeFileSync(
+  join(stylesDir, 'palettes.css'),
+  generatePalettesStylesheet(shippedPalettes),
+);
+console.log('regenerated palette rules: src/themes/styles/palettes.css');

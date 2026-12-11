@@ -166,6 +166,23 @@ describe('receipt presentation provenance', () => {
       ),
     ).toContain('Net 37');
   });
+  it('reports a palette change as its own receipt part, not as a preset', () => {
+    const e = engine();
+    const set = e.run({ name: 'set_theme', input: { palette: 'teal' } });
+    if (!set.ok) throw new Error(set.error.message);
+    expect(set.receipt.summaryPresentation?.parts).toEqual([
+      {
+        key: 'cookbook.receipts.theme.palette',
+        fallback: 'teal palette',
+        variables: { name: 'teal' },
+      },
+    ]);
+    const cleared = e.run({ name: 'set_theme', input: { palette: null } });
+    if (!cleared.ok) throw new Error(cleared.error.message);
+    expect(
+      cleared.receipt.summaryPresentation?.parts.map((p) => p.key),
+    ).toEqual(['cookbook.receipts.theme.palette_default']);
+  });
   it('uses explicit theme and rounding enum keys while retaining authored values', () => {
     const e = engine();
     const result = e.run({

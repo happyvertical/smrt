@@ -71,6 +71,12 @@ export function resolveCookbookTheme(
       ? { contrast: theme.contrast }
       : {}),
   };
+  // Independent of the preset and a brand colour. An id the provider does not
+  // know renders as its default palette, so it is passed through as written.
+  const palette =
+    typeof theme?.palette === 'string' && theme.palette
+      ? { palette: theme.palette }
+      : {};
   const primary = theme?.custom ? normalizeHex(theme.custom.primary) : null;
   const font = theme?.fontFamily ?? theme?.custom?.fontFamily;
   const fontFamily =
@@ -81,6 +87,7 @@ export function resolveCookbookTheme(
     return {
       preset: brandThemeId(primary, fontFamily),
       colorScheme,
+      ...palette,
       ...shape,
       brand: { primary, ...(fontFamily ? { fontFamily } : {}) },
     };
@@ -88,6 +95,7 @@ export function resolveCookbookTheme(
   return {
     preset: theme?.preset || DEFAULT_THEME_PRESET,
     colorScheme,
+    ...palette,
     ...shape,
     ...(fontFamily ? { fontFamily } : {}),
   };

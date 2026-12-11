@@ -258,6 +258,22 @@ describe('CookbookApp', () => {
     });
   });
 
+  it('passes the cookbook palette to the theme provider as the app default', async () => {
+    const themed: Cookbook = {
+      ...cookbook,
+      theme: { preset: 'glass', palette: 'teal' },
+    };
+    render(Harness, { cookbook: themed, catalog, sectionId: 'custom:shop' });
+    await screen.findByRole('heading', { level: 1, name: 'Shop' });
+    await waitFor(() => {
+      const root = document.querySelector<HTMLElement>(
+        '[data-smrt-component="ThemeProvider"]',
+      );
+      expect(root?.getAttribute('data-palette')).toBe('teal');
+      expect(root?.hasAttribute('data-palette-picked')).toBe(false);
+    });
+  });
+
   it('hands overview edits to oncookbookchange', async () => {
     const changes: Cookbook[] = [];
     render(Harness, {

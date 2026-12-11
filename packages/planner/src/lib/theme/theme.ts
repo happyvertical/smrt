@@ -1,4 +1,7 @@
-import { availablePresets } from '@happyvertical/smrt-ui/themes/presets';
+import {
+  availablePalettes,
+  availablePresets,
+} from '@happyvertical/smrt-ui/themes/presets';
 import { english, type PlannerTranslate } from '../i18n/translate.js';
 
 /**
@@ -29,6 +32,8 @@ export type ContrastSetting = 'auto' | 'standard' | 'more';
 export interface ThemeSetting {
   /** A built-in smrt-ui preset; the default when absent. */
   preset?: string;
+  /** A smrt-ui colour palette id, independent of the preset; absent keeps the app default. */
+  palette?: string;
   colorScheme?: ColorSchemeSetting;
   /** Corner radius; absent keeps the preset's own. */
   borderRadius?: BorderRadiusSetting;
@@ -46,6 +51,8 @@ export interface ThemeSetting {
 
 /** smrt-ui's built-in presets (its Node-safe `themes/presets` subpath). */
 export const THEME_PRESETS: readonly string[] = availablePresets;
+/** smrt-ui's shipped palettes (its Node-safe `themes/presets` subpath). */
+export const THEME_PALETTES: readonly string[] = availablePalettes;
 export const DEFAULT_PRESET = 'glass';
 export const DEFAULT_COLOR_SCHEME: ColorSchemeSetting = 'system';
 export const COLOR_SCHEMES: readonly ColorSchemeSetting[] = [
@@ -129,6 +136,21 @@ export function parseTheme(
       };
     }
     theme.preset = value.preset;
+  }
+  if (value.palette !== undefined) {
+    if (
+      typeof value.palette !== 'string' ||
+      !THEME_PALETTES.includes(value.palette)
+    ) {
+      return {
+        ok: false,
+        error: t('planner.copy.the_theme_value1_must_be_one_of_value2_4f00bb', {
+          value1: 'palette',
+          value2: THEME_PALETTES.join(', '),
+        }),
+      };
+    }
+    theme.palette = value.palette;
   }
   if (value.colorScheme !== undefined) {
     if (!COLOR_SCHEMES.includes(value.colorScheme as ColorSchemeSetting)) {
@@ -235,6 +257,7 @@ export function themeEquals(
 function canonical(theme: ThemeSetting | undefined) {
   return {
     preset: theme?.preset ?? DEFAULT_PRESET,
+    palette: theme?.palette ?? null,
     colorScheme: theme?.colorScheme ?? DEFAULT_COLOR_SCHEME,
     borderRadius: theme?.borderRadius ?? null,
     density: theme?.density ?? null,
@@ -252,6 +275,7 @@ export function compactTheme(
   if (!theme) return undefined;
   const out: ThemeSetting = {};
   if (theme.preset) out.preset = theme.preset;
+  if (theme.palette) out.palette = theme.palette;
   if (theme.colorScheme) out.colorScheme = theme.colorScheme;
   if (theme.borderRadius) out.borderRadius = theme.borderRadius;
   if (theme.density) out.density = theme.density;
@@ -268,5 +292,6 @@ export function describeTheme(theme: ThemeSetting | undefined): string {
   const base = theme?.custom
     ? `brand colour ${theme.custom.primary}`
     : (theme?.preset ?? DEFAULT_PRESET);
-  return scheme === 'system' ? base : `${base}, ${scheme}`;
+  const look = theme?.palette ? `${base}, ${theme.palette} palette` : base;
+  return scheme === 'system' ? look : `${look}, ${scheme}`;
 }

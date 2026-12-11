@@ -328,6 +328,63 @@ describe('commands', () => {
     expect(restored.cookbook().theme).toBeUndefined();
   });
 
+  it('round-trips a palette through set_theme, kept across presets and brand colours', () => {
+    const e = engine();
+    ok(
+      e.run({ name: 'set_theme', input: { preset: 'glass', palette: 'teal' } }),
+    );
+    expect(e.cookbook().theme).toEqual({ preset: 'glass', palette: 'teal' });
+    expect(e.snapshot().theme).toMatchObject({ palette: 'teal' });
+    expect(e.snapshot().theme.text).toBe('glass, teal palette');
+    ok(e.run({ name: 'set_theme', input: { preset: 'studio' } }));
+    expect(e.cookbook().theme?.palette).toBe('teal');
+    ok(e.run({ name: 'set_theme', input: { primary: '#abcdef' } }));
+    expect(e.cookbook().theme?.palette).toBe('teal');
+    const exported = ok(e.run({ name: 'export_cookbook', input: {} })).data as {
+      text: string;
+    };
+    expect(JSON.parse(exported.text).theme.palette).toBe('teal');
+    const restored = createCookbookEngine({ catalog, state: e.state() });
+    expect(restored.cookbook().theme?.palette).toBe('teal');
+    ok(restored.run({ name: 'set_theme', input: { palette: 'teal' } }));
+    expect(restored.cookbook().theme?.palette).toBe('teal');
+    ok(restored.run({ name: 'set_theme', input: { palette: null } }));
+    expect(restored.cookbook().theme?.palette).toBeUndefined();
+    expect(restored.snapshot().theme.palette).toBeNull();
+  });
+
+  it('leaves the palette untouched when set_theme does not name one, and reset_theme drops it', () => {
+    const e = engine();
+    ok(e.run({ name: 'set_theme', input: { palette: 'rose' } }));
+    ok(e.run({ name: 'set_theme', input: { colorScheme: 'dark' } }));
+    expect(e.cookbook().theme).toEqual({
+      palette: 'rose',
+      colorScheme: 'dark',
+    });
+    ok(e.run({ name: 'reset_theme', input: {} }));
+    expect(e.cookbook().theme).toBeUndefined();
+  });
+
+  it('rejects an empty or non-string palette, and one outside the catalog list', () => {
+    const e = engine();
+    for (const palette of ['', 7]) {
+      const result = e.run({ name: 'set_theme', input: { palette } });
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error.code).toBe('invalid_input');
+    }
+    const unknown = e.run({ name: 'set_theme', input: { palette: 'neon' } });
+    expect(unknown.ok).toBe(false);
+    expect(e.cookbook().theme).toBeUndefined();
+    const custom = createCookbookEngine({
+      catalog: { ...catalog, themePalettes: ['blue', 'forest'] },
+    });
+    ok(custom.run({ name: 'set_theme', input: { palette: 'forest' } }));
+    expect(custom.cookbook().theme?.palette).toBe('forest');
+    expect(
+      custom.run({ name: 'set_theme', input: { palette: 'teal' } }).ok,
+    ).toBe(false);
+  });
+
   it('rejects radius, density and contrast values outside their enums', () => {
     const e = engine();
     for (const input of [
@@ -578,7 +635,7 @@ describe('commands', () => {
         ...engine().cookbook(),
         recipes: ['commerce.sales'],
         features: ['@x/y:Z'],
-        theme: { preset: 'neon' },
+        theme: { preset: 'neon', palette: 'neon' },
         layout: {
           version: 1,
           hidden: ['item:ghost'],
@@ -598,6 +655,7 @@ describe('commands', () => {
       'unknown_layout_id',
       'unknown_layout_id',
       'unknown_model',
+      'unknown_palette',
       'unknown_preset',
     ]);
     expect(
@@ -1249,6 +1307,19 @@ describe('schema portability', () => {
     expect(font).toMatchObject({ type: ['string', 'null'], minLength: 1 });
     expect(font).not.toHaveProperty('anyOf');
     const props = tool('set_theme').properties;
+    expect(props.palette).toMatchObject({
+      enum: ['blue', 'violet', 'teal', 'green', 'orange', 'rose', null],
+    });
+    expect(props.palette).not.toHaveProperty('anyOf');
+    const hosted = buildCommandTools({
+      ...catalog,
+      themePalettes: ['blue', 'forest'],
+    }).find((t) => t.name === 'set_theme')?.inputSchema as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(hosted.properties.palette).toMatchObject({
+      enum: ['blue', 'forest', null],
+    });
     expect(props.borderRadius).toMatchObject({
       enum: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
     });

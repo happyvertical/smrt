@@ -315,6 +315,7 @@ setCookbookContext({
     emit();
   }}
   {preset}
+  palette={shell.theme.palette ?? shellProps.palette}
   colorScheme={shell.theme.colorScheme}
   borderRadius={shell.theme.borderRadius}
   density={shell.theme.density}

@@ -21,6 +21,12 @@ an open menu, a toast, heading stack and tabular figures) so every preset is rev
 content. `e2e/theme-gallery.spec.ts` screenshots five presets x light/dark at 1280 px plus five
 phone (375 px, dark) variants and compares them (`maxDiffPixelRatio` 0.01).
 
+Add `controls=1` (`/theme-gallery?controls=1`) for a sticky review toolbar of three selects (theme,
+palette, scheme; palette is disabled for `happyvertical`, which ignores palettes); each changes only
+its own param, so the URL stays shareable. The toolbar is off by default so the baselines are unchanged. The
+URL is the only source of truth here: the gallery clears the viewer's stored `smrt-theme` preference
+on load, and the toolbar selects do full page loads.
+
 Update baselines after an intentional visual change:
 
 ```bash
