@@ -12,8 +12,9 @@
  *
  * Presets spread `roleColors.light` / `roleColors.dark` into their palettes;
  * surfaces, outlines, scrim and shadow stay per preset. The values were tuned
- * against the smrt preset's surfaces; `shared-role-colors.test.ts` checks the
- * pairs against every sharing preset's own surfaces.
+ * against the smrt preset's surfaces; `shared-role-colors.test.ts` pins every
+ * sharing preset to this set and `primary-text-contrast.test.ts` checks
+ * primary/onPrimary contrast against each preset's own surfaces.
  */
 
 import type { ColorPalette } from './types.js';
