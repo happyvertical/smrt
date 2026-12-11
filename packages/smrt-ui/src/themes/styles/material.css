@@ -297,6 +297,12 @@
   --smrt-z-index-loading: 1700;
   --smrt-ground-image: none;
   --smrt-ground-content-fill: var(--smrt-surface-ground);
+  --smrt-chrome-fill: var(--smrt-glass-surface);
+  --smrt-chrome-sidebar-fill: var(--smrt-surface-panel);
+  --smrt-chrome-radius: 0;
+  --smrt-chrome-rim: 0 0 0 0 transparent;
+  --smrt-chrome-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-chrome-sidebar-backdrop-filter: none;
   --smrt-surface-ground: #f6f8fc;
   --smrt-surface-panel: #ffffff;
   --smrt-surface-control: #e8eaed;
@@ -572,6 +578,12 @@
   --smrt-z-index-loading: 1700;
   --smrt-ground-image: none;
   --smrt-ground-content-fill: var(--smrt-surface-ground);
+  --smrt-chrome-fill: var(--smrt-glass-surface);
+  --smrt-chrome-sidebar-fill: var(--smrt-surface-panel);
+  --smrt-chrome-radius: 0;
+  --smrt-chrome-rim: 0 0 0 0 transparent;
+  --smrt-chrome-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-chrome-sidebar-backdrop-filter: none;
   --smrt-surface-ground: #121316;
   --smrt-surface-panel: #1b1c20;
   --smrt-surface-control: #26282c;

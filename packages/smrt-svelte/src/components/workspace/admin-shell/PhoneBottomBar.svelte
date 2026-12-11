@@ -160,9 +160,11 @@ function accessibleName(item: PhoneBottomBarEntry): string {
 @layer smrt.theme {
   .smrt-phone-bottom-bar {
     border-block-start: var(--smrt-hairline);
-    background: var(--smrt-glass-surface);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    border-radius: var(--smrt-chrome-radius);
+    box-shadow: var(--smrt-chrome-rim);
+    background: var(--smrt-chrome-fill);
+    -webkit-backdrop-filter: var(--smrt-chrome-backdrop-filter);
+    backdrop-filter: var(--smrt-chrome-backdrop-filter);
   }
   .smrt-phone-bottom-bar__item {
     border: 0;

@@ -2867,15 +2867,22 @@ import { resolveShellPanelLabel } from "./settings.js";
     border-block-end: var(--smrt-hairline);
     /* Glass chrome: translucent with blur in the Glass preset, the opaque
     panel surface (blur 0) everywhere else. */
-    background: var(--smrt-glass-surface);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    background: var(--smrt-chrome-fill);
+    -webkit-backdrop-filter: var(--smrt-chrome-backdrop-filter);
+    backdrop-filter: var(--smrt-chrome-backdrop-filter);
+    border-radius: var(--smrt-chrome-radius);
+    box-shadow: var(--smrt-chrome-rim);
     color: var(--smrt-color-on-surface);
   }
   .smrt-admin-shell__edge--top {
     border-block-end: var(--smrt-hairline);
   }
   .smrt-admin-shell__edge--left {
+    background: var(--smrt-chrome-sidebar-fill);
+    border-radius: var(--smrt-chrome-radius);
+    box-shadow: var(--smrt-chrome-rim);
+    -webkit-backdrop-filter: var(--smrt-chrome-sidebar-backdrop-filter);
+    backdrop-filter: var(--smrt-chrome-sidebar-backdrop-filter);
     border-inline-end: var(--smrt-hairline);
   }
   .smrt-admin-shell__edge--right {

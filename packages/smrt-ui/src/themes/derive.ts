@@ -9,7 +9,7 @@
  */
 
 import { hexToRgb } from '../utils/theme/color.js';
-import { noInsetHighlight } from './shared.js';
+import { noInsetHighlight, noShadow } from './shared.js';
 import type {
   ColorPalette,
   ControlTokens,
@@ -180,6 +180,13 @@ export function generateBaselineVariables(
     // Surface ladder
     [`${prefix}-ground-image`]: 'none',
     [`${prefix}-ground-content-fill`]: `var(${prefix}-surface-ground)`,
+    // Neutral chrome hooks: keep header and sidebar paint independent.
+    [`${prefix}-chrome-fill`]: `var(${prefix}-glass-surface)`,
+    [`${prefix}-chrome-sidebar-fill`]: `var(${prefix}-surface-panel)`,
+    [`${prefix}-chrome-radius`]: '0',
+    [`${prefix}-chrome-rim`]: noShadow,
+    [`${prefix}-chrome-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
+    [`${prefix}-chrome-sidebar-backdrop-filter`]: 'none',
     [`${prefix}-surface-ground`]: surfaces.ground,
     [`${prefix}-surface-panel`]: surfaces.panel,
     [`${prefix}-surface-control`]: surfaces.control,
