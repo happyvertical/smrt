@@ -152,6 +152,9 @@ const resolved = $derived(theme.state.resolvedScheme);
 }
 
 @layer smrt.theme {
+  .smrt-app-shell-appearance__group {
+    border: 0;
+  }
   .smrt-app-shell-appearance__tile,
   .smrt-app-shell-appearance__scheme {
     border: thin solid var(--smrt-color-outline-variant);

@@ -33,6 +33,11 @@ import { appearanceScript } from '#lib/ui/theme.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
+// The element is assembled from pieces: a literal closing script tag inside a
+// component's script block would end it.
+const lookScript = $derived(
+  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme })}</${'script'}>`,
+);
 const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
 const shellT = localeStore.t;
 const { changesApi } = $derived(
@@ -196,7 +201,7 @@ onMount(() => {
   {@html accentStyleTag(data.accentCss)}
   <!-- The look (the owner's choice over the product's default theme), stamped
        before first paint: validated preset and scheme names only. -->
-  {@html `<script>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme })}</script>`}
+  {@html lookScript}
 </svelte:head>
 
 <AppShell
