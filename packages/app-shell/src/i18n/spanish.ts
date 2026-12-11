@@ -84,7 +84,15 @@ export const spanishMessages = {
   'app_shell.page.choose_a_look': 'Elige un aspecto',
   'app_shell.welcome.continue': 'Continuar',
   'app_shell.welcome.steps': 'Pasos de bienvenida',
-  'app_shell.welcome.step_start': 'Cómo empezar',
+  'app_shell.welcome.drop_zone_label': 'Zona para soltar hojas de cálculo',
+  'app_shell.welcome.drop_a_spreadsheet':
+    'Suelta una hoja de cálculo aquí o elige un archivo',
+  'app_shell.welcome.drop_to_import': 'Suelta para importar',
+  'app_shell.welcome.choose_file': 'Elegir archivo',
+  'app_shell.welcome.start_fresh': 'Empezar de cero',
+  'app_shell.welcome.import_later':
+    'Puedes importar hojas de cálculo en cualquier momento, desde Importar libro en el menú.',
+  'app_shell.welcome.step_start': 'Cómo quieres empezar',
   'app_shell.welcome.step_connect': 'Conecta tu IA',
   'app_shell.welcome.step_look': 'Elige un aspecto',
   'app_shell.welcome.use_key_title': 'Usar una clave de API',

@@ -3,6 +3,7 @@ import {
   formatLocalizedNumber,
   useI18n as useShellI18n,
 } from '@happyvertical/smrt-ui/i18n';
+import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -51,7 +52,8 @@ let keyForm = $state(false);
 // Step 1: the owner has chosen a look, so Skip reads Continue.
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
-let start = $state<'fresh' | 'spreadsheet'>('fresh');
+let dragging = $state(false);
+let fileInput: HTMLInputElement | undefined = $state();
 let busy = $state(false);
 let error = $state('');
 let heading: HTMLHeadingElement | undefined = $state();
@@ -68,11 +70,6 @@ async function finish() {
   error = '';
   try {
     await completeFresh();
-    if (start === 'spreadsheet' && !hosted) {
-      await invalidateAll();
-      await goto('/import');
-      return;
-    }
     // Land in the shell with the assistant open and ready to use.
     await invalidateAll();
     await goto('/');
@@ -84,6 +81,51 @@ async function finish() {
       e instanceof OnboardingError
         ? e.message
         : ShellM['app_shell.page.something_went_wrong'];
+  } finally {
+    busy = false;
+  }
+}
+
+// Hand a dropped or chosen workbook to the importer the Import page uses: the
+// same endpoint and the same file type and size limits.
+async function importFile(file: File | undefined) {
+  if (!file || busy) return;
+  error = '';
+  if (!file.name.toLowerCase().endsWith('.xlsx')) {
+    error = ShellM['app_shell.page.choose_an_excel_workbook_saved_as_xlsx'];
+    return;
+  }
+  if (file.size > IMPORT_MAX_BYTES) {
+    error =
+      ShellM[
+        'app_shell.page.this_workbook_is_larger_than_25_mb_save_a_smaller_workbook_and_try_again'
+      ];
+    return;
+  }
+  busy = true;
+  try {
+    await completeFresh();
+    const response = await fetch('/api/shell/import', {
+      method: 'POST',
+      headers: {
+        'content-type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      body: file,
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(
+        body.error ??
+          shellT(ShellM['app_shell.page.the_import_could_not_start']),
+      );
+    await invalidateAll();
+    await goto('/import');
+  } catch (e) {
+    error =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_import_could_not_start_please_try_again'];
   } finally {
     busy = false;
   }
@@ -173,39 +215,34 @@ async function skip() {
         />
       {/if}
     </section>
-  {:else}
-    <form
-      class="smrt-app-shell__card"
-      onsubmit={(e) => {
-        e.preventDefault();
-        void finish();
-      }}
+  {:else if !hosted}
+    <section
+      class="smrt-app-shell__card smrt-app-shell-welcome__drop"
+      class:smrt-app-shell-welcome__drop-over={dragging}
+      aria-label={shellT(ShellM["app_shell.welcome.drop_zone_label"])}
+      ondragover={(event) => { event.preventDefault(); dragging = true; }}
+      ondragleave={() => { dragging = false; }}
+      ondrop={(event) => { event.preventDefault(); dragging = false; void importFile(event.dataTransfer?.files[0]); }}
     >
-      <fieldset>
-        <legend class="smrt-app-shell__sr-only">{shellT(ShellM["app_shell.page.starting_point"])}</legend>
-        <label class="smrt-app-shell__choice" class:smrt-app-shell__choice-on={start === 'fresh'}>
-          <input type="radio" name="start" value="fresh" bind:group={start} />
-          <span>
-            <strong>{shellT(ShellM["app_shell.page.fresh"])}</strong>
-            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.start_with_an_empty_app_tell_the_assistant_what_to_build"])}</span>
-          </span>
-        </label>
-        {#if !hosted}
-          <label class="smrt-app-shell__choice" class:smrt-app-shell__choice-on={start === 'spreadsheet'}>
-            <input type="radio" name="start" value="spreadsheet" bind:group={start} />
-            <span>
-              <strong>{shellT(ShellM["app_shell.page.from_a_spreadsheet"])}</strong>
-              <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.bring_an_excel_workbook_in_then_review_and_apply_it"])}</span>
-            </span>
-          </label>
-        {/if}
-      </fieldset>
-      <div class="smrt-app-shell-welcome__actions">
-        <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy}>
-          {busy ? shellT(ShellM["app_shell.page.starting"]) : shellT(ShellM["app_shell.page.start"])}
-        </button>
-      </div>
-    </form>
+      <p class="smrt-app-shell-welcome__drop-text">
+        {dragging ? shellT(ShellM["app_shell.welcome.drop_to_import"]) : shellT(ShellM["app_shell.welcome.drop_a_spreadsheet"])}
+      </p>
+      <button type="button" class="smrt-app-shell__btn" onclick={() => fileInput?.click()} disabled={busy}>{shellT(ShellM["app_shell.welcome.choose_file"])}</button>
+      <input
+        bind:this={fileInput}
+        class="smrt-app-shell__sr-only"
+        type="file"
+        tabindex="-1"
+        aria-hidden="true"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        disabled={busy}
+        onchange={(event) => {
+          const input = event.currentTarget;
+          void importFile(input.files?.[0]);
+          input.value = '';
+        }}
+      />
+    </section>
   {/if}
 
   <div class="smrt-app-shell-welcome__footer">
@@ -214,6 +251,9 @@ async function skip() {
     {/if}
     {#if step === 1}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
+    {:else if step === 3}
+      <p class="smrt-app-shell__muted smrt-app-shell-welcome__note">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
+      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={finish} disabled={busy}>{busy ? shellT(ShellM["app_shell.page.starting"]) : shellT(ShellM["app_shell.welcome.start_fresh"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
     {:else}
       <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
     {/if}
@@ -251,6 +291,28 @@ async function skip() {
   /* Back sits bottom-left, Skip / Continue bottom-right, on one row. */
   .smrt-app-shell-welcome__back {
     margin-inline-end: auto;
+  }
+  .smrt-app-shell-welcome__drop {
+    display: grid;
+    justify-items: center;
+    gap: var(--smrt-spacing-md, 0.75rem);
+    padding-block: var(--smrt-spacing-8, 2.5rem);
+    border: 0.125rem dashed var(--smrt-color-outline-variant);
+    text-align: center;
+  }
+  .smrt-app-shell-welcome__drop-over {
+    border-color: var(--smrt-color-primary);
+    background: var(--smrt-color-primary-container);
+    color: var(--smrt-color-on-primary-container);
+  }
+  .smrt-app-shell-welcome__drop-text {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+  .smrt-app-shell-welcome__note {
+    margin: 0;
+    margin-inline-end: auto;
+    align-self: center;
   }
   .smrt-app-shell-welcome__arrow {
     display: inline-block;

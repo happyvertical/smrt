@@ -85,7 +85,15 @@ export const M = defineMessages({
   'app_shell.page.choose_a_look': 'Choose a look',
   'app_shell.welcome.continue': 'Continue',
   'app_shell.welcome.steps': 'Welcome steps',
-  'app_shell.welcome.step_start': 'How to start',
+  'app_shell.welcome.drop_zone_label': 'Spreadsheet drop zone',
+  'app_shell.welcome.drop_a_spreadsheet':
+    'Drop a spreadsheet here, or choose a file',
+  'app_shell.welcome.drop_to_import': 'Drop to import',
+  'app_shell.welcome.choose_file': 'Choose file',
+  'app_shell.welcome.start_fresh': 'Start fresh',
+  'app_shell.welcome.import_later':
+    'You can import spreadsheets any time later, from Import workbook in the menu.',
+  'app_shell.welcome.step_start': 'How do you want to start',
   'app_shell.welcome.step_connect': 'Connect your AI',
   'app_shell.welcome.step_look': 'Choose a look',
   'app_shell.welcome.use_key_title': 'Use an API key',
