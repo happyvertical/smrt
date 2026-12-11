@@ -120,6 +120,17 @@ green is a lamp/marker/fill and never a text color, dark keeps a blue-graphite
 cast with both accent hues, focus is a 2px amber outline with offset, and every
 other text pairing clears WCAG AA in both schemes.
 
+**Palettes (#6137)** are a third independent choice (preset, palette, scheme): a
+complete role-colour set (`palettes.ts`; `blue` is exactly `role-colors.ts`), selected
+by id (`ThemeProvider` `palette` prop = app default; context `setPalette`/`clearPalette` =
+the user's pick, stored as `palette` in the preferences object). One generator
+(`palette-tokens.ts`, `palette-css.ts`) feeds `styles/palettes.css` (generated, never
+hand-edited), the provider's inline path and the style element for custom registered
+palettes. `happyvertical` has `fixedPalette`. The order is preset < app default palette <
+`primaryColor`/product accent < user pick (`data-palette-picked`); specificity numbers and
+the app-shell accent guidance are in `src/themes/README.md` "Palettes". Never bake a role
+hue into a literal: use `var(--smrt-color-*)`.
+
 ## Rules
 
 - **Styling hooks are public API.** Every exported component's root carries
