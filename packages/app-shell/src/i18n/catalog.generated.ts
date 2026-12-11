@@ -2429,6 +2429,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'See History',
     },
     {
+      key: 'app_shell.layout.skip_to_main',
+      locale: 'en',
+      template: 'Skip to main content',
+    },
+    {
       key: 'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply',
       locale: 'en',
       template:

@@ -141,6 +141,11 @@ const onboarding = $derived(
   !data.onboardingComplete || page.url.pathname === '/welcome',
 );
 // The attention and changes links (they lived in the header band) sit with the sidebar.
+// The setup and welcome pages are focused flows: no sidebar, rail, edge toggles
+// or tab bar. Chrome returns as soon as the owner leaves them.
+const focused = $derived(
+  page.route.id?.startsWith('/setup') || page.route.id?.startsWith('/welcome'),
+);
 const showStatusLinks = $derived(isOwner && !plugin && !onboarding);
 const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
 // The chat column's open/closed choice, kept per owner on this device.
@@ -206,6 +211,7 @@ onMount(() => {
   {@html lookScript}
 </svelte:head>
 
+<a class="smrt-app-shell-layout__skip" href="#smrt-admin-shell-main">{shellT(ShellM["app_shell.layout.skip_to_main"])}</a>
 <AppShell
   i18n={data.i18n}
   preset={data.appearance.preset}
@@ -224,7 +230,7 @@ onMount(() => {
   config={{ left: { initial: 'collapsed' } }}
   sidebarFooterDivider={false}
   phoneTabBar
-  chrome={!page.route.id?.startsWith('/setup')}
+  chrome={!focused}
   panelEnabled={plan.chat}
   panelLabel={shellT(ShellM["app_shell.layout.assistant"])}
   panelSide="end"
@@ -260,6 +266,17 @@ onMount(() => {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-app-shell-layout__skip {
+    position: absolute;
+    inset-block-start: var(--smrt-spacing-2);
+    inset-inline-start: var(--smrt-spacing-2);
+    z-index: var(--smrt-z-index-toast);
+    padding: var(--smrt-spacing-2) var(--smrt-spacing-4);
+    transform: translateY(-300%);
+  }
+  .smrt-app-shell-layout__skip:focus {
+    transform: none;
+  }
   .smrt-app-shell-layout__sr-only {
     position: absolute;
     width: 1px;
@@ -287,6 +304,12 @@ onMount(() => {
 }
 
 @layer smrt.theme {
+  .smrt-app-shell-layout__skip {
+    border-radius: var(--smrt-radius-md);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+    border: thin solid var(--smrt-color-outline);
+  }
   :global(.smrt-admin-shell nav.smrt-tenant-nav a[href] small) {
     color: var(--smrt-color-warning);
   }

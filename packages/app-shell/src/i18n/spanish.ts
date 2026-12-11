@@ -298,6 +298,7 @@ export const spanishMessages = {
     'El modo de voz todavía no está disponible',
   'app_shell.layout.voice_mode': 'Modo de voz',
   'app_shell.layout.assistant': 'Asistente',
+  'app_shell.layout.skip_to_main': 'Saltar al contenido principal',
   'app_shell.layout.my_app': 'Mi aplicación',
   'app_shell.layout.see_history': 'Ver historial',
   'app_shell.layout.applied_your_app_is_live':

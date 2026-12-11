@@ -109,7 +109,7 @@ async function skip() {
 
 <svelte:head><title>{shellT(ShellM["app_shell.page.welcome"])}</title></svelte:head>
 
-<div class="smrt-app-shell__page smrt-app-shell-welcome__welcome">
+<main id="smrt-admin-shell-main" tabindex="-1" class="smrt-app-shell__page smrt-app-shell-welcome__welcome">
   <header class="smrt-app-shell-welcome__head">
       <Stepper
         label={shellT(ShellM['app_shell.welcome.steps'])}
@@ -219,7 +219,7 @@ async function skip() {
   </div>
 
   <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{localizeStoredMessage(error,shellT)}</p>
-</div>
+</main>
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

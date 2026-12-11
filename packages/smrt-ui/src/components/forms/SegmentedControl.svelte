@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/use-i18n.js';
 const i18n = useI18n();
 
 import { tick, untrack } from 'svelte';
+import Icon from '../display/Icon.svelte';
 import {
   emitControlChange,
   highlightControl,
@@ -36,6 +37,11 @@ export interface Props {
   required?: boolean;
   /** Blocks interaction and submission of this control. */
   disabled?: boolean;
+  /**
+   * Show only each option's icon (`icon` or `iconPath`). The label stays as
+   * the accessible name and as a tooltip on hover and keyboard focus.
+   */
+  iconOnly?: boolean;
   /** Makes the control stretch to full container width. */
   fullWidth?: boolean;
   /** Registers this control for agent interaction; omit or pass false to exclude. */
@@ -53,6 +59,7 @@ let {
   required = false,
   disabled = false,
   fullWidth = false,
+  iconOnly = false,
   interaction,
   onvaluechange,
   class: className = '',
@@ -239,24 +246,67 @@ useControlRegistration(() => {
   };
 });
 </script>
-<div bind:this={rootEl} data-density={density} class="smrt-segmented-control__root {className}" class:smrt-segmented-control__full-width={fullWidth} role="radiogroup" tabindex="-1" aria-label={label} aria-required={required} onkeydown={handleKeydown} data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
+<div bind:this={rootEl} data-density={density} class="smrt-segmented-control__root {className}" class:smrt-segmented-control__full-width={fullWidth} class:smrt-segmented-control__icon-only={iconOnly} role="radiogroup" tabindex="-1" aria-label={label} aria-required={required} onkeydown={handleKeydown} data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={interaction === false ? undefined : interaction?.subject?.type}
   data-smrt-subject-id={interaction === false ? undefined : interaction?.subject?.id} data-smrt-component="SegmentedControl">
   {#each options as option, index (option.value)}
-    <label class:smrt-segmented-control__selected={selectedOption === option} class:smrt-segmented-control__disabled={disabled || option.disabled} data-smrt-part="option">
+    <label class:smrt-segmented-control__selected={selectedOption === option} class:smrt-segmented-control__disabled={disabled || option.disabled} data-tooltip={iconOnly ? option.label : undefined} data-smrt-part="option">
       <input type="radio" {name} value={option.value} disabled={disabled || option.disabled}
         required={required && validationOption === option} aria-label={option.label}
         checked={selectedOption === option} aria-checked={selectedOption === option}
         tabindex={selectedOption === option || (!selectedOption && firstEnabledOption === option) ? 0 : -1}
         data-option-index={index} use:initializeRadio={option}
         onchange={() => setValue(option.value, true, false)} />
-      <span>{option.label}</span>
+      {#if option.icon || option.iconPath}
+        <span class="smrt-segmented-control__icon" data-smrt-part="icon" aria-hidden="true"><Icon name={option.icon} path={option.iconPath} size={20} /></span>
+      {/if}
+      {#if !iconOnly || !(option.icon || option.iconPath)}<span>{option.label}</span>{/if}
     </label>
   {/each}
 </div>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-segmented-control__icon {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-end: var(--smrt-spacing-2);
+  }
+  .smrt-segmented-control__icon-only .smrt-segmented-control__icon {
+    margin-inline-end: 0;
+  }
+  .smrt-segmented-control__icon-only {
+    overflow: visible;
+  }
+  .smrt-segmented-control__icon-only label {
+    min-inline-size: 2.75rem;
+    padding: 0;
+  }
+  .smrt-segmented-control__icon-only label:first-child {
+    border-start-start-radius: var(--smrt-radius-full);
+    border-end-start-radius: var(--smrt-radius-full);
+  }
+  .smrt-segmented-control__icon-only label:last-child {
+    border-start-end-radius: var(--smrt-radius-full);
+    border-end-end-radius: var(--smrt-radius-full);
+  }
+  /* Tooltip with the option's name, on hover and keyboard focus. */
+  .smrt-segmented-control__icon-only label[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    inset-block-end: calc(100% + var(--smrt-spacing-1));
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    padding: var(--smrt-spacing-1) var(--smrt-spacing-2);
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
+    z-index: var(--smrt-z-index-tooltip, 10);
+  }
+  .smrt-segmented-control__icon-only label[data-tooltip]:hover::after,
+  .smrt-segmented-control__icon-only label[data-tooltip]:has(input:focus-visible)::after {
+    visibility: visible;
+  }
   .smrt-segmented-control__root {
     display: inline-flex;
     flex-wrap: wrap;
@@ -306,6 +356,12 @@ useControlRegistration(() => {
 }
 
 @layer smrt.theme {
+  .smrt-segmented-control__icon-only label[data-tooltip]::after {
+    border-radius: var(--smrt-radius-sm);
+    background: var(--smrt-color-inverse-surface);
+    color: var(--smrt-color-inverse-on-surface);
+    font: var(--smrt-typography-label-small-font);
+  }
   .smrt-segmented-control__root {
     border: var(--smrt-hairline-strong);
     border-radius: var(--smrt-radius-full);

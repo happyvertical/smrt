@@ -5,6 +5,7 @@
   (see AppearanceSync). The welcome step and Settings > Appearance share it.
 -->
 <script lang="ts">
+import { SegmentedControl } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { getThemeContext } from '@happyvertical/smrt-ui/themes';
 import type { Snippet } from 'svelte';
@@ -31,39 +32,41 @@ const NAMES: Record<ThemePreset, string> = {
   glass: 'Glass',
   happyvertical: 'HappyVertical',
 };
-const SCHEME_LABELS: Record<ColorScheme, string> = {
-  system: ShellM['app_shell.appearance.system'],
-  light: ShellM['app_shell.appearance.light'],
-  dark: ShellM['app_shell.appearance.dark'],
-};
-const SCHEME_ORDER: readonly ColorScheme[] = ['light', 'dark', 'system'];
+const schemeOptions = $derived([
+  {
+    value: 'light',
+    label: t(ShellM['app_shell.appearance.light']),
+    icon: 'sun',
+  },
+  {
+    value: 'dark',
+    label: t(ShellM['app_shell.appearance.dark']),
+    icon: 'moon',
+  },
+  {
+    value: 'system',
+    label: t(ShellM['app_shell.appearance.system']),
+    icon: 'monitor',
+  },
+]);
 const preset = $derived(theme.state.preset);
 const colorScheme = $derived(theme.state.colorScheme);
 const resolved = $derived(theme.state.resolvedScheme);
 </script>
 
 <div class="smrt-app-shell-appearance" data-smrt-component="AppearancePicker">
-  <fieldset class="smrt-app-shell-appearance__group">
-    <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.scheme'])}</legend>
-    <div class="smrt-app-shell-appearance__schemes">
-      {#each SCHEME_ORDER as scheme (scheme)}
-        <label class="smrt-app-shell-appearance__scheme" data-selected={colorScheme === scheme}>
-          <input
-            class="smrt-app-shell__sr-only"
-            type="radio"
-            name="theme-scheme"
-            value={scheme}
-            checked={colorScheme === scheme}
-            onchange={() => {
-              theme.setColorScheme(scheme);
-              onpick?.();
-            }}
-          />
-          <span>{t(SCHEME_LABELS[scheme])}</span>
-        </label>
-      {/each}
-    </div>
-  </fieldset>
+  <div class="smrt-app-shell-appearance__scheme-row">
+    <SegmentedControl
+      iconOnly
+      label={t(ShellM['app_shell.appearance.scheme'])}
+      value={colorScheme}
+      options={schemeOptions}
+      onvaluechange={(next) => {
+        theme.setColorScheme(next as ColorScheme);
+        onpick?.();
+      }}
+    />
+  </div>
 
   <fieldset class="smrt-app-shell-appearance__group">
     <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.theme'])}</legend>
@@ -157,15 +160,6 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__name {
     text-align: center;
   }
-  .smrt-app-shell-appearance__schemes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--smrt-spacing-2);
-  }
-  .smrt-app-shell-appearance__scheme {
-    padding: var(--smrt-spacing-2) var(--smrt-spacing-4);
-    cursor: pointer;
-  }
 }
 
 @layer smrt.theme {
@@ -173,19 +167,11 @@ const resolved = $derived(theme.state.resolvedScheme);
     border: 0;
   }
   .smrt-app-shell-appearance__tile,
-  .smrt-app-shell-appearance__scheme {
-    border: thin solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-md);
-    background: var(--smrt-color-surface);
-    color: var(--smrt-color-on-surface);
-  }
-  .smrt-app-shell-appearance__tile[data-selected='true'],
-  .smrt-app-shell-appearance__scheme[data-selected='true'] {
+  .smrt-app-shell-appearance__tile[data-selected='true'] {
     border-color: var(--smrt-color-primary);
     box-shadow: inset 0 0 0 0.125rem var(--smrt-color-primary);
   }
-  .smrt-app-shell-appearance__tile:has(:focus-visible),
-  .smrt-app-shell-appearance__scheme:has(:focus-visible) {
+  .smrt-app-shell-appearance__tile:has(:focus-visible) {
     outline: medium solid var(--smrt-color-primary);
     outline-offset: 0.125rem;
   }

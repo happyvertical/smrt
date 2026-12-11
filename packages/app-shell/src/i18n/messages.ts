@@ -218,6 +218,7 @@ export const M = defineMessages({
     'Up to 20 examples are shown for each check, table and field. Each example includes the total count.',
   'app_shell.layout.applied_your_app_is_live': 'Applied. Your app is live',
   'app_shell.layout.assistant': 'Assistant',
+  'app_shell.layout.skip_to_main': 'Skip to main content',
   'app_shell.layout.my_app': 'My app',
   'app_shell.layout.reconnecting_to_your_app': 'Reconnecting to your app…',
   'app_shell.layout.see_history': 'See History',
