@@ -7,6 +7,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { getThemeContext } from '@happyvertical/smrt-ui/themes';
+import type { Snippet } from 'svelte';
 import {
   type ColorScheme,
   THEME_PRESETS,
@@ -17,8 +18,10 @@ import { M as ShellM } from '../../i18n/messages.js';
 interface Props {
   /** Called when the owner picks a preset or a colour scheme. */
   onpick?: () => void;
+  /** Reserved slot for a colour (accent) row, below the theme tiles. */
+  colour?: Snippet;
 }
-const { onpick }: Props = $props();
+const { onpick, colour }: Props = $props();
 const { t } = useI18n();
 const theme = getThemeContext();
 const NAMES: Record<ThemePreset, string> = {
@@ -40,6 +43,28 @@ const resolved = $derived(theme.state.resolvedScheme);
 </script>
 
 <div class="smrt-app-shell-appearance" data-smrt-component="AppearancePicker">
+  <fieldset class="smrt-app-shell-appearance__group">
+    <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.scheme'])}</legend>
+    <div class="smrt-app-shell-appearance__schemes">
+      {#each SCHEME_ORDER as scheme (scheme)}
+        <label class="smrt-app-shell-appearance__scheme" data-selected={colorScheme === scheme}>
+          <input
+            class="smrt-app-shell__sr-only"
+            type="radio"
+            name="theme-scheme"
+            value={scheme}
+            checked={colorScheme === scheme}
+            onchange={() => {
+              theme.setColorScheme(scheme);
+              onpick?.();
+            }}
+          />
+          <span>{t(SCHEME_LABELS[scheme])}</span>
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+
   <fieldset class="smrt-app-shell-appearance__group">
     <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.theme'])}</legend>
     <div class="smrt-app-shell-appearance__tiles">
@@ -73,27 +98,8 @@ const resolved = $derived(theme.state.resolvedScheme);
     </div>
   </fieldset>
 
-  <fieldset class="smrt-app-shell-appearance__group">
-    <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.scheme'])}</legend>
-    <div class="smrt-app-shell-appearance__schemes">
-      {#each SCHEME_ORDER as scheme (scheme)}
-        <label class="smrt-app-shell-appearance__scheme" data-selected={colorScheme === scheme}>
-          <input
-            class="smrt-app-shell__sr-only"
-            type="radio"
-            name="theme-scheme"
-            value={scheme}
-            checked={colorScheme === scheme}
-            onchange={() => {
-              theme.setColorScheme(scheme);
-              onpick?.();
-            }}
-          />
-          <span>{t(SCHEME_LABELS[scheme])}</span>
-        </label>
-      {/each}
-    </div>
-  </fieldset>
+  <!-- Colour (accent) row: reserved slot, filled once the colour model is confirmed. -->
+  {#if colour}{@render colour()}{/if}
 </div>
 
 <style>

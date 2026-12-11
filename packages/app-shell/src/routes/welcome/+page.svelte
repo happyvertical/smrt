@@ -126,11 +126,6 @@ async function skip() {
         {step === 1 ? shellT(ShellM["app_shell.page.choose_a_look"]) : step === 2 ? (keyForm ? shellT(ShellM["app_shell.welcome.use_key_title"]) : shellT(ShellM["app_shell.page.connect_your_ai"])) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
       </h1>
 
-        {#if step === 1 && lookPicked}
-          <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])}</button>
-        {:else}
-          <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
-        {/if}
       </div>
   </header>
 
@@ -215,6 +210,14 @@ async function skip() {
     </form>
   {/if}
 
+  <div class="smrt-app-shell-welcome__footer">
+    {#if step === 1 && lookPicked}
+      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])}</button>
+    {:else}
+      <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
+    {/if}
+  </div>
+
   <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{localizeStoredMessage(error,shellT)}</p>
 </div>
 
@@ -236,6 +239,13 @@ async function skip() {
     align-items: center;
     justify-content: space-between;
     gap: var(--smrt-spacing-sm, 0.5rem) var(--smrt-spacing-md, 0.75rem);
+  }
+  .smrt-app-shell-welcome__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--smrt-spacing-sm, 0.5rem);
+    margin-block-start: var(--smrt-spacing-md, 0.75rem);
   }
   .smrt-app-shell-welcome__row > h1 {
     margin: 0;
