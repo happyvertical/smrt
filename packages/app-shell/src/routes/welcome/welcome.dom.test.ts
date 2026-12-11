@@ -17,6 +17,24 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
+const TEMPLATES = [
+  {
+    id: 'contacts',
+    name: 'Contacts',
+    description: 'Keep the people and organizations you work with.',
+    icon: 'people',
+    source: 'shipped',
+    models: [{ name: 'Contact', label: 'Contacts', fields: ['Name', 'Email'] }],
+  },
+  {
+    id: 'appointments',
+    name: 'Appointments',
+    description: 'Keep a calendar of who is coming and when.',
+    icon: 'calendar',
+    source: 'shipped',
+    models: [{ name: 'Appointment', label: 'Appointments', fields: ['Day'] }],
+  },
+];
 const XLSX_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 // One fetch stub for the whole step: the AI-state read, onboarding, the
@@ -36,7 +54,7 @@ const stub = (configured = true) =>
       );
     if (url.startsWith('/api/shell/changes/apply'))
       return new Response(JSON.stringify({ id: 'x', status: 'applied' }));
-    if (url.startsWith('/api/apps/enableRecipe'))
+    if (url.startsWith('/api/shell/templates'))
       return new Response(
         JSON.stringify({ result: { status: 'change_waiting' } }),
       );
@@ -58,7 +76,7 @@ const mountStep3 = async (send: ReturnType<typeof vi.fn>, data = {}) => {
   vi.stubGlobal('fetch', send);
   component = mount(Page, {
     target: document.body,
-    props: { data: { templates: ['profiles'], ...data } },
+    props: { data: { templates: TEMPLATES, ...data } },
   });
   await settle(40);
 };
@@ -176,15 +194,25 @@ it('another file type gets a friendly inline error and starts nothing', async ()
   expect(navigation.goto).not.toHaveBeenCalled();
 });
 
-it('Choose a template lists the shipped recipes; picking one applies it as a change and finishes', async () => {
+it('Choose a template lists the catalog; a detail view says what it creates; Add applies it as a change and opens the app', async () => {
   const send = stub();
   await mountStep3(send);
   await click(/^Choose a template/);
-  expect(document.body.textContent).toContain('People and contacts');
-  await click(/^People and contacts/);
+  expect(document.body.textContent).toContain('Contacts');
+  expect(document.body.textContent).toContain('Appointments');
+  await click(/^Contacts/);
+  // detail: nothing is added yet
+  expect(document.body.textContent).toContain('What this creates');
+  expect(document.body.textContent).toContain('Name, Email');
+  expect(send).not.toHaveBeenCalledWith(
+    '/api/shell/templates',
+    expect.anything(),
+  );
+  await click('Add to my app');
+  await settle(20);
   expect(send).toHaveBeenCalledWith(
-    '/api/apps/enableRecipe?target=live',
-    expect.objectContaining({ body: JSON.stringify({ recipe: 'profiles' }) }),
+    '/api/shell/templates',
+    expect.objectContaining({ body: JSON.stringify({ id: 'contacts' }) }),
   );
   expect(send).toHaveBeenCalledWith(
     '/api/shell/changes/apply',
@@ -193,9 +221,14 @@ it('Choose a template lists the shipped recipes; picking one applies it as a cha
   expect(navigation.goto).toHaveBeenCalledWith('/');
 });
 
-it('Back leaves the template list for the options', async () => {
+it('Back steps from a template detail to the list, then to the options', async () => {
   await mountStep3(stub());
   await click(/^Choose a template/);
+  await click(/^Appointments/);
+  expect(document.body.textContent).toContain('What this creates');
+  await click(/Back$/);
+  expect(document.body.textContent).toContain('Contacts');
+  expect(document.body.textContent).not.toContain('What this creates');
   await click(/Back$/);
   expect(
     document.querySelectorAll('.smrt-app-shell-welcome__option'),
@@ -283,7 +316,7 @@ it('hosted: no Import data card (the desktop’s workbook import is refused ther
   vi.stubGlobal('fetch', stub());
   component = mount(Page, {
     target: document.body,
-    props: { data: { hosted: true, templates: ['profiles'] } },
+    props: { data: { hosted: true, templates: TEMPLATES } },
   });
   await settle();
   expect(document.body.textContent).toContain('Choose a template');
@@ -333,4 +366,44 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Connect your AI');
+});
+
+const mountStep2 = async (configured: boolean) => {
+  page.url = new URL('http://localhost/welcome?step=2');
+  vi.stubGlobal('fetch', stub(configured));
+  component = mount(Page, { target: document.body, props: { data: {} } });
+  await settle(60);
+};
+const footer = () =>
+  [...document.querySelectorAll('.smrt-app-shell-welcome__footer button')].map(
+    (b) => b.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+
+it('step 2 with an AI connected: ← Back bottom-left, primary Continue → bottom-right, no Skip', async () => {
+  await mountStep2(true);
+  expect(footer()).toEqual(['← Back', 'Continue →']);
+  const continueButton = [
+    ...document.querySelectorAll('.smrt-app-shell-welcome__footer button'),
+  ].at(-1)!;
+  expect(continueButton.classList.contains('smrt-app-shell__btn-primary')).toBe(
+    true,
+  );
+  (continueButton as HTMLButtonElement).click();
+  await settle();
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('How do you want to start');
+});
+
+it('step 2 with nothing connected: ← Back and Skip for now, no Continue', async () => {
+  await mountStep2(false);
+  expect(footer()).toEqual(['← Back', 'Skip for now']);
+});
+
+it('step 2 Back returns to Choose a look', async () => {
+  await mountStep2(false);
+  await click(/Back$/);
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Choose a look');
 });

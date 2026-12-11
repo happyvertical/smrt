@@ -23,6 +23,9 @@ import { type ComponentProps, onMount, tick } from 'svelte';
 import ApiKeyForm from '#lib/components/ApiKeyForm.svelte';
 import AppearancePicker from '#lib/components/AppearancePicker.svelte';
 import ConnectAi from '#lib/components/ConnectAi.svelte';
+import TemplatePicker from '#lib/components/TemplatePicker.svelte';
+import type { TemplateSummary } from '#lib/templates/catalog.js';
+import { addTemplate } from '#lib/ui/add-template.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import {
   ASSISTANT_OPEN_EVENT,
@@ -39,7 +42,7 @@ const {
 }: {
   data?: {
     hosted?: boolean;
-    templates?: string[];
+    templates?: TemplateSummary[];
     inference?: {
       defaults: ComponentProps<typeof ApiKeyForm>['defaults'];
       providers: ComponentProps<typeof ApiKeyForm>['providers'];
@@ -65,20 +68,12 @@ let startView = $state<'options' | 'import' | 'template'>('options');
 // Whether an AI is connected (null until known): every way of starting needs it.
 let aiConnected = $state<boolean | null>(null);
 let needAi = $state(false);
+let templateSelected = $state<string | null>(null);
 let dragging = $state(false);
 let fileInput: HTMLInputElement | undefined = $state();
 let busy = $state(false);
 let error = $state('');
 let heading: HTMLHeadingElement | undefined = $state();
-
-const recipeTitle = (id: string): string =>
-  id === 'profiles'
-    ? shellT(ShellM['app_shell.welcome.template_profiles_title'])
-    : id.charAt(0).toUpperCase() + id.slice(1);
-const recipeLine = (id: string): string =>
-  id === 'profiles'
-    ? shellT(ShellM['app_shell.welcome.template_profiles_line'])
-    : '';
 
 async function refreshAi() {
   try {
@@ -101,6 +96,7 @@ async function go(to: 1 | 2 | 3) {
   error = '';
   needAi = false;
   startView = 'options';
+  templateSelected = null;
   if (to === 3) void refreshAi();
   await tick();
   heading?.focus();
@@ -119,42 +115,21 @@ function choose(view: 'import' | 'template' | 'blank') {
   else startView = view;
 }
 
-// A template is a shipped recipe, applied with the assistant's own
-// `enableRecipe` command (it waits as a change, then Apply makes it live).
-async function applyTemplate(recipe: string) {
+// A template from the catalog: added as one change waiting, checked, then
+// applied (the same reviewable, undoable path as any change), and the app opens.
+async function applyTemplate(id: string) {
   if (busy) return;
   busy = true;
   error = '';
   try {
     await completeFresh();
-    const made = await fetch('/api/apps/enableRecipe?target=live', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ recipe }),
-    });
-    if (!made.ok) throw new Error('template');
-    // The change is checked before it can apply: wait for that (a few
-    // seconds at most), then apply the exact state that was checked.
-    let waiting = (await changesApi.get()).data;
-    for (let i = 0; i < 40 && waiting.count > 0; i++) {
-      const state = waiting.checkState;
-      if (state !== 'stale' && state !== 'checking') break;
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      waiting = (await changesApi.get()).data;
-    }
-    if (waiting.count > 0) {
-      if (!waiting.canApply || waiting.blockers.length)
-        throw new Error('template');
-      await changesApi.apply(waiting.digest, {
-        generation: waiting.generation,
-      });
-    }
+    await addTemplate(id, changesApi);
     await invalidateAll();
     await goto('/');
     window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
   } catch (e) {
     error =
-      e instanceof OnboardingError
+      e instanceof OnboardingError || (e instanceof Error && e.message)
         ? e.message
         : shellT(ShellM['app_shell.welcome.template_failed']);
   } finally {
@@ -306,6 +281,8 @@ async function skip() {
           onUseApiKey={data?.inference ? () => (keyForm = true) : undefined}
           onchange={(info, ok) => {
             if (info.hosted) hostedSeen = true;
+            // The footer follows the connection as it completes or is removed.
+            aiConnected = ok;
             // A pick-one step: once a choice finishes connecting, move on. The
             // first report only records what was already connected (coming
             // back here shows it, and Change picks again).
@@ -351,14 +328,7 @@ async function skip() {
   {:else if startView === 'template'}
     <section class="smrt-app-shell__card" aria-labelledby="template-intro">
       <p id="template-intro">{shellT(ShellM["app_shell.welcome.template_intro"])}</p>
-      <div class="smrt-app-shell-welcome__options">
-        {#each data?.templates ?? [] as recipe (recipe)}
-          <button type="button" class="smrt-app-shell-welcome__option" onclick={() => applyTemplate(recipe)} disabled={busy}>
-            <strong>{recipeTitle(recipe)}</strong>
-            <span>{recipeLine(recipe)}</span>
-          </button>
-        {/each}
-      </div>
+      <TemplatePicker templates={data?.templates ?? []} bind:selected={templateSelected} {busy} onadd={applyTemplate} />
     </section>
   {:else}
     <section class="smrt-app-shell__card" aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
@@ -388,15 +358,17 @@ async function skip() {
   {/if}
 
   <div class="smrt-app-shell-welcome__footer">
-    {#if step === 2 && keyForm}
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (keyForm = false)} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+    {#if step === 2}
+      <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (keyForm ? (keyForm = false) : go(1))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
     {/if}
     {#if step === 1}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
     {:else if step === 3}
       {#if startView !== 'options'}
-        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView = 'options')} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
       {/if}
+    {:else if aiConnected === true}
+      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
     {:else}
       <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
     {/if}
