@@ -20,7 +20,7 @@
 //   node build-desktop-app.mjs --out <dir outside the checkout> \
 //     [--app generic|tricia] \
 //     [--targets aarch64-apple-darwin,x86_64-unknown-linux-gnu] [--measure] \
-//     [--port <n>] [--bridge <file>]
+//     [--port <n>] [--bridge <file>] [--model-bank-smoke]
 //
 // Prerequisite: the workspace is installed and the app's packages are built
 // (generic: `pnpm turbo run build --filter=@happyvertical/smrt-template-sveltekit...`;
@@ -319,6 +319,7 @@ export function parseArgs(argv) {
     buildDir: undefined,
     native: false,
     closeBehavior: 'hide',
+    modelBankSmoke: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
@@ -335,6 +336,7 @@ export function parseArgs(argv) {
     else if (flag === '--bridge') options.bridge = value();
     else if (flag === '--build-dir') options.buildDir = value();
     else if (flag === '--native') options.native = true;
+    else if (flag === '--model-bank-smoke') options.modelBankSmoke = true;
     else if (flag === '--close-behavior') options.closeBehavior = value();
     else throw new Error(`unknown argument ${flag}`);
   }
@@ -345,6 +347,7 @@ export function parseArgs(argv) {
     }
   }
   if (!['hide', 'quit'].includes(options.closeBehavior)) throw new Error('--close-behavior must be hide or quit');
+  if (options.modelBankSmoke && options.app !== 'generic') throw new Error('--model-bank-smoke requires --app generic');
   if (!options.out) throw new Error('--out is required');
   if (options.targets.length === 0) throw new Error('--targets is required');
   if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) {
@@ -496,6 +499,20 @@ function appRootManifest(app, packages) {
     packageName: app.packageName,
     packageManager,
   });
+}
+
+function stageModelBankSmoke(app, version) {
+  const file = 'model-bank-smoke.mjs';
+  cpSync(join(here, file), join(app, file));
+  const packagePath = join(app, 'package.json');
+  const manifest = JSON.parse(readFileSync(packagePath, 'utf8'));
+  manifest.dependencies['@happyvertical/smrt-desktop'] = version;
+  writeFileSync(packagePath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const configPath = join(app, 'smrt-desktop.json');
+  const config = JSON.parse(readFileSync(configPath, 'utf8'));
+  config.runtimeFiles = [...(config.runtimeFiles ?? []), file];
+  config.sidecar.args = [`app/${file}`];
+  writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 }
 
 async function instantiateApp(app, root, registryUrl, manifest) {
@@ -674,6 +691,12 @@ async function main() {
   const manifest = appSpec
     ? appRootManifest(appSpec, packages)
     : builtAppManifest(JSON.parse(readFileSync(join(options.app, 'package.json'), 'utf8')), packages);
+  const modelBankVersion = options.modelBankSmoke
+    ? packages.get('@happyvertical/smrt-desktop').json.version
+    : undefined;
+  if (modelBankVersion) {
+    manifest.dependencies['@happyvertical/smrt-desktop'] = modelBankVersion;
+  }
   const names = workspaceClosure(packages, manifest);
   console.error(`workspace packages to serve locally: ${names.length}`);
 
@@ -684,6 +707,7 @@ async function main() {
     const app = appSpec
       ? await instantiateApp(appSpec, root, registry.url, manifest)
       : stageBuiltApp(options.app, options.buildDir, root, registry.url, manifest);
+    if (modelBankVersion) stageModelBankSmoke(app, modelBankVersion);
     // The first install resolves the lock against the local registry; the
     // build is adapter-node's (`smrt app build` for the template, the same
     // Vite build for the shell).

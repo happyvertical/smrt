@@ -1215,3 +1215,68 @@ with macOS `RENAME_EXCL`, which moves the temporary without replacing anything. 
 fails without replacing it. Direct symlink parent directories are refused.
 Cancellation writes nothing; invalid destinations and native failures display
 retry instructions. Open/preview/Save never approves or sends application data.
+
+## Opt-in local inference and model bank
+
+The installed Node sidecar owns managed model transfers, verification and
+storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
+The bank keeps its files under `model-bank-v1` in that directory, which belongs
+to the app and persists through installer updates. Run one sidecar for each
+data root, as the wrapper already does. Native execution belongs to a backend
+provider, which checks its own runtime provenance before use. Verifying a
+model pack checks its data files and supplies no executable authority.
+
+Apps declare a trusted `ModelBankCatalog` with `version: 1`. Each managed target
+has a stable ID and one selected source revision. A pack includes a canonical
+HTTPS origin, same-origin pinned source URLs, a license identifier and notice,
+minimum memory, a backend and optional platform and architecture constraints.
+Pin a byte length and SHA-256 for each file. Files use distinct portable
+basenames so an inference backend can find its adjacent shards. Publish a new
+revision when changing a pack or its license. Configure sources and the native
+backend in server code.
+
+Compose the bank with `createModelBank` from
+`@happyvertical/smrt-desktop/model-bank` in a Node entry point. A host that
+declares an SDK version exporting `@happyvertical/files/download` can pass
+`downloadVerifiedFile` as `downloadFile`. To display accurately classified
+integrity failures, pass `isDownloadIntegrityError` and check for
+`VerifiedDownloadError` with its `digest-mismatch` or `size-mismatch` code.
+`checkRuntime` reports whether the host can run the pack's backend. The bank
+also checks platform, installed memory and available disk space.
+
+Use the existing local owner context for any interface that invokes the bank.
+The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines
+named targets, readiness and the bounded text-provider interface. It can also
+describe a system-managed provider without adding model-bank storage or a
+download UI. Managed profiles expose the target ID, label, revision, notice,
+size, readiness and download progress. Local target IDs are independent of
+cloud tiers. The following operations are available to opted-in apps.
+
+- List status with `list()` or `status(targetId)`. Acknowledge the license with
+  `acknowledgeLicense(targetId, revision)` using the revision shown to the owner.
+- Call `install(targetId)` to start or explicitly retry. Poll `status` for
+  progress. Duplicate requests within the sidecar join the current install.
+  `cancel(targetId)` requests cancellation while the transfer is active.
+- After interruption or restart, retry reuses eligible partial transfers and
+  verified shards. Only a fully verified directory becomes selectable. A
+  digest mismatch or missing shard makes an installed pack unavailable and
+  eligible for repair by retrying.
+- Use `resolveInstalled(targetId, { expected, signal })` only inside the
+  trusted backend. It returns the verified absolute paths in manifest order.
+  Backends with separately compiled pins should supply `expected` to ensure
+  their pins match the bank's configured manifest. Stop a running backend
+  using the pack before calling `remove(targetId)`.
+- Removal retires the target's entire model data directory, including older
+  versions and incomplete transfers. The acknowledgment remains valid for
+  its original revision and exact license and file pins. Retrying a removal
+  also clears files retired by an interrupted removal.
+
+The trust boundary is the installed application and its private data
+directory. The bank checks directory components and file links before use.
+Processes running as the same operating-system user with write access to that
+directory are part of the trusted host. UI calls should forward only named
+target operations and their safe result fields. Keep source URLs,
+credentials, filesystem paths and raw provider failures on the server.
+
+For the fixture-backed installed-wrapper check, see the
+[generic desktop example](examples/generic-app/README.md).

@@ -56,6 +56,14 @@
       "types": "./dist/i18n/catalogs.d.ts",
       "import": "./dist/i18n/catalogs.js",
       "default": "./dist/i18n/catalogs.js"
+    },
+    "./local-inference": {
+      "types": "./dist/local-inference.d.ts",
+      "import": "./dist/local-inference.js"
+    },
+    "./model-bank": {
+      "types": "./dist/model-bank.d.ts",
+      "import": "./dist/model-bank.js"
     }
   },
   "scripts": {

@@ -43,3 +43,20 @@ from an empty data directory and checks the health route, the owner link
 (`403` without the per-launch secret the wrapper keeps to itself, no secret in the log), the created data directory and a
 clean quit with no sidecar left. CI runs it as `Launch generic app (<os>)`
 (`.github/workflows/desktop-launch.yml`).
+
+### Model bank smoke
+
+Build this example with `--app generic --model-bank-smoke` in addition to the
+normal `build-desktop-app.mjs` options. Only that explicit fixture bundle uses
+the model-bank entry at startup. After the wrapper sets `SMRT_DATA_DIR`, the
+fixture acknowledges a license, installs two tiny model shards, resolves both
+verified files and checks that they live under the app data root. The companion
+starts listening only after the probe passes, so the normal `launch-smoke.mjs`
+health assertion is also the wrapper check for the bank.
+
+For a restart and removal check, run `launch-smoke.mjs --sidecar-only` against
+the same fixture bundle with the [built-app smoke arguments](../../agents/built-apps.md).
+That mode runs the installed sidecar twice against one isolated data directory.
+The second start verifies the persisted pack and its removal before health
+responds. Both smoke paths use a fixture transport and require no model
+download or native inference runtime.

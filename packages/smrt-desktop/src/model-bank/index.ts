@@ -1,0 +1,485 @@
+import { mkdir, realpath, rename, rm, statfs } from 'node:fs/promises';
+import { totalmem } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import type {
+  LocalInferenceReadiness,
+  LocalInferenceTarget,
+  ManagedLocalInferenceAvailability,
+} from '../local-inference/index.js';
+import {
+  type CuratedPack,
+  curateCatalog,
+  type ModelBankCatalog,
+  type ModelPackManifest,
+} from './catalog.js';
+import {
+  directory,
+  inspect,
+  requireDirectory,
+  retainedBytes,
+  verifyFile,
+} from './storage.js';
+
+export type {
+  ModelBankCatalog,
+  ModelPackFile,
+  ModelPackManifest,
+} from './catalog.js';
+
+/** The narrow portion of the verified-download SDK used by the sidecar. */
+export interface ModelBankDownload {
+  url: string;
+  storageRoot: string;
+  destination: string;
+  expectedBytes: number;
+  digest: { algorithm: 'sha256'; encoding: 'hex'; value: string };
+  signal: AbortSignal;
+  onProgress(progress: { bytesWritten: number }): void;
+}
+
+export interface ModelBankOptions {
+  /** Trusted sidecar setting, normally SMRT_DATA_DIR from the desktop wrapper. */
+  dataRoot: string;
+  catalog: ModelBankCatalog;
+  checkRuntime(input: {
+    target: LocalInferenceTarget;
+    backend: string;
+  }): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'>;
+  downloadFile(input: ModelBankDownload): Promise<unknown>;
+  /** Lets the host map its SDK's verified-download integrity error. */
+  isDownloadIntegrityError?(error: unknown): boolean;
+  /** Defaults to actual platform, architecture and machine memory. */
+  hardware?: { platform: NodeJS.Platform; arch: string; memoryBytes: number };
+  /** Defaults to filesystem free blocks available to this OS user. */
+  availableBytes?(root: string): Promise<bigint>;
+}
+
+export interface ModelBank {
+  list(): Promise<ManagedLocalInferenceAvailability[]>;
+  status(targetId: string): Promise<ManagedLocalInferenceAvailability>;
+  acknowledgeLicense(targetId: string, revision: string): Promise<void>;
+  /** Joins an already-running install. A new call explicitly retries a failure. */
+  install(targetId: string): Promise<ManagedLocalInferenceAvailability>;
+  cancel(targetId: string): Promise<boolean>;
+  remove(targetId: string): Promise<void>;
+  /** Trusted runtime only. Paths stay in manifest order. */
+  resolveInstalled(
+    targetId: string,
+    options?: {
+      signal?: AbortSignal;
+      expected?: ModelPackManifest;
+    },
+  ): Promise<readonly string[] | null>;
+}
+
+interface ActiveInstall {
+  kind: 'install';
+  binding: string;
+  controller: AbortController;
+  committing: boolean;
+  progress: NonNullable<LocalInferenceReadiness['progress']>;
+  done: Promise<ManagedLocalInferenceAvailability>;
+}
+
+interface ActiveRemove {
+  kind: 'remove';
+}
+
+interface BankState {
+  operations: Map<string, ActiveInstall | ActiveRemove>;
+  terminal: Map<string, LocalInferenceReadiness>;
+  verified: Map<string, string>;
+}
+
+// The wrapper enforces one sidecar per app data root. Handles within that
+// process share operation guards, including when a host constructs two handles.
+const roots = new Map<string, BankState>();
+
+function stateFor(root: string): BankState {
+  const existing = roots.get(root);
+  if (existing) return existing;
+  const state: BankState = {
+    operations: new Map(),
+    terminal: new Map(),
+    verified: new Map(),
+  };
+  roots.set(root, state);
+  return state;
+}
+
+async function freeBytes(root: string): Promise<bigint> {
+  const disk = await statfs(root, { bigint: true });
+  return disk.bavail * disk.bsize;
+}
+
+function availability(
+  pack: CuratedPack,
+  readiness: LocalInferenceReadiness,
+): ManagedLocalInferenceAvailability {
+  return {
+    target: { ...pack.target },
+    model: {
+      revision: pack.revision,
+      license: { ...pack.license },
+      expectedBytes: pack.expectedBytes,
+    },
+    readiness: {
+      ...readiness,
+      ...(readiness.progress && { progress: { ...readiness.progress } }),
+    },
+  };
+}
+
+class IntegrityFailure extends Error {}
+class TransferFailure extends Error {}
+
+export async function createModelBank(
+  options: ModelBankOptions,
+): Promise<ModelBank> {
+  const { dataRoot, downloadFile, checkRuntime } = options;
+  if (!isAbsolute(dataRoot)) throw new Error('Invalid model bank data root.');
+  const packs = curateCatalog(options.catalog);
+  let root: string;
+  try {
+    await mkdir(dataRoot, { mode: 0o700, recursive: true });
+    root = await requireDirectory(await realpath(dataRoot), 'model-bank-v1');
+  } catch {
+    throw new Error('Model bank storage is unavailable.');
+  }
+  const { operations, terminal, verified } = stateFor(root);
+  const hardware = options.hardware ?? {
+    platform: process.platform,
+    arch: process.arch,
+    memoryBytes: totalmem(),
+  };
+  const availableBytes = options.availableBytes ?? freeBytes;
+
+  function find(targetId: string): CuratedPack {
+    const pack = packs.get(targetId);
+    if (!pack) throw new Error('Unknown model target.');
+    return pack;
+  }
+
+  async function incompatible(
+    pack: CuratedPack,
+  ): Promise<LocalInferenceReadiness | null> {
+    const { platforms, architectures, minimumMemoryBytes, backend } =
+      pack.requirements;
+    if (platforms && !platforms.includes(hardware.platform)) {
+      return { state: 'incompatible', reason: 'unsupported-platform' };
+    }
+    if (architectures && !architectures.includes(hardware.arch)) {
+      return { state: 'incompatible', reason: 'unsupported-hardware' };
+    }
+    if (hardware.memoryBytes < minimumMemoryBytes) {
+      return { state: 'incompatible', reason: 'insufficient-memory' };
+    }
+    const runtime = await checkRuntime({
+      target: { ...pack.target },
+      backend,
+    }).catch(() => 'runtime-unavailable');
+    if (runtime === 'ready') return null;
+    if (runtime === 'unsupported-backend')
+      return { state: 'incompatible', reason: runtime };
+    return { state: 'unavailable', reason: 'runtime-unavailable' };
+  }
+
+  function packParts(
+    pack: CuratedPack,
+    area: 'installed' | 'staged' | 'licenses',
+  ) {
+    return area === 'licenses'
+      ? [pack.target.id, area, pack.binding]
+      : [pack.target.id, 'data', area, pack.binding];
+  }
+
+  async function installedPaths(
+    pack: CuratedPack,
+    signal?: AbortSignal,
+  ): Promise<string[] | null> {
+    const installed = await directory(
+      root,
+      packParts(pack, 'installed'),
+      false,
+    );
+    if (!installed) return null;
+    const paths: string[] = [];
+    for (const file of pack.files) {
+      signal?.throwIfAborted();
+      const path = join(installed, file.name);
+      if (!(await verifyFile(path, file, verified, signal)))
+        throw new IntegrityFailure();
+      paths.push(path);
+    }
+    return paths;
+  }
+
+  async function stagingCapacity(
+    pack: CuratedPack,
+  ): Promise<{ enough: boolean; interrupted: boolean }> {
+    const stage = await directory(root, packParts(pack, 'staged'), false);
+    const retained = stage ? await retainedBytes(stage) : 0n;
+    const free = await availableBytes(root);
+    return {
+      enough: free > 0n && free + retained >= BigInt(pack.expectedBytes),
+      interrupted: retained > 0n,
+    };
+  }
+
+  async function readiness(
+    pack: CuratedPack,
+    inspectOperations: boolean,
+  ): Promise<LocalInferenceReadiness> {
+    const active = operations.get(pack.target.id);
+    if (
+      inspectOperations &&
+      active?.kind === 'install' &&
+      active.binding === pack.binding
+    ) {
+      return { state: 'installing', progress: active.progress };
+    }
+    if (active?.kind === 'remove') return { state: 'unavailable' };
+
+    try {
+      const blocked = await incompatible(pack);
+      if (blocked) return blocked;
+      const acknowledged = await directory(
+        root,
+        packParts(pack, 'licenses'),
+        false,
+      );
+      if (!acknowledged)
+        return { state: 'license-required', reason: 'license-required' };
+      if (await installedPaths(pack)) return { state: 'ready' };
+      const last = terminal.get(`${pack.target.id}/${pack.binding}`);
+      if (inspectOperations && last) return last;
+      const { enough, interrupted } = await stagingCapacity(pack);
+      if (!enough)
+        return { state: 'insufficient-disk', reason: 'insufficient-disk' };
+      return interrupted
+        ? { state: 'not-installed', reason: 'interrupted' }
+        : { state: 'not-installed' };
+    } catch (error) {
+      return {
+        state: 'failed',
+        reason:
+          error instanceof IntegrityFailure
+            ? 'integrity-failure'
+            : 'storage-unavailable',
+      };
+    }
+  }
+
+  async function status(
+    targetId: string,
+  ): Promise<ManagedLocalInferenceAvailability> {
+    const pack = find(targetId);
+    return availability(pack, await readiness(pack, true));
+  }
+
+  async function installPack(
+    pack: CuratedPack,
+    operation: ActiveInstall,
+  ): Promise<LocalInferenceReadiness> {
+    const { signal } = operation.controller;
+    const initial = await readiness(pack, false);
+    const repair = initial.reason === 'integrity-failure';
+    if (initial.state !== 'not-installed' && !repair) return initial;
+    signal.throwIfAborted();
+    if (repair) {
+      const damaged = await directory(
+        root,
+        packParts(pack, 'installed'),
+        false,
+      );
+      if (damaged) await rm(damaged, { force: true, recursive: true });
+      if (!(await stagingCapacity(pack)).enough) {
+        return { state: 'insufficient-disk', reason: 'insufficient-disk' };
+      }
+    }
+    const stage = await requireDirectory(root, ...packParts(pack, 'staged'));
+    const payload = await requireDirectory(stage, 'payload');
+    let verifiedBytes = 0;
+    for (const file of pack.files) {
+      signal.throwIfAborted();
+      const stagedPath = join(payload, file.name);
+      if (!(await verifyFile(stagedPath, file, verified, signal))) {
+        const storageRoot = await requireDirectory(
+          stage,
+          'downloads',
+          file.name,
+        );
+        const downloaded = join(storageRoot, file.name);
+        try {
+          await downloadFile({
+            url: file.url,
+            storageRoot,
+            destination: file.name,
+            expectedBytes: file.bytes,
+            digest: {
+              algorithm: 'sha256',
+              encoding: 'hex',
+              value: file.sha256,
+            },
+            signal,
+            onProgress({ bytesWritten }) {
+              if (
+                Number.isSafeInteger(bytesWritten) &&
+                bytesWritten >= 0 &&
+                bytesWritten <= file.bytes
+              ) {
+                operation.progress.bytesWritten = verifiedBytes + bytesWritten;
+              }
+            },
+          });
+        } catch (error) {
+          if (options.isDownloadIntegrityError?.(error))
+            throw new IntegrityFailure();
+          throw new TransferFailure();
+        }
+        signal.throwIfAborted();
+        if (!(await verifyFile(downloaded, file, verified, signal))) {
+          await rm(storageRoot, { force: true, recursive: true });
+          throw new IntegrityFailure();
+        }
+        await rm(stagedPath, { force: true, recursive: true });
+        await rename(downloaded, stagedPath);
+        await rm(storageRoot, { force: true, recursive: true });
+        verified.delete(downloaded);
+      }
+      verifiedBytes += file.bytes;
+      operation.progress.bytesWritten = verifiedBytes;
+    }
+    const installed = await requireDirectory(
+      root,
+      pack.target.id,
+      'data',
+      'installed',
+    );
+    const destination = join(installed, pack.binding);
+    signal.throwIfAborted();
+    // Promotion never exposes a directory with a subset of verified shards.
+    operation.committing = true;
+    await rename(payload, destination);
+    return { state: 'ready' };
+  }
+
+  async function install(
+    targetId: string,
+  ): Promise<ManagedLocalInferenceAvailability> {
+    const pack = find(targetId);
+    const active = operations.get(targetId);
+    if (active) {
+      if (active.kind === 'install' && active.binding === pack.binding)
+        return active.done;
+      throw new Error('Model target is busy.');
+    }
+    const bindingKey = `${targetId}/${pack.binding}`;
+    terminal.delete(bindingKey);
+    const controller = new AbortController();
+    const operation: ActiveInstall = {
+      kind: 'install',
+      binding: pack.binding,
+      controller,
+      committing: false,
+      progress: { bytesWritten: 0, expectedBytes: pack.expectedBytes },
+      // Start on the next microtask, after the guard is registered.
+      done: Promise.resolve().then(async () => {
+        try {
+          return availability(pack, await installPack(pack, operation));
+        } catch (error) {
+          const result: LocalInferenceReadiness = controller.signal.aborted
+            ? { state: 'cancelled' }
+            : {
+                state: 'failed',
+                reason:
+                  error instanceof IntegrityFailure
+                    ? 'integrity-failure'
+                    : error instanceof TransferFailure
+                      ? 'transfer-failed'
+                      : 'storage-unavailable',
+              };
+          terminal.set(bindingKey, result);
+          return availability(pack, result);
+        } finally {
+          operations.delete(targetId);
+        }
+      }),
+    };
+    operations.set(targetId, operation);
+    return operation.done;
+  }
+
+  return {
+    list: () => Promise.all([...packs.keys()].map(status)),
+    status,
+    async acknowledgeLicense(targetId, revision) {
+      const pack = find(targetId);
+      if (revision !== pack.revision)
+        throw new Error('Unknown model revision.');
+      try {
+        await requireDirectory(root, ...packParts(pack, 'licenses'));
+      } catch {
+        throw new Error('Model bank storage is unavailable.');
+      }
+    },
+    install,
+    async cancel(targetId) {
+      const pack = find(targetId);
+      const active = operations.get(targetId);
+      if (
+        active?.kind !== 'install' ||
+        active.binding !== pack.binding ||
+        active.committing
+      )
+        return false;
+      active.controller.abort();
+      return true;
+    },
+    async remove(targetId) {
+      find(targetId);
+      if (operations.has(targetId)) throw new Error('Model target is busy.');
+      operations.set(targetId, { kind: 'remove' });
+      try {
+        const targetPath = await directory(root, [targetId], false);
+        if (targetPath) {
+          const retiring = join(targetPath, 'retiring');
+          await rm(retiring, { force: true, recursive: true });
+          const data = await directory(targetPath, ['data'], false);
+          if (data) {
+            // Rename out of the active bank before unlinking any shards.
+            await rename(data, retiring);
+            await rm(retiring, { force: true, recursive: true });
+          }
+        }
+        for (const key of terminal.keys()) {
+          if (key.startsWith(`${targetId}/`)) terminal.delete(key);
+        }
+      } catch {
+        throw new Error('Model bank storage is unavailable.');
+      } finally {
+        operations.delete(targetId);
+      }
+    },
+    async resolveInstalled(targetId, { signal, expected } = {}) {
+      const pack = find(targetId);
+      signal?.throwIfAborted();
+      if (expected) {
+        const pinned = curateCatalog({ version: 1, packs: [expected] }).get(
+          targetId,
+        );
+        if (pinned?.binding !== pack.binding) return null;
+      }
+      if (operations.get(targetId)?.kind === 'remove') return null;
+      try {
+        if (await incompatible(pack)) return null;
+        if (!(await directory(root, packParts(pack, 'licenses'), false)))
+          return null;
+        return await installedPaths(pack, signal);
+      } catch {
+        signal?.throwIfAborted();
+        return null;
+      }
+    },
+  };
+}
