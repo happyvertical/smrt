@@ -1,5 +1,6 @@
-import { LLAMA_DARWIN_ARM64_RELEASE } from './pins.js';
-import { verifyRuntimeFiles } from './process.js';
+import { type OnDemandLlamaProvider, withOnDemandStart } from './on-demand.js';
+import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
+import { verifiedFirstShard, verifyRuntimeFiles } from './process.js';
 import { qualifiedLlamaSettings } from './qualification.js';
 import {
   LlamaRuntime,
@@ -7,6 +8,7 @@ import {
   type ManagedLlamaProvider,
 } from './runtime.js';
 
+export type { OnDemandLlamaProvider } from './on-demand.js';
 export { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
 export type { ManagedLlamaOptions, ManagedLlamaProvider } from './runtime.js';
 
@@ -34,4 +36,38 @@ export async function checkManagedLlamaRuntime(
   } catch {
     return 'runtime-unavailable';
   }
+}
+
+/**
+ * For a selected local-text target. Status checks whether an explicit request
+ * can start the pinned runtime. Only complete() launches the child and probes
+ * actual readiness before sending the user's prompt.
+ */
+export function createOnDemandLlamaProvider(
+  options: ManagedLlamaOptions,
+): OnDemandLlamaProvider {
+  return withOnDemandStart(createManagedLlamaProvider(options), async () => {
+    if ((await checkManagedLlamaRuntime(options.binaryDirectory)) !== 'ready') {
+      return { state: 'unavailable', reason: 'runtime-unavailable' };
+    }
+    try {
+      const pack = QWEN4_MODEL_PACK;
+      const paths = await options.bank.resolveInstalled(pack.target.id, {
+        expected: pack,
+        signal: AbortSignal.timeout(180_000),
+      });
+      if (
+        !paths ||
+        !(await verifiedFirstShard(
+          paths,
+          pack.files.map((file) => file.name),
+        ))
+      ) {
+        return { state: 'not-installed' };
+      }
+      return { state: 'ready' };
+    } catch {
+      return { state: 'unavailable', reason: 'runtime-unavailable' };
+    }
+  });
 }

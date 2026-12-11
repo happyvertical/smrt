@@ -16,7 +16,9 @@ import type { ModelBank } from '../model-bank/index.js';
 import {
   checkManagedLlamaRuntime,
   createManagedLlamaProvider,
+  createOnDemandLlamaProvider,
 } from './index.js';
+import { withOnDemandStart } from './on-demand.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
 import { checkHost } from './qualification.js';
 import { LlamaRuntime } from './runtime.js';
@@ -187,6 +189,41 @@ describe('pinned managed llama.cpp', () => {
     expect(checkHost('darwin', 'arm64', 70e9, 50e9, host, profiles)).toBe(
       profile,
     );
+  });
+
+  it('never accesses the bank on unqualified on-demand status or completion', async () => {
+    const resolveInstalled = vi.fn();
+    const provider = createOnDemandLlamaProvider({
+      bank: { resolveInstalled },
+      binaryDirectory: '/does/not/exist',
+    });
+    expect((await provider.status()).readiness.state).not.toBe('ready');
+    await expect(provider.complete(input)).rejects.toThrow('unavailable');
+    expect(resolveInstalled).not.toHaveBeenCalled();
+  });
+
+  it('checks availability without launching, then starts on the explicit completion', async () => {
+    const { provider: runtime, workerState } = await fixture();
+    const ready = vi.fn(async () => ({ state: 'ready' as const }));
+    const provider = withOnDemandStart(runtime, ready);
+    expect((await provider.status()).readiness.state).toBe('ready');
+    expect(ready).toHaveBeenCalledOnce();
+    expect((await runtime.status()).readiness.state).toBe('unavailable');
+    await expect(workerState()).rejects.toMatchObject({ code: 'ENOENT' });
+    const cancel = new AbortController();
+    cancel.abort();
+    await expect(
+      provider.complete({ ...input, signal: cancel.signal }),
+    ).rejects.toThrow('unavailable');
+    await expect(workerState()).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(provider.complete(input)).resolves.toEqual({
+      text: 'Open Settings.',
+    });
+    expect((await runtime.status()).readiness.state).toBe('ready');
+    const { socket } = await workerState();
+    expect((await stat(socket)).isSocket()).toBe(true);
+    await provider.stop();
+    await expect(stat(socket)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('starts once from both verified shards, completes, stops and restarts', async () => {

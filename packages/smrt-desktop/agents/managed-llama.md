@@ -16,7 +16,14 @@ llama.cpp receives the canonical first shard path and loads the second shard
 by its adjacent GGUF split filename. Concurrent starts join the first
 attempt, whose caller owns startup cancellation. Stop the provider before
 removing or replacing the installed pack. The host should call `stop()` on
-shutdown. A separate watchdog reaps llama.cpp when the host pipe closes,
+shutdown.
+
+For a text feature that starts the model on the first explicit request,
+use `createOnDemandLlamaProvider` with the same options. Its read-only
+`status()` checks whether the qualified host, pinned runtime, and verified
+pack can start. `complete()` starts the worker if needed and checks actual
+readiness before submitting the user's request. Passing the selected
+provider into a text feature does not start the model. A separate watchdog reaps llama.cpp when the host pipe closes,
 including on abrupt host exit, and clears the private socket and key file.
 
 The subprocess uses a private Unix-domain socket with no network listener,
