@@ -426,7 +426,10 @@ export async function createModelBank(
       // Start on the next microtask, after the guard is registered.
       done: Promise.resolve().then(async () => {
         try {
-          return availability(pack, await installPack(pack, operation));
+          const result = await installPack(pack, operation);
+          // Cancellation is accepted until promotion begins or this result is published.
+          controller.signal.throwIfAborted();
+          return availability(pack, result);
         } catch (error) {
           const result: LocalInferenceReadiness = controller.signal.aborted
             ? { state: 'cancelled' }

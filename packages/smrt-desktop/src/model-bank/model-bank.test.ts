@@ -419,6 +419,36 @@ describe('curated model bank', () => {
     expect(downloadFile).not.toHaveBeenCalled();
   });
 
+  it('records cancellation accepted after the install outcome is selected', async () => {
+    const probeStarted = Promise.withResolvers<void>();
+    const space = Promise.withResolvers<bigint>();
+    const downloadFile = vi.fn();
+    const { bank } = await fixture({
+      downloadFile,
+      availableBytes() {
+        probeStarted.resolve();
+        return space.promise;
+      },
+    });
+    await bank.acknowledgeLicense(targetId, revision);
+    const installing = bank.install(targetId);
+    await probeStarted.promise;
+
+    space.resolve(0n);
+    // Let the capacity check finish, then let installPack select its result.
+    // Cancel before install resumes to publish the result and remove the guard.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(await bank.cancel(targetId)).toBe(true);
+
+    expect((await installing).readiness).toEqual({ state: 'cancelled' });
+    expect((await bank.status(targetId)).readiness).toEqual({
+      state: 'cancelled',
+    });
+    expect(await bank.cancel(targetId)).toBe(false);
+    expect(downloadFile).not.toHaveBeenCalled();
+  });
+
   it('cancels safely and explicitly retries, without resetting acknowledgment', async () => {
     const started = Promise.withResolvers<void>();
     const downloadFile = vi.fn(
