@@ -2,7 +2,8 @@
  * All Themes CSS
  *
  * Combined CSS file with all themes (Material, Glass, Studio, SMRT,
- * HappyVertical). Use this if your app supports runtime theme switching.
+ * HappyVertical) and the shipped colour palettes (palettes.css). Use this if
+ * your app supports runtime theme switching.
  *
  * Note: the SMRT and HappyVertical fonts are not imported here (they pull in
  * woff2 binaries). Import './fonts.css' or './happyvertical-fonts.css'
@@ -16,3 +17,4 @@
 @import './studio.css';
 @import './smrt.css';
 @import './happyvertical.css';
+@import './palettes.css';

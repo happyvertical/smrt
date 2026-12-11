@@ -26,6 +26,14 @@ export {
   setThemeContext,
   tryGetThemeContext,
 } from './context.svelte.js';
+export type { CreatePaletteOptions } from './create-palette.js';
+// Custom palette creation
+export {
+  createPalette,
+  getRegisteredPalette,
+  isPaletteRegistered,
+  registerPalette,
+} from './create-palette.js';
 export type { CreateThemeOptions } from './create-theme.js';
 // Custom theme creation
 export {
@@ -44,17 +52,44 @@ export {
   generateThemeVariables,
   variablesToStyleString,
 } from './css-generator.js';
+// Palette delivery: attributes, CSS and variables from one generator
+export {
+  generatePaletteCSS,
+  generatePalettesStylesheet,
+  paletteAttribute,
+  palettePickedAttribute,
+} from './palette-css.js';
+export {
+  generatePaletteVariables,
+  generateThemePaletteVariables,
+  type PaletteVariableOptions,
+} from './palette-tokens.js';
 // Preset data and registry (single source: ./presets.ts, Node-safe)
 export {
+  availablePalettes,
   availablePresets,
+  defaultPaletteId,
+  getAllPalettes,
   getAllThemes,
+  getPalette,
+  getPaletteName,
+  getPaletteOptions,
   getTheme,
   getThemeName,
   getThemeOptions,
   glassTheme,
   happyverticalTheme,
+  isValidPalette,
   isValidPreset,
   materialTheme,
+  type Palette,
+  type PaletteId,
+  palettes,
+  type RoleColorKey,
+  type RoleColors,
+  resolvePalette,
+  type ShippedPaletteId,
+  shippedPalettes,
   smrtTheme,
   studioTheme,
   type ThemePresetSummary,

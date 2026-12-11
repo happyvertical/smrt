@@ -7,7 +7,7 @@
  */
 
 import { baselineTokens } from '../derive.js';
-import { roleColors } from '../role-colors.js';
+import { roleColors, tintRoleContainers } from '../role-colors.js';
 import {
   appleEasing,
   borderRadiusScale,
@@ -28,42 +28,12 @@ import type {
 } from '../types.js';
 
 /**
- * Translucent tint of a shared role hue (`#rrggbb` -> `rgba(r, g, b, alpha)`).
- * Glass keeps its frosted container treatment: the container is the shared
- * role hue at low alpha over the glass surface, not a solid fill.
+ * Glass keeps its frosted container treatment: each container is the role hue
+ * at low alpha over the glass surface, not a solid fill. The light scheme tints
+ * at 0.15 and the dark scheme at 0.25; the same alphas drive palette
+ * containers on glass (`Theme.paletteContainerAlpha`).
  */
-function tint(hex: string, alpha: number): string {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
-
-/**
- * Glass-only container override layered on the shared role colors: the light
- * scheme tints at 0.15 and the dark scheme at 0.25, as before the shared set.
- */
-function glassContainers(
-  role: typeof roleColors.light,
-  alpha: number,
-): Pick<
-  ColorPalette,
-  | 'primaryContainer'
-  | 'secondaryContainer'
-  | 'tertiaryContainer'
-  | 'infoContainer'
-  | 'errorContainer'
-  | 'warningContainer'
-  | 'successContainer'
-> {
-  return {
-    primaryContainer: tint(role.primary, alpha),
-    secondaryContainer: tint(role.secondary, alpha),
-    tertiaryContainer: tint(role.tertiary, alpha),
-    infoContainer: tint(role.info ?? role.tertiary, alpha),
-    errorContainer: tint(role.error, alpha),
-    warningContainer: tint(role.warning, alpha),
-    successContainer: tint(role.success, alpha),
-  };
-}
+const containerAlpha = { light: 0.15, dark: 0.25 } as const;
 
 /**
  * Glass light color palette
@@ -71,7 +41,7 @@ function glassContainers(
  */
 const lightColors: ColorPalette = {
   ...roleColors.light,
-  ...glassContainers(roleColors.light, 0.15),
+  ...tintRoleContainers(roleColors.light, containerAlpha.light),
 
   // Surface - Translucent whites
   surface: 'rgba(255, 255, 255, 0.72)',
@@ -118,7 +88,7 @@ const lightColors: ColorPalette = {
  */
 const darkColors: ColorPalette = {
   ...roleColors.dark,
-  ...glassContainers(roleColors.dark, 0.25),
+  ...tintRoleContainers(roleColors.dark, containerAlpha.dark),
 
   // Surface - Translucent darks
   surface: 'rgba(29, 29, 38, 0.72)',
@@ -420,6 +390,7 @@ export const glassTheme: Theme = {
     weight: '500',
   },
   glass: glassEffects,
+  paletteContainerAlpha: containerAlpha,
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif',
 };

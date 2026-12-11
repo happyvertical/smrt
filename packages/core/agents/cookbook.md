@@ -36,6 +36,15 @@ additive: a document without them validates and reads unchanged, so there is no
 version bump. Anything outside the enums is an `invalid_value` diagnostic at
 `theme.<field>`.
 
+`theme.palette` is an optional colour palette id (`blue|violet|teal|green|orange|rose`,
+or one the host registered), mirroring `ThemeProvider`'s `palette`. It is independent of
+`preset`, a brand colour and `colorScheme`; setting a preset does not clear it. Absent means
+the app's default palette. The document check is the shape (a non-empty string, else
+`invalid_type` at `theme.palette`); membership is the catalog's: `themePalettes` (default the
+shipped ids) makes an id outside it `unknown_theme_palette` (`unknown_palette` in engine
+diagnostics), exactly as `themePresets` does for presets, so a host that registers custom
+palettes lists them there. Additive within `version: 1`, so no version bump.
+
 `theme.custom.primary` and `ThemeProvider`'s `primaryColor` are different
 controls. The cookbook sets `custom.primary`: the shell builds a whole theme
 from it (`createThemeFromColor`) that REPLACES the preset, so `preset` is
@@ -73,7 +82,7 @@ and retains overrides through import, export, recovery and item renames.
 - Layout and overview values are typed structurally so smrt-types and core never
   depend on smrt-svelte. Hosts pass manifest-derived navigation ids and resolved
   shell `placementItems` (dock, slot-content, recipe, and host ids) in `layout`,
-  `themePresets`, `overviewIds`, and a `validateOverview` callback to the core
+  `themePresets`, `themePalettes`, `overviewIds`, and a `validateOverview` callback to the core
   validator for checks that need resolved pages or a widget registry. The
   callback returns canonical plain data; cookbook values are never executed.
   Malformed or host-rejected overview entries are dropped and reported as

@@ -30,18 +30,22 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   recipes sharing a suggestion share the section (`section:<id>`), and each recipe's main item
   carries the gear to its own group/recipe options page. `group` is the Planner card + Options/Help
   pages only. `cookbook/migrate.ts` rewrites pre-section layout ids in the loader.
-- `src/lib/theme/`: the app's look, stored in the cookbook as `theme?: { preset?, colorScheme?,
+- `src/lib/theme/`: the app's look, stored in the cookbook as `theme?: { preset?, palette?, colorScheme?,
   borderRadius?, density?, contrast?, fontFamily?, custom?: { primary, fontFamily? }, customCss? }`
   (absent = default `glass`/`system`, the preset's own radius, comfortable, contrast following the
   device). `theme.ts` validates known presets, hex colours, the radius/density/contrast enums (smrt-core's
-  cookbook schema, the same names as `set_theme`'s inputs and `AppShell`'s props), allowed font keys and
-  CSS text length.
+  cookbook schema, the same names as `set_theme`'s inputs and `AppShell`'s props), allowed font keys,
+  smrt-ui's shipped palette ids (`THEME_PALETTES`; `set_theme`'s `palette`, `null` clears it, and the
+  assistant's `theme.palette`) and CSS text length.
   `runtime.ts` registers a brand-colour theme or a font variant of a built-in preset; ids include
   the colour/font because `ThemeProvider` looks each preset up once. The top-level font keeps the
   preset palette; the nested font remains readable for older cookbooks. `ThemeBridge.svelte` (in the
   layout, and inside `Planner`'s `CookbookApp` so hosted controls reach the plan; `deferInitial`
   lets the plan theme win over AppShell's browser-stored one) applies the cookbook theme and custom
-  CSS to the shell, and radius, density and contrast through the provider's `updateConfig` (the mount's
+  CSS to the shell, the palette as the visitor's own pick (`setPalette`, like the preset: the plan wins over a pick the
+  provider restored from browser storage; a palette picked through the provider is written back to the
+  plan; a plan with none leaves the provider alone, and `clearPalette()` runs only to undo a palette this
+  bridge applied), and radius, density and contrast through the provider's `updateConfig` (the mount's
   `CookbookApp` also passes them to `AppShell`; the static layout passes them as props).
   `ThemeSection.svelte` shows visual preset and appearance choices, corner radius / density / contrast
   selects (choosing the default removes the field), a colour picker and font control; `AdvancedStyles.svelte` edits the CSS on
@@ -51,8 +55,8 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   `@media`, `@supports` and `@container` rules (global at-rules like `@font-face`, `@keyframes`,
   `@property` are dropped) and dropping any rule whose declarations hold an escape or a load other
   than a literal `data:` URL, and `?styles=off` turns
-  it off, drafts included. The assistant's token-based theme changes have an Undo. A library cookbook with
-  no theme keeps the visitor's current look.
+  it off, drafts included. The assistant's token-based theme changes (palette included) have an Undo. A library cookbook with
+  no theme keeps the visitor's current look; one with a theme that names no palette keeps the visitor's palette.
 - `src/lib/settings/app-settings.ts`: app settings (currency, default tax rate, default payment terms,
   `pricesIncludeTax` and `taxRounding`, the last two Invoice/Contract `lineAmountType` /
   `taxRoundingScope` as in smrt-core's `COMMERCE_SETTING_TARGETS`) belong to the visitor's app, never to a cookbook. They are the same app-scope `defaultValue`

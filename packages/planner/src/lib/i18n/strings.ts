@@ -930,6 +930,7 @@ export const M = defineMessages({
   'planner.copy.count_shell_items_1e3930': '{count} shell items',
   'planner.copy.brand_colour_color_3f9fe8': 'brand colour {color}',
   'planner.copy.preset_preset_3e735a': '{preset} preset',
+  'planner.theme.palette_named': '{palette} palette',
   'planner.copy.scheme_scheme_c6ede0': '{scheme} scheme',
   'planner.copy.font_font_ec2f67': '{font} font',
   'planner.copy.radius_corners_401bb1': '{radius} corners',

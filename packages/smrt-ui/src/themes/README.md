@@ -301,6 +301,7 @@ import '@happyvertical/smrt-ui/themes/styles/glass.css';
 import '@happyvertical/smrt-ui/themes/styles/studio.css';
 import '@happyvertical/smrt-ui/themes/styles/smrt.css';
 import '@happyvertical/smrt-ui/themes/styles/happyvertical.css';
+import '@happyvertical/smrt-ui/themes/styles/palettes.css'; // only if you offer palettes
 ```
 
 ## ThemeProvider Props
@@ -309,7 +310,8 @@ import '@happyvertical/smrt-ui/themes/styles/happyvertical.css';
 |------|------|---------|-------------|
 | `preset` | `'material' \| 'glass' \| 'studio' \| 'smrt' \| 'happyvertical'` | `'material'` | Theme preset |
 | `colorScheme` | `'light' \| 'dark' \| 'system'` | `'system'` | Color scheme preference. Nested inside another provider, `system` follows the parent's resolved scheme instead of the OS |
-| `primaryColor` | `string` | - | Override primary accent color |
+| `primaryColor` | `string` | - | Override primary accent color. Above the app default `palette`, below the user's palette pick ([Palettes](#palettes)) |
+| `palette` | `PaletteId` | `'blue'` | The app's default colour palette; applies until the user picks one ([Palettes](#palettes)). Unknown ids fall back to `blue`; `happyvertical` ignores it |
 | `borderRadius` | `'none' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'md'` | Border radius scale |
 | `overrides` | `Record<string, string>` | `{}` | Custom CSS variable overrides |
 | `persist` | `boolean` | `true` | Persist to localStorage |
@@ -332,7 +334,177 @@ Behaviour notes (state exposed on context: `contrast`, `isChangingScheme`):
   Never on first paint; skipped under `prefers-reduced-motion: reduce`.
 - Contrast: `data-contrast="standard|more|forced"` on `<html>` and the root;
   `forced-colors: active` also sets `data-forced-colors`. See [Forced colors](#forced-colors).
-- `themeScript()` stamps `data-contrast` and (when persisted) `data-density` pre-paint.
+- `themeScript()` stamps `data-contrast`, `data-palette` / `data-palette-picked` and (when
+  persisted) `data-density` pre-paint.
+- Context: `setPalette(id)` records the user's pick, `clearPalette()` returns to the app
+  default; `state.palette`, `state.paletteDefinition` and `state.palettePicked` expose it.
+
+## Palettes
+
+Theme **preset** (shape and character), **palette** (role colours) and **colour scheme**
+(light/dark) are three independent choices. A palette is a complete, free-standing set of
+role colours for light and dark: `primary`, `secondary`, `tertiary`, `error`, `warning`,
+`success` and `info`, each with an on-colour, a container and an on-container, plus
+`inversePrimary` (29 values per scheme, the keys of `RoleColors`). The theme system puts no
+constraint on those values: status colours are not fixed by the theme, and "familiar" lives
+only in the values of the palettes we ship.
+
+| Id | Light primary | Dark primary | Notes |
+| --- | --- | --- | --- |
+| `blue` (default) | `#1d4ed8` | `#78afff` | exactly the shared `roleColors`; choosing nothing is choosing this |
+| `violet` | `#6d3fd4` | `#b9a2ff` | teal tertiary |
+| `teal` | `#0e6c65` | `#4fd1c5` | lime success, so the brand colour never reads as "success" |
+| `green` | `#126e35` | `#6fd08c` | lime success, same reason |
+| `orange` | `#ab390b` | `#ff9a5c` | |
+| `rose` | `#be123c` | `#ff8fa3` | scarlet error, so the brand colour never reads as "error" |
+
+`shippedPalettes` (also on `@happyvertical/smrt-ui/themes/presets`, Node-safe) lists
+`{ id, name, light, dark }` for each, so a picker can render swatches from the values.
+Secondary, info and warning are the blue palette's in every shipped palette. Every shipped
+palette's primary reads as text, and its on-primary on it, at 4.5:1 on every surface of
+smrt, material, studio and glass in both schemes (`primary-text-contrast.test.ts`). That
+is a quality bar on what we ship; there is no runtime contrast restriction on custom palettes.
+
+### Selecting a palette
+
+```svelte
+<script>
+  import { ThemeProvider, getThemeContext } from '@happyvertical/smrt-ui/themes';
+  import '@happyvertical/smrt-ui/themes/styles/all.css'; // includes palettes.css
+</script>
+
+<!-- the app's default; the user can still pick another -->
+<ThemeProvider preset="smrt" palette="teal"><App /></ThemeProvider>
+```
+
+```ts
+const theme = getThemeContext();
+theme.setPalette('violet'); // the user's pick: persisted with preset and colour scheme
+theme.clearPalette();       // forget the pick, back to the app default
+theme.state.palette;        // effective id; state.palettePicked tells pick from default
+```
+
+- Selection is by id. The stored preferences object gains one field, `palette`, holding
+  only the user's pick; the app default (the `palette` prop) is never stored.
+- Stored preferences without a palette, an unknown stored id, an unknown `palette` prop and
+  an unknown `setPalette` id all resolve to `blue`. An unknown stored id is not a pick.
+- Picking `blue` explicitly is a pick: it beats a product accent.
+- The effective palette is reflected as `data-palette="<id>"` on the provider element (and
+  `<html>` for a root provider). It is absent for the unpicked default, so the default path
+  emits nothing new. `data-palette-picked` is present when the effective palette is the
+  user's own pick (see below).
+- A nested provider inherits its parent's palette and pick state; its own pick wins over
+  its parent's, and a parent's pick wins over the nested provider's `palette` prop default.
+- Persistence with nested providers: a nested provider that persists under the same storage
+  key as its parent shares the parent's stored record. It does not read the stored `palette`
+  as its own pick (it inherits the parent's live, so a later parent `setPalette` reaches it)
+  and it writes the parent's pick back, so saving its own preset or scheme never erases it.
+  A pick made through such a nested provider's own setter lasts for the session only. A
+  nested provider with a different `storageKey` has an independent record.
+- `happyvertical` is a brand theme (`fixedPalette: true`) and ignores palettes entirely:
+  nothing is stamped or generated for it. A custom theme can opt out the same way. The
+  cookbook's brand-colour theme (`theme.custom.primary`) opts out too, so an explicit brand
+  colour is never repainted; the document still keeps `theme.palette` for when it is cleared.
+- `themeScript({ palette })` takes the app default and stamps the stored pick before first
+  paint. Register custom palettes before calling it.
+
+### Delivery: one generator, three paths
+
+`generatePaletteVariables()` (role colours of one palette scheme) and
+`generateThemePaletteVariables()` (as one theme renders them) are the only place palette
+tokens are made. Static CSS, the JS provider and custom registered palettes all use them:
+
+- **Static**: `themes/styles/palettes.css` (generated, included by `all.css`; import it
+  next to a single preset stylesheet). Shipped palettes work with this alone, plus the
+  `data-palette` attribute. The preset stylesheets are untouched, so an app that selects
+  no palette renders byte-identically.
+- **Runtime**: `generateThemeVariables(theme, isDark, { palette })`, used by the provider's
+  inline path (custom themes, `inlineVariables`).
+- **Custom palettes** (below): the provider emits their rules into `<head>` from
+  `generatePaletteCSS()`, the same generator that wrote `palettes.css`.
+
+Palettes set role-colour tokens only. The focus ring, `accent-color`, caret, selection,
+scrollbar, state layers, hairlines and shadows are theme tokens built from
+`var(--smrt-color-*)` or neutrals, so they follow the palette. The one baked hue was
+glass's translucent containers (`rgba(<role hue>, 0.15|0.25)`): glass sets
+`paletteContainerAlpha`, and the palette generator re-tints containers from the selected
+palette through the same `tintRoleContainers()`, so glass stays frosted in every palette.
+The `.smrt-scope-fill` utility mixed its gradient with a literal `#1d4ed8`; it now mixes
+with `inverse-primary` in dark and with `primary` in light (identical for blue).
+
+### Precedence
+
+Lowest to highest:
+
+1. **Preset default**: the preset's own colours (the blue palette).
+2. **App default palette**: the `palette` prop / `themeScript({ palette })`.
+3. **Product accent / `primaryColor`**: an explicit single-colour override by the app.
+4. **The user's palette pick**: `setPalette()`, restored from stored preferences.
+
+How the order is achieved without depending on stylesheet order:
+
+| Layer | Mechanism | Specificity |
+| --- | --- | --- |
+| Preset | `[data-theme][data-color-scheme]` on `<html>` and on every provider element | (0,2,0) |
+| App default palette | `:is(html, div)[data-palette][data-color-scheme]:where(<themes>)`; the type selector lifts it one step over the preset rule, including on a nested provider element that redeclares the preset's tokens | (0,2,1) |
+| Product accent | app-shell's `[data-theme][data-color-scheme]:not([data-forced-colors])` rule | (0,3,0) |
+| `primaryColor` | inline style on the provider element, dropped while a user pick is active | inline |
+| User pick | `:is(html, div)[data-palette-picked][data-palette][data-color-scheme]:where(<themes>)` | (0,3,1) |
+
+The default palette therefore beats the preset but not an accent stylesheet, and a pick
+beats an accent stylesheet even before the accent's owner yields. `palette-precedence.test.ts`
+pins the numbers; the ThemeProvider tests pin `primaryColor` (inline path and stylesheet path,
+nested providers, a stored pick, clearing the pick).
+
+Before hydration a stored pick is on `<html>` (stamped by `themeScript`) but the
+server-rendered provider element does not know it yet, so it would repaint the unpicked
+colours and an inline `primaryColor`. A second rule keyed on `html[data-palette-picked]`
+covers the provider element until it mounts and stamps `data-palette-hydrated` on its root; its
+primary family is `!important` for that window only, and the rule stops matching once the root
+carries that attribute (so a `scope="local"` provider cannot be held by a stale `<html>` pick). There is no flash of the accent or of blue.
+
+**The user-pick signal is `data-palette-picked`** (a boolean attribute) on the themed
+element: `<html>` for a root provider, the wrapper for any provider. A product accent
+stylesheet (app-shell's `packages/app-shell/src/lib/ui/accent.ts`) yields to a user pick
+by adding `:not([data-palette-picked])` to each selector it emits:
+
+```css
+/* before */
+[data-theme][data-color-scheme='light']:not([data-forced-colors]),
+:root[data-color-scheme='light']:not([data-theme]) { ... }
+/* after: the accent's own tokens (--smrt-color-primary, --smrt-app-shell-action, ...) stay unset while picked */
+[data-theme][data-color-scheme='light']:not([data-forced-colors]):not([data-palette-picked]),
+:root[data-color-scheme='light']:not([data-theme]):not([data-palette-picked]) { ... }
+```
+
+and likewise for its `:root[data-color-scheme] .smrt-tenant-nav` rule (use
+`:root:not([data-palette-picked])[data-color-scheme='light'] .smrt-tenant-nav`). Until it does,
+`--smrt-color-primary` and the rest of the palette already win by specificity, but the
+accent's own `--smrt-app-shell-*` tokens would still colour what reads them.
+
+### Custom palettes
+
+```ts
+import { createPalette, registerPalette } from '@happyvertical/smrt-ui/themes';
+
+registerPalette(
+  createPalette({
+    id: 'forest', // lowercase letters, digits, hyphens
+    name: 'Forest',
+    light: { primary: '#14532d', onPrimary: '#ffffff' },
+    dark: { primary: '#86efac', onPrimary: '#052e16' },
+  }),
+);
+// <ThemeProvider palette="forest" />   or   setPalette('forest')
+```
+
+`createPalette()` starts every role you omit from `blue`, so the result is always complete.
+Values are any plain CSS colour expression (`#hex`, `rgb()`, `hsl()`, `color-mix()`,
+`var(--x)`); characters that could escape a stylesheet are rejected. A shipped id cannot be
+re-registered. Register before the first render and before `themeScript()` runs: the script's id list is
+fixed when it is generated, so a stored custom pick is ignored by a script generated before
+the palette was registered (it still applies at hydration, when the provider restores it).
+The palette's rules reach the page with the root provider, for every registered palette. `getPaletteOptions()` lists shipped then custom palettes for a picker.
 
 ## Forced colors
 

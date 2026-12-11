@@ -276,6 +276,7 @@ export function createCookbookEngine(
       theme: {
         text: describeTheme(doc.theme),
         preset: doc.theme?.preset ?? null,
+        palette: doc.theme?.palette ?? null,
         primary: doc.theme?.custom?.primary ?? null,
         colorScheme: doc.theme?.colorScheme ?? DEFAULT_COLOR_SCHEME,
         borderRadius: doc.theme?.borderRadius ?? null,

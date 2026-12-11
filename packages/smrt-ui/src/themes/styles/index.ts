@@ -25,6 +25,8 @@ export const themeStyles = {
   studio: './studio.css',
   smrt: './smrt.css',
   happyvertical: './happyvertical.css',
+  /** Shipped colour palettes (violet, teal, green, orange, rose, and an explicit blue pick). */
+  palettes: './palettes.css',
   /** @font-face declarations for the SMRT theme (Space Grotesk / Inter / JetBrains Mono). */
   fonts: './fonts.css',
   /** @font-face declarations for the HappyVertical theme (Archivo / B612 / B612 Mono). */
