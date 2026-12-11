@@ -11,6 +11,7 @@
     "CLAUDE.md",
     "dist",
     "AGENTS.md",
+    "agents/managed-llama.md",
     "examples/*.json",
     "wrapper/Cargo.toml",
     "wrapper/Cargo.lock",
@@ -20,6 +21,7 @@
     "wrapper/frontend",
     "wrapper/icons",
     "wrapper/src",
+    "wrapper/native/apple-foundation-models.swift",
     "wrapper/scripts/launch-smoke.mjs",
     "wrapper/scripts/smoke-support.mjs",
     "wrapper/scripts/sign-relay.mjs",
@@ -55,6 +57,18 @@
       "types": "./dist/i18n/catalogs.d.ts",
       "import": "./dist/i18n/catalogs.js",
       "default": "./dist/i18n/catalogs.js"
+    },
+    "./local-inference": {
+      "types": "./dist/local-inference.d.ts",
+      "import": "./dist/local-inference.js"
+    },
+    "./model-bank": {
+      "types": "./dist/model-bank.d.ts",
+      "import": "./dist/model-bank.js"
+    },
+    "./local-llama": {
+      "types": "./dist/local-llama.d.ts",
+      "import": "./dist/local-llama.js"
     }
   },
   "scripts": {

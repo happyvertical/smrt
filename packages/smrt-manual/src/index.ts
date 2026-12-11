@@ -2,6 +2,7 @@ import { createLexicalRanker } from './lexical.js';
 import { type ManualPassage, parseChapter } from './markdown.js';
 import { createSemanticRanker } from './semantic.js';
 import type {
+  IndexedProductManual,
   ManualChapter,
   ManualSearchResult,
   ProductManual,
@@ -9,6 +10,7 @@ import type {
 } from './types.js';
 
 export type {
+  IndexedProductManual,
   ManualChapter,
   ManualChapterSource,
   ManualChapterSummary,
@@ -38,7 +40,7 @@ function assertChapterUrl(url: string): void {
 /** Build the Help chapters and search index from a single product bundle. */
 export function createProductManual(
   options: ProductManualOptions,
-): ProductManual {
+): IndexedProductManual {
   const { minimumSimilarity = 0.5 } = options;
   if (
     !Number.isFinite(minimumSimilarity) ||
@@ -87,6 +89,20 @@ export function createProductManual(
       ),
     ),
     getChapter: (id) => byId.get(id),
+    searchLexicalEvidence(query, limit = MAX_RESULTS) {
+      if (typeof query !== 'string' || !Number.isFinite(limit) || limit < 1)
+        return [];
+      const ranked = lexicalRank(query.trim().slice(0, MAX_QUERY_LENGTH));
+      const maxResults = Math.min(Math.floor(limit), MAX_RESULTS);
+      const results = new Map<string, ManualSearchResult>();
+      for (const { index, coversQuery } of ranked) {
+        const { result } = passages[index];
+        if (!coversQuery || results.has(result.url)) continue;
+        results.set(result.url, { ...result });
+        if (results.size >= maxResults) break;
+      }
+      return [...results.values()];
+    },
     async search(query, limit = MAX_RESULTS) {
       if (typeof query !== 'string' || !Number.isFinite(limit) || limit < 1) {
         return [];

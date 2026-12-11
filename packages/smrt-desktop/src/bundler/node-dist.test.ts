@@ -20,6 +20,8 @@ import {
   acquireNodeBinary,
   type FetchLike,
   type FetchResponseLike,
+  type NodeArchiveTransfer,
+  nodeDistFs,
   nodeDistLayout,
 } from './node-dist.js';
 import {
@@ -143,6 +145,145 @@ async function codeOf(promise: Promise<unknown>): Promise<NodeDistErrorCode> {
 }
 
 const goodArchive = nodeTarGz(VERSION, 'linux', 'x64', { binary: BINARY });
+
+describe('injected Node archive transfer', () => {
+  it('stages and verifies privately, then uses the verified offline cache', async () => {
+    const { base, cacheDir, layout, licenseDestination, destination } =
+      setup(goodArchive);
+    const cachePath = join(cacheDir, VERSION, layout.cacheName);
+    const nodeArchiveTransfer: NodeArchiveTransfer = async (request) => {
+      expect(request).toMatchObject({
+        url: `https://nodejs.org/dist/v${VERSION}/${layout.distFile}`,
+        redirect: 'error',
+        version: VERSION,
+        distFile: layout.distFile,
+        sha256: sha(goodArchive),
+        maxBytes: 128 * 1024 * 1024,
+        signal: expect.any(AbortSignal),
+      });
+      expect(dirname(request.storageRoot)).toBe(dirname(cachePath));
+      if (process.platform !== 'win32') {
+        expect(statSync(request.storageRoot).mode & 0o777).toBe(0o700);
+      }
+      writeFileSync(
+        join(request.storageRoot, request.destination),
+        goodArchive,
+      );
+    };
+    await acquireNodeBinary({
+      ...base,
+      licenseDestination,
+      nodeArchiveTransfer,
+    });
+    expect(readFileSync(destination)).toEqual(BINARY);
+    expect(listAll(dirname(cachePath))).toEqual([cachePath]);
+    if (process.platform !== 'win32') {
+      expect(statSync(cachePath).mode & 0o777).toBe(0o600);
+    }
+
+    const neverTransfer = async () => {
+      throw new Error('transfer must not be used');
+    };
+    const offline = {
+      ...base,
+      destination: join(dirname(destination), 'offline-node'),
+      nodeArchiveTransfer: neverTransfer,
+      offline: true,
+    };
+    await acquireNodeBinary(offline);
+    expect(readFileSync(offline.destination)).toEqual(BINARY);
+    writeFileSync(cachePath, 'tampered');
+    expect(
+      await codeOf(acquireNodeBinary({ ...offline, offline: false })),
+    ).toBe('cache_tampered');
+    expect(await codeOf(acquireNodeBinary(offline))).toBe('offline_cache_miss');
+    expect(
+      await codeOf(
+        acquireNodeBinary({
+          ...offline,
+          offline: false,
+          env: { NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+        }),
+      ),
+    ).toBe('tls_verification_disabled');
+  });
+
+  it.each([
+    { failure: 'partial', error: 'fetch_failed' },
+    { failure: 'digest', error: 'checksum_mismatch' },
+    { failure: 'size', error: 'untrusted_file' },
+  ])('cleans staging and refuses a $failure transfer', async ({
+    failure,
+    error,
+  }) => {
+    const { base, cacheDir, destination } = setup(goodArchive);
+    const nodeArchiveTransfer: NodeArchiveTransfer = async (request) => {
+      writeFileSync(
+        join(request.storageRoot, request.destination),
+        failure === 'size'
+          ? Buffer.alloc(request.maxBytes + 1)
+          : Buffer.from('partial'),
+      );
+      if (failure === 'partial') throw new Error('interrupted transfer');
+    };
+    expect(
+      await codeOf(
+        acquireNodeBinary({
+          ...base,
+          nodeArchiveTransfer,
+          limits: { maxDownloadBytes: goodArchive.length },
+        }),
+      ),
+    ).toBe(error);
+    expect(listAll(join(cacheDir, VERSION))).toEqual([]);
+    expect(existsSync(destination)).toBe(false);
+  });
+
+  it('re-verifies the winning standalone Windows cache after a concurrent rename', async () => {
+    const { base, cacheDir, layout, destination } = setup(BINARY, WIN);
+    const cachePath = join(cacheDir, VERSION, layout.cacheName);
+    let winningRename: Promise<void> | undefined;
+    const fs = {
+      ...nodeDistFs,
+      async rename(from: string, to: string) {
+        if (to !== cachePath) return nodeDistFs.rename(from, to);
+        if (winningRename === undefined) {
+          winningRename = nodeDistFs.rename(from, to);
+          return winningRename;
+        }
+        await winningRename;
+        throw Object.assign(new Error('Windows cache file is open'), {
+          code: 'EPERM',
+        });
+      },
+    };
+    const requests: string[] = [];
+    let startTransfers: () => void = () => undefined;
+    const concurrent = new Promise<void>((resolve) => {
+      startTransfers = resolve;
+    });
+    const nodeArchiveTransfer: NodeArchiveTransfer = async (request) => {
+      requests.push(request.storageRoot);
+      if (requests.length === 2) startTransfers();
+      await concurrent;
+      writeFileSync(join(request.storageRoot, request.destination), BINARY);
+    };
+    const second = join(dirname(destination), 'second.exe');
+    await Promise.all([
+      acquireNodeBinary({ ...base, fs, nodeArchiveTransfer }),
+      acquireNodeBinary({
+        ...base,
+        fs,
+        nodeArchiveTransfer,
+        destination: second,
+      }),
+    ]);
+    expect(new Set(requests).size).toBe(2);
+    expect(listAll(dirname(cachePath))).toEqual([cachePath]);
+    expect(readFileSync(destination)).toEqual(BINARY);
+    expect(readFileSync(second)).toEqual(BINARY);
+  });
+});
 
 describe('nodeDistLayout', () => {
   it('matches the target table for every supported target', () => {

@@ -167,6 +167,54 @@ describe('runBuild', () => {
     });
   });
 
+  it('compiles and bundles the opt-in Apple bridge only for Apple silicon', async () => {
+    const config = { appleFoundationModels: true };
+    const fixture = createFixture({ config });
+    const { overlay } = await configuredBuild(fixture);
+    expect(overlay).toMatchObject({
+      bundle: {
+        externalBin: [
+          'binaries/demo-node',
+          'binaries/smrt-apple-foundation-models',
+        ],
+      },
+      plugins: { 'smrt-desktop': { appleFoundationModels: true } },
+    });
+    expect(
+      fixture.calls.find(({ command }) => command === 'xcrun')?.args,
+    ).toEqual([
+      '--sdk',
+      'macosx',
+      'swiftc',
+      '-parse-as-library',
+      '-target',
+      'arm64-apple-macosx26.0',
+      '-O',
+      'native/apple-foundation-models.swift',
+      '-o',
+      'binaries/smrt-apple-foundation-models-aarch64-apple-darwin',
+    ]);
+    const target = 'x86_64-apple-darwin';
+    const intel = createFixture({ config, target });
+    expect((await configuredBuild(intel, target)).overlay).toMatchObject({
+      bundle: { externalBin: ['binaries/demo-node'] },
+    });
+    expect(intel.calls.some(({ command }) => command === 'xcrun')).toBe(false);
+  });
+
+  it('fails an opt-in build if the Apple helper cannot be compiled', async () => {
+    const fixture = createFixture({ config: { appleFoundationModels: true } });
+    fixture.exit.xcrun = 1;
+    await expect(runBuild(plan(), fixture.seams)).rejects.toMatchObject({
+      code: 'apple_bridge_build_failed',
+    });
+    expect(
+      fixture.calls.some(
+        ({ command, args }) => command === 'tauri' && args[0] === 'build',
+      ),
+    ).toBe(false);
+  });
+
   it.each([
     ['aarch64-apple-darwin', 'app', 'Demo App.app'],
     ['x86_64-apple-darwin', 'app', 'Demo App.app'],

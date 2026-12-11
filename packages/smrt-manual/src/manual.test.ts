@@ -729,3 +729,30 @@ describe('heading vocabulary regression', () => {
     );
   });
 });
+
+describe('strict lexical evidence for on-device Help', () => {
+  it('uses only keyword coverage and deduplicates real section citations', () => {
+    const embed = vi.fn();
+    const manual = createProductManual({
+      chapters: [
+        {
+          id: 'imports',
+          title: 'Imports',
+          markdown:
+            '# Imports\n\n## Workbooks\n\nUpload a workbook before mapping columns.',
+        },
+      ],
+      chapterUrl,
+      embed,
+    });
+    const query = 'Where do I upload workbooks?';
+    const results = manual.searchLexicalEvidence(query, 3);
+    expect(results.map(({ url }) => url)).toEqual(['/help/imports#workbooks']);
+    expect(manual.searchLexicalEvidence(query, 3)).toEqual(results);
+    expect(manual.searchLexicalEvidence('Upload an encrypted video.')).toEqual(
+      [],
+    );
+    expect(manual.searchLexicalEvidence('How do I?')).toEqual([]);
+    expect(embed).not.toHaveBeenCalled();
+  });
+});

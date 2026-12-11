@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import {
   createManualSearchTool,
   createProductManual,
+  type IndexedProductManual,
   type ManualChapterSource,
   manualSearchInstruction,
   type ProductManual,
@@ -54,7 +55,7 @@ function readChapters(dir: string): ManualChapterSource[] {
 }
 
 /** Build the manual from a directory, or null when it holds no chapters. */
-export function manualFromDirectory(dir: string): ProductManual | null {
+export function manualFromDirectory(dir: string): IndexedProductManual | null {
   try {
     const chapters = readChapters(resolve(dir));
     return chapters.length
@@ -71,12 +72,12 @@ export function manualFromDirectory(dir: string): ProductManual | null {
   }
 }
 
-let cached: { dir: string; manual: ProductManual | null } | undefined;
+let cached: { dir: string; manual: IndexedProductManual | null } | undefined;
 
 /** The host's manual (`SMRT_APP_SHELL_MANUAL_DIR`), or null: the product has no Help. */
 export function productManual(
   env: Readonly<Record<string, string | undefined>> = process.env,
-): ProductManual | null {
+): IndexedProductManual | null {
   const dir = env.SMRT_APP_SHELL_MANUAL_DIR?.trim();
   if (!dir) return null;
   if (cached?.dir !== dir) cached = { dir, manual: manualFromDirectory(dir) };

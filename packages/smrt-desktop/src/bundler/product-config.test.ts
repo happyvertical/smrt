@@ -804,6 +804,33 @@ it('matches the shared TypeScript/Rust canonical private document route cases', 
     );
 });
 
+describe('appleFoundationModels', () => {
+  it('is opt-in for local products', () => {
+    expect(parse(null).appleFoundationModels).toBeUndefined();
+    expect(parse({ appleFoundationModels: false }).appleFoundationModels).toBe(
+      false,
+    );
+    expect(parse({ appleFoundationModels: true }).appleFoundationModels).toBe(
+      true,
+    );
+    expect(
+      failure(() => parse({ appleFoundationModels: 'true' })),
+    ).toMatchObject({
+      field: 'appleFoundationModels',
+    });
+    expect(
+      failure(() =>
+        parse({
+          appleFoundationModels: true,
+          cloudOrigin: 'https://work.example',
+        }),
+      ),
+    ).toMatchObject({
+      field: 'appleFoundationModels',
+    });
+  });
+});
+
 describe('cloudOrigin', () => {
   it('leaves local mode as the default and normalizes an optional trailing slash', () => {
     expect(parse(null).cloudOrigin).toBeUndefined();
