@@ -73,7 +73,7 @@
   --smrt-theme-name: Material;
   --smrt-color-scheme: light;
   --smrt-font-family: "Google Sans", "Roboto", system-ui, -apple-system, sans-serif;
-  --smrt-color-primary: #2563eb;
+  --smrt-color-primary: #1d4ed8;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #dbe7ff;
   --smrt-color-on-primary-container: #0b2a6b;
@@ -101,7 +101,7 @@
   --smrt-color-on-success: #ffffff;
   --smrt-color-success-container: #d7f2e8;
   --smrt-color-on-success-container: #043a2c;
-  --smrt-color-inverse-primary: #6ea8ff;
+  --smrt-color-inverse-primary: #78afff;
   --smrt-color-surface: #ffffff;
   --smrt-color-on-surface: #1f1f1f;
   --smrt-color-surface-variant: #f2f2f2;
@@ -346,7 +346,7 @@
   --smrt-theme-name: Material;
   --smrt-color-scheme: dark;
   --smrt-font-family: "Google Sans", "Roboto", system-ui, -apple-system, sans-serif;
-  --smrt-color-primary: #6ea8ff;
+  --smrt-color-primary: #78afff;
   --smrt-color-on-primary: #0b1a33;
   --smrt-color-primary-container: #14233d;
   --smrt-color-on-primary-container: #b7d3ff;

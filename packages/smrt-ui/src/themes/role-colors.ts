@@ -56,7 +56,7 @@ export type RoleColors = Pick<ColorPalette, RoleColorKey>;
 /** Role colors for the light scheme. */
 export const lightRoleColors: RoleColors = {
   // Primary - Signal blue
-  primary: '#2563eb',
+  primary: '#1d4ed8',
   onPrimary: '#ffffff',
   primaryContainer: '#dbe7ff',
   onPrimaryContainer: '#0b2a6b',
@@ -98,13 +98,13 @@ export const lightRoleColors: RoleColors = {
   onSuccessContainer: '#043a2c',
 
   // Inverse accent (primary on the inverse surface)
-  inversePrimary: '#6ea8ff',
+  inversePrimary: '#78afff',
 };
 
 /** Role colors for the dark scheme. */
 export const darkRoleColors: RoleColors = {
   // Primary - Signal blue
-  primary: '#6ea8ff',
+  primary: '#78afff',
   onPrimary: '#0b1a33',
   primaryContainer: '#14233d',
   onPrimaryContainer: '#b7d3ff',

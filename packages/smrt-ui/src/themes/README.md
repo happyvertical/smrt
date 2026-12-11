@@ -432,9 +432,8 @@ Modern Google Material Design 3 with refined colors and typography.
 Apple-inspired glass morphism with backdrop blur effects. Its role colours
 (primary, secondary, tertiary, info, error, warning, success) come from the
 shared set in `role-colors.ts`, not Apple system colours. Every preset's primary
-is pinned by `__tests__/primary-text-contrast.test.ts`; Glass dark, Material
-light, Studio light and SMRT light sit slightly below AA (4.5:1) on the
-highest container tiers and are pinned at their current ratios there.
+is pinned to at least 4.5:1 as text on every surface by
+`__tests__/primary-text-contrast.test.ts` (no allow-list).
 
 - **Colors**: Translucent surfaces, shared role colours, layered depth
 - **Effects**: Backdrop blur, saturation boost, frosted glass
@@ -469,7 +468,7 @@ Google AI Studio-inspired flat design with minimal aesthetics.
 ### SMRT
 
 Dark-first "engineering instrument panel" theme adapted from happyvertical.com:
-a blue signal accent (`#6ea8ff` dark, `#2563eb` light) on near-black surfaces, hairline outlines,
+a blue signal accent (`#78afff` dark, `#1d4ed8` light) on near-black surfaces, hairline outlines,
 deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 
 - **Colors**: Near-black engineering surfaces, signal-blue primary, SMRT-violet

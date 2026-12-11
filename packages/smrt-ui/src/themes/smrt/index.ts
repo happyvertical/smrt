@@ -3,7 +3,7 @@
  *
  * Dark-first "engineering instrument panel" theme adapted from the
  * happyvertical.com workbench look: near-black surfaces, a blue signal
- * accent (`#6ea8ff` dark, `#2563eb` light), hairline outlines, deep low shadows, and a
+ * accent (`#78afff` dark, `#1d4ed8` light), hairline outlines, deep low shadows, and a
  * Space Grotesk / Inter / JetBrains Mono type stack.
  *
  * Depth is calm: two-layer shadows (contact + short ambient) and graphite surface
@@ -43,7 +43,7 @@ const DISPLAY_FONT = '"Space Grotesk", system-ui, -apple-system, sans-serif';
  * SMRT light color palette.
  *
  * The instrument aesthetic is dark-first; the light scheme uses the blue
- * signal (`#2563eb`, white text at 5.2:1) over cool paper greys.
+ * signal (`#1d4ed8`, white text at 6.7:1) over cool paper greys.
  */
 const lightColors: ColorPalette = {
   ...roleColors.light,
@@ -85,7 +85,7 @@ const lightColors: ColorPalette = {
  * SMRT dark color palette (default).
  *
  * Near-black engineering surfaces (`#0b0c0e` base, `#121417` panels) with the
- * blue signal `#6ea8ff` and hairline outlines.
+ * blue signal `#78afff` and hairline outlines.
  */
 const darkColors: ColorPalette = {
   ...roleColors.dark,
