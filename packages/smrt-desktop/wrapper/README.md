@@ -817,3 +817,17 @@ Tauri 2.12.5 no longer requires its legacy `macos-private-api` feature/config
 flag for this path. Signing and notarization are unchanged and need installed
 release verification; successful compilation proves neither acceptance nor
 notarization.
+
+The appearance bridge sets `data-window-material="vibrancy|mica|acrylic"` on
+`<html>` only after native application succeeds (absent for opaque windows),
+`data-os-reduced-transparency` for reduced transparency or high contrast, and
+`--smrt-os-accent` / `--smrt-os-accent-text` when known. The foreground is black
+or white, whichever has higher WCAG sRGB contrast (at least 4.5:1). macOS reads
+`controlAccentColor`; Windows reads `UISettings` Accent. AppKit display-options
+and system-color notifications, WinRT color/effects/contrast events, and Tauri
+appearance/focus events refresh the bridge. Failed settings/event interfaces
+fail closed to opaque. A later OS change can restore the opted-in material.
+The splash stays opaque, and reloads receive the latest state. Updates are
+main-thread, top-frame and exact-origin guarded against the verified readiness
+origin (or the configured cloud origin); no capability or IPC command is added.
+Cloud receives accent/accessibility metadata while staying opaque.
