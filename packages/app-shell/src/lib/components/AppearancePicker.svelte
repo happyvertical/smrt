@@ -7,8 +7,11 @@
 <script lang="ts">
 import { SegmentedControl } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { getThemeContext } from '@happyvertical/smrt-ui/themes';
-import type { Snippet } from 'svelte';
+import {
+  getPaletteOptions,
+  getThemeContext,
+  resolvePalette,
+} from '@happyvertical/smrt-ui/themes';
 import {
   type ColorScheme,
   THEME_PRESETS,
@@ -19,10 +22,8 @@ import { M as ShellM } from '../../i18n/messages.js';
 interface Props {
   /** Called when the owner picks a preset or a colour scheme. */
   onpick?: () => void;
-  /** Reserved slot for a colour (accent) row, below the theme tiles. */
-  colour?: Snippet;
 }
-const { onpick, colour }: Props = $props();
+const { onpick }: Props = $props();
 const { t } = useI18n();
 const theme = getThemeContext();
 const NAMES: Record<ThemePreset, string> = {
@@ -49,6 +50,15 @@ const schemeOptions = $derived([
     icon: 'monitor',
   },
 ]);
+const palettes = getPaletteOptions();
+// happyvertical keeps its own fixed colours, so the colour row is off for it.
+const paletteFixed = $derived(theme.state.preset === 'happyvertical');
+const paletteSelected = $derived(
+  theme.state.palettePicked ? theme.state.palette : null,
+);
+const swatch = (id: string) =>
+  resolvePalette(id)[theme.state.resolvedScheme === 'dark' ? 'dark' : 'light']
+    .primary;
 const preset = $derived(theme.state.preset);
 const colorScheme = $derived(theme.state.colorScheme);
 const resolved = $derived(theme.state.resolvedScheme);
@@ -101,8 +111,31 @@ const resolved = $derived(theme.state.resolvedScheme);
     </div>
   </fieldset>
 
-  <!-- Colour (accent) row: reserved slot, filled once the colour model is confirmed. -->
-  {#if colour}{@render colour()}{/if}
+  <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed}>
+    <legend class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
+    <div class="smrt-app-shell-appearance__swatches">
+      {#each palettes as option (option.value)}
+        <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && (paletteSelected ?? theme.state.palette) === option.value} style:--smrt-app-shell-swatch={swatch(option.value)}>
+          <input
+            class="smrt-app-shell__sr-only"
+            type="radio"
+            name="theme-palette"
+            value={option.value}
+            checked={!paletteFixed && theme.state.palette === option.value}
+            onchange={() => {
+              theme.setPalette(option.value);
+              onpick?.();
+            }}
+          />
+          <span class="smrt-app-shell-appearance__dot" aria-hidden="true"></span>
+          <span class="smrt-app-shell__sr-only">{option.label}</span>
+        </label>
+      {/each}
+    </div>
+    {#if paletteFixed}
+      <p class="smrt-app-shell__muted">{t(ShellM['app_shell.appearance.colour_fixed'])}</p>
+    {/if}
+  </fieldset>
 </div>
 
 <style>
@@ -117,6 +150,23 @@ const resolved = $derived(theme.state.resolvedScheme);
     margin: 0;
     padding: 0;
     min-inline-size: 0;
+  }
+  .smrt-app-shell-appearance__swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-3);
+  }
+  .smrt-app-shell-appearance__swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    cursor: pointer;
+  }
+  .smrt-app-shell-appearance__dot {
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
   }
   .smrt-app-shell-appearance__tiles {
     display: grid;
@@ -165,6 +215,29 @@ const resolved = $derived(theme.state.resolvedScheme);
 @layer smrt.theme {
   .smrt-app-shell-appearance__group {
     border: 0;
+  }
+  .smrt-app-shell-appearance__legend {
+    padding: 0;
+    color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-app-shell-appearance__dot {
+    border-radius: var(--smrt-radius-full);
+    background: var(--smrt-app-shell-swatch);
+  }
+  .smrt-app-shell-appearance__swatch {
+    border: 0.125rem solid transparent;
+    border-radius: var(--smrt-radius-full);
+  }
+  .smrt-app-shell-appearance__swatch[data-selected='true'] {
+    border-color: var(--smrt-color-on-surface);
+  }
+  .smrt-app-shell-appearance__swatch:has(:focus-visible) {
+    outline: medium solid var(--smrt-color-primary);
+    outline-offset: 0.125rem;
+  }
+  fieldset:disabled .smrt-app-shell-appearance__swatch {
+    opacity: 0.38;
+    cursor: not-allowed;
   }
   .smrt-app-shell-appearance__tile {
     border: thin solid var(--smrt-color-outline-variant);

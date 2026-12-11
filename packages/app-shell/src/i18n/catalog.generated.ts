@@ -40,6 +40,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'https://example.com',
     },
     {
+      key: 'app_shell.appearance.colour',
+      locale: 'en',
+      template: 'Colour',
+    },
+    {
+      key: 'app_shell.appearance.colour_fixed',
+      locale: 'en',
+      template: 'The HappyVertical look keeps its own colours.',
+    },
+    {
       key: 'app_shell.appearance.dark',
       locale: 'en',
       template: 'Dark',
