@@ -318,9 +318,9 @@ export async function createModelBank(
   ): Promise<LocalInferenceReadiness> {
     const { signal } = operation.controller;
     const initial = await readiness(pack, false, signal);
+    signal.throwIfAborted();
     const repair = initial.reason === 'integrity-failure';
     if (initial.state !== 'not-installed' && !repair) return initial;
-    signal.throwIfAborted();
     if (repair) {
       const damaged = await directory(
         root,
@@ -329,7 +329,9 @@ export async function createModelBank(
       );
       if (damaged) await rm(damaged, { force: true, recursive: true });
     }
-    if (!(await stagingCapacity(pack, signal)).enough) {
+    const { enough } = await stagingCapacity(pack, signal);
+    signal.throwIfAborted();
+    if (!enough) {
       return { state: 'insufficient-disk', reason: 'insufficient-disk' };
     }
     const stage = await requireDirectory(root, ...packParts(pack, 'staged'));

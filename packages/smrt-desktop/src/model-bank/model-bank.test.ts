@@ -386,6 +386,39 @@ describe('curated model bank', () => {
     expect(await restarted.resolveInstalled(targetId)).toHaveLength(2);
   });
 
+  it.each([
+    ['the runtime probe', 'runtime'],
+    ['the disk probe', 'disk'],
+  ] as const)('honors cancellation while waiting for %s', async (_label, probe) => {
+    const started = Promise.withResolvers<void>();
+    const completion = Promise.withResolvers<void>();
+    const downloadFile = vi.fn();
+    const { bank } = await fixture({
+      downloadFile,
+      async checkRuntime() {
+        if (probe !== 'runtime') return 'ready';
+        started.resolve();
+        await completion.promise;
+        return 'unsupported-backend';
+      },
+      async availableBytes() {
+        started.resolve();
+        await completion.promise;
+        return 0n;
+      },
+    });
+
+    await bank.acknowledgeLicense(targetId, revision);
+    const installing = bank.install(targetId);
+    await started.promise;
+    expect(await bank.cancel(targetId)).toBe(true);
+    completion.resolve();
+
+    expect((await installing).readiness).toEqual({ state: 'cancelled' });
+    expect(await bank.cancel(targetId)).toBe(false);
+    expect(downloadFile).not.toHaveBeenCalled();
+  });
+
   it('cancels safely and explicitly retries, without resetting acknowledgment', async () => {
     const started = Promise.withResolvers<void>();
     const downloadFile = vi.fn(
