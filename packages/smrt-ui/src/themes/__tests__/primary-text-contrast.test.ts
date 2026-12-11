@@ -12,14 +12,11 @@
  * `surfaceDim` is not a reading surface (it is the dimmed-page role under
  * overlays), so it is deliberately left out.
  *
- * Three scheme palettes do not reach the floor today and keep their brand
- * primary (lifting it recolours every filled and ghost control in the preset,
- * which is a preset-design decision with its own visual baselines: #4575).
- * They are pinned at what they reach now so they cannot slide further;
- * delete the entry when a preset is brought to AA.
+ * No preset is allow-listed: every preset and scheme must reach 4.5:1.
  */
 
 import { describe, expect, it } from 'vitest';
+import { shippedPalettes } from '../palettes.js';
 import { themes } from '../registry.js';
 import type { ColorPalette } from '../types.js';
 
@@ -37,17 +34,6 @@ const TEXT_SURFACES = [
 
 const AA_TEXT = 4.5;
 
-/** Worst primary-on-surface ratio a palette reaches today (rounded down), where below AA. */
-const KNOWN_BELOW_AA: Record<string, number> = {
-  'glass dark': 2.7,
-  'studio light': 3.2,
-  'smrt light': 2.9,
-};
-/** `onPrimary` on `primary`, where below AA today. */
-const KNOWN_ON_PRIMARY_BELOW_AA: Record<string, number> = {
-  'smrt light': 3.5,
-};
-
 type Rgb = [number, number, number];
 
 function parseColor(value: string): { rgb: Rgb; alpha: number } | null {
@@ -55,6 +41,19 @@ function parseColor(value: string): { rgb: Rgb; alpha: number } | null {
   if (hex) {
     const n = Number.parseInt(hex[1], 16);
     return { rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255], alpha: 1 };
+  }
+  // Glass's surface ladder: `color-mix(in srgb, #rrggbb N%, transparent)`.
+  const mixed = value
+    .trim()
+    .match(
+      /^color-mix\(in srgb,\s*#([0-9a-f]{6})\s+([\d.]+)%,\s*transparent\)$/i,
+    );
+  if (mixed) {
+    const n = Number.parseInt(mixed[1], 16);
+    return {
+      rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255],
+      alpha: Number(mixed[2]) / 100,
+    };
   }
   const rgba = value
     .trim()
@@ -100,8 +99,8 @@ describe('primary clears the 4.5:1 text floor (#4567)', () => {
       const palette = theme[scheme];
 
       const key = `${theme.id} ${scheme}`;
-      const floor = KNOWN_BELOW_AA[key] ?? AA_TEXT;
-      const onPrimaryFloor = KNOWN_ON_PRIMARY_BELOW_AA[key] ?? AA_TEXT;
+      const floor = AA_TEXT;
+      const onPrimaryFloor = AA_TEXT;
 
       it(`${key}: primary reads as text on every surface (floor ${floor}:1)`, () => {
         const page = flatten(palette.background, [255, 255, 255]);
@@ -137,6 +136,98 @@ describe('primary clears the 4.5:1 text floor (#4567)', () => {
         expect(contrast(onPrimary as Rgb, primary)).toBeGreaterThanOrEqual(
           onPrimaryFloor,
         );
+      });
+    }
+  }
+});
+
+/**
+ * Shipped palettes (#6137). A palette's primary is read as text on every
+ * surface of the presets that take palettes, and its on-primary on it, at the
+ * same 4.5:1 floor. This is a quality bar on what smrt-ui ships; custom
+ * palettes are not restricted at runtime. No palette is allow-listed.
+ */
+describe('every shipped palette clears the 4.5:1 text floor (#6137)', () => {
+  const PALETTED = (['smrt', 'material', 'studio', 'glass'] as const).map(
+    (id) => themes[id],
+  );
+  for (const palette of shippedPalettes) {
+    for (const scheme of ['light', 'dark'] as const) {
+      it(`${palette.id} ${scheme}: primary reads on every surface of smrt, material, studio and glass`, () => {
+        const failures: string[] = [];
+        for (const theme of PALETTED) {
+          const surfaces = theme[scheme];
+          const page = flatten(surfaces.background, [255, 255, 255]) as Rgb;
+          const primary = flatten(palette[scheme].primary, page) as Rgb;
+          for (const surfaceName of TEXT_SURFACES) {
+            const surface = flatten(surfaces[surfaceName] as string, page);
+            expect(surface, `${theme.id} ${surfaceName}`).not.toBeNull();
+            const ratio = contrast(primary, surface as Rgb);
+            if (ratio < AA_TEXT)
+              failures.push(`${theme.id} ${surfaceName} ${ratio.toFixed(2)}:1`);
+          }
+        }
+        expect(
+          failures,
+          `${palette.id} ${scheme} primary below ${AA_TEXT}:1`,
+        ).toEqual([]);
+      });
+
+      it(`${palette.id} ${scheme}: primary reads on every surface-ladder step of smrt, material, studio and glass`, () => {
+        const failures: string[] = [];
+        for (const theme of PALETTED) {
+          const ladder = theme.surfaces?.[scheme];
+          expect(ladder, `${theme.id} ${scheme} ladder`).toBeDefined();
+          const page = flatten(
+            ladder?.ground as string,
+            [255, 255, 255],
+          ) as Rgb;
+          const primary = flatten(palette[scheme].primary, page) as Rgb;
+          for (const step of [
+            'ground',
+            'panel',
+            'control',
+            'raised',
+            'sunken',
+          ] as const) {
+            const surface = flatten(ladder?.[step] as string, page);
+            expect(surface, `${theme.id} ${step}`).not.toBeNull();
+            const ratio = contrast(primary, surface as Rgb);
+            if (ratio < AA_TEXT)
+              failures.push(`${theme.id} ${step} ${ratio.toFixed(2)}:1`);
+          }
+        }
+        expect(failures, `${palette.id} ${scheme} ladder`).toEqual([]);
+      });
+
+      it(`${palette.id} ${scheme}: onPrimary reads on primary`, () => {
+        const primary = flatten(
+          palette[scheme].primary,
+          [255, 255, 255],
+        ) as Rgb;
+        const onPrimary = flatten(palette[scheme].onPrimary, primary) as Rgb;
+        expect(contrast(onPrimary, primary)).toBeGreaterThanOrEqual(AA_TEXT);
+      });
+
+      it(`${palette.id} ${scheme}: on-container roles read on their containers`, () => {
+        for (const family of ['primary', 'tertiary'] as const) {
+          const container = flatten(
+            palette[scheme][`${family}Container` as const],
+            [255, 255, 255],
+          ) as Rgb;
+          const on = flatten(
+            palette[scheme][
+              family === 'primary'
+                ? 'onPrimaryContainer'
+                : 'onTertiaryContainer'
+            ],
+            container,
+          ) as Rgb;
+          expect(
+            contrast(on, container),
+            `${family} container`,
+          ).toBeGreaterThanOrEqual(AA_TEXT);
+        }
       });
     }
   }

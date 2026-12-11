@@ -7,6 +7,7 @@
  */
 
 import { baselineTokens, opaqueGlass } from '../derive.js';
+import { roleColors } from '../role-colors.js';
 import {
   borderRadiusScale,
   darkInsetHighlight,
@@ -31,47 +32,7 @@ import type {
  * Monochromatic base with vibrant accent colors
  */
 const lightColors: ColorPalette = {
-  // Primary - Google Blue
-  primary: '#1a73e8',
-  onPrimary: '#ffffff',
-  primaryContainer: '#e8f0fe',
-  onPrimaryContainer: '#174ea6',
-
-  // Secondary - Neutral gray
-  secondary: '#5f6368',
-  onSecondary: '#ffffff',
-  secondaryContainer: '#f1f3f4',
-  onSecondaryContainer: '#3c4043',
-
-  // Tertiary - Purple accent
-  tertiary: '#9334e6',
-  onTertiary: '#ffffff',
-  tertiaryContainer: '#f3e8fd',
-  onTertiaryContainer: '#6b12b8',
-
-  // Info - Shares the tertiary hue (no distinct info hue in this preset)
-  info: '#9334e6',
-  onInfo: '#ffffff',
-  infoContainer: '#f3e8fd',
-  onInfoContainer: '#6b12b8',
-
-  // Error - Google red
-  error: '#d93025',
-  onError: '#ffffff',
-  errorContainer: '#fce8e6',
-  onErrorContainer: '#a50e0e',
-
-  // Warning - Amber
-  warning: '#f9ab00',
-  onWarning: '#000000',
-  warningContainer: '#fef3c7',
-  onWarningContainer: '#92400e',
-
-  // Success - Teal/green
-  success: '#188038',
-  onSuccess: '#ffffff',
-  successContainer: '#e6f4ea',
-  onSuccessContainer: '#137333',
+  ...roleColors.light,
 
   // Surface - Pure white, flat
   surface: '#ffffff',
@@ -98,10 +59,8 @@ const lightColors: ColorPalette = {
   outline: '#78797b',
   outlineVariant: '#e8eaed',
 
-  // Inverse
   inverseSurface: '#3c4043',
   inverseOnSurface: '#f1f3f4',
-  inversePrimary: '#8ab4f8',
 
   // Effects - Minimal shadows
   shadow: 'rgba(60, 64, 67, 0.1)',
@@ -113,47 +72,7 @@ const lightColors: ColorPalette = {
  * True dark mode with subtle color accents
  */
 const darkColors: ColorPalette = {
-  // Primary - Lighter blue
-  primary: '#8ab4f8',
-  onPrimary: '#062e6f',
-  primaryContainer: '#174ea6',
-  onPrimaryContainer: '#d2e3fc',
-
-  // Secondary
-  secondary: '#9aa0a6',
-  onSecondary: '#202124',
-  secondaryContainer: '#3c4043',
-  onSecondaryContainer: '#e8eaed',
-
-  // Tertiary
-  tertiary: '#c58af9',
-  onTertiary: '#3e1385',
-  tertiaryContainer: '#6b12b8',
-  onTertiaryContainer: '#f3e8fd',
-
-  // Info - Shares the tertiary hue (no distinct info hue in this preset)
-  info: '#c58af9',
-  onInfo: '#3e1385',
-  infoContainer: '#6b12b8',
-  onInfoContainer: '#f3e8fd',
-
-  // Error
-  error: '#f28b82',
-  onError: '#5c150c',
-  errorContainer: '#a50e0e',
-  onErrorContainer: '#fce8e6',
-
-  // Warning
-  warning: '#fdd663',
-  onWarning: '#5c3d00',
-  warningContainer: '#92400e',
-  onWarningContainer: '#fef3c7',
-
-  // Success
-  success: '#81c995',
-  onSuccess: '#0d3b1f',
-  successContainer: '#137333',
-  onSuccessContainer: '#e6f4ea',
+  ...roleColors.dark,
 
   // Surface - Cool flat greys; panel equals ground and is separated by a hairline
   surface: '#131416',
@@ -176,10 +95,8 @@ const darkColors: ColorPalette = {
   outline: '#8c8e92',
   outlineVariant: '#3c4043',
 
-  // Inverse
   inverseSurface: '#e8eaed',
   inverseOnSurface: '#202124',
-  inversePrimary: '#1a73e8',
 
   // Effects
   shadow: 'rgba(0, 0, 0, 0.3)',

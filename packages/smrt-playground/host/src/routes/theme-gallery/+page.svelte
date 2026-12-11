@@ -7,6 +7,10 @@ import { page } from '$app/state';
 import { AppShell } from '@happyvertical/smrt-svelte/app';
 import { ShellDockTool } from '@happyvertical/smrt-svelte/workspace';
 import { Tabs } from '@happyvertical/smrt-ui';
+import {
+  availablePalettes,
+  type ShippedPaletteId,
+} from '@happyvertical/smrt-ui/themes/presets';
 import { DataTable } from '@happyvertical/smrt-ui/data';
 import {
   Alert,
@@ -37,8 +41,15 @@ const PRESETS = [
 ] as const;
 type Preset = (typeof PRESETS)[number];
 
-// ?theme=<preset>&scheme=light|dark — read from the URL so SSR and the first
-// client render agree.
+// ?theme=<preset>&scheme=light|dark&palette=<id> — read from the URL so SSR and
+// the first client render agree. `palette` is optional: absent (or unknown) is
+// the default palette, so the default renders exactly as it always has.
+const paletteParam = $derived(page.url.searchParams.get('palette'));
+const palette = $derived<ShippedPaletteId | undefined>(
+  (availablePalettes as readonly string[]).includes(paletteParam ?? '')
+    ? (paletteParam as ShippedPaletteId)
+    : undefined,
+);
 const presetParam = $derived(page.url.searchParams.get('theme'));
 const schemeParam = $derived(page.url.searchParams.get('scheme'));
 const preset = $derived<Preset>(
@@ -120,6 +131,7 @@ onMount(() => {
   {user}
   {preset}
   colorScheme={scheme}
+  {palette}
   storageKey="smrt-theme-gallery"
   dockToggles={[{ tool: 'notes', label: 'Notes', icon: 'layers' }]}
   hotkeys={false}

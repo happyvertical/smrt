@@ -6,6 +6,7 @@
  */
 
 import { baselineTokens, opaqueGlass } from '../derive.js';
+import { roleColors } from '../role-colors.js';
 import {
   borderRadiusScale,
   darkInsetHighlight,
@@ -29,47 +30,7 @@ import type {
  * Refined M3 colors with slightly more vibrant accents
  */
 const lightColors: ColorPalette = {
-  // Primary - Vibrant blue like modern Google products
-  primary: '#0b57d0',
-  onPrimary: '#ffffff',
-  primaryContainer: '#d3e3fd',
-  onPrimaryContainer: '#041e49',
-
-  // Secondary - Neutral with slight warm tint
-  secondary: '#5e5e5e',
-  onSecondary: '#ffffff',
-  secondaryContainer: '#f0f0f0',
-  onSecondaryContainer: '#1f1f1f',
-
-  // Tertiary - Soft purple
-  tertiary: '#7c4dff',
-  onTertiary: '#ffffff',
-  tertiaryContainer: '#e8ddff',
-  onTertiaryContainer: '#1e005f',
-
-  // Info - Shares the tertiary hue (no distinct info hue in this preset)
-  info: '#7c4dff',
-  onInfo: '#ffffff',
-  infoContainer: '#e8ddff',
-  onInfoContainer: '#1e005f',
-
-  // Error - Google red
-  error: '#b3261e',
-  onError: '#ffffff',
-  errorContainer: '#f9dedc',
-  onErrorContainer: '#410e0b',
-
-  // Warning - Amber
-  warning: '#f9ab00',
-  onWarning: '#000000',
-  warningContainer: '#fff4d9',
-  onWarningContainer: '#3d2a00',
-
-  // Success - Green
-  success: '#1e8e3e',
-  onSuccess: '#ffffff',
-  successContainer: '#e6f4ea',
-  onSuccessContainer: '#1e4620',
+  ...roleColors.light,
 
   // Surface - Clean white with subtle warm tint
   surface: '#ffffff',
@@ -92,10 +53,8 @@ const lightColors: ColorPalette = {
   outline: '#747775',
   outlineVariant: '#c4c7c5',
 
-  // Inverse
   inverseSurface: '#303133',
   inverseOnSurface: '#f2f2f2',
-  inversePrimary: '#a8c7fa',
 
   // Effects
   shadow: '#000000',
@@ -107,47 +66,7 @@ const lightColors: ColorPalette = {
  * M3 tonal dark mode: a #121316 ground with stepped container tiers
  */
 const darkColors: ColorPalette = {
-  // Primary - Lighter blue for dark mode
-  primary: '#a8c7fa',
-  onPrimary: '#062e6f',
-  primaryContainer: '#0842a0',
-  onPrimaryContainer: '#d3e3fd',
-
-  // Secondary
-  secondary: '#c7c7c7',
-  onSecondary: '#303133',
-  secondaryContainer: '#444746',
-  onSecondaryContainer: '#e3e3e3',
-
-  // Tertiary
-  tertiary: '#cbb7ff',
-  onTertiary: '#3e1e96',
-  tertiaryContainer: '#5e3fc0',
-  onTertiaryContainer: '#e8ddff',
-
-  // Info - Shares the tertiary hue (no distinct info hue in this preset)
-  info: '#cbb7ff',
-  onInfo: '#3e1e96',
-  infoContainer: '#5e3fc0',
-  onInfoContainer: '#e8ddff',
-
-  // Error
-  error: '#f2b8b5',
-  onError: '#601410',
-  errorContainer: '#8c1d18',
-  onErrorContainer: '#f9dedc',
-
-  // Warning
-  warning: '#ffcd66',
-  onWarning: '#5c3d00',
-  warningContainer: '#8a5d00',
-  onWarningContainer: '#fff4d9',
-
-  // Success
-  success: '#81c995',
-  onSuccess: '#0d522d',
-  successContainer: '#1e4620',
-  onSuccessContainer: '#e6f4ea',
+  ...roleColors.dark,
 
   // Surface - M3 tonal ladder (ground < panel < control < raised), each tier a
   // visible step so depth reads from lightness and needs no borders
@@ -171,10 +90,8 @@ const darkColors: ColorPalette = {
   outline: '#8e918f',
   outlineVariant: '#444746',
 
-  // Inverse
   inverseSurface: '#e3e3e3',
   inverseOnSurface: '#1f1f1f',
-  inversePrimary: '#0b57d0',
 
   // Effects
   shadow: '#000000',
