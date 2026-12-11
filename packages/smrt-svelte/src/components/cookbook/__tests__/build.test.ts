@@ -240,6 +240,26 @@ describe('buildCookbookShell: bakery', () => {
     expect(lenient.theme).toEqual({ preset: 'smrt', colorScheme: 'system' });
   });
 
+  it('carries the theme palette beside the preset or a brand colour, dropping a non-string', () => {
+    const base = fixture('bakery');
+    const themed = (theme: Record<string, unknown>) =>
+      buildCookbookShell({ cookbook: { ...base, theme } as never, catalog })
+        .theme;
+    expect(themed({ preset: 'glass', palette: 'teal' })).toEqual({
+      preset: 'glass',
+      colorScheme: 'system',
+      palette: 'teal',
+    });
+    expect(
+      themed({ custom: { primary: '#b45309' }, palette: 'rose' }),
+    ).toMatchObject({ palette: 'rose', brand: { primary: '#b45309' } });
+    expect(themed({ palette: 4 })).toEqual({
+      preset: 'smrt',
+      colorScheme: 'system',
+    });
+    expect(themed({ preset: 'glass' })).not.toHaveProperty('palette');
+  });
+
   it('passes the app-scope field policies through for the runtime', () => {
     const shell = buildCookbookShell({ cookbook: fixture('bakery'), catalog });
     expect(shell.policies.length).toBeGreaterThan(0);
