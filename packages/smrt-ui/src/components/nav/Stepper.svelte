@@ -18,35 +18,49 @@ export interface Props {
   completed?: string[];
   /** Called with the step's `id` when a step is chosen. */
   onselect?: (id: string) => void;
+  /** Announced after the name of a `skipped` step (say it in the page's language). */
+  skippedLabel?: string;
   /** Accessible name of the navigation (required: say what the steps are). */
   label: string;
 }
 
-const { steps, current, completed, onselect, label }: Props = $props();
+const {
+  steps,
+  current,
+  completed,
+  onselect,
+  label,
+  skippedLabel = 'skipped',
+}: Props = $props();
 
 const currentIndex = $derived(steps.findIndex((step) => step.id === current));
 const isDone = (id: string, index: number) =>
-  id !== current && (completed ? completed.includes(id) : index < currentIndex);
+  id !== current &&
+  !steps.find((step) => step.id === id)?.skipped &&
+  (completed ? completed.includes(id) : index < currentIndex);
 </script>
 
 <nav aria-label={label} class="smrt-stepper__root" data-smrt-component="Stepper">
   <ol class="smrt-stepper__list">
     {#each steps as step, index (step.id)}
       {@const done = isDone(step.id, index)}
+      {@const skipped = step.id !== current && step.skipped === true}
       <li class="smrt-stepper__item" data-reached={index <= currentIndex ? 'true' : 'false'}>
         <button
           type="button"
           class="smrt-stepper__step"
           class:smrt-stepper__current={step.id === current}
           class:smrt-stepper__done={done}
+          class:smrt-stepper__skipped={skipped}
           data-smrt-part="step"
           aria-current={step.id === current ? 'step' : undefined}
           disabled={step.disabled}
           onclick={() => onselect?.(step.id)}
         >
-          <span class="smrt-stepper__mark" aria-hidden="true">{done ? '✓' : index + 1}</span>
+          <span class="smrt-stepper__mark" aria-hidden="true">{done ? '✓' : skipped ? '–' : index + 1}</span>
           <span class="smrt-stepper__label">{step.label}</span>
           {#if done}<span class="smrt-stepper__sr">, done</span>{/if}
+          {#if skipped}<span class="smrt-stepper__sr">, {skippedLabel}</span>{/if}
         </button>
       </li>
     {/each}
@@ -159,6 +173,12 @@ const isDone = (id: string, index: number) =>
     border-color: var(--smrt-color-primary);
     background: var(--smrt-color-primary);
     color: var(--smrt-color-on-primary);
+  }
+  .smrt-stepper__skipped .smrt-stepper__mark {
+    border-style: dashed;
+    border-color: var(--smrt-color-outline);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface-variant);
   }
   .smrt-stepper__step:hover:not(:disabled) .smrt-stepper__mark {
     border-color: var(--smrt-color-primary);

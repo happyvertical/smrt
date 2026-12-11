@@ -50,4 +50,29 @@ describe('Stepper', () => {
       screen.getByRole('button', { name: /Connect your AI\s*,?\s*done/ }),
     ).toBeTruthy();
   });
+
+  it('a skipped step passed without completing shows a dash and is announced as skipped, not done', () => {
+    const { container } = render(Stepper, {
+      props: {
+        steps: [
+          { id: 'a', label: 'Choose a look' },
+          { id: 'b', label: 'Connect your AI', skipped: true },
+          { id: 'c', label: 'How to start' },
+        ],
+        current: 'c',
+        label: 'Steps',
+        skippedLabel: 'skipped',
+      },
+    });
+    expect(
+      screen.getByRole('button', { name: /Connect your AI\s*,?\s*skipped/ }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Connect your AI\s*,?\s*done/ }),
+    ).toBeNull();
+    const marks = [...container.querySelectorAll('.smrt-stepper__mark')].map(
+      (m) => m.textContent,
+    );
+    expect(marks).toEqual(['✓', '–', '3']);
+  });
 });

@@ -87,9 +87,30 @@ export const M = defineMessages({
     'Drop a spreadsheet here, or choose a file',
   'app_shell.welcome.drop_to_import': 'Drop to import',
   'app_shell.welcome.choose_file': 'Choose file',
-  'app_shell.welcome.start_fresh': 'Start fresh',
   'app_shell.welcome.import_later':
     'You can import spreadsheets any time later, from Import workbook in the menu.',
+  'app_shell.assistant_panel.kickoff_message':
+    "I'm starting with a blank app. Ask me what I want to build.",
+  'app_shell.welcome.option_import_title': 'Import data',
+  'app_shell.welcome.option_import_line':
+    'Bring in a spreadsheet you already have.',
+  'app_shell.welcome.option_template_title': 'Choose a template',
+  'app_shell.welcome.option_template_line': 'Start from a ready-made app.',
+  'app_shell.welcome.option_blank_title':
+    'Start blank and chat with the assistant',
+  'app_shell.welcome.option_blank_line':
+    'Tell it what you need and it builds it with you.',
+  'app_shell.welcome.need_ai':
+    'Connect an AI first. Every way of starting uses the assistant.',
+  'app_shell.welcome.go_connect': 'Connect an AI',
+  'app_shell.welcome.options_label': 'Ways to start',
+  'app_shell.welcome.template_intro': 'Pick a template to start from.',
+  'app_shell.welcome.template_profiles_title': 'People and contacts',
+  'app_shell.welcome.template_profiles_line':
+    'Keep a list of the people and organizations you work with.',
+  'app_shell.welcome.template_failed':
+    'That template could not be applied. Try again.',
+  'app_shell.welcome.skipped': 'skipped',
   'app_shell.welcome.step_start': 'How do you want to start',
   'app_shell.welcome.step_connect': 'Connect your AI',
   'app_shell.welcome.step_look': 'Choose a look',

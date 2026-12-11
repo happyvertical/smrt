@@ -5,6 +5,35 @@
 /** Sent (by the welcome steps) to ask the layout to open the chat column. */
 export const ASSISTANT_OPEN_EVENT = 'smrt-app-shell:open-assistant';
 
+/**
+ * Set (by the welcome step "Start blank and chat") to have the assistant open
+ * the conversation itself: the chat column sends one localized opening message
+ * when it finds an empty thread. A one-shot: the panel clears it when it acts.
+ */
+export const ASSISTANT_KICKOFF_KEY = 'smrt-app-shell:assistant-kickoff';
+export const ASSISTANT_KICKOFF_EVENT = 'smrt-app-shell:assistant-kickoff';
+
+export function requestAssistantKickoff(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(ASSISTANT_KICKOFF_KEY, '1');
+  } catch {
+    // no storage: the event below still reaches a mounted panel
+  }
+  window.dispatchEvent(new Event(ASSISTANT_KICKOFF_EVENT));
+}
+
+export function takeAssistantKickoff(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const set = window.sessionStorage.getItem(ASSISTANT_KICKOFF_KEY) === '1';
+    if (set) window.sessionStorage.removeItem(ASSISTANT_KICKOFF_KEY);
+    return set;
+  } catch {
+    return false;
+  }
+}
+
 // Connection settings notify the mounted dock without resetting its conversation.
 export const ASSISTANT_STATUS_EVENT = 'smrt-app-shell:assistant-status';
 

@@ -2,9 +2,11 @@
 // sign-in and no workbook import (the desktop's), so the page asks the profile.
 // The API key form (step 2, "Use an API key") is Settings > Inference's own
 // form, so the page also carries that page's defaults and providers.
+
 import { shellProfile } from '#lib/server/host.js';
 import { shellInferenceController } from '#lib/server/inference.js';
 import { ownedInference } from '#lib/server/inference-owned.js';
+import { RECIPES } from '../../engine/definition.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -19,5 +21,7 @@ export const load: PageServerLoad = async (event) => {
     },
     event,
   ).catch(() => null);
-  return { hosted, inference };
+  // The templates on offer: the engine's shipped recipes, applied through the
+  // same `enableRecipe` command the assistant uses.
+  return { hosted, inference, templates: Object.keys(RECIPES) };
 };

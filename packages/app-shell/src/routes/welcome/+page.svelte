@@ -9,6 +9,9 @@ import { localizeStoredMessage } from '../../i18n/stored.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
+const { changesApi } = $derived(
+  createLocalizedChanges(shellT, shellI18n.locale),
+);
 const { completeFresh, OnboardingError, skipOnboarding } = $derived(
   createLocalizedOnboardingClient(shellT, shellI18n.locale),
 );
@@ -16,11 +19,15 @@ const { completeFresh, OnboardingError, skipOnboarding } = $derived(
 import { Stepper } from '@happyvertical/smrt-ui';
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
-import { type ComponentProps, tick } from 'svelte';
+import { type ComponentProps, onMount, tick } from 'svelte';
 import ApiKeyForm from '#lib/components/ApiKeyForm.svelte';
 import AppearancePicker from '#lib/components/AppearancePicker.svelte';
 import ConnectAi from '#lib/components/ConnectAi.svelte';
-import { ASSISTANT_OPEN_EVENT } from '#lib/ui/layout.js';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
+import {
+  ASSISTANT_OPEN_EVENT,
+  requestAssistantKickoff,
+} from '#lib/ui/layout.js';
 import { createLocalizedOnboardingClient } from '#lib/ui/onboarding-client.js';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
@@ -32,6 +39,7 @@ const {
 }: {
   data?: {
     hosted?: boolean;
+    templates?: string[];
     inference?: {
       defaults: ComponentProps<typeof ApiKeyForm>['defaults'];
       providers: ComponentProps<typeof ApiKeyForm>['providers'];
@@ -52,20 +60,109 @@ let keyForm = $state(false);
 // Step 1: the owner has chosen a look, so Skip reads Continue.
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
+// Step 3: the three ways to start, and the sub-view one of them opens.
+let startView = $state<'options' | 'import' | 'template'>('options');
+// Whether an AI is connected (null until known): every way of starting needs it.
+let aiConnected = $state<boolean | null>(null);
+let needAi = $state(false);
 let dragging = $state(false);
 let fileInput: HTMLInputElement | undefined = $state();
 let busy = $state(false);
 let error = $state('');
 let heading: HTMLHeadingElement | undefined = $state();
 
+const recipeTitle = (id: string): string =>
+  id === 'profiles'
+    ? shellT(ShellM['app_shell.welcome.template_profiles_title'])
+    : id.charAt(0).toUpperCase() + id.slice(1);
+const recipeLine = (id: string): string =>
+  id === 'profiles'
+    ? shellT(ShellM['app_shell.welcome.template_profiles_line'])
+    : '';
+
+async function refreshAi() {
+  try {
+    const state = await createLocalizedOnboardingClient(
+      shellT,
+      shellI18n.locale,
+    )
+      .createShellConnectAiClient({})
+      .state();
+    aiConnected = state.configured === true;
+  } catch {
+    aiConnected = false;
+  }
+}
+
+onMount(() => void refreshAi());
+
 async function go(to: 1 | 2 | 3) {
   step = to;
   error = '';
+  needAi = false;
+  startView = 'options';
+  if (to === 3) void refreshAi();
   await tick();
   heading?.focus();
 }
 
-async function finish() {
+// Choosing a way to start: all three need the assistant, so with none
+// connected say so, with a way back to step 2, instead of failing quietly.
+function choose(view: 'import' | 'template' | 'blank') {
+  error = '';
+  if (aiConnected !== true) {
+    needAi = true;
+    return;
+  }
+  needAi = false;
+  if (view === 'blank') void finish(true);
+  else startView = view;
+}
+
+// A template is a shipped recipe, applied with the assistant's own
+// `enableRecipe` command (it waits as a change, then Apply makes it live).
+async function applyTemplate(recipe: string) {
+  if (busy) return;
+  busy = true;
+  error = '';
+  try {
+    await completeFresh();
+    const made = await fetch('/api/apps/enableRecipe?target=live', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ recipe }),
+    });
+    if (!made.ok) throw new Error('template');
+    // The change is checked before it can apply: wait for that (a few
+    // seconds at most), then apply the exact state that was checked.
+    let waiting = (await changesApi.get()).data;
+    for (let i = 0; i < 40 && waiting.count > 0; i++) {
+      const state = waiting.checkState;
+      if (state !== 'stale' && state !== 'checking') break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      waiting = (await changesApi.get()).data;
+    }
+    if (waiting.count > 0) {
+      if (!waiting.canApply || waiting.blockers.length)
+        throw new Error('template');
+      await changesApi.apply(waiting.digest, {
+        generation: waiting.generation,
+      });
+    }
+    await invalidateAll();
+    await goto('/');
+    window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
+  } catch (e) {
+    error =
+      e instanceof OnboardingError
+        ? e.message
+        : shellT(ShellM['app_shell.welcome.template_failed']);
+  } finally {
+    busy = false;
+  }
+}
+
+async function finish(kickoff = false) {
   busy = true;
   error = '';
   try {
@@ -73,6 +170,7 @@ async function finish() {
     // Land in the shell with the assistant open and ready to use.
     await invalidateAll();
     await goto('/');
+    if (kickoff) requestAssistantKickoff();
     // The layout is already mounted: ask it to open the chat column (it keeps
     // that choice for this owner).
     window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
@@ -155,16 +253,22 @@ async function skip() {
       <Stepper
         label={shellT(ShellM['app_shell.welcome.steps'])}
         current={String(step)}
+        skippedLabel={shellT(ShellM['app_shell.welcome.skipped'])}
         steps={[
           { id: '1', label: shellT(ShellM['app_shell.welcome.step_look']) },
-          { id: '2', label: shellT(ShellM['app_shell.welcome.step_connect']) },
+          {
+            id: '2',
+            label: shellT(ShellM['app_shell.welcome.step_connect']),
+            // Passed without an AI connected: not done.
+            skipped: step > 2 && aiConnected === false,
+          },
           { id: '3', label: shellT(ShellM['app_shell.welcome.step_start']) },
         ]}
         onselect={(id) => go(Number(id) as 1 | 2 | 3)}
       />
       <div class="smrt-app-shell-welcome__row">
       <h1 tabindex="-1" bind:this={heading}>
-        {step === 1 ? shellT(ShellM["app_shell.page.choose_a_look"]) : step === 2 ? (keyForm ? shellT(ShellM["app_shell.welcome.use_key_title"]) : shellT(ShellM["app_shell.page.connect_your_ai"])) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
+        {step === 1 ? shellT(ShellM["app_shell.page.choose_a_look"]) : step === 2 ? (keyForm ? shellT(ShellM["app_shell.welcome.use_key_title"]) : shellT(ShellM["app_shell.page.connect_your_ai"])) : startView === 'import' ? shellT(ShellM["app_shell.welcome.option_import_title"]) : startView === 'template' ? shellT(ShellM["app_shell.welcome.option_template_title"]) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
       </h1>
 
       </div>
@@ -215,7 +319,7 @@ async function skip() {
         />
       {/if}
     </section>
-  {:else if !hosted}
+  {:else if startView === 'import'}
     <section
       class="smrt-app-shell__card smrt-app-shell-welcome__drop"
       class:smrt-app-shell-welcome__drop-over={dragging}
@@ -243,6 +347,44 @@ async function skip() {
         }}
       />
     </section>
+      <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
+  {:else if startView === 'template'}
+    <section class="smrt-app-shell__card" aria-labelledby="template-intro">
+      <p id="template-intro">{shellT(ShellM["app_shell.welcome.template_intro"])}</p>
+      <div class="smrt-app-shell-welcome__options">
+        {#each data?.templates ?? [] as recipe (recipe)}
+          <button type="button" class="smrt-app-shell-welcome__option" onclick={() => applyTemplate(recipe)} disabled={busy}>
+            <strong>{recipeTitle(recipe)}</strong>
+            <span>{recipeLine(recipe)}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+  {:else}
+    <section class="smrt-app-shell__card" aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
+      <div class="smrt-app-shell-welcome__options">
+        {#if !hosted}
+          <button type="button" class="smrt-app-shell-welcome__option" onclick={() => choose('import')} disabled={busy}>
+            <strong>{shellT(ShellM["app_shell.welcome.option_import_title"])}</strong>
+            <span>{shellT(ShellM["app_shell.welcome.option_import_line"])}</span>
+          </button>
+        {/if}
+        <button type="button" class="smrt-app-shell-welcome__option" onclick={() => choose('template')} disabled={busy}>
+          <strong>{shellT(ShellM["app_shell.welcome.option_template_title"])}</strong>
+          <span>{shellT(ShellM["app_shell.welcome.option_template_line"])}</span>
+        </button>
+        <button type="button" class="smrt-app-shell-welcome__option" onclick={() => choose('blank')} disabled={busy}>
+          <strong>{shellT(ShellM["app_shell.welcome.option_blank_title"])}</strong>
+          <span>{shellT(ShellM["app_shell.welcome.option_blank_line"])}</span>
+        </button>
+      </div>
+      {#if needAi}
+        <p class="smrt-app-shell-welcome__need-ai" role="status">
+          {shellT(ShellM["app_shell.welcome.need_ai"])}
+          <button type="button" class="smrt-app-shell__btn" onclick={() => go(2)}>{shellT(ShellM["app_shell.welcome.go_connect"])}</button>
+        </p>
+      {/if}
+    </section>
   {/if}
 
   <div class="smrt-app-shell-welcome__footer">
@@ -252,8 +394,9 @@ async function skip() {
     {#if step === 1}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
     {:else if step === 3}
-      <p class="smrt-app-shell__muted smrt-app-shell-welcome__note">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={finish} disabled={busy}>{busy ? shellT(ShellM["app_shell.page.starting"]) : shellT(ShellM["app_shell.welcome.start_fresh"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
+      {#if startView !== 'options'}
+        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView = 'options')} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+      {/if}
     {:else}
       <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
     {/if}
@@ -308,6 +451,44 @@ async function skip() {
   .smrt-app-shell-welcome__drop-text {
     margin: 0;
     font-size: 1.125rem;
+  }
+  .smrt-app-shell-welcome__options {
+    display: grid;
+    gap: var(--smrt-spacing-3, 0.75rem);
+  }
+  .smrt-app-shell-welcome__option {
+    display: grid;
+    gap: var(--smrt-spacing-1, 0.25rem);
+    padding: var(--smrt-spacing-4, 1rem);
+    border: 0.0625rem solid var(--smrt-color-outline-variant);
+    border-radius: var(--smrt-radius-md);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .smrt-app-shell-welcome__option > span {
+    color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-app-shell-welcome__option:hover:not(:disabled) {
+    border-color: var(--smrt-color-primary);
+  }
+  .smrt-app-shell-welcome__option:focus-visible {
+    outline: medium solid var(--smrt-color-primary);
+    outline-offset: 0.125rem;
+  }
+  .smrt-app-shell-welcome__option:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .smrt-app-shell-welcome__need-ai {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-3, 0.75rem);
+    margin: var(--smrt-spacing-3, 0.75rem) 0 0;
+    color: var(--smrt-color-on-surface);
   }
   .smrt-app-shell-welcome__note {
     margin: 0;
