@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createContentEditorGalleryClient } from './content-editor-media';
 import {
   type ContentEditorFieldChange,
   createContentEditorState,
   getContentEditorAssetImageSource,
+  pictureDragPayload,
   resolveContentEditorImageSelection,
 } from './index';
 
@@ -152,6 +154,8 @@ describe('content editor primitives', () => {
   });
 
   it('resolves preview sources from common asset fields', () => {
+    expect(getContentEditorAssetImageSource(undefined)).toBe('');
+
     expect(
       getContentEditorAssetImageSource({
         thumbnailUrl: 'https://example.com/thumb.jpg',
@@ -164,6 +168,72 @@ describe('content editor primitives', () => {
         src: 'https://example.com/src.jpg',
       }),
     ).toBe('https://example.com/src.jpg');
+  });
+
+  it.each([
+    'file:///local/storage/photo.jpg',
+    'asset-local:photos/photo.jpg',
+    '/local/storage/photo.jpg',
+    'C:\\local\\storage\\photo.jpg',
+  ])('requires a host delivery URL for a stored file (%s)', (sourceUri) => {
+    const deliveryUrl = '/api/v1/assets/asset-1/download';
+    expect(getContentEditorAssetImageSource({ sourceUri, deliveryUrl })).toBe(
+      deliveryUrl,
+    );
+    expect(getContentEditorAssetImageSource({ source_uri: sourceUri })).toBe(
+      '',
+    );
+    expect(
+      getContentEditorAssetImageSource({
+        sourceUri,
+        deliveryUrl: 'file:///local/storage/photo.jpg',
+      }),
+    ).toBe('');
+  });
+
+  it('keeps the host preview URL usable when a drawer picture is dragged', () => {
+    const previewUrl = '/api/v1/assets/asset-1/preview';
+    const [asset] = JSON.parse(
+      pictureDragPayload([{ id: 'asset-1', title: 'Picture', previewUrl }]),
+    );
+
+    expect(asset.sourceUri).toBe(previewUrl);
+    expect(getContentEditorAssetImageSource(asset)).toBe(previewUrl);
+  });
+
+  it('maps gallery rows to browser-ready image fields before rendering or dragging', async () => {
+    const deliveryUrl = '/api/v1/assets/served/download';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        items: [
+          {
+            id: 'served',
+            sourceUri: '/storage/served.png',
+            deliveryUrl,
+            metadata: { localFile: '/storage/served.png' },
+          },
+          { id: 'missing', sourceUri: 'file:///storage/missing.png' },
+          { id: 'web', sourceUri: 'https://example.com/image.jpg' },
+        ],
+      }),
+    );
+
+    const { items } = await createContentEditorGalleryClient('/api/v1/').list({
+      limit: 24,
+      offset: 0,
+      q: 'test',
+      minWidth: 640,
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/images?limit=24&offset=0&q=test&minWidth=640',
+    );
+    expect(items.map(getContentEditorAssetImageSource)).toEqual([
+      deliveryUrl,
+      '',
+      'https://example.com/image.jpg',
+    ]);
+    expect(JSON.stringify(items)).not.toContain('/storage/');
   });
 
   it('returns null for invalid string image selections', async () => {

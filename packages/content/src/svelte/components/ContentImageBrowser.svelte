@@ -10,6 +10,10 @@ import {
 } from '@happyvertical/smrt-images/svelte';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentEditorAsset } from '../content-editor-form';
+import {
+  createContentEditorGalleryClient,
+  getContentEditorAssetImageSource,
+} from '../content-editor-media';
 import { M } from '../i18n.editor.js';
 import { useI18n } from '../i18n-context.js';
 
@@ -59,22 +63,11 @@ const selectActionLabel = $derived(
 );
 
 let showUploader = $state(false);
+const galleryClient = $derived(createContentEditorGalleryClient(apiBaseUrl));
 
 $effect(() => {
   showUploader = showUploaderInitially;
 });
-
-function getAssetImageSource(asset: ContentEditorAsset): string {
-  return String(
-    asset?.sourceUri ||
-      asset?.thumbnailUri ||
-      asset?.thumbnailUrl ||
-      asset?.deliveryUrl ||
-      asset?.url ||
-      asset?.src ||
-      '',
-  );
-}
 
 function getAssetLabel(asset: ContentEditorAsset): string {
   return String(
@@ -96,7 +89,7 @@ function handleSelect(selected: ImageLike | File | string) {
   {#if assets.length}
     <div class="smrt-content-image-browser__asset-grid" data-smrt-part="grid">
       {#each assets as asset, index (asset.id || `${getAssetLabel(asset)}-${index}`)}
-        {@const source = getAssetImageSource(asset)}
+        {@const source = getContentEditorAssetImageSource(asset)}
         {@const assetId = typeof asset.id === 'string' ? asset.id : ''}
         <article class="smrt-content-image-browser__asset-card" class:smrt-content-image-browser__asset-card--thumbnail={thumbnailAssetId === assetId} data-smrt-part="item">
           <div class="smrt-content-image-browser__asset-preview" data-smrt-part="panel">
@@ -132,7 +125,7 @@ function handleSelect(selected: ImageLike | File | string) {
 
   {#if showUploader}
     <div class="smrt-content-image-browser__uploader-panel" data-smrt-part="panel">
-      <ImageUploader {apiBaseUrl} onSelect={handleSelect} onCancel={() => showUploader = false} />
+      <ImageUploader {apiBaseUrl} {galleryClient} onSelect={handleSelect} onCancel={() => showUploader = false} />
     </div>
   {:else if onSelectImage}
     <Button variant="ghost" type="button" class="asset-action-btn add-image-button" onclick={() => showUploader = true}>

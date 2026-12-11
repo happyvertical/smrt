@@ -1,4 +1,8 @@
-import type { ImageLike } from '@happyvertical/smrt-images/svelte';
+import type {
+  ImageLike,
+  ImagesGalleryClient,
+  ImagesGalleryResult,
+} from '@happyvertical/smrt-images/svelte';
 import { joinApiUrl, normalizeApiBaseUrl } from './api.js';
 import type { ContentEditorAsset } from './content-editor-form.js';
 
@@ -29,6 +33,7 @@ export function pictureDragPayload(pictures: ContentPicture[]): string {
       id: picture.id,
       name: picture.title,
       sourceUri: picture.previewUrl,
+      deliveryUrl: picture.previewUrl,
       width: picture.width ?? null,
       height: picture.height ?? null,
     })),
@@ -48,18 +53,70 @@ export function filterPictures(
   });
 }
 
+function browserImageUrl(value: unknown, allowRelative = false): string {
+  if (typeof value !== 'string') return '';
+  const url = value.trim();
+  if (/^(?:https?:\/\/|blob:|data:image\/)/i.test(url)) return url;
+
+  // A source URI can contain a bare local path. Only fields explicitly
+  // carrying browser URLs may supply relative URLs from the host.
+  if (allowRelative && !url.startsWith('//') && !/^[^/?#]*:|\\/.test(url)) {
+    return url;
+  }
+  return '';
+}
+
 export function getContentEditorAssetImageSource(
-  asset: ContentEditorAsset | Record<string, unknown>,
+  asset: ContentEditorAsset | Record<string, unknown> | null | undefined,
 ): string {
-  return String(
-    asset?.sourceUri ||
-      asset?.thumbnailUri ||
-      asset?.thumbnailUrl ||
-      asset?.deliveryUrl ||
-      asset?.url ||
-      asset?.src ||
-      '',
+  if (!asset) return '';
+  return (
+    browserImageUrl(asset.sourceUri) ||
+    browserImageUrl(asset.source_uri) ||
+    browserImageUrl(asset.deliveryUrl, true) ||
+    browserImageUrl(asset.publicUrl, true) ||
+    browserImageUrl(asset.thumbnailUri) ||
+    browserImageUrl(asset.thumbnailUrl, true) ||
+    browserImageUrl(asset.url, true) ||
+    browserImageUrl(asset.src, true)
   );
+}
+
+export function createContentEditorGalleryClient(
+  apiBaseUrl: string,
+): ImagesGalleryClient {
+  return {
+    async list(query) {
+      const params = new URLSearchParams(
+        Object.entries(query)
+          .filter(([, value]) => value !== undefined)
+          .map(([key, value]) => [key, String(value)]),
+      );
+      const response = await fetch(joinApiUrl(apiBaseUrl, `/images?${params}`));
+      if (!response.ok) throw new Error(`Request failed (${response.status})`);
+      const { items } = (await response.json()) as ImagesGalleryResult;
+      return {
+        // The gallery renders and serializes these objects when dragging. Give
+        // it the public image fields and the URL that can be used in a browser.
+        items: items.map((image) => {
+          const { id, name, mimeType, description, width, height, alt } = image;
+          const sourceUri = getContentEditorAssetImageSource(image);
+          return {
+            id,
+            name,
+            mimeType,
+            description,
+            width,
+            height,
+            alt,
+            sourceUri,
+            url: sourceUri,
+            deliveryUrl: sourceUri,
+          };
+        }),
+      };
+    },
+  };
 }
 
 export function readContentEditorFileAsDataUrl(file: File): Promise<string> {

@@ -41,6 +41,11 @@ const SEED_IMAGES = [
   },
 ];
 
+/** The sample images already ship under the dev host's public static path. */
+export function getSeedImageDeliveryUrl(sourceUri: string): string | undefined {
+  return SEED_IMAGES.find((image) => image.sourceUri === sourceUri)?.sourceUri;
+}
+
 export async function seedImages(): Promise<void> {
   if (seeded) return;
   seeded = true;
