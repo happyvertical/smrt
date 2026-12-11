@@ -148,7 +148,6 @@ async function skip() {
             keyForm = false;
             void go(3);
           }}
-          onback={() => (keyForm = false)}
         />
       {:else}
         <p id="connect-intro">
@@ -211,6 +210,9 @@ async function skip() {
   {/if}
 
   <div class="smrt-app-shell-welcome__footer">
+    {#if step === 2 && keyForm}
+      <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (keyForm = false)} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+    {/if}
     {#if step === 1 && lookPicked}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])}</button>
     {:else}
@@ -246,6 +248,16 @@ async function skip() {
     justify-content: flex-end;
     gap: var(--smrt-spacing-sm, 0.5rem);
     margin-block-start: var(--smrt-spacing-md, 0.75rem);
+  }
+  /* Back sits bottom-left, Skip / Continue bottom-right, on one row. */
+  .smrt-app-shell-welcome__back {
+    margin-inline-end: auto;
+  }
+  .smrt-app-shell-welcome__arrow {
+    display: inline-block;
+  }
+  .smrt-app-shell-welcome__arrow:dir(rtl) {
+    transform: scaleX(-1);
   }
   .smrt-app-shell-welcome__row > h1 {
     margin: 0;

@@ -129,6 +129,53 @@ describe('owned interface localization', () => {
       defaultTier: 'good',
     });
   });
+  it('compact wizard variant: one Save stores the choices then the key; advanced fields sit behind More options', async () => {
+    const calls: string[] = [];
+    const view = render(InferenceDefaultView, {
+      defaults: {},
+      providers: [
+        {
+          id: 'openai',
+          label: 'OpenAI',
+          kind: 'provider',
+          requiresApiKey: true,
+        },
+      ],
+      discoveredModels: [],
+      busy: false,
+      compact: true,
+      onSaveDefaults: (c: unknown) =>
+        calls.push(`defaults:${JSON.stringify(c)}`),
+      onSaveKey: async (c: { key: string }) => {
+        calls.push(`key:${c.key}`);
+      },
+    });
+    const q = (sel: string) => view.target.querySelector<HTMLElement>(sel);
+    expect(q('[name="baseUrl"]')).toBeNull();
+    expect(q('[name="defaultTier"]')).toBeNull();
+    expect(view.target.textContent).not.toContain('default tier');
+    const select = q('[name="provider"]') as HTMLSelectElement;
+    select.value = 'openai';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    const key = q('[name="apiKey"]') as HTMLInputElement;
+    key.value = 'sk-test';
+    key.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    [...view.target.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'More options')!
+      .click();
+    flushSync();
+    expect(view.target.textContent).toContain('Default tier');
+    q('form')!.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toEqual([
+      'defaults:{"mode":"byo","defaultTier":"good","provider":"openai"}',
+      'key:sk-test',
+    ]);
+  });
   it('switches prompt controls after mount without translating content or losing edits', () => {
     const view = render(PromptSettingsPanel, {
       prompts: [
