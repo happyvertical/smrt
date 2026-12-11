@@ -427,7 +427,14 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
 const mountStep2 = async (configured: boolean) => {
   page.url = new URL('http://localhost/welcome?step=2');
   vi.stubGlobal('fetch', stub(configured));
-  component = mount(Page, { target: document.body, props: { data: {} } });
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
   await settle(60);
 };
 const footer = () =>
