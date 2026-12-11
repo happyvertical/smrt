@@ -500,11 +500,6 @@ async function apply() {
   .smrt-changes__check-bad span {
     font-weight: var(--smrt-typography-weight-normal);
   }
-  /* Button-only shade: white text on the theme orange is about 3.6:1, this is 5:1.
-     The global primary token is unchanged. */
-  .smrt-changes__actions :global(.smrt-button__primary) {
-    --smrt-color-primary: var(--smrt-app-shell-action, var(--smrt-color-primary));
-  }
   .smrt-changes__group-head {
     font: inherit;
     text-align: start;

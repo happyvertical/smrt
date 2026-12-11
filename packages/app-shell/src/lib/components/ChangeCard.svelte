@@ -309,10 +309,6 @@ const dependency = $derived(dependencyActions(card));
   .smrt-change-card__err {
     color: var(--smrt-color-error);
   }
-  /* Button-only shade (5:1 with white); the global primary token is unchanged. */
-  .smrt-change-card__root :global(.smrt-button__primary) {
-    --smrt-color-primary: var(--smrt-app-shell-action, var(--smrt-color-primary));
-  }
   .smrt-change-card__root h3 {
     font-size: var(--smrt-typography-title-medium-size);
     line-height: 1.35;

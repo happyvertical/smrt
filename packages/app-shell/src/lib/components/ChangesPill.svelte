@@ -90,7 +90,7 @@ const plan = $derived(helpers.planPill(changes));
     outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-changes-pill__n {
-    /* Button-only shade (5:1 with white); the global primary token is unchanged. */
+    /* Keep the action fill paired with the theme or product on-primary text. */
     background: var(--smrt-app-shell-action, var(--smrt-color-primary));
     color: var(--smrt-color-on-primary);
   }
