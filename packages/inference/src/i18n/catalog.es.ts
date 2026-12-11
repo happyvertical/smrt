@@ -1096,6 +1096,21 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Predeterminado',
   },
   {
+    key: 'inference.interface.default_tier_label',
+    locale: 'es',
+    template: 'Nivel predeterminado',
+  },
+  {
+    key: 'inference.interface.more_options',
+    locale: 'es',
+    template: 'Más opciones',
+  },
+  {
+    key: 'inference.interface.api_key_label',
+    locale: 'es',
+    template: 'Clave de API',
+  },
+  {
     key: 'inference.interface.default_tier',
     locale: 'es',
     template: 'nivel predeterminado',

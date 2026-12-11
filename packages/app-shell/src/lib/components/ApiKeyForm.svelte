@@ -1,8 +1,8 @@
 <!--
   The API key form inside the welcome card: Settings > Inference's own form
   (smrt-inference's InferenceDefaultView, saved through that page's actions),
-  so the two never drift. Back returns to the choices; a saved key that makes
-  the assistant ready calls `onready`.
+  so the two never drift (its compact wizard layout). The wizard footer owns
+  Back; a saved key that makes the assistant ready calls `onready`.
 -->
 <script lang="ts">
 import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
@@ -17,12 +17,11 @@ interface Props {
   /** Whether the assistant can run now (after a save). */
   isReady: () => Promise<boolean>;
   onready: () => void;
-  onback: () => void;
 }
 
 import type { ComponentProps } from 'svelte';
 
-const { defaults, providers, isReady, onready, onback }: Props = $props();
+const { defaults, providers, isReady, onready }: Props = $props();
 
 const i18n = useI18n();
 const t = i18n.t;
@@ -72,10 +71,8 @@ async function discover(): Promise<void> {
 </script>
 
 <div class="smrt-app-shell-apikey">
-  <p>
-    <button type="button" class="smrt-app-shell__btn" onclick={onback}>{t(ShellM['app_shell.page.back'])}</button>
-  </p>
   <InferenceDefaultView
+    compact
     {defaults}
     {providers}
     discoveredModels={discovered}
