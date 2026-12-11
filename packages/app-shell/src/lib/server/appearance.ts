@@ -1,6 +1,6 @@
 // The owner's look: `GET /api/shell/appearance` -> { preset, colorScheme,
-// saved }, `PUT` { theme?, colorScheme? } saves it (owner only). A saved look
-// replaces the product's default theme (`SMRT_APP_SHELL_THEME`) and what the
+// palette?, saved }, `PUT` { theme?, colorScheme? } saves it (owner only). A saved look
+// replaces the product's default theme (`SMRT_APP_SHELL_THEME_PRESET`) and what the
 // browser remembers, on every later load: the layout renders it on the server.
 
 import {

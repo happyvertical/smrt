@@ -1,4 +1,8 @@
-import { themeScript } from '@happyvertical/smrt-ui/themes';
+import {
+  getTheme,
+  registerTheme,
+  themeScript,
+} from '@happyvertical/smrt-ui/themes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { appearanceScript } from './theme.js';
 
@@ -12,6 +16,8 @@ beforeEach(() => {
   // biome-ignore lint/suspicious/noDocumentCookie: synchronous prepaint persistence must also support WebKit without Cookie Store API
   document.cookie = `${cookieName}=; Path=/; Max-Age=0`;
   document.documentElement.removeAttribute('data-smrt-theme-cookie');
+  document.documentElement.removeAttribute('data-palette');
+  document.documentElement.removeAttribute('data-palette-picked');
   window.matchMedia = vi.fn().mockReturnValue({ matches: false });
 });
 
@@ -100,4 +106,51 @@ describe('shell prepaint theme setup', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(document.documentElement.style.colorScheme).toBe('dark');
   });
+});
+
+describe('product palette precedence before paint', () => {
+  it('applies the app default until a user pick is stored', () => {
+    run(
+      themeScript({
+        preset: 'studio',
+        defaultColorScheme: 'light',
+        palette: 'teal',
+      }),
+    );
+    expect(document.documentElement.getAttribute('data-palette')).toBe('teal');
+    expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+      false,
+    );
+    localStorage.setItem('smrt-theme', JSON.stringify({ palette: 'rose' }));
+    run(
+      themeScript({
+        preset: 'studio',
+        defaultColorScheme: 'light',
+        palette: 'teal',
+      }),
+    );
+    expect(document.documentElement.getAttribute('data-palette')).toBe('rose');
+    expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+      true,
+    );
+  });
+});
+
+it('encodes a registered custom id safely in the inline appearance script', () => {
+  const id = "registered'</script>\u2028";
+  registerTheme({
+    ...getTheme('studio'),
+    id: id as ReturnType<typeof getTheme>['id'],
+    name: 'Escaping fixture',
+  });
+  const script = appearanceScript({
+    preset: id as ReturnType<typeof getTheme>['id'],
+    colorScheme: 'light',
+    saved: true,
+  });
+  expect(script).not.toContain('</script>');
+  run(script);
+  expect(JSON.parse(localStorage.getItem('smrt-theme') || 'null').preset).toBe(
+    id,
+  );
 });

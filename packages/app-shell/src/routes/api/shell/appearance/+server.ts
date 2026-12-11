@@ -1,8 +1,8 @@
 /**
  * The owner's look. Owner only.
  *
- * `GET` -> { preset, colorScheme, saved }. `PUT` { theme?, colorScheme? } with a
- * built-in theme preset (smrt, material, studio, glass, happyvertical) and/or
+ * `GET` -> { preset, colorScheme, palette?, saved }. `PUT` { theme?, colorScheme? }
+ * with a registered theme preset and/or
  * light / dark / system -> the saved look.
  */
 import { appearanceRoutes } from '#lib/server/appearance.js';
