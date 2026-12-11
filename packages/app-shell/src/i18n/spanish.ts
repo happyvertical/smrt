@@ -432,6 +432,7 @@ export const spanishMessages = {
   'app_shell.page.import_progress': 'Progreso de la importación',
   'app_shell.page.elapsed': 'transcurridos',
   'app_shell.page.still_working': 'Todavía procesando ·',
+  'app_shell.page.pick_one_to_get_started': 'Elige una para empezar.',
   'app_shell.page.preparing_the_import': 'Preparando la importación',
   'app_shell.page.import_paused': 'Importación en pausa',
   'app_shell.page.reading_the_workbook': 'Leyendo el libro',

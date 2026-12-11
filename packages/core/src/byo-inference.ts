@@ -22,6 +22,22 @@ const LOCAL_SERVICES = [
     listField: 'data',
     idField: 'id',
   },
+  {
+    service: 'lm-studio',
+    baseUrl: INFERENCE_PRESETS['lm-studio'].baseUrl,
+    modelPath: '/models',
+    listField: 'data',
+    idField: 'id',
+  },
+  {
+    service: 'llama.cpp',
+    // llama-server's own default port (the `llama.cpp` preset keeps its
+    // documented 9931 so existing bindings do not move).
+    baseUrl: 'http://127.0.0.1:8080/v1',
+    modelPath: '/models',
+    listField: 'data',
+    idField: 'id',
+  },
 ] as const;
 
 type LocalService = (typeof LOCAL_SERVICES)[number];
@@ -112,7 +128,7 @@ async function probe(service: LocalService): Promise<LocalInferenceDiscovery> {
   return { ...identity, available: false };
 }
 
-/** Probe the default loopback Ollama and Lemonade servers without credentials. */
+/** Probe the default loopback Ollama, Lemonade, LM Studio and llama.cpp servers without credentials. */
 export function discoverLocalInferenceModels(): Promise<
   LocalInferenceDiscovery[]
 > {

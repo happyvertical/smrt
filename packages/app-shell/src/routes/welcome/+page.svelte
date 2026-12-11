@@ -30,6 +30,8 @@ const hosted = $derived(data?.hosted === true || hostedSeen);
 let step = $state<1 | 2>(page.url.searchParams.get('step') === '2' ? 2 : 1);
 const totalSteps = 2;
 let ready = $state(false);
+// The engine connected when this step opened (undefined until the first report).
+let seenConnection: string | null | undefined;
 let start = $state<'fresh' | 'spreadsheet'>('fresh');
 let busy = $state(false);
 let error = $state('');
@@ -109,19 +111,28 @@ async function skip() {
         {#if hosted}
           {shellT(ShellM["app_shell.page.the_assistant_builds_and_changes_your_app_for_you_it_runs_on_your_own_api_k"])}
         {:else}
-          {shellT(ShellM["app_shell.page.the_assistant_builds_and_changes_your_app_for_you_it_runs_on_your_own_claud"])}
+          {shellT(ShellM["app_shell.page.pick_one_to_get_started"])}
         {/if}
       </p>
       <ConnectAi
         onchange={(info, ok) => {
           ready = ok;
           if (info.hosted) hostedSeen = true;
+          // A pick-one step: once a choice finishes connecting, move on. The
+          // first report only records what was already connected (coming
+          // back here shows it, and Change picks again).
+          const key = ok ? info.engine : null;
+          if (seenConnection === undefined) seenConnection = key;
+          else if (key && key !== seenConnection) {
+            seenConnection = key;
+            void go(2);
+          } else if (!key) seenConnection = null;
         }}
       />
     </section>
     <div class="smrt-app-shell-welcome__actions">
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!ready} onclick={() => go(2)}>{shellT(ShellM["app_shell.page.next"])}</button>
-      {#if !ready}
+      {#if !ready && hosted}
         <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.connect_an_ai_to_continue"])}</span>
       {/if}
     </div>

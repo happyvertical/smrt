@@ -538,14 +538,17 @@ options use a fixed synthetic credential.
 
 Call `discoverLocalInferenceModels()` explicitly when the application needs
 to suggest models. It makes parallel, credential-free GET requests to Ollama
-(`127.0.0.1:11434/api/tags`) and Lemonade
-(`127.0.0.1:13305/v1/models`). Each probe has a one-second deadline and
+(`127.0.0.1:11434/api/tags`), Lemonade
+(`127.0.0.1:13305/v1/models`), LM Studio (`127.0.0.1:1234/v1/models`) and
+llama.cpp (`127.0.0.1:8080/v1/models`, llama-server's own default; the
+preset keeps 9931, so a connection to the discovered server passes its
+`baseUrl`). Each probe has a one-second deadline and
 a 1 MiB response limit. A reachable service with an empty model list returns
 `available: true` and `models: []`. An unreachable service, a service that
 requires authentication, or a failed probe returns `available: false`.
 Discovery excludes Ollama models with upstream model or host metadata.
-Ollama's `baseUrl` is suitable for the SDK's `ollama` provider. Lemonade
-model IDs can be used with the `lemonade` preset.
+Ollama's `baseUrl` is suitable for the SDK's `ollama` provider. Lemonade,
+LM Studio and llama.cpp model IDs can be used with the matching preset.
 
 Provider references are available for [OpenRouter](https://openrouter.ai/developers),
 [Lemonade](https://lemonade-server.ai/docs/api/openai/#get-v1models),

@@ -101,6 +101,13 @@ export interface InferenceSettingsPanelProps {
    */
   appEditable?: boolean;
   /**
+   * Whether "Hosted by this app" is offered. It only works with an operator's
+   * gateway (a cloud deployment); a desktop host sets this `false` so the
+   * choice is not offered there. A saved `hosted` mode stays visible. Default
+   * `true`.
+   */
+  hostedModeAvailable?: boolean;
+  /**
    * The host's transcript route for a Usage-tab row (#4781). Rows with
    * stored transcripts link their count and evaluation labels there; the panel
    * renders no transcript content.
@@ -167,6 +174,7 @@ const {
   historyCostBasisCaption,
   transcripts = null,
   appEditable = false,
+  hostedModeAvailable = true,
   transcriptHref,
   scope = 'app',
   advancedOpen = false,
@@ -282,6 +290,7 @@ function localizedLevel(level: string | undefined): string {
           {onSaveKey}
           {onTestConnection}
           {onDiscoverModels}
+          {hostedModeAvailable}
         />
       {/key}
 

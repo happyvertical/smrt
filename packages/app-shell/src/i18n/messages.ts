@@ -363,6 +363,7 @@ export const M = defineMessages({
   'app_shell.page.open_this_app_from_your_desktop_app_to_sign_in_on_a_first_run':
     'Open this app from your desktop app to sign in. On a first run,',
   'app_shell.page.pause_import': 'Pause import',
+  'app_shell.page.pick_one_to_get_started': 'Pick one to get started.',
   'app_shell.page.preparing_the_import': 'Preparing the import',
   'app_shell.page.public_guest_access': 'Public (guest) access',
   'app_shell.page.public_guest_access_runs_only_on_a_hosted_cloud_workspace_with_postgresql_r':

@@ -3240,6 +3240,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Pause import',
     },
     {
+      key: 'app_shell.page.pick_one_to_get_started',
+      locale: 'en',
+      template: 'Pick one to get started.',
+    },
+    {
       key: 'app_shell.page.preparing_the_import',
       locale: 'en',
       template: 'Preparing the import',

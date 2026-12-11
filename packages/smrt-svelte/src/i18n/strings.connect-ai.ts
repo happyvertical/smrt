@@ -1,6 +1,17 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.connect_ai.simple_chatgpt': 'Continue with ChatGPT',
+  'ui.connect_ai.simple_local': 'Local model',
+  'ui.connect_ai.simple_none_found': 'None found. Start one, then tap it.',
+  'ui.connect_ai.simple_use_key': 'Use an API key',
+  'ui.connect_ai.simple_help': 'Help',
+  'ui.connect_ai.simple_help_text':
+    'ChatGPT uses your own plan, signed in on OpenAI’s page. A local model runs on this computer. This app never sees your password.',
+  'ui.connect_ai.simple_using': 'Using {server}.',
+  'ui.connect_ai.simple_connected': 'Connected',
+  'ui.connect_ai.simple_connected_to': 'Connected to {tool}',
+  'ui.connect_ai.simple_change': 'Change',
   'ui.connect_ai.compact_use': 'Use {tool}',
   'ui.connect_ai.compact_signed_in_as': 'Signed in as {account}.',
   'ui.connect_ai.compact_finish': 'Finish signing in in your browser.',

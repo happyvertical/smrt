@@ -260,6 +260,18 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.model': 'Modelo',
   'ui.localized.connect_ai.model_saved': 'Modelo guardado.',
   'ui.connect_ai.new_tab': '(se abre en una pestaña nueva)',
+  'ui.connect_ai.simple_chatgpt': 'Continuar con ChatGPT',
+  'ui.connect_ai.simple_local': 'Modelo local',
+  'ui.connect_ai.simple_none_found':
+    'No se encontró ninguno. Inicia uno y tócalo.',
+  'ui.connect_ai.simple_use_key': 'Usar una clave de API',
+  'ui.connect_ai.simple_help': 'Ayuda',
+  'ui.connect_ai.simple_help_text':
+    'ChatGPT usa tu propio plan, con sesión iniciada en la página de OpenAI. Un modelo local se ejecuta en este equipo. Esta aplicación nunca ve tu contraseña.',
+  'ui.connect_ai.simple_using': 'Usando {server}.',
+  'ui.connect_ai.simple_connected': 'Conectado',
+  'ui.connect_ai.simple_connected_to': 'Conectado a {tool}',
+  'ui.connect_ai.simple_change': 'Cambiar',
   'ui.connect_ai.not_ready': 'Aún no hay nada conectado.',
   'ui.connect_ai.open_sign_in': 'Abrir la página de acceso de ChatGPT',
   'ui.localized.connect_ai.open_the_chatgpt_sign_in_page_below_this_page_updates_when_you_are_done':

@@ -888,6 +888,8 @@ describe('approval gate invariants', () => {
       'routes/api/shell/onboarding/complete/+server.ts#POST',
       'routes/api/shell/onboarding/connect/+server.ts#POST',
       'routes/api/shell/onboarding/engine/+server.ts#POST',
+      'routes/api/shell/onboarding/local/+server.ts#GET',
+      'routes/api/shell/onboarding/local/+server.ts#POST',
       'routes/api/shell/onboarding/skip/+server.ts#POST',
       // the MCP policy: owner everything, staff only their granted record tools
       'routes/mcp/+server.ts#POST',
@@ -1026,13 +1028,13 @@ describe('approval gate invariants', () => {
     const routes = files.filter(([f]) =>
       /^routes\/api\/shell\/onboarding\/(.*\/)?\+server\.ts$/.test(f),
     );
-    expect(routes.length).toBe(6);
+    expect(routes.length).toBe(7);
     for (const [f, t] of routes)
       expect(t, f).toMatch(
-        /onboardingRoutes\.(state|connect|engine|chatgptState|chatgpt|complete|skip)\(/,
+        /onboardingRoutes\.(state|connect|engine|localState|local|chatgptState|chatgpt|complete|skip)\(/,
       );
     const impl = files.find(([f]) => f === 'lib/server/onboarding.ts');
-    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(7);
+    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(9);
   });
 
   it('the agent CLI engine never decides approvals or sets `approved`', () => {

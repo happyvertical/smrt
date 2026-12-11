@@ -1014,6 +1014,57 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Installed, not signed in.',
     },
     {
+      key: 'ui.connect_ai.simple_change',
+      locale: 'en',
+      template: 'Change',
+    },
+    {
+      key: 'ui.connect_ai.simple_chatgpt',
+      locale: 'en',
+      template: 'Continue with ChatGPT',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected',
+      locale: 'en',
+      template: 'Connected',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected_to',
+      locale: 'en',
+      template: 'Connected to {tool}',
+    },
+    {
+      key: 'ui.connect_ai.simple_help',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
+      key: 'ui.connect_ai.simple_help_text',
+      locale: 'en',
+      template:
+        'ChatGPT uses your own plan, signed in on OpenAI’s page. A local model runs on this computer. This app never sees your password.',
+    },
+    {
+      key: 'ui.connect_ai.simple_local',
+      locale: 'en',
+      template: 'Local model',
+    },
+    {
+      key: 'ui.connect_ai.simple_none_found',
+      locale: 'en',
+      template: 'None found. Start one, then tap it.',
+    },
+    {
+      key: 'ui.connect_ai.simple_use_key',
+      locale: 'en',
+      template: 'Use an API key',
+    },
+    {
+      key: 'ui.connect_ai.simple_using',
+      locale: 'en',
+      template: 'Using {server}.',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',

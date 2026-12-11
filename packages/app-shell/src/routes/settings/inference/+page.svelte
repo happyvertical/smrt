@@ -95,6 +95,7 @@ async function discover(): Promise<void> {
 
     transcripts={data.transcripts}
     appEditable={data.canEdit && !data.hosted}
+    hostedModeAvailable={data.hosted}
     scope={data.hosted ? 'tenant' : 'app'}
     contextKey={data.tenantId}
     {busy}

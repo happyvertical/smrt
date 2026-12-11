@@ -15,6 +15,7 @@ import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
 import { onMount, untrack } from 'svelte';
 import { M } from '../../i18n/strings.connect-ai.js';
 import { safeHref } from '../overview/markdown.js';
+import ChatGptLogo from './ChatGptLogo.svelte';
 import {
   apiRow,
   chatgptAction,
@@ -23,7 +24,11 @@ import {
   toolAction,
   visibleTools,
 } from './client.js';
-import type { ConnectAiClient, ConnectAiState } from './types.js';
+import type {
+  ConnectAiClient,
+  ConnectAiLocalServer,
+  ConnectAiState,
+} from './types.js';
 
 interface Props {
   /** Authenticated transport, usually createConnectAiClient. No provider clients in the browser. */
@@ -69,9 +74,22 @@ let chatgptState = $state<{
   model: string | null;
   models?: { id: string; label: string }[];
 }>();
+let localInfo = $state<{
+  servers: ConnectAiLocalServer[];
+  active: string | null;
+}>();
 const awaiting = new Set<string>();
 let awaitingChatGPT = false;
 const ready = $derived(info ? engineReady(info) : false);
+// The plain onboarding choice: ChatGPT, a local model, or an API key. Only a
+// host that can list local servers (the desktop shell) gets it; a hosted app,
+// Settings and the cookbook host keep the full list.
+const simple = $derived(
+  presentation === 'compact' &&
+    variant === 'onboarding' &&
+    !!client.localServers &&
+    !info?.hosted,
+);
 const compactInfo = $derived(
   info
     ? {
@@ -141,6 +159,9 @@ async function refresh(): Promise<void> {
             awaitingChatGPT = false;
             signInUrl = undefined;
             if (next.chatgpt.signedIn) {
+              // Done: the "finish signing in" note no longer applies.
+              message = '';
+              failed = false;
               await client.choose('chatgpt', active.signal);
               info = await client.state(active.signal);
               onchange?.(info, engineReady(info));
@@ -158,6 +179,10 @@ async function refresh(): Promise<void> {
             }
           }
         }
+        if (simple && client.localServers)
+          localInfo = await client
+            .localServers(active.signal)
+            .catch(() => localInfo);
         chatgptState =
           variant === 'settings' && info?.chatgpt.signedIn
             ? await client.modelState?.(active.signal).catch(() => undefined)
@@ -281,6 +306,12 @@ const signOutOfChatGPT = () =>
     awaitingChatGPT = false;
     message = () => t(L['ui.localized.connect_ai.signed_out_of_chatgpt']);
   });
+const useLocal = (server: ConnectAiLocalServer) =>
+  act(async () => {
+    await client.useLocalServer?.(server.id, active.signal);
+    message = () =>
+      t(M['ui.connect_ai.simple_using'], { server: server.label });
+  });
 const useApi = () =>
   act(async () => {
     await client.choose('api', active.signal);
@@ -325,6 +356,64 @@ onMount(() => {
 <div class="smrt-connect-ai__connect" data-smrt-component="ConnectAi" data-variant={variant}>
   {#if !compactInfo}
     <p class="smrt-app-shell__muted" role="status">{t(M['ui.connect_ai.compact_loading'])}</p>
+  {:else if simple}
+    {@const gpt = chatgptAction(compactInfo, t)}
+    {@const servers = localInfo?.servers ?? []}
+    <div class="smrt-connect-ai__simple">
+      <div class="smrt-connect-ai__simple-gpt">
+        {#if gpt.kind === 'in-use'}
+          <span class="smrt-connect-ai__connected"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected_to'], { tool: t(M['ui.connect_ai.chatgpt']) })}</span>
+          <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={signOutOfChatGPT}>{t(M['ui.connect_ai.simple_change'])}</button>
+        {:else}
+          <!-- OpenAI's approved Continue with ChatGPT button (black variant, white logo). -->
+          <button
+            type="button"
+            class="smrt-connect-ai__siwc"
+            data-oai-siwc-button
+            disabled={busy || gpt.kind === 'waiting'}
+            onclick={() => (gpt.kind === 'use' ? useChatGPT() : signInChatGPT())}
+          ><span class="smrt-connect-ai__siwc-logo" aria-hidden="true"><ChatGptLogo /></span><span>{t(M['ui.connect_ai.simple_chatgpt'])}</span></button>
+        {/if}
+        {#if compactInfo.chatgpt.signingIn || signInUrl}{@render pendingSignIn()}{/if}
+      </div>
+
+      <div class="smrt-connect-ai__simple-local" role="group" aria-labelledby="{titleId}-local">
+        <p class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</p>
+        <!-- Provider logos are a later slot: .smrt-connect-ai__local-mark stays empty until a brand is cleared. -->
+        <ul class="smrt-connect-ai__local">
+          {#each servers as server (server.id)}
+            {@const inUse = compactInfo.engine === 'api' && localInfo?.active === server.id}
+            <li>
+              <button
+                type="button"
+                class="smrt-app-shell__btn smrt-connect-ai__local-btn {inUse ? 'smrt-app-shell__btn-primary' : ''}"
+                disabled={busy}
+                aria-pressed={inUse}
+                data-available={server.available ? 'true' : 'false'}
+                onclick={() => useLocal(server)}
+              >
+                <span class="smrt-connect-ai__local-mark" aria-hidden="true"></span>
+                <span class="smrt-connect-ai__local-name">{server.label}</span>
+                <span class="smrt-connect-ai__local-addr">{server.address}</span>
+                {#if inUse}<span class="smrt-connect-ai__local-state"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected'])}</span>{/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+        {#if localInfo && !servers.some((server) => server.available)}
+          <p class="smrt-app-shell__muted smrt-connect-ai__hint">{t(M['ui.connect_ai.simple_none_found'])}</p>
+        {/if}
+      </div>
+
+      <p class="smrt-connect-ai__simple-more">
+        <a class="smrt-app-shell__link" href={safeHref(apiKeyHref) ?? undefined}>{t(M['ui.connect_ai.simple_use_key'])}</a>
+      </p>
+      <details class="smrt-connect-ai__help">
+        <summary>{t(M['ui.connect_ai.simple_help'])}</summary>
+        <p class="smrt-app-shell__muted">{t(M['ui.connect_ai.simple_help_text'])}</p>
+        <p><a class="smrt-app-shell__link" href="https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations" target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.preview'])}<span class="smrt-app-shell__sr-only"> {t(M['ui.connect_ai.new_tab'])}</span></a></p>
+      </details>
+    </div>
   {:else}
     {@const gpt = chatgptAction(compactInfo, t)}
     <ul class="smrt-app-shell__list smrt-connect-ai__tools" aria-label={t(M['ui.connect_ai.options'])}>
@@ -576,6 +665,64 @@ onMount(() => {
   .smrt-connect-ai__note {
     margin-block-start: var(--smrt-spacing-3);
   }
+  .smrt-connect-ai__simple {
+    display: grid;
+    gap: var(--smrt-spacing-4);
+  }
+  .smrt-connect-ai__simple-gpt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-2) var(--smrt-spacing-3);
+  }
+  .smrt-connect-ai__simple p,
+  .smrt-connect-ai__simple ul {
+    margin: 0;
+  }
+  .smrt-connect-ai__group {
+    margin-block-end: var(--smrt-spacing-2);
+  }
+  .smrt-connect-ai__local {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-2);
+    list-style: none;
+    padding: 0;
+  }
+  .smrt-connect-ai__local-btn {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--smrt-spacing-2);
+  }
+  .smrt-connect-ai__local-mark:empty {
+    display: none;
+  }
+  .smrt-connect-ai__hint {
+    margin-block-start: var(--smrt-spacing-2);
+  }
+  .smrt-connect-ai__help summary {
+    cursor: pointer;
+    inline-size: fit-content;
+  }
+  .smrt-connect-ai__help p {
+    margin-block-start: var(--smrt-spacing-2);
+  }
+  /* OpenAI's approved Continue with ChatGPT button: logo at the start, label beside it (colors: theme layer). */
+  .smrt-connect-ai__siwc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-block-size: 2.75rem;
+    padding-inline: 1.25rem;
+    cursor: pointer;
+  }
+  .smrt-connect-ai__siwc:disabled {
+    cursor: default;
+  }
+  .smrt-connect-ai__siwc-logo {
+    display: inline-flex;
+  }
   .smrt-connect-ai__root {
     display: grid;
     gap: var(--smrt-spacing-4);
@@ -603,6 +750,32 @@ onMount(() => {
 }
 
 @layer smrt.theme {
+  .smrt-connect-ai__group {
+    font-weight: 600;
+  }
+  /* OpenAI's black variant with its white logo; the edge keeps it visible on a dark page. */
+  .smrt-connect-ai__siwc {
+    border: thin solid color-mix(in srgb, #fff 35%, #000);
+    border-radius: var(--smrt-radius-md, 0.5rem);
+    background: #000;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+  }
+  .smrt-connect-ai__siwc:disabled {
+    opacity: 0.6;
+  }
+  .smrt-connect-ai__siwc:focus-visible {
+    outline: medium solid #fff;
+    outline-offset: 0.125rem;
+  }
+  .smrt-connect-ai__local-addr {
+    font-size: 0.85em;
+    opacity: 0.75;
+  }
+  .smrt-connect-ai__local-btn[data-available='false'] {
+    opacity: 0.8;
+  }
   .smrt-connect-ai__root {
     color: var(--smrt-color-on-surface);
   }

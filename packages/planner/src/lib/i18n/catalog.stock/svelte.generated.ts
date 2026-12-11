@@ -1014,6 +1014,42 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Installed, not signed in.',
     },
     {
+      key: 'ui.connect_ai.simple_chatgpt',
+      locale: 'en',
+      template: 'Continue with ChatGPT',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected',
+      locale: 'en',
+      template: 'Using {server}.',
+    },
+    {
+      key: 'ui.connect_ai.simple_help',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
+      key: 'ui.connect_ai.simple_help_text',
+      locale: 'en',
+      template:
+        'ChatGPT uses your own plan, signed in on OpenAI’s page. A local model runs on this computer. This app never sees your password.',
+    },
+    {
+      key: 'ui.connect_ai.simple_local',
+      locale: 'en',
+      template: 'Local model',
+    },
+    {
+      key: 'ui.connect_ai.simple_none_found',
+      locale: 'en',
+      template: 'None found. Start one, then tap it.',
+    },
+    {
+      key: 'ui.connect_ai.simple_use_key',
+      locale: 'en',
+      template: 'Use an API key',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',
@@ -6184,6 +6220,42 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.signed_out',
       locale: 'es',
       template: 'Instalado, sin sesión iniciada.',
+    },
+    {
+      key: 'ui.connect_ai.simple_chatgpt',
+      locale: 'es',
+      template: 'Continuar con ChatGPT',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected',
+      locale: 'es',
+      template: 'Usando {server}.',
+    },
+    {
+      key: 'ui.connect_ai.simple_help',
+      locale: 'es',
+      template: 'Ayuda',
+    },
+    {
+      key: 'ui.connect_ai.simple_help_text',
+      locale: 'es',
+      template:
+        'ChatGPT usa tu propio plan, con sesión iniciada en la página de OpenAI. Un modelo local se ejecuta en este equipo. Esta aplicación nunca ve tu contraseña.',
+    },
+    {
+      key: 'ui.connect_ai.simple_local',
+      locale: 'es',
+      template: 'Modelo local',
+    },
+    {
+      key: 'ui.connect_ai.simple_none_found',
+      locale: 'es',
+      template: 'No se encontró ninguno. Inicia uno y tócalo.',
+    },
+    {
+      key: 'ui.connect_ai.simple_use_key',
+      locale: 'es',
+      template: 'Usar una clave de API',
     },
     {
       key: 'ui.connect_ai.title',

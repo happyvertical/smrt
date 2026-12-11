@@ -48,6 +48,8 @@ interface InferenceDefaultViewProps {
     request: InferenceConnectionRequest,
   ) => Promise<InferenceTestResultView>;
   onDiscoverModels?: () => void;
+  /** Offer "Hosted by this app" (needs an operator gateway). Default `true`. */
+  hostedModeAvailable?: boolean;
 }
 
 const {
@@ -59,6 +61,7 @@ const {
   onSaveKey,
   onTestConnection,
   onDiscoverModels,
+  hostedModeAvailable = true,
 }: InferenceDefaultViewProps = $props();
 
 const MODE_LABELS: Record<InferenceSettingsMode, string> = {
@@ -80,6 +83,14 @@ let keyError = $state<string | null>(null);
 let testing = $state(false);
 let testResult = $state<InferenceTestResultView | null>(null);
 
+// A desktop host has no gateway to be hosted by: hide the choice unless it is
+// already the saved mode, so the group is never left with nothing selected.
+const modeOptions = $derived(
+  INFERENCE_SETTINGS_MODES.filter(
+    (option) =>
+      option !== 'hosted' || hostedModeAvailable || defaults.mode === 'hosted',
+  ),
+);
 const needsProvider = $derived(mode === 'byo' || mode === 'local');
 const visibleProviders = $derived(
   mode === 'local' ? providers.filter((option) => option.local) : providers,
@@ -162,7 +173,7 @@ async function testConnection(): Promise<void> {
   <form class="smrt-inference-default-view__form" data-smrt-part="field" onsubmit={saveChoices} data-testid="inference-choices-form">
     <fieldset class="smrt-inference-default-view__modes" data-smrt-part="list" disabled={busy}>
       <legend>{t(M["inference.interface.inference"])}</legend>
-      {#each INFERENCE_SETTINGS_MODES as option (option)}
+      {#each modeOptions as option (option)}
         <label class="smrt-inference-default-view__radio" data-smrt-part="control">
           <input type="radio" name="mode" value={option} bind:group={mode} />
           {t(MODE_LABELS[option])}
