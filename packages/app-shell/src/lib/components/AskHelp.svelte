@@ -56,9 +56,9 @@ async function ask(event: SubmitEvent) {
 }
 </script>
 
-<form class="ask-help" onsubmit={ask}>
+<form class="smrt-ask-help__root" onsubmit={ask}>
   <label for={id}>{t(M['app_shell.help.question'])}</label>
-  <div class="ask-controls">
+  <div class="smrt-ask-help__controls">
     <input
       {id}
       required
@@ -97,14 +97,13 @@ async function ask(event: SubmitEvent) {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .ask-help {
+  .smrt-ask-help__root {
     display: grid;
     gap: var(--smrt-spacing-xs);
     margin-block-end: var(--smrt-spacing-xl);
     padding-block-end: var(--smrt-spacing-md);
-    border-block-end: 1px solid var(--smrt-color-outline-variant);
   }
-  .ask-controls {
+  .smrt-ask-help__controls {
     display: flex;
     flex-wrap: wrap;
     gap: var(--smrt-spacing-sm);
@@ -114,11 +113,6 @@ async function ask(event: SubmitEvent) {
     min-width: 0;
     box-sizing: border-box;
     padding: var(--smrt-spacing-sm);
-    font: inherit;
-    color: inherit;
-    background: var(--smrt-color-surface);
-    border: 1px solid var(--smrt-color-outline);
-    border-radius: var(--smrt-radius-sm);
   }
   li + li {
     margin-block-start: var(--smrt-spacing-md);
@@ -127,6 +121,21 @@ async function ask(event: SubmitEvent) {
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+}
+
+@layer smrt.theme {
+  .smrt-ask-help__root {
+    border-block-end: var(--smrt-hairline);
+    border-block-end-color: var(--smrt-color-outline-variant);
+  }
+  input {
+    font: inherit;
+    color: inherit;
+    background: var(--smrt-color-surface);
+    border: var(--smrt-hairline);
+    border-color: var(--smrt-color-outline);
+    border-radius: var(--smrt-radius-sm);
   }
 }
 </style>
