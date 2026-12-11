@@ -116,9 +116,9 @@ onDestroy(() => {
   .smrt-activity-toast {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-floating-radius, var(--smrt-radius-medium));
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
-    backdrop-filter: var(--smrt-floating-backdrop-filter);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     color: var(--smrt-color-on-surface);
     box-shadow: var(--smrt-elevation-3), var(--smrt-inset-highlight);
   }

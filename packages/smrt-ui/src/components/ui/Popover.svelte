@@ -168,7 +168,7 @@ $effect(() => {
     appearance: none;
     border: var(--smrt-hairline-strong);
     border-radius: var(--smrt-control-radius);
-    background: var(--smrt-surface-control);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-control));
     color: var(--smrt-color-on-surface);
     font: inherit;
     font-weight: var(--smrt-control-weight);
@@ -197,9 +197,9 @@ $effect(() => {
   .smrt-popover__panel {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-floating-radius, var(--smrt-radius-large));
-    background: var(--smrt-glass-surface);
-    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
-    backdrop-filter: var(--smrt-floating-backdrop-filter);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     color: var(--smrt-color-on-surface);
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
   }

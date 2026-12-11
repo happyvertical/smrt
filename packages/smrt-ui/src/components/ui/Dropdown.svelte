@@ -271,7 +271,7 @@ $effect(() => {
     font: inherit;
     border-radius: var(--smrt-control-radius);
     border: var(--smrt-hairline-strong);
-    background: var(--smrt-surface-control);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-control));
     color: var(--smrt-color-on-surface);
     font-weight: var(--smrt-control-weight);
   }
@@ -295,9 +295,9 @@ $effect(() => {
   }
   .smrt-dropdown__menu {
     border-radius: var(--smrt-floating-radius, var(--smrt-radius-medium));
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
-    backdrop-filter: var(--smrt-floating-backdrop-filter);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     border: var(--smrt-hairline);
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
   }

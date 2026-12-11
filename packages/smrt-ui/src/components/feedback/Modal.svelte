@@ -338,12 +338,12 @@ const placementClass = $derived(`smrt-modal__${placement}`);
   }
   .smrt-modal__root::backdrop {
     background: var(--smrt-surface-overlay);
-    backdrop-filter: blur(var(--smrt-glass-blur));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)));
   }
   .smrt-modal__container {
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
-    backdrop-filter: var(--smrt-floating-backdrop-filter);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     border: var(--smrt-hairline);
     border-radius: var(--smrt-floating-radius, var(--smrt-radius-large));
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-4);
@@ -426,9 +426,9 @@ const placementClass = $derived(`smrt-modal__${placement}`);
   footer does, however long the form. Phones already pin it to the screen. */
   @media (width > 48rem) {
     .smrt-modal__body :global([data-form-action-bar]) {
-      background: var(--smrt-glass-surface-strong);
-      -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
-    backdrop-filter: var(--smrt-floating-backdrop-filter);
+      background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface-strong));
+      -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     }
   }
   /* Footer */

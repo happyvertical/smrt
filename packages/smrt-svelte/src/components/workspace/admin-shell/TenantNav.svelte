@@ -1052,7 +1052,7 @@ function layerPanelId(id: string): string {
   .smrt-tenant-nav a.smrt-tenant-nav__action--badge,
   .smrt-tenant-nav :global(.smrt-tenant-nav__action--badge) {
     border-radius: var(--smrt-radius-full);
-    background: var(--smrt-color-surface-container);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container));
     color: var(--smrt-color-on-surface-variant);
     font: var(--smrt-typography-label-small-font);
   }
@@ -1079,7 +1079,7 @@ function layerPanelId(id: string): string {
   }
   .smrt-tenant-nav__status {
     border-radius: var(--smrt-radius-full);
-    background: var(--smrt-color-surface-container);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container));
     color: var(--smrt-color-on-surface-variant);
     font: var(--smrt-typography-label-small-font);
     line-height: 1.3;

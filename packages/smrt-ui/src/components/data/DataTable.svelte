@@ -2218,8 +2218,8 @@ $effect(() => {
   .smrt-data-table__container {
     border-radius: var(--smrt-panel-radius, var(--smrt-radius-none));
     box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0));
-    -webkit-backdrop-filter: var(--smrt-panel-backdrop-filter);
-    backdrop-filter: var(--smrt-panel-backdrop-filter);
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
   }
   .smrt-data-table__container--overflowing:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
@@ -2231,7 +2231,7 @@ $effect(() => {
   }
   .smrt-data-table__overflow-cue {
     border-top: var(--smrt-hairline);
-    background: var(--smrt-color-surface-container-low);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-color-surface-container-low));
     color: var(--smrt-color-on-surface-variant);
     font-size: var(--smrt-typography-label-small-size, 0.75rem);
     font-weight: var(--smrt-typography-weight-medium, 500);
@@ -2245,7 +2245,7 @@ $effect(() => {
     font-family: var(--smrt-font-family, inherit);
     font-size: var(--smrt-typography-body-medium-size, 0.875rem);
     color: var(--smrt-color-on-surface);
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-panel));
   }
   .smrt-data-table__caption {
     font-weight: var(--smrt-typography-weight-medium, 500);
@@ -2257,7 +2257,7 @@ $effect(() => {
   surface-container level in both themes, so the head stays visible on a
   surface-container-low page. */
   .smrt-data-table__head {
-    background: var(--smrt-data-table-head-bg, var(--smrt-surface-sunken));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-data-table-head-bg, var(--smrt-surface-sunken)));
     color: var(--smrt-data-table-head-color, var(--smrt-color-on-surface));
   }
   .smrt-data-table__row--header {
@@ -2300,7 +2300,7 @@ $effect(() => {
   }
   /* Body */
   .smrt-data-table__body {
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-panel));
   }
   .smrt-data-table__row {
     border-bottom: var(--smrt-hairline);
@@ -2325,7 +2325,7 @@ $effect(() => {
   }
   .smrt-data-table__striped:not(.smrt-data-table__virtualized) .smrt-data-table__row:nth-child(even):not(.smrt-data-table__row--selected),
   .smrt-data-table__row--striped:not(.smrt-data-table__row--selected) {
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-sunken));
   }
   .smrt-data-table__row--interactive:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
@@ -2340,11 +2340,11 @@ $effect(() => {
   }
   .smrt-data-table__cell--pinned-start,
   .smrt-data-table__cell--pinned-end {
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-panel));
   }
   .smrt-data-table__cell--header.smrt-data-table__cell--pinned-start,
   .smrt-data-table__cell--header.smrt-data-table__cell--pinned-end {
-    background: var(--smrt-data-table-head-bg, var(--smrt-surface-sunken));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-data-table-head-bg, var(--smrt-surface-sunken)));
   }
   .smrt-data-table__row--selected .smrt-data-table__cell--pinned-start,
   .smrt-data-table__row--selected .smrt-data-table__cell--pinned-end {
@@ -2371,14 +2371,14 @@ $effect(() => {
     outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-data-table__cell--expanded {
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-sunken));
   }
   .smrt-data-table__footer {
     border-top: var(--smrt-hairline-strong);
     font-weight: var(--smrt-typography-weight-medium);
   }
   .smrt-data-table__row--structural {
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-sunken));
   }
   .smrt-data-table__row--footer {
     border-top: var(--smrt-hairline-strong);

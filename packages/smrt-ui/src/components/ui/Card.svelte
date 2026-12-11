@@ -95,9 +95,9 @@ const {
    * The `outlined` variant always draws its outline.
    */
   .smrt-card__root {
-    -webkit-backdrop-filter: var(--smrt-panel-backdrop-filter);
-    backdrop-filter: var(--smrt-panel-backdrop-filter);
-    background: var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-surface-panel)));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-surface-panel))));
     border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
     transition: all var(--smrt-duration-short2) var(--smrt-easing-standard);
   }
@@ -122,7 +122,7 @@ const {
   }
   .smrt-card__footer {
     border-top: var(--smrt-card-divider, var(--smrt-hairline));
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-sunken));
     border-bottom-left-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
     border-bottom-right-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
   }

@@ -418,14 +418,14 @@ function onmove(move: SortableItemMove<SortableItem>): void {
   .smrt-section-menu__item {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-control-radius);
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-panel));
     color: var(--smrt-color-on-surface);
   }
   .smrt-section-menu__item:hover {
-    background: color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-hover) * 100%));
+    background: var(--smrt-fallback-floating-fill, color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-hover) * 100%)));
   }
   .smrt-section-menu__item:active {
-    background: color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-pressed) * 100%));
+    background: var(--smrt-fallback-floating-fill, color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-pressed) * 100%)));
   }
   .smrt-section-menu__link {
     color: inherit;
@@ -456,16 +456,16 @@ function onmove(move: SortableItemMove<SortableItem>): void {
   .smrt-section-menu__card {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-large, var(--smrt-radius-medium));
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-panel));
     color: var(--smrt-color-on-surface);
     transition: background-color var(--smrt-duration-short2), border-color var(--smrt-duration-short2), transform var(--smrt-duration-short2);
   }
   .smrt-section-menu__card:hover {
-    background: color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-hover) * 100%));
+    background: var(--smrt-fallback-floating-fill, color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-hover) * 100%)));
     border-color: var(--smrt-hairline-strong-color);
   }
   .smrt-section-menu__card:active {
-    background: color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-pressed) * 100%));
+    background: var(--smrt-fallback-floating-fill, color-mix(in srgb, var(--smrt-surface-panel), currentColor calc(var(--smrt-state-pressed) * 100%)));
   }
   .smrt-section-menu__card-link {
     color: inherit;
@@ -504,7 +504,7 @@ function onmove(move: SortableItemMove<SortableItem>): void {
   .smrt-section-menu :global(.smrt-sortable__item) {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-control-radius);
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-panel));
   }
   .smrt-section-menu__row--muted {
     opacity: 0.55;

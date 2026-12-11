@@ -178,6 +178,15 @@ export function generateBaselineVariables(
   const frosted = glass.blur !== '0px' && glass.blur !== '0';
   const filter = `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`;
   const rim = `inset 0 1px 0 var(${prefix}-glass-edge)`;
+  // Opaque alternatives are always concrete. The source colours may carry
+  // alpha; dropping alpha is intentional for the accessibility fallback.
+  const opaque = (value: string): string => {
+    const mix = value.match(/color-mix\(in srgb, (#[\da-f]+) /i);
+    const { r, g, b } = hexToRgb(mix?.[1] ?? value);
+    return [r, g, b].every(Number.isFinite)
+      ? `rgb(${r} ${g} ${b})`
+      : colors.background;
+  };
   const shadowColor =
     theme.shadowColor?.[scheme] ?? toRgbTriplet(colors.shadow);
 
@@ -187,8 +196,30 @@ export function generateBaselineVariables(
       ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) 10%, transparent), transparent 65%)`
       : 'none',
     [`${prefix}-ground-content-fill`]: frosted
-      ? 'transparent'
+      ? `var(${prefix}-fallback-ground-fill, transparent)`
       : `var(${prefix}-surface-ground)`,
+    [`${prefix}-window-ground-fill`]: 'transparent',
+    [`${prefix}-fallback-ground-fill`]: frosted
+      ? `var(${prefix}-surface-ground)`
+      : 'initial',
+    [`${prefix}-panel-opaque-fill`]: opaque(colors.surface),
+    [`${prefix}-floating-opaque-fill`]: opaque(colors.surfaceContainerHigh),
+    [`${prefix}-fallback-panel-fill`]: frosted
+      ? `var(${prefix}-panel-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-floating-fill`]: frosted
+      ? `var(${prefix}-floating-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-panel-fill-value`]: frosted
+      ? `var(${prefix}-panel-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-floating-fill-value`]: frosted
+      ? `var(${prefix}-floating-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-ground-fill-value`]: frosted
+      ? `var(${prefix}-surface-ground)`
+      : 'initial',
+    [`${prefix}-backdrop-filter-disabled`]: 'none',
     // Neutral chrome hooks: keep header and sidebar paint independent.
     [`${prefix}-chrome-fill`]: `var(${prefix}-glass-surface)`,
     [`${prefix}-chrome-sidebar-fill`]: `var(${prefix}-surface-panel)`,
@@ -202,7 +233,6 @@ export function generateBaselineVariables(
       ? `var(${prefix}-radius-xl)`
       : 'initial',
     [`${prefix}-floating-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
-    [`${prefix}-floating-opaque-fill`]: `var(${prefix}-surface-raised)`,
     [`${prefix}-tooltip-fill`]: `var(${prefix}-color-inverse-surface)`,
     [`${prefix}-dialog-scrim-backdrop-filter`]: 'blur(2px)',
     [`${prefix}-loading-scrim-backdrop-filter`]: 'blur(4px)',
@@ -221,6 +251,9 @@ export function generateBaselineVariables(
     [`${prefix}-surface-ground`]: surfaces.ground,
     [`${prefix}-surface-panel`]: surfaces.panel,
     [`${prefix}-surface-control`]: surfaces.control,
+    [`${prefix}-surface-control-opaque`]: frosted
+      ? opaque(surfaces.control)
+      : surfaces.control,
     [`${prefix}-surface-raised`]: surfaces.raised,
     [`${prefix}-surface-sunken`]: surfaces.sunken,
     [`${prefix}-surface-overlay`]: surfaces.overlay,

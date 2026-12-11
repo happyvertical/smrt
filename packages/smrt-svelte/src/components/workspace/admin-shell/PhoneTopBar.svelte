@@ -83,9 +83,9 @@ const { t } = useI18n();
     border-block-end: var(--smrt-hairline);
     border-radius: var(--smrt-chrome-radius);
     box-shadow: var(--smrt-chrome-rim);
-    background: var(--smrt-chrome-fill);
-    -webkit-backdrop-filter: var(--smrt-chrome-backdrop-filter);
-    backdrop-filter: var(--smrt-chrome-backdrop-filter);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-chrome-fill));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-chrome-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-chrome-backdrop-filter));
     color: var(--smrt-color-on-surface);
   }
   .smrt-phone-top-bar__back {

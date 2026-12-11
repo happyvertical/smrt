@@ -475,7 +475,7 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
   }
   .smrt-tabs__tab-badge {
     border-radius: var(--smrt-radius-full);
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-sunken));
     color: var(--smrt-color-on-surface);
     font: var(--smrt-typography-label-small-font);
     font-weight: var(--smrt-typography-weight-bold);
@@ -527,9 +527,9 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
   .smrt-tabs__more-menu {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-floating-radius, var(--smrt-radius-small));
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
-    backdrop-filter: var(--smrt-floating-backdrop-filter);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
   }
   .smrt-tabs__more-menu .smrt-tabs__tab-link {

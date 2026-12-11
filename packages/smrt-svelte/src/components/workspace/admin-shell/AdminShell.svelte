@@ -2833,7 +2833,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     --smrt-admin-shell-chrome-duration: var(--smrt-duration-short4, 200ms);
     /* Themeable: an app sets --smrt-admin-shell-background on the shell or an
     ancestor (a tinted page behind cards, for instance). */
-    background: var(--smrt-admin-shell-background, var(--smrt-ground-image) center / cover no-repeat var(--smrt-surface-ground));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-admin-shell-background, var(--smrt-ground-image) center / cover no-repeat var(--smrt-surface-ground)));
     color: var(--smrt-color-on-surface);
     /* Themed, thin scrollbars for every scroller inside the shell. Override
     --smrt-admin-shell-scrollbar-track / -thumb / -thumb-hover to retint. */
@@ -2859,7 +2859,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     background: transparent;
   }
   .smrt-admin-shell__edge {
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-panel));
     color: var(--smrt-color-on-surface);
     border-color: var(--smrt-hairline-color);
   }
@@ -2867,9 +2867,9 @@ import { resolveShellPanelLabel } from "./settings.js";
     border-block-end: var(--smrt-hairline);
     /* Glass chrome: translucent with blur in the Glass preset, the opaque
     panel surface (blur 0) everywhere else. */
-    background: var(--smrt-chrome-fill);
-    -webkit-backdrop-filter: var(--smrt-chrome-backdrop-filter);
-    backdrop-filter: var(--smrt-chrome-backdrop-filter);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-chrome-fill));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-chrome-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-chrome-backdrop-filter));
     border-radius: var(--smrt-chrome-radius);
     box-shadow: var(--smrt-chrome-rim);
     color: var(--smrt-color-on-surface);
@@ -2878,20 +2878,20 @@ import { resolveShellPanelLabel } from "./settings.js";
     border-block-end: var(--smrt-hairline);
   }
   .smrt-admin-shell__edge--left {
-    background: var(--smrt-chrome-sidebar-fill);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-chrome-sidebar-fill));
     border-radius: var(--smrt-chrome-radius);
     box-shadow: var(--smrt-chrome-rim);
-    -webkit-backdrop-filter: var(--smrt-chrome-sidebar-backdrop-filter);
-    backdrop-filter: var(--smrt-chrome-sidebar-backdrop-filter);
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-chrome-sidebar-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-chrome-sidebar-backdrop-filter));
     border-inline-end: var(--smrt-hairline);
   }
   .smrt-admin-shell__edge--right {
     border-inline-start: var(--smrt-hairline);
     /* The dock is the raised glass region of the shell. */
-    border-radius: var(--smrt-panel-radius, 0);
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-none));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
     box-shadow: var(--smrt-elevation-3), var(--smrt-panel-rim, var(--smrt-inset-highlight));
   }
   .smrt-admin-shell__edge--bottom {
@@ -2902,7 +2902,7 @@ import { resolveShellPanelLabel } from "./settings.js";
   }
   :global(html[data-window-material]) .smrt-admin-shell,
   :global(html[data-window-material]) .smrt-admin-shell__main {
-    background: transparent;
+    background: var(--smrt-window-ground-fill);
   }
   .smrt-admin-shell__empty {
     color: var(--smrt-color-on-surface-variant);
@@ -2954,7 +2954,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     border-inline-end: 0;
     border-start-start-radius: var(--smrt-control-radius);
     border-end-start-radius: var(--smrt-control-radius);
-    background: var(--smrt-surface-raised);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-raised));
     box-shadow: var(--smrt-elevation-2), var(--smrt-inset-highlight);
     color: var(--smrt-color-on-surface-variant);
     font: inherit;
@@ -3004,10 +3004,10 @@ import { resolveShellPanelLabel } from "./settings.js";
     border-block-start: var(--smrt-hairline);
   }
   .smrt-admin-shell__slot--rightSidebar-header {
-    background: var(--smrt-surface-raised);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-raised));
   }
   .smrt-admin-shell__slot--rightSidebar-footer {
-    background: var(--smrt-surface-raised);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-raised));
   }
   /* Layout editing: slots as dashed drop zones, hidden regions as strips. */
   .smrt-admin-shell__slot--editing {
@@ -3024,7 +3024,7 @@ import { resolveShellPanelLabel } from "./settings.js";
   .smrt-admin-shell__strip {
     border: var(--smrt-hairline);
     border-style: dashed;
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-sunken));
     color: var(--smrt-color-on-surface-variant);
     font: var(--smrt-typography-label-small-font);
   }
@@ -3047,7 +3047,7 @@ import { resolveShellPanelLabel } from "./settings.js";
   }
   .smrt-admin-shell__edge-toggle-kbd {
     border-radius: var(--smrt-radius-small);
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-sunken));
     color: var(--smrt-color-on-surface-variant);
     font-size: var(--smrt-typography-body-small-size);
   }
@@ -3066,9 +3066,9 @@ import { resolveShellPanelLabel } from "./settings.js";
   }
   .smrt-admin-shell__drawer {
     border: var(--smrt-hairline);
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
     color: var(--smrt-color-on-surface);
     box-shadow: var(--smrt-elevation-4), var(--smrt-inset-highlight);
   }
@@ -3082,7 +3082,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     }
   }
   .smrt-admin-shell__corner {
-    background: var(--smrt-surface-panel);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-panel));
   }
   .smrt-admin-shell__shortcuts {
     background: var(--smrt-surface-overlay);
@@ -3090,9 +3090,9 @@ import { resolveShellPanelLabel } from "./settings.js";
   .smrt-admin-shell__shortcuts-panel {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-large);
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
     box-shadow: var(--smrt-elevation-4), var(--smrt-inset-highlight);
   }
   .smrt-admin-shell__shortcuts-panel dd {
@@ -3115,7 +3115,7 @@ import { resolveShellPanelLabel } from "./settings.js";
   }
   /* ---- Phone chrome ----------------------------------------------------- */
   .smrt-admin-shell__phone-top {
-    background: var(--smrt-surface-ground);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-ground));
     transition: transform var(--smrt-admin-shell-chrome-duration)
       var(--smrt-easing-standard, ease);
   }
@@ -3127,9 +3127,9 @@ import { resolveShellPanelLabel } from "./settings.js";
   matches slides over the page instead of taking a grid track. */
   .smrt-admin-shell__edge--left[data-presentation='overlay'][data-state='expanded'],
   .smrt-admin-shell__edge--right[data-presentation='overlay'][data-state='expanded'] {
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
     box-shadow: var(--smrt-elevation-4), var(--smrt-inset-highlight);
     outline: none;
   }
@@ -3207,22 +3207,22 @@ import { resolveShellPanelLabel } from "./settings.js";
     border: 0;
   }
   .smrt-admin-shell[data-phone-top] :global([data-shell-tabs]) {
-    background: var(--smrt-surface-ground);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-ground));
     transition: transform var(--smrt-admin-shell-chrome-duration)
       var(--smrt-easing-standard, ease);
   }
   .smrt-admin-shell[data-viewport='phone'] :global([data-form-action-bar]) {
     border-block-start: var(--smrt-hairline);
-    background: var(--smrt-glass-surface);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
   }
   @media (max-width: 48rem) {
     .smrt-admin-shell__edge--left,
     .smrt-admin-shell__edge--right {
-      background: var(--smrt-glass-surface-strong);
-      -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-      backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+      background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface-strong));
+      -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+      backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
       box-shadow: var(--smrt-elevation-4), var(--smrt-inset-highlight);
       transition: transform var(--smrt-duration-short2)
         var(--smrt-easing-standard);
@@ -3233,9 +3233,9 @@ import { resolveShellPanelLabel } from "./settings.js";
       border-start-start-radius: var(--smrt-radius-lg);
       border-start-end-radius: var(--smrt-radius-lg);
       border-block-start: var(--smrt-hairline);
-      background: var(--smrt-glass-surface-strong);
-      -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-      backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+      background: var(--smrt-fallback-panel-fill, var(--smrt-glass-surface-strong));
+      -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+      backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
       box-shadow: var(--smrt-elevation-4), var(--smrt-inset-highlight);
       transition:
         transform var(--smrt-duration-short2) var(--smrt-easing-standard),
@@ -3436,7 +3436,7 @@ import { resolveShellPanelLabel } from "./settings.js";
   }
   .smrt-admin-shell__dock-panel {
     border-inline-end: var(--smrt-hairline);
-    background: var(--smrt-surface-raised);
+    background: var(--smrt-fallback-panel-fill, var(--smrt-surface-raised));
     color: var(--smrt-color-on-surface);
   }
   .smrt-admin-shell__body[data-panel-side='end'] .smrt-admin-shell__dock-panel {
