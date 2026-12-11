@@ -11,6 +11,7 @@ import { readLimitNotices } from '#lib/server/limit-notices.js';
 import { productManual } from '#lib/server/manual.js';
 import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
 import { staffDescription } from '#lib/server/staff-access.js';
+import { desktopThemeCookie } from '#lib/server/theme-cookie.js';
 import { accentCss as productAccentCss } from '#lib/ui/accent.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
@@ -167,7 +168,11 @@ export const load: LayoutServerLoad = async (event) => {
         () => null,
       )
     : null;
-  const appearance = resolveAppearance(saved);
+  const cookieName = desktopThemeCookie();
+  const appearance = {
+    ...resolveAppearance(saved),
+    ...(cookieName ? { cookieName } : {}),
+  };
   return {
     ...(await loadShell(event)),
     i18n,

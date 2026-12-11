@@ -36,7 +36,7 @@ let { data, children }: LayoutProps = $props();
 // The element is assembled from pieces: a literal closing script tag inside a
 // component's script block would end it.
 const lookScript = $derived(
-  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme })}</${'script'}>`,
+  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, cookieName: data.appearance.cookieName })}</${'script'}>`,
 );
 const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
 const shellT = localeStore.t;

@@ -20,6 +20,7 @@ import {
 import type { Palette, PaletteId } from './palettes.js';
 import { defaultPaletteId } from './palettes.js';
 import { availablePresets, getTheme, isValidPreset } from './registry.js';
+import { readThemeStorage, writeThemeStorage } from './theme-storage.js';
 import type {
   ColorScheme,
   ContrastPreference,
@@ -360,6 +361,12 @@ function updateConfig(updates: Partial<ThemeConfig>): void {
 }
 
 // Persistence
+function cookieName(): string | undefined {
+  return writesDocument && typeof document !== 'undefined'
+    ? document.documentElement.getAttribute('data-smrt-theme-cookie') ||
+        undefined
+    : undefined;
+}
 // A nested provider that persists under its parent's storage key shares one
 // stored record with it. The palette pick in that record is the parent's: the
 // nested provider does not read it as its own pick (it inherits the parent's,
@@ -383,7 +390,7 @@ function persistedPalettePick(): string | undefined {
 }
 
 function persistConfig(): void {
-  if (!config.persist || typeof localStorage === 'undefined') return;
+  if (!config.persist || typeof document === 'undefined') return;
 
   try {
     const data = JSON.stringify({
@@ -398,17 +405,17 @@ function persistConfig(): void {
         ? { contrast: config.contrast }
         : {}),
     });
-    localStorage.setItem(config.storageKey!, data);
+    writeThemeStorage(config.storageKey!, data, cookieName());
   } catch {
     // Ignore storage errors (e.g., private mode, quota exceeded)
   }
 }
 
 function loadPersistedConfig(): void {
-  if (!config.persist || typeof localStorage === 'undefined') return;
+  if (!config.persist || typeof document === 'undefined') return;
 
   try {
-    const stored = localStorage.getItem(config.storageKey!);
+    const stored = readThemeStorage(config.storageKey!, cookieName());
     if (stored) {
       const data = JSON.parse(stored) as unknown;
       if (!data || typeof data !== 'object') return;

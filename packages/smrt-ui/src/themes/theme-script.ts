@@ -32,6 +32,7 @@ import { getPaletteOptions } from './palette-registry.js';
 import type { PaletteId } from './palettes.js';
 import { defaultPaletteId } from './palettes.js';
 import { getTheme, getThemeOptions } from './registry.js';
+import { readThemeStorage } from './theme-storage.js';
 import type { ColorScheme, ThemePreset } from './types.js';
 import { defaultThemeConfig } from './types.js';
 
@@ -42,6 +43,8 @@ export interface ThemeScriptOptions {
   persist?: boolean;
   /** localStorage key — must match ThemeProvider's `storageKey`. */
   storageKey?: string;
+  /** Optional host-only cookie mirror, matching the host's data-smrt-theme-cookie attribute. */
+  cookieName?: string;
   /** Fallback scheme when storage holds no value. Default: 'system'. */
   defaultColorScheme?: ColorScheme;
   /**
@@ -103,8 +106,11 @@ export function themeScript(options: ThemeScriptOptions = {}): string {
   // Keep this dependency-free and ES5-ish: it runs inline in every browser
   // before any framework code. Must stay in sync with
   // ThemeProvider.svelte's loadPersistedConfig()/resolvedScheme.
+  const storageRead = options.cookieName
+    ? `(${readThemeStorage.toString()})(${inlineJSON(storageKey)},${inlineJSON(options.cookieName)})`
+    : `localStorage.getItem(${inlineJSON(storageKey)})`;
   const read = persist
-    ? `try{var raw=localStorage.getItem(${inlineJSON(storageKey)});if(raw){var d=JSON.parse(raw);if(d&&typeof d==='object'){var s=d.colorScheme;if(s==='light'||s==='dark'||s==='system')scheme=s;if(typeof d.preset==='string'&&presets.indexOf(d.preset)!==-1)preset=d.preset;if(typeof d.palette==='string'&&pals.indexOf(d.palette)!==-1){pal=d.palette;pick=1}if(d.density==='comfortable'||d.density==='touch')den=d.density;if(d.contrast==='standard'||d.contrast==='more')con=d.contrast;}}}catch(_){}`
+    ? `try{var raw=${storageRead};if(raw){var d=JSON.parse(raw);if(d&&typeof d==='object'){var s=d.colorScheme;if(s==='light'||s==='dark'||s==='system')scheme=s;if(typeof d.preset==='string'&&presets.indexOf(d.preset)!==-1)preset=d.preset;if(typeof d.palette==='string'&&pals.indexOf(d.palette)!==-1){pal=d.palette;pick=1}if(d.density==='comfortable'||d.density==='touch')den=d.density;if(d.contrast==='standard'||d.contrast==='more')con=d.contrast;}}}catch(_){}`
     : '';
   return `(function(){try{var presets=${inlineJSON(presetNames)},pals=${inlineJSON(paletteIds)},fixed=${inlineJSON(fixedPresets)},pal=${inlineJSON(appPalette)},pick,scheme=${inlineJSON(fallback)},preset=${inlineJSON(preset)},den,con,m=function(q){return window.matchMedia(q).matches};${read}if(scheme==='system')scheme=m('(prefers-color-scheme: dark)')?'dark':'light';var forced=m('(forced-colors: active)'),el=document.documentElement;el.setAttribute('data-theme',preset);el.setAttribute('data-color-scheme',scheme);el.setAttribute('data-contrast',forced?'forced':con==='more'||(con!=='standard'&&m('(prefers-contrast: more)'))?'more':'standard');if(forced)el.setAttribute('data-forced-colors','');if(den)el.setAttribute('data-density',den);if((pick||pal)&&fixed.indexOf(preset)===-1){el.setAttribute('data-palette',pal);if(pick)el.setAttribute('data-palette-picked','')}el.classList.toggle('dark',scheme==='dark');el.style.colorScheme=scheme;}catch(_){}})();`;
 }

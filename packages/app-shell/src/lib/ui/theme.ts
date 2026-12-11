@@ -57,6 +57,8 @@ export interface Appearance {
   colorScheme: ColorScheme;
   /** The owner has chosen (saved): their choice replaces what the browser remembers. */
   saved: boolean;
+  /** Desktop host-only cookie name, scoped by the product data directory. */
+  cookieName?: string;
 }
 
 /** The look to render: the owner's saved choice over the product default. */
@@ -90,5 +92,17 @@ export function appearanceScript(appearance: Appearance): string {
   const scheme = isColorScheme(appearance.colorScheme)
     ? appearance.colorScheme
     : 'system';
-  return `(function(){try{var k='smrt-theme',c=JSON.parse(localStorage.getItem(k)||'null');if(!c||typeof c!=='object')c={};var f=${appearance.saved ? 'true' : 'false'};if(f||typeof c.preset!=='string')c.preset='${preset}';if(f||typeof c.colorScheme!=='string')c.colorScheme='${scheme}';localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();`;
+  const cookieName = appearance.cookieName?.match(
+    /^smrt-theme-[a-f0-9]{16}$/,
+  )?.[0];
+  const cookieSetup = cookieName
+    ? `document.documentElement.setAttribute('data-smrt-theme-cookie','${cookieName}');`
+    : '';
+  const cookieRead = cookieName
+    ? `try{var p='${cookieName}=',v=document.cookie.split(';').map(function(x){return x.trim()}).find(function(x){return x.indexOf(p)===0});if(v){var d=JSON.parse(decodeURIComponent(v.slice(p.length)));if(d&&typeof d==='object'&&!Array.isArray(d))c=d}}catch(e){}`
+    : '';
+  const cookieWrite = cookieName
+    ? `document.cookie='${cookieName}='+encodeURIComponent(JSON.stringify(c))+'; Path=/; Max-Age=31536000; SameSite=Lax';`
+    : '';
+  return `(function(){${cookieSetup}try{var k='smrt-theme',c;try{c=JSON.parse(localStorage.getItem(k)||'null')}catch(e){};if(!c||typeof c!=='object')c={};${cookieRead}var f=${appearance.saved ? 'true' : 'false'};if(f||typeof c.preset!=='string')c.preset='${preset}';if(f||typeof c.colorScheme!=='string')c.colorScheme='${scheme}';${cookieWrite}localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();`;
 }
