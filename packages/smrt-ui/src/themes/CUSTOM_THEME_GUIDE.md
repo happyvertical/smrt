@@ -351,11 +351,48 @@ Every theme (presets and `createTheme()` output) must define these names. Genera
 
 <!-- smrt-required-tokens:end -->
 
+## Colour palettes
+
+A theme is shape and character; a **palette** is the role colours (primary, secondary,
+tertiary, error, warning, success, info, each with on-colour, container and on-container,
+plus `inversePrimary`) and is chosen independently of the theme and of light/dark. smrt-ui
+ships `blue` (default), `violet`, `teal`, `green`, `orange` and `rose`; an app can register
+its own and a user (or the app) selects one by id. Full reference, including the
+precedence against `primaryColor` and a product accent, is in the README's
+[Palettes](./README.md#palettes) section.
+
+```ts
+import { createPalette, registerPalette, ThemeProvider } from '@happyvertical/smrt-ui/themes';
+
+registerPalette(
+  createPalette({
+    id: 'forest',
+    name: 'Forest',
+    light: { primary: '#14532d', onPrimary: '#ffffff' }, // omitted roles start from blue
+    dark: { primary: '#86efac', onPrimary: '#052e16' },
+  }),
+);
+// <ThemeProvider palette="forest" />, or getThemeContext().setPalette('forest')
+```
+
+For a custom *theme*:
+
+- Its own role colours are its defaults. With no palette selected nothing changes.
+- A selected palette replaces the theme's role colours (and re-tints containers when the
+  theme sets `paletteContainerAlpha`, as glass does). A brand theme that must never change
+  sets `fixedPalette: true` (`happyvertical` does).
+- A custom theme's tokens are delivered inline by the provider, so a selected palette is
+  inlined with them and sits where the theme's own colours did; `primaryColor` is applied
+  above an app default palette, and a user pick displaces it.
+- Do not bake a palette hue into a literal in the theme (a tinted shadow, a gradient). Use
+  `var(--smrt-color-primary)` and friends, or `color-mix()` over them, so the palette moves it.
+
 ## Runtime overrides
 
 `ThemeProvider` layers user choices over a theme without touching the theme itself:
 `borderRadius` (control radius tokens), `primaryColor` (full derived primary set, also
-available as `derivePrimaryOverrides(color, scheme)`), `density` and `contrast`. See the
+available as `derivePrimaryOverrides(color, scheme)`; below the user's palette pick), `palette`
+(the app's default colour palette), `density` and `contrast`. See the
 ThemeProvider props table in the README for the exact behaviour.
 
 ## Best Practices
