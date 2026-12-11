@@ -2,6 +2,7 @@
 import {
   type ColorScheme,
   type ContrastPreference,
+  type PaletteId,
   type ThemeConfig,
   type ThemePreset,
   ThemeProvider,
@@ -232,6 +233,12 @@ interface Props {
   preset?: ThemePreset;
   /** Light, dark or system color scheme; the user's persisted choice wins. */
   colorScheme?: ColorScheme;
+  /**
+   * The app's default colour palette (`blue`, `violet`, `teal`, `green`,
+   * `orange`, `rose` or a registered custom id), passed to the ThemeProvider.
+   * It applies until the user picks one; the user's persisted pick wins.
+   */
+  palette?: PaletteId;
   /** Corner radius scale passed to the ThemeProvider; the user's persisted choice wins. */
   borderRadius?: ThemeConfig['borderRadius'];
   /** Control target density passed to the ThemeProvider; the user's persisted choice wins. */
@@ -389,6 +396,7 @@ let {
   onlayoutchange,
   preset = 'smrt',
   colorScheme = 'system',
+  palette,
   borderRadius,
   density,
   contrast,
@@ -1250,6 +1258,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
   <ThemeProvider
     {preset}
     {colorScheme}
+    {palette}
     {borderRadius}
     {density}
     {contrast}
