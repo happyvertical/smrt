@@ -354,7 +354,9 @@
   --smrt-glass-saturation: 100%;
   --smrt-glass-surface: var(--smrt-surface-panel);
   --smrt-glass-surface-strong: var(--smrt-surface-raised);
-  --smrt-glass-border: var(--smrt-hairline-color);
+  --smrt-glass-edge: var(--smrt-hairline-color);
+  --smrt-glass-border: var(--smrt-glass-edge);
+  --smrt-color-glass-border: var(--smrt-glass-edge);
   --smrt-glass-border-opacity: 1;
   --smrt-glass-background-opacity: 1;
   --smrt-duration-scheme: var(--smrt-duration-medium1);
@@ -649,7 +651,9 @@
   --smrt-glass-saturation: 100%;
   --smrt-glass-surface: var(--smrt-surface-panel);
   --smrt-glass-surface-strong: var(--smrt-surface-raised);
-  --smrt-glass-border: var(--smrt-hairline-color);
+  --smrt-glass-edge: var(--smrt-hairline-color);
+  --smrt-glass-border: var(--smrt-glass-edge);
+  --smrt-color-glass-border: var(--smrt-glass-edge);
   --smrt-glass-border-opacity: 1;
   --smrt-glass-background-opacity: 1;
   --smrt-duration-scheme: var(--smrt-duration-medium1);

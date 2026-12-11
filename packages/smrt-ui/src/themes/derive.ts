@@ -173,34 +173,49 @@ export function generateBaselineVariables(
   const native = theme.native?.[scheme] ?? deriveNative(prefix);
   const glass = theme.glass ?? opaqueGlass;
   const glassSurfaces = glass.surfaces?.[scheme] ?? deriveGlassSurfaces(prefix);
+  // Frosted themes opt into the neutral hooks through their existing glass
+  // capability. Components never branch on a preset id.
+  const frosted = glass.blur !== '0px' && glass.blur !== '0';
+  const filter = `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`;
+  const rim = `inset 0 1px 0 var(${prefix}-glass-edge)`;
   const shadowColor =
     theme.shadowColor?.[scheme] ?? toRgbTriplet(colors.shadow);
 
   return {
     // Surface ladder
-    [`${prefix}-ground-image`]: 'none',
-    [`${prefix}-ground-content-fill`]: `var(${prefix}-surface-ground)`,
+    [`${prefix}-ground-image`]: frosted
+      ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) 10%, transparent), transparent 65%)`
+      : 'none',
+    [`${prefix}-ground-content-fill`]: frosted
+      ? 'transparent'
+      : `var(${prefix}-surface-ground)`,
     // Neutral chrome hooks: keep header and sidebar paint independent.
     [`${prefix}-chrome-fill`]: `var(${prefix}-glass-surface)`,
     [`${prefix}-chrome-sidebar-fill`]: `var(${prefix}-surface-panel)`,
-    [`${prefix}-chrome-radius`]: '0',
-    [`${prefix}-chrome-rim`]: noShadow,
+    [`${prefix}-chrome-radius`]: frosted ? `var(${prefix}-radius-xl)` : '0',
+    [`${prefix}-chrome-rim`]: frosted ? rim : noShadow,
     [`${prefix}-chrome-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
-    [`${prefix}-chrome-sidebar-backdrop-filter`]: 'none',
+    [`${prefix}-chrome-sidebar-backdrop-filter`]: frosted ? filter : 'none',
     // `initial` deliberately leaves each role's established radius in place
     // through var() fallback, while allowing one shared opt-in override.
-    [`${prefix}-floating-radius`]: 'initial',
+    [`${prefix}-floating-radius`]: frosted
+      ? `var(${prefix}-radius-xl)`
+      : 'initial',
     [`${prefix}-floating-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
     [`${prefix}-floating-opaque-fill`]: `var(${prefix}-surface-raised)`,
     [`${prefix}-tooltip-fill`]: `var(${prefix}-color-inverse-surface)`,
     [`${prefix}-dialog-scrim-backdrop-filter`]: 'blur(2px)',
     [`${prefix}-loading-scrim-backdrop-filter`]: 'blur(4px)',
-    [`${prefix}-panel-fill`]: 'initial',
-    [`${prefix}-panel-radius`]: 'initial',
-    [`${prefix}-panel-rim`]: 'initial',
-    [`${prefix}-panel-backdrop-filter`]: 'none',
-    [`${prefix}-nav-item-radius-small`]: `var(${prefix}-control-radius-small)`,
-    [`${prefix}-nav-item-radius`]: `var(${prefix}-control-radius)`,
+    [`${prefix}-panel-fill`]: frosted
+      ? `var(${prefix}-surface-panel)`
+      : 'initial',
+    [`${prefix}-panel-radius`]: frosted
+      ? `var(${prefix}-radius-xl)`
+      : 'initial',
+    [`${prefix}-panel-rim`]: frosted ? rim : 'initial',
+    [`${prefix}-panel-backdrop-filter`]: frosted ? filter : 'none',
+    [`${prefix}-nav-item-radius-small`]: `var(${prefix}-${frosted ? 'radius-full' : 'control-radius-small'})`,
+    [`${prefix}-nav-item-radius`]: `var(${prefix}-${frosted ? 'radius-full' : 'control-radius'})`,
     [`${prefix}-tab-radius`]: `var(${prefix}-control-radius)`,
     [`${prefix}-tab-radius-small`]: `var(${prefix}-control-radius-small)`,
     [`${prefix}-surface-ground`]: surfaces.ground,
@@ -247,7 +262,9 @@ export function generateBaselineVariables(
     [`${prefix}-glass-saturation`]: glass.saturation,
     [`${prefix}-glass-surface`]: glassSurfaces.surface,
     [`${prefix}-glass-surface-strong`]: glassSurfaces.surfaceStrong,
-    [`${prefix}-glass-border`]: glassSurfaces.border,
+    [`${prefix}-glass-edge`]: glassSurfaces.border,
+    [`${prefix}-glass-border`]: `var(${prefix}-glass-edge)`,
+    [`${prefix}-color-glass-border`]: `var(${prefix}-glass-edge)`,
     // Deprecated aliases kept for one release (see GlassEffects).
     [`${prefix}-glass-border-opacity`]: glass.borderOpacity ?? '1',
     [`${prefix}-glass-background-opacity`]: glass.backgroundOpacity ?? '1',

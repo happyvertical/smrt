@@ -325,7 +325,7 @@ const glassEffects: GlassEffects = {
     dark: {
       surface: 'color-mix(in srgb, #1d1d26 72%, transparent)',
       surfaceStrong: 'color-mix(in srgb, #1d1d26 88%, transparent)',
-      border: 'color-mix(in srgb, #ffffff 10%, transparent)',
+      border: 'var(--smrt-hairline-color)',
     },
   },
 };
