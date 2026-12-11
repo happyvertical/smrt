@@ -85,7 +85,7 @@ it('hosted: no spreadsheet start (the desktop’s workbook import is refused the
   expect(document.querySelector('input[value="spreadsheet"]')).toBeNull();
 });
 
-it('step 1 is the look picker: Skip reads Continue once a look is picked, and the stepper moves between steps', async () => {
+it('step 1 is the look picker with a preselected default: Continue from first load, never Skip, and the stepper moves between steps', async () => {
   page.url = new URL('http://localhost/welcome');
   vi.stubGlobal(
     'fetch',
@@ -110,12 +110,16 @@ it('step 1 is the look picker: Skip reads Continue once a look is picked, and th
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Choose a look');
-  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Skip for now']);
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue']);
   expect(
     [...document.querySelectorAll('button')].some((b) =>
       /^(Next|Back)$/.test(b.textContent?.trim() ?? ''),
     ),
   ).toBe(false);
+  // a valid default is already selected: scheme and look
+  expect(
+    document.querySelectorAll('input[type="radio"]:checked').length,
+  ).toBeGreaterThanOrEqual(1);
   document.querySelector<HTMLInputElement>('input[value="glass"]')?.click();
   await tick();
   expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue']);

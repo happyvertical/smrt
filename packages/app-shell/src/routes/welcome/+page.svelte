@@ -49,7 +49,6 @@ const totalSteps = 3;
 // Step 2 shows the API key form in place of the choices.
 let keyForm = $state(false);
 // Step 1: the owner has chosen a look, so Skip reads Continue.
-let lookPicked = $state(false);
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
 let start = $state<'fresh' | 'spreadsheet'>('fresh');
@@ -132,7 +131,7 @@ async function skip() {
   {#if step === 1}
     <section class="smrt-app-shell__card" aria-labelledby="look-intro">
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
-      <AppearancePicker onpick={() => (lookPicked = true)} />
+      <AppearancePicker />
     </section>
   {:else if step === 2}
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
@@ -213,7 +212,7 @@ async function skip() {
     {#if step === 2 && keyForm}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (keyForm = false)} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
     {/if}
-    {#if step === 1 && lookPicked}
+    {#if step === 1}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])}</button>
     {:else}
       <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
