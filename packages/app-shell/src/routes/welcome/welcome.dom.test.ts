@@ -103,14 +103,14 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   const text = () => document.body.textContent ?? '';
   const headBtn = () =>
     [...document.querySelectorAll('button')].filter((b) =>
-      /^(Skip for now|Continue)$/.test(b.textContent?.trim() ?? ''),
+      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
     );
   expect(text()).toContain('Choose a look');
   expect(text()).not.toMatch(/Step \d of \d/);
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Choose a look');
-  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue']);
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue →']);
   expect(
     [...document.querySelectorAll('button')].some((b) =>
       /^(Next|Back)$/.test(b.textContent?.trim() ?? ''),
@@ -122,7 +122,7 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   ).toBeGreaterThanOrEqual(1);
   document.querySelector<HTMLInputElement>('input[value="glass"]')?.click();
   await tick();
-  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue']);
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue →']);
   headBtn()[0].click();
   await tick();
   expect(
