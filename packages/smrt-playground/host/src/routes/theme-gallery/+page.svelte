@@ -9,6 +9,8 @@ import { ShellDockTool } from '@happyvertical/smrt-svelte/workspace';
 import { Tabs } from '@happyvertical/smrt-ui';
 import {
   availablePalettes,
+  defaultPaletteId,
+  getPaletteOptions,
   type ShippedPaletteId,
 } from '@happyvertical/smrt-ui/themes/presets';
 import { DataTable } from '@happyvertical/smrt-ui/data';
@@ -60,6 +62,47 @@ const preset = $derived<Preset>(
 const scheme = $derived<'light' | 'dark'>(
   schemeParam === 'dark' ? 'dark' : 'light',
 );
+
+// ?controls=1 shows the review toolbar. Off by default so the visual baselines
+// render exactly as before; the toolbar's links keep the param.
+const controls = $derived(page.url.searchParams.get('controls') === '1');
+const paletteOptions = getPaletteOptions().filter((o) =>
+  (availablePalettes as readonly string[]).includes(o.value),
+);
+const schemes = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+] as const;
+// A link that changes only `key`; every other param (incl. controls) is kept.
+function hrefWith(key: string, value: string): string {
+  const next = new URLSearchParams(page.url.searchParams);
+  next.set(key, value);
+  return `${page.url.pathname}?${next.toString()}`;
+}
+
+// Full page load (not client routing) so the stored preference is cleared below.
+function go(key: string) {
+  return (e: Event) => {
+    window.location.assign(
+      hrefWith(key, (e.currentTarget as HTMLSelectElement).value),
+    );
+  };
+}
+
+// ThemeProvider (inside AppShell) always persists the viewer's preset, scheme
+// and palette under `smrt-theme` and lets that stored value override the props,
+// and AppShell exposes no way to turn that off (its `storageKey` prop is the
+// shell-layout key, not the theme's). In the gallery the URL is the single
+// source of truth, so drop the stale value before the provider mounts. The
+// toolbar links use full navigations (data-sveltekit-reload) so every change
+// goes through this again.
+if (typeof localStorage !== 'undefined') {
+  try {
+    localStorage.removeItem('smrt-theme');
+  } catch {
+    // storage unavailable: nothing to override the URL
+  }
+}
 
 const nav = [
   { href: '/theme-gallery', label: 'Overview', icon: 'home' },
@@ -141,6 +184,46 @@ onMount(() => {
   {/snippet}
 
   <div class="gallery" data-testid="theme-gallery" data-ready={ready}>
+    {#if controls}
+      <nav class="gallery-controls" aria-label="Theme gallery controls" data-testid="gallery-controls">
+        <label class="gc-field">
+          <span class="gc-label">Theme</span>
+          <select class="gc-select" name="theme" onchange={go('theme')}>
+            {#each PRESETS as id (id)}
+              <option value={id} selected={preset === id}>{id}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="gc-field">
+          <span class="gc-label">Palette</span>
+          <select
+            class="gc-select"
+            name="palette"
+            disabled={preset === 'happyvertical'}
+            title={preset === 'happyvertical'
+              ? 'happyvertical has fixed colours and ignores palettes'
+              : undefined}
+            onchange={go('palette')}
+          >
+            {#each paletteOptions as option (option.value)}
+              <option
+                value={option.value}
+                selected={(palette ?? defaultPaletteId) === option.value}
+                >{option.label}</option
+              >
+            {/each}
+          </select>
+        </label>
+        <label class="gc-field">
+          <span class="gc-label">Scheme</span>
+          <select class="gc-select" name="scheme" onchange={go('scheme')}>
+            {#each schemes as s (s.id)}
+              <option value={s.id} selected={scheme === s.id}>{s.label}</option>
+            {/each}
+          </select>
+        </label>
+      </nav>
+    {/if}
     <div class="heads">
       <h1>Heading one</h1>
       <h2>Heading two</h2>
@@ -217,6 +300,69 @@ onMount(() => {
 {/snippet}
 
 <style>
+  /* Unlayered, fixed neutral styling on purpose: the toolbar must not pick up
+     the theme under review, and keeps one shape across themes. */
+  .gallery-controls {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: 3.25rem;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0 0.75rem;
+    border: 1px solid #6b7280;
+    border-radius: 6px;
+    background: #f3f4f6;
+    color: #111827;
+    font: 500 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .gc-field {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+  }
+  .gc-label {
+    font: 700 10px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #374151;
+  }
+  .gc-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 28px;
+    margin: 0;
+    padding: 0 6px;
+    appearance: auto;
+    border: 1px solid #9ca3af;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #111827;
+    font: 500 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: normal;
+    text-transform: capitalize;
+    box-shadow: none;
+  }
+  .gc-select:disabled {
+    background: #e5e7eb;
+    color: #6b7280;
+    cursor: not-allowed;
+  }
+  .gc-select:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
   @layer smrt.reset, smrt.structure, smrt.theme;
   @layer smrt.theme {
     .gallery {
