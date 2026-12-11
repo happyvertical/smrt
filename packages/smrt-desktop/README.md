@@ -325,6 +325,31 @@ for existing callers, with its original `unverified` provenance:
   every bundle that will be released or signed. Packaging and signing (item 4)
   can also call `assertVerifiedNodePin(report)` on an existing report.
 
+#### Build-only archive transfer
+
+`createBundleSeams({ nodeArchiveTransfer })` lets a build tool provide an
+archive transfer for an online cache miss. The transfer receives a fixed HTTPS
+URL, the committed SHA-256, the 128 MiB ceiling, a deadline, a strict
+no-redirect policy, and an attempt-specific private staging directory. It
+must enforce those transport restrictions and write the archive to the
+requested relative path. SMRT checks the staged bytes independently, places
+the file at the usual cache path atomically, and removes the staging
+directory, including any failed transfer state. It then reads the cache via
+the same bounded, no-follow file descriptor as an offline build and extracts
+from the exact bytes it verified. Cache hits, local archives, and offline
+misses skip the transfer.
+
+The installed CLI uses the built-in transfer. SDK adoption can be qualified
+through CLI I/O injection using a verified local `@happyvertical/files/download`
+pack. To enable it for distributed builds, pin the SDK release that exports the
+entry point and generate exact byte counts for each supported release file at
+pin-update time. Count the whole artifact under the existing size ceiling
+while streaming its SHA-256, and record the size only after the digest matches
+the release pin. Keep the SHA-256 and signature provenance as the authority
+and pass the recorded size, digest, deadline, and redirect policy to
+`downloadVerifiedFile` from the CLI. Keep SDK imports on the build side so the
+desktop package root and bundler can load with Node built-ins alone.
+
 ### Output
 
 ```

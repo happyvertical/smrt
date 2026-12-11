@@ -48,6 +48,7 @@ type BundleOptionsInput =
 /** Everything the command touches outside its own logic. */
 export interface DesktopBundleIo {
   loadBundler(): Promise<BundlerModule>;
+  nodeArchiveTransfer?: import('@happyvertical/smrt-desktop/bundler').NodeArchiveTransfer;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -246,6 +247,9 @@ export async function runDesktopBundle(
     const plan = await bundler.createBundlePlan(parsed.input);
     let step = 0;
     const seams = bundler.createBundleSeams({
+      ...(io.nodeArchiveTransfer === undefined
+        ? {}
+        : { nodeArchiveTransfer: io.nodeArchiveTransfer }),
       onStage: (stage) => {
         step += 1;
         if (!parsed.json) {
