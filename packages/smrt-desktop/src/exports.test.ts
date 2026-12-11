@@ -38,6 +38,7 @@ describe('the package subpaths', () => {
       './i18n/catalogs',
       './local-inference',
       './model-bank',
+      './local-llama',
     ]);
     expect(exports['./i18n/catalogs']).toEqual({
       types: './dist/i18n/catalogs.d.ts',
@@ -87,6 +88,11 @@ describe('the package subpaths', () => {
       "{ name: 'model-bank', source: 'src/model-bank/index.ts' }",
     );
     expect(contract).not.toMatch(/\bimport\b|\bprocess\b|node:/);
-    expect(read('src/index.ts')).not.toMatch(/model-bank|local-inference/);
+    expect(config).toContain(
+      "{ name: 'local-llama', source: 'src/local-llama/index.ts' }",
+    );
+    expect(read('src/index.ts')).not.toMatch(
+      /model-bank|local-inference|local-llama/,
+    );
   });
 });

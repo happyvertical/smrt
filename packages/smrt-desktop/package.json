@@ -11,6 +11,7 @@
     "CLAUDE.md",
     "dist",
     "AGENTS.md",
+    "agents/managed-llama.md",
     "examples/*.json",
     "wrapper/Cargo.toml",
     "wrapper/Cargo.lock",
@@ -64,6 +65,10 @@
     "./model-bank": {
       "types": "./dist/model-bank.d.ts",
       "import": "./dist/model-bank.js"
+    },
+    "./local-llama": {
+      "types": "./dist/local-llama.d.ts",
+      "import": "./dist/local-llama.js"
     }
   },
   "scripts": {

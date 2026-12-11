@@ -1218,6 +1218,9 @@ retry instructions. Open/preview/Save never approves or sends application data.
 
 ## Opt-in local inference and model bank
 
+[Managed llama.cpp](agents/managed-llama.md) documents the optional Qwen4 pack,
+the pinned runtime, current qualification status, and sidecar integration.
+
 The installed Node sidecar owns managed model transfers, verification and
 storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
 The bank keeps its files under `model-bank-v1` in that directory, which belongs
