@@ -154,3 +154,9 @@ test('theme gallery ignores an unknown palette and leaves the default untouched'
   );
   expect(attr).toBe(false);
 });
+
+test('theme gallery accepts the native preset', async ({ page }) => {
+  await page.goto('/theme-gallery?theme=native&scheme=dark');
+  await expect(page.locator('[data-testid="theme-gallery"][data-ready="true"]')).toBeVisible();
+  await expect(page.locator('[data-smrt-component="ThemeProvider"]')).toHaveAttribute('data-theme', 'native');
+});

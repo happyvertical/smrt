@@ -82,6 +82,7 @@ export {
   isValidPalette,
   isValidPreset,
   materialTheme,
+  nativeTheme,
   type Palette,
   type PaletteId,
   palettes,

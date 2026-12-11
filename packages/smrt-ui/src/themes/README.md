@@ -1162,3 +1162,10 @@ Contributions are welcome! Please read the [Contributing Guide](../../CONTRIBUTI
 ## License
 
 MIT
+
+## Native desktop preset
+
+The `native` preset uses system UI and monospace fonts, shared role colours,
+small radii, hairline boundaries and restrained shadows without blur. It is
+available in the preset registry, gallery and cookbook `set_theme` command;
+light/dark scheme and palettes remain independent choices.

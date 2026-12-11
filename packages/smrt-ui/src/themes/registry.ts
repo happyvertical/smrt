@@ -8,6 +8,7 @@
 import { glassTheme } from './glass/index.js';
 import { happyverticalTheme } from './happyvertical/index.js';
 import { materialTheme } from './material/index.js';
+import { nativeTheme } from './native/index.js';
 import { smrtTheme } from './smrt/index.js';
 import { studioTheme } from './studio/index.js';
 import type { Theme, ThemePreset } from './types.js';
@@ -21,6 +22,7 @@ export const themes: Record<ThemePreset, Theme> = {
   studio: studioTheme,
   smrt: smrtTheme,
   happyvertical: happyverticalTheme,
+  native: nativeTheme,
 };
 
 /**
@@ -32,6 +34,7 @@ export const availablePresets: ThemePreset[] = [
   'studio',
   'smrt',
   'happyvertical',
+  'native',
 ];
 
 /**

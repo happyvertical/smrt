@@ -7,6 +7,7 @@ export const DEFAULT_THEME_PRESETS: readonly string[] = [
   'studio',
   'smrt',
   'happyvertical',
+  'native',
 ];
 /**
  * smrt-ui's shipped palettes (data, as above). A host that registers custom

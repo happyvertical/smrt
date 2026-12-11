@@ -10,6 +10,7 @@
 export { glassTheme } from './glass/index.js';
 export { happyverticalTheme } from './happyvertical/index.js';
 export { materialTheme } from './material/index.js';
+export { nativeTheme } from './native/index.js';
 export {
   getAllPalettes,
   getPalette,

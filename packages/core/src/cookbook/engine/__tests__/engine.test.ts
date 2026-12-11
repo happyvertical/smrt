@@ -298,6 +298,19 @@ describe('commands', () => {
     expect(restored.cookbook().theme?.fontFamily).toBeUndefined();
   });
 
+  it('offers native through set_theme and retains it in the snapshot', () => {
+    const tool = buildCommandTools(catalog).find((t) => t.name === 'set_theme');
+    expect(JSON.stringify(tool)).toContain('"native"');
+    const e = engine();
+    const result = ok(
+      e.run({ name: 'set_theme', input: { preset: 'native' } }),
+    );
+    expect(result.snapshot.theme?.preset).toBe('native');
+    expect(
+      e.run({ name: 'set_theme', input: { preset: 'unknown-native' } }).ok,
+    ).toBe(false);
+  });
+
   it('round-trips radius, density and contrast through set_theme', () => {
     const e = engine();
     const input = {

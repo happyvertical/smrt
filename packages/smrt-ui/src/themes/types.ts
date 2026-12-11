@@ -13,7 +13,8 @@ export type ThemePreset =
   | 'glass'
   | 'studio'
   | 'smrt'
-  | 'happyvertical';
+  | 'happyvertical'
+  | 'native';
 
 /** Color scheme mode */
 export type ColorScheme = 'light' | 'dark' | 'system';

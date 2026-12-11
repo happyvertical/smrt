@@ -16,7 +16,7 @@
  * Usage: pnpm --filter @happyvertical/smrt-ui generate:themes
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateThemeCSS } from '../src/themes/css-generator.js';
 import { generatePalettesStylesheet } from '../src/themes/palette-css.js';
@@ -32,7 +32,7 @@ const SCHEMES = [
 for (const preset of availablePresets) {
   const theme = getTheme(preset);
   const file = join(stylesDir, `${preset}.css`);
-  let css = readFileSync(file, 'utf8');
+  let css = existsSync(file) ? readFileSync(file, 'utf8') : '';
 
   for (const [scheme, isDark] of SCHEMES) {
     const block = generateThemeCSS(theme, isDark);
