@@ -229,7 +229,8 @@ function handleKeydown(e: KeyboardEvent) {
 @layer smrt.theme {
   .smrt-loading-overlay__backdrop {
     background: var(--smrt-color-scrim, rgba(0, 0, 0, 0.5));
-    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: var(--smrt-loading-scrim-backdrop-filter);
+    backdrop-filter: var(--smrt-loading-scrim-backdrop-filter);
   }
   .smrt-loading-overlay__content {
     background: var(--smrt-color-surface-container-high, white);

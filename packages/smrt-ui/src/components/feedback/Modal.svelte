@@ -342,9 +342,10 @@ const placementClass = $derived(`smrt-modal__${placement}`);
   }
   .smrt-modal__container {
     background: var(--smrt-glass-surface-strong);
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-large, 0.75rem);
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-large));
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-4);
     animation: modal-enter var(--smrt-duration-medium2, 300ms) var(--smrt-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
   }
@@ -426,7 +427,8 @@ const placementClass = $derived(`smrt-modal__${placement}`);
   @media (width > 48rem) {
     .smrt-modal__body :global([data-form-action-bar]) {
       background: var(--smrt-glass-surface-strong);
-      backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+      -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     }
   }
   /* Footer */

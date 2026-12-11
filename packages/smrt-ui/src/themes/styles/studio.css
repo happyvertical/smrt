@@ -245,6 +245,12 @@
   --smrt-chrome-rim: 0 0 0 0 transparent;
   --smrt-chrome-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
   --smrt-chrome-sidebar-backdrop-filter: none;
+  --smrt-floating-radius: initial;
+  --smrt-floating-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-floating-opaque-fill: var(--smrt-surface-raised);
+  --smrt-tooltip-fill: var(--smrt-color-inverse-surface);
+  --smrt-dialog-scrim-backdrop-filter: blur(2px);
+  --smrt-loading-scrim-backdrop-filter: blur(4px);
   --smrt-surface-ground: #ffffff;
   --smrt-surface-panel: #ffffff;
   --smrt-surface-control: #f6f7f8;
@@ -526,6 +532,12 @@
   --smrt-chrome-rim: 0 0 0 0 transparent;
   --smrt-chrome-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
   --smrt-chrome-sidebar-backdrop-filter: none;
+  --smrt-floating-radius: initial;
+  --smrt-floating-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-floating-opaque-fill: var(--smrt-surface-raised);
+  --smrt-tooltip-fill: var(--smrt-color-inverse-surface);
+  --smrt-dialog-scrim-backdrop-filter: blur(2px);
+  --smrt-loading-scrim-backdrop-filter: blur(4px);
   --smrt-surface-ground: #131416;
   --smrt-surface-panel: #131416;
   --smrt-surface-control: #1c1d20;

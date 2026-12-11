@@ -115,8 +115,10 @@ function onKeydown(event: KeyboardEvent) {
 
 @layer smrt.theme {
   .smrt-tooltip__panel {
-    border-radius: var(--smrt-radius-small);
-    background: var(--smrt-color-inverse-surface);
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-small));
+    background: var(--smrt-tooltip-fill);
+    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     color: var(--smrt-color-inverse-on-surface);
     font-size: var(--smrt-typography-body-small-size, 0.75rem);
     line-height: var(--smrt-typography-body-small-line-height, 1.4);

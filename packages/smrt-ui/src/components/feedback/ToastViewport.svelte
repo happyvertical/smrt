@@ -248,8 +248,10 @@ async function runAction(toast: Toast) {
 
 @layer smrt.theme {
   .smrt-toast-viewport__root :global([data-smrt-component="Alert"]) {
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-medium));
     background: color-mix(in srgb, var(--smrt-alert-color) 8%, var(--smrt-glass-surface-strong));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
   }
   button {

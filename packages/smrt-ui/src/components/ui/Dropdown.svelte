@@ -294,9 +294,10 @@ $effect(() => {
     opacity: var(--smrt-state-disabled);
   }
   .smrt-dropdown__menu {
-    border-radius: var(--smrt-radius-medium);
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-medium));
     background: var(--smrt-glass-surface-strong);
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     border: var(--smrt-hairline);
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
   }

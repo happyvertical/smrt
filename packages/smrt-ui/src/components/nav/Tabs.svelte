@@ -526,9 +526,10 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
   }
   .smrt-tabs__more-menu {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-small);
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-small));
     background: var(--smrt-glass-surface-strong);
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
   }
   .smrt-tabs__more-menu .smrt-tabs__tab-link {

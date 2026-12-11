@@ -187,6 +187,14 @@ export function generateBaselineVariables(
     [`${prefix}-chrome-rim`]: noShadow,
     [`${prefix}-chrome-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
     [`${prefix}-chrome-sidebar-backdrop-filter`]: 'none',
+    // `initial` deliberately leaves each role's established radius in place
+    // through var() fallback, while allowing one shared opt-in override.
+    [`${prefix}-floating-radius`]: 'initial',
+    [`${prefix}-floating-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
+    [`${prefix}-floating-opaque-fill`]: `var(${prefix}-surface-raised)`,
+    [`${prefix}-tooltip-fill`]: `var(${prefix}-color-inverse-surface)`,
+    [`${prefix}-dialog-scrim-backdrop-filter`]: 'blur(2px)',
+    [`${prefix}-loading-scrim-backdrop-filter`]: 'blur(4px)',
     [`${prefix}-surface-ground`]: surfaces.ground,
     [`${prefix}-surface-panel`]: surfaces.panel,
     [`${prefix}-surface-control`]: surfaces.control,

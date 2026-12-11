@@ -254,7 +254,8 @@ function handleKeydown(e: KeyboardEvent) {
   }
   .smrt-confirm-dialog__root::backdrop {
     background-color: var(--smrt-color-scrim, rgba(0, 0, 0, 0.4));
-    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: var(--smrt-dialog-scrim-backdrop-filter);
+    backdrop-filter: var(--smrt-dialog-scrim-backdrop-filter);
   }
   .smrt-confirm-dialog__content {
     background-color: var(--smrt-color-surface-container-high);

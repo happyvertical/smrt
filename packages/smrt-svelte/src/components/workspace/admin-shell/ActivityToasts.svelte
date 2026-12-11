@@ -115,10 +115,10 @@ onDestroy(() => {
 @layer smrt.theme {
   .smrt-activity-toast {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-medium);
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-medium));
     background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    -webkit-backdrop-filter: var(--smrt-floating-backdrop-filter);
+    backdrop-filter: var(--smrt-floating-backdrop-filter);
     color: var(--smrt-color-on-surface);
     box-shadow: var(--smrt-elevation-3), var(--smrt-inset-highlight);
   }
