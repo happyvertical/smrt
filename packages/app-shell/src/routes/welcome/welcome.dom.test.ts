@@ -17,33 +17,117 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-it('keeps Fresh selected and completes onboarding before opening a spreadsheet import', async () => {
+const XLSX_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const mountStep3 = async (send: ReturnType<typeof vi.fn>) => {
   page.url = new URL('http://localhost/welcome?step=3');
-  const send = vi.fn(
-    async () => new Response(JSON.stringify({ onboarding: 'fresh' })),
-  );
   vi.stubGlobal('fetch', send);
   component = mount(Page, { target: document.body });
   await tick();
-  expect(
-    document.querySelector<HTMLInputElement>('input[value="fresh"]')?.checked,
-  ).toBe(true);
-  expect(document.body.textContent).toContain('From a spreadsheet');
-  document
-    .querySelector<HTMLInputElement>('input[value="spreadsheet"]')
-    ?.click();
-  await tick();
-  document
-    .querySelector('form')
-    ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+};
+const settle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await tick();
+};
+const dropOn = async (file: File) => {
+  const zone = document.querySelector(
+    'section[aria-label="Spreadsheet drop zone"]',
+  );
+  const event = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+  zone?.dispatchEvent(event);
+  await settle();
+};
+
+it('step 3: no radios, Start or Skip; a drop zone, a Choose file button and Start fresh', async () => {
+  await mountStep3(vi.fn(async () => new Response('{}')));
+  const text = document.body.textContent ?? '';
+  expect(text).toContain('Drop a spreadsheet here, or choose a file');
+  expect(text).toContain('You can import spreadsheets any time later');
+  expect(document.querySelector('input[type="radio"]')).toBeNull();
+  const labels = [...document.querySelectorAll('button')].map((b) =>
+    b.textContent?.trim(),
+  );
+  expect(labels).toContain('Choose file');
+  expect(labels).toContain('Start fresh →');
+  expect(labels).not.toContain('Skip for now');
+  expect(labels).not.toContain('Start');
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('How do you want to start');
+});
+
+it('step 3: dropping a workbook completes onboarding, posts the file to the importer and opens /import', async () => {
+  const send = vi.fn(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          url === '/api/shell/import'
+            ? { import: {} }
+            : { onboarding: 'fresh' },
+        ),
+      ),
+  );
+  await mountStep3(send);
+  const file = new File(['x'], 'plan.xlsx', { type: XLSX_TYPE });
+  await dropOn(file);
   expect(send).toHaveBeenCalledWith(
     '/api/shell/onboarding/complete?target=live',
     expect.objectContaining({ body: JSON.stringify({ start: 'fresh' }) }),
   );
-  expect(navigation.invalidateAll).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/import',
+    expect.objectContaining({
+      method: 'POST',
+      body: file,
+      headers: { 'content-type': XLSX_TYPE },
+    }),
+  );
   expect(navigation.goto).toHaveBeenCalledWith('/import');
+});
+
+it('step 3: choosing a file with the picker starts the import too', async () => {
+  const send = vi.fn(async () => new Response(JSON.stringify({ import: {} })));
+  await mountStep3(send);
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(input.accept).toContain('.xlsx');
+  const file = new File(['x'], 'Budget.XLSX');
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/import',
+    expect.objectContaining({ body: file }),
+  );
+  expect(navigation.goto).toHaveBeenCalledWith('/import');
+});
+
+it('step 3: another file type gets a friendly inline error and starts nothing', async () => {
+  const send = vi.fn(async () => new Response('{}'));
+  await mountStep3(send);
+  await dropOn(new File(['x'], 'notes.pdf', { type: 'application/pdf' }));
+  expect(send).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'Choose an Excel workbook saved as .xlsx.',
+  );
+  expect(navigation.goto).not.toHaveBeenCalled();
+});
+
+it('step 3: Start fresh completes onboarding and opens the app with the assistant', async () => {
+  const send = vi.fn(
+    async () => new Response(JSON.stringify({ onboarding: 'fresh' })),
+  );
+  await mountStep3(send);
+  [...document.querySelectorAll('button')]
+    .find((b) => b.textContent?.trim() === 'Start fresh →')
+    ?.click();
+  await settle();
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/onboarding/complete?target=live',
+    expect.objectContaining({ body: JSON.stringify({ start: 'fresh' }) }),
+  );
+  expect(send).not.toHaveBeenCalledWith('/api/shell/import', expect.anything());
+  expect(navigation.goto).toHaveBeenCalledWith('/');
 });
 
 const hostedState = {
@@ -73,16 +157,16 @@ it('hosted: the connect step offers only the API key (no ChatGPT, no local tool)
   expect(document.querySelector('#chatgpt')).toBeNull();
 });
 
-it('hosted: no spreadsheet start (the desktop’s workbook import is refused there)', async () => {
+it('hosted: no spreadsheet drop zone (the desktop’s workbook import is refused there)', async () => {
   page.url = new URL('http://localhost/welcome?step=3');
   component = mount(Page, {
     target: document.body,
     props: { data: { hosted: true } },
   });
   await tick();
-  expect(document.body.textContent).toContain('Fresh');
-  expect(document.body.textContent).not.toContain('From a spreadsheet');
-  expect(document.querySelector('input[value="spreadsheet"]')).toBeNull();
+  expect(document.body.textContent).toContain('Start fresh');
+  expect(document.body.textContent).not.toContain('Drop a spreadsheet');
+  expect(document.querySelector('input[type="file"]')).toBeNull();
 });
 
 it('step 1 is the look picker with a preselected default: Continue from first load, never Skip, and the stepper moves between steps', async () => {

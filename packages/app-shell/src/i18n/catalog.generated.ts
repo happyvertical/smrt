@@ -5079,14 +5079,45 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'yes/no',
     },
     {
+      key: 'app_shell.welcome.choose_file',
+      locale: 'en',
+      template: 'Choose file',
+    },
+    {
       key: 'app_shell.welcome.continue',
       locale: 'en',
       template: 'Continue',
     },
     {
+      key: 'app_shell.welcome.drop_a_spreadsheet',
+      locale: 'en',
+      template: 'Drop a spreadsheet here, or choose a file',
+    },
+    {
+      key: 'app_shell.welcome.drop_to_import',
+      locale: 'en',
+      template: 'Drop to import',
+    },
+    {
+      key: 'app_shell.welcome.drop_zone_label',
+      locale: 'en',
+      template: 'Spreadsheet drop zone',
+    },
+    {
+      key: 'app_shell.welcome.import_later',
+      locale: 'en',
+      template:
+        'You can import spreadsheets any time later, from Import workbook in the menu.',
+    },
+    {
       key: 'app_shell.welcome.progress',
       locale: 'en',
       template: 'Step {current} of {total}',
+    },
+    {
+      key: 'app_shell.welcome.start_fresh',
+      locale: 'en',
+      template: 'Start fresh',
     },
     {
       key: 'app_shell.welcome.step_connect',
@@ -5101,7 +5132,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.welcome.step_start',
       locale: 'en',
-      template: 'How to start',
+      template: 'How do you want to start',
     },
     {
       key: 'app_shell.welcome.steps',
