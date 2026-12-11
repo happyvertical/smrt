@@ -86,8 +86,8 @@ function declarations(
 /**
  * The CSS for one palette across the built-in themes that take palettes (or
  * the `source` themes given). Blue, the default, gets only the user-pick
- * rules: with no pick it is the preset's own colours, and an explicit blue pick
- * must still beat a product accent.
+ * rules except on OS-accent presets, where an explicit app-default blue must
+ * replace the system accent too. A blue user pick still beats a product accent.
  */
 export function generatePaletteCSS(
   palette: Palette,

@@ -131,7 +131,7 @@ export interface CookbookTheme {
   /** Corner radius scale (`ThemeProvider` `borderRadius`); absent keeps the preset's own. */
   borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
   /** Control target density (`ThemeProvider` `density`); absent keeps the preset's own. */
-  density?: 'comfortable' | 'touch';
+  density?: 'comfortable' | 'compact' | 'touch';
   /** Contrast preference (`ThemeProvider` `contrast`); `auto` follows the OS. */
   contrast?: 'auto' | 'standard' | 'more';
   /** Font key applied independently of the selected preset or brand colour. */

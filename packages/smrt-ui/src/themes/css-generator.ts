@@ -5,7 +5,10 @@
  * Generates CSS variables for colors, typography, spacing, elevation, etc.
  */
 
-import { generateBaselineVariables } from './derive.js';
+import {
+  generateBaselineVariables,
+  generateDensityVariables,
+} from './derive.js';
 import { generateThemePaletteVariables } from './palette-tokens.js';
 import type { Palette } from './palettes.js';
 import { themes } from './registry.js';
@@ -26,6 +29,7 @@ import type {
   ElevationScale,
   SpacingScale,
   Theme,
+  ThemeDensity,
   TypographyScale,
 } from './types.js';
 
@@ -43,6 +47,8 @@ export interface GenerateCSSOptions {
    * (the default, byte-identical to the output before palettes existed).
    */
   palette?: Palette;
+  /** Optional density override, applied after the preset geometry. */
+  density?: ThemeDensity;
 }
 
 /**
@@ -251,7 +257,7 @@ export function generateThemeVariables(
   isDark: boolean,
   options: GenerateCSSOptions = {},
 ): Record<string, string> {
-  const { prefix = '--smrt', palette } = options;
+  const { prefix = '--smrt', palette, density } = options;
   const colors = isDark ? theme.dark : theme.light;
   // Per-scheme elevation: dark uses `darkElevation` when the preset defines it,
   // so the JS generator and the static dark CSS stay in lockstep (#1586).
@@ -310,6 +316,7 @@ export function generateThemeVariables(
     // control geometry, focus ring, native chrome, glass, scheme motion, font
     // features (#3865)
     ...generateBaselineVariables(theme, isDark, prefix),
+    ...(density ? generateDensityVariables(density, prefix) : {}),
   };
 }
 
@@ -338,8 +345,8 @@ export function generateThemeCSS(
   isDark: boolean,
   options: GenerateCSSOptions = {},
 ): string {
-  const { prefix = '--smrt', includeDataAttr = true } = options;
-  const variables = generateThemeVariables(theme, isDark, { prefix });
+  const { includeDataAttr = true } = options;
+  const variables = generateThemeVariables(theme, isDark, options);
   const varDeclarations = Object.entries(variables)
     .map(([key, value]) => `  ${key}: ${value};`)
     .join('\n');
@@ -363,6 +370,7 @@ export async function generateAllThemesCSS(): Promise<string> {
     cssParts.push(generateThemeCSS(theme, false, { includeDataAttr: true }));
     cssParts.push(generateThemeCSS(theme, true, { includeDataAttr: true }));
     cssParts.push(generateSystemAccentCSS(theme));
+    cssParts.push(generateCompactDensityCSS(theme));
   }
 
   return cssParts.join('\n\n');
@@ -394,5 +402,20 @@ export function generateSystemAccentCSS(theme: Theme): string {
   }
 }`);
   }
-  return blocks.join('\n\n');
+  // Unregistered custom properties have a guaranteed-invalid initial value,
+  // so var(..., fallback) still resolves the system/static colour. Define the
+  // bridge hooks only on :root: provider-local defaults would mask values
+  // inherited from the desktop bridge's inline <html> properties.
+  return `:root {
+  --smrt-os-accent: initial;
+  --smrt-os-accent-text: initial;
+}\n\n${blocks.join('\n\n')}`;
+}
+
+/** Generate the opt-in compact rule shared by every preset. */
+export function generateCompactDensityCSS(theme: Theme): string {
+  const declarations = Object.entries(generateDensityVariables('compact'))
+    .map(([key, value]) => `  ${key}: ${value};`)
+    .join('\n');
+  return `[data-theme="${theme.id}"][data-density="compact"] {\n${declarations}\n}`;
 }

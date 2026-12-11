@@ -307,6 +307,7 @@ describe('premium baseline tokens', () => {
         studio: '0.375rem',
         smrt: 'var(--smrt-radius-sm)',
         happyvertical: 'var(--smrt-radius-md)',
+        native: 'var(--smrt-radius-md)',
       };
       for (const preset of availablePresets) {
         const v = generateThemeVariables(getTheme(preset), false);

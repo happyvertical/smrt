@@ -2,9 +2,11 @@
  * Native desktop preset. Reuse Studio's neutral surfaces and shared role
  * colours, with system typography, modest rounding and restrained depth.
  */
+import { deriveHairlines } from '../derive.js';
 import { studioTheme } from '../studio/index.js';
 import type { Theme } from '../types.js';
 
+/** System typography and neutral desktop surfaces over the shared role palette. */
 export const nativeTheme: Theme = {
   ...studioTheme,
   id: 'native',
@@ -19,6 +21,18 @@ export const nativeTheme: Theme = {
     md: '0.375rem',
     lg: '0.5rem',
     xl: '0.75rem',
+  },
+  // Controls consume the strong hairline: use the measured boundary role,
+  // while panel/divider hairlines keep Studio's quiet treatment.
+  hairlines: {
+    light: {
+      ...(studioTheme.hairlines?.light ?? deriveHairlines(false)),
+      strongColor: 'var(--smrt-color-outline)',
+    },
+    dark: {
+      ...(studioTheme.hairlines?.dark ?? deriveHairlines(true)),
+      strongColor: 'var(--smrt-color-outline)',
+    },
   },
   controls: {
     ...studioTheme.controls,

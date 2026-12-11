@@ -26,6 +26,14 @@ describe('static stylesheets match the generator verbatim (#1586)', () => {
       'utf8',
     );
 
+    it(`${preset} is included by the generated combined stylesheet`, () => {
+      const allCss = readFileSync(
+        join(process.cwd(), 'src/themes/styles/all.css'),
+        'utf8',
+      );
+      expect(allCss).toContain(`@import './${preset}.css';`);
+    });
+
     it(`${preset} includes the generated system-accent aliases`, () => {
       expect(staticCss).toContain(generateSystemAccentCSS(theme));
     });

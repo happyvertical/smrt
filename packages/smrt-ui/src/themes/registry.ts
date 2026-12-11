@@ -25,6 +25,16 @@ export const themes: Record<ThemePreset, Theme> = {
   native: nativeTheme,
 };
 
+/** Built-in preset identification data, consumed by the generic switcher. @internal */
+export const themeIcons: Record<ThemePreset, string> = {
+  material: '🔷',
+  glass: '💎',
+  studio: '◻️',
+  smrt: '🟠',
+  happyvertical: '🔶',
+  native: '🖥️',
+};
+
 /**
  * List of available theme presets (built-in only)
  */

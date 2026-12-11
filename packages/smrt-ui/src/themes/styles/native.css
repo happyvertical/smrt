@@ -1,3 +1,4 @@
+@layer smrt.reset, smrt.structure, smrt.theme;
 
 
 [data-theme="native"][data-color-scheme="light"] {
@@ -236,7 +237,7 @@
   --smrt-surface-sunken: #f1f3f4;
   --smrt-surface-overlay: rgba(0, 0, 0, 0.5);
   --smrt-hairline-color: color-mix(in srgb, var(--smrt-color-on-surface) 12%, transparent);
-  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 32%, transparent);
+  --smrt-hairline-strong-color: var(--smrt-color-outline);
   --smrt-hairline: 1px solid var(--smrt-hairline-color);
   --smrt-hairline-strong: 1px solid var(--smrt-hairline-strong-color);
   --smrt-inset-highlight: inset 0 1px 0 transparent;
@@ -253,6 +254,12 @@
   --smrt-control-height-small: 2rem;
   --smrt-control-weight: 500;
   --smrt-control-border: var(--smrt-hairline-strong);
+  --smrt-control-padding-scale: 1;
+  --smrt-table-cell-padding-block: var(--smrt-spacing-3);
+  --smrt-table-row-min-height: 0px;
+  --smrt-shell-header-size: 3.5rem;
+  --smrt-shell-rail-size: 4.25rem;
+  --smrt-shell-sidebar-size: 16rem;
   --smrt-focus-ring-color: var(--smrt-color-primary);
   --smrt-focus-ring-width: 2px;
   --smrt-focus-ring-offset: 2px;
@@ -509,7 +516,7 @@
   --smrt-surface-sunken: #0e0f10;
   --smrt-surface-overlay: rgba(0, 0, 0, 0.7);
   --smrt-hairline-color: color-mix(in srgb, var(--smrt-color-on-surface) 14%, transparent);
-  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 32%, transparent);
+  --smrt-hairline-strong-color: var(--smrt-color-outline);
   --smrt-hairline: 1px solid var(--smrt-hairline-color);
   --smrt-hairline-strong: 1px solid var(--smrt-hairline-strong-color);
   --smrt-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);
@@ -526,6 +533,12 @@
   --smrt-control-height-small: 2rem;
   --smrt-control-weight: 500;
   --smrt-control-border: var(--smrt-hairline-strong);
+  --smrt-control-padding-scale: 1;
+  --smrt-table-cell-padding-block: var(--smrt-spacing-3);
+  --smrt-table-row-min-height: 0px;
+  --smrt-shell-header-size: 3.5rem;
+  --smrt-shell-rail-size: 4.25rem;
+  --smrt-shell-sidebar-size: 16rem;
   --smrt-focus-ring-color: var(--smrt-color-primary);
   --smrt-focus-ring-width: 2px;
   --smrt-focus-ring-offset: 2px;
@@ -547,6 +560,11 @@
 }
 
 /* generated-system-accent:start */
+:root {
+  --smrt-os-accent: initial;
+  --smrt-os-accent-text: initial;
+}
+
 :where([data-theme="native"][data-color-scheme="light"]) {
   --smrt-system-accent: #1d4ed8;
   --smrt-system-accent-text: #ffffff;
@@ -564,3 +582,16 @@
   }
 }
 /* generated-system-accent:end */
+
+/* generated-compact-density:start */
+[data-theme="native"][data-density="compact"] {
+  --smrt-control-height: 2rem;
+  --smrt-control-height-small: 1.75rem;
+  --smrt-control-padding-scale: 0.5;
+  --smrt-table-cell-padding-block: 0.375rem;
+  --smrt-table-row-min-height: 2rem;
+  --smrt-shell-header-size: 2.75rem;
+  --smrt-shell-rail-size: 3.25rem;
+  --smrt-shell-sidebar-size: 14rem;
+}
+/* generated-compact-density:end */

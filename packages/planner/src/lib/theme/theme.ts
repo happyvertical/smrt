@@ -24,8 +24,8 @@ export interface CustomTheme {
 
 /** Corner radius scale (`ThemeProvider` `borderRadius`); `md` is the preset's own. */
 export type BorderRadiusSetting = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-/** Control size: comfortable, or larger touch targets. */
-export type DensitySetting = 'comfortable' | 'touch';
+/** Control size: comfortable, compact desktop, or larger touch targets. */
+export type DensitySetting = 'comfortable' | 'compact' | 'touch';
 /** `auto` follows the device's contrast preference. */
 export type ContrastSetting = 'auto' | 'standard' | 'more';
 
@@ -70,7 +70,11 @@ export const BORDER_RADII: readonly BorderRadiusSetting[] = [
   'xl',
   'full',
 ];
-export const DENSITIES: readonly DensitySetting[] = ['comfortable', 'touch'];
+export const DENSITIES: readonly DensitySetting[] = [
+  'comfortable',
+  'compact',
+  'touch',
+];
 export const CONTRASTS: readonly ContrastSetting[] = [
   'auto',
   'standard',

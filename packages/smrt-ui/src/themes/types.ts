@@ -23,7 +23,7 @@ export type ColorScheme = 'light' | 'dark' | 'system';
 export type ResolvedScheme = 'light' | 'dark';
 
 /** Control target density */
-export type ThemeDensity = 'comfortable' | 'touch';
+export type ThemeDensity = 'comfortable' | 'compact' | 'touch';
 
 /** Contrast preference accepted by ThemeProvider (`auto` follows the OS) */
 export type ContrastPreference = 'auto' | 'standard' | 'more';

@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/use-i18n.js';
 const i18n = useI18n();
 
 import { getThemeContext } from '../context.svelte.js';
-import { getThemeOptions } from '../registry.js';
+import { getThemeOptions, themeIcons } from '../registry.js';
 import type { ThemePreset } from '../types.js';
 
 interface Props {
@@ -46,15 +46,6 @@ function handleChange(event: Event) {
 function handlePresetClick(preset: ThemePreset) {
   context.setPreset(preset);
 }
-
-// Icons for each theme
-const themeIcons: Record<ThemePreset, string> = {
-  material: '🔷',
-  glass: '💎',
-  studio: '◻️',
-  smrt: '🟠',
-  happyvertical: '🔶',
-};
 </script>
 
 <div class="smrt-theme-switcher__root smrt-theme-switcher__variant-{variant} {className}" data-smrt-component="ThemeSwitcher">

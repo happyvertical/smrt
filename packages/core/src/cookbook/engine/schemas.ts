@@ -234,8 +234,9 @@ export function buildCommandTools(catalog: EngineCatalog): CommandTool[] {
           description: 'Corner roundness.',
         },
         density: {
-          enum: ['comfortable', 'touch'],
-          description: 'Control size: comfortable, or larger touch targets.',
+          enum: ['comfortable', 'compact', 'touch'],
+          description:
+            'Control size: comfortable, compact desktop, or larger touch targets.',
         },
         contrast: {
           enum: ['auto', 'standard', 'more'],

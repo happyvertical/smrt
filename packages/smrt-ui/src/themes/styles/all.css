@@ -1,14 +1,11 @@
 /**
- * All Themes CSS
+ * All Themes CSS (generated; do not edit)
  *
- * Combined CSS file with all themes (Material, Glass, Studio, SMRT,
- * HappyVertical) and the shipped colour palettes (palettes.css). Use this if
- * your app supports runtime theme switching.
+ * Includes every registered built-in preset and shipped colour palette.
+ * Web-font stylesheets remain optional: load only the resolved preset's
+ * fontStylesheet metadata when it is non-null.
  *
- * Note: the SMRT and HappyVertical fonts are not imported here (they pull in
- * woff2 binaries). Import './fonts.css' or './happyvertical-fonts.css'
- * explicitly if you want either type stack.
- *
+ * Regenerate: pnpm --filter @happyvertical/smrt-ui generate:themes
  * @usage import '@happyvertical/smrt-ui/themes/styles/all.css';
  */
 
