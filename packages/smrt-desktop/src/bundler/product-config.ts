@@ -206,6 +206,8 @@ export interface PrivateDocumentsPolicy {
 }
 
 export interface ProductConfig {
+  /** Bundle the Apple Foundation Models helper for the macOS arm64 target. */
+  readonly appleFoundationModels?: boolean;
   readonly cloudOrigin?: string;
   readonly privateDocuments?: PrivateDocumentsPolicy;
   readonly version: 1;
@@ -657,6 +659,7 @@ export function parseProductConfig(text: string): ProductConfig {
       ['version', 'productId', 'bundleId', 'displayName'],
       [
         'bridge',
+        'appleFoundationModels',
         'cloudOrigin',
         'privateDocuments',
         'sidecar',
@@ -763,6 +766,11 @@ export function parseProductConfig(text: string): ProductConfig {
     record.cloudOrigin === undefined
       ? undefined
       : parseCloudOrigin(record.cloudOrigin);
+  const apple = record.appleFoundationModels;
+  if (apple !== undefined && typeof apple !== 'boolean') {
+    bad('appleFoundationModels');
+  }
+  if (cloudOrigin !== undefined && apple === true) bad('appleFoundationModels');
   if (cloudOrigin !== undefined && record.privateDocuments !== undefined) {
     bad('privateDocuments');
   }
@@ -773,6 +781,7 @@ export function parseProductConfig(text: string): ProductConfig {
     bundleId: record.bundleId as string,
     displayName: record.displayName as string,
     ...(bridge === undefined ? {} : { bridge }),
+    ...(apple === undefined ? {} : { appleFoundationModels: apple }),
     ...(cloudOrigin === undefined ? {} : { cloudOrigin }),
     ...(record.privateDocuments === undefined
       ? {}

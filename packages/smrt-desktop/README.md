@@ -133,7 +133,8 @@ change on Windows leaves its old directory behind in the roaming profile.
 ### Supervisor-supplied environment
 
 `HOST`, `PORT`, `ORIGIN`, `SMRT_DATA_DIR`,
-`SMRT_DESKTOP_OWNER_LINK_SECRET` and `SMRT_DESKTOP_KEYCHAIN` are exported as
+`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`, and
+`SMRT_DESKTOP_APPLE_BRIDGE` are exported as
 `RESERVED_ENV_KEYS`. The
 supervisor sets `HOST=127.0.0.1`, `PORT` to the selected port,
 `ORIGIN=http://127.0.0.1:<port>`, `SMRT_DATA_DIR` to the absolute resolved data
@@ -764,6 +765,30 @@ and read `measurements` in `bundle-report.json`. Per-OS rows from the CI matrix 
 
 Normal built apps, runtimeFiles, unsigned macOS packaging and headless smoke:
 [Built-app packaging](agents/built-apps.md).
+
+### Apple Foundation Models
+
+Local desktop products can set `"appleFoundationModels": true` in
+`smrt-desktop.json`. Building the Apple silicon installer with this option
+requires Swift and the macOS 26 or newer SDK. The builder compiles the Swift
+helper alongside the wrapper and Node in `Contents/MacOS`. The macOS release
+signing job signs the helper as nested code. The wrapper still runs on its
+normal minimum OS, and Intel Mac, Windows and Linux installers omit the helper.
+
+The wrapper supplies the helper's absolute installation path to the Node
+sidecar through its reserved `SMRT_DESKTOP_APPLE_BRIDGE` environment key.
+Trusted startup code imports `createAppleFoundationModelsProvider` from
+`@happyvertical/smrt-inference/local-apple` and exposes its named status and
+text operations behind local-owner authorization. The browser receives
+readiness and answer data through the host. The helper accepts a single
+bounded request through private pipes, starts a fresh system model session
+and exits after sending the result. Cancellation and deadlines terminate
+that process.
+
+The `apple-foundation-models` system target requires macOS 26 or later,
+Apple silicon, and an enabled and ready Apple Intelligence installation.
+macOS manages the model download and readiness. The provider reports setup,
+model availability, and Apple refusal separately and stays on device.
 
 ## Building an installer
 

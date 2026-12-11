@@ -20,6 +20,7 @@
     "wrapper/frontend",
     "wrapper/icons",
     "wrapper/src",
+    "wrapper/native/apple-foundation-models.swift",
     "wrapper/scripts/launch-smoke.mjs",
     "wrapper/scripts/smoke-support.mjs",
     "wrapper/scripts/sign-relay.mjs",

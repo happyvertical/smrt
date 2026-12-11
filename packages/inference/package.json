@@ -32,6 +32,10 @@
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js"
     },
+    "./local-apple": {
+      "types": "./dist/local-apple.d.ts",
+      "import": "./dist/local-apple.js"
+    },
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",
       "svelte": "./dist/svelte/index.js",
