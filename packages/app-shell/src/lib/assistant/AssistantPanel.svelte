@@ -530,7 +530,8 @@ onDestroy(() => controller?.abort());
     height: 0.35rem;
   }
   /* Fills the docked column the layout gives it; the column owns the edge,
-  width and resizing. */
+  width and resizing. Surface roles retain alpha in translucent presets;
+  the dock owns the backdrop treatment, so these nested regions need no blur. */
   .smrt-assistant-panel__panel {
     display: flex;
     flex-direction: column;
@@ -731,9 +732,10 @@ onDestroy(() => controller?.abort());
   @keyframes smrt-assistant-pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .smrt-assistant-panel__dots i { animation: none; } }
   /* Fills the docked column the layout gives it; the column owns the edge,
-  width and resizing. */
+  width and resizing. Surface roles retain alpha in translucent presets;
+  the dock owns the backdrop treatment, so these nested regions need no blur. */
   .smrt-assistant-panel__panel {
-    background: var(--smrt-color-surface);
+    background: var(--smrt-surface-panel);
     color: var(--smrt-color-on-surface, inherit);
   }
   .smrt-assistant-panel__bar {
@@ -772,8 +774,8 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__result {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-surface-raised, transparent);
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-raised);
   }
   .smrt-assistant-panel__result-h {
     font-size: var(--smrt-typography-body-medium-size);
@@ -785,8 +787,8 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__block {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-control);
   }
   .smrt-assistant-panel__count,
   .smrt-assistant-panel__q {
@@ -800,7 +802,11 @@ onDestroy(() => controller?.abort());
     font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__steps:hover {
-    background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
+    background: color-mix(
+      in srgb,
+      currentColor calc(var(--smrt-state-hover) * 100%),
+      transparent
+    );
     border-radius: var(--smrt-radius-md, 0.5rem);
   }
   .smrt-assistant-panel__steplist {

@@ -317,7 +317,7 @@ function onTabKeys(event: KeyboardEvent) {
   .smrt-related__menu {
     border: 1px solid var(--smrt-color-outline-variant);
     border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface-container, Canvas);
+    background: var(--smrt-surface-raised);
   }
   .smrt-related__menuitem {
     appearance: none;

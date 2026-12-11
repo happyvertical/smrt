@@ -296,14 +296,14 @@ const dependency = $derived(dependencyActions(card));
   }
   .smrt-change-card__panel {
     border: var(--smrt-card-border, var(--smrt-hairline));
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface);
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-panel);
   }
   .smrt-change-card__input,
   .smrt-change-card__add {
-    border: 1px solid var(--smrt-color-outline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface);
+    border: var(--smrt-hairline-strong);
+    border-radius: var(--smrt-control-radius);
+    background: var(--smrt-surface-control);
     color: inherit;
   }
   .smrt-change-card__err {
