@@ -36,7 +36,7 @@ const ID_PATTERN = /^[a-z][a-z0-9-]*$/;
  * A palette value ends up in a stylesheet and in a `style` attribute, so it
  * may only be a colour expression: letters, digits, `#`, `(`, `)`, `,`, `.`,
  * `%`, `/`, `+`, `-`, `_`, `*` and spaces (`#rrggbb`, `rgb(0 0 0 / 50%)`,
- * `color-mix(in srgb, red 20%, transparent)`, `var(--brand)`).
+ * `color-mix(in srgb, red 20%, transparent)`, `var(--smrt-color-primary)`).
  */
 const VALUE_PATTERN = /^[#a-zA-Z0-9(),.%/+_* -]+$/;
 
