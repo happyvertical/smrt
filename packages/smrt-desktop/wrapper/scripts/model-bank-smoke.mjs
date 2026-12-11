@@ -1,6 +1,6 @@
 // Copied into an explicit generic smoke bundle by build-desktop-app.mjs.
-// The wrapper must supply its real app data directory. If the probe fails, the
-// app never starts listening and the normal wrapper launch smoke fails.
+// The wrapper supplies the real app data directory. Start the app first so its
+// runtime claims that directory before the bank writes any model files.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
@@ -9,6 +9,7 @@ import { createModelBank } from '@happyvertical/smrt-desktop/model-bank';
 
 const dataRoot = process.env.SMRT_DATA_DIR;
 assert(dataRoot && isAbsolute(dataRoot), 'wrapper must supply its app data root');
+await import('./build/index.js');
 const root = await realpath(dataRoot);
 const modelFiles = new Map([
   ['fixture-00001-of-00002.gguf', Buffer.from('first model shard')],
@@ -71,4 +72,8 @@ if (persisted) {
   assert.equal((await reopened.status(target.id)).readiness.state, 'not-installed');
 }
 
-await import('./build/index.js');
+await writeFile(
+  join(root, 'model-bank-smoke-result.json'),
+  JSON.stringify({ phase: persisted ? 'removed-after-restart' : 'installed' }),
+  { mode: 0o600 },
+);

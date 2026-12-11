@@ -10,15 +10,10 @@ import {
   type CuratedPack,
   curateCatalog,
   type ModelBankCatalog,
+  type ModelPackFile,
   type ModelPackManifest,
 } from './catalog.js';
-import {
-  directory,
-  inspect,
-  requireDirectory,
-  retainedBytes,
-  verifyFile,
-} from './storage.js';
+import { directory, requireDirectory, verifyFile } from './storage.js';
 
 export type {
   ModelBankCatalog,
@@ -214,21 +209,59 @@ export async function createModelBank(
     return paths;
   }
 
+  async function reusableFile(
+    path: string,
+    file: ModelPackFile,
+    cleanup?: AbortSignal,
+  ): Promise<boolean> {
+    cleanup?.throwIfAborted();
+    if (await verifyFile(path, file, verified, cleanup)) return true;
+    if (cleanup) {
+      cleanup.throwIfAborted();
+      await rm(path, { force: true, recursive: true });
+    }
+    return false;
+  }
+
   async function stagingCapacity(
     pack: CuratedPack,
+    cleanup?: AbortSignal,
   ): Promise<{ enough: boolean; interrupted: boolean }> {
     const stage = await directory(root, packParts(pack, 'staged'), false);
-    const retained = stage ? await retainedBytes(stage) : 0n;
+    const payload = stage && (await directory(stage, ['payload'], false));
+    const downloads = stage && (await directory(stage, ['downloads'], false));
+    let retained = 0n;
+    let interrupted = false;
+    for (const file of pack.files) {
+      if (
+        payload &&
+        (await reusableFile(join(payload, file.name), file, cleanup))
+      ) {
+        retained += BigInt(file.bytes);
+        continue;
+      }
+      const download =
+        downloads && (await directory(downloads, [file.name], false));
+      if (!download) continue;
+      interrupted = true;
+      if (await reusableFile(join(download, file.name), file, cleanup)) {
+        retained += BigInt(file.bytes);
+      }
+    }
+    // Only complete verified files save known capacity. Opaque transport
+    // partials can resume, but a revalidation or server response may reset them.
+    cleanup?.throwIfAborted();
     const free = await availableBytes(root);
     return {
       enough: free > 0n && free + retained >= BigInt(pack.expectedBytes),
-      interrupted: retained > 0n,
+      interrupted: interrupted || retained > 0n,
     };
   }
 
   async function readiness(
     pack: CuratedPack,
     inspectOperations: boolean,
+    signal?: AbortSignal,
   ): Promise<LocalInferenceReadiness> {
     const active = operations.get(pack.target.id);
     if (
@@ -250,9 +283,10 @@ export async function createModelBank(
       );
       if (!acknowledged)
         return { state: 'license-required', reason: 'license-required' };
-      if (await installedPaths(pack)) return { state: 'ready' };
+      if (await installedPaths(pack, signal)) return { state: 'ready' };
+      if (!inspectOperations) return { state: 'not-installed' };
       const last = terminal.get(`${pack.target.id}/${pack.binding}`);
-      if (inspectOperations && last) return last;
+      if (last) return last;
       const { enough, interrupted } = await stagingCapacity(pack);
       if (!enough)
         return { state: 'insufficient-disk', reason: 'insufficient-disk' };
@@ -260,6 +294,7 @@ export async function createModelBank(
         ? { state: 'not-installed', reason: 'interrupted' }
         : { state: 'not-installed' };
     } catch (error) {
+      signal?.throwIfAborted();
       return {
         state: 'failed',
         reason:
@@ -282,7 +317,7 @@ export async function createModelBank(
     operation: ActiveInstall,
   ): Promise<LocalInferenceReadiness> {
     const { signal } = operation.controller;
-    const initial = await readiness(pack, false);
+    const initial = await readiness(pack, false, signal);
     const repair = initial.reason === 'integrity-failure';
     if (initial.state !== 'not-installed' && !repair) return initial;
     signal.throwIfAborted();
@@ -293,9 +328,9 @@ export async function createModelBank(
         false,
       );
       if (damaged) await rm(damaged, { force: true, recursive: true });
-      if (!(await stagingCapacity(pack)).enough) {
-        return { state: 'insufficient-disk', reason: 'insufficient-disk' };
-      }
+    }
+    if (!(await stagingCapacity(pack, signal)).enough) {
+      return { state: 'insufficient-disk', reason: 'insufficient-disk' };
     }
     const stage = await requireDirectory(root, ...packParts(pack, 'staged'));
     const payload = await requireDirectory(stage, 'payload');
@@ -310,37 +345,40 @@ export async function createModelBank(
           file.name,
         );
         const downloaded = join(storageRoot, file.name);
-        try {
-          await downloadFile({
-            url: file.url,
-            storageRoot,
-            destination: file.name,
-            expectedBytes: file.bytes,
-            digest: {
-              algorithm: 'sha256',
-              encoding: 'hex',
-              value: file.sha256,
-            },
-            signal,
-            onProgress({ bytesWritten }) {
-              if (
-                Number.isSafeInteger(bytesWritten) &&
-                bytesWritten >= 0 &&
-                bytesWritten <= file.bytes
-              ) {
-                operation.progress.bytesWritten = verifiedBytes + bytesWritten;
-              }
-            },
-          });
-        } catch (error) {
-          if (options.isDownloadIntegrityError?.(error))
-            throw new IntegrityFailure();
-          throw new TransferFailure();
-        }
-        signal.throwIfAborted();
         if (!(await verifyFile(downloaded, file, verified, signal))) {
-          await rm(storageRoot, { force: true, recursive: true });
-          throw new IntegrityFailure();
+          try {
+            await downloadFile({
+              url: file.url,
+              storageRoot,
+              destination: file.name,
+              expectedBytes: file.bytes,
+              digest: {
+                algorithm: 'sha256',
+                encoding: 'hex',
+                value: file.sha256,
+              },
+              signal,
+              onProgress({ bytesWritten }) {
+                if (
+                  Number.isSafeInteger(bytesWritten) &&
+                  bytesWritten >= 0 &&
+                  bytesWritten <= file.bytes
+                ) {
+                  operation.progress.bytesWritten =
+                    verifiedBytes + bytesWritten;
+                }
+              },
+            });
+          } catch (error) {
+            if (options.isDownloadIntegrityError?.(error))
+              throw new IntegrityFailure();
+            throw new TransferFailure();
+          }
+          signal.throwIfAborted();
+          if (!(await verifyFile(downloaded, file, verified, signal))) {
+            await rm(storageRoot, { force: true, recursive: true });
+            throw new IntegrityFailure();
+          }
         }
         await rm(stagedPath, { force: true, recursive: true });
         await rename(downloaded, stagedPath);

@@ -1286,8 +1286,9 @@ cloud tiers. The following operations are available to opted-in apps.
   progress. Duplicate requests within the sidecar join the current install.
   `cancel(targetId)` requests cancellation while the transfer is active.
 - After interruption or restart, retry reuses eligible partial transfers and
-  verified shards. Only a fully verified directory becomes selectable. A
-  digest mismatch or missing shard makes an installed pack unavailable and
+  verified shards. The disk check credits complete verified files. An
+  unverified partial transfer can require additional free space before retry.
+  Only a fully verified directory becomes selectable. A digest mismatch or missing shard makes an installed pack unavailable and
   eligible for repair by retrying.
 - Use `resolveInstalled(targetId, { expected, signal })` only inside the
   trusted backend. It returns the verified absolute paths in manifest order.

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type BigIntStats, createReadStream } from 'node:fs';
-import { lstat, mkdir, readdir } from 'node:fs/promises';
+import { lstat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelPackFile } from './catalog.js';
 
@@ -85,15 +85,4 @@ export async function verifyFile(
   }
   checked.set(path, identity);
   return true;
-}
-
-export async function retainedBytes(root: string): Promise<bigint> {
-  let bytes = 0n;
-  for (const entry of await readdir(root)) {
-    const path = join(root, entry);
-    const stat = await inspect(path);
-    if (stat?.isDirectory()) bytes += await retainedBytes(path);
-    else if (stat?.isFile() && stat.nlink === 1n) bytes += stat.size;
-  }
-  return bytes;
 }

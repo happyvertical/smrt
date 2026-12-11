@@ -306,6 +306,86 @@ describe('curated model bank', () => {
     );
   });
 
+  it('reclaims an invalid staged shard and never credits unrelated transport bytes', async () => {
+    const { config, bank, writeTransfer } = await fixture();
+    let stage = '';
+    let opaque = '';
+    const interrupted = await createModelBank({
+      ...config,
+      async downloadFile(input) {
+        stage = dirname(dirname(input.storageRoot));
+        if (input.destination === names[1]) {
+          opaque = join(input.storageRoot, 'opaque-transport-file');
+          await writeFile(opaque, Buffer.alloc(second.length));
+          throw new Error('interrupted');
+        }
+        await writeTransfer(input);
+      },
+    });
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await interrupted.install(targetId)).readiness.state).toBe(
+      'failed',
+    );
+
+    const invalid = join(stage, 'payload', names[0]);
+    const corrupt = Buffer.alloc(first.length);
+    await writeFile(invalid, corrupt);
+    const transfer = vi.fn(writeTransfer);
+    let free = BigInt(second.length);
+    const restarted = await restart({
+      ...config,
+      downloadFile: transfer,
+      availableBytes: async () => free,
+    });
+    expect((await restarted.status(targetId)).readiness.state).toBe(
+      'insufficient-disk',
+    );
+    expect(await readFile(invalid)).toEqual(corrupt);
+    expect((await restarted.install(targetId)).readiness.state).toBe(
+      'insufficient-disk',
+    );
+    expect(transfer).not.toHaveBeenCalled();
+    await expect(readFile(invalid)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(opaque)).toHaveLength(second.length);
+
+    free = BigInt(first.length + second.length);
+    expect((await restarted.install(targetId)).readiness.state).toBe('ready');
+    expect(transfer).toHaveBeenCalledTimes(2);
+  });
+
+  it('credits and promotes a complete delivered file after a restart', async () => {
+    const { config, bank, writeTransfer } = await fixture();
+    const interrupted = await createModelBank({
+      ...config,
+      async downloadFile(input) {
+        await writeTransfer(input);
+        throw new Error('stopped after file delivery');
+      },
+    });
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await interrupted.install(targetId)).readiness.state).toBe(
+      'failed',
+    );
+    expect(await interrupted.resolveInstalled(targetId)).toBeNull();
+
+    const transfer = vi.fn(writeTransfer);
+    const restarted = await restart({
+      ...config,
+      downloadFile: transfer,
+      availableBytes: async () => BigInt(second.length),
+    });
+    expect((await restarted.status(targetId)).readiness.state).toBe(
+      'not-installed',
+    );
+    expect((await restarted.install(targetId)).readiness.state).toBe('ready');
+    expect(transfer).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        destination: names[1],
+      }),
+    );
+    expect(await restarted.resolveInstalled(targetId)).toHaveLength(2);
+  });
+
   it('cancels safely and explicitly retries, without resetting acknowledgment', async () => {
     const started = Promise.withResolvers<void>();
     const downloadFile = vi.fn(
