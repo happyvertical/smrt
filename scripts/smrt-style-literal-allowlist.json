@@ -7,10 +7,6 @@
       "#0ff": 1,
       "#f0f": 1,
       "#ff0": 1
-    },
-    "packages/smrt-svelte/src/components/connect-ai/ConnectAi.svelte": {
-      "#000": 2,
-      "#fff": 3
     }
   },
   "px": {

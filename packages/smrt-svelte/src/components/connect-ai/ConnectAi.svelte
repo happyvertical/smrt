@@ -768,10 +768,10 @@ onMount(() => {
   }
   /* OpenAI's black variant with its white logo; the edge keeps it visible on a dark page. */
   .smrt-connect-ai__siwc {
-    border: thin solid color-mix(in srgb, var(--smrt-brand-openai-white, #fff) 35%, var(--smrt-brand-openai-black, #000));
+    border: thin solid color-mix(in srgb, white 35%, black);
     border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-brand-openai-black, #000);
-    color: var(--smrt-brand-openai-white, #fff);
+    background: black;
+    color: white;
     font: inherit;
     font-weight: var(--smrt-typography-weight-semibold, 600);
   }
@@ -779,7 +779,7 @@ onMount(() => {
     opacity: 0.6;
   }
   .smrt-connect-ai__siwc:focus-visible {
-    outline: medium solid var(--smrt-brand-openai-white, #fff);
+    outline: medium solid white;
     outline-offset: 0.125rem;
   }
   .smrt-connect-ai__local-addr {
