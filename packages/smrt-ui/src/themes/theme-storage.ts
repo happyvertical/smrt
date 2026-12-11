@@ -3,6 +3,14 @@
  * `<html data-smrt-theme-cookie="app-specific-name">` before mounting its root
  * provider. Cookies are host/path scoped (ports are ignored); ordinary web and
  * nested providers keep their existing localStorage behavior. No auth data.
+ * The one-year SameSite=Lax cookie mirrors each user setter, including palette
+ * reset. Hosts must give separate apps separate names; app-shell hashes its
+ * persistent data directory and enables this only for desktop sidecars.
+ *
+ * A host using themeScript also sets Svelte context `smrt-theme-prepaint` to
+ * true before rendering its root provider. The SSR wrapper then inherits the
+ * document's bootstrapped tokens until mount instead of painting app defaults
+ * over the stored choice. Pass the same cookieName to themeScript.
  */
 export function readThemeStorage(
   key: string,

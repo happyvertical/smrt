@@ -1,3 +1,4 @@
+import { themeScript } from '@happyvertical/smrt-ui/themes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { appearanceScript } from './theme.js';
 
@@ -57,5 +58,46 @@ describe('desktop preference bootstrap', () => {
       document.documentElement.hasAttribute('data-smrt-theme-cookie'),
     ).toBe(false);
     expect(document.cookie).not.toContain(cookieName);
+  });
+});
+
+describe('shell prepaint theme setup', () => {
+  it('applies a stored preset, scheme and palette before any provider mounts', () => {
+    localStorage.setItem(
+      'smrt-theme',
+      JSON.stringify({
+        preset: 'studio',
+        colorScheme: 'dark',
+        palette: 'rose',
+      }),
+    );
+    run(
+      appearanceScript({ preset: 'smrt', colorScheme: 'system', saved: false }),
+    );
+    run(themeScript({ preset: 'smrt', defaultColorScheme: 'system' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('studio');
+    expect(document.documentElement.getAttribute('data-color-scheme')).toBe(
+      'dark',
+    );
+    expect(document.documentElement.getAttribute('data-palette')).toBe('rose');
+    expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+      true,
+    );
+  });
+  it('resolves the system scheme before mounting when no choice is stored', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+    }));
+    run(
+      appearanceScript({
+        preset: 'glass',
+        colorScheme: 'system',
+        saved: false,
+      }),
+    );
+    run(themeScript({ preset: 'glass', defaultColorScheme: 'system' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('glass');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.style.colorScheme).toBe('dark');
   });
 });
