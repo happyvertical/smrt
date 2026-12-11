@@ -274,9 +274,10 @@ const dependency = $derived(dependencyActions(card));
 
 @layer smrt.theme {
   .smrt-change-card__root {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface-container-low, var(--smrt-color-surface));
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
   }
   .smrt-change-card__blocked {
     border-color: var(--smrt-color-error);
@@ -294,7 +295,7 @@ const dependency = $derived(dependencyActions(card));
     color: var(--smrt-color-on-error-container);
   }
   .smrt-change-card__panel {
-    border: 1px solid var(--smrt-color-outline-variant);
+    border: var(--smrt-card-border, var(--smrt-hairline));
     border-radius: var(--smrt-radius-md, 0.5rem);
     background: var(--smrt-color-surface);
   }
@@ -313,13 +314,13 @@ const dependency = $derived(dependencyActions(card));
     --smrt-color-primary: var(--smrt-app-shell-action, var(--smrt-color-primary));
   }
   .smrt-change-card__root h3 {
-    font-size: 1rem;
+    font-size: var(--smrt-typography-title-medium-size);
     line-height: 1.35;
   }
   .smrt-change-card__chip {
     border-radius: var(--smrt-radius-full);
-    font-size: 0.8125rem;
-    font-weight: 500;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-medium);
   }
   .smrt-change-card__chip-x {
     border: 0;
@@ -327,13 +328,13 @@ const dependency = $derived(dependencyActions(card));
     color: inherit;
   }
   .smrt-change-card__f {
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-change-card__input,
   .smrt-change-card__add {
     font: inherit;
-    font-weight: 400;
+    font-weight: var(--smrt-typography-weight-normal);
   }
 }
 </style>

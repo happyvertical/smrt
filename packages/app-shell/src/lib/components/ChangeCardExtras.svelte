@@ -147,14 +147,14 @@ async function send(event: SubmitEvent) {
     color: inherit;
   }
   .smrt-change-extras__who {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-change-extras__text {
     font: inherit;
   }
   .smrt-change-extras__label {
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
 }
 </style>

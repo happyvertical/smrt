@@ -312,7 +312,7 @@ function onTabKeys(event: KeyboardEvent) {
   .smrt-related__tab[aria-selected='true'] {
     border-bottom-color: var(--smrt-color-primary);
     color: var(--smrt-color-on-surface, inherit);
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-related__menu {
     border: 1px solid var(--smrt-color-outline-variant);

@@ -208,37 +208,43 @@
 }
 
 @layer smrt.theme {
-  /* Page-level styles for the shell's own pages. Colors and spacing come from
-  the smrt-ui tokens (light and dark follow the theme provider). */
+  /* Shell pages share Card's fill, edge and elevation hooks, and the same
+     control, state and typography vocabulary as smrt-ui primitives. Presets
+     supply their values; no shell-specific palette is needed. */
   .smrt-app-shell__page {
     color: var(--smrt-color-on-surface, inherit);
   }
   .smrt-app-shell__head h1 {
-    font-size: 1.5rem;
+    font-size: var(--smrt-typography-headline-small-size);
   }
   .smrt-app-shell__sub {
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-app-shell__btn {
-    border: 1px solid var(--smrt-color-outline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface, transparent);
+    border: var(--smrt-hairline-strong);
+    border-radius: var(--smrt-control-radius);
+    background: var(--smrt-surface-control);
     color: var(--smrt-color-on-surface, inherit);
     font: inherit;
     text-decoration: none;
   }
   .smrt-app-shell__btn:hover:not(:disabled) {
-    background: var(--smrt-color-surface-container-high, rgb(128 128 128 / 0.15));
+    background: color-mix(
+      in srgb,
+      currentColor calc(var(--smrt-state-hover) * 100%),
+      var(--smrt-surface-control)
+    );
   }
   .smrt-app-shell__btn:focus-visible,
   .smrt-app-shell__input:focus-visible,
   .smrt-app-shell__link:focus-visible,
   .smrt-app-shell__tile:focus-visible {
-    outline: 2px solid var(--smrt-color-primary, currentColor);
-    outline-offset: 2px;
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
   }
-  .smrt-app-shell__btn:disabled {
-    opacity: 0.55;
+  .smrt-app-shell__btn:disabled,
+  .smrt-app-shell__input:disabled {
+    opacity: var(--smrt-state-disabled);
   }
   .smrt-app-shell__btn-primary {
     background: var(--smrt-color-primary);
@@ -246,27 +252,31 @@
     color: var(--smrt-color-on-primary);
   }
   .smrt-app-shell__btn-primary:hover:not(:disabled) {
-    background: var(--smrt-color-primary);
-    filter: brightness(1.1);
+    background: color-mix(
+      in srgb,
+      var(--smrt-color-on-primary) calc(var(--smrt-state-hover) * 100%),
+      var(--smrt-color-primary)
+    );
   }
   .smrt-app-shell__btn-danger {
     border-color: var(--smrt-color-error);
     color: var(--smrt-color-error);
   }
   .smrt-app-shell__btn-small {
-    font-size: 0.875rem;
+    font-size: var(--smrt-typography-body-medium-size);
   }
   .smrt-app-shell__link {
     color: var(--smrt-color-primary);
   }
   .smrt-app-shell__card {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface-container-low, transparent);
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
   }
   .smrt-app-shell__muted {
     color: var(--smrt-color-on-surface-variant, inherit);
-    font-size: 0.875rem;
+    font-size: var(--smrt-typography-body-medium-size);
   }
   .smrt-app-shell__empty {
     text-align: center;
@@ -291,15 +301,15 @@
   }
   .smrt-app-shell__field label,
   .smrt-app-shell__label {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-app-shell__req {
     color: var(--smrt-color-error);
   }
   .smrt-app-shell__input {
-    border: 1px solid var(--smrt-color-outline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface, transparent);
+    border: var(--smrt-hairline-strong);
+    border-radius: var(--smrt-control-radius);
+    background: var(--smrt-surface-control);
     color: var(--smrt-color-on-surface, inherit);
     font: inherit;
   }
@@ -308,15 +318,17 @@
   }
   .smrt-app-shell__error {
     color: var(--smrt-color-error);
-    font-size: 0.875rem;
+    font-size: var(--smrt-typography-body-medium-size);
   }
   .smrt-app-shell__hint {
     color: var(--smrt-color-on-surface-variant, inherit);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-app-shell__tablewrap {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
   }
   .smrt-app-shell__table {
     border-collapse: collapse;
@@ -325,44 +337,49 @@
   .smrt-app-shell__table td {
     text-align: start;
     vertical-align: top;
-    border-block-end: 1px solid var(--smrt-color-outline-variant);
+    border-block-end: var(--smrt-hairline);
   }
   .smrt-app-shell__table tbody tr:last-child td {
     border-block-end: 0;
   }
   .smrt-app-shell__table th {
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-app-shell__table td.smrt-app-shell__row-actions {
     text-align: end;
   }
   .smrt-app-shell__tile {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface-container-low, transparent);
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
     color: inherit;
     text-decoration: none;
   }
   .smrt-app-shell__tile:hover {
-    background: var(--smrt-color-surface-container-high, rgb(128 128 128 / 0.15));
+    background: color-mix(
+      in srgb,
+      currentColor calc(var(--smrt-state-hover) * 100%),
+      var(--smrt-card-background, var(--smrt-surface-panel))
+    );
   }
   .smrt-app-shell__tile strong {
-    font-size: 1.75rem;
-    line-height: 1.2;
+    font-size: var(--smrt-typography-headline-medium-size);
+    line-height: var(--smrt-typography-headline-medium-line-height);
   }
   .smrt-app-shell__code {
     border-radius: var(--smrt-radius-md, 0.5rem);
     background: var(--smrt-color-surface-container-highest, rgb(128 128 128 / 0.18));
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.8125rem;
+    font-family: var(--smrt-font-family-mono);
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-app-shell__badge {
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-color-secondary-container, rgb(128 128 128 / 0.2));
     color: var(--smrt-color-on-secondary-container, inherit);
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-label-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-app-shell__badge-warn {
     background: var(--smrt-color-warning-container);
@@ -377,7 +394,7 @@
     color: var(--smrt-color-on-error-container);
   }
   .smrt-app-shell__dialog {
-    border: 1px solid var(--smrt-color-outline);
+    border: var(--smrt-hairline-strong);
     border-radius: var(--smrt-radius-lg, 0.75rem);
     background: var(--smrt-color-surface, Canvas);
     color: var(--smrt-color-on-surface, CanvasText);
@@ -386,7 +403,7 @@
     background: var(--smrt-color-scrim, rgb(0 0 0 / 0.5));
   }
   .smrt-app-shell__dialog h2 {
-    font-size: 1.125rem;
+    font-size: var(--smrt-typography-title-large-size);
   }
   /* A selectable choice (welcome steps): a bordered card around a radio. */
   .smrt-app-shell__choice {
@@ -397,11 +414,11 @@
     border-color: var(--smrt-color-primary);
   }
   .smrt-app-shell__choice-off {
-    opacity: 0.7;
+    opacity: var(--smrt-state-disabled);
   }
   .smrt-app-shell__choice:focus-within {
-    outline: 2px solid var(--smrt-color-primary);
-    outline-offset: 2px;
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
   }
 }
 

@@ -63,8 +63,8 @@ const t = i18n.t;
     border-color: transparent;
     border-radius: var(--smrt-radius-full);
     color: inherit;
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
     text-decoration: none;
   }
   .smrt-attention-link__root:hover {
@@ -79,8 +79,8 @@ const t = i18n.t;
     background: var(--smrt-app-shell-action, var(--smrt-color-primary));
     color: var(--smrt-color-on-primary);
     border-radius: var(--smrt-radius-full);
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-bold);
   }
 }
 </style>

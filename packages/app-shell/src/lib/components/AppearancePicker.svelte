@@ -167,9 +167,10 @@ const resolved = $derived(theme.state.resolvedScheme);
     border: 0;
   }
   .smrt-app-shell-appearance__tile {
-    border: thin solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-md);
-    background: var(--smrt-color-surface);
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
     color: var(--smrt-color-on-surface);
   }
   .smrt-app-shell-appearance__tile[data-selected='true'] {
@@ -177,8 +178,8 @@ const resolved = $derived(theme.state.resolvedScheme);
     box-shadow: inset 0 0 0 0.125rem var(--smrt-color-primary);
   }
   .smrt-app-shell-appearance__tile:has(:focus-visible) {
-    outline: medium solid var(--smrt-color-primary);
-    outline-offset: 0.125rem;
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-app-shell-appearance__mock {
     border: thin solid var(--smrt-color-outline-variant);

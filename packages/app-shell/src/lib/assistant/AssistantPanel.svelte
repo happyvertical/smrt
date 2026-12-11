@@ -740,7 +740,7 @@ onDestroy(() => controller?.abort());
     border-block-end: var(--smrt-hairline);
   }
   .smrt-assistant-panel__bar h2 {
-    font-size: 1rem;
+    font-size: var(--smrt-typography-title-medium-size);
   }
   .smrt-assistant-panel__msg {
     border-radius: var(--smrt-radius-md, 0.5rem);
@@ -767,8 +767,8 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__more {
     color: var(--smrt-color-primary);
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__result {
     border: var(--smrt-hairline);
@@ -776,12 +776,12 @@ onDestroy(() => controller?.abort());
     background: var(--smrt-surface-raised, transparent);
   }
   .smrt-assistant-panel__result-h {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__result-f {
     border-block-start: var(--smrt-hairline);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__block {
     border: var(--smrt-hairline);
@@ -797,7 +797,7 @@ onDestroy(() => controller?.abort());
   .smrt-assistant-panel__steps,
   .smrt-assistant-panel__steplist {
     color: var(--smrt-color-on-surface-variant);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__steps:hover {
     background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
@@ -817,21 +817,21 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__markdown :global(table) {
     border-collapse: collapse;
-    font-size: 0.9em;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__markdown :global(:is(th, td)) {
     border: 1px solid var(--smrt-color-outline-variant, currentColor);
     text-align: start;
   }
   .smrt-assistant-panel__markdown :global(th) {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__block-h {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__count,
   .smrt-assistant-panel__q {
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
 }
 </style>
