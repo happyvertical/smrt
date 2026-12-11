@@ -40,4 +40,9 @@ export interface Step {
   label: string;
   /** Not reachable right now. */
   disabled?: boolean;
+  /**
+   * The step was passed without being completed. It shows a dash, not a
+   * check, and is announced with `skippedLabel`.
+   */
+  skipped?: boolean;
 }
