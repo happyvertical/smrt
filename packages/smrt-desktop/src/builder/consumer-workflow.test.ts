@@ -294,6 +294,19 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(job('build').body).not.toMatch(/\bGH_TOKEN\b|github\.token/);
   });
 
+  it('pins an SDK with Foundation Models in only the opt-in Apple silicon installer step', () => {
+    const installer = job('build').steps.find(
+      (step) =>
+        step.name === 'Build the unsigned installer and run the launch smoke',
+    )?.body;
+    expect(installer).toContain('if [ "$TARGET" = "aarch64-apple-darwin" ] &&');
+    expect(installer).toContain('config.appleFoundationModels === true');
+    expect(installer).toContain(
+      '-- "$APP_DIR/smrt-desktop.json"; then\n            export DEVELOPER_DIR=/Applications/Xcode_26.2.app/Contents/Developer',
+    );
+    expect(text.match(/DEVELOPER_DIR=/g)).toHaveLength(1);
+  });
+
   it('writes contents only in the publish job, which holds no secret', () => {
     for (const j of jobs) {
       const writes = /contents:\s*write/.test(nonComment(j.body));
