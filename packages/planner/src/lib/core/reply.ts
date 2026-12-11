@@ -42,9 +42,10 @@ export interface HostReply {
     pricesIncludeTax?: boolean;
     taxRounding?: 'line' | 'document';
   };
-  /** Theme tokens: a preset or `#rrggbb`, light or dark, corner radius, density and contrast. */
+  /** Theme tokens: a preset or `#rrggbb`, a palette, light or dark, corner radius, density and contrast. */
   theme?: {
     preset?: string;
+    palette?: string;
     primary?: string;
     colorScheme?: string;
     borderRadius?: string;

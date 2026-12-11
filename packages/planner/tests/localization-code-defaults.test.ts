@@ -26,7 +26,7 @@ it('holds all 899 public keys/defaults and exact duplicate-template reverse prec
   const { translatePlannerStock } = await import('../src/lib/i18n/stock.ts');
   const { english } = await import('../src/lib/i18n/translate.ts');
   expect(plannerDefaultKeys).toEqual([...oldIds].sort());
-  expect(plannerDefaultKeys).toHaveLength(904);
+  expect(plannerDefaultKeys).toHaveLength(907);
   for (const row of englishRows) {
     expect(plannerCodeDefault(row.key)).toBe(row.template);
     expect(english(row.key)).toBe(row.template);
