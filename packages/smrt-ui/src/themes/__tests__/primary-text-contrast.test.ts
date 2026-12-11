@@ -39,14 +39,13 @@ const AA_TEXT = 4.5;
 
 /** Worst primary-on-surface ratio a palette reaches today (rounded down), where below AA. */
 const KNOWN_BELOW_AA: Record<string, number> = {
-  'glass dark': 2.7,
-  'studio light': 3.2,
-  'smrt light': 2.9,
+  'glass dark': 4.2,
+  'material light': 4.0,
+  'studio light': 3.7,
+  'smrt light': 4.2,
 };
 /** `onPrimary` on `primary`, where below AA today. */
-const KNOWN_ON_PRIMARY_BELOW_AA: Record<string, number> = {
-  'smrt light': 3.5,
-};
+const KNOWN_ON_PRIMARY_BELOW_AA: Record<string, number> = {};
 
 type Rgb = [number, number, number];
 

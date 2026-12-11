@@ -7,6 +7,7 @@
  */
 
 import { baselineTokens } from '../derive.js';
+import { roleColors } from '../role-colors.js';
 import {
   appleEasing,
   borderRadiusScale,
@@ -31,51 +32,7 @@ import type {
  * Translucent whites with subtle color tints
  */
 const lightColors: ColorPalette = {
-  // Primary - Apple system blue, darkened for text. `#007aff` is only 3.6:1
-  // on `background` and 4.0:1 on white, so ghost buttons and links (which
-  // draw their text in `primary`) failed WCAG AA 4.5:1 on every light Glass
-  // surface; `#0066cc` clears it on all of them (5.0:1 on `#f2f2f7`) while
-  // `onPrimary` white stays 5.6:1 on filled controls (#4567).
-  primary: '#0066cc',
-  onPrimary: '#ffffff',
-  primaryContainer: 'rgba(0, 102, 204, 0.15)',
-  onPrimaryContainer: '#003d80',
-
-  // Secondary - System gray
-  secondary: '#6c757d',
-  onSecondary: '#ffffff',
-  secondaryContainer: 'rgba(108, 117, 125, 0.12)',
-  onSecondaryContainer: '#2c3237',
-
-  // Tertiary - System indigo
-  tertiary: '#5856d6',
-  onTertiary: '#ffffff',
-  tertiaryContainer: 'rgba(88, 86, 214, 0.15)',
-  onTertiaryContainer: '#2a2866',
-
-  // Info - Shares the tertiary hue (no distinct info hue in this preset)
-  info: '#5856d6',
-  onInfo: '#ffffff',
-  infoContainer: 'rgba(88, 86, 214, 0.15)',
-  onInfoContainer: '#2a2866',
-
-  // Error - System red
-  error: '#ff3b30',
-  onError: '#ffffff',
-  errorContainer: 'rgba(255, 59, 48, 0.15)',
-  onErrorContainer: '#801810',
-
-  // Warning - System orange
-  warning: '#ff9500',
-  onWarning: '#000000',
-  warningContainer: 'rgba(255, 149, 0, 0.15)',
-  onWarningContainer: '#804a00',
-
-  // Success - System green
-  success: '#34c759',
-  onSuccess: '#000000',
-  successContainer: 'rgba(52, 199, 89, 0.15)',
-  onSuccessContainer: '#1a642d',
+  ...roleColors.light,
 
   // Surface - Translucent whites
   surface: 'rgba(255, 255, 255, 0.72)',
@@ -104,10 +61,8 @@ const lightColors: ColorPalette = {
   outline: 'rgba(80, 80, 88, 0.75)',
   outlineVariant: 'rgba(120, 120, 128, 0.16)',
 
-  // Inverse
   inverseSurface: '#1c1c1e',
   inverseOnSurface: '#ffffff',
-  inversePrimary: '#66b0ff',
 
   // Effects
   shadow: 'rgba(0, 0, 0, 0.12)',
@@ -123,47 +78,7 @@ const lightColors: ColorPalette = {
  * Translucent darks with depth layers
  */
 const darkColors: ColorPalette = {
-  // Primary - Lighter blue for dark mode
-  primary: '#0a84ff',
-  onPrimary: '#000000',
-  primaryContainer: 'rgba(10, 132, 255, 0.25)',
-  onPrimaryContainer: '#b3d9ff',
-
-  // Secondary
-  secondary: '#8e8e93',
-  onSecondary: '#000000',
-  secondaryContainer: 'rgba(142, 142, 147, 0.2)',
-  onSecondaryContainer: '#e5e5ea',
-
-  // Tertiary
-  tertiary: '#5e5ce6',
-  onTertiary: '#ffffff',
-  tertiaryContainer: 'rgba(94, 92, 230, 0.25)',
-  onTertiaryContainer: '#d4d3ff',
-
-  // Info - Shares the tertiary hue (no distinct info hue in this preset)
-  info: '#5e5ce6',
-  onInfo: '#ffffff',
-  infoContainer: 'rgba(94, 92, 230, 0.25)',
-  onInfoContainer: '#d4d3ff',
-
-  // Error
-  error: '#ff453a',
-  onError: '#000000',
-  errorContainer: 'rgba(255, 69, 58, 0.25)',
-  onErrorContainer: '#ffcac7',
-
-  // Warning
-  warning: '#ff9f0a',
-  onWarning: '#000000',
-  warningContainer: 'rgba(255, 159, 10, 0.25)',
-  onWarningContainer: '#ffe3b3',
-
-  // Success
-  success: '#30d158',
-  onSuccess: '#000000',
-  successContainer: 'rgba(48, 209, 88, 0.25)',
-  onSuccessContainer: '#b8f5c9',
+  ...roleColors.dark,
 
   // Surface - Translucent darks
   surface: 'rgba(29, 29, 38, 0.72)',
@@ -188,10 +103,8 @@ const darkColors: ColorPalette = {
   outline: 'rgba(160, 160, 166, 0.8)',
   outlineVariant: 'rgba(84, 84, 88, 0.35)',
 
-  // Inverse
   inverseSurface: '#f2f2f7',
   inverseOnSurface: '#000000',
-  inversePrimary: '#0066cc',
 
   // Effects
   shadow: 'rgba(0, 0, 0, 0.4)',

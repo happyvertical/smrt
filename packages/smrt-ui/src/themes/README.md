@@ -422,21 +422,21 @@ Use the context to switch themes programmatically:
 
 Modern Google Material Design 3 with refined colors and typography.
 
-- **Colors**: Vibrant blues, clean neutrals, OLED-friendly dark mode
+- **Colors**: Shared role colours (blue primary), clean neutrals, OLED-friendly dark mode
 - **Elevation**: Multi-layer shadows with good depth perception
 - **Typography**: Google Sans / Roboto style metrics
 - **Use for**: General purpose, Google ecosystem alignment
 
 ### Glass
 
-Apple-inspired glass morphism with backdrop blur effects. The light primary
-is `#0066cc`, not Apple's `#007aff`: `primary` is text on ghost buttons and
-links, and `#007aff` was 3.6:1 on the light background (#4567). Every preset
-is pinned by `__tests__/primary-text-contrast.test.ts`; Glass dark, Studio
-light and SMRT light still sit below AA on some surfaces and are pinned at
-their current ratios there (#4575).
+Apple-inspired glass morphism with backdrop blur effects. Its role colours
+(primary, secondary, tertiary, info, error, warning, success) come from the
+shared set in `role-colors.ts`, not Apple system colours. Every preset's primary
+is pinned by `__tests__/primary-text-contrast.test.ts`; Glass dark, Material
+light, Studio light and SMRT light sit slightly below AA (4.5:1) on the
+highest container tiers and are pinned at their current ratios there.
 
-- **Colors**: Translucent surfaces, system colors, layered depth
+- **Colors**: Translucent surfaces, shared role colours, layered depth
 - **Effects**: Backdrop blur, saturation boost, frosted glass
 - **Typography**: SF Pro style metrics, tighter tracking
 - **Use for**: Premium feel, iOS/macOS alignment, visual depth
@@ -765,12 +765,25 @@ calc(var(--smrt-button-state-hover, var(--smrt-state-hover)) * 100%), transparen
 
 `ColorPalette` carries an info family beside success, warning and error:
 `--smrt-color-info`, `--smrt-color-on-info`, `--smrt-color-info-container` and
-`--smrt-color-on-info-container`. Presets without a distinct information hue define
-it as their tertiary family (Material, Glass, Studio, Day Shift); **smrt** uses a
-steel blue (`#2c6a96` light, `#6fa8d6` dark) so Information no longer shares amber
-with Warning. `createTheme()` follows a supplied `tertiary` unless `info` is also
+`--smrt-color-on-info-container`. Day Shift (happyvertical) defines it as its tertiary
+family; **smrt, Material, Studio and Glass** share one steel blue
+(`#2c6a96` light, `#6fa8d6` dark), distinct from the primary blue, the violet
+tertiary and the amber warning. `createTheme()` follows a supplied `tertiary` unless `info` is also
 given. Components that show information status (for example `Alert` `variant="info"`)
 should consume these, not tertiary.
+
+#### Shared role colours
+
+`smrt`, `material`, `studio` and `glass` take the foundational role colours from
+one module, `role-colors.ts` (`roleColors.light` / `roleColors.dark`): the
+primary, secondary, tertiary, info, error, warning and success families (each
+with on-colour, container and on-container) plus `inversePrimary`. Surfaces,
+outlines, typography, elevation, glass effects, motion and state layers stay
+per preset, so switching presets changes the character but not what "primary" or
+"error" look like. `happyvertical` (Day Shift) is a brand theme and keeps its own
+palette. `createTheme()` starts from its own generic defaults and is unaffected.
+Change a shared role colour in `role-colors.ts`, then run
+`pnpm --filter @happyvertical/smrt-ui generate:themes`.
 
 #### Preset identities on the baseline
 

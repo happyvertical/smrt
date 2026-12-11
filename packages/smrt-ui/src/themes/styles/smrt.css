@@ -52,6 +52,7 @@
   --smrt-color-on-success: #ffffff;
   --smrt-color-success-container: #d7f2e8;
   --smrt-color-on-success-container: #043a2c;
+  --smrt-color-inverse-primary: #6ea8ff;
   --smrt-color-surface: #ffffff;
   --smrt-color-on-surface: #14171c;
   --smrt-color-surface-variant: #f5f6f8;
@@ -69,7 +70,6 @@
   --smrt-color-outline-variant: #dfe3e8;
   --smrt-color-inverse-surface: #14171c;
   --smrt-color-inverse-on-surface: #f4f6f8;
-  --smrt-color-inverse-primary: #6ea8ff;
   --smrt-color-shadow: rgba(20, 26, 36, 0.28);
   --smrt-color-scrim: rgba(0, 0, 0, 0.5);
   --smrt-typography-display-large-size: 3.5rem;
@@ -325,6 +325,7 @@
   --smrt-color-on-success: #00261c;
   --smrt-color-success-container: #103a30;
   --smrt-color-on-success-container: #7fd9be;
+  --smrt-color-inverse-primary: #1d4ed8;
   --smrt-color-surface: #121417;
   --smrt-color-on-surface: #c9cdd3;
   --smrt-color-surface-variant: #181b1f;
@@ -342,7 +343,6 @@
   --smrt-color-outline-variant: #23272e;
   --smrt-color-inverse-surface: #edeff2;
   --smrt-color-inverse-on-surface: #14171c;
-  --smrt-color-inverse-primary: #1d4ed8;
   --smrt-color-shadow: rgba(0, 0, 0, 0.8);
   --smrt-color-scrim: rgba(0, 0, 0, 0.7);
   --smrt-typography-display-large-size: 3.5rem;

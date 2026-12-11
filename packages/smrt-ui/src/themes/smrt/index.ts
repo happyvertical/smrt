@@ -16,6 +16,7 @@
  */
 
 import { baselineTokens, opaqueGlass } from '../derive.js';
+import { roleColors } from '../role-colors.js';
 import {
   borderRadiusScale,
   darkInsetHighlight,
@@ -45,47 +46,7 @@ const DISPLAY_FONT = '"Space Grotesk", system-ui, -apple-system, sans-serif';
  * signal (`#2563eb`, white text at 5.2:1) over cool paper greys.
  */
 const lightColors: ColorPalette = {
-  // Primary - Signal blue
-  primary: '#2563eb',
-  onPrimary: '#ffffff',
-  primaryContainer: '#dbe7ff',
-  onPrimaryContainer: '#0b2a6b',
-
-  // Secondary - Cool slate
-  secondary: '#5b6470',
-  onSecondary: '#ffffff',
-  secondaryContainer: '#e7eaee',
-  onSecondaryContainer: '#2a2f37',
-
-  // Tertiary - SMRT violet (happyvertical's per-product accent for the framework)
-  tertiary: '#6b4eff',
-  onTertiary: '#ffffff',
-  tertiaryContainer: '#e7e0ff',
-  onTertiaryContainer: '#3a2b8c',
-
-  // Info - Steel blue, distinct from the blue signal and the violet tertiary
-  info: '#2c6a96',
-  onInfo: '#ffffff',
-  infoContainer: '#dcebf5',
-  onInfoContainer: '#0f3149',
-
-  // Error
-  error: '#c0362c',
-  onError: '#ffffff',
-  errorContainer: '#fbe0dd',
-  onErrorContainer: '#6b1109',
-
-  // Warning
-  warning: '#b06a00',
-  onWarning: '#ffffff',
-  warningContainer: '#ffedd0',
-  onWarningContainer: '#6b4200',
-
-  // Success
-  success: '#0f7a5f',
-  onSuccess: '#ffffff',
-  successContainer: '#d7f2e8',
-  onSuccessContainer: '#043a2c',
+  ...roleColors.light,
 
   // Surface - Cool paper greys
   surface: '#ffffff',
@@ -112,10 +73,8 @@ const lightColors: ColorPalette = {
   outline: '#7c7f85',
   outlineVariant: '#dfe3e8',
 
-  // Inverse
   inverseSurface: '#14171c',
   inverseOnSurface: '#f4f6f8',
-  inversePrimary: '#6ea8ff',
 
   // Effects
   shadow: 'rgba(20, 26, 36, 0.28)',
@@ -129,47 +88,7 @@ const lightColors: ColorPalette = {
  * blue signal `#6ea8ff` and hairline outlines.
  */
 const darkColors: ColorPalette = {
-  // Primary - Signal blue (on-primary navy clears 4.5:1)
-  primary: '#6ea8ff',
-  onPrimary: '#0b1a33',
-  primaryContainer: '#14233d',
-  onPrimaryContainer: '#b7d3ff',
-
-  // Secondary - Cool slate
-  secondary: '#9aa3af',
-  onSecondary: '#14171c',
-  secondaryContainer: '#23272e',
-  onSecondaryContainer: '#e6e9ee',
-
-  // Tertiary - SMRT violet
-  tertiary: '#b9a8ff',
-  onTertiary: '#241a4d',
-  tertiaryContainer: '#2a2350',
-  onTertiaryContainer: '#ddd4ff',
-
-  // Info - Steel blue, distinct from the blue signal and the violet tertiary
-  info: '#6fa8d6',
-  onInfo: '#08202f',
-  infoContainer: '#162a39',
-  onInfoContainer: '#b5d6ee',
-
-  // Error
-  error: '#ff6b6b',
-  onError: '#2a0a0a',
-  errorContainer: '#3a1414',
-  onErrorContainer: '#ffc4c4',
-
-  // Warning
-  warning: '#ffb020',
-  onWarning: '#1a0e02',
-  warningContainer: '#3a2a0c',
-  onWarningContainer: '#ffd9a3',
-
-  // Success
-  success: '#3fb98f',
-  onSuccess: '#00261c',
-  successContainer: '#103a30',
-  onSuccessContainer: '#7fd9be',
+  ...roleColors.dark,
 
   // Surface - Near-black instrument panels
   surface: '#121417',
@@ -194,10 +113,8 @@ const darkColors: ColorPalette = {
   outline: '#70747b',
   outlineVariant: '#23272e',
 
-  // Inverse
   inverseSurface: '#edeff2',
   inverseOnSurface: '#14171c',
-  inversePrimary: '#1d4ed8',
 
   // Effects
   shadow: 'rgba(0, 0, 0, 0.8)',
