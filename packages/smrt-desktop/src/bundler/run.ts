@@ -240,6 +240,10 @@ function sidecarEnv(
     ...(shell?.accentDark === undefined
       ? {}
       : { SMRT_APP_SHELL_ACCENT_DARK: shell.accentDark }),
+    // The product's default theme preset (an owner's saved choice wins).
+    ...(shell?.theme === undefined
+      ? {}
+      : { SMRT_APP_SHELL_THEME: shell.theme }),
     // The product's Help chapters, relative to the sidecar's working directory
     // (the resource root unless `workingDirectory` is `app`).
     ...(shell?.manual === undefined

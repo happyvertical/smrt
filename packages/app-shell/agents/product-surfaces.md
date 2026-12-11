@@ -27,6 +27,15 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
   assistant instruction is appended by `composeSystemPrompt`.
 - Help routes call `ownerOf` before reading chapter data.
 
+## Product theme and owner look
+
+- `src/lib/ui/theme.ts`: `SMRT_APP_SHELL_THEME` parsing (unknown -> `smrt` + warning),
+  `resolveAppearance` (saved owner choice over product default) and the pre-paint
+  `appearanceScript`. Layout load returns `appearance`; the layout passes it to
+  `AppShell` and the inline scripts. Do not edit preset token values here.
+- `src/lib/server/appearance.ts`: owner-only `GET`/`PUT /api/shell/appearance`,
+  stored as `theme` / `colorScheme` in the assistant preferences kind.
+
 ## Product accent
 
 - `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from

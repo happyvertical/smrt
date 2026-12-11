@@ -3,12 +3,14 @@ import { AppShell } from '@happyvertical/smrt-svelte/app';
 import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
 import { ToastViewport, toaster } from '@happyvertical/smrt-ui';
 import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
+import { themeScript } from '@happyvertical/smrt-ui/themes';
 import { onMount, untrack } from 'svelte';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { M as ShellM } from '../i18n/messages.js';
 import '#lib/ui/ui.css';
 import AssistantPanel from '#lib/assistant/AssistantPanel.svelte';
+import AppearanceSync from '#lib/components/AppearanceSync.svelte';
 import AttentionLink from '#lib/components/AttentionLink.svelte';
 import ChangesPill from '#lib/components/ChangesPill.svelte';
 import LimitNotices from '#lib/components/LimitNotices.svelte';
@@ -27,6 +29,7 @@ import {
 import { LiveUpdates } from '#lib/ui/live.svelte.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import { createLocalizedSignOut } from '#lib/ui/sign-out.js';
+import { appearanceScript } from '#lib/ui/theme.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
@@ -191,10 +194,15 @@ onMount(() => {
 <svelte:head>
   <!-- The product accent (config): validated hex only, built on the server. -->
   {@html accentStyleTag(data.accentCss)}
+  <!-- The look (the owner's choice over the product's default theme), stamped
+       before first paint: validated preset and scheme names only. -->
+  {@html `<script>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme })}</script>`}
 </svelte:head>
 
 <AppShell
   i18n={data.i18n}
+  preset={data.appearance.preset}
+  colorScheme={data.appearance.colorScheme}
   storageKey={shellStorageKey(data.session.user?.id)}
   title={data.description?.name ?? data.productName ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}
@@ -229,6 +237,7 @@ onMount(() => {
     <AssistantPanel {open} owner={data.session.user} changes={data.changes} definition={data.description ?? undefined} onapply={applyFromChat} />
   {/snippet}
   {#if isOwner && !plugin && !onboarding}<LimitNotices notices={data.limitNotices} />{/if}
+  {#if isOwner}<AppearanceSync />{/if}
   {@render children()}
   <!-- Screen readers hear changes made elsewhere (the assistant, another tab). -->
   <div class="smrt-app-shell-layout__sr-only" aria-live="polite" role="status" data-smrt-part="label">{live.announcement}</div>

@@ -16,6 +16,7 @@ import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
 import { loadAttention, loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
+import { resolveAppearance } from '#lib/ui/theme.js';
 import { productName as hostProductName } from '../engine/index.ts';
 import { applicationCatalog } from '../i18n/application.js';
 import {
@@ -158,11 +159,21 @@ export const load: LayoutServerLoad = async (event) => {
   const productName = hostProductName();
   // The product's accent colour (config), as CSS the layout puts in <head>.
   const accentCss = productAccentCss();
+  // The look: the owner's saved choice over the product's default theme
+  // (`SMRT_APP_SHELL_THEME`), rendered on the server so nothing flashes.
+  const viewer = principalFromLocals(event.locals);
+  const saved = viewer
+    ? await asSettingsOwner(viewer, () => assistantSettings().read()).catch(
+        () => null,
+      )
+    : null;
+  const appearance = resolveAppearance(saved);
   return {
     ...(await loadShell(event)),
     i18n,
     direction,
     productName,
     accentCss,
+    appearance,
   };
 };

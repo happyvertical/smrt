@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  appearanceScript,
+  productTheme,
+  resolveAppearance,
+  THEME_PRESETS,
+} from './theme.js';
+
+describe('productTheme (SMRT_APP_SHELL_THEME)', () => {
+  it('defaults to smrt when unset or blank', () => {
+    expect(productTheme({})).toBe('smrt');
+    expect(productTheme({ SMRT_APP_SHELL_THEME: '  ' })).toBe('smrt');
+  });
+  it.each(THEME_PRESETS)('accepts %s', (name) => {
+    expect(productTheme({ SMRT_APP_SHELL_THEME: name })).toBe(name);
+    expect(
+      productTheme({ SMRT_APP_SHELL_THEME: ` ${name.toUpperCase()} ` }),
+    ).toBe(name);
+  });
+  it('an unknown name is smrt, with a warning', () => {
+    const warn = vi.fn();
+    expect(productTheme({ SMRT_APP_SHELL_THEME: 'neon' }, warn)).toBe('smrt');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toContain('neon');
+  });
+});
+
+describe('resolveAppearance', () => {
+  it('the product default and the computer scheme when nothing is saved', () => {
+    expect(
+      resolveAppearance(null, { SMRT_APP_SHELL_THEME: 'material' }),
+    ).toEqual({
+      preset: 'material',
+      colorScheme: 'system',
+      saved: false,
+    });
+  });
+  it('the owner’s saved choice wins over the product default', () => {
+    expect(
+      resolveAppearance(
+        { theme: 'glass', colorScheme: 'dark' },
+        { SMRT_APP_SHELL_THEME: 'material' },
+      ),
+    ).toEqual({ preset: 'glass', colorScheme: 'dark', saved: true });
+  });
+  it('ignores values that are not names', () => {
+    expect(
+      resolveAppearance({ theme: '"><script>', colorScheme: 'sepia' }, {}),
+    ).toEqual({ preset: 'smrt', colorScheme: 'system', saved: false });
+  });
+});
+
+describe('appearanceScript', () => {
+  it('forces the saved look, else only fills what the browser lacks', () => {
+    const saved = appearanceScript({
+      preset: 'studio',
+      colorScheme: 'light',
+      saved: true,
+    });
+    expect(saved).toContain('var f=true');
+    expect(saved).toContain("c.preset='studio'");
+    expect(saved).toContain("c.colorScheme='light'");
+    expect(
+      appearanceScript({
+        preset: 'material',
+        colorScheme: 'system',
+        saved: false,
+      }),
+    ).toContain('var f=false');
+  });
+  it('never emits anything but validated names', () => {
+    const script = appearanceScript({
+      preset: "x';alert(1);'" as never,
+      colorScheme: '</script>' as never,
+      saved: false,
+    });
+    expect(script).not.toContain('alert');
+    expect(script).not.toContain('</script>');
+  });
+});

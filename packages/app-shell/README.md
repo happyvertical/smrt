@@ -549,6 +549,22 @@ menu, `/help/<chapter>` pages (owner only) and registers the assistant's
 every call. With no directory, or none holding a chapter, there is no Help area,
 no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
 
+## Product theme and the owner's look
+
+A product sets its default theme preset with `SMRT_APP_SHELL_THEME` (`smrt`,
+`material`, `studio`, `glass` or `happyvertical`; smrt-desktop sets it from
+`theme` in `smrt-desktop.json`). Unset is `smrt`; an unknown name is `smrt` with
+a warning on stderr. The colour scheme keeps following the computer. The server
+renders the look into the first HTML (`data-theme` on every themed element, plus
+an inline script before first paint), so nothing flashes.
+
+The first welcome step ("Choose a look") and Settings > Appearance let the
+owner pick a preset (five preview tiles) and Light / Dark / Match my computer.
+The choice applies to the whole page at once and is saved per owner on the
+server (`GET`/`PUT /api/shell/appearance`); it replaces the product default and
+what the browser remembered. Implementation: `src/lib/ui/theme.ts`,
+`src/lib/server/appearance.ts`, `AppearancePicker.svelte`.
+
 ## Product accent
 
 A product sets one accent colour: `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and

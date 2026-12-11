@@ -155,9 +155,13 @@ function layoutPolicyBody(raw: string): string | null {
         !ts.isSpreadAssignment(node) &&
         !(
           ts.isShorthandPropertyAssignment(node) &&
-          ['i18n', 'direction', 'productName', 'accentCss'].includes(
-            node.name.text,
-          )
+          [
+            'i18n',
+            'direction',
+            'productName',
+            'accentCss',
+            'appearance',
+          ].includes(node.name.text)
         ),
     )
   )
@@ -882,6 +886,9 @@ describe('approval gate invariants', () => {
       'routes/api/assistant/threads/+server.ts#GET',
       'routes/api/assistant/threads/[id]/+server.ts#GET',
       'routes/api/assistant/turn/+server.ts#POST',
+      // owner-only look (theme preset + colour scheme); the handlers call ownerOf (pinned below)
+      'routes/api/shell/appearance/+server.ts#GET',
+      'routes/api/shell/appearance/+server.ts#PUT',
       'routes/api/shell/onboarding/+server.ts#GET',
       'routes/api/shell/onboarding/chatgpt/+server.ts#GET',
       'routes/api/shell/onboarding/chatgpt/+server.ts#POST',
@@ -1049,6 +1056,17 @@ describe('approval gate invariants', () => {
       expect(t, f).not.toMatch(
         /decideApproval|approved\s*:\s*true|'approval_decide'/,
       );
+  });
+
+  it('every appearance route is a one-line delegate, and each handler checks the owner', () => {
+    const routes = files.filter(([f]) =>
+      /^routes\/api\/shell\/appearance\/\+server\.ts$/.test(f),
+    );
+    expect(routes.length).toBe(1);
+    expect(routes[0][1]).toMatch(/appearanceRoutes\.state\(/);
+    expect(routes[0][1]).toMatch(/appearanceRoutes\.save\(/);
+    const impl = files.find(([f]) => f === 'lib/server/appearance.ts');
+    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(2);
   });
 
   it('every assistant route is a one-line delegate, and each handler checks the owner', () => {
