@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@happyvertical/smrt-types": "workspace:*",
-    "minimatch": "10.2.6",
+    "minimatch": "11.0.10",
     "oxc-parser": "^0.150.0",
     "oxc-resolver": "^11.24.2",
     "tinyglobby": "0.2.17"
