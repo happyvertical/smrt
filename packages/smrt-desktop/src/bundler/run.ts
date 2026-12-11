@@ -243,7 +243,18 @@ function sidecarEnv(
     // The product's default theme preset (an owner's saved choice wins).
     ...(shell?.theme === undefined
       ? {}
-      : { SMRT_APP_SHELL_THEME: shell.theme }),
+      : {
+          ...(shell.theme.preset === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_PRESET: shell.theme.preset }),
+          ...(shell.theme.palette === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_PALETTE: shell.theme.palette }),
+          ...(shell.theme.scheme === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_SCHEME: shell.theme.scheme }),
+          SMRT_DESKTOP_WINDOW_MATERIAL: shell.theme.windowMaterial,
+        }),
     // The product's Help chapters, relative to the sidecar's working directory
     // (the resource root unless `workingDirectory` is `app`).
     ...(shell?.manual === undefined

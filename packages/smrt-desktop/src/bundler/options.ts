@@ -25,6 +25,7 @@ import {
   type NativeException,
   PRODUCT_CONFIG_FILE,
   type ProductConfig,
+  type ProductTheme,
   readProductConfig,
   resolveFeatures,
 } from './product-config.js';
@@ -159,7 +160,7 @@ export interface BundlePlan {
   readonly shell?: {
     readonly accent?: string;
     readonly accentDark?: string;
-    readonly theme?: string;
+    readonly theme?: ProductTheme;
     readonly manual?: string;
   };
   readonly sidecar: {

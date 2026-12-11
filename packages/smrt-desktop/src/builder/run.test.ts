@@ -475,6 +475,30 @@ it('propagates the public private document policy to the native wrapper', async 
   expect(policy).toEqual({ routes: ['/documents/:id/pdf'] });
 });
 
+it('propagates window material to the native build overlay', async () => {
+  const fixture = createFixture({
+    config: { theme: { preset: 'glass', windowMaterial: 'auto' } },
+  });
+  const originalRun = fixture.seams.run;
+  let material: unknown;
+  await runBuild(plan(), {
+    ...fixture.seams,
+    run: async (request) => {
+      if (request.command === 'tauri') {
+        const overlay = [...fixture.fs.files.entries()].find(([path]) =>
+          path.endsWith('tauri.build.json'),
+        );
+        if (overlay)
+          material = JSON.parse(new TextDecoder().decode(overlay[1])).plugins[
+            'smrt-desktop'
+          ].windowMaterial;
+      }
+      return originalRun(request);
+    },
+  });
+  expect(material).toBe('auto');
+});
+
 it('refuses private document policy on an unsupported native platform', async () => {
   const fixture = createFixture({
     config: { privateDocuments: { routes: ['/documents/:id/pdf'] } },
