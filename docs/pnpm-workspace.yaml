@@ -11,6 +11,10 @@ allowBuilds:
 # scheme normalization (GHSA-jqff-g426-hqxp; the advisory also covers a 2.x
 # range this workspace does not resolve). Keep the documentation site's
 # independent lockfile on the patched 3.x release as well.
+# websocket-driver <0.8.3 is affected by GHSA-mxfr-rg9v-vp3c and
+# GHSA-pgmr-8h6h-x8vv. SockJS still declares ^0.7.4, so override the
+# affected range in the docs workspace.
 overrides:
   'browserslist@<=4.28.6': 4.28.7
   'fast-uri@>=3.0.0 <3.1.6': 3.1.6
+  'websocket-driver@<0.8.3': 0.8.3
