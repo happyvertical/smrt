@@ -2833,7 +2833,7 @@ import { resolveShellPanelLabel } from "./settings.js";
     --smrt-admin-shell-chrome-duration: var(--smrt-duration-short4, 200ms);
     /* Themeable: an app sets --smrt-admin-shell-background on the shell or an
     ancestor (a tinted page behind cards, for instance). */
-    background: var(--smrt-admin-shell-background, var(--smrt-surface-ground));
+    background: var(--smrt-admin-shell-background, var(--smrt-ground-image) center / cover no-repeat var(--smrt-surface-ground));
     color: var(--smrt-color-on-surface);
     /* Themed, thin scrollbars for every scroller inside the shell. Override
     --smrt-admin-shell-scrollbar-track / -thumb / -thumb-hover to retint. */
@@ -2890,7 +2890,11 @@ import { resolveShellPanelLabel } from "./settings.js";
     border-block-start: var(--smrt-hairline);
   }
   .smrt-admin-shell__main {
-    background: var(--smrt-surface-ground);
+    background: var(--smrt-ground-content-fill);
+  }
+  :global(html[data-window-material]) .smrt-admin-shell,
+  :global(html[data-window-material]) .smrt-admin-shell__main {
+    background: transparent;
   }
   .smrt-admin-shell__empty {
     color: var(--smrt-color-on-surface-variant);

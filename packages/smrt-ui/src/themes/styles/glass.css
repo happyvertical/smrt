@@ -239,6 +239,8 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
+  --smrt-ground-image: none;
+  --smrt-ground-content-fill: var(--smrt-surface-ground);
   --smrt-surface-ground: #f2f2f7;
   --smrt-surface-panel: color-mix(in srgb, #ffffff 72%, transparent);
   --smrt-surface-control: color-mix(in srgb, #767680 12%, transparent);
@@ -514,6 +516,8 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
+  --smrt-ground-image: none;
+  --smrt-ground-content-fill: var(--smrt-surface-ground);
   --smrt-surface-ground: #0b0b0f;
   --smrt-surface-panel: color-mix(in srgb, #1d1d26 72%, transparent);
   --smrt-surface-control: color-mix(in srgb, #000000 28%, transparent);

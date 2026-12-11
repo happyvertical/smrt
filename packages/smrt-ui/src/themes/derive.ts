@@ -178,6 +178,8 @@ export function generateBaselineVariables(
 
   return {
     // Surface ladder
+    [`${prefix}-ground-image`]: 'none',
+    [`${prefix}-ground-content-fill`]: `var(${prefix}-surface-ground)`,
     [`${prefix}-surface-ground`]: surfaces.ground,
     [`${prefix}-surface-panel`]: surfaces.panel,
     [`${prefix}-surface-control`]: surfaces.control,

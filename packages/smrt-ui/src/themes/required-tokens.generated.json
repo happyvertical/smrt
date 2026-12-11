@@ -74,6 +74,8 @@
     "--smrt-glass-saturation",
     "--smrt-glass-surface",
     "--smrt-glass-surface-strong",
+    "--smrt-ground-content-fill",
+    "--smrt-ground-image",
     "--smrt-hairline",
     "--smrt-hairline-color",
     "--smrt-hairline-strong",

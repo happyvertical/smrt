@@ -22,6 +22,12 @@ body {
   margin: 0;
 }
 
+html[data-window-material],
+html[data-window-material] body,
+html[data-window-material] .smrt-theme-provider__root {
+  background: transparent;
+}
+
 body {
   background: var(--smrt-color-background);
   color: var(--smrt-color-on-background);

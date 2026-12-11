@@ -237,6 +237,8 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
+  --smrt-ground-image: none;
+  --smrt-ground-content-fill: var(--smrt-surface-ground);
   --smrt-surface-ground: #ffffff;
   --smrt-surface-panel: #ffffff;
   --smrt-surface-control: #f6f7f8;
@@ -510,6 +512,8 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
+  --smrt-ground-image: none;
+  --smrt-ground-content-fill: var(--smrt-surface-ground);
   --smrt-surface-ground: #131416;
   --smrt-surface-panel: #131416;
   --smrt-surface-control: #1c1d20;
