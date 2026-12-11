@@ -363,9 +363,10 @@ onMount(() => {
       <div class="smrt-connect-ai__simple-gpt">
         {#if gpt.kind === 'in-use'}
           <span class="smrt-connect-ai__connected"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected_to'], { tool: t(M['ui.connect_ai.chatgpt']) })}</span>
-          <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={signOutOfChatGPT}>{t(M['ui.connect_ai.simple_change'])}</button>
+          <Button type="button" variant="secondary" class="smrt-app-shell__btn" disabled={busy} onclick={signOutOfChatGPT}>{t(M['ui.connect_ai.simple_change'])}</Button>
         {:else}
           <!-- OpenAI's approved Continue with ChatGPT button (black variant, white logo). -->
+          <!-- raw-primitive-allow: OpenAI's approved sign-in button markup (data-oai-siwc-button, black variant, official logo) -->
           <button
             type="button"
             class="smrt-connect-ai__siwc"
@@ -384,8 +385,9 @@ onMount(() => {
           {#each servers as server (server.id)}
             {@const inUse = compactInfo.engine === 'api' && localInfo?.active === server.id}
             <li>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 class="smrt-app-shell__btn smrt-connect-ai__local-btn {inUse ? 'smrt-app-shell__btn-primary' : ''}"
                 disabled={busy}
                 aria-pressed={inUse}
@@ -396,7 +398,7 @@ onMount(() => {
                 <span class="smrt-connect-ai__local-name">{server.label}</span>
                 <span class="smrt-connect-ai__local-addr">{server.address}</span>
                 {#if inUse}<span class="smrt-connect-ai__local-state"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected'])}</span>{/if}
-              </button>
+              </Button>
             </li>
           {/each}
         </ul>
@@ -689,7 +691,7 @@ onMount(() => {
     list-style: none;
     padding: 0;
   }
-  .smrt-connect-ai__local-btn {
+  .smrt-connect-ai__simple :global(.smrt-connect-ai__local-btn) {
     display: inline-flex;
     align-items: baseline;
     gap: var(--smrt-spacing-2);
@@ -751,7 +753,7 @@ onMount(() => {
 
 @layer smrt.theme {
   .smrt-connect-ai__group {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold, 600);
   }
   /* OpenAI's black variant with its white logo; the edge keeps it visible on a dark page. */
   .smrt-connect-ai__siwc {
@@ -760,7 +762,7 @@ onMount(() => {
     background: #000;
     color: #fff;
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold, 600);
   }
   .smrt-connect-ai__siwc:disabled {
     opacity: 0.6;
@@ -773,7 +775,7 @@ onMount(() => {
     font-size: 0.85em;
     opacity: 0.75;
   }
-  .smrt-connect-ai__local-btn[data-available='false'] {
+  .smrt-connect-ai__simple :global(.smrt-connect-ai__local-btn[data-available='false']) {
     opacity: 0.8;
   }
   .smrt-connect-ai__root {
