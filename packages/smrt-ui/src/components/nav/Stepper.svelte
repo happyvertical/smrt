@@ -130,7 +130,6 @@ const isDone = (id: string, index: number) =>
   .smrt-stepper__item + .smrt-stepper__item::before {
     background: var(--smrt-color-outline-variant);
   }
-  .smrt-stepper__item[data-reached='true'] + .smrt-stepper__item::before,
   .smrt-stepper__item + .smrt-stepper__item[data-reached='true']::before {
     background: var(--smrt-color-primary);
   }
