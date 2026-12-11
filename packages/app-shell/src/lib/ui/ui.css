@@ -416,6 +416,14 @@
   --smrt-app-shell-action: var(--smrt-color-primary);
 }
 
+/* A user's palette pick follows the palette's own primary, not the orange
+   button shade. The attribute is on the root; the provider element carries
+   data-color-scheme and would otherwise redeclare the shade for its subtree. */
+:root[data-palette-picked],
+:root[data-palette-picked] [data-color-scheme] {
+  --smrt-app-shell-action: var(--smrt-color-primary);
+}
+
 /* The selected-item fill a product accent sets (accent.ts); neutral without one. */
 :root {
   --smrt-app-shell-accent-container: var(--smrt-color-surface-container-high);

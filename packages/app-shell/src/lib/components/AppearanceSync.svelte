@@ -8,18 +8,25 @@ import { getThemeContext } from '@happyvertical/smrt-ui/themes';
 import { untrack } from 'svelte';
 
 const theme = getThemeContext();
-let known = untrack(() => `${theme.state.preset}/${theme.state.colorScheme}`);
+const keyOf = () =>
+  `${theme.state.preset}/${theme.state.colorScheme}/${theme.state.palettePicked ? theme.state.palette : ''}`;
+let known = untrack(keyOf);
 
 $effect(() => {
   const preset = theme.state.preset;
   const colorScheme = theme.state.colorScheme;
-  const key = `${preset}/${colorScheme}`;
+  const palette = theme.state.palettePicked ? theme.state.palette : undefined;
+  const key = keyOf();
   if (key === known) return;
   known = key;
   void fetch('/api/shell/appearance', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ theme: preset, colorScheme }),
+    body: JSON.stringify({
+      theme: preset,
+      colorScheme,
+      ...(palette ? { palette } : {}),
+    }),
   }).catch(() => {});
 });
 </script>

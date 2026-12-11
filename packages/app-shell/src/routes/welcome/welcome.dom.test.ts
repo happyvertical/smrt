@@ -368,6 +368,62 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   ).toContain('Connect your AI');
 });
 
+it('the colour row picks a palette (Continue stays) and is off for the happyvertical look', async () => {
+  page.url = new URL('http://localhost/welcome');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({}))),
+  );
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
+  await tick();
+  const radios = () => [
+    ...document.querySelectorAll<HTMLInputElement>(
+      'input[name="theme-palette"]',
+    ),
+  ];
+  expect(radios().map((r) => r.value)).toEqual([
+    'blue',
+    'violet',
+    'teal',
+    'green',
+    'orange',
+    'rose',
+  ]);
+  expect(
+    [...document.querySelectorAll('label')].some(
+      (l) => l.textContent?.trim() === 'Violet',
+    ),
+  ).toBe(true);
+  const button = () =>
+    [...document.querySelectorAll('button')].find((b) =>
+      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
+    );
+  expect(button()?.textContent?.trim()).toBe('Continue →');
+  expect(radios().find((r) => r.checked)?.value).toBe('blue');
+  radios()
+    .find((r) => r.value === 'rose')
+    ?.click();
+  await tick();
+  expect(button()?.textContent?.trim()).toBe('Continue →');
+  expect(document.documentElement.getAttribute('data-palette')).toBe('rose');
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    true,
+  );
+  document
+    .querySelector<HTMLInputElement>('input[value="happyvertical"]')
+    ?.click();
+  await tick();
+  expect(radios().every((r) => r.closest('fieldset')?.disabled)).toBe(true);
+  expect(document.body.textContent).toContain('keeps its own colours');
+});
+
 const mountStep2 = async (configured: boolean) => {
   page.url = new URL('http://localhost/welcome?step=2');
   vi.stubGlobal('fetch', stub(configured));

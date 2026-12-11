@@ -42,6 +42,7 @@ import {
 import {
   type ColorScheme,
   isColorScheme,
+  isPaletteId,
   isThemePreset,
   type ThemePreset,
 } from '../../ui/theme.ts';
@@ -66,6 +67,8 @@ export interface AssistantPreferences {
   /** The look the owner chose (see ../../ui/theme.ts). */
   theme?: ThemePreset;
   colorScheme?: ColorScheme;
+  /** The owner's palette pick (an id from smrt-ui's palettes). */
+  palette?: string;
 }
 
 export function isAssistantEngine(value: unknown): value is AssistantEngine {
@@ -120,6 +123,9 @@ export function validateAssistantPreferences(payload: unknown) {
         issues.push(
           issue(member, "colorScheme is 'system', 'light' or 'dark'"),
         );
+    } else if (member === 'palette') {
+      if (isPaletteId(value)) canonical.palette = value;
+      else issues.push(issue(member, 'palette is a palette id'));
     } else if (member === 'view') {
       if (value === 'live' || value === 'draft') canonical.view = value;
       else issues.push(issue(member, "view is 'live' or 'draft'"));
@@ -211,6 +217,7 @@ export interface AssistantSettings {
   /** The owner's saved look; `null` = the product default / the computer's scheme. */
   theme: ThemePreset | null;
   colorScheme: ColorScheme | null;
+  palette: string | null;
 }
 
 export function createAssistantSettings(
@@ -236,6 +243,7 @@ export function createAssistantSettings(
         chatgptModel: prefs.chatgptModel ?? null,
         theme: prefs.theme ?? null,
         colorScheme: prefs.colorScheme ?? null,
+        palette: prefs.palette ?? null,
       };
     },
 

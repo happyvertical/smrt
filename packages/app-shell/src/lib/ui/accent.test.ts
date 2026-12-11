@@ -85,7 +85,7 @@ describe('product accent', () => {
       // attribute selectors), matched by <html> and by the ThemeProvider's
       // own element. One more than that, so stylesheet order cannot decide.
       expect(css).toContain(
-        `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]),`,
+        `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked]),`,
       );
       expect(css).not.toContain(
         `\n:root[data-color-scheme='${scheme}']{--smrt-color-primary`,
@@ -114,6 +114,20 @@ describe('product accent', () => {
       expect(rule).toContain(
         '--smrt-color-primary-container:var(--smrt-app-shell-accent-container)',
       );
+  });
+
+  it("yields to a user's palette pick: no accent rule matches once data-palette-picked is set", () => {
+    const css = accentCss({
+      SMRT_APP_SHELL_ACCENT: '#0b6a5a',
+      SMRT_APP_SHELL_ACCENT_DARK: '#5fd0bb',
+    });
+    const rules = css.split('\n');
+    expect(rules).toHaveLength(4);
+    for (const rule of rules) {
+      const selectors = rule.slice(0, rule.indexOf('{')).split(',');
+      for (const selector of selectors)
+        expect(selector).toContain(':not([data-palette-picked])');
+    }
   });
 
   it('never lets input text reach the CSS', () => {
