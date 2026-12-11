@@ -1014,6 +1014,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Installed, not signed in.',
     },
     {
+      key: 'ui.connect_ai.simple_account',
+      locale: 'en',
+      template: 'Existing Account',
+    },
+    {
       key: 'ui.connect_ai.simple_change',
       locale: 'en',
       template: 'Change',
@@ -1047,7 +1052,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.simple_local',
       locale: 'en',
-      template: 'Local model',
+      template: 'Local Models',
     },
     {
       key: 'ui.connect_ai.simple_none_found',

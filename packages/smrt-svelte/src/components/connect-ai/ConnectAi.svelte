@@ -360,6 +360,8 @@ onMount(() => {
     {@const gpt = chatgptAction(compactInfo, t)}
     {@const servers = localInfo?.servers ?? []}
     <div class="smrt-connect-ai__simple">
+      <div class="smrt-connect-ai__section" role="group" aria-labelledby="{titleId}-account">
+        <p class="smrt-connect-ai__group" id="{titleId}-account">{t(M['ui.connect_ai.simple_account'])}</p>
       <div class="smrt-connect-ai__simple-gpt">
         {#if gpt.kind === 'in-use'}
           <span class="smrt-connect-ai__connected"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected_to'], { tool: t(M['ui.connect_ai.chatgpt']) })}</span>
@@ -378,7 +380,9 @@ onMount(() => {
         {#if compactInfo.chatgpt.signingIn || signInUrl}{@render pendingSignIn()}{/if}
       </div>
 
-      <div class="smrt-connect-ai__simple-local" role="group" aria-labelledby="{titleId}-local">
+      </div>
+
+      <div class="smrt-connect-ai__section smrt-connect-ai__simple-local" role="group" aria-labelledby="{titleId}-local">
         <p class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</p>
         <!-- Provider logos are a later slot: .smrt-connect-ai__local-mark stays empty until a brand is cleared. -->
         <ul class="smrt-connect-ai__local">
@@ -395,8 +399,10 @@ onMount(() => {
                 onclick={() => useLocal(server)}
               >
                 <span class="smrt-connect-ai__local-mark" aria-hidden="true"></span>
-                <span class="smrt-connect-ai__local-name">{server.label}</span>
-                <span class="smrt-connect-ai__local-addr">{server.address}</span>
+                <span class="smrt-connect-ai__local-text">
+                  <span class="smrt-connect-ai__local-name">{server.label}</span>
+                  <span class="smrt-connect-ai__local-addr">{server.address}</span>
+                </span>
                 {#if inUse}<span class="smrt-connect-ai__local-state"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected'])}</span>{/if}
               </Button>
             </li>
@@ -693,8 +699,13 @@ onMount(() => {
   }
   .smrt-connect-ai__simple :global(.smrt-connect-ai__local-btn) {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--smrt-spacing-2);
+  }
+  .smrt-connect-ai__local-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
   }
   .smrt-connect-ai__local-mark:empty {
     display: none;
@@ -757,10 +768,10 @@ onMount(() => {
   }
   /* OpenAI's black variant with its white logo; the edge keeps it visible on a dark page. */
   .smrt-connect-ai__siwc {
-    border: thin solid color-mix(in srgb, #fff 35%, #000);
+    border: thin solid color-mix(in srgb, var(--smrt-brand-openai-white, #fff) 35%, var(--smrt-brand-openai-black, #000));
     border-radius: var(--smrt-radius-md, 0.5rem);
-    background: #000;
-    color: #fff;
+    background: var(--smrt-brand-openai-black, #000);
+    color: var(--smrt-brand-openai-white, #fff);
     font: inherit;
     font-weight: var(--smrt-typography-weight-semibold, 600);
   }
@@ -768,12 +779,11 @@ onMount(() => {
     opacity: 0.6;
   }
   .smrt-connect-ai__siwc:focus-visible {
-    outline: medium solid #fff;
+    outline: medium solid var(--smrt-brand-openai-white, #fff);
     outline-offset: 0.125rem;
   }
   .smrt-connect-ai__local-addr {
     font-size: 0.85em;
-    opacity: 0.75;
   }
   .smrt-connect-ai__simple :global(.smrt-connect-ai__local-btn[data-available='false']) {
     opacity: 0.8;

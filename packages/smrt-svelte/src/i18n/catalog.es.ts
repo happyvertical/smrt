@@ -261,7 +261,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.connect_ai.model_saved': 'Modelo guardado.',
   'ui.connect_ai.new_tab': '(se abre en una pestaña nueva)',
   'ui.connect_ai.simple_chatgpt': 'Continuar con ChatGPT',
-  'ui.connect_ai.simple_local': 'Modelo local',
+  'ui.connect_ai.simple_account': 'Cuenta existente',
+  'ui.connect_ai.simple_local': 'Modelos locales',
   'ui.connect_ai.simple_none_found':
     'No se encontró ninguno. Inicia uno y tócalo.',
   'ui.connect_ai.simple_use_key': 'Usar una clave de API',
