@@ -2208,14 +2208,12 @@ describe('F1: tenant context requires verified membership authorization', () => 
       "UPDATE memberships SET status = 'inactive' WHERE id = ?",
       owner.membershipId,
     );
-    // A fresh session service still accepts the session itself.
+    // A plain session service refuses it too, as a refusal and not as absent.
     const { SessionService } = await import('@happyvertical/smrt-users');
     const service = new SessionService({ db: owner.local.db });
     await service.initialize();
-    const context = await service.loadSessionContext(owner.sid);
-    expect(context?.user).toBeTruthy();
-    expect(context?.tenantId).toBe(owner.ownerTenantId);
-    expect(context?.membership ?? null).toBeNull();
+    expect(await service.loadSessionContext(owner.sid)).toBeNull();
+    expect(await service.isSessionTenantRefused(owner.sid)).toBe(true);
     const after = await runHandle(
       owner.runtime.handle,
       testEvent('http://127.0.0.1/', { sid: owner.sid }),

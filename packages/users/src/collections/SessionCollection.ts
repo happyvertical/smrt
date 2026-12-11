@@ -400,6 +400,37 @@ export class SessionCollection extends SmrtCollection<Session> {
   }
 
   /**
+   * Revoke everything `userId` holds in `tenantId`: sessions bound to it,
+   * sessions layered on a session bound to it, and whatever is layered on any
+   * of those. Non-expiring sessions included. Other tenants' sessions and
+   * tenantless first-class sessions are untouched. `Membership` calls this on
+   * every write that ends access (#6044).
+   */
+  async revokeUserTenantSessions(
+    userId: string,
+    tenantId: string,
+  ): Promise<number> {
+    // Unbounded raw read, as for every other revocation sweep.
+    const result = await this.db.query(
+      `SELECT s.id AS id FROM ${this.tableName} s
+         LEFT JOIN ${this.tableName} p ON p.id = s.parent_session_id
+        WHERE s.user_id = ? AND s.status = ?
+          AND (s.tenant_id = ? OR p.tenant_id = ?)`,
+      userId,
+      SessionStatus.ACTIVE,
+      tenantId,
+      tenantId,
+    );
+    let count = 0;
+    for (const row of result.rows ?? []) {
+      const sessionId = String(row.id);
+      if (await this.revokeWithRetry(sessionId)) count++;
+      count += await this.revokeChildren(sessionId);
+    }
+    return count;
+  }
+
+  /**
    * Revoke a specific session
    */
   async revokeSession(sessionId: string): Promise<boolean> {

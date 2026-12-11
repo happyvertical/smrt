@@ -6,11 +6,17 @@
 import {
   field,
   foreignKey,
+  isDatabaseTransactionActive,
+  isPostgresDatabase,
+  type SmrtDeleteOptions,
   SmrtObject,
   type SmrtObjectOptions,
+  type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
+import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import type { Membership as MembershipContract } from '@happyvertical/smrt-types';
+import { SessionCollection } from '../collections/SessionCollection.js';
 import { MembershipStatus } from '../types/index.js';
 
 /**
@@ -29,6 +35,12 @@ export interface MembershipOptions extends SmrtObjectOptions {
  *
  * A user can have only one membership per tenant (UNIQUE userId + tenantId).
  * The role determines the base permissions for the user in that tenant.
+ *
+ * Ending access revokes sessions: deleting the row, saving it with any status
+ * but active, or moving it to another user or tenant revokes that person's
+ * sessions for the tenant left (#6044). Restoring membership never revives
+ * them. Writes that bypass `save()`/`delete()` (raw SQL) revoke nothing; the
+ * session load check still refuses those sessions while access is gone.
  *
  * @example
  * ```typescript
@@ -114,6 +126,73 @@ export class Membership extends SmrtObject implements MembershipContract {
           ? options.lastSelectedAt
           : new Date(options.lastSelectedAt);
     }
+  }
+
+  override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    if (!this.isPersisted && this.isActive()) return super.save(options);
+    return this.atomically(async () => {
+      const previous = await this.storedPair();
+      // UUID columns read back in lower case.
+      const moved =
+        previous &&
+        (previous.userId.toLowerCase() !== this.userId?.toLowerCase() ||
+          previous.tenantId.toLowerCase() !== this.tenantId?.toLowerCase());
+      await super.save(options);
+      if (moved) await this.revokeSessions(previous);
+      if (!this.isActive()) await this.revokeSessions(this);
+      return this;
+    });
+  }
+
+  override async delete(options: SmrtDeleteOptions = {}): Promise<void> {
+    await this.atomically(async () => {
+      // The stored row, not the instance, says whose access this removes.
+      const stored = await this.storedPair();
+      await super.delete(options);
+      if (stored) await this.revokeSessions(stored);
+    });
+  }
+
+  /** One transaction for the write and its revocation, or the caller's own. */
+  private async atomically<T>(operation: () => Promise<T>): Promise<T> {
+    const db = this.db;
+    if (isDatabaseTransactionActive(db)) return operation();
+    return this.withTransaction(() => operation());
+  }
+
+  private async storedPair(): Promise<{
+    userId: string;
+    tenantId: string;
+  } | null> {
+    if (!this.id) return null;
+    await this.verifyStorageReady();
+    const { rows } = await this.db.query(
+      `SELECT user_id, tenant_id FROM ${this.tableName} WHERE id = ?${isPostgresDatabase(this.db) ? ' FOR UPDATE' : ''}`,
+      this.id,
+    );
+    return rows[0]
+      ? {
+          userId: String(rows[0].user_id),
+          tenantId: String(rows[0].tenant_id),
+        }
+      : null;
+  }
+
+  private async revokeSessions(pair: {
+    userId?: string;
+    tenantId?: string;
+  }): Promise<void> {
+    const { userId, tenantId } = pair;
+    if (!userId || !tenantId) return;
+    // Same executor as the membership write, so both commit or neither does.
+    await withSystemContext(async () => {
+      const sessions = await SessionCollection.create({
+        db: this.db,
+        _reuseInitializedDb: true,
+        _deferRuntimeInitialization: true,
+      });
+      await sessions.revokeUserTenantSessions(userId, tenantId);
+    });
   }
 
   /**

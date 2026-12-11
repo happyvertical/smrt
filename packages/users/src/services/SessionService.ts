@@ -48,7 +48,10 @@ export interface SessionContext {
     membershipId: string | null;
     inheritedFromTenantId: string | null;
   } | null;
-  /** Tenant ID from session (if any) */
+  /**
+   * Tenant ID from session (if any). `loadSessionContext` sets it only while
+   * the user holds an active membership there, direct or inherited.
+   */
   tenantId: string | null;
   /** Session ID */
   sessionId: string;
@@ -236,64 +239,49 @@ export class SessionService {
   /**
    * Load full session context (user + permissions)
    *
-   * Returns null if session is invalid or user doesn't exist
+   * Returns null if session is invalid or user doesn't exist.
+   *
+   * A session bound to a tenant also loads as null while its user (or, for a
+   * layered session, its parent's user) holds no active membership there,
+   * direct or inherited from an ancestor (#6044). Nothing is recorded or
+   * renewed for it. Removing or suspending a `Membership` also revokes the
+   * sessions of that tenant for good; this check is the backstop for any other
+   * loss, whose sessions validate again if access returns. It deliberately
+   * does not load without a tenant:
+   * optional tenant scoping does not filter when there is no tenant context.
+   * Use {@link isSessionTenantRefused} to tell this from an invalid session.
    */
   async loadSessionContext(sessionId: string): Promise<SessionContext | null> {
+    return this.resolveSessionContext(sessionId, this.autoExtend);
+  }
+
+  private async resolveSessionContext(
+    sessionId: string,
+    extend: boolean | null,
+  ): Promise<SessionContext | null> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const session = await this.sessionCollection.findValidSession(sessionId);
       if (!session) return null;
+      let identity = await this.loadActiveSessionIdentity(session);
+      if (!identity) return null;
 
-      // Reject a principal that is already inactive before persisting activity.
-      // Otherwise a suspended user's probe can keep extending an otherwise
-      // valid session indefinitely even though no context is returned.
-      const initialUser = await this.userCollection.get(session.userId);
-      if (!initialUser?.isActive() || !initialUser.canHoldSession())
-        return null;
-
-      // A layered session is valid only while the session it rides on is
-      // (#3276). Un-enrolling a device, or revoking its bearer, therefore
-      // signs out every person on it without any cascade bookkeeping. Checked
-      // before activity is persisted so an orphaned child cannot be kept
-      // alive by probing it, mirroring the inactive-user rule above.
-      let parent: SessionParentContext | null = null;
-      if (session.isLayered()) {
-        const parentSession = await this.sessionCollection.findValidSession(
-          session.parentSessionId as string,
-        );
-        if (!parentSession) return null;
-        // Layers do not nest: this check sees only the direct parent's row,
-        // so a parent that is itself layered could be dead through ITS
-        // parent while still looking live here. Fail closed.
-        if (parentSession.isLayered()) return null;
-        // A child never acts outside its parent's tenant, however it was
-        // minted. A cleared (null) tenant context is narrower, so allowed.
+      // The activity save can reload a newer row. Recheck its authority
+      // before any retry, and reconstruct identity from the post-save row.
+      if (extend !== null) {
         if (
-          session.tenantId !== null &&
-          session.tenantId !== parentSession.tenantId
-        ) {
+          !(await session.recordActivity(
+            extend,
+            this.defaultTTL,
+            async (reloaded) =>
+              !!(await this.loadActiveSessionIdentity(reloaded)),
+          ))
+        )
           return null;
-        }
-        const parentUser = await this.userCollection.get(parentSession.userId);
-        if (!parentUser?.isActive() || !parentUser.canHoldSession())
-          return null;
-        parent = {
-          sessionId: parentSession.id as string,
-          userId: parentSession.userId,
-          tenantId: parentSession.tenantId,
-          authMethod: parentSession.authMethod,
-        };
+        identity = await this.loadActiveSessionIdentity(session);
+        if (!identity) return null;
       }
-
-      // Activity persistence can conflict-reload the instance. Establish the
-      // authorization snapshot only after that reload has converged.
-      if (!(await session.recordActivity(this.autoExtend, this.defaultTTL))) {
-        return null;
-      }
-      const userId = session.userId;
-      const tenantId = session.tenantId;
-
-      const user = await this.userCollection.get(userId);
-      if (!user?.isActive() || !user.canHoldSession()) return null;
+      const { userId, tenantId } = session;
+      const { user, parent } = identity;
 
       let permissions: string[] = [];
       let membership: Membership | null = null;
@@ -311,6 +299,10 @@ export class SessionService {
           tenantId,
           { membership: resolvedMembership },
         );
+        // The membership can end, or the activity reload can move the row to
+        // another tenant, after the check above. Ancestor-read permissions
+        // select no membership and do not carry a session tenant.
+        if (result.membershipId === null) return null;
         permissions = Array.from(result.permissions);
         tenantAuthorization = {
           membershipId: result.membershipId,
@@ -331,7 +323,18 @@ export class SessionService {
       // this snapshot; security-bearing field changes require reconstruction.
       const current = await this.sessionCollection.findValidSession(sessionId);
       if (!current) return null;
-      if (current.userId !== userId || current.tenantId !== tenantId) continue;
+      if (
+        current.userId !== userId ||
+        current.tenantId !== tenantId ||
+        current.parentSessionId !== session.parentSessionId ||
+        current.authMethod !== session.authMethod
+      )
+        continue;
+      if (
+        parent &&
+        !(await this.sessionCollection.findValidSession(parent.sessionId))
+      )
+        return null;
 
       return {
         user,
@@ -349,6 +352,56 @@ export class SessionService {
       };
     }
     return null;
+  }
+
+  private async loadActiveSessionIdentity(
+    session: Session,
+  ): Promise<{ user: User; parent: SessionParentContext | null } | null> {
+    const user = await this.userCollection.get(session.userId);
+    if (!user?.isActive() || !user.canHoldSession()) return null;
+    if (!(await this.holdsTenant(session))) return null;
+
+    if (!session.parentSessionId) return { user, parent: null };
+    const parent = await this.sessionCollection.findValidSession(
+      session.parentSessionId,
+    );
+    if (
+      !parent ||
+      parent.isLayered() ||
+      (session.tenantId !== null && session.tenantId !== parent.tenantId)
+    )
+      return null;
+    const parentUser = await this.userCollection.get(parent.userId);
+    if (
+      !parentUser?.isActive() ||
+      !parentUser.canHoldSession() ||
+      !(await this.holdsTenant(parent)) ||
+      !(await this.holdsLayerTenant(session, parent))
+    )
+      return null;
+    return {
+      user,
+      parent: {
+        sessionId: session.parentSessionId,
+        userId: parent.userId,
+        tenantId: parent.tenantId,
+        authMethod: parent.authMethod,
+      },
+    };
+  }
+
+  /** Clearing a layer's context still depends on the device tenant's grant. */
+  private async holdsLayerTenant(
+    session: Session,
+    parent: Session,
+  ): Promise<boolean> {
+    return (
+      session.tenantId !== null ||
+      this.holdsTenant({
+        userId: session.userId,
+        tenantId: parent.tenantId,
+      })
+    );
   }
 
   /**
@@ -402,6 +455,58 @@ export class SessionService {
   }
 
   /**
+   * Whether a stored, unexpired session (live, or revoked when the membership
+   * ended) belongs to a tenant (or has a parent in one) that is no longer
+   * covered by an active or inherited membership. For callers that must not
+   * treat such a caller as anonymous. Records no activity.
+   */
+  async isSessionTenantRefused(sessionId: string): Promise<boolean> {
+    const session = await this.unexpiredSession(sessionId);
+    if (!session) return false;
+    if (!(await this.holdsTenant(session))) return true;
+    if (!session.isLayered()) return false;
+    const parent = await this.unexpiredSession(
+      session.parentSessionId as string,
+    );
+    if (!parent) return false;
+    return (
+      !(await this.holdsTenant(parent)) ||
+      !(await this.holdsLayerTenant(session, parent))
+    );
+  }
+
+  private async unexpiredSession(sessionId: string): Promise<Session | null> {
+    const live = await this.sessionCollection.findValidSession(sessionId);
+    if (live) return live;
+    const stored = await this.sessionCollection.get(sessionId);
+    return stored?.isRevoked() &&
+      stored.deviceEnrollmentBinding == null &&
+      !stored.isExpired()
+      ? stored
+      : null;
+  }
+
+  /** Whether the session names no tenant, or one its user holds. */
+  private async holdsTenant(
+    session: Pick<Session, 'userId' | 'tenantId'>,
+  ): Promise<boolean> {
+    const { userId, tenantId } = session;
+    if (!tenantId) return true;
+    const direct = await this.membershipCollection.findByUserAndTenant(
+      userId,
+      tenantId,
+    );
+    // A direct row pins the answer: an inactive one blocks inheritance.
+    if (direct) return direct.isActive();
+    const inherited = await this.permissionResolver.resolvePermissions(
+      userId,
+      tenantId,
+      { membership: null },
+    );
+    return inherited.membershipId !== null;
+  }
+
+  /**
    * Get the initialized database connection backing this session service.
    */
   getDatabase() {
@@ -412,12 +517,12 @@ export class SessionService {
    * Refresh session (extend expiry, update lastAccessed)
    */
   async refreshSession(sessionId: string): Promise<boolean> {
-    return this.sessionCollection.touch(sessionId, true, this.defaultTTL);
+    return (await this.resolveSessionContext(sessionId, true)) !== null;
   }
 
   /** Whether the stored session still validates. Records no activity. */
   async isSessionLive(sessionId: string): Promise<boolean> {
-    return (await this.sessionCollection.findValidSession(sessionId)) !== null;
+    return (await this.resolveSessionContext(sessionId, null)) !== null;
   }
 
   /**
@@ -517,7 +622,8 @@ export class SessionService {
     };
 
     const session = await this.sessionCollection.findValidSession(sessionId);
-    if (!session) return failClosed;
+    if (!session || !(await this.loadActiveSessionIdentity(session)))
+      return failClosed;
 
     // Clearing the tenant context crosses no privilege boundary, so keep the
     // existing session in place (no rotation needed).
@@ -525,6 +631,8 @@ export class SessionService {
       const ok = await this.sessionCollection.setSessionTenant(sessionId, null);
       if (!ok) return failClosed;
       const updated = await this.sessionCollection.findValidSession(sessionId);
+      if (!updated || !(await this.loadActiveSessionIdentity(updated)))
+        return failClosed;
       return {
         switched: true,
         sessionId,
@@ -570,7 +678,8 @@ export class SessionService {
         if (!ok) return failClosed;
       }
       const current = await this.sessionCollection.findValidSession(sessionId);
-      if (!current) return failClosed;
+      if (!current || !(await this.loadActiveSessionIdentity(current)))
+        return failClosed;
       await this.rememberTenant(membership);
       return { switched: true, sessionId, session: current, rotated: false };
     }
@@ -606,7 +715,16 @@ export class SessionService {
       parentSessionId: session.parentSessionId,
     });
 
-    await this.rememberTenant(membership);
+    const currentMembership =
+      await this.membershipCollection.findByUserAndTenant(
+        session.userId,
+        tenantId,
+      );
+    if (!currentMembership?.isActive()) {
+      await this.destroySession(rotated.id as string);
+      return failClosed;
+    }
+    await this.rememberTenant(currentMembership);
     return {
       switched: true,
       sessionId: rotated.id as string,

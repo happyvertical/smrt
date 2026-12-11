@@ -21,6 +21,7 @@ import {
   mountTerminalLoginPage,
   parseBearerToken,
 } from '../sveltekit/index.js';
+import { joinTenant } from './join-tenant.js';
 
 type AnyRecord = Record<string, unknown>;
 
@@ -172,6 +173,7 @@ describe('terminal-auth SvelteKit handlers', () => {
     const users = await UserCollection.create({ db: options.db });
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinTenant(options.db, user.id as string, 'tenant-1');
 
     const start = createTerminalAuthStartHandler(options);
     const token = createTerminalAuthTokenHandler(options);
@@ -229,6 +231,7 @@ describe('terminal-auth SvelteKit handlers', () => {
     const users = await UserCollection.create({ db: options.db });
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinTenant(options.db, user.id as string, 'tenant-1');
 
     const start = createTerminalAuthStartHandler(options);
     const startResponse = await start(

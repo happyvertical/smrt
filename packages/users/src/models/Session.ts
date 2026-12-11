@@ -551,9 +551,15 @@ export class Session extends SmrtObject {
   async recordActivity(
     extendTtl = false,
     ttlSeconds: SessionTtl = DEFAULT_SESSION_TTL,
+    authorizeRetry?: (session: Session) => Promise<boolean>,
   ): Promise<boolean> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      if (attempt > 0 && !(await this.reloadValidActivityState())) return false;
+      if (
+        attempt > 0 &&
+        (!(await this.reloadValidActivityState()) ||
+          (authorizeRetry && !(await authorizeRetry(this))))
+      )
+        return false;
       // A session minted with its own idle timeout slides by that timeout
       // whichever service resolves it; the caller's TTL policy applies only
       // to sessions without one.

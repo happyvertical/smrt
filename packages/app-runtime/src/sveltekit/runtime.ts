@@ -1853,7 +1853,11 @@ class TenantAuthorizingSessionService extends SessionService {
    */
   async classify(sessionId: string): Promise<'none' | 'valid' | 'rejected'> {
     const context = await super.loadSessionContext(sessionId);
-    if (!context) return 'none';
+    if (!context) {
+      return (await this.isSessionTenantRefused(sessionId))
+        ? 'rejected'
+        : 'none';
+    }
     return this.admits(context) ? 'valid' : 'rejected';
   }
 

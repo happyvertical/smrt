@@ -360,30 +360,38 @@ describe('app as its own MCP issuer (#5080)', () => {
   });
 
   it('refuses an inactive user and a lost membership on the very next call', async () => {
-    const f = await fixture('inactive');
-    const auth = createHostedMcpResourceAuth({
-      profile: 'self-hosted',
-      runtime: f.hosted,
-      env: {},
-    })()!;
-    const token = await f.issue();
-    expect((await f.call(auth, token)).ok).toBe(true);
+    const setup = async (name: string) => {
+      const f = await fixture(name);
+      const auth = createHostedMcpResourceAuth({
+        profile: 'self-hosted',
+        runtime: f.hosted,
+        env: {},
+      })()!;
+      const token = await f.issue();
+      expect((await f.call(auth, token)).ok).toBe(true);
+      return { f, call: async () => (await f.call(auth, token)).ok };
+    };
 
-    const memberships = await MembershipCollection.create({ db: f.db });
-    const [membership] = await memberships.findActiveByUser(f.owner.userId);
+    const member = await setup('lost-membership');
+    const memberships = await MembershipCollection.create({ db: member.f.db });
+    const [membership] = await memberships.findActiveByUser(
+      member.f.owner.userId,
+    );
     membership.status = MembershipStatus.SUSPENDED;
     await membership.save();
-    expect((await f.call(auth, token)).ok).toBe(false);
+    expect(await member.call()).toBe(false);
+    // The consenting session was revoked for good (#6044), its tokens with it.
     membership.status = MembershipStatus.ACTIVE;
     await membership.save();
-    expect((await f.call(auth, token)).ok).toBe(true);
+    expect(await member.call()).toBe(false);
 
-    const users = await UserCollection.create({ db: f.db });
-    const user = await users.get({ id: f.owner.userId });
+    const inactive = await setup('inactive');
+    const users = await UserCollection.create({ db: inactive.f.db });
+    const user = await users.get({ id: inactive.f.owner.userId });
     if (!user) throw new Error('user missing');
     user.status = UserStatus.SUSPENDED;
     await user.save();
-    expect((await f.call(auth, token)).ok).toBe(false);
+    expect(await inactive.call()).toBe(false);
   });
 
   it('maps app-issued sub/tenant_id by default but never trusts claims alone', async () => {

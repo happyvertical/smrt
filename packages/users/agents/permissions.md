@@ -22,8 +22,9 @@ consulted, matching direct resolution. Long-lived user/tenant caches must
 invalidate ancestor membership changes and inheritsToDescendants flips;
 request-scoped caches do not survive those requests.
 
-`loadSessionContext().tenantAuthorization` is authoritative for required-tenant
-consumers; membership null can mean inherited authority.
+`loadSessionContext()` refuses a bound tenant without active direct or inherited
+membership. `tenantAuthorization` records the accepted membership provenance
+for required-tenant consumers (#6044).
 
 4. If no membership resolved at all, apply the opt-in ancestor-read policy
    (smrt#2939): the user's ACTIVE memberships on VERIFIED DESCENDANTS of the
@@ -39,8 +40,8 @@ consumers; membership null can mean inherited authority.
    read-only; never lateral; never reached when a direct or inherited
    membership already decided. The target tenant's DENY still subtracts.
    `ancestorReadFromTenantIds` reports the contributing descendants. The grant
-   carries no membership, so `membershipId`/`tenantAuthorization.membershipId`
-   stay null and a consumer requiring a non-empty membership still refuses.
+   carries no membership, so `membershipId` stays null and a session bound to
+   that ancestor does not load (#6044).
 
 ## Permission precedence
 

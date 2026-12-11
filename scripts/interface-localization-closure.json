@@ -5326,6 +5326,14 @@
       "rationale": "Concrete runtime/HTTP/API/streaming/worker or package resolution boundary; canonical request/response ids and statuses retain identity. Resolved delta adds no stock caption under audited consumer trace. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "19fa8e957eb426b9580dff7f466e533028b15ea81cb415d07947ac1cd96fc7e6",
+          "details": {
+            "review": "The existing tenant refusal code and diagnostic are reused when restored session membership ends. No display caption changes."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -5534,7 +5542,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c2c7ae05098264feb24480bd0fe77f151acd162cd871b70f03960032f9c90393"
+      "currentSourceSha256": "19fa8e957eb426b9580dff7f466e533028b15ea81cb415d07947ac1cd96fc7e6"
     },
     {
       "path": "packages/app-runtime/src/i18n/catalogs.ts",
@@ -5679,6 +5687,14 @@
       "classification": "protocol",
       "rationale": "Concrete runtime/HTTP/API/streaming/worker or package resolution boundary; canonical request/response ids and statuses retain identity. Resolved delta adds no stock caption under audited consumer trace. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
       "evidence": [
+        {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "769ca9f0570471a9bbfdee5607bef08cb6a4929786d09a831f2341e4da7a5c82",
+          "details": {
+            "review": "The existing rejected-session protocol now distinguishes refused tenant sessions from absent sessions. No display caption changes."
+          }
+        },
         {
           "method": "Implementer source review",
           "issue": 6027,
@@ -5856,7 +5872,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "9bea9b1ba37f84f60240cf11c37d567decd49d7247366549730386b34ccb1bcc"
+      "currentSourceSha256": "769ca9f0570471a9bbfdee5607bef08cb6a4929786d09a831f2341e4da7a5c82"
     },
     {
       "path": "packages/app-runtime/src/windows-custody.ts",
@@ -153766,6 +153782,14 @@
       "rationale": "Canonical model declarations remain source data; 4 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "95528db546c124b39be9e92c32b29b1b6bd009db3bcf4c2c0a8712915ccff745",
+          "details": {
+            "review": "Membership mutation and session revocation share a transaction. Model fields, statuses, and captions remain unchanged."
+          }
+        },
+        {
           "method": "Exact model/field source identity proof",
           "fieldIdentities": [
             "@happyvertical/smrt-users:Membership.lastSelectedAt",
@@ -153785,7 +153809,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "b4ec181e7d916831c12cd789c7df62eec341ec52c179efc60b213dd210f836f5"
+      "currentSourceSha256": "95528db546c124b39be9e92c32b29b1b6bd009db3bcf4c2c0a8712915ccff745"
     },
     {
       "path": "packages/users/src/models/MembershipOverride.ts",
@@ -154108,6 +154132,14 @@
       "evidence": [
         {
           "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "f6dd984e948346cf38e7abc5373315b095bcf4fc15253c0717f539185bcde39b",
+          "details": {
+            "review": "The change guards persistence of session activity after authority changes. Model fields, statuses, and captions remain unchanged."
+          }
+        },
+        {
+          "method": "Implementer source review",
           "issue": 6027,
           "sourceSha256": "6ec99f5b27b62554ce0257353bb2d7be031dcdcde2cad5b85616d45475c3ecae",
           "details": {
@@ -154138,7 +154170,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "6ec99f5b27b62554ce0257353bb2d7be031dcdcde2cad5b85616d45475c3ecae"
+      "currentSourceSha256": "f6dd984e948346cf38e7abc5373315b095bcf4fc15253c0717f539185bcde39b"
     },
     {
       "path": "packages/users/src/models/Tenant.ts",
