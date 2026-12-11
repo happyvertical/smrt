@@ -213,6 +213,8 @@ describe('the cascade order', () => {
           gt(specificity(s), specificity(accentSelectors('light')[0])),
         ).toBe(true);
         expect(s).toContain(':not([data-palette-picked])');
+        // ...and stops matching once the provider has mounted.
+        expect(s).toContain(':not([data-palette-hydrated])');
       }
       // The primary family beats the inline `primaryColor` for that window...
       expect(rule.body).toMatch(

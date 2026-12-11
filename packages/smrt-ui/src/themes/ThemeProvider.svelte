@@ -751,6 +751,7 @@ $effect(() => {
   data-color-scheme={inheritingUntilMount ? undefined : resolvedScheme}
   data-palette={paletteStamp}
   data-palette-picked={pickActs ? '' : undefined}
+  data-palette-hydrated={mounted ? '' : undefined}
   data-contrast={resolvedContrast}
   data-forced-colors={resolvedContrast === 'forced' ? '' : undefined}
   data-density={config.density}

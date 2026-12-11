@@ -24,7 +24,9 @@
  * would redeclare the unpicked colours (and an inline `primaryColor`). The rule
  * keyed on `html[data-palette-picked]` repaints the element until the provider
  * stamps its own attributes; its primary family is `!important` to beat an
- * inline `primaryColor` for that window only.
+ * inline `primaryColor` for that window only. The window ends when the
+ * provider mounts and stamps `data-palette-hydrated` on its root, so the rule
+ * cannot outlive hydration (a `scope="local"` provider never clears `<html>`).
  */
 
 import { generateThemePaletteVariables } from './palette-tokens.js';
@@ -37,6 +39,11 @@ import type { Theme } from './types.js';
 export const paletteAttribute = 'data-palette';
 /** Attribute present when the effective palette is the user's own pick. */
 export const palettePickedAttribute = 'data-palette-picked';
+/**
+ * Attribute ThemeProvider puts on its root once it has mounted, ending the
+ * pre-hydration rule's window whatever `<html>` still carries.
+ */
+export const paletteHydratedAttribute = 'data-palette-hydrated';
 
 /** The tokens a `primaryColor` override also sets; `!important` pre-hydration. */
 const PRIMARY_FAMILY = new Set([
@@ -113,7 +120,7 @@ export function generatePaletteCSS(
         `${selectors.join(',\n')} {\n${declarations(variables, false)}\n}`,
       );
       blocks.push(
-        `html[${palettePickedAttribute}][${paletteAttribute}="${id}"] .smrt-theme-provider__root:not([${palettePickedAttribute}])[data-color-scheme="${scheme}"]${group.where} {\n${declarations(variables, true)}\n}`,
+        `html[${palettePickedAttribute}][${paletteAttribute}="${id}"] .smrt-theme-provider__root:not([${palettePickedAttribute}]):not([${paletteHydratedAttribute}])[data-color-scheme="${scheme}"]${group.where} {\n${declarations(variables, true)}\n}`,
       );
     }
   }
