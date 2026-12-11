@@ -3442,6 +3442,7 @@ dependencies = [
  "flate2",
  "getrandom 0.3.4",
  "libc",
+ "objc2-foundation",
  "object",
  "plist",
  "regex",
@@ -3458,6 +3459,8 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "ureq",
+ "window-vibrancy",
+ "windows-version",
 ]
 
 [[package]]

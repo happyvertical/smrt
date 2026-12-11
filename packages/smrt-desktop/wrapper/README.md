@@ -797,3 +797,23 @@ unchanged. Trusted main-frame download anchors enter this preview flow. WebKit's
 download delegate remains absent, preserving its pre-request cancellation for
 all other download requests; destination callbacks cannot enforce origin before
 the response. Native popups without the guarded main-frame capability are denied.
+
+## Optional native window materials
+
+Product `theme.windowMaterial` is opt-in and defaults to `none`. `auto` selects
+AppKit UnderWindowBackground vibrancy on macOS 10.14+ or Mica on Windows 11
+22H2 (build 22621)+. Explicit `vibrancy`, `mica`, and `acrylic` apply only on
+their supported platform; Acrylic is never selected automatically. Linux,
+older/unknown versions, and native application failures remain opaque. Native
+decorations remain enabled. The local loopback window alone uses this path;
+the cloud window remains opaque. Mica is wallpaper-derived, not a live view
+through to other windows. Acrylic needs real-hardware drag/resize verification.
+
+NSVisualEffectView is public AppKit, but the locked Wry WKWebView transparency
+path uses the private `drawsBackground` selector. This option targets direct
+download builds; it is unsuitable for Mac App Store distribution without a
+separately audited public-API compositing path or an opaque build. The locked
+Tauri 2.12.5 no longer requires its legacy `macos-private-api` feature/config
+flag for this path. Signing and notarization are unchanged and need installed
+release verification; successful compilation proves neither acceptance nor
+notarization.

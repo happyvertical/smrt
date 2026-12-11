@@ -537,6 +537,13 @@ fn build_local_window(
     app: &tauri::App,
     main_config: &tauri::utils::config::WindowConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let preference = crate::appearance::Preference::from_config(app.config())?;
+    let material = crate::appearance::available(preference);
+    let mut main_config = main_config.clone();
+    main_config.transparent = material != crate::appearance::Material::None;
+    main_config.window_effects = None;
+    // Keep the OS-owned titlebar, caption buttons and resize affordances.
+    main_config.decorations = true;
     app.manage(crate::document_ui::Documents::default());
     let documents_enabled = app
         .config()
@@ -558,7 +565,7 @@ fn build_local_window(
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, main_config)?;
+    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?;
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -574,33 +581,37 @@ fn build_local_window(
     // Keep WebKit's download delegate absent: its shouldPerformDownload
     // path bypasses navigation policy before response-time download callbacks.
     // Trusted main-frame anchors use the guarded native retrieval instead.
-    main.on_navigation(move |url| {
-        // Opt-out products retain the original navigation and popup behavior.
-        if !documents_enabled {
-            return true;
-        }
-        if url.scheme() == "smrt-private-document" {
-            crate::document_ui::action(&nav_app, url);
-            return false;
-        }
-        if url.scheme() == "tauri"
-            || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
-        {
-            return true;
-        }
-        nav_app
-            .state::<crate::document_ui::Documents>()
-            .origin
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|origin| {
-                url.origin() == origin.origin()
-                    && url.username().is_empty()
-                    && url.password().is_none()
-            })
-    })
-    .build()?;
+    let window = main
+        .on_navigation(move |url| {
+            // Opt-out products retain the original navigation and popup behavior.
+            if !documents_enabled {
+                return true;
+            }
+            if url.scheme() == "smrt-private-document" {
+                crate::document_ui::action(&nav_app, url);
+                return false;
+            }
+            if url.scheme() == "tauri"
+                || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
+            {
+                return true;
+            }
+            nav_app
+                .state::<crate::document_ui::Documents>()
+                .origin
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|origin| {
+                    url.origin() == origin.origin()
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                })
+        })
+        .build()?;
+    if material != crate::appearance::Material::None {
+        crate::appearance::apply(&window, material);
+    }
     Ok(())
 }
 
@@ -636,6 +647,8 @@ fn setup(
     let cloud_mode = cloud.is_some();
     if let Some((origin, profile_id)) = cloud {
         let log_line = origin.log_line();
+        main_config.transparent = false;
+        main_config.window_effects = None;
         main_config.label = CLOUD_WINDOW.into();
         main_config.url = origin.window_url();
         tauri::WebviewWindowBuilder::from_config(app, &main_config)?
