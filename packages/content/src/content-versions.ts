@@ -152,7 +152,9 @@ export class ContentVersionCollection extends SmrtCollection<ContentVersion> {
       source: content.source,
       original_url: content.original_url,
       language: content.language,
-      tags: [...content.tags],
+      tags: Array.isArray(content.tags)
+        ? content.tags.filter((tag) => typeof tag === 'string')
+        : [],
       category: content.category,
       status: content.status,
       state: content.state,
