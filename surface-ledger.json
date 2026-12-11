@@ -861,6 +861,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./local-help",
+    "issue": 6132,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./start",
+      "@happyvertical/smrt-app-shell#./embed",
+      "@happyvertical/smrt-manual#."
+    ],
+    "reason": "Product startup needs a side-effect-free entry to select its on-device Help provider before importing the shell's start or embed entry, which initialize the server on import. The manual package owns navigation and retrieval."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./manifest",
     "grandfathered": true
   },

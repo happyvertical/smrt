@@ -484,6 +484,9 @@ importers:
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
+      '@happyvertical/smrt-desktop':
+        specifier: workspace:*
+        version: link:../smrt-desktop
       '@happyvertical/smrt-features':
         specifier: workspace:*
         version: link:../features

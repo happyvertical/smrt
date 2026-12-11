@@ -909,6 +909,27 @@ export const M = defineMessages({
   'app_shell.attention.kind_change': 'Change waiting to apply',
   'app_shell.help.title': 'Help',
   'app_shell.help.chapters': 'Help chapters',
+  'app_shell.help.question': 'Question about using this app',
+  'app_shell.help.ask': 'Ask Help',
+  'app_shell.help.cancel': 'Cancel',
+  'app_shell.help.searching': 'Finding an answer in Help…',
+  'app_shell.help.no_coverage':
+    'Help does not cover that question. Try different wording or browse the chapters.',
+  'app_shell.help.failed':
+    'Ask Help could not finish. Try again or browse the chapters.',
+  'app_shell.help.incomplete':
+    'The answer was incomplete. Try a shorter question or browse the chapters.',
+  'app_shell.help.timeout':
+    'The local model took too long. Try again or browse the chapters.',
+  'app_shell.help.cancelled': 'Question cancelled.',
+  'app_shell.help.browse_help':
+    'Ask Help needs an available on-device model. You can still browse the chapters.',
+  'app_shell.help.install_model':
+    'Finish setting up the local model in your desktop app or browse the chapters.',
+  'app_shell.help.wait':
+    'The local model is getting ready. Try again in a moment or browse the chapters.',
+  'app_shell.help.enable_apple_intelligence':
+    'Turn on Apple Intelligence in System Settings or browse the chapters.',
   'app_shell.reports.is_not_e1bf15': 'is not',
   'app_shell.reports.is_more_than_cc0e5f': 'is more than',
   'app_shell.reports.is_at_least_d65b49': 'is at least',

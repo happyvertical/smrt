@@ -938,6 +938,27 @@ export const spanishMessages = {
   'app_shell.attention.kind_change': 'Cambio pendiente de aplicar',
   'app_shell.help.title': 'Ayuda',
   'app_shell.help.chapters': 'Capítulos de ayuda',
+  'app_shell.help.question': 'Pregunta sobre cómo usar esta aplicación',
+  'app_shell.help.ask': 'Preguntar a Ayuda',
+  'app_shell.help.cancel': 'Cancelar',
+  'app_shell.help.searching': 'Buscando una respuesta en Ayuda…',
+  'app_shell.help.no_coverage':
+    'Ayuda no cubre esa pregunta. Prueba a formularla de otra manera o consulta los capítulos.',
+  'app_shell.help.failed':
+    'Ayuda no pudo responder. Inténtalo de nuevo o consulta los capítulos.',
+  'app_shell.help.incomplete':
+    'La respuesta quedó incompleta. Prueba con una pregunta más corta o consulta los capítulos.',
+  'app_shell.help.timeout':
+    'El modelo local tardó demasiado. Inténtalo de nuevo o consulta los capítulos.',
+  'app_shell.help.cancelled': 'Pregunta cancelada.',
+  'app_shell.help.browse_help':
+    'Preguntar a Ayuda requiere un modelo disponible en el dispositivo. Puedes consultar los capítulos.',
+  'app_shell.help.install_model':
+    'Termina de configurar el modelo local en la aplicación de escritorio o consulta los capítulos.',
+  'app_shell.help.wait':
+    'El modelo local se está preparando. Vuelve a intentarlo en un momento o consulta los capítulos.',
+  'app_shell.help.enable_apple_intelligence':
+    'Activa Apple Intelligence en Ajustes del Sistema o consulta los capítulos.',
   'app_shell.reports.is_not_e1bf15': 'no es',
   'app_shell.reports.is_more_than_cc0e5f': 'es mayor que',
   'app_shell.reports.is_at_least_d65b49': 'es al menos',

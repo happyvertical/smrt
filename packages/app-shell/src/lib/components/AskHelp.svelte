@@ -1,0 +1,132 @@
+<script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { onDestroy } from 'svelte';
+import { M } from '../../i18n/messages.js';
+import { type HelpReply, MAX_HELP_QUESTION } from '../help.js';
+
+const { t } = useI18n();
+const id = $props.id();
+
+const message = {
+  'no-coverage': M['app_shell.help.no_coverage'],
+  failed: M['app_shell.help.failed'],
+  incomplete: M['app_shell.help.incomplete'],
+  timeout: M['app_shell.help.timeout'],
+  cancelled: M['app_shell.help.cancelled'],
+  'browse-help': M['app_shell.help.browse_help'],
+  'install-model': M['app_shell.help.install_model'],
+  wait: M['app_shell.help.wait'],
+  'enable-apple-intelligence': M['app_shell.help.enable_apple_intelligence'],
+};
+
+let question = $state('');
+let pending = $state<AbortController>();
+let reply = $state<HelpReply>();
+
+function cancel() {
+  pending?.abort();
+  pending = undefined;
+  reply = { status: 'cancelled' };
+}
+
+onDestroy(() => pending?.abort());
+
+async function ask(event: SubmitEvent) {
+  event.preventDefault();
+  if (pending || !question.trim()) return;
+  const controller = new AbortController();
+  pending = controller;
+  reply = undefined;
+  try {
+    const response = await fetch('/api/shell/help/ask', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('Ask Help failed.');
+    const data = (await response.json()) as HelpReply;
+    if (pending === controller) reply = data;
+  } catch {
+    if (pending === controller) reply = { status: 'failed' };
+  } finally {
+    if (pending === controller) pending = undefined;
+  }
+}
+</script>
+
+<form class="ask-help" onsubmit={ask}>
+  <label for={id}>{t(M['app_shell.help.question'])}</label>
+  <div class="ask-controls">
+    <input
+      {id}
+      required
+      bind:value={question}
+      maxlength={MAX_HELP_QUESTION}
+      disabled={!!pending}
+    />
+    <Button type="submit" disabled={!!pending || !question.trim()}>
+      {t(M['app_shell.help.ask'])}
+    </Button>
+    {#if pending}
+      <Button variant="secondary" type="button" onclick={cancel}>
+        {t(M['app_shell.help.cancel'])}
+      </Button>
+    {/if}
+  </div>
+  <div role="status">
+    {#if pending}
+      <p>{t(M['app_shell.help.searching'])}</p>
+    {:else if reply?.status === 'answer'}
+      <ul>
+        {#each reply.excerpts as { heading, chapterTitle, quote, url }}
+          <li>
+            <blockquote>{quote}</blockquote>
+            <a href={url}>{chapterTitle}{heading === chapterTitle ? '' : ` · ${heading}`}</a>
+          </li>
+        {/each}
+      </ul>
+    {:else if reply}
+      <p>{t(message[reply.status === 'unavailable' ? reply.action : reply.status])}</p>
+    {/if}
+  </div>
+</form>
+
+<style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .ask-help {
+    display: grid;
+    gap: var(--smrt-spacing-xs);
+    margin-block-end: var(--smrt-spacing-xl);
+    padding-block-end: var(--smrt-spacing-md);
+    border-block-end: 1px solid var(--smrt-color-outline-variant);
+  }
+  .ask-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-sm);
+  }
+  input {
+    flex: 1 1 16rem;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: var(--smrt-spacing-sm);
+    font: inherit;
+    color: inherit;
+    background: var(--smrt-color-surface);
+    border: 1px solid var(--smrt-color-outline);
+    border-radius: var(--smrt-radius-sm);
+  }
+  li + li {
+    margin-block-start: var(--smrt-spacing-md);
+  }
+  blockquote {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+</style>

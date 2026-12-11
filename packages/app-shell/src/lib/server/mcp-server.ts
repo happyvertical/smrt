@@ -8,7 +8,11 @@ import {
   type McpAppServer,
 } from '@happyvertical/smrt-app-mcp';
 import { dispatchTool, shellMcpServer } from './catalog.ts';
-import { PolicyError, type Principal } from './owner.ts';
+import { shellProfile } from './host.ts';
+import { HttpError } from './http.ts';
+import { ASK_HELP_TOOL, answerLocalHelp } from './local-help.ts';
+import { productManual } from './manual.ts';
+import { isOwner, PolicyError, type Principal } from './owner.ts';
 import { ownerError, ownerSafe } from './owner-text.ts';
 import { authorizeCall, toolsFor } from './policy.ts';
 import { type CallScope, LIVE_SCOPE } from './target.ts';
@@ -41,7 +45,7 @@ export type ScopeResolver = (
 
 export function createShellMcpServer(
   resolveScope: ScopeResolver = () => LIVE_SCOPE,
-  options: { tools?: 'none' } = {},
+  options: { tools?: 'none'; localHelp?: boolean } = {},
 ): McpAppServer {
   return {
     get serverInfo() {
@@ -58,20 +62,49 @@ export function createShellMcpServer(
       const tools = await ownerSafe('mcp tools/list', async () =>
         toolsFor(who, who ? await resolveScope(who) : LIVE_SCOPE),
       );
-      return tools.map(({ name, description, inputSchema, annotations }) => ({
-        name,
-        description,
-        inputSchema,
-        ...(annotations ? { annotations } : {}),
-      })) as never;
+      const includeHelp =
+        options.localHelp &&
+        who &&
+        (await isOwner(who)) &&
+        (await shellProfile()) === 'local' &&
+        productManual();
+      const advertised = includeHelp
+        ? [
+            ...tools.filter((tool) => tool.name !== ASK_HELP_TOOL.name),
+            ASK_HELP_TOOL,
+          ]
+        : tools;
+      return advertised.map(
+        ({ name, description, inputSchema, annotations }) => ({
+          name,
+          description,
+          inputSchema,
+          ...(annotations ? { annotations } : {}),
+        }),
+      ) as never;
     },
-    async callTool({ name, arguments: args, principal }) {
+    async callTool({ name, arguments: args, principal, signal }) {
       if (options.tools === 'none')
         throw new McpAccessError(
           403,
           'Workbook planning cannot use app tools.',
         );
       const who = asPrincipal(principal);
+      // The explicit Help operation is independent of the user's app catalog,
+      // which would require opening the app definition and engine.
+      if (options.localHelp && name === ASK_HELP_TOOL.name) {
+        try {
+          const reply = await answerLocalHelp(who, args ?? {}, signal);
+          return {
+            content: [{ type: 'text', text: JSON.stringify(reply) }],
+            structuredContent: reply,
+          };
+        } catch (error) {
+          if (error instanceof HttpError)
+            throw new McpAccessError(error.status, error.message);
+          denied(error);
+        }
+      }
       let tool: Awaited<ReturnType<typeof authorizeCall>>;
       let scope: CallScope = LIVE_SCOPE;
       try {

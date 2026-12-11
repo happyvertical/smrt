@@ -405,6 +405,7 @@ describe('mountMcpRoute', () => {
     expect(callInput).toEqual({
       name: 'application_list',
       arguments: { limit: 1 },
+      signal: expect.any(AbortSignal),
       principal: null,
     });
   });
