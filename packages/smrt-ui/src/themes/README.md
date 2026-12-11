@@ -4,7 +4,7 @@ A comprehensive, multi-theme system for SMRT Svelte with support for Material De
 
 ## Features
 
-- **5 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), SMRT (dark-first amber instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent)
+- **5 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), SMRT (dark-first blue instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent)
 - **Light & Dark Modes**: Automatic system detection with manual override
 - **Runtime Theme Switching**: Change themes without page reload
 - **CSS Custom Properties**: Full theming via CSS variables
@@ -469,10 +469,10 @@ Google AI Studio-inspired flat design with minimal aesthetics.
 ### SMRT
 
 Dark-first "engineering instrument panel" theme adapted from happyvertical.com:
-an amber signal accent (`#ff7a1a`) on near-black surfaces, hairline outlines,
+a blue signal accent (`#6ea8ff` dark, `#2563eb` light) on near-black surfaces, hairline outlines,
 deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 
-- **Colors**: Near-black engineering surfaces, signal-amber primary, SMRT-violet
+- **Colors**: Near-black engineering surfaces, signal-blue primary, SMRT-violet
   tertiary, cool slate neutrals
 - **Elevation**: Deep, soft, low-spread drop shadows with a hairline inset
 - **Typography**: Space Grotesk display (tight, negative tracking) over Inter body
@@ -496,13 +496,13 @@ deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 
 ```html
 <section class="smrt-grid-bg">Faint engineering-grid background</section>
-<div class="smrt-accent-wash">Soft amber radial wash</div>
-<span class="smrt-livedot"></span> <!-- pulsing amber status dot -->
+<div class="smrt-accent-wash">Soft accent radial wash</div>
+<span class="smrt-livedot"></span> <!-- pulsing accent status dot -->
 <span class="smrt-label">// SECTION</span> <!-- mono, uppercase, tracked -->
 <div class="smrt-readout"><div class="smrt-readout-row">…</div></div>
 <div class="smrt-terminal"><pre>$ smrt …</pre></div>
 <div class="smrt-scope"><span class="smrt-scope-fill" style="width:42%"></span></div>
-<span class="smrt-glow">amber drop glow</span>
+<span class="smrt-glow">accent drop glow</span>
 ```
 
 ### HappyVertical ("Day Shift")
@@ -779,7 +779,7 @@ should consume these, not tertiary.
 | Material | `#121316` / `#1b1c20` / `#26282c` / `#34363a` (M3 tonal, no borders needed; control border is transparent) | contact + ambient; dark adds the inset highlight | .08 / .12 / .12 | radius md / sm, 2.75rem |
 | Glass | `#0b0b0f` ground; panel 72% and popover 88% frosted glass, input a recessed 28% black well; blur 20px, saturation 180% | softest, widest ambient | .10 / .14 / .14 | radius lg / md, 2.75rem |
 | Studio | `#131416` / `#131416` / `#1c1d20` / `#292a2d` (flat, crisp hairlines, panel equals ground) | elevation 1 is the hairline; tight shadows | .06 / .10 / .10 | radius 0.375rem / sm, 2.5rem |
-| smrt | `#0b0c0e` / `#121417` / `#181b1f` / `#1d2126` (instrument dark, amber signal, steel-blue info) | elevation 1 is the hairline; calm two-layer shadows (no far-spread) | .10 / .16 / .14 | radius sm, 2.5rem |
+| smrt | `#0b0c0e` / `#121417` / `#181b1f` / `#1d2126` (instrument dark, blue signal, steel-blue info) | elevation 1 is the hairline; calm two-layer shadows (no far-spread) | .10 / .16 / .14 | radius sm, 2.5rem |
 | Day Shift | enamel ground, faceplate panel, control a hair lighter, raised = faceplate; hairlines are the bezel | elevation 1 is the bezel hairline; minimal | .06 / .10 / .10 | radius md (6px) / sm, 2.5rem |
 
 Elevation 2 to 5 are two-layer shadows built with `shadow()` in `shared.ts`: a contact

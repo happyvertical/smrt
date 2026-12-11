@@ -2,8 +2,8 @@
  * SMRT Theme
  *
  * Dark-first "engineering instrument panel" theme adapted from the
- * happyvertical.com workbench look: near-black surfaces, an amber signal
- * accent (`#ff7a1a`), hairline outlines, deep low shadows, and a
+ * happyvertical.com workbench look: near-black surfaces, a blue signal
+ * accent (`#6ea8ff` dark, `#2563eb` light), hairline outlines, deep low shadows, and a
  * Space Grotesk / Inter / JetBrains Mono type stack.
  *
  * Depth is calm: two-layer shadows (contact + short ambient) and graphite surface
@@ -41,16 +41,15 @@ const DISPLAY_FONT = '"Space Grotesk", system-ui, -apple-system, sans-serif';
 /**
  * SMRT light color palette.
  *
- * The instrument aesthetic is dark-first; the light scheme keeps the amber
- * signal (darkened to `#e35d12` for contrast on white) over cool paper greys,
- * mirroring happyvertical.com's `[data-theme='light']` workbench.
+ * The instrument aesthetic is dark-first; the light scheme uses the blue
+ * signal (`#2563eb`, white text at 5.2:1) over cool paper greys.
  */
 const lightColors: ColorPalette = {
-  // Primary - Signal amber (darkened for light-surface contrast)
-  primary: '#e35d12',
+  // Primary - Signal blue
+  primary: '#2563eb',
   onPrimary: '#ffffff',
-  primaryContainer: '#ffe6d4',
-  onPrimaryContainer: '#7a2e00',
+  primaryContainer: '#dbe7ff',
+  onPrimaryContainer: '#0b2a6b',
 
   // Secondary - Cool slate
   secondary: '#5b6470',
@@ -64,7 +63,7 @@ const lightColors: ColorPalette = {
   tertiaryContainer: '#e7e0ff',
   onTertiaryContainer: '#3a2b8c',
 
-  // Info - Steel blue, distinct from the amber signal and the violet tertiary
+  // Info - Steel blue, distinct from the blue signal and the violet tertiary
   info: '#2c6a96',
   onInfo: '#ffffff',
   infoContainer: '#dcebf5',
@@ -116,7 +115,7 @@ const lightColors: ColorPalette = {
   // Inverse
   inverseSurface: '#14171c',
   inverseOnSurface: '#f4f6f8',
-  inversePrimary: '#ff7a1a',
+  inversePrimary: '#6ea8ff',
 
   // Effects
   shadow: 'rgba(20, 26, 36, 0.28)',
@@ -127,14 +126,14 @@ const lightColors: ColorPalette = {
  * SMRT dark color palette (default).
  *
  * Near-black engineering surfaces (`#0b0c0e` base, `#121417` panels) with the
- * full-strength amber signal `#ff7a1a` and hairline outlines.
+ * blue signal `#6ea8ff` and hairline outlines.
  */
 const darkColors: ColorPalette = {
-  // Primary - Signal amber
-  primary: '#ff7a1a',
-  onPrimary: '#1a0e02',
-  primaryContainer: '#2a1a0c',
-  onPrimaryContainer: '#ffb784',
+  // Primary - Signal blue (on-primary navy clears 4.5:1)
+  primary: '#6ea8ff',
+  onPrimary: '#0b1a33',
+  primaryContainer: '#14233d',
+  onPrimaryContainer: '#b7d3ff',
 
   // Secondary - Cool slate
   secondary: '#9aa3af',
@@ -148,7 +147,7 @@ const darkColors: ColorPalette = {
   tertiaryContainer: '#2a2350',
   onTertiaryContainer: '#ddd4ff',
 
-  // Info - Steel blue, distinct from the amber signal and the violet tertiary
+  // Info - Steel blue, distinct from the blue signal and the violet tertiary
   info: '#6fa8d6',
   onInfo: '#08202f',
   infoContainer: '#162a39',
@@ -198,7 +197,7 @@ const darkColors: ColorPalette = {
   // Inverse
   inverseSurface: '#edeff2',
   inverseOnSurface: '#14171c',
-  inversePrimary: '#b34d00',
+  inversePrimary: '#1d4ed8',
 
   // Effects
   shadow: 'rgba(0, 0, 0, 0.8)',

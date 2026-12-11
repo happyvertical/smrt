@@ -3,7 +3,7 @@
  * SMRT Theme CSS
  *
  * Static CSS for the SMRT theme — a dark-first "engineering instrument panel"
- * look (amber signal accent on near-black surfaces) adapted from
+ * look (blue signal accent on near-black surfaces) adapted from
  * happyvertical.com. Import at build time for SSR or when JS theming is not
  * needed.
  *
@@ -24,10 +24,10 @@
   --smrt-theme-name: s-m-r-t;
   --smrt-color-scheme: light;
   --smrt-font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --smrt-color-primary: #e35d12;
+  --smrt-color-primary: #2563eb;
   --smrt-color-on-primary: #ffffff;
-  --smrt-color-primary-container: #ffe6d4;
-  --smrt-color-on-primary-container: #7a2e00;
+  --smrt-color-primary-container: #dbe7ff;
+  --smrt-color-on-primary-container: #0b2a6b;
   --smrt-color-secondary: #5b6470;
   --smrt-color-on-secondary: #ffffff;
   --smrt-color-secondary-container: #e7eaee;
@@ -69,7 +69,7 @@
   --smrt-color-outline-variant: #dfe3e8;
   --smrt-color-inverse-surface: #14171c;
   --smrt-color-inverse-on-surface: #f4f6f8;
-  --smrt-color-inverse-primary: #ff7a1a;
+  --smrt-color-inverse-primary: #6ea8ff;
   --smrt-color-shadow: rgba(20, 26, 36, 0.28);
   --smrt-color-scrim: rgba(0, 0, 0, 0.5);
   --smrt-typography-display-large-size: 3.5rem;
@@ -297,10 +297,10 @@
   --smrt-theme-name: s-m-r-t;
   --smrt-color-scheme: dark;
   --smrt-font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --smrt-color-primary: #ff7a1a;
-  --smrt-color-on-primary: #1a0e02;
-  --smrt-color-primary-container: #2a1a0c;
-  --smrt-color-on-primary-container: #ffb784;
+  --smrt-color-primary: #6ea8ff;
+  --smrt-color-on-primary: #0b1a33;
+  --smrt-color-primary-container: #14233d;
+  --smrt-color-on-primary-container: #b7d3ff;
   --smrt-color-secondary: #9aa3af;
   --smrt-color-on-secondary: #14171c;
   --smrt-color-secondary-container: #23272e;
@@ -342,7 +342,7 @@
   --smrt-color-outline-variant: #23272e;
   --smrt-color-inverse-surface: #edeff2;
   --smrt-color-inverse-on-surface: #14171c;
-  --smrt-color-inverse-primary: #b34d00;
+  --smrt-color-inverse-primary: #1d4ed8;
   --smrt-color-shadow: rgba(0, 0, 0, 0.8);
   --smrt-color-scrim: rgba(0, 0, 0, 0.7);
   --smrt-typography-display-large-size: 3.5rem;
@@ -569,7 +569,7 @@
  * The "engineering instrument panel" motifs from happyvertical.com, expressed
  * against the SMRT theme tokens. Add these classes to your own markup — they
  * are not applied automatically. They read best under `data-theme="smrt"`,
- * where `--smrt-color-primary` is the signal amber.
+ * where `--smrt-color-primary` is the signal blue.
  * ========================================================================== */
 
 /* Faint engineering-grid background with a radial fade.
@@ -597,7 +597,7 @@
   z-index: 1;
 }
 
-/* Amber wash — a soft radial accent glow behind a hero/section. */
+/* Accent wash — a soft radial accent glow behind a hero/section. */
 .smrt-accent-wash {
   background:
     radial-gradient(
@@ -608,7 +608,7 @@
     var(--smrt-color-background);
 }
 
-/* Glow utility — amber drop glow for marks, logos, key controls. */
+/* Glow utility — accent drop glow for marks, logos, key controls. */
 .smrt-glow {
   box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--smrt-color-primary) 45%, transparent);
 }
@@ -631,14 +631,14 @@
   width: 0;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--smrt-color-primary) 80%, #b34d00),
+    color-mix(in srgb, var(--smrt-color-primary) 80%, #1d4ed8),
     var(--smrt-color-primary)
   );
   box-shadow: 0 0 10px color-mix(in srgb, var(--smrt-color-primary) 70%, transparent);
   transition: width 1.1s var(--smrt-easing-emphasized);
 }
 
-/* Live status dot — pulsing amber indicator. */
+/* Live status dot — pulsing accent indicator. */
 .smrt-livedot {
   display: inline-block;
   width: 7px;
