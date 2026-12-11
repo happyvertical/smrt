@@ -95,24 +95,26 @@ const {
    * The `outlined` variant always draws its outline.
    */
   .smrt-card__root {
-    background: var(--smrt-card-background, var(--smrt-surface-panel));
-    border-radius: var(--smrt-radius-medium);
+    -webkit-backdrop-filter: var(--smrt-panel-backdrop-filter);
+    backdrop-filter: var(--smrt-panel-backdrop-filter);
+    background: var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-surface-panel)));
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
     transition: all var(--smrt-duration-short2) var(--smrt-easing-standard);
   }
   .smrt-card__default {
     border: var(--smrt-card-border, var(--smrt-hairline));
-    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    box-shadow: var(--smrt-card-shadow, var(--smrt-panel-rim, var(--smrt-inset-highlight)));
   }
   .smrt-card__outlined {
     border: var(--smrt-hairline-strong);
-    box-shadow: var(--smrt-inset-highlight);
+    box-shadow: var(--smrt-panel-rim, var(--smrt-inset-highlight));
   }
   .smrt-card__elevated {
     border: var(--smrt-card-border, var(--smrt-hairline));
-    box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-2);
+    box-shadow: var(--smrt-panel-rim, var(--smrt-inset-highlight)), var(--smrt-elevation-2);
   }
   .smrt-card__hoverable:hover {
-    box-shadow: var(--smrt-inset-highlight), var(--smrt-elevation-3);
+    box-shadow: var(--smrt-panel-rim, var(--smrt-inset-highlight)), var(--smrt-elevation-3);
     transform: translateY(-2px);
   }
   .smrt-card__header {
@@ -121,8 +123,8 @@ const {
   .smrt-card__footer {
     border-top: var(--smrt-card-divider, var(--smrt-hairline));
     background: var(--smrt-surface-sunken);
-    border-bottom-left-radius: var(--smrt-radius-medium);
-    border-bottom-right-radius: var(--smrt-radius-medium);
+    border-bottom-left-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
+    border-bottom-right-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
   }
 }
 </style>

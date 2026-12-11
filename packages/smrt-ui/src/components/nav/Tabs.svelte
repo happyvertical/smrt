@@ -425,7 +425,7 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
     color: var(--smrt-color-on-surface-variant);
     background: transparent;
     border: none;
-    border-radius: var(--smrt-control-radius) var(--smrt-control-radius) 0 0;
+    border-radius: var(--smrt-tab-radius) var(--smrt-tab-radius) 0 0;
     transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
   }
   .smrt-tabs__sm .smrt-tabs__tab-button {
@@ -474,7 +474,7 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
     opacity: 1;
   }
   .smrt-tabs__tab-badge {
-    border-radius: 999px;
+    border-radius: var(--smrt-radius-full);
     background: var(--smrt-surface-sunken);
     color: var(--smrt-color-on-surface);
     font: var(--smrt-typography-label-small-font);
@@ -488,7 +488,7 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
     scrollbar-width: thin;
   }
   .smrt-tabs__tab-link {
-    border-radius: var(--smrt-control-radius) var(--smrt-control-radius) 0 0;
+    border-radius: var(--smrt-tab-radius) var(--smrt-tab-radius) 0 0;
     border-bottom: 2px solid transparent;
     color: var(--smrt-color-on-surface-variant);
     font: var(--smrt-typography-title-small-font);
@@ -496,7 +496,7 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
     text-decoration: none;
   }
   .smrt-tabs__links.smrt-tabs__sm .smrt-tabs__tab-link {
-    border-radius: var(--smrt-control-radius-small) var(--smrt-control-radius-small) 0 0;
+    border-radius: var(--smrt-tab-radius-small) var(--smrt-tab-radius-small) 0 0;
     font: var(--smrt-typography-label-large-font);
   }
   .smrt-tabs__links.smrt-tabs__lg .smrt-tabs__tab-link {
@@ -521,7 +521,7 @@ function handleKeydown(event: KeyboardEvent, tabId: string) {
     outline-offset: calc(var(--smrt-focus-ring-width) * -1);
   }
   .smrt-tabs__tab-dot {
-    border-radius: 999px;
+    border-radius: var(--smrt-radius-full);
     background: var(--smrt-color-primary);
   }
   .smrt-tabs__more-menu {

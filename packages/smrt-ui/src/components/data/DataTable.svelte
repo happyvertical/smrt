@@ -2215,6 +2215,12 @@ $effect(() => {
 }
 
 @layer smrt.theme {
+  .smrt-data-table__container {
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-none));
+    box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0));
+    -webkit-backdrop-filter: var(--smrt-panel-backdrop-filter);
+    backdrop-filter: var(--smrt-panel-backdrop-filter);
+  }
   .smrt-data-table__container--overflowing:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);

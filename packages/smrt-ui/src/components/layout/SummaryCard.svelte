@@ -149,16 +149,18 @@ const valueColorClass = $derived.by(() => {
 
 @layer smrt.theme {
   .smrt-summary-card__root {
-    background-color: var(--smrt-color-surface-container-low);
-    border-radius: var(--smrt-radius-lg);
+    -webkit-backdrop-filter: var(--smrt-panel-backdrop-filter);
+    backdrop-filter: var(--smrt-panel-backdrop-filter);
+    background-color: var(--smrt-panel-fill, var(--smrt-color-surface-container-low));
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-lg));
     text-decoration: none;
     color: var(--smrt-color-on-surface);
     transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: var(--smrt-elevation-1);
+    box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0)), var(--smrt-elevation-1);
   }
   .smrt-summary-card__clickable:hover {
     background-color: var(--smrt-color-surface-container-high);
-    box-shadow: var(--smrt-elevation-2);
+    box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0)), var(--smrt-elevation-2);
   }
   .smrt-summary-card__root.smrt-summary-card__highlight {
     background-color: var(--smrt-color-secondary-container);

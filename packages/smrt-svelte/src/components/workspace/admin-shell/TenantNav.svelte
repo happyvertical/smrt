@@ -1041,7 +1041,7 @@ function layerPanelId(id: string): string {
   .smrt-tenant-nav :global(.smrt-tenant-nav__action),
   .smrt-tenant-nav :global(.smrt-tenant-nav__layer-toggle) {
     color: var(--smrt-color-on-surface-variant);
-    border-radius: var(--smrt-control-radius-small);
+    border-radius: var(--smrt-nav-item-radius-small);
   }
   .smrt-tenant-nav a.smrt-tenant-nav__action:focus-visible,
   .smrt-tenant-nav :global(.smrt-tenant-nav__action:focus-visible),
@@ -1095,7 +1095,7 @@ function layerPanelId(id: string): string {
   .smrt-tenant-nav--collapsed a {
     background: transparent;
     border-color: transparent;
-    border-radius: var(--smrt-control-radius);
+    border-radius: var(--smrt-nav-item-radius);
   }
   .smrt-tenant-nav a[data-nav-kind='planning'] {
     --smrt-tenant-nav-kind-accent: var(--smrt-color-tertiary);
@@ -1146,7 +1146,7 @@ function layerPanelId(id: string): string {
     line-height: 1;
   }
   .smrt-tenant-nav__layer {
-    border-radius: var(--smrt-control-radius);
+    border-radius: var(--smrt-nav-item-radius);
   }
   .smrt-tenant-nav__layer-heading,
   .smrt-tenant-nav a.smrt-tenant-nav__layer-link {
@@ -1158,14 +1158,14 @@ function layerPanelId(id: string): string {
     color: var(--smrt-color-on-surface-variant);
     font-size: var(--smrt-typography-label-large-size);
     font-weight: var(--smrt-typography-weight-semibold);
-    border-radius: var(--smrt-control-radius);
+    border-radius: var(--smrt-nav-item-radius);
   }
   .smrt-tenant-nav__heading:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-tenant-nav a {
-    border-radius: var(--smrt-control-radius);
+    border-radius: var(--smrt-nav-item-radius);
     color: var(--smrt-color-on-surface);
     text-decoration: none;
   }

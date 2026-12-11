@@ -2888,10 +2888,11 @@ import { resolveShellPanelLabel } from "./settings.js";
   .smrt-admin-shell__edge--right {
     border-inline-start: var(--smrt-hairline);
     /* The dock is the raised glass region of the shell. */
+    border-radius: var(--smrt-panel-radius, 0);
     background: var(--smrt-glass-surface-strong);
     -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
     backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    box-shadow: var(--smrt-elevation-3), var(--smrt-inset-highlight);
+    box-shadow: var(--smrt-elevation-3), var(--smrt-panel-rim, var(--smrt-inset-highlight));
   }
   .smrt-admin-shell__edge--bottom {
     border-block-start: var(--smrt-hairline);
