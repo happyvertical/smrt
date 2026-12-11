@@ -160,8 +160,11 @@ const selected =
 
 /**
  * The CSS for the host's accent, or '' when none is set or usable. Only
- * validated hex values reach the output. The selectors outrank the preset's
- * own `[data-theme][data-color-scheme]` rules. The primary colour (buttons,
+ * validated hex values reach the output. The tokens are set on every element
+ * the preset's own `[data-theme][data-color-scheme]` rules match (the document
+ * root and the ThemeProvider's element, which redeclares them for everything
+ * inside it), with one more attribute-weight selector so they win whatever the
+ * stylesheet order; forced colours keep the system palette. The primary colour (buttons,
  * links, focus ring, caret) follows the accent; the selected navigation item
  * alone gets the accent's faint fill; every other container stays neutral.
  */
@@ -176,10 +179,10 @@ export function accentCss(env: HostEnv = readEnv()): string {
     ['dark', dark],
   ] as const) {
     if (!tokens) continue;
-    const root = `:root[data-color-scheme='${scheme}']`;
+    const themed = `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors])`;
     rules.push(
-      `${root}{${declarations(tokens)}}`,
-      `${root} .smrt-tenant-nav{${selected}}`,
+      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]){${declarations(tokens)}}`,
+      `:root[data-color-scheme='${scheme}'] .smrt-tenant-nav{${selected}}`,
     );
   }
   return rules.join('\n');

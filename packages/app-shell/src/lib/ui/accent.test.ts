@@ -78,6 +78,21 @@ describe('product accent', () => {
     );
   });
 
+  it('outranks the preset on every element the preset themes (#6123)', () => {
+    const css = accentCss({ SMRT_APP_SHELL_ACCENT: '#0b6a5a' });
+    for (const scheme of ['light', 'dark']) {
+      // The preset is `[data-theme="smrt"][data-color-scheme="..."]` (two
+      // attribute selectors), matched by <html> and by the ThemeProvider's
+      // own element. One more than that, so stylesheet order cannot decide.
+      expect(css).toContain(
+        `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]),`,
+      );
+      expect(css).not.toContain(
+        `\n:root[data-color-scheme='${scheme}']{--smrt-color-primary`,
+      );
+    }
+  });
+
   it('keeps every container except the selected nav item neutral', () => {
     const css = accentCss({ SMRT_APP_SHELL_ACCENT: '#0b6a5a' });
     const rules = css.split('\n');
