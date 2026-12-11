@@ -1,4 +1,8 @@
-import { DEFAULT_THEME_PRESETS, MAX_TERMS_LENGTH } from './defaults.js';
+import {
+  DEFAULT_THEME_PALETTES,
+  DEFAULT_THEME_PRESETS,
+  MAX_TERMS_LENGTH,
+} from './defaults.js';
 import type {
   CommandName,
   CommandTool,
@@ -44,6 +48,7 @@ export function buildCommandTools(catalog: EngineCatalog): CommandTool[] {
   const recipeIds = catalog.recipes.map((r) => r.id);
   const cookbookIds = (catalog.cookbooks ?? []).map((c) => c.id);
   const presets = catalog.themePresets ?? DEFAULT_THEME_PRESETS;
+  const palettes = catalog.themePalettes ?? DEFAULT_THEME_PALETTES;
   const cookbookId = (description: string): JsonSchema => ({
     type: 'string',
     description,
@@ -202,9 +207,14 @@ export function buildCommandTools(catalog: EngineCatalog): CommandTool[] {
     {
       name: 'set_theme',
       description:
-        'Change the look: a preset, a brand colour, light or dark. A preset replaces a brand colour.',
+        'Change the look: a preset, a colour palette, a brand colour, light or dark. A preset replaces a brand colour; a palette is kept across presets.',
       inputSchema: object({
         preset: { enum: [...presets], description: 'A built-in theme.' },
+        palette: {
+          enum: [...palettes, null],
+          description:
+            'Colour palette, independent of the preset and light or dark. Null restores the app default palette.',
+        },
         primary: {
           type: 'string',
           description: 'Brand colour as #rrggbb.',
