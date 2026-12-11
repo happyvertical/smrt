@@ -12,11 +12,7 @@
  * `surfaceDim` is not a reading surface (it is the dimmed-page role under
  * overlays), so it is deliberately left out.
  *
- * Three scheme palettes do not reach the floor today and keep their brand
- * primary (lifting it recolours every filled and ghost control in the preset,
- * which is a preset-design decision with its own visual baselines: #4575).
- * They are pinned at what they reach now so they cannot slide further;
- * delete the entry when a preset is brought to AA.
+ * No preset is allow-listed: every preset and scheme must reach 4.5:1.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -36,17 +32,6 @@ const TEXT_SURFACES = [
 ] as const satisfies readonly (keyof ColorPalette)[];
 
 const AA_TEXT = 4.5;
-
-/** Worst primary-on-surface ratio a palette reaches today (rounded down), where below AA. */
-const KNOWN_BELOW_AA: Record<string, number> = {
-  'glass dark': 2.7,
-  'studio light': 3.2,
-  'smrt light': 2.9,
-};
-/** `onPrimary` on `primary`, where below AA today. */
-const KNOWN_ON_PRIMARY_BELOW_AA: Record<string, number> = {
-  'smrt light': 3.5,
-};
 
 type Rgb = [number, number, number];
 
@@ -100,8 +85,8 @@ describe('primary clears the 4.5:1 text floor (#4567)', () => {
       const palette = theme[scheme];
 
       const key = `${theme.id} ${scheme}`;
-      const floor = KNOWN_BELOW_AA[key] ?? AA_TEXT;
-      const onPrimaryFloor = KNOWN_ON_PRIMARY_BELOW_AA[key] ?? AA_TEXT;
+      const floor = AA_TEXT;
+      const onPrimaryFloor = AA_TEXT;
 
       it(`${key}: primary reads as text on every surface (floor ${floor}:1)`, () => {
         const page = flatten(palette.background, [255, 255, 255]);
