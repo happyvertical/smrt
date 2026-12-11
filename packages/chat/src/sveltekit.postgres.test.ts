@@ -59,6 +59,7 @@ import {
   type AssistantTurnEvent,
   readAssistantTurnStream,
 } from './assistant-turn-events.js';
+import { runHeadlessToolTurn } from './headless.js';
 import {
   type AssistantMessageWire,
   type AssistantRouteEvent,
@@ -462,6 +463,58 @@ postgresDescribe('streamed assistant turn under database-rls', () => {
       );
     });
     expect(role).toEqual({ rolsuper: false, rolbypassrls: false });
+  });
+
+  it('passes the authorized RLS transaction to a headless tool handler', async () => {
+    const slug = 'chatrooms.read';
+    const permissions = await PermissionCollection.create(adminOptions);
+    const permission = await permissions.create({ slug, name: slug });
+    await permission.save();
+    permissionIds[slug] = String(permission.id);
+    await setGranted(slug, true);
+    try {
+      const seen: Array<Record<string, unknown>> = [];
+      const probe = probeTool(seen);
+      const model = delayedAI([callProbe, text('Verified')]);
+      model.release();
+      const result = await runHeadlessToolTurn({
+        ai: model.ai,
+        db: { type: 'postgres', url: roleUrl },
+        postgresRls: true,
+        messages: [],
+        tools: [
+          {
+            ...probe,
+            operation: { collection: 'chatrooms', action: 'get' },
+            async execute(context) {
+              expect(context.db).toBe(context.run.context.database);
+              expect(context.run.context.postgresRls).toBe(true);
+              return probe.execute(context);
+            },
+          },
+        ],
+        principal: {
+          runAsUserId: actor.userId,
+          tenantId: actor.tenantId,
+          allowedTools: [PROBE],
+        },
+        audit: () => {},
+      });
+      expect(result).toMatchObject({
+        content: 'Verified',
+        stoppedReason: 'stop',
+      });
+      expect(seen).toEqual([
+        {
+          tenant: actor.tenantId,
+          user: actor.userId,
+          permissions: [slug, USE],
+          published: [slug, USE],
+        },
+      ]);
+    } finally {
+      await setGranted(slug, false);
+    }
   });
 
   it('runs a turn answered after the handler returned in its own tenant transaction', async () => {

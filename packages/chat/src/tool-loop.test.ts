@@ -54,6 +54,7 @@ import {
   requiresOwnerApproval,
 } from './assistant-approvals.js';
 import { runAssistantTurn } from './assistant-turn.js';
+import { type HeadlessTool, runHeadlessToolTurn } from './headless.js';
 import {
   appendClientToolResults,
   buildManifestToolCatalog,
@@ -408,6 +409,237 @@ describe('runToolLoop', () => {
   function tools(slugs: string[]): ManifestTool[] {
     return buildManifestToolCatalog({ db, allowedTools: slugs });
   }
+
+  describe('headless tool turn', () => {
+    function fixture(
+      execute: HeadlessTool['execute'],
+      slug = 'fixture.read',
+      name = 'fixture_read',
+    ): HeadlessTool {
+      return {
+        slug,
+        aiTool: { type: 'function', function: { name } },
+        operation: { collection: 'tool_loop_notes', action: 'get' },
+        execute,
+      };
+    }
+
+    it('routes an authorized tool through live principal RBAC and returns the final model text', async () => {
+      await grant('tool_loop_notes.read');
+      const notes = await ObjectRegistry.getCollection('ToolLoopNote', { db });
+      const note = await notes.create({ title: 'Verified fixture', tenantId });
+      await note.save();
+      const execute = vi.fn<HeadlessTool['execute']>(
+        async ({ run, args, db }) => {
+          expect(run.context).toMatchObject({ userId, tenantId });
+          expect(db).toBe(run.context.database);
+          const scoped = await ObjectRegistry.getCollection('ToolLoopNote', {
+            db,
+          });
+          return { title: (await scoped.get(String(args.id)))?.toJSON().title };
+        },
+      );
+      const ai = makeAI((messages, options, call) => {
+        expect(options?.model).toBe('fixture-model');
+        expect(options?.tools?.map((tool) => tool.function.name)).toEqual([
+          'fixture_read',
+        ]);
+        if (call === 0) return toolCall('fixture_read', { id: note.id });
+        expect(messages.at(-1)).toMatchObject({
+          role: 'tool',
+          content: '{"title":"Verified fixture"}',
+        });
+        return textResponse('Read the fixture.');
+      });
+      const result = await runHeadlessToolTurn({
+        ai,
+        db,
+        messages: [{ role: 'user', content: 'Read the fixture' }],
+        model: 'fixture-model',
+        tools: [fixture(execute)],
+        principal: {
+          runAsUserId: userId,
+          tenantId,
+          allowedTools: ['fixture.read', ...NOTE_TOOLS],
+        },
+      });
+      expect(result).toEqual({
+        content: 'Read the fixture.',
+        stoppedReason: 'stop',
+        steps: 1,
+        totalTokens: 0,
+        usageKnown: false,
+      });
+      expect(execute).toHaveBeenCalledOnce();
+    });
+
+    it('rejects unlisted and ungranted aliases and checks live RBAC before entering granted handlers', async () => {
+      const execute = vi.fn<HeadlessTool['execute']>(async () => ({
+        touched: true,
+      }));
+      const principal = {
+        runAsUserId: userId,
+        tenantId,
+        allowedTools: ['fixture.read', ...NOTE_TOOLS],
+      };
+      const asks = [
+        'fixture_read',
+        'hidden_read',
+        'hidden.read',
+        'tool_loop_notes.read',
+        'tool_loop_notes-read',
+      ];
+      const makeRefusingAI = () =>
+        makeAI((messages, options, call) => {
+          expect(options?.tools?.map((tool) => tool.function.name)).toEqual([
+            'fixture_read',
+          ]);
+          if (call === 0)
+            return {
+              content: '',
+              finishReason: 'tool_calls',
+              toolCalls: asks.flatMap(
+                (name) => toolCall(name, {}).toolCalls ?? [],
+              ),
+            };
+          const observations = messages.filter(
+            (message) => message.role === 'tool',
+          );
+          expect(observations.map(({ name }) => name)).toEqual(asks);
+          expect(
+            observations.every(({ content }) =>
+              String(content).includes('error'),
+            ),
+          ).toBe(true);
+          return textResponse('No access.');
+        });
+      expect(
+        await runHeadlessToolTurn({
+          ai: makeRefusingAI(),
+          db,
+          messages: [],
+          principal,
+          tools: [
+            fixture(execute),
+            fixture(execute, 'hidden.read', 'hidden_read'),
+          ],
+        }),
+      ).toMatchObject({ content: 'No access.' });
+      expect(execute).not.toHaveBeenCalled();
+
+      await grant('tool_loop_notes.read');
+      const tenants = await TenantCollection.create({ db });
+      const foreign = await tenants.create({ name: 'Foreign notes' });
+      await foreign.save();
+      const foreignTenantId = String(foreign.id);
+      await runHeadlessToolTurn({
+        ai: makeRefusingAI(),
+        db,
+        messages: [],
+        principal: { ...principal, tenantId: foreignTenantId },
+        tools: [fixture(execute)],
+      });
+      expect(execute).not.toHaveBeenCalled();
+
+      for (const allowedTools of [undefined, [], 'fixture.read' as never]) {
+        const result = await runHeadlessToolTurn({
+          ai: makeAI((_messages, options) => {
+            expect(options?.tools).toBeUndefined();
+            return toolCall('fixture_read', {});
+          }),
+          db,
+          messages: [],
+          principal: { ...principal, allowedTools },
+          tools: [fixture(execute)],
+        });
+        expect(result.stoppedReason).toBe('empty');
+      }
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('stops before dispatching a later tool in the same model response after cancellation', async () => {
+      await grant('tool_loop_notes.read');
+      const controller = new AbortController();
+      const first = vi.fn<HeadlessTool['execute']>(async () => {
+        controller.abort();
+        return { ok: true };
+      });
+      const later = vi.fn<HeadlessTool['execute']>(async () => ({ ok: true }));
+      const model = vi.fn<AIInterface['chat']>(async (_messages, options) => {
+        expect(options?.signal).toBe(controller.signal);
+        return {
+          content: '',
+          finishReason: 'tool_calls',
+          toolCalls: ['fixture_read', 'later_read'].flatMap(
+            (name) => toolCall(name, {}).toolCalls ?? [],
+          ),
+        };
+      });
+      const result = await runHeadlessToolTurn({
+        ai: { chat: model },
+        db,
+        messages: [],
+        signal: controller.signal,
+        principal: {
+          runAsUserId: userId,
+          tenantId,
+          allowedTools: ['fixture.read', 'later.read'],
+        },
+        tools: [fixture(first), fixture(later, 'later.read', 'later_read')],
+      });
+      expect(result).toMatchObject({ content: '', stoppedReason: 'cancelled' });
+      expect(model).toHaveBeenCalledOnce();
+      expect(first).toHaveBeenCalledOnce();
+      expect(later).not.toHaveBeenCalled();
+    });
+
+    it('validates budgets and withholds tools after the step cap', async () => {
+      await grant('tool_loop_notes.read');
+      const execute = vi.fn<HeadlessTool['execute']>(async () => 'Read');
+      const ai = makeAI((_messages, options, call) => {
+        expect(Boolean(options?.tools)).toBe(call === 0);
+        return { ...toolCall('fixture_read', {}), content: 'Answer' };
+      });
+      const options = {
+        ai,
+        db,
+        messages: [],
+        principal: {
+          runAsUserId: userId,
+          tenantId,
+          allowedTools: ['fixture.read'],
+        },
+        tools: [fixture(execute)],
+        maxSteps: 1,
+      };
+      await expect(
+        runHeadlessToolTurn({ ...options, maxSteps: Infinity }),
+      ).rejects.toThrow('maxSteps');
+      await expect(
+        runHeadlessToolTurn({
+          ...options,
+          principal: { ...options.principal, runAsUserId: '' },
+        }),
+      ).rejects.toThrow('bound user');
+      await expect(
+        runHeadlessToolTurn({
+          ...options,
+          principal: {
+            ...options.principal,
+            allowedTools: ['fixture.read', 'later.read'],
+          },
+          tools: [...options.tools, fixture(execute, 'later.read')],
+        }),
+      ).rejects.toThrow('distinct names');
+      await expect(runHeadlessToolTurn(options)).resolves.toMatchObject({
+        content: 'Answer',
+        stoppedReason: 'max_steps',
+        capReason: 'max_steps',
+        steps: 1,
+      });
+      expect(execute).toHaveBeenCalledOnce();
+    });
+  });
 
   it('summarizes the effective same-name app subclass under the provider tool identity', async () => {
     await grant('tool_loop_notes.archive');
