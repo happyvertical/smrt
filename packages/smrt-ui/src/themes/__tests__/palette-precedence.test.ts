@@ -163,7 +163,7 @@ describe('the cascade order', () => {
   it('the app default palette outranks the preset rule, on html and on a nested provider element, in any source order', () => {
     for (const s of defaults.filter((s) => s.startsWith(':is(html, div)'))) {
       expect(specificity(s), s).toEqual([0, 2, 1]);
-      for (const id of ['smrt', 'material', 'studio', 'glass']) {
+      for (const id of ['smrt', 'material', 'studio', 'glass', 'native']) {
         expect(
           gt(specificity(s), specificity(presetSelector(id, 'light'))),
         ).toBe(true);
@@ -226,9 +226,18 @@ describe('the cascade order', () => {
     }
   });
 
-  it('blue, the default, has no unpicked rule (a no-op) but still beats an accent when picked', () => {
+  it('blue has an app-default rule only for OS-accent presets and still beats an accent when picked', () => {
     const blue = generatePaletteCSS(palettes.blue);
-    expect(blue).not.toMatch(/^:is\(html, div\)\[data-palette="blue"\]/m);
+    const defaults = ruleSelectors(blue).flatMap((r) =>
+      r.selectors.filter((s) =>
+        s.startsWith(':is(html, div)[data-palette="blue"]'),
+      ),
+    );
+    expect(defaults).toHaveLength(2);
+    for (const s of defaults) {
+      expect(s).toContain(':where([data-theme="native"])');
+      expect(specificity(s)).toEqual([0, 2, 1]);
+    }
     expect(blue).toMatch(
       /:is\(html, div\)\[data-palette-picked\]\[data-palette="blue"\]/,
     );

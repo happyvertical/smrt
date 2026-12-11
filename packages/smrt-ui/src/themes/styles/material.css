@@ -760,3 +760,15 @@
   --smrt-typography-label-small-font-family: var(--smrt-font-family);
   --smrt-typography-label-small-font: 500 0.6875rem/1.4 var(--smrt-font-family);
 }
+
+/* generated-system-accent:start */
+:where([data-theme="material"][data-color-scheme="light"]) {
+  --smrt-system-accent: #1d4ed8;
+  --smrt-system-accent-text: #ffffff;
+}
+
+:where([data-theme="material"][data-color-scheme="dark"]) {
+  --smrt-system-accent: #78afff;
+  --smrt-system-accent-text: #0b1a33;
+}
+/* generated-system-accent:end */

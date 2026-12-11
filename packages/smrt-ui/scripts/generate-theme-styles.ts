@@ -18,7 +18,10 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { generateThemeCSS } from '../src/themes/css-generator.js';
+import {
+  generateSystemAccentCSS,
+  generateThemeCSS,
+} from '../src/themes/css-generator.js';
 import { generatePalettesStylesheet } from '../src/themes/palette-css.js';
 import { shippedPalettes } from '../src/themes/palettes.js';
 import { availablePresets, getTheme } from '../src/themes/registry.js';
@@ -45,6 +48,20 @@ for (const preset of availablePresets) {
       ? css.replace(pattern, block)
       : `${css.trimEnd()}\n\n${block}\n`;
   }
+
+  const start = '/* generated-system-accent:start */';
+  const end = '/* generated-system-accent:end */';
+  const accentBlock = `${start}
+${generateSystemAccentCSS(theme)}
+${end}`;
+  const accentPattern =
+    /\/\* generated-system-accent:start \*\/[\s\S]*?\/\* generated-system-accent:end \*\//;
+  css = accentPattern.test(css)
+    ? css.replace(accentPattern, accentBlock)
+    : `${css.trimEnd()}
+
+${accentBlock}
+`;
 
   writeFileSync(file, css);
   console.log(`regenerated token blocks: src/themes/styles/${preset}.css`);

@@ -62,7 +62,7 @@ function groupThemes(source: readonly Theme[]): ThemeGroup[] {
   for (const theme of source) {
     if (theme.fixedPalette) continue;
     const alpha = theme.paletteContainerAlpha;
-    const key = alpha ? `${alpha.light}/${alpha.dark}` : 'solid';
+    const key = `${alpha ? `${alpha.light}/${alpha.dark}` : 'solid'}/${!!theme.systemAccent}`;
     groups.set(key, [...(groups.get(key) ?? []), theme]);
   }
   return [...groups.values()].map((members) => ({
@@ -106,7 +106,9 @@ export function generatePaletteCSS(
       );
       const base = `[${paletteAttribute}="${id}"][data-color-scheme="${scheme}"]`;
       const selectors = [
-        ...(isDefault ? [] : [`:is(html, div)${base}${group.where}`]),
+        ...(!isDefault || group.themes[0].systemAccent
+          ? [`:is(html, div)${base}${group.where}`]
+          : []),
         `:is(html, div)[${palettePickedAttribute}]${base}${group.where}`,
       ];
       blocks.push(
@@ -144,7 +146,7 @@ export function generatePalettesStylesheet(
  * Palette CSS (generated; do not edit)
  *
  * Role-colour rules for the shipped palettes (${ids}) on the
- * smrt, material, studio and glass presets, selected by the \`data-palette\`
+ * smrt, material, studio, native and glass presets, selected by the \`data-palette\`
  * attribute ThemeProvider (or themeScript) stamps. happyvertical ignores
  * palettes. With no palette selected nothing here applies, so the preset
  * stylesheets render exactly as before.

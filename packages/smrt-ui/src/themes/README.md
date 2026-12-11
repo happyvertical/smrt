@@ -1175,3 +1175,14 @@ or `null` when it needs no web fonts. Native, Glass, Studio and Material need
 none; SMRT uses `fonts.css`, HappyVertical `happyvertical-fonts.css`.
 Hosts should load only the resolved preset's stylesheet (including stored user
 preferences). An absent option on a custom preset preserves the host's policy.
+
+Native enables the neutral `systemAccent` preset option. Its primary pair resolves
+`--smrt-os-accent` / `--smrt-os-accent-text` first, then `AccentColor` /
+`AccentColorText` when supported, then the concrete shared blue pair. Only this
+OS-dependent delivery pair is exempt from static contrast measurement; the preset's
+concrete fallback pair and every other role still pass the normal contrast tests.
+Applications supplying native OS accents must supply a readable foreground too.
+
+The generator writes CSS-only `--smrt-system-accent[-text]` fallback aliases for
+every preset. An explicit app palette (including blue), a product accent, and a
+user palette pick retain their existing precedence above the native preset.

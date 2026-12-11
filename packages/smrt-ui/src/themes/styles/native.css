@@ -7,8 +7,8 @@
   --smrt-theme-name: Native;
   --smrt-color-scheme: light;
   --smrt-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --smrt-color-primary: #1d4ed8;
-  --smrt-color-on-primary: #ffffff;
+  --smrt-color-primary: var(--smrt-os-accent, var(--smrt-system-accent, #1d4ed8));
+  --smrt-color-on-primary: var(--smrt-os-accent-text, var(--smrt-system-accent-text, #ffffff));
   --smrt-color-primary-container: #dbe7ff;
   --smrt-color-on-primary-container: #0b2a6b;
   --smrt-color-secondary: #5b6470;
@@ -280,8 +280,8 @@
   --smrt-theme-name: Native;
   --smrt-color-scheme: dark;
   --smrt-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --smrt-color-primary: #78afff;
-  --smrt-color-on-primary: #0b1a33;
+  --smrt-color-primary: var(--smrt-os-accent, var(--smrt-system-accent, #78afff));
+  --smrt-color-on-primary: var(--smrt-os-accent-text, var(--smrt-system-accent-text, #0b1a33));
   --smrt-color-primary-container: #14233d;
   --smrt-color-on-primary-container: #b7d3ff;
   --smrt-color-secondary: #9aa3af;
@@ -545,3 +545,22 @@
   --smrt-duration-scheme: var(--smrt-duration-medium1);
   --smrt-font-feature-settings: normal;
 }
+
+/* generated-system-accent:start */
+:where([data-theme="native"][data-color-scheme="light"]) {
+  --smrt-system-accent: #1d4ed8;
+  --smrt-system-accent-text: #ffffff;
+}
+
+:where([data-theme="native"][data-color-scheme="dark"]) {
+  --smrt-system-accent: #78afff;
+  --smrt-system-accent-text: #0b1a33;
+}
+
+@supports (color: AccentColor) and (color: AccentColorText) {
+  :where([data-theme="native"]) {
+    --smrt-system-accent: AccentColor;
+    --smrt-system-accent-text: AccentColorText;
+  }
+}
+/* generated-system-accent:end */

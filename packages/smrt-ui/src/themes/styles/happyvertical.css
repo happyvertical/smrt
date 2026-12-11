@@ -659,3 +659,15 @@
   }
 }
 }
+
+/* generated-system-accent:start */
+:where([data-theme="happyvertical"][data-color-scheme="light"]) {
+  --smrt-system-accent: #9c5300;
+  --smrt-system-accent-text: #ffffff;
+}
+
+:where([data-theme="happyvertical"][data-color-scheme="dark"]) {
+  --smrt-system-accent: #ffb454;
+  --smrt-system-accent-text: #14181b;
+}
+/* generated-system-accent:end */

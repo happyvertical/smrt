@@ -10,6 +10,7 @@ export const nativeTheme: Theme = {
   id: 'native',
   fontStylesheet: null,
   name: 'Native',
+  systemAccent: true,
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   fontFamilyMono: 'ui-monospace, "SFMono-Regular", Consolas, monospace',
   borderRadius: {

@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generateThemeCSS } from '../css-generator.js';
+import { generateSystemAccentCSS, generateThemeCSS } from '../css-generator.js';
 import { availablePresets, getTheme } from '../registry.js';
 
 // Resolved from process.cwd() (NOT import.meta.url): the smrt-vitest plugin
@@ -25,6 +25,10 @@ describe('static stylesheets match the generator verbatim (#1586)', () => {
       join(process.cwd(), `src/themes/styles/${preset}.css`),
       'utf8',
     );
+
+    it(`${preset} includes the generated system-accent aliases`, () => {
+      expect(staticCss).toContain(generateSystemAccentCSS(theme));
+    });
 
     for (const [scheme, isDark] of [
       ['light', false],

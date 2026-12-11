@@ -382,6 +382,11 @@ export interface Theme {
    */
   fixedPalette?: boolean;
   /**
+   * Resolve the primary pair from the OS in CSS, retaining concrete palette
+   * colours for all numeric derivation. Explicit palettes/accents override it.
+   */
+  systemAccent?: boolean;
+  /**
    * Alpha, per scheme, at which this theme renders palette containers as a
    * translucent tint of the role hue instead of a solid fill (glass). Absent =
    * the palette's solid containers.
