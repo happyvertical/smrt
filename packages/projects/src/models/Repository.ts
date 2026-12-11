@@ -5,6 +5,7 @@
  * Uses @happyvertical/repos SDK for actual API calls.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getRepository } from '@happyvertical/repos';
 import {
   ObjectRegistry,
@@ -15,13 +16,17 @@ import {
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
-import { getScopedRepositoryClient } from '../repository-client-scope';
+import {
+  callRepositoryProvider,
+  getScopedRepositoryClient,
+} from '../repository-client-scope';
 import { resolveRepositoryToken } from '../repository-token';
 import type {
   CreateIssueInput,
   CreatePRInput,
   IRepository,
   RepositoryCiState,
+  RepositoryConfig,
   RepositoryProviderType,
   SDKRepository,
   SearchFilters,
@@ -29,6 +34,290 @@ import type {
 } from '../types';
 import type { Issue } from './Issue';
 import type { PullRequest } from './PullRequest';
+
+const SDK_REPOSITORY_CLIENT_PROVIDERS: ReadonlySet<RepositoryConfig['type']> =
+  new Set(['github', 'gitlab', 'bitbucket', 'azure']);
+
+const cachedRepositoryClientKeys = new WeakMap<Repository, string>();
+const providerSyncs = new WeakMap<object, Promise<void>>();
+
+interface ActivePersistenceSaveGuardContext {
+  readonly target: object;
+  readonly guard: (data: Readonly<Record<string, unknown>>) => void;
+  readonly parent: ActivePersistenceSaveGuardContext | undefined;
+  active: boolean;
+}
+
+const persistenceSaveGuardStorage =
+  new AsyncLocalStorage<ActivePersistenceSaveGuardContext>();
+
+export async function runWithPersistenceSaveGuard<T>(
+  target: object,
+  guard: (data: Readonly<Record<string, unknown>>) => void,
+  action: () => Promise<T>,
+): Promise<T> {
+  let guardFailure: unknown;
+  const context: ActivePersistenceSaveGuardContext = {
+    target,
+    active: true,
+    guard: (data) => {
+      try {
+        guard(data);
+      } catch (error) {
+        guardFailure = error;
+        throw error;
+      }
+    },
+    parent: persistenceSaveGuardStorage.getStore(),
+  };
+  try {
+    return await persistenceSaveGuardStorage.run(context, action);
+  } catch (error) {
+    if (guardFailure !== undefined) {
+      throw guardFailure;
+    }
+    throw error;
+  } finally {
+    context.active = false;
+  }
+}
+
+export function runActivePersistenceSaveGuards(
+  target: object,
+  data: Readonly<Record<string, unknown>>,
+): void {
+  for (
+    let current = persistenceSaveGuardStorage.getStore();
+    current !== undefined;
+    current = current.parent
+  ) {
+    if (current.active && current.target === target) {
+      current.guard(data);
+    }
+  }
+}
+
+/** Serialize provider syncs that apply updates to the same mutable model. */
+export async function runSerializedProviderSync<T>(
+  target: object,
+  action: () => Promise<T>,
+): Promise<T> {
+  for (
+    let current = persistenceSaveGuardStorage.getStore();
+    current;
+    current = current.parent
+  ) {
+    if (current.active && current.target === target) {
+      throw new Error('Cannot sync a model from its own provider save hook.');
+    }
+  }
+
+  const previous = providerSyncs.get(target);
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  providerSyncs.set(target, promise);
+
+  try {
+    if (previous) await previous;
+    return await action();
+  } finally {
+    release();
+    if (providerSyncs.get(target) === promise) providerSyncs.delete(target);
+  }
+}
+
+export function buildRepositoryClientCacheKey(repository: Repository): string {
+  return JSON.stringify([
+    repository.providerType,
+    repository.tenantId,
+    repository.owner,
+    repository.name,
+    repository.baseUrl,
+    repository.tokenConfigKey,
+  ]);
+}
+
+export function assertLiveRepositoryClientTarget(
+  repository: Repository,
+  expectedKey: string,
+  client: IRepository,
+): void {
+  const scopedClient = getScopedRepositoryClient(repository);
+  if (scopedClient) {
+    if (
+      scopedClient !== client ||
+      buildRepositoryClientCacheKey(repository) !== expectedKey
+    ) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    return;
+  }
+
+  if (!isSdkRepositoryClientProvider(repository.providerType)) {
+    repository.clearClient();
+    throw new Error(
+      `Repository client operations are not supported for provider '${repository.providerType}'.`,
+    );
+  }
+
+  if (buildRepositoryClientCacheKey(repository) !== expectedKey) {
+    repository.clearClient();
+    throw new Error(
+      'Repository provider or identity changed while operation was in progress.',
+    );
+  }
+}
+
+export type RepositoryRemoteCreateOperation =
+  | 'createIssue'
+  | 'createPullRequest'
+  | 'addComment'
+  | 'createLabel';
+
+export class RepositoryRemoteCreateReconciliationError<
+  TRemote = unknown,
+> extends Error {
+  readonly operation: RepositoryRemoteCreateOperation;
+  readonly remoteId: string;
+  readonly remoteNumber?: number;
+  readonly remoteResult: TRemote;
+
+  constructor(options: {
+    operation: RepositoryRemoteCreateOperation;
+    remoteId: string;
+    remoteNumber?: number;
+    remoteResult: TRemote;
+    cause: unknown;
+  }) {
+    const label =
+      options.operation === 'createIssue'
+        ? `issue${options.remoteNumber !== undefined ? ` #${options.remoteNumber}` : ''}`
+        : options.operation === 'createPullRequest'
+          ? `pull request${options.remoteNumber !== undefined ? ` #${options.remoteNumber}` : ''}`
+          : options.operation === 'createLabel'
+            ? 'label'
+            : 'comment';
+    super(
+      `Remote ${label} (${options.remoteId}) was created, but local reconciliation failed; reconcile remote resource instead of blindly retrying.`,
+      { cause: options.cause },
+    );
+    this.name = 'RepositoryRemoteCreateReconciliationError';
+    this.operation = options.operation;
+    this.remoteId = options.remoteId;
+    this.remoteNumber = options.remoteNumber;
+    this.remoteResult = options.remoteResult;
+  }
+}
+
+export async function runWithLiveRepositoryClient<T, R = T>(
+  repository: Repository,
+  operation: (client: IRepository) => Promise<T>,
+  onSuccess?: (result: T) => R | Promise<R>,
+): Promise<R> {
+  const expectedKey = buildRepositoryClientCacheKey(repository);
+  const client = await repository.getClient();
+  assertLiveRepositoryClientTarget(repository, expectedKey, client);
+  const result = await callRepositoryProvider(repository.providerType, () =>
+    operation(client),
+  );
+  assertLiveRepositoryClientTarget(repository, expectedKey, client);
+  if (onSuccess) {
+    return await onSuccess(result);
+  }
+  return result as unknown as R;
+}
+
+export function isSdkRepositoryClientProvider(
+  provider: RepositoryProviderType,
+): provider is RepositoryConfig['type'] {
+  return SDK_REPOSITORY_CLIENT_PROVIDERS.has(
+    provider as RepositoryConfig['type'],
+  );
+}
+
+function parseHttpOrigin(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return null;
+    }
+    return parsed.origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function isGitHubHostUrl(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.toLowerCase().replace(/\.+$/, '');
+    return host === 'github.com' || host.endsWith('.github.com');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve a web root URL for a repository without fabricating a GitHub URL for
+ * non-GitHub providers.
+ */
+export function resolveRepositoryWebUrl(repository: {
+  providerType: RepositoryProviderType;
+  owner: string;
+  name: string;
+  url: string;
+  baseUrl: string;
+}): string {
+  const explicitUrl = repository.url.trim().replace(/\/+$/, '');
+  const base = repository.baseUrl.trim().replace(/\/+$/, '');
+
+  if (repository.providerType === 'github') {
+    if (explicitUrl) {
+      return explicitUrl;
+    }
+    const origin = base
+      ? base.replace(/\/api\/v3$/i, '')
+      : 'https://github.com';
+    return `${origin}/${repository.owner}/${repository.name}`;
+  }
+
+  if (repository.providerType === 'forgejo') {
+    const forgejoRoot = base ? base.replace(/\/api\/v1$/i, '') : '';
+    const forgejoOrigin =
+      forgejoRoot && !isGitHubHostUrl(forgejoRoot)
+        ? parseHttpOrigin(forgejoRoot)
+        : null;
+    if (explicitUrl && !isGitHubHostUrl(explicitUrl)) {
+      const explicitOrigin = parseHttpOrigin(explicitUrl);
+      if (
+        explicitOrigin &&
+        (!forgejoOrigin || explicitOrigin === forgejoOrigin)
+      ) {
+        return explicitUrl;
+      }
+    }
+    if (!forgejoRoot || !forgejoOrigin) {
+      return '';
+    }
+    return `${forgejoRoot}/${repository.owner}/${repository.name}`;
+  }
+
+  if (explicitUrl && !isGitHubHostUrl(explicitUrl)) {
+    return explicitUrl;
+  }
+  return '';
+}
+
+export interface RepositoryLookupOptions extends SmrtObjectOptions {
+  providerType?: RepositoryProviderType;
+}
 
 export interface RepositoryOptions extends SmrtObjectOptions {
   owner?: string;
@@ -203,6 +492,8 @@ export class Repository extends SmrtObject {
     if (options.baseUrl !== undefined) this.baseUrl = options.baseUrl;
     if (options.tokenConfigKey !== undefined)
       this.tokenConfigKey = options.tokenConfigKey;
+    else if (this.providerType === 'forgejo')
+      this.tokenConfigKey = 'FORGEJO_TOKEN';
     if (options.tenantId !== undefined) this.tenantId = options.tenantId;
     if (options.url !== undefined) this.url = options.url;
     if (options.archived !== undefined) this.archived = options.archived;
@@ -238,19 +529,48 @@ export class Repository extends SmrtObject {
     if (scopedClient) {
       return scopedClient;
     }
-    if (this._client) {
+
+    if (!isSdkRepositoryClientProvider(this.providerType)) {
+      this.clearClient();
+      throw new Error(
+        `Repository client operations are not supported for provider '${this.providerType}'.`,
+      );
+    }
+
+    const clientKey = buildRepositoryClientCacheKey(this);
+    if (this._client && cachedRepositoryClientKeys.get(this) === clientKey) {
       return this._client;
     }
 
     const token = resolveRepositoryToken(this.tokenConfigKey);
 
-    this._client = await getRepository({
+    const resolvedClient = await getRepository({
       type: this.providerType,
       owner: this.owner,
       repo: this.name,
       token,
       baseUrl: this.baseUrl || undefined,
     });
+
+    const postAwaitScopedClient = getScopedRepositoryClient(this);
+    if (postAwaitScopedClient) {
+      return postAwaitScopedClient;
+    }
+
+    if (!isSdkRepositoryClientProvider(this.providerType)) {
+      this.clearClient();
+      throw new Error(
+        `Repository client operations are not supported for provider '${this.providerType}'.`,
+      );
+    }
+
+    if (buildRepositoryClientCacheKey(this) !== clientKey) {
+      this.clearClient();
+      return this.getClient();
+    }
+
+    this._client = resolvedClient;
+    cachedRepositoryClientKeys.set(this, clientKey);
 
     return this._client;
   }
@@ -260,6 +580,14 @@ export class Repository extends SmrtObject {
    */
   clearClient(): void {
     this._client = undefined;
+    cachedRepositoryClientKeys.delete(this);
+  }
+
+  protected override normalizePersistenceData(
+    data: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> | undefined {
+    runActivePersistenceSaveGuards(this, data);
+    return super.normalizePersistenceData(data);
   }
 
   /**
@@ -269,6 +597,23 @@ export class Repository extends SmrtObject {
    * @returns This repository with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
+    const expectedKey = buildRepositoryClientCacheKey(this);
+    return runSerializedProviderSync(this, () => {
+      if (buildRepositoryClientCacheKey(this) !== expectedKey) {
+        throw new Error(
+          'Repository provider or identity changed while operation was in progress.',
+        );
+      }
+      return this.syncProviderMetadata(options);
+    });
+  }
+
+  private async syncProviderMetadata(options: SyncOptions): Promise<this> {
+    if (this.providerType === 'forgejo' && !getScopedRepositoryClient(this)) {
+      throw new Error(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+    }
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&
@@ -278,19 +623,184 @@ export class Repository extends SmrtObject {
       return this;
     }
 
+    const priorId = this.id;
+    const priorSlug = this.slug;
+    const priorRevision = this.updated_at;
+    const expectedExistingId = this.id || undefined;
+    const expectedProviderType = this.providerType;
+    const expectedTenantId = this.tenantId ?? null;
+    const expectedBaseUrl = this.baseUrl;
+    const expectedTokenConfigKey = this.tokenConfigKey;
+    const authorizedOwner = this.owner;
+    const authorizedName = this.name;
+    const expectedPreReadKey = buildRepositoryClientCacheKey(this);
     const client = await this.getClient();
-    const repoData: SDKRepository = await client.getRepository();
+    if ((this.id || undefined) !== expectedExistingId) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(this, expectedPreReadKey, client);
 
-    // Update fields from remote
+    const repoData: SDKRepository = await callRepositoryProvider(
+      expectedProviderType,
+      () => client.getRepository(),
+    );
+    if ((this.id || undefined) !== expectedExistingId) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(this, expectedPreReadKey, client);
+    const usedScopedClient = getScopedRepositoryClient(this) === client;
+    if (
+      expectedProviderType === 'forgejo' &&
+      (typeof repoData?.owner !== 'string' ||
+        repoData.owner.toLowerCase() !== authorizedOwner.toLowerCase() ||
+        typeof repoData.name !== 'string' ||
+        repoData.name.toLowerCase() !== authorizedName.toLowerCase() ||
+        typeof repoData.isPrivate !== 'boolean' ||
+        (repoData.description != null &&
+          typeof repoData.description !== 'string') ||
+        (repoData.defaultBranch != null &&
+          typeof repoData.defaultBranch !== 'string'))
+    ) {
+      throw new Error('Invalid Forgejo repository metadata.');
+    }
+
+    const priorSnapshot = {
+      owner: this.owner,
+      name: this.name,
+      fullName: this.fullName,
+      description: this.description,
+      defaultBranch: this.defaultBranch,
+      isPrivate: this.isPrivate,
+      lastSyncedAt: this.lastSyncedAt,
+    };
+    const nextFullName = `${repoData.owner}/${repoData.name}`;
+    const nextSyncedAt = new Date();
+
     this.owner = repoData.owner;
     this.name = repoData.name;
-    this.fullName = `${repoData.owner}/${repoData.name}`;
-    this.description = repoData.description;
-    this.defaultBranch = repoData.defaultBranch;
+    this.fullName = nextFullName;
+    const description =
+      expectedProviderType === 'forgejo'
+        ? (repoData.description ?? '')
+        : repoData.description;
+    const defaultBranch =
+      expectedProviderType === 'forgejo'
+        ? (repoData.defaultBranch ?? this.defaultBranch)
+        : repoData.defaultBranch;
+    this.description = description;
+    this.defaultBranch = defaultBranch;
     this.isPrivate = repoData.isPrivate;
-    this.lastSyncedAt = new Date();
+    this.lastSyncedAt = nextSyncedAt;
 
-    await this.save();
+    try {
+      await runWithPersistenceSaveGuard(
+        this,
+        (rowData) => {
+          if (expectedExistingId !== undefined) {
+            if (
+              this.id !== expectedExistingId ||
+              rowData.id !== expectedExistingId
+            ) {
+              throw new Error(
+                'Repository provider or identity changed while operation was in progress.',
+              );
+            }
+          } else if (
+            typeof this.id !== 'string' ||
+            this.id.length === 0 ||
+            rowData.id !== this.id
+          ) {
+            throw new Error(
+              'Repository provider or identity changed while operation was in progress.',
+            );
+          }
+
+          // Re-verify the client against the original authorized owner/name paired
+          // with live provider/tenant/baseUrl so canonical casing returned by the
+          // provider is permitted while provider/tenant/baseUrl drift still rejects.
+          const activeScopedClient = getScopedRepositoryClient({
+            providerType: this.providerType,
+            owner: authorizedOwner,
+            name: authorizedName,
+            tenantId: this.tenantId,
+            baseUrl: this.baseUrl,
+          });
+          if (activeScopedClient) {
+            if (
+              activeScopedClient !== client ||
+              this.providerType !== expectedProviderType ||
+              this.baseUrl !== expectedBaseUrl ||
+              this.tokenConfigKey !== expectedTokenConfigKey ||
+              (this.tenantId ?? null) !== expectedTenantId
+            ) {
+              throw new Error(
+                'Repository provider or identity changed while operation was in progress.',
+              );
+            }
+          } else {
+            if (!isSdkRepositoryClientProvider(this.providerType)) {
+              this.clearClient();
+              throw new Error(
+                `Repository client operations are not supported for provider '${this.providerType}'.`,
+              );
+            }
+            if (
+              usedScopedClient ||
+              this.providerType !== expectedProviderType ||
+              this.baseUrl !== expectedBaseUrl ||
+              this.tokenConfigKey !== expectedTokenConfigKey ||
+              (this.tenantId ?? null) !== expectedTenantId
+            ) {
+              this.clearClient();
+              throw new Error(
+                'Repository provider or identity changed while operation was in progress.',
+              );
+            }
+          }
+
+          if (
+            this.owner !== repoData.owner ||
+            this.name !== repoData.name ||
+            this.fullName !== nextFullName ||
+            rowData.provider_type !== expectedProviderType ||
+            rowData.owner !== repoData.owner ||
+            rowData.name !== repoData.name ||
+            rowData.full_name !== nextFullName ||
+            rowData.base_url !== expectedBaseUrl ||
+            rowData.token_config_key !== expectedTokenConfigKey ||
+            (rowData.tenant_id ?? null) !== expectedTenantId
+          ) {
+            throw new Error(
+              'Repository provider or identity changed while operation was in progress.',
+            );
+          }
+        },
+        () => this.save(),
+      );
+    } catch (error) {
+      if (this.isPersisted && this.updated_at !== priorRevision) throw error;
+      if (expectedExistingId === undefined && !this.isPersisted) {
+        this.id = priorId;
+        this.slug = priorSlug;
+      }
+      if (this.owner === repoData.owner) this.owner = priorSnapshot.owner;
+      if (this.name === repoData.name) this.name = priorSnapshot.name;
+      if (this.fullName === nextFullName)
+        this.fullName = priorSnapshot.fullName;
+      if (this.description === description)
+        this.description = priorSnapshot.description;
+      if (this.defaultBranch === defaultBranch)
+        this.defaultBranch = priorSnapshot.defaultBranch;
+      if (this.isPrivate === repoData.isPrivate)
+        this.isPrivate = priorSnapshot.isPrivate;
+      if (this.lastSyncedAt === nextSyncedAt)
+        this.lastSyncedAt = priorSnapshot.lastSyncedAt;
+      throw error;
+    }
     return this;
   }
 
@@ -369,31 +879,88 @@ export class Repository extends SmrtObject {
       throw new Error('Repository must be saved before creating issues');
     }
 
+    const expectedKey = buildRepositoryClientCacheKey(this);
     const client = await this.getClient();
-    const created = await client.createIssue(data);
+    if ((this.id ?? undefined) !== repositoryId) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(this, expectedKey, client);
 
-    // Create SMRT Issue from remote data
-    const { Issue } = await import('./Issue');
-    const issue = new (ObjectRegistry.resolveEffectiveConstructor(Issue))({
-      ...this.childOptions(),
-      repositoryId,
-      number: created.number,
-      nodeId: created.id,
-      title: created.title,
-      body: created.body,
-      state: created.state,
-      author: created.author.login,
-      labels: created.labels.map((l) => l.name),
-      assignees: created.assignees.map((a) => a.login),
-      commentsCount: created.commentsCount,
-      lastSyncedAt: new Date(),
-    });
+    const { Issue, withIssueSaveGuard } = await import('./Issue');
+    if ((this.id ?? undefined) !== repositoryId) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(this, expectedKey, client);
 
-    // Directly-constructed models must be initialized before save() can access
-    // the database connection (SmrtCollection.create() does this internally).
-    await issue.initialize();
-    await issue.save();
-    return issue;
+    const created = await callRepositoryProvider(this.providerType, () =>
+      client.createIssue(data),
+    );
+
+    try {
+      if ((this.id ?? undefined) !== repositoryId) {
+        throw new Error(
+          'Repository provider or identity changed while operation was in progress.',
+        );
+      }
+      assertLiveRepositoryClientTarget(this, expectedKey, client);
+
+      const issue = new (ObjectRegistry.resolveEffectiveConstructor(Issue))({
+        ...this.childOptions(),
+        repositoryId,
+        number: created.number,
+        nodeId: created.id,
+        title: created.title,
+        body: created.body,
+        state: created.state,
+        author: created.author.login,
+        labels: created.labels.map((l) => l.name),
+        assignees: created.assignees.map((a) => a.login),
+        commentsCount: created.commentsCount,
+        lastSyncedAt: new Date(),
+      });
+
+      // Directly-constructed models must be initialized before save() can access
+      // the database connection (SmrtCollection.create() does this internally).
+      await issue.initialize();
+      if ((this.id ?? undefined) !== repositoryId) {
+        throw new Error(
+          'Repository provider or identity changed while operation was in progress.',
+        );
+      }
+      assertLiveRepositoryClientTarget(this, expectedKey, client);
+
+      await withIssueSaveGuard(
+        issue,
+        (rowData) => {
+          if (
+            (this.id ?? undefined) !== repositoryId ||
+            issue.repositoryId !== repositoryId ||
+            rowData.repository_id !== repositoryId
+          ) {
+            throw new Error(
+              'Repository provider or identity changed while operation was in progress.',
+            );
+          }
+          assertLiveRepositoryClientTarget(this, expectedKey, client);
+        },
+        () => issue.save(),
+      );
+      return issue;
+    } catch (cause) {
+      throw cause instanceof RepositoryRemoteCreateReconciliationError
+        ? cause
+        : new RepositoryRemoteCreateReconciliationError({
+            operation: 'createIssue',
+            remoteId: created.id,
+            remoteNumber: created.number,
+            remoteResult: created,
+            cause,
+          });
+    }
   }
 
   /**
@@ -408,35 +975,93 @@ export class Repository extends SmrtObject {
       throw new Error('Repository must be saved before creating pull requests');
     }
 
+    const expectedKey = buildRepositoryClientCacheKey(this);
     const client = await this.getClient();
-    const created = await client.createPullRequest(data);
+    if ((this.id ?? undefined) !== repositoryId) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(this, expectedKey, client);
 
-    // Create SMRT PullRequest from remote data
+    const { withIssueSaveGuard } = await import('./Issue');
     const { PullRequest } = await import('./PullRequest');
-    const pr = new (ObjectRegistry.resolveEffectiveConstructor(PullRequest))({
-      ...this.childOptions(),
-      repositoryId,
-      number: created.number,
-      nodeId: created.id,
-      title: created.title,
-      body: created.body,
-      state: created.state,
-      author: created.author.login,
-      labels: created.labels.map((l) => l.name),
-      assignees: created.assignees.map((a) => a.login),
-      commentsCount: created.commentsCount,
-      headRef: created.headRef,
-      baseRef: created.baseRef,
-      merged: created.merged,
-      draft: created.draft,
-      lastSyncedAt: new Date(),
-    });
+    if ((this.id ?? undefined) !== repositoryId) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(this, expectedKey, client);
 
-    // Directly-constructed models must be initialized before save() can access
-    // the database connection (SmrtCollection.create() does this internally).
-    await pr.initialize();
-    await pr.save();
-    return pr;
+    const created = await callRepositoryProvider(this.providerType, () =>
+      client.createPullRequest(data),
+    );
+
+    try {
+      if ((this.id ?? undefined) !== repositoryId) {
+        throw new Error(
+          'Repository provider or identity changed while operation was in progress.',
+        );
+      }
+      assertLiveRepositoryClientTarget(this, expectedKey, client);
+
+      const pr = new (ObjectRegistry.resolveEffectiveConstructor(PullRequest))({
+        ...this.childOptions(),
+        repositoryId,
+        number: created.number,
+        nodeId: created.id,
+        title: created.title,
+        body: created.body,
+        state: created.state,
+        author: created.author.login,
+        labels: created.labels.map((l) => l.name),
+        assignees: created.assignees.map((a) => a.login),
+        commentsCount: created.commentsCount,
+        headRef: created.headRef,
+        baseRef: created.baseRef,
+        merged: created.merged,
+        draft: created.draft,
+        lastSyncedAt: new Date(),
+      });
+
+      // Directly-constructed models must be initialized before save() can access
+      // the database connection (SmrtCollection.create() does this internally).
+      await pr.initialize();
+      if ((this.id ?? undefined) !== repositoryId) {
+        throw new Error(
+          'Repository provider or identity changed while operation was in progress.',
+        );
+      }
+      assertLiveRepositoryClientTarget(this, expectedKey, client);
+
+      await withIssueSaveGuard(
+        pr,
+        (rowData) => {
+          if (
+            (this.id ?? undefined) !== repositoryId ||
+            pr.repositoryId !== repositoryId ||
+            rowData.repository_id !== repositoryId
+          ) {
+            throw new Error(
+              'Repository provider or identity changed while operation was in progress.',
+            );
+          }
+          assertLiveRepositoryClientTarget(this, expectedKey, client);
+        },
+        () => pr.save(),
+      );
+      return pr;
+    } catch (cause) {
+      throw cause instanceof RepositoryRemoteCreateReconciliationError
+        ? cause
+        : new RepositoryRemoteCreateReconciliationError({
+            operation: 'createPullRequest',
+            remoteId: created.id,
+            remoteNumber: created.number,
+            remoteResult: created,
+            cause,
+          });
+    }
   }
 
   /**
@@ -482,12 +1107,13 @@ export class Repository extends SmrtObject {
   static async getByFullName(
     owner: string,
     name: string,
-    options: SmrtObjectOptions = {},
+    options: RepositoryLookupOptions = {},
   ): Promise<Repository | null> {
+    const { providerType, ...collectionOptions } = options;
     const { RepositoryCollection } = await import(
       '../collections/Repositories'
     );
-    const collection = await RepositoryCollection.create(options);
-    return await collection.findByFullName(owner, name);
+    const collection = await RepositoryCollection.create(collectionOptions);
+    return await collection.findByFullName(owner, name, providerType);
   }
 }

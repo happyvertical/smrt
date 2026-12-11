@@ -120,7 +120,12 @@ export {
   type ProjectSpecificationOptions,
 } from './models/ProjectSpecification.js';
 export { PullRequest, type PullRequestOptions } from './models/PullRequest';
-export { Repository, type RepositoryOptions } from './models/Repository';
+export {
+  Repository,
+  type RepositoryOptions,
+  type RepositoryRemoteCreateOperation,
+  RepositoryRemoteCreateReconciliationError,
+} from './models/Repository';
 export * from './models/service-evidence.js';
 export type { ProjectBoardMoveIntent } from './project-board-types.js';
 export type {

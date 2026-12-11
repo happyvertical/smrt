@@ -40,7 +40,8 @@ export type RepositoryProviderType =
   | 'github'
   | 'gitlab'
   | 'bitbucket'
-  | 'azure';
+  | 'azure'
+  | 'forgejo';
 /** Rolled-up CI state of a repository's default-branch head commit. */
 export type RepositoryCiState =
   | 'success'
@@ -58,7 +59,12 @@ export const PROJECT_REPOSITORY_ROLES = [
   'infrastructure',
 ] as const;
 export type ProjectRepositoryRole = (typeof PROJECT_REPOSITORY_ROLES)[number];
-export type ProjectProviderType = 'github' | 'jira' | 'linear' | 'zenhub';
+export type ProjectProviderType =
+  | 'github'
+  | 'jira'
+  | 'linear'
+  | 'zenhub'
+  | 'forgejo';
 
 /**
  * Result of incorporateFeedback operation

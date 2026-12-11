@@ -18,6 +18,7 @@ import { SYNC_THROTTLE_MS } from '../constants';
 import type {
   IProject,
   ItemFilters,
+  ProjectConfig,
   ProjectField,
   ProjectItem,
   ProjectKind,
@@ -28,6 +29,229 @@ import type {
 } from '../types';
 import type { Issue } from './Issue';
 import type { PullRequest } from './PullRequest';
+import {
+  buildRepositoryClientCacheKey,
+  type Repository,
+  runActivePersistenceSaveGuards,
+  runSerializedProviderSync,
+  runWithPersistenceSaveGuard,
+} from './Repository';
+
+const SDK_PROJECT_CLIENT_PROVIDERS: ReadonlySet<ProjectConfig['type']> =
+  new Set(['github', 'jira', 'linear', 'zenhub']);
+
+const cachedProjectClientKeys = new WeakMap<Project, string>();
+
+function buildProjectClientCacheKey(project: Project): string {
+  return JSON.stringify([
+    project.providerType,
+    project.projectId,
+    project.tokenConfigKey,
+    project.statusFieldId,
+    project.statusOptions,
+  ]);
+}
+
+function assertLiveProjectClientTarget(
+  project: Project,
+  expectedKey: string,
+  expectedClient?: IProject,
+): void {
+  if (!isSdkProjectClientProvider(project.providerType)) {
+    project.clearClient();
+    throw new Error(
+      `Project board client operations are not supported for provider '${project.providerType}'.`,
+    );
+  }
+
+  if (
+    buildProjectClientCacheKey(project) !== expectedKey ||
+    (expectedClient !== undefined &&
+      cachedProjectClientKeys.get(project) !== expectedKey)
+  ) {
+    project.clearClient();
+    throw new Error(
+      'Project provider or identity changed while operation was in progress.',
+    );
+  }
+}
+
+async function runWithLiveProjectClient<T, R = T>(
+  project: Project,
+  operation: (client: IProject) => Promise<T>,
+  onSuccess?: (result: T) => R | Promise<R>,
+): Promise<R> {
+  const priorId = project.id;
+  const priorSlug = project.slug;
+  const expectedExistingId = project.id || undefined;
+  const expectedProviderType = project.providerType;
+  const expectedProjectId = project.projectId;
+  const expectedTokenConfigKey = project.tokenConfigKey;
+  const expectedTenantId = project.tenantId ?? null;
+  const expectedKey = buildProjectClientCacheKey(project);
+  const client = await project.getClient();
+  if ((project.id || undefined) !== expectedExistingId) {
+    throw new Error(
+      'Project provider or identity changed while operation was in progress.',
+    );
+  }
+  assertLiveProjectClientTarget(project, expectedKey, client);
+  const result = await operation(client);
+  if ((project.id || undefined) !== expectedExistingId) {
+    throw new Error(
+      'Project provider or identity changed while operation was in progress.',
+    );
+  }
+  assertLiveProjectClientTarget(project, expectedKey, client);
+  if (onSuccess) {
+    try {
+      return await runWithPersistenceSaveGuard(
+        project,
+        (rowData) => {
+          if (expectedExistingId !== undefined) {
+            if (
+              project.id !== expectedExistingId ||
+              rowData.id !== expectedExistingId
+            ) {
+              throw new Error(
+                'Project provider or identity changed while operation was in progress.',
+              );
+            }
+          } else if (
+            typeof project.id !== 'string' ||
+            project.id.length === 0 ||
+            rowData.id !== project.id
+          ) {
+            throw new Error(
+              'Project provider or identity changed while operation was in progress.',
+            );
+          }
+          assertLiveProjectClientTarget(project, expectedKey, client);
+          if (
+            rowData.provider_type !== expectedProviderType ||
+            rowData.project_id !== expectedProjectId ||
+            rowData.token_config_key !== expectedTokenConfigKey ||
+            (rowData.tenant_id ?? null) !== expectedTenantId
+          ) {
+            throw new Error(
+              'Project provider or identity changed while operation was in progress.',
+            );
+          }
+        },
+        async () => onSuccess(result),
+      );
+    } catch (error) {
+      if (expectedExistingId === undefined && !project.isPersisted) {
+        project.id = priorId;
+        project.slug = priorSlug;
+      }
+      throw error;
+    }
+  }
+  return result as unknown as R;
+}
+
+interface CheckedProjectItemSnapshot {
+  nodeId: string;
+  hasRepository: boolean;
+  repositoryId: string;
+  repository: Repository | null;
+  repositoryKey: string | null;
+}
+
+async function captureCompatibleProjectItem(
+  project: Project,
+  item: Issue | PullRequest,
+  options: { requireNodeId?: boolean } = {},
+): Promise<CheckedProjectItemSnapshot> {
+  const nodeId = item.nodeId || '';
+  if (options.requireNodeId && !nodeId) {
+    throw new Error('Item must have a nodeId (sync the item first)');
+  }
+
+  const hasRepo =
+    typeof item.hasRepository === 'function' && item.hasRepository();
+  if (!hasRepo) {
+    return {
+      nodeId,
+      hasRepository: false,
+      repositoryId: item.repositoryId || '',
+      repository: null,
+      repositoryKey: null,
+    };
+  }
+
+  const expectedRepositoryId = item.repositoryId;
+  const repository = await item.getRepository();
+  if (
+    !item.repositoryId ||
+    item.repositoryId !== expectedRepositoryId ||
+    repository.id !== item.repositoryId ||
+    (item.nodeId || '') !== nodeId
+  ) {
+    throw new Error(
+      'Project item repository or identity changed while board operation was in progress.',
+    );
+  }
+  if (
+    (repository.providerType as string) !== (project.providerType as string)
+  ) {
+    throw new Error(
+      `Project board provider '${project.providerType}' does not support items from '${repository.providerType}' repositories.`,
+    );
+  }
+
+  return {
+    nodeId,
+    hasRepository: true,
+    repositoryId: expectedRepositoryId,
+    repository,
+    repositoryKey: buildRepositoryClientCacheKey(repository),
+  };
+}
+
+function assertUnchangedProjectItem(
+  project: Project,
+  item: Issue | PullRequest,
+  snapshot: CheckedProjectItemSnapshot,
+): void {
+  const currentHasRepo =
+    typeof item.hasRepository === 'function' && item.hasRepository();
+  if (
+    (item.nodeId || '') !== snapshot.nodeId ||
+    currentHasRepo !== snapshot.hasRepository ||
+    (item.repositoryId || '') !== snapshot.repositoryId
+  ) {
+    throw new Error(
+      'Project item repository or identity changed while board operation was in progress.',
+    );
+  }
+
+  if (snapshot.repository) {
+    if (
+      (snapshot.repository.providerType as string) !==
+      (project.providerType as string)
+    ) {
+      throw new Error(
+        `Project board provider '${project.providerType}' does not support items from '${snapshot.repository.providerType}' repositories.`,
+      );
+    }
+    if (
+      buildRepositoryClientCacheKey(snapshot.repository) !==
+      snapshot.repositoryKey
+    ) {
+      throw new Error(
+        'Project item repository or identity changed while board operation was in progress.',
+      );
+    }
+  }
+}
+
+export function isSdkProjectClientProvider(
+  provider: ProjectProviderType,
+): provider is ProjectConfig['type'] {
+  return SDK_PROJECT_CLIENT_PROVIDERS.has(provider as ProjectConfig['type']);
+}
 
 export interface ProjectOptions extends SmrtObjectOptions {
   projectId?: string;
@@ -169,6 +393,8 @@ export class Project extends SmrtObject {
       this.providerType = options.providerType;
     if (options.tokenConfigKey !== undefined)
       this.tokenConfigKey = options.tokenConfigKey;
+    else if (this.providerType === 'forgejo')
+      this.tokenConfigKey = 'FORGEJO_TOKEN';
     if (options.statuses !== undefined) this.statuses = options.statuses;
     if (options.fields !== undefined) this.fields = options.fields;
     if (options.statusFieldId !== undefined)
@@ -186,7 +412,15 @@ export class Project extends SmrtObject {
    * @throws Error if token cannot be resolved
    */
   async getClient(): Promise<IProject> {
-    if (this._client) {
+    if (!isSdkProjectClientProvider(this.providerType)) {
+      this.clearClient();
+      throw new Error(
+        `Project board client operations are not supported for provider '${this.providerType}'.`,
+      );
+    }
+
+    const clientKey = buildProjectClientCacheKey(this);
+    if (this._client && cachedProjectClientKeys.get(this) === clientKey) {
       return this._client;
     }
 
@@ -204,7 +438,7 @@ export class Project extends SmrtObject {
       );
     }
 
-    this._client = await getProject({
+    const resolvedClient = await getProject({
       type: this.providerType,
       projectId: this.projectId,
       token,
@@ -215,6 +449,21 @@ export class Project extends SmrtObject {
           : undefined,
     });
 
+    if (!isSdkProjectClientProvider(this.providerType)) {
+      this.clearClient();
+      throw new Error(
+        `Project board client operations are not supported for provider '${this.providerType}'.`,
+      );
+    }
+
+    if (buildProjectClientCacheKey(this) !== clientKey) {
+      this.clearClient();
+      return this.getClient();
+    }
+
+    this._client = resolvedClient;
+    cachedProjectClientKeys.set(this, clientKey);
+
     return this._client;
   }
 
@@ -223,6 +472,14 @@ export class Project extends SmrtObject {
    */
   clearClient(): void {
     this._client = undefined;
+    cachedProjectClientKeys.delete(this);
+  }
+
+  protected override normalizePersistenceData(
+    data: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> | undefined {
+    runActivePersistenceSaveGuards(this, data);
+    return super.normalizePersistenceData(data);
   }
 
   /**
@@ -232,6 +489,23 @@ export class Project extends SmrtObject {
    * @returns This project with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
+    const expectedKey = buildProjectClientCacheKey(this);
+    return runSerializedProviderSync(this, () => {
+      if (buildProjectClientCacheKey(this) !== expectedKey) {
+        throw new Error(
+          'Project provider or identity changed while operation was in progress.',
+        );
+      }
+      return this.syncProviderMetadata(options);
+    });
+  }
+
+  private async syncProviderMetadata(options: SyncOptions): Promise<this> {
+    if (this.providerType === 'forgejo') {
+      throw new Error(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+    }
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&
@@ -241,19 +515,51 @@ export class Project extends SmrtObject {
       return this;
     }
 
-    const client = await this.getClient();
-    const projectData: SDKProject = await client.getProject();
-
-    // Update fields from remote
-    this.title = projectData.title;
-    this.description = projectData.description || '';
-    this.owner = projectData.owner;
-    this.url = projectData.url;
-    this.statuses = projectData.statuses;
-    this.fields = projectData.fields;
-    this.lastSyncedAt = new Date();
-
-    await this.save();
+    await runWithLiveProjectClient(
+      this,
+      (client) => client.getProject(),
+      async (projectData: SDKProject) => {
+        const priorRevision = this.updated_at;
+        const priorSnapshot = {
+          title: this.title,
+          description: this.description,
+          owner: this.owner,
+          url: this.url,
+          statuses: this.statuses,
+          fields: this.fields,
+          lastSyncedAt: this.lastSyncedAt,
+        };
+        const nextDescription = projectData.description || '';
+        const nextSyncedAt = new Date();
+        this.title = projectData.title;
+        this.description = nextDescription;
+        this.owner = projectData.owner;
+        this.url = projectData.url;
+        this.statuses = projectData.statuses;
+        this.fields = projectData.fields;
+        this.lastSyncedAt = nextSyncedAt;
+        try {
+          await this.save();
+        } catch (error) {
+          if (this.isPersisted && this.updated_at !== priorRevision)
+            throw error;
+          if (this.title === projectData.title)
+            this.title = priorSnapshot.title;
+          if (this.description === nextDescription)
+            this.description = priorSnapshot.description;
+          if (this.owner === projectData.owner)
+            this.owner = priorSnapshot.owner;
+          if (this.url === projectData.url) this.url = priorSnapshot.url;
+          if (this.statuses === projectData.statuses)
+            this.statuses = priorSnapshot.statuses;
+          if (this.fields === projectData.fields)
+            this.fields = priorSnapshot.fields;
+          if (this.lastSyncedAt === nextSyncedAt)
+            this.lastSyncedAt = priorSnapshot.lastSyncedAt;
+          throw error;
+        }
+      },
+    );
     return this;
   }
 
@@ -264,12 +570,14 @@ export class Project extends SmrtObject {
    * @returns Created ProjectItem
    */
   async addItem(item: Issue | PullRequest): Promise<ProjectItem> {
-    if (!item.nodeId) {
-      throw new Error('Item must have a nodeId (sync the item first)');
-    }
-
-    const client = await this.getClient();
-    return await client.addItem(item.nodeId);
+    const checkedItem = await captureCompatibleProjectItem(this, item, {
+      requireNodeId: true,
+    });
+    assertUnchangedProjectItem(this, item, checkedItem);
+    return await runWithLiveProjectClient(this, (client) => {
+      assertUnchangedProjectItem(this, item, checkedItem);
+      return client.addItem(checkedItem.nodeId);
+    });
   }
 
   /**
@@ -278,8 +586,7 @@ export class Project extends SmrtObject {
    * @param itemId - Project item ID to remove
    */
   async removeItem(itemId: string): Promise<void> {
-    const client = await this.getClient();
-    await client.removeItem(itemId);
+    await runWithLiveProjectClient(this, (client) => client.removeItem(itemId));
   }
 
   /**
@@ -289,8 +596,9 @@ export class Project extends SmrtObject {
    * @returns ProjectItem or null
    */
   async getItem(itemId: string): Promise<ProjectItem | null> {
-    const client = await this.getClient();
-    return await client.getItem(itemId);
+    return await runWithLiveProjectClient(this, (client) =>
+      client.getItem(itemId),
+    );
   }
 
   /**
@@ -300,8 +608,9 @@ export class Project extends SmrtObject {
    * @returns Array of ProjectItems
    */
   async listItems(filters?: ItemFilters): Promise<ProjectItem[]> {
-    const client = await this.getClient();
-    return await client.listItems(filters);
+    return await runWithLiveProjectClient(this, (client) =>
+      client.listItems(filters),
+    );
   }
 
   /**
@@ -311,8 +620,9 @@ export class Project extends SmrtObject {
    * @param status - New status name
    */
   async updateItemStatus(itemId: string, status: string): Promise<void> {
-    const client = await this.getClient();
-    await client.updateItemStatus(itemId, status);
+    await runWithLiveProjectClient(this, (client) =>
+      client.updateItemStatus(itemId, status),
+    );
   }
 
   /**
@@ -327,8 +637,9 @@ export class Project extends SmrtObject {
     fieldId: string,
     value: unknown,
   ): Promise<void> {
-    const client = await this.getClient();
-    await client.updateItemField(itemId, fieldId, value);
+    await runWithLiveProjectClient(this, (client) =>
+      client.updateItemField(itemId, fieldId, value),
+    );
   }
 
   /**
@@ -341,9 +652,14 @@ export class Project extends SmrtObject {
       return this.statuses;
     }
 
-    const client = await this.getClient();
-    this.statuses = await client.listStatuses();
-    await this.save();
+    await runWithLiveProjectClient(
+      this,
+      (client) => client.listStatuses(),
+      (statuses) => {
+        this.statuses = statuses;
+        return this.save();
+      },
+    );
     return this.statuses;
   }
 
@@ -357,9 +673,14 @@ export class Project extends SmrtObject {
       return this.fields;
     }
 
-    const client = await this.getClient();
-    this.fields = await client.listFields();
-    await this.save();
+    await runWithLiveProjectClient(
+      this,
+      (client) => client.listFields(),
+      (fields) => {
+        this.fields = fields;
+        return this.save();
+      },
+    );
     return this.fields;
   }
 
@@ -380,15 +701,49 @@ export class Project extends SmrtObject {
    * @param status - Target status name
    */
   async moveItem(item: Issue | PullRequest, status: string): Promise<void> {
-    // First, find the item in the project
-    const items = await this.listItems();
-    const projectItem = items.find((i) => i.contentId === item.nodeId);
+    const expectedBoardId = this.id || undefined;
+    const expectedBoardKey = buildProjectClientCacheKey(this);
+    const checkedItem = await captureCompatibleProjectItem(this, item);
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveProjectClientTarget(this, expectedBoardKey);
+    assertUnchangedProjectItem(this, item, checkedItem);
+
+    const client = await this.getClient();
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveProjectClientTarget(this, expectedBoardKey, client);
+    assertUnchangedProjectItem(this, item, checkedItem);
+
+    const items = await client.listItems();
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveProjectClientTarget(this, expectedBoardKey, client);
+    assertUnchangedProjectItem(this, item, checkedItem);
+
+    const projectItem = items.find((i) => i.contentId === checkedItem.nodeId);
 
     if (!projectItem) {
       throw new Error('Item not found in project');
     }
 
-    await this.updateItemStatus(projectItem.id, status);
+    await client.updateItemStatus(projectItem.id, status);
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveProjectClientTarget(this, expectedBoardKey, client);
+    assertUnchangedProjectItem(this, item, checkedItem);
   }
 
   /**

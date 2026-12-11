@@ -7,8 +7,14 @@
 import { createLogger } from '@happyvertical/logger';
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
+import { withIssueSaveGuard } from '../models/Issue';
 import { PullRequest } from '../models/PullRequest';
-import type { Repository } from '../models/Repository';
+import {
+  assertLiveRepositoryClientTarget,
+  buildRepositoryClientCacheKey,
+  type Repository,
+} from '../models/Repository';
+import { callRepositoryProvider } from '../repository-client-scope';
 import type { SDKPullRequest, SearchFilters } from '../types';
 
 const logger = createLogger({ level: 'info' });
@@ -35,19 +41,28 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
       );
     }
 
+    const expectedRepoKey = buildRepositoryClientCacheKey(repository);
     const repoClient = await repository.getClient();
+    assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
     // Note: searchIssues with type filter would get PRs in GitHub
     // For now, we'll search for all and filter
-    const remoteItems = await repoClient.searchIssues('is:pr', filters);
+    const remoteItems = await callRepositoryProvider(
+      repository.providerType,
+      () => repoClient.searchIssues('is:pr', filters),
+    );
+    assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
     const pullRequests: PullRequest[] = [];
 
     for (const remote of remoteItems) {
       // Get full PR data
       let prData: SDKPullRequest;
+      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
       try {
-        prData = await repoClient.getPullRequest(remote.number);
+        prData = await callRepositoryProvider(repository.providerType, () =>
+          repoClient.getPullRequest(remote.number),
+        );
       } catch (error) {
         // Log error and skip PR - could be rate limiting, auth, or access issues
         logger.warn(
@@ -56,6 +71,7 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
         );
         continue;
       }
+      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
       // Find existing PR by repository + number
       let pr = await this.findOne({
@@ -64,6 +80,7 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
           number: remote.number,
         },
       });
+      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
       if (!pr) {
         // Create new PR
@@ -105,7 +122,27 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
         pr.lastSyncedAt = new Date();
       }
 
-      await pr.save();
+      const currentPr = pr;
+      await withIssueSaveGuard(
+        currentPr,
+        (rowData) => {
+          if (
+            (repository.id ?? undefined) !== repositoryId ||
+            currentPr.repositoryId !== repositoryId ||
+            rowData.repository_id !== repositoryId
+          ) {
+            throw new Error(
+              'Repository provider or identity changed while operation was in progress.',
+            );
+          }
+          assertLiveRepositoryClientTarget(
+            repository,
+            expectedRepoKey,
+            repoClient,
+          );
+        },
+        () => currentPr.save(),
+      );
       pullRequests.push(pr);
     }
 

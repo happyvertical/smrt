@@ -2958,6 +2958,11 @@
               "name": "name",
               "type": "string",
               "optional": false
+            },
+            {
+              "name": "providerType",
+              "type": "RepositoryProviderType",
+              "optional": true
             }
           ],
           "returnType": "Promise<Repository | null>",
@@ -4910,7 +4915,8 @@
             "github",
             "jira",
             "linear",
-            "zenhub"
+            "zenhub",
+            "forgejo"
           ]
         },
         "tokenConfigKey": {
@@ -7972,7 +7978,8 @@
             "github",
             "gitlab",
             "bitbucket",
-            "azure"
+            "azure",
+            "forgejo"
           ]
         },
         "baseUrl": {
@@ -8115,7 +8122,7 @@
             },
             {
               "name": "options",
-              "type": "SmrtObjectOptions",
+              "type": "RepositoryLookupOptions",
               "optional": true
             }
           ],

@@ -9,10 +9,15 @@
  * a savepoint), so a failure leaves earlier rows saved and a rerun converges.
  */
 
-import { getCurrentTenant, withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  getCurrentTenant,
+  isSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { RepositoryCollection } from '../collections/Repositories';
 import { SYNC_THROTTLE_MS } from '../constants';
 import type { Repository } from '../models/Repository';
+import { callRepositoryProvider } from '../repository-client-scope';
 import { resolveRepositoryToken } from '../repository-token';
 import type { RepositoryCiState, RepositoryProviderType } from '../types';
 
@@ -38,7 +43,7 @@ export interface OrganizationRepositorySummary {
   pushedAt: string | null;
   openPullRequestCount: number;
   latestRelease: OrganizationRepositoryRelease | null;
-  ciState: 'success' | 'failure' | 'pending' | 'none';
+  ciState: RepositoryCiState;
 }
 
 /** Input handed to an {@link OrganizationRepositoryLister}. */
@@ -53,7 +58,8 @@ export interface OrganizationRepositoryListInput {
 /**
  * Lists the repositories of an organization. The default implementation is
  * `listOrganizationRepositories` from `@happyvertical/repos`; tests and
- * alternative providers inject their own.
+ * alternative providers inject their own. The lister must collect every
+ * page before returning; a failed or partial traversal must reject.
  */
 export type OrganizationRepositoryLister = (
   input: OrganizationRepositoryListInput,
@@ -63,9 +69,9 @@ export type OrganizationRepositoryLister = (
 export interface SyncOrganizationOptions {
   /** Organization (or user) login to list. */
   owner: string;
-  /** Env var / module config key holding a read-only token. Default `GITHUB_TOKEN`. */
+  /** Env var / module config key holding a read-only token. Default `FORGEJO_TOKEN` for Forgejo or `GITHUB_TOKEN`. */
   tokenConfigKey?: string;
-  /** Provider. Organization listing is implemented for `github`. */
+  /** Provider. Non-GitHub providers require an injected lister. */
   providerType?: RepositoryProviderType;
   /** API base URL for self-hosted providers. */
   baseUrl?: string;
@@ -157,12 +163,77 @@ function summaryFields(
     archived: s.archived,
     lastPushedAt: toDate(s.pushedAt),
     openPullRequestCount: s.openPullRequestCount,
-    ciState: s.ciState as RepositoryCiState,
+    ciState: s.ciState,
     latestReleaseTag: s.latestRelease?.tag ?? '',
     latestReleaseDate: toDate(s.latestRelease?.publishedAt ?? null),
     latestReleaseUrl: s.latestRelease?.url ?? '',
     missingSince: null,
   };
+}
+
+/** Validate the full Forgejo snapshot before any row is written or marked missing. */
+function readForgejoListing(
+  listing: { repositories: OrganizationRepositorySummary[] },
+  owner: string,
+  baseUrl: string,
+): OrganizationRepositorySummary[] {
+  const origin = new URL(baseUrl).origin;
+  if (!Array.isArray(listing?.repositories)) {
+    throw new Error('Invalid Forgejo organization listing.');
+  }
+  return listing.repositories.map((summary) => {
+    if (
+      typeof summary?.owner !== 'string' ||
+      !sameOwner(summary.owner, owner) ||
+      typeof summary.name !== 'string' ||
+      !summary.name.trim() ||
+      typeof summary.url !== 'string' ||
+      parseForgejoBaseUrl(summary.url)?.origin !== origin ||
+      typeof summary.isPrivate !== 'boolean' ||
+      typeof summary.archived !== 'boolean' ||
+      !Number.isSafeInteger(summary.openPullRequestCount) ||
+      summary.openPullRequestCount < 0 ||
+      (summary.description != null &&
+        typeof summary.description !== 'string') ||
+      (summary.defaultBranch != null &&
+        typeof summary.defaultBranch !== 'string') ||
+      (summary.pushedAt != null && typeof summary.pushedAt !== 'string') ||
+      (summary.latestRelease != null &&
+        (typeof summary.latestRelease.tag !== 'string' ||
+          parseForgejoBaseUrl(summary.latestRelease.url)?.origin !== origin ||
+          (summary.latestRelease.publishedAt != null &&
+            typeof summary.latestRelease.publishedAt !== 'string')))
+    ) {
+      throw new Error('Invalid Forgejo organization listing.');
+    }
+    const { ciState } = summary;
+    return {
+      ...summary,
+      ciState:
+        ciState === 'success' ||
+        ciState === 'failure' ||
+        ciState === 'pending' ||
+        ciState === 'none'
+          ? ciState
+          : 'unknown',
+    };
+  });
+}
+
+function parseForgejoBaseUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.username ||
+      url.password
+    )
+      return null;
+    const host = url.hostname.toLowerCase().replace(/\.+$/, '');
+    return host === 'github.com' || host.endsWith('.github.com') ? null : url;
+  } catch {
+    return null;
+  }
 }
 
 function applySummary(
@@ -196,6 +267,17 @@ export async function syncOrganizationRepositories(
   options: SyncOrganizationOptions,
 ): Promise<SyncOrganizationResult> {
   if (options.tenantId) {
+    const activeTenant = getCurrentTenant();
+    if (
+      options.providerType === 'forgejo' &&
+      activeTenant &&
+      activeTenant.tenantId !== options.tenantId &&
+      !isSystemContext()
+    ) {
+      throw new Error(
+        'Forgejo organization sync does not match the active tenant context.',
+      );
+    }
     return withTenant({ tenantId: options.tenantId }, () =>
       syncOrganizationRepositories(collection, {
         ...options,
@@ -210,6 +292,18 @@ export async function syncOrganizationRepositories(
   if (providerType !== 'github' && !options.lister) {
     throw new Error(
       `Organization listing is not implemented for provider '${providerType}'.`,
+    );
+  }
+  const forgejoBase =
+    providerType === 'forgejo'
+      ? parseForgejoBaseUrl(options.baseUrl ?? '')
+      : null;
+  if (
+    providerType === 'forgejo' &&
+    (!forgejoBase || forgejoBase.search || forgejoBase.hash)
+  ) {
+    throw new Error(
+      'Forgejo organization sync requires a valid Forgejo API base URL.',
     );
   }
   const clock = options.now ?? (() => new Date());
@@ -233,6 +327,17 @@ export async function syncOrganizationRepositories(
     (r) => sameOwner(r.owner, owner) && (r.tenantId ?? null) === scopeTenantId,
   );
 
+  if (
+    forgejoBase &&
+    existing.some(
+      (repo) =>
+        parseForgejoBaseUrl(repo.baseUrl)?.origin !== forgejoBase.origin,
+    )
+  ) {
+    throw new Error(
+      'Forgejo organization sync does not match the stored repository host.',
+    );
+  }
   const throttleMs = options.throttleMs ?? SYNC_THROTTLE_MS;
   if (!options.force && existing.length > 0) {
     const newest = Math.max(
@@ -246,21 +351,28 @@ export async function syncOrganizationRepositories(
     }
   }
 
-  const tokenConfigKey = options.tokenConfigKey ?? 'GITHUB_TOKEN';
+  const tokenConfigKey =
+    options.tokenConfigKey ??
+    (providerType === 'forgejo' ? 'FORGEJO_TOKEN' : 'GITHUB_TOKEN');
   const lister = options.lister ?? defaultOrganizationRepositoryLister;
-  const listing = await lister({
-    owner,
-    token: resolveRepositoryToken(tokenConfigKey),
-    baseUrl: options.baseUrl,
-    signal: options.signal,
-  });
+  const listing = await callRepositoryProvider(providerType, () =>
+    lister({
+      owner,
+      token: resolveRepositoryToken(tokenConfigKey),
+      baseUrl: options.baseUrl,
+      signal: options.signal,
+    }),
+  );
+  const summaries = forgejoBase
+    ? readForgejoListing(listing, owner, forgejoBase.href)
+    : listing.repositories;
 
   const now = clock();
   const byKey = new Map(existing.map((r) => [rowKey(r.owner, r.name), r]));
   const seen = new Set<string>();
   const touched: Repository[] = [];
 
-  for (const summary of listing.repositories) {
+  for (const summary of summaries) {
     const key = rowKey(summary.owner, summary.name);
     if (seen.has(key)) continue;
     seen.add(key);

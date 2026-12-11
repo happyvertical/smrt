@@ -143,13 +143,29 @@ export function getScopedRepositoryClient(
   const tenant = getCurrentTenant();
   if (
     !isSystemContext() &&
-    tenant &&
-    (tenant.tenantId !== binding.scope.tenantId ||
-      tenant.tenantId !== repository.tenantId)
+    ((tenant && tenant.tenantId !== binding.scope.tenantId) ||
+      (!tenant &&
+        binding.scope.provider === 'forgejo' &&
+        binding.scope.tenantId !== null))
   ) {
     throw new Error(
       'Request-scoped repository client does not match the active tenant context.',
     );
   }
   return binding.client;
+}
+
+/** Provider failures can contain request headers or credentials in their cause. */
+export async function callRepositoryProvider<T>(
+  provider: RepositoryProviderType,
+  request: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await request();
+  } catch (error) {
+    if (provider === 'forgejo') {
+      throw new Error('Forgejo repository request failed.');
+    }
+    throw error;
+  }
 }

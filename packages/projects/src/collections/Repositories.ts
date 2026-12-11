@@ -25,14 +25,16 @@ export class RepositoryCollection extends SmrtCollection<Repository> {
    *
    * @param owner - Repository owner
    * @param name - Repository name
+   * @param providerType - Optional provider filter when multiple forges share owner/name
    * @returns Repository or null
    */
   async findByFullName(
     owner: string,
     name: string,
+    providerType?: RepositoryProviderType,
   ): Promise<Repository | null> {
     const results = await this.list({
-      where: { owner, name },
+      where: providerType ? { owner, name, providerType } : { owner, name },
       limit: 1,
     });
     return results[0] || null;
@@ -81,15 +83,18 @@ export class RepositoryCollection extends SmrtCollection<Repository> {
       baseUrl?: string;
     } = {},
   ): Promise<Repository> {
-    let repo = await this.findByFullName(owner, name);
+    const providerType = options.providerType || 'github';
+    let repo = await this.findByFullName(owner, name, providerType);
 
     if (!repo) {
       repo = await this.create({
         owner,
         name,
         fullName: `${owner}/${name}`,
-        providerType: options.providerType || 'github',
-        tokenConfigKey: options.tokenConfigKey || 'GITHUB_TOKEN',
+        providerType,
+        tokenConfigKey:
+          options.tokenConfigKey ||
+          (providerType === 'forgejo' ? 'FORGEJO_TOKEN' : 'GITHUB_TOKEN'),
         baseUrl: options.baseUrl || '',
       });
       await repo.save();

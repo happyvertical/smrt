@@ -1025,6 +1025,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.providerType.values.forgejo.label',
+      locale: 'en',
+      template: 'Forgejo',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.providerType.values.github.label',
       locale: 'en',
       template: 'Github',
@@ -2222,6 +2228,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Repository.providerType.values.bitbucket.label',
       locale: 'en',
       template: 'Bitbucket',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Repository.providerType.values.forgejo.label',
+      locale: 'en',
+      template: 'Forgejo',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -4548,6 +4560,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.providerType.values.forgejo.label',
+      locale: 'es',
+      template: 'Forgejo',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.providerType.values.github.label',
       locale: 'es',
       template: 'GitHub',
@@ -5745,6 +5763,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Repository.providerType.values.bitbucket.label',
       locale: 'es',
       template: 'Bitbucket',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Repository.providerType.values.forgejo.label',
+      locale: 'es',
+      template: 'Forgejo',
       packageName: '@happyvertical/smrt-projects',
     },
     {

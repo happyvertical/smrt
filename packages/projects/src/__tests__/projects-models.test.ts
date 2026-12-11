@@ -15,19 +15,33 @@
 
 import { getProject } from '@happyvertical/projects';
 import { getRepository } from '@happyvertical/repos';
-import { getTestDatabase } from '@happyvertical/smrt-core';
-import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import { GlobalInterceptors, getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  disableTenancy,
+  enableTenancy,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueCollection } from '../collections/Issues';
+import { ProjectRepositoryCollection } from '../collections/ProjectRepositories';
 import { ProjectCollection } from '../collections/Projects';
 import { PullRequestCollection } from '../collections/PullRequests';
 import { RepositoryCollection } from '../collections/Repositories';
 import { Issue } from '../models/Issue';
 import { Project } from '../models/Project';
 import { PullRequest } from '../models/PullRequest';
-import { Repository } from '../models/Repository';
+import {
+  Repository,
+  RepositoryRemoteCreateReconciliationError,
+} from '../models/Repository';
 import { withRepositoryClient } from '../repository-client-scope';
+import {
+  type OrganizationRepositorySummary,
+  syncOrganizationRepositories,
+} from '../services/repository-organization-sync';
+import type { ProjectProviderType, RepositoryProviderType } from '../types';
 
 vi.mock('@happyvertical/repos', () => ({ getRepository: vi.fn() }));
 vi.mock('@happyvertical/projects', () => ({ getProject: vi.fn() }));
@@ -142,7 +156,8 @@ describe('smrt-projects models', () => {
   const savedEnv: Record<string, string | undefined> = {};
 
   beforeEach(async () => {
-    db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    const type = process.env.SMRT_TEST_PGLITE_MODULE ? 'pglite' : 'sqlite';
+    db = await getTestDatabase({ type, url: ':memory:' });
     savedEnv[TOKEN_KEY] = process.env[TOKEN_KEY];
     savedEnv[MISSING_KEY] = process.env[MISSING_KEY];
     process.env[TOKEN_KEY] = 'dummy-token';
@@ -153,6 +168,7 @@ describe('smrt-projects models', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    disableTenancy();
     for (const [k, v] of Object.entries(savedEnv)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
@@ -1147,6 +1163,1588 @@ describe('smrt-projects models', () => {
       ).save();
       const found = await Project.getByTitle('Roadmap', { db });
       expect(found?.projectId).toBe('p1');
+    });
+  });
+
+  describe('Forgejo provider support (#5946)', () => {
+    it('creates, persists, links, and queries Forgejo repositories alongside GitHub rows of the same owner/name', async () => {
+      const provider: RepositoryProviderType = 'forgejo';
+      const repos = await RepositoryCollection.create({ db });
+      const projects = await ProjectCollection.create({ db });
+      const links = await ProjectRepositoryCollection.create({ db });
+
+      const githubRepo = await repos.getOrCreate('happyvertical', 'smrt', {
+        providerType: 'github',
+      });
+      const forgejoRepo = await repos.getOrCreate('happyvertical', 'smrt', {
+        providerType: provider,
+        baseUrl: 'https://git.happyvertical.com',
+      });
+
+      expect(githubRepo.id).not.toBe(forgejoRepo.id);
+      expect(forgejoRepo.providerType).toBe('forgejo');
+      expect(forgejoRepo.tokenConfigKey).toBe('FORGEJO_TOKEN');
+      expect(forgejoRepo.baseUrl).toBe('https://git.happyvertical.com');
+
+      expect((await repos.getOrCreate('happyvertical', 'smrt')).id).toBe(
+        githubRepo.id,
+      );
+      expect(
+        (
+          await repos.getOrCreate('happyvertical', 'smrt', {
+            providerType: 'forgejo',
+          })
+        ).id,
+      ).toBe(forgejoRepo.id);
+
+      const byProvider = await repos.findByProvider('forgejo');
+      expect(byProvider.map((r) => r.id)).toEqual([forgejoRepo.id]);
+      expect(
+        (await repos.findByFullName('happyvertical', 'smrt', 'forgejo'))?.id,
+      ).toBe(forgejoRepo.id);
+      expect(
+        (
+          await Repository.getByFullName('happyvertical', 'smrt', {
+            db,
+            providerType: 'forgejo',
+          })
+        )?.id,
+      ).toBe(forgejoRepo.id);
+
+      const project = await projects.create({
+        projectId: 'proj-1',
+        title: 'Work SSoT',
+        kind: 'product',
+      });
+      await project.save();
+      await links.link(
+        project.id as string,
+        forgejoRepo.id as string,
+        'primary',
+      );
+      const linked = await links.repositoriesOfProject(
+        project.id as string,
+        repos,
+      );
+      expect(linked.map((r) => r.providerType)).toEqual(['forgejo']);
+    });
+
+    it('rejects ambient IRepository client operations on Forgejo repositories without calling GitHub SDK', async () => {
+      savedEnv.GITHUB_TOKEN = process.env.GITHUB_TOKEN;
+      process.env.GITHUB_TOKEN = 'ambient-github-token';
+      const repos = await RepositoryCollection.create({ db });
+      const issues = await IssueCollection.create({ db });
+      const prs = await PullRequestCollection.create({ db });
+
+      const forgejoRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'smrt',
+        fullName: 'happyvertical/smrt',
+        providerType: 'forgejo',
+        baseUrl: 'https://git.happyvertical.com',
+      });
+      await forgejoRepo.save();
+
+      await expect(forgejoRepo.getClient()).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(forgejoRepo.sync({ force: true })).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(
+        forgejoRepo.createIssue({ title: 'Should reject' }),
+      ).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(
+        forgejoRepo.createPullRequest({
+          title: 'Should reject',
+          headRef: 'feat/test',
+          baseRef: 'main',
+        }),
+      ).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(
+        issues.discover({ repository: forgejoRepo }),
+      ).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(prs.discover({ repository: forgejoRepo })).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+
+      expect(getRepository).not.toHaveBeenCalled();
+    });
+
+    it('never passes a Forgejo repository to a GitHub request-scoped client, while honoring an exact Forgejo-scoped client', async () => {
+      const repos = await RepositoryCollection.create({ db });
+      const forgejoRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'smrt',
+        providerType: 'forgejo',
+        baseUrl: 'https://git.happyvertical.com',
+      });
+      await forgejoRepo.save();
+
+      const githubClient = repoClient();
+      await expect(
+        withRepositoryClient(
+          {
+            provider: 'github',
+            owner: 'happyvertical',
+            repo: 'smrt',
+            baseUrl: 'https://git.happyvertical.com',
+          },
+          githubClient,
+          () => forgejoRepo.getClient(),
+        ),
+      ).rejects.toThrow(/does not match this repository identity/i);
+      expect(githubClient.getRepository).not.toHaveBeenCalled();
+      expect(getRepository).not.toHaveBeenCalled();
+
+      const forgejoClient = repoClient();
+      await withRepositoryClient(
+        {
+          provider: 'forgejo',
+          owner: 'happyvertical',
+          repo: 'smrt',
+          baseUrl: 'https://git.happyvertical.com',
+        },
+        forgejoClient,
+        async () => {
+          expect(await forgejoRepo.getClient()).toBe(forgejoClient);
+        },
+      );
+    });
+
+    it('rejects uninjected Forgejo organization sync and isolates Forgejo rows from GitHub organization sync', async () => {
+      savedEnv.GITHUB_TOKEN = process.env.GITHUB_TOKEN;
+      savedEnv.FORGEJO_TOKEN = process.env.FORGEJO_TOKEN;
+      delete process.env.GITHUB_TOKEN;
+      process.env.FORGEJO_TOKEN = 'ambient-forgejo-token';
+      const repos = await RepositoryCollection.create({ db });
+
+      await expect(
+        syncOrganizationRepositories(repos, {
+          owner: 'happyvertical',
+          providerType: 'forgejo',
+        }),
+      ).rejects.toThrow(
+        "Organization listing is not implemented for provider 'forgejo'.",
+      );
+
+      const forgejoTokens: string[] = [];
+      const syncedForgejo = await syncOrganizationRepositories(repos, {
+        owner: 'happyvertical',
+        providerType: 'forgejo',
+        baseUrl: 'https://git.happyvertical.com',
+        lister: async (input) => {
+          forgejoTokens.push(input.token);
+          return {
+            repositories: [
+              {
+                owner: 'happyvertical',
+                name: 'smrt',
+                description: 'Forgejo mirror',
+                defaultBranch: 'main',
+                url: 'https://git.happyvertical.com/happyvertical/smrt',
+                isPrivate: true,
+                archived: false,
+                pushedAt: '2026-12-07T00:00:00.000Z',
+                openPullRequestCount: 0,
+                latestRelease: null,
+                ciState: 'success',
+              },
+            ],
+          };
+        },
+      });
+      expect(forgejoTokens).toEqual(['ambient-forgejo-token']);
+      expect(syncedForgejo.created).toBe(1);
+
+      process.env.GITHUB_TOKEN = 'ambient-github-token';
+      await syncOrganizationRepositories(repos, {
+        owner: 'happyvertical',
+        providerType: 'github',
+        force: true,
+        lister: async () => ({
+          repositories: [
+            {
+              owner: 'happyvertical',
+              name: 'other-repo',
+              description: 'GitHub only',
+              defaultBranch: 'main',
+              url: 'https://github.com/happyvertical/other-repo',
+              isPrivate: false,
+              archived: false,
+              pushedAt: '2026-12-07T00:00:00.000Z',
+              openPullRequestCount: 1,
+              latestRelease: null,
+              ciState: 'success',
+            },
+          ],
+        }),
+      });
+
+      const forgejoRows = await repos.findByProvider('forgejo');
+      expect(forgejoRows).toHaveLength(1);
+      expect(forgejoRows[0]?.missingSince).toBeNull();
+    });
+
+    it('isolates Forgejo organization sync to its active tenant and complete host listing', async () => {
+      enableTenancy();
+      savedEnv.FORGEJO_TOKEN = process.env.FORGEJO_TOKEN;
+      process.env.FORGEJO_TOKEN = 'fixture-forgejo-credential';
+      const tenantA = 'de870f42-7bf0-4acd-847b-396304eae1a3';
+      const tenantB = '46117819-2a0f-4a40-88be-d5ea8120b9e5';
+      const baseUrl = 'https://forge.example/api/v1';
+      const forgeOptions = {
+        owner: 'acme',
+        providerType: 'forgejo' as const,
+        baseUrl,
+        force: true,
+      };
+      const repos = await RepositoryCollection.create({ db });
+      const row = (name: string): OrganizationRepositorySummary => ({
+        name,
+        owner: 'Acme',
+        url: `https://forge.example/Acme/${name}`,
+        isPrivate: true,
+        archived: false,
+        openPullRequestCount: 0,
+        description: null,
+        defaultBranch: null,
+        pushedAt: null,
+        latestRelease: null,
+        ciState: 'none',
+      });
+      const otherTenant = await withTenant({ tenantId: tenantB }, () =>
+        repos.getOrCreate('acme', 'existing', {
+          providerType: 'forgejo',
+          baseUrl,
+        }),
+      );
+      const lister = vi.fn(async () => ({ repositories: [row('existing')] }));
+      await withTenant({ tenantId: tenantA }, async () => {
+        await expect(
+          repos.syncOrganization({
+            ...forgeOptions,
+            tenantId: tenantB,
+            lister,
+          }),
+        ).rejects.toThrow(/active tenant context/);
+        expect(lister).not.toHaveBeenCalled();
+        await expect(
+          repos.syncOrganization({ ...forgeOptions, lister }),
+        ).resolves.toMatchObject({ created: 1, listed: 1 });
+        const existing = await repos.findByFullName(
+          'Acme',
+          'existing',
+          'forgejo',
+        );
+        expect(existing).not.toBeNull();
+        const existingId = existing?.id as string;
+        expect(existingId).not.toBe(otherTenant.id);
+        expect(existing?.tenantId).toBe(tenantA);
+
+        const partialFailure = new Error(
+          'request Authorization: fixture-forgejo-credential',
+        );
+        const pageOne = [row('one')];
+        const pageTwo = [
+          {
+            ...row('two'),
+            ciState:
+              'future-provider-value' as OrganizationRepositorySummary['ciState'],
+          },
+        ];
+        await expect(
+          repos.syncOrganization({
+            ...forgeOptions,
+            lister: async () => {
+              await Promise.resolve(pageOne);
+              throw partialFailure;
+            },
+          }),
+        ).rejects.toThrow(/^Forgejo repository request failed\.$/);
+        await expect(
+          repos.syncOrganization({
+            ...forgeOptions,
+            lister: async () => ({
+              repositories: [...pageOne, { ...row('two'), owner: 'other' }],
+            }),
+          }),
+        ).rejects.toThrow(/^Invalid Forgejo organization listing\.$/);
+        await expect(
+          repos.syncOrganization({
+            ...forgeOptions,
+            baseUrl: 'https://other.example/api/v1',
+            lister,
+          }),
+        ).rejects.toThrow(/stored repository host/);
+        expect(await repos.findByProvider('forgejo')).toHaveLength(1);
+        expect((await repos.get({ id: existingId }))?.missingSince).toBeNull();
+
+        await expect(
+          repos.syncOrganization({
+            ...forgeOptions,
+            lister: async () => ({
+              repositories: [...pageOne, ...pageTwo],
+            }),
+          }),
+        ).resolves.toMatchObject({ created: 2, listed: 2, vanished: 1 });
+        expect(
+          await repos.findByFullName('Acme', 'two', 'forgejo'),
+        ).toMatchObject({
+          ciState: 'unknown',
+          description: '',
+          defaultBranch: 'main',
+          latestReleaseTag: '',
+        });
+      });
+      await withTenant({ tenantId: tenantB }, async () => {
+        expect(await repos.findByProvider('forgejo')).toHaveLength(1);
+        expect(
+          (await repos.get({ id: otherTenant.id as string }))?.missingSince,
+        ).toBeNull();
+      });
+    });
+
+    it('requires the active tenant for scoped Forgejo metadata and rejects a mismatched payload', async () => {
+      enableTenancy();
+      const tenantId = 'a2890b73-d156-4b54-ab68-e90281009fb4';
+      const scope = {
+        provider: 'forgejo' as const,
+        owner: 'acme',
+        repo: 'widgets',
+        tenantId,
+        baseUrl: 'https://forge.example',
+      };
+      const repos = await RepositoryCollection.create({ db });
+      const repo = await withTenant({ tenantId }, () =>
+        repos.getOrCreate(scope.owner, scope.repo, {
+          providerType: 'forgejo',
+          baseUrl: scope.baseUrl,
+        }),
+      );
+      const upstream = vi
+        .fn()
+        .mockResolvedValueOnce({
+          owner: 'other',
+          name: 'widgets',
+          isPrivate: false,
+        })
+        .mockResolvedValueOnce({
+          owner: 'ACME',
+          name: 'Widgets',
+          isPrivate: true,
+        });
+      const client = repoClient({ getRepository: upstream });
+      await expect(
+        withRepositoryClient(scope, client, () => repo.sync()),
+      ).rejects.toThrow(/active tenant context/);
+      expect(upstream).not.toHaveBeenCalled();
+      await withTenant({ tenantId }, () =>
+        withRepositoryClient(scope, client, async () => {
+          await expect(repo.sync()).rejects.toThrow(
+            /^Invalid Forgejo repository metadata\.$/,
+          );
+          expect(repo.owner).toBe('acme');
+          expect(repo.lastSyncedAt).toBeNull();
+          await expect(repo.sync()).resolves.toMatchObject({
+            owner: 'ACME',
+            name: 'Widgets',
+            description: '',
+            defaultBranch: 'main',
+          });
+        }),
+      );
+    });
+
+    it('redacts failures from the exact scoped Forgejo client', async () => {
+      const repository = new Repository({
+        db,
+        owner: 'acme',
+        name: 'widgets',
+        providerType: 'forgejo',
+        baseUrl: 'https://forge.example',
+      });
+      const client = repoClient({
+        getRepository: vi.fn(async () => {
+          throw new Error('request details', {
+            cause: new Error('fixture-forgejo-credential'),
+          });
+        }),
+      });
+      await withRepositoryClient(
+        {
+          provider: 'forgejo',
+          owner: 'acme',
+          repo: 'widgets',
+          baseUrl: repository.baseUrl,
+        },
+        client,
+        async () => {
+          await expect(repository.sync()).rejects.toThrow(
+            /^Forgejo repository request failed\.$/,
+          );
+        },
+      );
+      expect(getRepository).not.toHaveBeenCalled();
+      expect(repository.lastSyncedAt).toBeNull();
+    });
+
+    it('rejects Forgejo project-board client calls and cross-provider Forgejo items on GitHub project boards', async () => {
+      const projectProvider: ProjectProviderType = 'forgejo';
+      const projects = await ProjectCollection.create({ db });
+      const repos = await RepositoryCollection.create({ db });
+      const issues = await IssueCollection.create({ db });
+      const prs = await PullRequestCollection.create({ db });
+
+      const forgejoProject = await projects.create({
+        projectId: 'forgejo-board-1',
+        title: 'Forgejo Board',
+        providerType: projectProvider,
+      });
+      await forgejoProject.save();
+
+      expect(
+        (await projects.findByProvider('forgejo')).map((p) => p.id),
+      ).toEqual([forgejoProject.id]);
+      await expect(forgejoProject.getClient()).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(forgejoProject.sync({ force: true })).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      expect(getProject).not.toHaveBeenCalled();
+
+      const forgejoRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'smrt',
+        providerType: 'forgejo',
+        baseUrl: 'https://git.happyvertical.com/api/v1/',
+      });
+      await forgejoRepo.save();
+
+      const forgejoIssue = await issues.create({
+        repositoryId: forgejoRepo.id as string,
+        number: 42,
+        nodeId: 'forgejo-issue-42',
+        title: 'Forgejo issue',
+      });
+      await forgejoIssue.save();
+
+      const forgejoPr = await prs.create({
+        repositoryId: forgejoRepo.id as string,
+        number: 99,
+        nodeId: 'forgejo-pr-99',
+        title: 'Forgejo PR',
+      });
+      await forgejoPr.save();
+
+      const githubProject = await projects.create({
+        projectId: 'PVT_kwDO123',
+        title: 'GitHub Board',
+        providerType: 'github',
+      });
+      await githubProject.save();
+
+      await expect(githubProject.addItem(forgejoIssue)).rejects.toThrow(
+        "Project board provider 'github' does not support items from 'forgejo' repositories.",
+      );
+      await expect(githubProject.moveItem(forgejoPr, 'Done')).rejects.toThrow(
+        "Project board provider 'github' does not support items from 'forgejo' repositories.",
+      );
+      expect(getProject).not.toHaveBeenCalled();
+
+      await forgejoIssue.getRepository();
+      await forgejoPr.getRepository();
+      expect(forgejoIssue.getUrl()).toBe(
+        'https://git.happyvertical.com/happyvertical/smrt/issues/42',
+      );
+      expect(forgejoPr.getUrl()).toBe(
+        'https://git.happyvertical.com/happyvertical/smrt/pulls/99',
+      );
+
+      const unconfiguredForgejoRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'local-only',
+        providerType: 'forgejo',
+      });
+      await unconfiguredForgejoRepo.save();
+      const unconfiguredIssue = await issues.create({
+        repositoryId: unconfiguredForgejoRepo.id as string,
+        number: 7,
+        title: 'No host URL',
+      });
+      await unconfiguredIssue.save();
+      await unconfiguredIssue.getRepository();
+      expect(unconfiguredIssue.getUrl()).toBe('');
+
+      // Stale or conflicting GitHub URLs persisted on a Forgejo repository never take precedence.
+      forgejoRepo.url = 'https://github.com/happyvertical/smrt';
+      await forgejoRepo.save();
+      const reloadedForgejoIssue = await issues.get({
+        id: forgejoIssue.id as string,
+      });
+      const reloadedForgejoPr = await prs.get({
+        id: forgejoPr.id as string,
+      });
+      expect(reloadedForgejoIssue).toBeTruthy();
+      expect(reloadedForgejoPr).toBeTruthy();
+      if (!reloadedForgejoIssue || !reloadedForgejoPr) {
+        throw new Error('Expected reloaded Forgejo items');
+      }
+      expect((await reloadedForgejoIssue.getRepository()).url).toBe(
+        'https://github.com/happyvertical/smrt',
+      );
+      expect((await reloadedForgejoPr.getRepository()).url).toBe(
+        'https://github.com/happyvertical/smrt',
+      );
+      expect(reloadedForgejoIssue.getUrl()).toBe(
+        'https://git.happyvertical.com/happyvertical/smrt/issues/42',
+      );
+      expect(reloadedForgejoPr.getUrl()).toBe(
+        'https://git.happyvertical.com/happyvertical/smrt/pulls/99',
+      );
+
+      unconfiguredForgejoRepo.url =
+        'https://github.com/happyvertical/local-only';
+      await unconfiguredForgejoRepo.save();
+      const unconfiguredPr = await prs.create({
+        repositoryId: unconfiguredForgejoRepo.id as string,
+        number: 8,
+        title: 'Conflicting GitHub URL without baseUrl',
+      });
+      await unconfiguredPr.save();
+      const reloadedUnconfiguredIssue = await issues.get({
+        id: unconfiguredIssue.id as string,
+      });
+      expect(reloadedUnconfiguredIssue).toBeTruthy();
+      if (!reloadedUnconfiguredIssue) {
+        throw new Error('Expected reloaded unconfigured Forgejo issue');
+      }
+      expect((await reloadedUnconfiguredIssue.getRepository()).url).toBe(
+        'https://github.com/happyvertical/local-only',
+      );
+      expect((await unconfiguredPr.getRepository()).url).toBe(
+        'https://github.com/happyvertical/local-only',
+      );
+      expect(reloadedUnconfiguredIssue.getUrl()).toBe('');
+      expect(unconfiguredPr.getUrl()).toBe('');
+    });
+
+    it('rejects in-flight cold SDK client initializations and invalidates reassigned Issue/PullRequest repository relations', async () => {
+      const fakeRepo = repoClient();
+      const fakeProject = projectClient();
+      let resolveRepoLookup!: (client: IRepository) => void;
+      let resolveProjectLookup!: (client: IProject) => void;
+
+      vi.mocked(getRepository).mockImplementationOnce(
+        () =>
+          new Promise<IRepository>((resolve) => {
+            resolveRepoLookup = resolve;
+          }),
+      );
+      vi.mocked(getProject).mockImplementationOnce(
+        () =>
+          new Promise<IProject>((resolve) => {
+            resolveProjectLookup = resolve;
+          }),
+      );
+
+      const repos = await RepositoryCollection.create({ db });
+      const projects = await ProjectCollection.create({ db });
+      const issues = await IssueCollection.create({ db });
+      const prs = await PullRequestCollection.create({ db });
+
+      const inFlightRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'in-flight',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await inFlightRepo.save();
+
+      const pendingRepoSync = inFlightRepo.sync({ force: true });
+      await Promise.resolve();
+      inFlightRepo.providerType = 'forgejo';
+      resolveRepoLookup(fakeRepo);
+      await expect(pendingRepoSync).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      expect(fakeRepo.getRepository).not.toHaveBeenCalled();
+      await expect(inFlightRepo.getClient()).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      expect(getRepository).toHaveBeenCalledTimes(1);
+
+      const inFlightProject = await projects.create({
+        projectId: 'in-flight-board',
+        title: 'In-Flight Board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await inFlightProject.save();
+
+      const pendingProjectSync = inFlightProject.sync({ force: true });
+      await Promise.resolve();
+      inFlightProject.providerType = 'forgejo';
+      resolveProjectLookup(fakeProject);
+      await expect(pendingProjectSync).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      expect(fakeProject.getProject).not.toHaveBeenCalled();
+      await expect(inFlightProject.getClient()).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      expect(getProject).toHaveBeenCalledTimes(1);
+
+      // Reassigning repositoryId on a warm GitHub Issue/PullRequest invalidates _repository and _client.
+      vi.mocked(getRepository).mockReset();
+      vi.mocked(getProject).mockReset();
+      vi.mocked(getRepository).mockResolvedValue(fakeRepo);
+      vi.mocked(getProject).mockResolvedValue(fakeProject);
+
+      const githubRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'reassigned',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await githubRepo.save();
+
+      const forgejoRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'reassigned',
+        providerType: 'forgejo',
+        baseUrl: 'https://git.happyvertical.com',
+        tokenConfigKey: 'FORGEJO_TOKEN',
+      });
+      await forgejoRepo.save();
+
+      const githubBoard = await projects.create({
+        projectId: 'github-board-reassign',
+        title: 'GitHub Board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await githubBoard.save();
+
+      const reassignedIssue = await issues.create({
+        repositoryId: githubRepo.id as string,
+        number: 51,
+        nodeId: 'I_reassign_51',
+        title: 'Reassigned Issue',
+      });
+      await reassignedIssue.save();
+
+      const reassignedPr = await prs.create({
+        repositoryId: githubRepo.id as string,
+        number: 52,
+        nodeId: 'PR_reassign_52',
+        title: 'Reassigned PR',
+      });
+      await reassignedPr.save();
+
+      expect(await reassignedIssue.getClient()).toBe(fakeRepo);
+      await reassignedPr.getRepository();
+      expect(reassignedIssue.getUrl()).toBe(
+        'https://github.com/happyvertical/reassigned/issues/51',
+      );
+      expect(reassignedPr.getUrl()).toBe(
+        'https://github.com/happyvertical/reassigned/pull/52',
+      );
+
+      vi.mocked(getRepository).mockClear();
+      reassignedIssue.repositoryId = forgejoRepo.id as string;
+      reassignedPr.repositoryId = forgejoRepo.id as string;
+
+      // Before reloading getRepository(), stale GitHub URLs must not be returned.
+      expect(reassignedIssue.getUrl()).toBe('');
+      expect(reassignedPr.getUrl()).toBe('');
+
+      await expect(reassignedIssue.getClient()).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(reassignedIssue.sync({ force: true })).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      expect(getRepository).not.toHaveBeenCalled();
+
+      await expect(githubBoard.addItem(reassignedIssue)).rejects.toThrow(
+        "Project board provider 'github' does not support items from 'forgejo' repositories.",
+      );
+      await expect(githubBoard.moveItem(reassignedPr, 'Done')).rejects.toThrow(
+        "Project board provider 'github' does not support items from 'forgejo' repositories.",
+      );
+      expect(getProject).not.toHaveBeenCalled();
+
+      expect(reassignedIssue.getUrl()).toBe(
+        'https://git.happyvertical.com/happyvertical/reassigned/issues/51',
+      );
+      expect(reassignedPr.getUrl()).toBe(
+        'https://git.happyvertical.com/happyvertical/reassigned/pulls/52',
+      );
+    });
+
+    it('invalidates warm cached GitHub clients on providerType change to forgejo and supports ProjectCollection.getOrCreate for forgejo', async () => {
+      const fakeRepo = repoClient();
+      const fakeProject = projectClient();
+      vi.mocked(getRepository).mockResolvedValue(fakeRepo);
+      vi.mocked(getProject).mockResolvedValue(fakeProject);
+
+      const repos = await RepositoryCollection.create({ db });
+      const projects = await ProjectCollection.create({ db });
+      const issues = await IssueCollection.create({ db });
+
+      const repo = await repos.create({
+        owner: 'happyvertical',
+        name: 'smrt',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await repo.save();
+      const issue = await issues.create({
+        repositoryId: repo.id as string,
+        number: 10,
+        title: 'Warm cache issue',
+      });
+      await issue.save();
+
+      expect(await repo.getClient()).toBe(fakeRepo);
+      expect(await issue.getClient()).toBe(fakeRepo);
+      expect(getRepository).toHaveBeenCalledTimes(2);
+
+      // Mutate providerType on the warm Repository (and Issue's cached repo) to forgejo.
+      repo.providerType = 'forgejo';
+      (await issue.getRepository()).providerType = 'forgejo';
+      await expect(repo.getClient()).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(repo.sync({ force: true })).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(issue.getClient()).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      expect(fakeRepo.getRepository).not.toHaveBeenCalled();
+
+      // Exact Forgejo request-scoped client injection works for getClient(), sync({ force: true }), createIssue(), and createPullRequest().
+      const scopedForgejo = repoClient({
+        getRepository: vi.fn(async () => ({
+          owner: 'happyvertical',
+          name: 'smrt',
+          description: 'Synced from scoped Forgejo client',
+          defaultBranch: 'forgejo-main',
+          isPrivate: true,
+        })),
+      });
+      await withRepositoryClient(
+        { provider: 'forgejo', owner: 'happyvertical', repo: 'smrt' },
+        scopedForgejo,
+        async () => {
+          expect(await repo.getClient()).toBe(scopedForgejo);
+          await repo.sync({ force: true });
+        },
+      );
+      expect(scopedForgejo.getRepository).toHaveBeenCalledTimes(1);
+      const reloadedSyncedForgejoRepo = await repos.get({
+        id: repo.id as string,
+      });
+      expect(reloadedSyncedForgejoRepo?.description).toBe(
+        'Synced from scoped Forgejo client',
+      );
+      expect(reloadedSyncedForgejoRepo?.defaultBranch).toBe('forgejo-main');
+      expect(reloadedSyncedForgejoRepo?.isPrivate).toBe(true);
+
+      // Warm Repository sync that mutates providerType across the await getClient() microtask boundary dispatches zero SDK calls.
+      const warmReclassifiedRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'warm-reclassified',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await warmReclassifiedRepo.save();
+      expect(await warmReclassifiedRepo.getClient()).toBe(fakeRepo);
+      vi.mocked(fakeRepo.getRepository).mockClear();
+
+      const pendingWarmRepoSync = warmReclassifiedRepo.sync({ force: true });
+      warmReclassifiedRepo.providerType = 'forgejo';
+      await expect(pendingWarmRepoSync).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      expect(fakeRepo.getRepository).not.toHaveBeenCalled();
+
+      // Warm Project cache invalidation on providerType mutation to forgejo (both before and across the await getClient() boundary).
+      const project = await projects.create({
+        projectId: 'warm-board',
+        title: 'Warm Board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await project.save();
+      expect(await project.getClient()).toBe(fakeProject);
+      expect(getProject).toHaveBeenCalledTimes(1);
+
+      const pendingWarmProjectSync = project.sync({ force: true });
+      project.providerType = 'forgejo';
+      await expect(pendingWarmProjectSync).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      expect(fakeProject.getProject).not.toHaveBeenCalled();
+
+      await expect(project.getClient()).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      await expect(project.sync({ force: true })).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      expect(fakeProject.getProject).not.toHaveBeenCalled();
+
+      // ProjectCollection.getOrCreate persists and returns a Forgejo project without remote board sync.
+      vi.mocked(getProject).mockReset();
+      const createdForgejoBoard = await projects.getOrCreate(
+        'forgejo-get-or-create',
+        {
+          title: 'Forgejo GetOrCreate',
+          owner: 'happyvertical',
+          providerType: 'forgejo',
+        },
+      );
+      expect(createdForgejoBoard.providerType).toBe('forgejo');
+      expect(createdForgejoBoard.tokenConfigKey).toBe('FORGEJO_TOKEN');
+      const foundAgain = await projects.getOrCreate('forgejo-get-or-create', {
+        providerType: 'forgejo',
+      });
+      expect(foundAgain.id).toBe(createdForgejoBoard.id);
+      expect(getProject).not.toHaveBeenCalled();
+    });
+
+    it('prevents post-read sync persistence into reclassified Forgejo rows, guards mid-flight Project board item reassignment, and surfaces remote IDs on post-create drift', async () => {
+      const repos = await RepositoryCollection.create({ db });
+      const projects = await ProjectCollection.create({ db });
+      const issues = await IssueCollection.create({ db });
+      const prs = await PullRequestCollection.create({ db });
+
+      // 1. Repository.sync() & Project.sync() post-read reclassification before save:
+      let resolveRepoRead!: (data: any) => void;
+      const deferredReadRepoClient = repoClient({
+        getRepository: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveRepoRead = resolve;
+            }),
+        ),
+      });
+      let resolveProjectRead!: (data: any) => void;
+      const deferredReadProjectClient = projectClient({
+        getProject: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveProjectRead = resolve;
+            }),
+        ),
+      });
+      vi.mocked(getRepository).mockResolvedValueOnce(deferredReadRepoClient);
+      vi.mocked(getProject).mockResolvedValueOnce(deferredReadProjectClient);
+
+      const postReadRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'post-read-repo',
+        description: 'original-forgejo-safe-desc',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await postReadRepo.save();
+
+      const pendingPostReadRepoSync = postReadRepo.sync({ force: true });
+      await vi.waitFor(() => {
+        expect(deferredReadRepoClient.getRepository).toHaveBeenCalledTimes(1);
+      });
+      // Reclassify while the SDK read is in flight (and schedule another microtask hop).
+      resolveRepoRead({
+        owner: 'happyvertical',
+        name: 'post-read-repo',
+        description: 'github-overwritten-desc',
+        defaultBranch: 'github-main',
+        isPrivate: true,
+      });
+      postReadRepo.providerType = 'forgejo';
+      await expect(pendingPostReadRepoSync).rejects.toThrow(
+        "Repository client operations are not supported for provider 'forgejo'.",
+      );
+      const storedPostReadRepo = await repos.get({
+        id: postReadRepo.id as string,
+      });
+      expect(storedPostReadRepo?.description).toBe(
+        'original-forgejo-safe-desc',
+      );
+
+      const postReadProject = await projects.create({
+        projectId: 'post-read-board',
+        title: 'Original Board Title',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await postReadProject.save();
+
+      const pendingPostReadProjectSync = postReadProject.sync({ force: true });
+      await vi.waitFor(() => {
+        expect(deferredReadProjectClient.getProject).toHaveBeenCalledTimes(1);
+      });
+      resolveProjectRead({
+        title: 'GitHub Board Overwrite',
+        description: 'from github',
+        owner: 'happyvertical',
+        url: 'https://github.com/orgs/happyvertical/projects/1',
+        statuses: [{ name: 'Done' }],
+        fields: [],
+      });
+      postReadProject.providerType = 'forgejo';
+      await expect(pendingPostReadProjectSync).rejects.toThrow(
+        "Project board client operations are not supported for provider 'forgejo'.",
+      );
+      const storedPostReadProject = await projects.get({
+        id: postReadProject.id as string,
+      });
+      expect(storedPostReadProject?.title).toBe('Original Board Title');
+
+      // 2. Project.addItem & Project.moveItem item reassignment while awaiting board client / listItems:
+      const githubRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'board-guard-gh',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await githubRepo.save();
+      const forgejoRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'board-guard-fj',
+        providerType: 'forgejo',
+        baseUrl: 'https://git.happyvertical.com',
+        tokenConfigKey: 'FORGEJO_TOKEN',
+      });
+      await forgejoRepo.save();
+
+      const movingIssue = await issues.create({
+        repositoryId: githubRepo.id as string,
+        number: 61,
+        nodeId: 'I_moving_61',
+        title: 'Moving Issue',
+      });
+      await movingIssue.save();
+      const movingPr = await prs.create({
+        repositoryId: githubRepo.id as string,
+        number: 62,
+        nodeId: 'PR_moving_62',
+        title: 'Moving PR',
+      });
+      await movingPr.save();
+
+      let resolveAddItemBoardClient!: (client: any) => void;
+      const boardClientForAdd = projectClient();
+      vi.mocked(getProject).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveAddItemBoardClient = resolve;
+          }),
+      );
+      const boardForAdd = await projects.create({
+        projectId: 'board-for-add',
+        title: 'Board For Add',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await boardForAdd.save();
+
+      const pendingAdd = boardForAdd.addItem(movingIssue);
+      await vi.waitFor(() => {
+        expect(resolveAddItemBoardClient).toBeTypeOf('function');
+      });
+      movingIssue.repositoryId = forgejoRepo.id as string;
+      movingIssue.nodeId = 'FORGEJO_NODE_61';
+      resolveAddItemBoardClient(boardClientForAdd);
+      await expect(pendingAdd).rejects.toThrow(
+        'Project item repository or identity changed while board operation was in progress.',
+      );
+      expect(boardClientForAdd.addItem).not.toHaveBeenCalled();
+
+      let resolveListItems!: (items: any[]) => void;
+      const boardClientForMove = projectClient({
+        listItems: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveListItems = resolve;
+            }),
+        ),
+      });
+      vi.mocked(getProject).mockResolvedValueOnce(boardClientForMove);
+      const boardForMove = await projects.create({
+        projectId: 'board-for-move',
+        title: 'Board For Move',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await boardForMove.save();
+
+      const pendingMove = boardForMove.moveItem(movingPr, 'Done');
+      await vi.waitFor(() => {
+        expect(boardClientForMove.listItems).toHaveBeenCalledTimes(1);
+      });
+      movingPr.repositoryId = forgejoRepo.id as string;
+      resolveListItems([{ id: 'PVTI_62', contentId: 'PR_moving_62' }]);
+      await expect(pendingMove).rejects.toThrow(
+        'Project item repository or identity changed while board operation was in progress.',
+      );
+      expect(boardClientForMove.updateItemStatus).not.toHaveBeenCalled();
+
+      // 3. Deferred createIssue() that succeeds remotely during a repository identity/provider change preserves remoteId & remoteResult:
+      let resolveRemoteCreateIssue!: (created: any) => void;
+      const createDriftClient = repoClient({
+        createIssue: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveRemoteCreateIssue = resolve;
+            }),
+        ),
+      });
+      vi.mocked(getRepository).mockResolvedValueOnce(createDriftClient);
+
+      const createDriftRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'create-drift',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await createDriftRepo.save();
+
+      const pendingCreateIssue = createDriftRepo.createIssue({
+        title: 'Created remotely before drift',
+        body: 'Needs reconciliation',
+      });
+      await vi.waitFor(() => {
+        expect(createDriftClient.createIssue).toHaveBeenCalledTimes(1);
+      });
+      createDriftRepo.providerType = 'forgejo';
+      resolveRemoteCreateIssue(
+        sdkIssue({
+          number: 77,
+          id: 'I_remote_77',
+          title: 'Created remotely before drift',
+        }),
+      );
+
+      let caughtCreateError: unknown;
+      try {
+        await pendingCreateIssue;
+      } catch (error) {
+        caughtCreateError = error;
+      }
+      expect(caughtCreateError).toBeInstanceOf(
+        RepositoryRemoteCreateReconciliationError,
+      );
+      const reconcileError =
+        caughtCreateError as RepositoryRemoteCreateReconciliationError<{
+          id: string;
+          number: number;
+        }>;
+      expect(reconcileError.operation).toBe('createIssue');
+      expect(reconcileError.remoteId).toBe('I_remote_77');
+      expect(reconcileError.remoteNumber).toBe(77);
+      expect(reconcileError.remoteResult.id).toBe('I_remote_77');
+
+      const orphanedLocalIssues = await issues.list({
+        where: { repositoryId: createDriftRepo.id as string },
+      });
+      expect(orphanedLocalIssues).toHaveLength(0);
+
+      // 4. Reclassification during a deferred beforeSave hook inside Repository.sync() & Project.sync() aborts before SQL write:
+      vi.mocked(getRepository).mockResolvedValueOnce(
+        repoClient({
+          getRepository: vi.fn(async () => ({
+            owner: 'happyvertical',
+            name: 'deferred-save-repo',
+            description: 'github-during-beforesave',
+            defaultBranch: 'github-main',
+            isPrivate: true,
+          })),
+        }),
+      );
+      const saveHookRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'deferred-save-repo',
+        description: 'initial-repo-desc',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await saveHookRepo.save();
+
+      vi.mocked(getProject).mockResolvedValueOnce(
+        projectClient({
+          getProject: vi.fn(async () => ({
+            title: 'GitHub Title During BeforeSave',
+            description: 'from github',
+            owner: 'happyvertical',
+            url: 'https://github.com/orgs/happyvertical/projects/9',
+            statuses: [{ name: 'Done' }],
+            fields: [],
+          })),
+        }),
+      );
+      const saveHookProject = await projects.create({
+        projectId: 'deferred-save-board',
+        title: 'Initial Board Title',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await saveHookProject.save();
+
+      let releaseRepoBeforeSave!: () => void;
+      let repoBeforeSaveReached = false;
+      let releaseProjectBeforeSave!: () => void;
+      let projectBeforeSaveReached = false;
+
+      GlobalInterceptors.register({
+        name: 'test-sync-deferred-beforesave-reclassify',
+        async beforeSave(instance: any) {
+          if (instance === saveHookRepo) {
+            repoBeforeSaveReached = true;
+            await new Promise<void>((resolve) => {
+              releaseRepoBeforeSave = resolve;
+            });
+          } else if (instance === saveHookProject) {
+            projectBeforeSaveReached = true;
+            await new Promise<void>((resolve) => {
+              releaseProjectBeforeSave = resolve;
+            });
+          }
+        },
+      });
+      try {
+        const pendingHookRepoSync = saveHookRepo.sync({ force: true });
+        await vi.waitFor(() => {
+          expect(repoBeforeSaveReached).toBe(true);
+        });
+        saveHookRepo.providerType = 'forgejo';
+        releaseRepoBeforeSave();
+        await expect(pendingHookRepoSync).rejects.toThrow(
+          "Repository client operations are not supported for provider 'forgejo'.",
+        );
+        expect(saveHookRepo.description).toBe('initial-repo-desc');
+        const reloadedHookRepo = await repos.get({
+          id: saveHookRepo.id as string,
+        });
+        expect(reloadedHookRepo?.providerType).toBe('github');
+        expect(reloadedHookRepo?.description).toBe('initial-repo-desc');
+
+        const pendingHookProjectSync = saveHookProject.sync({ force: true });
+        await vi.waitFor(() => {
+          expect(projectBeforeSaveReached).toBe(true);
+        });
+        saveHookProject.providerType = 'forgejo';
+        releaseProjectBeforeSave();
+        await expect(pendingHookProjectSync).rejects.toThrow(
+          "Project board client operations are not supported for provider 'forgejo'.",
+        );
+        expect(saveHookProject.title).toBe('Initial Board Title');
+        const reloadedHookProject = await projects.get({
+          id: saveHookProject.id as string,
+        });
+        expect(reloadedHookProject?.providerType).toBe('github');
+        expect(reloadedHookProject?.title).toBe('Initial Board Title');
+      } finally {
+        GlobalInterceptors.unregister(
+          'test-sync-deferred-beforesave-reclassify',
+        );
+      }
+
+      // 5. Project.moveItem rejects board projectId drift between listItems() and updateItemStatus():
+      let resolveBoardDriftList!: (items: any[]) => void;
+      const boardDriftClient = projectClient({
+        listItems: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveBoardDriftList = resolve;
+            }),
+        ),
+      });
+      vi.mocked(getProject).mockResolvedValueOnce(boardDriftClient);
+      const driftingBoard = await projects.create({
+        projectId: 'board-a',
+        title: 'Board A',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await driftingBoard.save();
+      const stableGithubIssue = await issues.create({
+        repositoryId: githubRepo.id as string,
+        number: 63,
+        nodeId: 'I_stable_63',
+        title: 'Stable Issue',
+      });
+      await stableGithubIssue.save();
+
+      const pendingBoardDriftMove = driftingBoard.moveItem(
+        stableGithubIssue,
+        'Done',
+      );
+      await vi.waitFor(() => {
+        expect(boardDriftClient.listItems).toHaveBeenCalledTimes(1);
+      });
+      driftingBoard.projectId = 'board-b';
+      resolveBoardDriftList([
+        { id: 'PVTI_OLD_BOARD', contentId: 'I_stable_63' },
+      ]);
+      await expect(pendingBoardDriftMove).rejects.toThrow(
+        'Project provider or identity changed while operation was in progress.',
+      );
+      expect(boardDriftClient.updateItemStatus).not.toHaveBeenCalled();
+
+      // 6. Local persistence failure after remote createIssue() still preserves remoteId & cause in RepositoryRemoteCreateReconciliationError:
+      const localSaveFailClient = repoClient({
+        createIssue: vi.fn(async () =>
+          sdkIssue({
+            number: 88,
+            id: 'I_remote_88',
+            title: 'Remote created before local save error',
+          }),
+        ),
+      });
+      vi.mocked(getRepository).mockResolvedValueOnce(localSaveFailClient);
+      const localSaveFailRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'save-fail-repo',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await localSaveFailRepo.save();
+
+      GlobalInterceptors.register({
+        name: 'test-fail-local-issue-save',
+        beforeSave(instance: any) {
+          if (instance instanceof Issue && instance.number === 88) {
+            throw new Error('simulated sqlite write failure');
+          }
+        },
+      });
+      let caughtLocalFailError: unknown;
+      try {
+        await localSaveFailRepo.createIssue({
+          title: 'Remote created before local save error',
+          body: 'Should preserve remote ID',
+        });
+      } catch (error) {
+        caughtLocalFailError = error;
+      } finally {
+        GlobalInterceptors.unregister('test-fail-local-issue-save');
+      }
+      expect(caughtLocalFailError).toBeInstanceOf(
+        RepositoryRemoteCreateReconciliationError,
+      );
+      const localFailReconcile =
+        caughtLocalFailError as RepositoryRemoteCreateReconciliationError<{
+          id: string;
+          number: number;
+        }>;
+      expect(localFailReconcile.operation).toBe('createIssue');
+      expect(localFailReconcile.remoteId).toBe('I_remote_88');
+      expect(localFailReconcile.remoteNumber).toBe(88);
+      expect(localFailReconcile.message).toContain('reconcile remote resource');
+      expect(localFailReconcile.message).not.toContain(
+        'simulated sqlite write failure',
+      );
+      expect(localFailReconcile.cause).toBeInstanceOf(Error);
+
+      // 7. Label.createInRepository() & Label.updateInRepository() reject repositoryId reassignment to Forgejo during repository lookup:
+      const { Label } = await import('../models/Label');
+      const labelClient = repoClient({
+        createLabel: vi.fn(async () => {}),
+        updateLabel: vi.fn(async () => {}),
+      });
+      vi.mocked(getRepository).mockResolvedValue(labelClient);
+
+      const reassigningLabel = new Label({
+        db,
+        repositoryId: githubRepo.id as string,
+        name: 'security',
+        color: 'ff0000',
+        description: 'Security label',
+      });
+      await reassigningLabel.initialize();
+
+      const origCollectionGet = RepositoryCollection.prototype.get;
+      let getIntercepted = false;
+      vi.spyOn(RepositoryCollection.prototype, 'get').mockImplementationOnce(
+        async function (this: RepositoryCollection, filter: any) {
+          const loaded = await origCollectionGet.call(this, filter);
+          getIntercepted = true;
+          reassigningLabel.repositoryId = forgejoRepo.id as string;
+          return loaded;
+        },
+      );
+
+      await expect(reassigningLabel.createInRepository()).rejects.toThrow(
+        'Label repository or fields changed while operation was in progress.',
+      );
+      expect(getIntercepted).toBe(true);
+      expect(labelClient.createLabel).not.toHaveBeenCalled();
+
+      // Same protection on updateInRepository():
+      reassigningLabel.repositoryId = githubRepo.id as string;
+      vi.spyOn(RepositoryCollection.prototype, 'get').mockImplementationOnce(
+        async function (this: RepositoryCollection, filter: any) {
+          const loaded = await origCollectionGet.call(this, filter);
+          reassigningLabel.repositoryId = forgejoRepo.id as string;
+          return loaded;
+        },
+      );
+      await expect(reassigningLabel.updateInRepository()).rejects.toThrow(
+        'Label repository or fields changed while operation was in progress.',
+      );
+      expect(labelClient.updateLabel).not.toHaveBeenCalled();
+
+      // 8. A failing overlapping sync cannot persist its response through the first sync's save.
+      let repoReads = 0;
+      const overlapRepoClient = repoClient({
+        getRepository: vi.fn(async () => ({
+          owner: 'happyvertical',
+          name: 'overlap-repo',
+          description: `repository response ${++repoReads}`,
+          defaultBranch: 'main',
+          isPrivate: true,
+        })),
+      });
+      vi.mocked(getRepository).mockResolvedValue(overlapRepoClient);
+      const overlapRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'overlap-repo',
+        description: 'safe-before-overlap',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await overlapRepo.save();
+
+      let projectReads = 0;
+      const overlapProjectClient = projectClient({
+        getProject: vi.fn(async () => ({
+          title: `project response ${++projectReads}`,
+          description: 'from github',
+          owner: 'happyvertical',
+          url: 'https://github.com/orgs/happyvertical/projects/99',
+          statuses: [{ name: 'Todo' }],
+          fields: [],
+        })),
+      });
+      vi.mocked(getProject).mockResolvedValue(overlapProjectClient);
+      const overlapProject = await projects.create({
+        projectId: 'overlap-board',
+        title: 'Safe Overlap Board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await overlapProject.save();
+
+      let repoSaveCallCount = 0;
+      let releaseFirstRepoSave!: () => void;
+      let firstRepoSavePaused = false;
+      let projectSaveCallCount = 0;
+      let releaseFirstProjectSave!: () => void;
+      let firstProjectSavePaused = false;
+
+      GlobalInterceptors.register({
+        name: 'test-overlapping-guarded-saves',
+        async beforeSave(instance: any) {
+          if (instance === overlapRepo) {
+            repoSaveCallCount += 1;
+            if (repoSaveCallCount === 1) {
+              firstRepoSavePaused = true;
+              await new Promise<void>((resolve) => {
+                releaseFirstRepoSave = resolve;
+              });
+            } else {
+              throw new Error('second overlapping repo save failed');
+            }
+          } else if (instance === overlapProject) {
+            projectSaveCallCount += 1;
+            if (projectSaveCallCount === 1) {
+              firstProjectSavePaused = true;
+              await new Promise<void>((resolve) => {
+                releaseFirstProjectSave = resolve;
+              });
+            } else {
+              throw new Error('second overlapping project save failed');
+            }
+          }
+        },
+      });
+      try {
+        const firstRepoSync = overlapRepo.sync({ force: true });
+        await vi.waitFor(() => {
+          expect(firstRepoSavePaused).toBe(true);
+        });
+        const secondRepoSync = overlapRepo.sync({ force: true });
+        const secondRepoFailure = expect(secondRepoSync).rejects.toThrow(
+          'Operation failed: save in Repository',
+        );
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        releaseFirstRepoSave();
+        expect(repoReads).toBe(1);
+        await firstRepoSync;
+        await secondRepoFailure;
+        const reloadedOverlapRepo = await repos.get({
+          id: overlapRepo.id as string,
+        });
+        expect(reloadedOverlapRepo?.providerType).toBe('github');
+        expect(repoReads).toBe(2);
+        expect(reloadedOverlapRepo?.description).toBe('repository response 1');
+        expect(overlapRepo.description).toBe('repository response 1');
+
+        const firstProjectSync = overlapProject.sync({ force: true });
+        await vi.waitFor(() => {
+          expect(firstProjectSavePaused).toBe(true);
+        });
+        const secondProjectSync = overlapProject.sync({ force: true });
+        const secondProjectFailure = expect(secondProjectSync).rejects.toThrow(
+          'Operation failed: save in Project',
+        );
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        releaseFirstProjectSave();
+        expect(projectReads).toBe(1);
+        await firstProjectSync;
+        await secondProjectFailure;
+        const reloadedOverlapProject = await projects.get({
+          id: overlapProject.id as string,
+        });
+        expect(reloadedOverlapProject?.providerType).toBe('github');
+        expect(projectReads).toBe(2);
+        expect(reloadedOverlapProject?.title).toBe('project response 1');
+        expect(overlapProject.title).toBe('project response 1');
+      } finally {
+        GlobalInterceptors.unregister('test-overlapping-guarded-saves');
+      }
+
+      // 9. First sync retains the committed row and metadata when an afterSave hook fails.
+      vi.mocked(getRepository).mockResolvedValueOnce(
+        repoClient({
+          getRepository: vi.fn(async () => ({
+            owner: 'happyvertical',
+            name: 'first-save-repo',
+            description: 'persisted on first sync',
+            defaultBranch: 'main',
+            isPrivate: false,
+          })),
+        }),
+      );
+      const unsavedRepo = new Repository({
+        db,
+        owner: 'happyvertical',
+        name: 'first-save-repo',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await unsavedRepo.initialize();
+      expect(unsavedRepo.id || '').toBe('');
+
+      vi.mocked(getProject).mockResolvedValueOnce(
+        projectClient({
+          getProject: vi.fn(async () => ({
+            title: 'Persisted On First Sync',
+            description: 'first board sync',
+            owner: 'happyvertical',
+            url: 'https://github.com/orgs/happyvertical/projects/42',
+            statuses: [{ name: 'Ready' }],
+            fields: [],
+          })),
+        }),
+      );
+      const unsavedProject = new Project({
+        db,
+        projectId: 'first-save-board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await unsavedProject.initialize();
+      expect(unsavedProject.id || '').toBe('');
+
+      GlobalInterceptors.register({
+        name: 'test-first-sync-after-save-failure',
+        afterSave(instance) {
+          if (instance === unsavedRepo || instance === unsavedProject) {
+            throw new Error('first sync afterSave failed');
+          }
+        },
+      });
+      try {
+        await expect(unsavedRepo.sync({ force: true })).rejects.toThrow(
+          'Operation failed: save in Repository',
+        );
+        await expect(unsavedProject.sync({ force: true })).rejects.toThrow(
+          'Operation failed: save in Project',
+        );
+      } finally {
+        GlobalInterceptors.unregister('test-first-sync-after-save-failure');
+      }
+
+      expect(unsavedRepo.isPersisted).toBe(true);
+      expect(unsavedRepo.id).toBeTruthy();
+      expect(unsavedRepo.slug).toBeTruthy();
+      expect(unsavedRepo.description).toBe('persisted on first sync');
+      const loadedUnsavedRepo = await repos.get({
+        id: unsavedRepo.id as string,
+      });
+      expect(loadedUnsavedRepo?.description).toBe('persisted on first sync');
+
+      expect(unsavedProject.isPersisted).toBe(true);
+      expect(unsavedProject.id).toBeTruthy();
+      expect(unsavedProject.slug).toBeTruthy();
+      expect(unsavedProject.title).toBe('Persisted On First Sync');
+      const loadedUnsavedProject = await projects.get({
+        id: unsavedProject.id as string,
+      });
+      expect(loadedUnsavedProject?.title).toBe('Persisted On First Sync');
+
+      // 10. Request-scoped sync() accepts canonical owner/repository spelling returned by the provider:
+      const canonicalGithubRepo = await repos.create({
+        owner: 'happyvertical',
+        name: 'smrt-canonical',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await canonicalGithubRepo.save();
+      const canonicalScopedClient = repoClient({
+        getRepository: vi.fn(async () => ({
+          owner: 'HappyVertical',
+          name: 'SMRT-Canonical',
+          description: 'Canonical casing persisted',
+          defaultBranch: 'main',
+          isPrivate: true,
+        })),
+      });
+      await withRepositoryClient(
+        {
+          provider: 'github',
+          owner: 'happyvertical',
+          repo: 'smrt-canonical',
+        },
+        canonicalScopedClient,
+        async () => {
+          await canonicalGithubRepo.sync({ force: true });
+        },
+      );
+      const reloadedCanonicalRepo = await repos.get({
+        id: canonicalGithubRepo.id as string,
+      });
+      expect(reloadedCanonicalRepo?.owner).toBe('HappyVertical');
+      expect(reloadedCanonicalRepo?.name).toBe('SMRT-Canonical');
+      expect(reloadedCanonicalRepo?.fullName).toBe(
+        'HappyVertical/SMRT-Canonical',
+      );
+      expect(reloadedCanonicalRepo?.description).toBe(
+        'Canonical casing persisted',
+      );
     });
   });
 });

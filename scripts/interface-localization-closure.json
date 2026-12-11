@@ -1292,7 +1292,7 @@
         "path": "packages/assets/src/svelte/__tests__/localization.test.ts",
         "owner": "media",
         "previousSourceSha256": "e063975ccbff4dccbb13c0f03e21f3126c0588e6f6def53a5aa83db589678539",
-        "currentSourceSha256": "94fdad058d90973a700efbca195770126468680d778f322abdf805aca79b4b8a",
+        "currentSourceSha256": "093b404d0178a6619930e63d8ecc155703e2d4d3b19e6f54704b9ce3890f02d3",
         "classification": "reviewed-terminal-source-equivalence"
       },
       {
@@ -71339,7 +71339,7 @@
           "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
           "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
           "previousSourceSha256": "5ec107409a7c3877643e56c2e962e2df26693d2b9e27fabaf78156c32dc06528",
-          "currentSourceSha256": "5b7bb8b81cd4ba51b63b31a9306413fbd62d0b2c79fbac51dc5af5805535f453",
+          "currentSourceSha256": "71bc169459e422f4f23a89558e40e4668f709cad493c0675eb1023421500b9f7",
           "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
           "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
           "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
@@ -71461,7 +71461,7 @@
           "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
           "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
           "previousSourceSha256": "63a5d969700e5697b0c6f7e94416aefc45ef0becfb48edc43e20626878296389",
-          "currentSourceSha256": "9706eb311692cf59afd14aff5d47bf922ced442eab9c2b2388f79b9920cb9f2e",
+          "currentSourceSha256": "d1cbb2b83dbb0e4c02914c320483afcf033a11ff93536e235a3f6fa8e2586b6c",
           "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
           "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
           "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
@@ -72336,7 +72336,7 @@
           "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
           "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
           "previousSourceSha256": "0450ea03f990227ba56e2acc2af2962872e84d3f2a4ef58031f7c4a7af0114e6",
-          "currentSourceSha256": "2b578d3143b09a72bfc85dbfdf7e3a72977346abde2ec0f1a2dcfa60c89163e1",
+          "currentSourceSha256": "b0cb4fbc9a1727cbbc69d7c0d69f23ae1b3813eecf0cffbcd03c6e07af72a097",
           "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
           "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
           "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
@@ -80842,7 +80842,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "4c4cbd25d957f2efa1a85b2a7233b5b5f7f936d14dc89ea26b77efca2542a072"
+      "currentSourceSha256": "ce42cde88dd88e62e9768a56dd13a0b06f90497c045520de44967557cb48a3b9"
     },
     {
       "path": "packages/projects/src/i18n/catalog.es.ts",
@@ -81054,7 +81054,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "c136725a2e07ce7e0c421a6813715f1857642f6910e638ea0279dd44bb9e462c"
+      "currentSourceSha256": "719de4242f3eeca2e3fd9697b0ba85fdf9a2cbd104813868790ec4f1accc3d72"
     },
     {
       "path": "packages/projects/src/i18n/enum-messages.ts",
@@ -81082,7 +81082,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "6ecd8d0a49e629403c1362171370db6c053de15cc205441a6ff8e1310a8c31c4"
+      "currentSourceSha256": "4dfaae38d1c5f13684e921c550684bb905a26a756a8b6b477d5962f14a281237"
     },
     {
       "path": "packages/projects/src/i18n/field-catalog.es.ts",
@@ -81794,7 +81794,7 @@
         "metadata-candidate",
         "visible-model-fields"
       ],
-      "currentSourceSha256": "818f863e9f3d2a0d60a05d332fd579b48fd45880495832dd5705d6d50c851341"
+      "currentSourceSha256": "1957ba2afa6d29cef484cffb27739886914f47e93c69e1f702f949cbb30b399c"
     },
     {
       "path": "packages/projects/src/models/Label.ts",
@@ -81862,7 +81862,7 @@
         "visible-model-fields",
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "228e334bc8f713ef3b1676e0767bc62723c4892b5ebf15f3eb0a067c3b8ae8b3"
+      "currentSourceSha256": "9389c647a60a79a2c9ec52ef703310da4ad190ec3885a6c19107abf47b74f188"
     },
     {
       "path": "packages/projects/src/models/Project.ts",
@@ -81930,7 +81930,7 @@
         "visible-model-fields",
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "38d131f5b4f4d7d5d2464a275b4adee09cf301195e24b9ecdd0503dea3cbfbea"
+      "currentSourceSha256": "098868b184879197f5615789623416f9f6d0b928a7ec9dba7892eb6265a7c1a9"
     },
     {
       "path": "packages/projects/src/models/ProjectDecision.ts",
@@ -82348,7 +82348,7 @@
         "visible-model-fields",
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "f39cce1145ed8b3d69ecaeb90d32a0dac6cf4d9c164541170c74bfc758d59fea"
+      "currentSourceSha256": "23c2b3190448e2db7d7424bb3299830785dc7027af535ee95e277124aed1dd09"
     },
     {
       "path": "packages/projects/src/models/Repository.ts",
@@ -82396,7 +82396,7 @@
         "visible-model-fields",
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "d69dc1cb28e2c82c9a3f25d75e4ca6b8e57b67a89bf29658612adc28d178295a"
+      "currentSourceSha256": "527e1de2f6c66fcfe3401a9b3f2e2005bf7af869052b1fc431df21c238c5836a"
     },
     {
       "path": "packages/projects/src/models/delivery-control-plane.ts",
