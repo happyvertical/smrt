@@ -43,6 +43,7 @@ function data(overrides: Record<string, unknown> = {}) {
     } as Description,
     embedded: false,
     onboardingComplete: true,
+    appearance: { preset: 'smrt', colorScheme: 'system', saved: false },
     ...overrides,
   };
 }
@@ -642,7 +643,7 @@ describe('onboarding chat visibility', () => {
   });
 });
 
-it('starts the phone drawer closed despite a remembered expanded desktop sidebar and shows the app name', async () => {
+it('starts the phone drawer closed despite a remembered expanded desktop sidebar, with no header band or brand', async () => {
   phone = true;
   localStorage.setItem(
     LAYOUT_KEY,
@@ -652,7 +653,8 @@ it('starts the phone drawer closed despite a remembered expanded desktop sidebar
   const drawer = q<HTMLElement>('#smrt-admin-shell-left-panel');
   expect(drawer?.getAttribute('data-state')).toBe('collapsed');
   expect(drawer?.inert).toBe(true);
-  expect(q('[data-slot="header.start"]')?.textContent).toContain('My app');
+  expect(q('[data-slot="header.start"]')).toBeNull();
+  expect(q('#smrt-admin-shell-header')).toBeNull();
   q<HTMLButtonElement>('button[aria-label="Menu"]')?.click();
   await flush();
   expect(drawer?.getAttribute('data-state')).toBe('expanded');

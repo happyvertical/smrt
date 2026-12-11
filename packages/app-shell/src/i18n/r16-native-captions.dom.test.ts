@@ -148,7 +148,7 @@ it('uses the model caption in the read-only route without giving staff a create 
   );
 });
 
-it('renders real welcome progress with numeric variables in either order across steps', async () => {
+it('names the welcome steps in the stepper and localizes them', async () => {
   page.url = new URL('http://localhost/welcome?step=2');
   vi.stubGlobal(
     'fetch',
@@ -167,23 +167,11 @@ it('renders real welcome progress with numeric variables in either order across 
     ),
   );
   const setLocale = await render(Welcome, { data: { hosted: true } });
-  expect(text('#progress')).toBe('Step 2 of 2');
+  expect(text('[aria-current="step"]')).toContain('Connect your AI');
+  expect(text('h1')).toBe('Connect your AI');
   await setLocale('es');
-  expect(text('#progress')).toBe('Paso 2 de 2');
-  await setLocale('es', {
-    'app_shell.welcome.progress': 'De {total}: {current}',
-  });
-  expect(text('#progress')).toBe('De 2: 2');
-  expect(target.querySelector('h1')?.getAttribute('aria-describedby')).toBe(
-    'progress',
-  );
-
-  const back = Array.from(target.querySelectorAll('button')).find(
-    (button) => button.textContent?.trim() === 'Atrás',
-  );
-  expect(back).toBeDefined();
-  back?.click();
-  await tick();
-  expect(text('#progress')).toBe('De 2: 1');
-  expect(text('h1')).toBe('Conecta tu IA');
+  expect(text('[aria-current="step"]')).toContain('Conecta tu IA');
+  expect(
+    text('nav[aria-label="Pasos de bienvenida"] li:first-child'),
+  ).toContain('Elige un aspecto');
 });

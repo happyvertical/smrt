@@ -140,6 +140,8 @@ $effect(() => {
 const onboarding = $derived(
   !data.onboardingComplete || page.url.pathname === '/welcome',
 );
+// The attention and changes links (they lived in the header band) sit with the sidebar.
+const showStatusLinks = $derived(isOwner && !plugin && !onboarding);
 const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
 // The chat column's open/closed choice, kept per owner on this device.
 const openKey = $derived(assistantOpenKey(data.session.user?.id));
@@ -192,8 +194,8 @@ onMount(() => {
 </script>
 
 {#snippet headerEnd()}
-  {#if isOwner && !plugin && !onboarding}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
-  {#if isOwner && !plugin && !onboarding}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
+  {#if showStatusLinks}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
+  {#if showStatusLinks}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
 {/snippet}
 
 <svelte:head>
@@ -235,7 +237,9 @@ onMount(() => {
         unavailableLabel: shellT(ShellM["app_shell.layout.voice_mode_is_not_available_yet"]),
       }
     : false}
-  slots={{ 'header.end': headerEnd }}
+  slots={showStatusLinks ? { 'leftSidebar.header': headerEnd } : undefined}
+  header={false}
+  brand={false}
   bind:panelOpen
 >
   {#snippet panel({ open })}

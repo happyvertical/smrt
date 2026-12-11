@@ -329,6 +329,11 @@ interface Props {
    * phone keeps the compact drawer opener bar when `phoneTabBar` is off.
    */
   header?: boolean;
+  /**
+   * Show the product name (the `item:brand` entry; default `true`). A host
+   * whose window title already carries the name turns it off.
+   */
+  brand?: boolean;
   /** Keyboard shortcuts; default follows `edgeToggles` (see `AdminShell`). */
   hotkeys?: boolean;
   /**
@@ -415,6 +420,7 @@ let {
   edgeToggles = false,
   sidebarFooterDivider = true,
   header = true,
+  brand = true,
   hotkeys,
   phoneTabBar = false,
   phoneDock,
@@ -467,12 +473,14 @@ const entries = $derived.by(() => {
     seen.add(entry.id);
     out.push(entry);
   };
-  add({
-    id: SHELL_BRAND_ITEM_ID,
-    label: t(M['ui.app_shell.brand_item']),
-    slot: 'header.start',
-    render: brandItem,
-  });
+  if (brand) {
+    add({
+      id: SHELL_BRAND_ITEM_ID,
+      label: t(M['ui.app_shell.brand_item']),
+      slot: 'header.start',
+      render: brandItem,
+    });
+  }
   for (const slot of SHELL_SLOTS) {
     const render = hostSlots?.[slot];
     if (render) {
