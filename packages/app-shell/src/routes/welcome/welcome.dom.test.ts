@@ -2,6 +2,7 @@ import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { page } from '../../test/app-state.ts';
 import Page from './+page.svelte';
+import WelcomeHarness from './WelcomeHarness.svelte';
 
 const navigation = vi.hoisted(() => ({
   goto: vi.fn(async () => {}),
@@ -17,7 +18,7 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 it('keeps Fresh selected and completes onboarding before opening a spreadsheet import', async () => {
-  page.url = new URL('http://localhost/welcome?step=2');
+  page.url = new URL('http://localhost/welcome?step=3');
   const send = vi.fn(
     async () => new Response(JSON.stringify({ onboarding: 'fresh' })),
   );
@@ -55,7 +56,7 @@ const hostedState = {
 };
 
 it('hosted: the connect step offers only the API key (no ChatGPT, no local tool)', async () => {
-  page.url = new URL('http://localhost/welcome');
+  page.url = new URL('http://localhost/welcome?step=2');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify(hostedState))),
@@ -73,7 +74,7 @@ it('hosted: the connect step offers only the API key (no ChatGPT, no local tool)
 });
 
 it('hosted: no spreadsheet start (the desktop’s workbook import is refused there)', async () => {
-  page.url = new URL('http://localhost/welcome?step=2');
+  page.url = new URL('http://localhost/welcome?step=3');
   component = mount(Page, {
     target: document.body,
     props: { data: { hosted: true } },
@@ -82,4 +83,45 @@ it('hosted: no spreadsheet start (the desktop’s workbook import is refused the
   expect(document.body.textContent).toContain('Fresh');
   expect(document.body.textContent).not.toContain('From a spreadsheet');
   expect(document.querySelector('input[value="spreadsheet"]')).toBeNull();
+});
+
+it('step 1 is the look picker: Skip reads Continue once a look is picked, and the stepper moves between steps', async () => {
+  page.url = new URL('http://localhost/welcome');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({}))),
+  );
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
+  await tick();
+  const text = () => document.body.textContent ?? '';
+  const headBtn = () =>
+    [...document.querySelectorAll('button')].filter((b) =>
+      /^(Skip for now|Continue)$/.test(b.textContent?.trim() ?? ''),
+    );
+  expect(text()).toContain('Choose a look');
+  expect(text()).not.toMatch(/Step \d of \d/);
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Choose a look');
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Skip for now']);
+  expect(
+    [...document.querySelectorAll('button')].some((b) =>
+      /^(Next|Back)$/.test(b.textContent?.trim() ?? ''),
+    ),
+  ).toBe(false);
+  document.querySelector<HTMLInputElement>('input[value="glass"]')?.click();
+  await tick();
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue']);
+  headBtn()[0].click();
+  await tick();
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Connect your AI');
 });

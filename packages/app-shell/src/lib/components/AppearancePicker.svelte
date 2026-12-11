@@ -14,6 +14,11 @@ import {
 } from '#lib/ui/theme.js';
 import { M as ShellM } from '../../i18n/messages.js';
 
+interface Props {
+  /** Called when the owner picks a preset or a colour scheme. */
+  onpick?: () => void;
+}
+const { onpick }: Props = $props();
 const { t } = useI18n();
 const theme = getThemeContext();
 const NAMES: Record<ThemePreset, string> = {
@@ -46,7 +51,10 @@ const resolved = $derived(theme.state.resolvedScheme);
             name="theme-preset"
             value={name}
             checked={preset === name}
-            onchange={() => theme.setPreset(name)}
+            onchange={() => {
+              theme.setPreset(name);
+              onpick?.();
+            }}
           />
           <!-- A small mock of the app drawn with this preset's own tokens. -->
           <span class="smrt-app-shell-appearance__mock" data-theme={name} data-color-scheme={resolved} aria-hidden="true">
@@ -76,7 +84,10 @@ const resolved = $derived(theme.state.resolvedScheme);
             name="theme-scheme"
             value={scheme}
             checked={colorScheme === scheme}
-            onchange={() => theme.setColorScheme(scheme)}
+            onchange={() => {
+              theme.setColorScheme(scheme);
+              onpick?.();
+            }}
           />
           <span>{t(SCHEME_LABELS[scheme])}</span>
         </label>

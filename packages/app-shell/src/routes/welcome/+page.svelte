@@ -48,6 +48,8 @@ let step = $state<1 | 2 | 3>(
 const totalSteps = 3;
 // Step 2 shows the API key form in place of the choices.
 let keyForm = $state(false);
+// Step 1: the owner has chosen a look, so Skip reads Continue.
+let lookPicked = $state(false);
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
 let start = $state<'fresh' | 'spreadsheet'>('fresh');
@@ -108,8 +110,7 @@ async function skip() {
 <svelte:head><title>{shellT(ShellM["app_shell.page.welcome"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page smrt-app-shell-welcome__welcome">
-  <header class="smrt-app-shell__head">
-    <div>
+  <header class="smrt-app-shell-welcome__head">
       <Stepper
         label={shellT(ShellM['app_shell.welcome.steps'])}
         current={String(step)}
@@ -120,17 +121,23 @@ async function skip() {
         ]}
         onselect={(id) => go(Number(id) as 1 | 2 | 3)}
       />
+      <div class="smrt-app-shell-welcome__row">
       <h1 tabindex="-1" bind:this={heading}>
         {step === 1 ? shellT(ShellM["app_shell.page.choose_a_look"]) : step === 2 ? (keyForm ? shellT(ShellM["app_shell.welcome.use_key_title"]) : shellT(ShellM["app_shell.page.connect_your_ai"])) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
       </h1>
-    </div>
-    <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
+
+        {#if step === 1 && lookPicked}
+          <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])}</button>
+        {:else}
+          <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
+        {/if}
+      </div>
   </header>
 
   {#if step === 1}
     <section class="smrt-app-shell__card" aria-labelledby="look-intro">
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
-      <AppearancePicker />
+      <AppearancePicker onpick={() => (lookPicked = true)} />
     </section>
   {:else if step === 2}
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
@@ -217,6 +224,22 @@ async function skip() {
 @layer smrt.structure {
   .smrt-app-shell-welcome__welcome {
     max-inline-size: 40rem;
+  }
+  .smrt-app-shell-welcome__head {
+    display: grid;
+    gap: var(--smrt-spacing-6, 1.5rem);
+    margin-block-end: var(--smrt-spacing-6, 1.5rem);
+  }
+  .smrt-app-shell-welcome__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--smrt-spacing-sm, 0.5rem) var(--smrt-spacing-md, 0.75rem);
+  }
+  .smrt-app-shell-welcome__row > h1 {
+    margin: 0;
+    flex: 1 1 12rem;
   }
   .smrt-app-shell-welcome__actions {
     display: flex;

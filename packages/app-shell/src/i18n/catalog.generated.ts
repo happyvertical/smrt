@@ -5074,6 +5074,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'yes/no',
     },
     {
+      key: 'app_shell.welcome.continue',
+      locale: 'en',
+      template: 'Continue',
+    },
+    {
       key: 'app_shell.welcome.progress',
       locale: 'en',
       template: 'Step {current} of {total}',

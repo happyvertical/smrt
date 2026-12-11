@@ -80,6 +80,7 @@ export const M = defineMessages({
     'Pick a look. You can change it any time in Settings.',
   'app_shell.appearance.title': 'Appearance',
   'app_shell.page.choose_a_look': 'Choose a look',
+  'app_shell.welcome.continue': 'Continue',
   'app_shell.welcome.steps': 'Welcome steps',
   'app_shell.welcome.step_start': 'How to start',
   'app_shell.welcome.step_connect': 'Connect your AI',
