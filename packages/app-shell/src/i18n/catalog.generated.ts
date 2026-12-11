@@ -40,6 +40,41 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'https://example.com',
     },
     {
+      key: 'app_shell.appearance.dark',
+      locale: 'en',
+      template: 'Dark',
+    },
+    {
+      key: 'app_shell.appearance.intro',
+      locale: 'en',
+      template: 'Pick a look. You can change it any time in Settings.',
+    },
+    {
+      key: 'app_shell.appearance.light',
+      locale: 'en',
+      template: 'Light',
+    },
+    {
+      key: 'app_shell.appearance.scheme',
+      locale: 'en',
+      template: 'Light or dark',
+    },
+    {
+      key: 'app_shell.appearance.system',
+      locale: 'en',
+      template: 'Match my computer',
+    },
+    {
+      key: 'app_shell.appearance.theme',
+      locale: 'en',
+      template: 'Look',
+    },
+    {
+      key: 'app_shell.appearance.title',
+      locale: 'en',
+      template: 'Appearance',
+    },
+    {
       key: 'app_shell.approval_card.asked',
       locale: 'en',
       template: 'Asked',
@@ -2913,6 +2948,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.page.checking',
       locale: 'en',
       template: 'Checking…',
+    },
+    {
+      key: 'app_shell.page.choose_a_look',
+      locale: 'en',
+      template: 'Choose a look',
     },
     {
       key: 'app_shell.page.choose_a_workbook',

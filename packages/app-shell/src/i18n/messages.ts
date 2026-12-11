@@ -71,6 +71,15 @@ export const M = defineMessages({
     'Showing records from {model} for {reference}.',
   'app_shell.model.read_only':
     'You can view records in {model}. Ask the owner if you need to add a record.',
+  'app_shell.appearance.theme': 'Look',
+  'app_shell.appearance.scheme': 'Light or dark',
+  'app_shell.appearance.light': 'Light',
+  'app_shell.appearance.dark': 'Dark',
+  'app_shell.appearance.system': 'Match my computer',
+  'app_shell.appearance.intro':
+    'Pick a look. You can change it any time in Settings.',
+  'app_shell.appearance.title': 'Appearance',
+  'app_shell.page.choose_a_look': 'Choose a look',
   'app_shell.welcome.progress': 'Step {current} of {total}',
   'app_shell.related_records.empty': 'No {label} yet',
   'app_shell.related_records.empty_for': 'No {label} for {record} yet.',

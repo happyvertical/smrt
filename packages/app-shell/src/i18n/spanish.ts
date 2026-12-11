@@ -70,6 +70,15 @@ export const spanishMessages = {
     'Se muestran los registros de {model} para {reference}.',
   'app_shell.model.read_only':
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
+  'app_shell.appearance.theme': 'Aspecto',
+  'app_shell.appearance.scheme': 'Claro u oscuro',
+  'app_shell.appearance.light': 'Claro',
+  'app_shell.appearance.dark': 'Oscuro',
+  'app_shell.appearance.system': 'Igual que mi equipo',
+  'app_shell.appearance.intro':
+    'Elige un aspecto. Puedes cambiarlo cuando quieras en Ajustes.',
+  'app_shell.appearance.title': 'Apariencia',
+  'app_shell.page.choose_a_look': 'Elige un aspecto',
   'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'No hay {label} todavía',
   'app_shell.related_records.empty_for':
