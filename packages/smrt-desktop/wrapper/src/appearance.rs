@@ -279,3 +279,170 @@ fn script(origin: &str, material: Material, snapshot: &NativeSnapshot) -> String
     let state = serde_json::json!({"origin": origin, "material": material, "reduced": snapshot.reduced, "accent": accent, "text": text});
     include_str!("appearance.js").replace("/*__SMRT_NATIVE_APPEARANCE__*/ null", &state.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accessibility_always_disables_requested_material() {
+        let snapshot = NativeSnapshot {
+            reduced: true,
+            effects_available: true,
+            accent: Some([0, 122, 255]),
+        };
+        for preference in [
+            Preference::Auto,
+            Preference::Vibrancy,
+            Preference::Mica,
+            Preference::Acrylic,
+        ] {
+            assert_eq!(desired(preference, &snapshot), Material::None);
+        }
+        let normal = NativeSnapshot {
+            reduced: false,
+            effects_available: true,
+            accent: None,
+        };
+        assert_eq!(
+            desired(Preference::Auto, &normal),
+            available(Preference::Auto)
+        );
+        assert_eq!(
+            desired(Preference::Auto, &NativeSnapshot::default()),
+            Material::None
+        );
+        assert!(!NativeSnapshot::default().reduced);
+    }
+
+    #[test]
+    fn accent_foreground_is_at_least_four_point_five_to_one() {
+        for red in (0..=255).step_by(15) {
+            for green in (0..=255).step_by(15) {
+                for blue in (0..=255).step_by(15) {
+                    let rgb = [red, green, blue];
+                    let (accent, foreground) = accent_pair(rgb);
+                    let l = luminance(rgb);
+                    let contrast = if foreground == "#ffffff" {
+                        1.05 / (l + 0.05)
+                    } else {
+                        (l + 0.05) / 0.05
+                    };
+                    assert!(contrast >= 4.5, "{accent} {foreground}: {contrast}");
+                }
+            }
+        }
+        assert_eq!(accent_pair([255, 255, 255]).1, "#000000");
+        assert_eq!(accent_pair([0, 0, 0]).1, "#ffffff");
+    }
+
+    #[test]
+    fn script_serializes_vetted_metadata_and_escapes_the_origin() {
+        let snapshot = NativeSnapshot {
+            reduced: false,
+            effects_available: true,
+            accent: Some([0, 122, 255]),
+        };
+        let origin = "https://example.com/\"quoted";
+        for (material, name) in [
+            (Material::Vibrancy, Some("vibrancy")),
+            (Material::Mica, Some("mica")),
+            (Material::Acrylic, Some("acrylic")),
+            (Material::None, None),
+        ] {
+            let js = script(origin, material, &snapshot);
+            let state: serde_json::Value = serde_json::from_str(
+                js.split("const state = ")
+                    .nth(1)
+                    .unwrap()
+                    .split(';')
+                    .next()
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(state["origin"], origin);
+            assert_eq!(state["material"], serde_json::json!(name));
+            assert_eq!(state["accent"], "#007aff");
+            assert!(js.contains("window.top !== window"));
+            assert!(js.contains("location.origin !== state.origin"));
+            assert!(!js.contains("__SMRT_NATIVE_APPEARANCE__"));
+        }
+        let js = script(
+            "http://127.0.0.1:1234",
+            Material::None,
+            &NativeSnapshot::default(),
+        );
+        assert!(js.contains("\"accent\":null"));
+        assert!(js.contains("\"reduced\":false"));
+    }
+
+    #[test]
+    fn material_config_is_closed_and_defaults_opaque() {
+        assert_eq!(parse(None), Ok(Preference::None));
+        for (value, expected) in [
+            ("none", Preference::None),
+            ("auto", Preference::Auto),
+            ("vibrancy", Preference::Vibrancy),
+            ("mica", Preference::Mica),
+            ("acrylic", Preference::Acrylic),
+        ] {
+            assert_eq!(parse(Some(&serde_json::json!(value))), Ok(expected));
+        }
+        for value in [
+            serde_json::Value::Null,
+            serde_json::json!(1),
+            serde_json::json!("blur"),
+            serde_json::json!({}),
+        ] {
+            assert!(parse(Some(&value)).is_err());
+        }
+    }
+
+    #[test]
+    fn materials_require_supported_platform_and_version() {
+        for preference in [
+            Preference::None,
+            Preference::Auto,
+            Preference::Vibrancy,
+            Preference::Mica,
+            Preference::Acrylic,
+        ] {
+            for platform in [
+                Platform::Unsupported,
+                Platform::MacOS(10, 13),
+                Platform::Windows(22000),
+                Platform::Windows(19045),
+            ] {
+                assert_eq!(select(preference, platform), Material::None);
+            }
+        }
+        assert_eq!(
+            select(Preference::Auto, Platform::MacOS(10, 14)),
+            Material::Vibrancy
+        );
+        assert_eq!(
+            select(Preference::Vibrancy, Platform::MacOS(26, 0)),
+            Material::Vibrancy
+        );
+        assert_eq!(
+            select(Preference::Auto, Platform::Windows(22621)),
+            Material::Mica
+        );
+        assert_eq!(
+            select(Preference::Mica, Platform::Windows(26100)),
+            Material::Mica
+        );
+        assert_eq!(
+            select(Preference::Acrylic, Platform::Windows(22621)),
+            Material::Acrylic
+        );
+        assert_eq!(
+            select(Preference::Acrylic, Platform::MacOS(26, 0)),
+            Material::None
+        );
+        assert_eq!(
+            select(Preference::Vibrancy, Platform::Windows(26100)),
+            Material::None
+        );
+    }
+}
