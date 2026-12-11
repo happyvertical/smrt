@@ -11,6 +11,14 @@ import {
 import { derivePrimaryOverrides } from './create-theme.js';
 import { generateThemeVariables } from './css-generator.js';
 import { FORCED_COLORS_TOKENS } from './forced-colors.js';
+import { generatePaletteCSS } from './palette-css.js';
+import {
+  getCustomPalettes,
+  isValidPalette,
+  resolvePalette,
+} from './palette-registry.js';
+import type { Palette, PaletteId } from './palettes.js';
+import { defaultPaletteId } from './palettes.js';
 import { availablePresets, getTheme, isValidPreset } from './registry.js';
 import type {
   ColorScheme,
@@ -35,8 +43,19 @@ interface Props {
   preset?: ThemePreset;
   /** Color scheme preference */
   colorScheme?: ColorScheme;
-  /** Primary accent color override */
+  /**
+   * Primary accent color override. Sits above the app's default `palette` and
+   * below the user's own palette pick: while a user pick is active this is
+   * ignored.
+   */
   primaryColor?: string;
+  /**
+   * The app's default palette id (`blue`, `violet`, `teal`, `green`, `orange`,
+   * `rose`, or a registered custom id). Applies until the user picks one with
+   * `setPalette`; `primaryColor` and a product accent sit above it. Unknown ids
+   * fall back to `blue`; `happyvertical` ignores palettes.
+   */
+  palette?: PaletteId;
   /** Border radius preference */
   borderRadius?: ThemeConfig['borderRadius'];
   /** Custom CSS variable overrides */
@@ -81,6 +100,7 @@ let {
   preset = defaultThemeConfig.preset,
   colorScheme = defaultThemeConfig.colorScheme,
   primaryColor,
+  palette,
   borderRadius = defaultThemeConfig.borderRadius,
   overrides = {},
   paintSurface = true,
@@ -105,6 +125,8 @@ let config = $state<ThemeConfig>(
     preset,
     colorScheme,
     primaryColor,
+    palette,
+    palettePick: undefined,
     borderRadius,
     density,
     contrast,
@@ -175,6 +197,48 @@ const resolvedScheme = $derived<'light' | 'dark'>(
 
 const isDark = $derived(resolvedScheme === 'dark');
 
+// Effective palette. Highest first: this provider's own user pick; a parent
+// provider's user pick (a pick follows the person into nested providers); the
+// app default from the `palette` prop; the parent's effective palette; `blue`.
+// A nested provider redeclares the preset's tokens on its own element, so it has
+// to carry the palette attributes itself: inheriting is what keeps it from
+// being a blue island inside a violet app.
+const paletteState = $derived.by(() => {
+  const parent = parentContext?.state;
+  if (config.palettePick !== undefined) {
+    return { id: config.palettePick, picked: true };
+  }
+  if (parent?.palettePicked) return { id: parent.palette, picked: true };
+  if (config.palette !== undefined) {
+    return { id: resolvePalette(config.palette).id, picked: false };
+  }
+  return { id: parent?.palette ?? defaultPaletteId, picked: false };
+});
+const paletteDefinition = $derived<Palette>(resolvePalette(paletteState.id));
+const palettePicked = $derived(paletteState.picked);
+// A brand theme with fixed colours (happyvertical) ignores palettes entirely:
+// nothing is stamped or generated for it, and a pick does not displace its
+// `primaryColor`. The pick is still recorded in state (and inherited by nested
+// providers that use another preset).
+const paletteActs = $derived(!currentTheme.fixedPalette);
+const pickActs = $derived(palettePicked && paletteActs);
+// `blue` unpicked is the preset's own colours: stamp nothing, change nothing.
+const paletteStamp = $derived(
+  paletteActs && (palettePicked || paletteDefinition.id !== defaultPaletteId)
+    ? paletteDefinition.id
+    : undefined,
+);
+
+// Custom registered palettes have no static stylesheet; their rules come from
+// the same generator as the shipped ones. Only a root provider emits them (a
+// nested one shares the page), for every registered palette so a stored pick
+// paints before hydration. Register palettes before the first render.
+const customPaletteCss = parentContext
+  ? ''
+  : getCustomPalettes()
+      .map((customPalette) => generatePaletteCSS(customPalette))
+      .join('\n\n');
+
 // Static-first variable delivery: built-in presets ship their full variable
 // set as static stylesheets (`themes/styles/<preset>.css`) selected by the
 // data-theme/data-color-scheme attributes, so the wrapper carries no ~200-var
@@ -192,7 +256,9 @@ const styleString = $derived.by(() => {
 
   if (useInlineVariables && !inheritingUntilMount) {
     for (const [key, value] of Object.entries(
-      generateThemeVariables(currentTheme, isDark),
+      generateThemeVariables(currentTheme, isDark, {
+        palette: paletteStamp ? paletteDefinition : undefined,
+      }),
     )) {
       declarations.push(`${key}: ${value}`);
     }
@@ -209,8 +275,9 @@ const styleString = $derived.by(() => {
   }
 
   // Primary colour override: the whole derived set for the resolved scheme so
-  // on-primary / container / focus / accent never stay mismatched.
-  if (config.primaryColor && !inheritingUntilMount) {
+  // on-primary / container / focus / accent never stay mismatched. A user's
+  // palette pick beats it, so it is not applied while one is active.
+  if (config.primaryColor && !inheritingUntilMount && !pickActs) {
     try {
       for (const [key, value] of Object.entries(
         derivePrimaryOverrides(config.primaryColor, resolvedScheme),
@@ -255,11 +322,25 @@ const themeState = $derived<ThemeStateType>({
   isChangingScheme,
   config,
   theme: currentTheme,
+  palette: paletteDefinition.id,
+  paletteDefinition,
+  palettePicked,
 });
 
 // Context methods
 function setPreset(newPreset: ThemePreset): void {
   config.preset = newPreset;
+  persistConfig();
+}
+
+function setPalette(newPalette: PaletteId): void {
+  // A user pick, even of the default: it beats the app default and any accent.
+  config.palettePick = resolvePalette(newPalette).id;
+  persistConfig();
+}
+
+function clearPalette(): void {
+  config.palettePick = undefined;
   persistConfig();
 }
 
@@ -279,6 +360,28 @@ function updateConfig(updates: Partial<ThemeConfig>): void {
 }
 
 // Persistence
+// A nested provider that persists under its parent's storage key shares one
+// stored record with it. The palette pick in that record is the parent's: the
+// nested provider does not read it as its own pick (it inherits the parent's,
+// live), and writes the parent's back so saving its own preset or scheme never
+// erases it. A pick made through the nested provider's own setter is therefore
+// kept for the session only. A different storage key is an independent record.
+function sharesParentStore(): boolean {
+  const parent = parentContext?.state.config;
+  return (
+    parent !== undefined &&
+    parent.persist === true &&
+    config.persist === true &&
+    parent.storageKey === config.storageKey
+  );
+}
+
+function persistedPalettePick(): string | undefined {
+  return sharesParentStore()
+    ? parentContext?.state.config.palettePick
+    : config.palettePick;
+}
+
 function persistConfig(): void {
   if (!config.persist || typeof localStorage === 'undefined') return;
 
@@ -287,6 +390,9 @@ function persistConfig(): void {
       preset: config.preset,
       colorScheme: config.colorScheme,
       borderRadius: config.borderRadius,
+      // Only the user's pick is stored; the app default is never persisted,
+      // or the next load would read it back as a pick.
+      ...(persistedPalettePick() ? { palette: persistedPalettePick() } : {}),
       ...(config.density ? { density: config.density } : {}),
       ...(config.contrast && config.contrast !== 'auto'
         ? { contrast: config.contrast }
@@ -312,6 +418,10 @@ function loadPersistedConfig(): void {
         isValidPreset(persisted.preset)
       ) {
         config.preset = persisted.preset;
+      }
+      // An unknown stored id is not a pick: the app default / blue applies.
+      if (!sharesParentStore() && isValidPalette(persisted.palette)) {
+        config.palettePick = persisted.palette;
       }
       // A nested provider asked for `system` follows its parent, so a stored
       // scheme (written by an earlier build, or by a person's explicit pick in
@@ -355,6 +465,8 @@ const context: ThemeContext = {
     return themeState;
   },
   setPreset,
+  setPalette,
+  clearPalette,
   setColorScheme,
   toggleColorScheme,
   updateConfig,
@@ -443,6 +555,12 @@ $effect(() => {
     html.setAttribute('data-theme', config.preset);
     html.setAttribute('data-color-scheme', resolvedScheme);
 
+    // Palette contract (themeScript stamps the same pre-paint): the effective
+    // palette, and whether it is the user's own pick.
+    if (paletteStamp) html.setAttribute('data-palette', paletteStamp);
+    else html.removeAttribute('data-palette');
+    html.toggleAttribute('data-palette-picked', pickActs);
+
     // Color scheme for browser UI
     html.style.colorScheme = resolvedScheme;
 
@@ -507,6 +625,7 @@ $effect(() => {
 let prevPreset = untrack(() => preset);
 let prevColorScheme = untrack(() => colorScheme);
 let prevPrimaryColor = untrack(() => primaryColor);
+let prevPalette = untrack(() => palette);
 let prevBorderRadius = untrack(() => borderRadius);
 let prevDensity = untrack(() => density);
 let prevContrast = untrack(() => contrast);
@@ -540,6 +659,16 @@ $effect(() => {
       if (primaryColor !== undefined) {
         config.primaryColor = primaryColor;
       }
+    });
+  }
+});
+
+// The prop is the app's default: it never touches the user's pick.
+$effect(() => {
+  if (palette !== prevPalette) {
+    prevPalette = palette;
+    untrack(() => {
+      config.palette = palette;
     });
   }
 });
@@ -605,6 +734,10 @@ $effect(() => {
 <svelte:head>
   <!-- Declares the smrt cascade layer order before any layered component rule (#3823). -->
   <svelte:element this={'style'} id="smrt-cascade-layers">{SMRT_CASCADE_LAYERS_CSS}</svelte:element>
+  {#if customPaletteCss}
+    <!-- Rules for custom registered palettes: the same generator as palettes.css. -->
+    <svelte:element this={'style'} data-smrt-palettes="custom">{customPaletteCss}</svelte:element>
+  {/if}
 </svelte:head>
 
 <div
@@ -616,6 +749,8 @@ $effect(() => {
   style={styleString || undefined}
   data-theme={config.preset}
   data-color-scheme={inheritingUntilMount ? undefined : resolvedScheme}
+  data-palette={paletteStamp}
+  data-palette-picked={pickActs ? '' : undefined}
   data-contrast={resolvedContrast}
   data-forced-colors={resolvedContrast === 'forced' ? '' : undefined}
   data-density={config.density}
