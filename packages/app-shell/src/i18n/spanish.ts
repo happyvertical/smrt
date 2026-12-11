@@ -938,6 +938,11 @@ export const spanishMessages = {
   'app_shell.attention.kind_change': 'Cambio pendiente de aplicar',
   'app_shell.help.title': 'Ayuda',
   'app_shell.help.chapters': 'Capítulos de ayuda',
+  'app_shell.help.model': 'Modelo en el dispositivo',
+  'app_shell.help.qualification_required': 'Requiere pruebas en el dispositivo',
+  'app_shell.help.models_failed':
+    'No se pudieron cargar los modelos del dispositivo. Vuelve a cargar la página o consulta los capítulos.',
+  'app_shell.help.models_loading': 'Buscando modelos en el dispositivo…',
   'app_shell.help.question': 'Pregunta sobre cómo usar esta aplicación',
   'app_shell.help.ask': 'Preguntar a Ayuda',
   'app_shell.help.cancel': 'Cancelar',

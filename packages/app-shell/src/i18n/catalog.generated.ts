@@ -1953,10 +1953,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Finish setting up the local model in your desktop app or browse the chapters.',
     },
     {
+      key: 'app_shell.help.model',
+      locale: 'en',
+      template: 'On-device model',
+    },
+    {
+      key: 'app_shell.help.models_failed',
+      locale: 'en',
+      template:
+        'On-device models could not be loaded. Reload the page or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.models_loading',
+      locale: 'en',
+      template: 'Finding on-device models…',
+    },
+    {
       key: 'app_shell.help.no_coverage',
       locale: 'en',
       template:
         'Help does not cover that question. Try different wording or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.qualification_required',
+      locale: 'en',
+      template: 'Device testing required',
     },
     {
       key: 'app_shell.help.question',

@@ -909,6 +909,11 @@ export const M = defineMessages({
   'app_shell.attention.kind_change': 'Change waiting to apply',
   'app_shell.help.title': 'Help',
   'app_shell.help.chapters': 'Help chapters',
+  'app_shell.help.model': 'On-device model',
+  'app_shell.help.qualification_required': 'Device testing required',
+  'app_shell.help.models_failed':
+    'On-device models could not be loaded. Reload the page or browse the chapters.',
+  'app_shell.help.models_loading': 'Finding on-device models…',
   'app_shell.help.question': 'Question about using this app',
   'app_shell.help.ask': 'Ask Help',
   'app_shell.help.cancel': 'Cancel',

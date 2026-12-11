@@ -1,12 +1,17 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { onDestroy } from 'svelte';
+import { onDestroy, onMount } from 'svelte';
 import { M } from '../../i18n/messages.js';
-import { type HelpReply, MAX_HELP_QUESTION } from '../help.js';
+import {
+  type HelpReply,
+  type HelpTargetCatalog,
+  MAX_HELP_QUESTION,
+} from '../help.js';
 
 const { t } = useI18n();
 const id = $props.id();
+let { selectTarget = false }: { selectTarget?: boolean } = $props();
 
 const message = {
   'no-coverage': M['app_shell.help.no_coverage'],
@@ -18,11 +23,39 @@ const message = {
   'install-model': M['app_shell.help.install_model'],
   wait: M['app_shell.help.wait'],
   'enable-apple-intelligence': M['app_shell.help.enable_apple_intelligence'],
+  'qualification-required': M['app_shell.help.qualification_required'],
 };
 
 let question = $state('');
 let pending = $state<AbortController>();
 let reply = $state<HelpReply>();
+let catalog = $state<HelpTargetCatalog>();
+let catalogFailed = $state(false);
+let targetId = $state('');
+const target = $derived(
+  catalog?.targets.find((entry) => entry.id === targetId),
+);
+const canAsk = $derived(!selectTarget || target?.state === 'check-on-ask');
+
+onMount(() => {
+  if (!selectTarget) return;
+  const controller = new AbortController();
+  void (async () => {
+    try {
+      const response = await fetch('/api/shell/help/targets', {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('Local Help targets unavailable.');
+      const data = (await response.json()) as HelpTargetCatalog;
+      if (controller.signal.aborted) return;
+      catalog = data;
+      targetId = data.defaultTargetId ?? '';
+    } catch {
+      if (!controller.signal.aborted) catalogFailed = true;
+    }
+  })();
+  return () => controller.abort();
+});
 
 function cancel() {
   pending?.abort();
@@ -34,7 +67,7 @@ onDestroy(() => pending?.abort());
 
 async function ask(event: SubmitEvent) {
   event.preventDefault();
-  if (pending || !question.trim()) return;
+  if (pending || !canAsk || !question.trim()) return;
   const controller = new AbortController();
   pending = controller;
   reply = undefined;
@@ -42,7 +75,7 @@ async function ask(event: SubmitEvent) {
     const response = await fetch('/api/shell/help/ask', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, ...(selectTarget ? { targetId } : {}) }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error('Ask Help failed.');
@@ -57,6 +90,29 @@ async function ask(event: SubmitEvent) {
 </script>
 
 <form class="smrt-ask-help__root" onsubmit={ask}>
+  {#if selectTarget}
+    {#if catalog}
+      <label for={`${id}-target`}>{t(M['app_shell.help.model'])}</label>
+      <select
+        id={`${id}-target`}
+        bind:value={targetId}
+        disabled={!!pending}
+        onchange={() => (reply = undefined)}
+      >
+        {#each catalog.targets as entry (entry.id)}
+          <option value={entry.id} disabled={entry.state === 'unavailable'}>
+            {entry.label}{entry.state === 'unavailable'
+              ? ` · ${t(message[entry.action])}`
+              : ''}
+          </option>
+        {/each}
+      </select>
+    {:else if catalogFailed}
+      <p role="status">{t(M['app_shell.help.models_failed'])}</p>
+    {:else}
+      <p role="status">{t(M['app_shell.help.models_loading'])}</p>
+    {/if}
+  {/if}
   <label for={id}>{t(M['app_shell.help.question'])}</label>
   <div class="smrt-ask-help__controls">
     <input
@@ -66,7 +122,7 @@ async function ask(event: SubmitEvent) {
       maxlength={MAX_HELP_QUESTION}
       disabled={!!pending}
     />
-    <Button type="submit" disabled={!!pending || !question.trim()}>
+    <Button type="submit" disabled={!!pending || !canAsk || !question.trim()}>
       {t(M['app_shell.help.ask'])}
     </Button>
     {#if pending}
@@ -114,6 +170,11 @@ async function ask(event: SubmitEvent) {
     box-sizing: border-box;
     padding: var(--smrt-spacing-sm);
   }
+  select {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: var(--smrt-spacing-sm);
+  }
   li + li {
     margin-block-start: var(--smrt-spacing-md);
   }
@@ -129,7 +190,8 @@ async function ask(event: SubmitEvent) {
     border-block-end: var(--smrt-hairline);
     border-block-end-color: var(--smrt-color-outline-variant);
   }
-  input {
+  input,
+  select {
     font: inherit;
     color: inherit;
     background: var(--smrt-color-surface);

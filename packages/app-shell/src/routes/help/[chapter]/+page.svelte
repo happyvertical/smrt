@@ -24,7 +24,7 @@ let { data }: PageProps = $props();
   />
   <div>
     {#if data.askHelp}
-      <AskHelp />
+      <AskHelp selectTarget={data.selectHelpTarget} />
     {/if}
     <ManualChapter chapter={data.chapter} />
   </div>

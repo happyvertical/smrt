@@ -21,10 +21,14 @@ import {
   vi,
 } from 'vitest';
 import { POST } from '../../routes/api/shell/help/ask/+server.ts';
+import { GET as listTargets } from '../../routes/api/shell/help/targets/+server.ts';
 import { openCloudShell } from './cloud-test-support.ts';
 import { configureShell, getShellDb } from './host.ts';
 import { ownerSession, shellInferenceController } from './inference.ts';
-import { installLocalHelpProvider } from './local-help-provider.ts';
+import {
+  installLocalHelpProvider,
+  installLocalHelpProviders,
+} from './local-help-provider.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import { type Principal, runAs } from './owner.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
@@ -94,6 +98,143 @@ function post(
       : {},
   } as never);
 }
+
+const qwenTarget = {
+  id: 'qwen4-35b-a3b-ud-q4-k-m',
+  label: 'Qwen 4',
+  kind: 'managed',
+} as const;
+
+function installTwoTargets(blockQwen = false) {
+  uninstall();
+  const managedStatus = vi
+    .fn<() => Promise<LocalInferenceAvailability>>()
+    .mockResolvedValue({ target: qwenTarget, readiness: { state: 'ready' } });
+  const managedComplete = vi
+    .fn<(input: LocalTextRequest) => Promise<{ text: string }>>()
+    .mockResolvedValue({ text: '[1]' });
+  uninstall = installLocalHelpProviders(
+    [
+      { target, status, complete },
+      { target: qwenTarget, status: managedStatus, complete: managedComplete },
+    ],
+    blockQwen
+      ? { blockedTargets: { [qwenTarget.id]: 'qualification-required' } }
+      : {},
+  );
+  return { managedStatus, managedComplete };
+}
+
+function getTargets(principal: Principal | null = h.owner) {
+  const url = new URL('http://127.0.0.1/api/shell/help/targets');
+  return listTargets({
+    url,
+    request: new Request(url),
+    locals: principal
+      ? { user: { id: principal.id }, tenantId: principal.tenantId }
+      : {},
+  } as never);
+}
+
+it('routes both named Help calls exclusively to the selected ready managed provider', async () => {
+  const { managedStatus, managedComplete } = installTwoTargets();
+  const input = { question, targetId: qwenTarget.id };
+  expect(await (await post(input)).json()).toMatchObject({
+    status: 'answer',
+    excerpts: [{ quote }],
+  });
+  expect(managedStatus).toHaveBeenCalledOnce();
+  expect(managedComplete).toHaveBeenCalledOnce();
+  expect(managedComplete.mock.calls[0][0].prompt).not.toContain(qwenTarget.id);
+  expect(status).not.toHaveBeenCalled();
+  expect(complete).not.toHaveBeenCalled();
+
+  const mcp = createShellMcpServer(undefined, { localHelp: true });
+  expect(
+    (
+      await mcp.callTool({
+        name: 'ask_help',
+        arguments: input,
+        principal: mcpPrincipal(h.owner),
+      })
+    ).structuredContent,
+  ).toMatchObject({ status: 'answer', excerpts: [{ quote }] });
+  expect(managedComplete).toHaveBeenCalledTimes(2);
+  expect(complete).not.toHaveBeenCalled();
+
+  managedStatus.mockResolvedValueOnce({
+    target: qwenTarget,
+    readiness: { state: 'unavailable', reason: 'runtime-unavailable' },
+  });
+  expect(await (await post(input)).json()).toEqual({
+    status: 'unavailable',
+    action: 'browse-help',
+  });
+  expect(managedComplete).toHaveBeenCalledTimes(2);
+  expect(complete).not.toHaveBeenCalled();
+
+  expect(await (await post({ question })).json()).toMatchObject({
+    status: 'answer',
+  });
+  expect(complete).toHaveBeenCalledOnce();
+  expect(managedComplete).toHaveBeenCalledTimes(2);
+});
+
+it('lists static, owner-only choices and refuses blocked or unknown choices without fallback', async () => {
+  const { managedStatus, managedComplete } = installTwoTargets(true);
+  const catalog = {
+    defaultTargetId: target.id,
+    targets: [
+      { ...target, state: 'check-on-ask' },
+      { ...qwenTarget, state: 'unavailable', action: 'qualification-required' },
+    ],
+  };
+  expect((await getTargets(null)).status).toBe(401);
+  expect((await getTargets(h.member)).status).toBe(403);
+  expect(await (await getTargets()).json()).toEqual(catalog);
+  const mcp = createShellMcpServer(undefined, { localHelp: true });
+  const principal = mcpPrincipal(h.owner);
+  expect(
+    (await mcp.listTools({ principal })).some(
+      ({ name }) => name === 'local_help_targets',
+    ),
+  ).toBe(true);
+  expect(
+    (await createShellMcpServer().listTools({ principal })).some(
+      ({ name }) => name === 'local_help_targets',
+    ),
+  ).toBe(false);
+  expect(
+    (await mcp.callTool({ name: 'local_help_targets', principal }))
+      .structuredContent,
+  ).toEqual(catalog);
+  await expect(
+    mcp.callTool({
+      name: 'local_help_targets',
+      principal: mcpPrincipal(h.member),
+    }),
+  ).rejects.toMatchObject({ status: 403 });
+
+  const input = { question, targetId: qwenTarget.id };
+  const unavailable = {
+    status: 'unavailable',
+    action: 'qualification-required',
+  };
+  expect(await (await post(input)).json()).toEqual(unavailable);
+  expect(
+    (await mcp.callTool({ name: 'ask_help', arguments: input, principal }))
+      .structuredContent,
+  ).toEqual(unavailable);
+  expect(
+    (await post({ question, targetId: 'unregistered-model' })).status,
+  ).toBe(400);
+  expect((await post({ question, targetId: '../' })).status).toBe(400);
+  expect((await post({ question, targetId: 'q'.repeat(65) })).status).toBe(400);
+  expect(managedStatus).not.toHaveBeenCalled();
+  expect(managedComplete).not.toHaveBeenCalled();
+  expect(status).not.toHaveBeenCalled();
+  expect(complete).not.toHaveBeenCalled();
+});
 
 async function databaseWrites() {
   return (await h.db.query('SELECT total_changes() AS count')).rows[0]?.count;
@@ -396,6 +537,7 @@ it('refuses the operation in the cloud even when a local provider is registered'
   const cloud = await openCloudShell();
   try {
     expect((await post({ question }, cloud.a)).status).toBe(404);
+    expect((await getTargets(cloud.a)).status).toBe(404);
     expect(status).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
   } finally {

@@ -564,10 +564,17 @@ await import('@happyvertical/smrt-app-shell/start');
 
 The provider implements `LocalTextProvider` from
 `@happyvertical/smrt-desktop/local-inference`. Its status must report the
-selected target ready. The shell accepts a single-line question of up to 512
+selected target ready. To offer a choice, call
+`installLocalHelpProviders([defaultProvider, otherProvider])` from the same
+startup entry. The first provider is the default. For a target pending
+physical qualification, pass `{ blockedTargets: { [targetId]: 'qualification-required' } }`
+as the second argument. That target is visible and unavailable until the
+trusted host changes its registration.
+
+The shell accepts a single-line question of up to 512
 characters, retrieves at most three matching passages using the product
 manual’s lexical index, then makes one cancellable text completion with a
-30-second deadline. The provider receives the question and bounded excerpts
+30-second deadline for system providers or a four-minute deadline for managed providers that may need a cold start. The provider receives the question and bounded excerpts
 from the manual, and no app data or assistant context. The answer displays
 verbatim excerpts selected by passage number, with links built
 from the manual's own chapters and section anchors. The shell stores no
@@ -575,7 +582,13 @@ questions or answers and makes no cloud inference calls for this operation.
 
 UI and API use the same owner-checked `POST /api/shell/help/ask` with a JSON
 body of `{ "question": "..." }` and the existing same-origin protection.
-The ordinary owner MCP endpoint exposes the same read-only `ask_help` tool.
+An optional `targetId` selects one registered provider for this question.
+Missing `targetId` selects the configured default. The owner endpoint
+`GET /api/shell/help/targets` lists the installed choices and any qualification
+blocks without probing or starting a provider. On Ask, the shell checks the
+selected provider's live readiness and returns a fallback state if that
+provider cannot answer. The ordinary owner MCP endpoint exposes the same
+read-only `ask_help` and `local_help_targets` tools.
 Results report `answer` with `excerpts`, `no-coverage`, `unavailable`
 with a suggested `action`, `incomplete`, `failed`, `cancelled` or
 `timeout`. A missing provider, insufficient coverage or a generation

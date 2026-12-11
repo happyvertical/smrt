@@ -6,15 +6,21 @@ import type { ManualSearchResult } from '@happyvertical/smrt-manual';
 import {
   type HelpExcerpt,
   type HelpReply,
+  LOCAL_HELP_TARGET_ID,
   MAX_HELP_QUESTION,
 } from '../help.ts';
 import { shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
-import { localHelpProvider } from './local-help-provider.ts';
+import {
+  localHelpTarget,
+  localHelpTargetCatalog,
+} from './local-help-provider.ts';
 import { productManual } from './manual.ts';
 import { type Principal, requireOwner } from './owner.ts';
 
-const DEADLINE_MS = 30_000;
+const SYSTEM_DEADLINE_MS = 30_000;
+// A qualified managed backend may need to start its worker on first use.
+const MANAGED_DEADLINE_MS = 240_000;
 const MAX_PASSAGES = 3;
 // JSON escaping counts against the local request's byte limit. Together with
 // a single-line question these per-field caps keep system + prompt below 8 KiB.
@@ -38,6 +44,7 @@ export const ASK_HELP_TOOL = {
     type: 'object',
     properties: {
       question: { type: 'string', minLength: 1, maxLength: MAX_HELP_QUESTION },
+      targetId: { type: 'string', pattern: LOCAL_HELP_TARGET_ID.source },
     },
     required: ['question'],
     additionalProperties: false,
@@ -48,6 +55,32 @@ export const ASK_HELP_TOOL = {
     openWorldHint: false,
   },
 } as const;
+
+export const LOCAL_HELP_TARGETS_TOOL = {
+  name: 'local_help_targets',
+  description: 'List the on-device model choices for Ask Help.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+} as const;
+
+async function requireLocalHelp(principal: Principal | null) {
+  await requireOwner(principal);
+  if ((await shellProfile()) !== 'local')
+    throw new HttpError(404, 'Ask Help is unavailable.');
+  const manual = productManual();
+  if (!manual) throw new HttpError(404, 'This app has no Help.');
+  return manual;
+}
+
+export async function describeLocalHelp(
+  principal: Principal | null,
+  input: Record<string, unknown> = {},
+) {
+  await requireLocalHelp(principal);
+  if (Object.keys(input).length)
+    throw new HttpError(400, 'Local Help targets do not accept arguments.');
+  return localHelpTargetCatalog();
+}
 
 function unavailable(readiness?: LocalInferenceReadiness): HelpReply {
   const state = readiness?.state;
@@ -110,6 +143,7 @@ function clipJsonText(text: string, maxBytes: number): string {
 
 async function complete(
   provider: LocalTextProvider,
+  targetId: string,
   question: string,
   passages: readonly ManualSearchResult[],
   signal: AbortSignal,
@@ -117,7 +151,7 @@ async function complete(
   const availability = await provider.status();
   signal.throwIfAborted();
   if (
-    availability.target.id !== provider.target.id ||
+    availability.target.id !== targetId ||
     availability.readiness.state !== 'ready'
   )
     return unavailable(availability.readiness);
@@ -151,29 +185,37 @@ export async function answerLocalHelp(
   input: Record<string, unknown>,
   requestSignal?: AbortSignal,
 ): Promise<HelpReply> {
-  await requireOwner(principal);
-  if ((await shellProfile()) !== 'local')
-    throw new HttpError(404, 'Ask Help is unavailable.');
-  const manual = productManual();
-  if (!manual) throw new HttpError(404, 'This app has no Help.');
-  const { question } = input;
+  const manual = await requireLocalHelp(principal);
+  const { question, targetId } = input;
   if (
-    Object.keys(input).length !== 1 ||
+    Object.keys(input).some(
+      (key) => key !== 'question' && key !== 'targetId',
+    ) ||
     typeof question !== 'string' ||
     question.length > MAX_HELP_QUESTION ||
     /\p{Cc}/u.test(question) ||
     !question.trim()
   )
     throw new HttpError(400, 'Send one line of up to 512 characters.');
+  if (
+    targetId !== undefined &&
+    (typeof targetId !== 'string' || !LOCAL_HELP_TARGET_ID.test(targetId))
+  )
+    throw new HttpError(400, 'Invalid local Help target.');
+  const target = localHelpTarget(targetId);
+  if (targetId !== undefined && !target)
+    throw new HttpError(400, 'Unknown local Help target.');
 
   if (requestSignal?.aborted) return { status: 'cancelled' };
   const passages = manual.searchLexicalEvidence(question, MAX_PASSAGES);
   if (!passages.length) return { status: 'no-coverage' };
 
-  const provider = localHelpProvider();
-  if (!provider) return unavailable();
+  if (!target) return unavailable();
+  if (target.blocked) return { status: 'unavailable', action: target.blocked };
 
-  const deadline = AbortSignal.timeout(DEADLINE_MS);
+  const deadline = AbortSignal.timeout(
+    target.target.kind === 'managed' ? MANAGED_DEADLINE_MS : SYSTEM_DEADLINE_MS,
+  );
   const signal = requestSignal
     ? AbortSignal.any([requestSignal, deadline])
     : deadline;
@@ -185,7 +227,13 @@ export async function answerLocalHelp(
     });
     return await Promise.race([
       stopped,
-      complete(provider, question.trim(), passages, signal),
+      complete(
+        target.provider,
+        target.target.id,
+        question.trim(),
+        passages,
+        signal,
+      ),
     ]);
   } catch (error) {
     const code =

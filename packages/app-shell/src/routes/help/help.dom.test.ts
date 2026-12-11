@@ -47,7 +47,7 @@ describe('help chapter page', () => {
   });
 });
 
-function openAskHelp() {
+function openAskHelp(selectHelpTarget = false) {
   const manual = createProductManual({
     chapters: [
       { id: 'one', title: 'One', markdown: '# One\n\n## Step\n\nDo it.\n' },
@@ -61,6 +61,7 @@ function openAskHelp() {
         chapters: manual.chapters,
         chapter: manual.getChapter('one'),
         askHelp: true,
+        selectHelpTarget,
       },
     } as never,
   });
@@ -141,5 +142,65 @@ it('cancels the pending request and keeps the chapter visible', async () => {
   expect(container.querySelector('[role="status"]')?.textContent).toContain(
     'Question cancelled.',
   );
+  expect(container.querySelector('[id="step"] h2')?.textContent).toBe('Step');
+});
+
+it('shows an unqualified target as disabled and submits the actual selected model', async () => {
+  const model = 'qwen4-35b-a3b-ud-q4-k-m';
+  const providerRows = [
+    {
+      id: 'apple',
+      label: 'Apple Foundation Models',
+      kind: 'system',
+      state: 'check-on-ask',
+    },
+    {
+      id: model,
+      label: 'Qwen 4',
+      kind: 'managed',
+      state: 'unavailable',
+      action: 'qualification-required',
+    },
+    {
+      id: 'qualified-managed',
+      label: 'Ready managed test model',
+      kind: 'managed',
+      state: 'check-on-ask',
+    },
+  ];
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ defaultTargetId: 'apple', targets: providerRows }),
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 'no-coverage' })),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  openAskHelp(true);
+  await vi.waitFor(() =>
+    expect(container.querySelector('select')?.value).toBe('apple'),
+  );
+  const select = container.querySelector('select');
+  if (!select) throw new Error('Model select missing');
+  const blocked = select.options[1];
+  expect(blocked.value).toBe(model);
+  expect(blocked.disabled).toBe(true);
+  expect(blocked.textContent).toContain('Device testing required');
+  select.value = 'qualified-managed';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await tick();
+
+  await ask('What is the step?');
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    '/api/shell/help/targets',
+    '/api/shell/help/ask',
+  ]);
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    question: 'What is the step?',
+    targetId: 'qualified-managed',
+  });
   expect(container.querySelector('[id="step"] h2')?.textContent).toBe('Step');
 });

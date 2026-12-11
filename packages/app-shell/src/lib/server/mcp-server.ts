@@ -10,7 +10,12 @@ import {
 import { dispatchTool, shellMcpServer } from './catalog.ts';
 import { shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
-import { ASK_HELP_TOOL, answerLocalHelp } from './local-help.ts';
+import {
+  ASK_HELP_TOOL,
+  answerLocalHelp,
+  describeLocalHelp,
+  LOCAL_HELP_TARGETS_TOOL,
+} from './local-help.ts';
 import { productManual } from './manual.ts';
 import { isOwner, PolicyError, type Principal } from './owner.ts';
 import { ownerError, ownerSafe } from './owner-text.ts';
@@ -39,6 +44,10 @@ function denied(error: unknown): never {
  * copy is fixed by the URL the client was configured with, never by state a
  * previous call left behind. Default: live.
  */
+const LOCAL_HELP_TOOLS = [ASK_HELP_TOOL, LOCAL_HELP_TARGETS_TOOL];
+const isLocalHelpTool = (name: string) =>
+  LOCAL_HELP_TOOLS.some((tool) => tool.name === name);
+
 export type ScopeResolver = (
   principal: Principal,
 ) => CallScope | Promise<CallScope>;
@@ -70,8 +79,8 @@ export function createShellMcpServer(
         productManual();
       const advertised = includeHelp
         ? [
-            ...tools.filter((tool) => tool.name !== ASK_HELP_TOOL.name),
-            ASK_HELP_TOOL,
+            ...tools.filter((tool) => !isLocalHelpTool(tool.name)),
+            ...LOCAL_HELP_TOOLS,
           ]
         : tools;
       return advertised.map(
@@ -92,9 +101,12 @@ export function createShellMcpServer(
       const who = asPrincipal(principal);
       // The explicit Help operation is independent of the user's app catalog,
       // which would require opening the app definition and engine.
-      if (options.localHelp && name === ASK_HELP_TOOL.name) {
+      if (options.localHelp && isLocalHelpTool(name)) {
         try {
-          const reply = await answerLocalHelp(who, args ?? {}, signal);
+          const reply =
+            name === ASK_HELP_TOOL.name
+              ? await answerLocalHelp(who, args ?? {}, signal)
+              : await describeLocalHelp(who, args ?? {});
           return {
             content: [{ type: 'text', text: JSON.stringify(reply) }],
             structuredContent: reply,
