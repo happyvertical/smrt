@@ -63,6 +63,55 @@ export const STEP_UP_SIGN_IN_AUTH_METHODS: readonly string[] = Object.freeze([
 export const DEFAULT_SESSION_TTL = 7 * 24 * 60 * 60;
 
 /**
+ * The explicit no-expiry lifetime. Never a default: only this exact string
+ * mints a session without an expiry; a missing, zero, negative or unreadable
+ * lifetime never does.
+ */
+export const SESSION_NEVER_EXPIRES = 'never';
+
+/** A session lifetime: seconds, or the explicit {@link SESSION_NEVER_EXPIRES}. */
+export type SessionTtl = number | typeof SESSION_NEVER_EXPIRES;
+
+/** `expiresAt` of a non-expiring session: the column stays a real datetime. */
+export const SESSION_NEVER_EXPIRES_AT = '9999-12-31T00:00:00.000Z';
+
+/** Longest cookie lifetime browsers honour (400 days). */
+export const MAX_SESSION_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+
+/** Longest numeric lifetime a configuration may name: 10 years. */
+export const MAX_SESSION_TTL_SECONDS = 10 * 365 * 24 * 60 * 60;
+
+/**
+ * Refuse a configured lifetime that is not `'never'` or a whole number of
+ * seconds from 1 to {@link MAX_SESSION_TTL_SECONDS}. For service and handler
+ * options, so a bad value fails at construction instead of at sign-in.
+ */
+export function assertSessionTtlConfig(
+  value: unknown,
+  name: string,
+): asserts value is SessionTtl {
+  if (value === SESSION_NEVER_EXPIRES) return;
+  if (
+    !Number.isInteger(value) ||
+    (value as number) < 1 ||
+    (value as number) > MAX_SESSION_TTL_SECONDS
+  ) {
+    throw new Error(
+      `${name} must be a whole number of seconds from 1 to ${MAX_SESSION_TTL_SECONDS}, or '${SESSION_NEVER_EXPIRES}'.`,
+    );
+  }
+}
+
+/** Refuse a lifetime that is neither `'never'` nor a finite number. */
+export function assertSessionTtl(ttl: SessionTtl): void {
+  if (ttl !== SESSION_NEVER_EXPIRES && !Number.isFinite(ttl)) {
+    throw new Error(
+      `Session lifetime must be a number of seconds or '${SESSION_NEVER_EXPIRES}'.`,
+    );
+  }
+}
+
+/**
  * Reserved {@link Session.data} keys this package writes at mint time and
  * enforces on every load (#3276). Server-set only: never copy client input
  * into them, and do not overwrite them through `setSessionData`.
@@ -74,6 +123,13 @@ export const SESSION_DATA_KEYS = {
   absoluteExpiresAt: 'absoluteExpiresAt',
   /** Sliding idle timeout in seconds, applied on every recorded activity. */
   idleSeconds: 'idleSeconds',
+  /**
+   * `true` on a session minted with the `'never'` lifetime. Written only by
+   * `SessionCollection.createSession` from its `ttl` (a caller-supplied value
+   * is dropped), carried by tenant-switch rotation, and refused by
+   * `setSessionData`. Revocation and an absolute cap still end the session.
+   */
+  neverExpires: 'neverExpires',
   /**
    * ISO timestamp of the out-of-band proof (a recovery link, an operator-
    * issued code) a host verified before minting this session (#3905). Set
@@ -135,10 +191,13 @@ export const SESSION_DATA_KEYS = {
  * an absolute cap in `data` (an unreadable cap fails closed as already past).
  */
 export function resolveSessionExpiry(
-  ttlSeconds: number,
+  ttlSeconds: SessionTtl,
   data: Record<string, unknown> | undefined,
 ): Date {
-  const next = Date.now() + ttlSeconds * 1000;
+  const next =
+    ttlSeconds === SESSION_NEVER_EXPIRES
+      ? Date.parse(SESSION_NEVER_EXPIRES_AT)
+      : Date.now() + ttlSeconds * 1000;
   const raw = data?.[SESSION_DATA_KEYS.absoluteExpiresAt];
   if (raw === undefined || raw === null) return new Date(next);
   const cap =
@@ -366,6 +425,18 @@ export class Session extends SmrtObject {
       : null;
   }
 
+  /** True for a session minted with the `'never'` lifetime. */
+  isNeverExpiring(): boolean {
+    return (
+      this.data?.[SESSION_DATA_KEYS.neverExpires] === true &&
+      !this.isLayered() &&
+      this.deviceEnrollmentBinding == null &&
+      this.data?.[SESSION_DATA_KEYS.idleSeconds] === undefined &&
+      this.data?.[SESSION_DATA_KEYS.absoluteExpiresAt] === undefined &&
+      this.expiresAt.getTime() === Date.parse(SESSION_NEVER_EXPIRES_AT)
+    );
+  }
+
   /**
    * When the person authenticated: `data.authenticatedAt` when present, else
    * the row's `created_at`. A present but malformed or future stamp returns
@@ -463,17 +534,23 @@ export class Session extends SmrtObject {
   /**
    * Extend the session expiration by the given TTL (in seconds)
    */
-  extend(ttlSeconds: number = DEFAULT_SESSION_TTL): void {
-    // Activity never pushes expiry past the absolute cap, so every expiry
-    // consumer (validity, the EXPIRED transition, retention) honours it.
-    this.expiresAt = resolveSessionExpiry(ttlSeconds, this.data);
+  extend(ttlSeconds: SessionTtl = DEFAULT_SESSION_TTL): void {
+    // A non-expiring session keeps that whatever the caller's policy, and
+    // extending never turns an expiring session into one: only a mint does.
+    if (this.isNeverExpiring()) {
+      this.expiresAt = resolveSessionExpiry(SESSION_NEVER_EXPIRES, this.data);
+    } else if (ttlSeconds !== SESSION_NEVER_EXPIRES) {
+      // Activity never pushes expiry past the absolute cap, so every expiry
+      // consumer (validity, the EXPIRED transition, retention) honours it.
+      this.expiresAt = resolveSessionExpiry(ttlSeconds, this.data);
+    }
     this.touch();
   }
 
   /** Persist routine session activity without failing concurrent requests. */
   async recordActivity(
     extendTtl = false,
-    ttlSeconds: number = DEFAULT_SESSION_TTL,
+    ttlSeconds: SessionTtl = DEFAULT_SESSION_TTL,
   ): Promise<boolean> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       if (attempt > 0 && !(await this.reloadValidActivityState())) return false;

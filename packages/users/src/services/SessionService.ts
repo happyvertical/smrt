@@ -13,10 +13,13 @@ import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { Membership } from '../models/Membership.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
   type Session,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import type { User } from '../models/User.js';
 import {
@@ -81,6 +84,10 @@ export interface SessionContext {
    * Decide with `requireRecentAuthentication`, never by reading this alone.
    */
   reauthenticatedAt?: Date | null;
+  /** When the session ends unless renewed; `loadSessionContext` sets it. */
+  expiresAt?: Date;
+  /** True for a session that does not expire (it can still be revoked). */
+  neverExpires?: boolean;
 }
 
 /**
@@ -130,8 +137,11 @@ function withoutStepUpIntent(
  * Options for SessionService
  */
 export interface SessionServiceOptions extends SmrtClassOptions {
-  /** Default session TTL in seconds (default: 7 days) */
-  defaultTTL?: number;
+  /**
+   * Lifetime of sessions this service mints and renews, in seconds, or the
+   * explicit `'never'` (default: 7 days).
+   */
+  defaultTTL?: SessionTtl;
   /** Cookie name (default: 'sid') */
   cookieName?: string;
   /** Whether to auto-extend sessions on access (default: false) */
@@ -172,12 +182,16 @@ export class SessionService {
   private membershipCollection!: MembershipCollection;
   private tenantCollection!: TenantCollection;
   private permissionResolver!: PermissionResolver;
-  private defaultTTL: number;
+  private defaultTTL: SessionTtl;
   private autoExtend: boolean;
 
   constructor(options: SessionServiceOptions) {
     this.options = options;
-    this.defaultTTL = options.defaultTTL ?? DEFAULT_SESSION_TTL;
+    this.defaultTTL =
+      options.defaultTTL === undefined
+        ? DEFAULT_SESSION_TTL
+        : options.defaultTTL;
+    assertSessionTtlConfig(this.defaultTTL, 'defaultTTL');
     this.autoExtend = options.autoExtend ?? false;
   }
 
@@ -208,7 +222,7 @@ export class SessionService {
     const session = await this.sessionCollection.createSession({
       userId,
       tenantId,
-      ttl: options?.ttl ?? this.defaultTTL,
+      ttl: options?.ttl === undefined ? this.defaultTTL : options.ttl,
       userAgent: options?.userAgent,
       ipAddress: options?.ipAddress,
       data: options?.data,
@@ -330,6 +344,8 @@ export class SessionService {
         parent,
         permissionCeiling,
         reauthenticatedAt: current.getReauthenticatedAt(),
+        expiresAt: current.expiresAt,
+        neverExpires: current.isNeverExpiring(),
       };
     }
     return null;
@@ -397,6 +413,11 @@ export class SessionService {
    */
   async refreshSession(sessionId: string): Promise<boolean> {
     return this.sessionCollection.touch(sessionId, true, this.defaultTTL);
+  }
+
+  /** Whether the stored session still validates. Records no activity. */
+  async isSessionLive(sessionId: string): Promise<boolean> {
+    return (await this.sessionCollection.findValidSession(sessionId)) !== null;
   }
 
   /**
@@ -566,7 +587,7 @@ export class SessionService {
     const rotated = await this.sessionCollection.createSession({
       userId: session.userId,
       tenantId,
-      ttl: session.getIdleSeconds() ?? this.defaultTTL,
+      ttl: this.rotationTtl(session),
       userAgent: session.userAgent,
       ipAddress: session.ipAddress,
       // Rotation must not launder the session's age: carry the ORIGINAL
@@ -592,6 +613,22 @@ export class SessionService {
       session: rotated,
       rotated: true,
     };
+  }
+
+  /**
+   * Lifetime of the replacement row on rotation: the session's own non-expiry
+   * or idle timeout, else this service's lifetime. Under a `'never'` policy an
+   * expiring session keeps what it had left; rotation never makes it
+   * non-expiring.
+   */
+  private rotationTtl(session: Session): SessionTtl {
+    if (session.isNeverExpiring()) return SESSION_NEVER_EXPIRES;
+    const idle = session.getIdleSeconds();
+    if (idle !== null) return idle;
+    if (this.defaultTTL !== SESSION_NEVER_EXPIRES) return this.defaultTTL;
+    return Math.ceil(
+      (new Date(session.expiresAt).getTime() - Date.now()) / 1000,
+    );
   }
 
   /**

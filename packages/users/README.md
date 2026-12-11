@@ -473,6 +473,24 @@ without `postgresRls` the request continues once with empty locals; with
 including SvelteKit `redirect()` from a later handle — propagate unchanged and
 the downstream chain runs exactly once.
 
+### Session lifetimes and renewal
+
+Browser sessions default to seven days. Use a positive number of seconds for
+a longer finite login or explicitly configure `ttl: 'never'` when minting the
+browser session. The equivalent options are `sessionTtl` for OIDC, password,
+and passkey sign-in and `sessionTtlSeconds` for ordinary terminal approval.
+Terminal sessions default to 30 days and renew on authenticated use unless
+`sessionAutoExtend` is disabled. Device enrollments, layered sessions, and
+sessions with an idle or absolute time limit always have a finite lifetime.
+
+Set `renewOnUse: true` on `createSessionHandler` to renew browser sessions and
+reissue their cookies. Applications using `createSmrtSvelteKitRuntime` can set
+`session.renewOnUse`. Supply the same cookie name, domain, path, and security
+attributes as the sign-in flow. `autoExtend` alone continues to update only
+the stored session. Browser cookies are capped at 400 days, including those
+used for explicit non-expiring sessions. Sign-out and explicit revocation
+still end the stored session.
+
 ### OIDC login with Kanidm or Dex
 
 Kanidm and Dex both work through the generic s-m-r-t OIDC flow. Configure one or

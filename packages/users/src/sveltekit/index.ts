@@ -25,6 +25,7 @@
 // shim here makes this subpath self-sufficient.
 import '../__smrt-register__.js';
 
+import { createHash } from 'node:crypto';
 import { createLogger } from '@happyvertical/logger';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import type {
@@ -32,8 +33,12 @@ import type {
   OidcProfileResolver,
 } from '../collections/UserCollection.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
+  MAX_SESSION_COOKIE_MAX_AGE,
+  SESSION_NEVER_EXPIRES,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import type { LoginAuditSink } from '../services/LoginAttemptLimiter.js';
 import {
@@ -54,7 +59,10 @@ import {
   resolveOidcProviderConfig,
 } from '../services/OidcLoginService.js';
 import { withSessionPermissionContext } from '../services/SessionPermissionContext.js';
-import { SessionService } from '../services/SessionService.js';
+import {
+  type SessionContext,
+  SessionService,
+} from '../services/SessionService.js';
 import {
   type ApproveCliAuthRequestInput,
   TerminalAuthError,
@@ -155,16 +163,23 @@ const logger = createLogger({ level: 'info' });
 export interface SessionHandlerOptions extends SmrtClassOptions {
   /** Cookie name (default: 'sid') */
   cookieName?: string;
-  /** Session TTL in seconds (default: 7 days) */
-  ttl?: number;
+  /** Session TTL in seconds, or `'never'` (default: 7 days) */
+  ttl?: SessionTtl;
+  /**
+   * Renew on use (default: false): extends the stored session like
+   * `autoExtend` and re-sends the cookie, so an active browser stays signed
+   * in. Pass the same cookie options the session was set with. Renewal waits
+   * up to an hour per session and process, less for shorter lifetimes.
+   * Layered sessions keep their original browser cookie lifetime.
+   */
+  renewOnUse?: boolean;
   /** Paths to skip session loading (e.g., '/api/health') */
   skipPaths?: string[];
   /** Whether to auto-extend sessions on each request (default: false) */
   autoExtend?: boolean;
   /**
-   * Cookie domain (default: undefined, uses request domain). The session
-   * handler only reads the cookie; this is consumed by `createSessionCookie`
-   * / `destroySessionCookie` when the same options object is shared with them.
+   * Cookie domain (default: undefined, uses request domain). Match the domain
+   * passed to `createSessionCookie` and `destroySessionCookie`.
    */
   cookieDomain?: string;
   /** Cookie path (default: '/') */
@@ -261,8 +276,8 @@ export interface OidcSvelteKitOptions
   sessionCookieSecure?: boolean;
   /** SameSite value for the session cookie. */
   sessionCookieSameSite?: 'strict' | 'lax' | 'none';
-  /** Session TTL in seconds. Defaults to the package session default. */
-  sessionTtl?: number;
+  /** Session TTL in seconds or `'never'`. Defaults to the package default. */
+  sessionTtl?: SessionTtl;
   /** Optional tenant to bind to the session. */
   tenantId?: OidcStringResolver<string | null | undefined>;
   /**
@@ -353,8 +368,12 @@ export interface CompleteOidcLoginResult extends OidcLoginResult {
  */
 export function createSessionHandler(options: SessionHandlerOptions): Handle {
   const cookieName = options.cookieName ?? 'sid';
-  const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+  const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+  assertSessionTtlConfig(ttl, 'ttl');
   const skipPaths = options.skipPaths ?? [];
+
+  const renewCookie =
+    options.renewOnUse === true ? createSessionCookieRenewer(ttl) : null;
 
   // Lazy-initialized session service
   let sessionService: SessionService | null = null;
@@ -364,7 +383,8 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
       sessionService = await SessionService.create({
         ...options,
         defaultTTL: ttl,
-        autoExtend: options.autoExtend ?? false,
+        autoExtend:
+          options.renewOnUse === true || (options.autoExtend ?? false),
       });
     }
     return sessionService;
@@ -398,7 +418,8 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
     let resolveStarted = false;
     try {
       const service = await getSessionService();
-      return await withSessionPermissionContext(
+      let renewalSession: SessionContext | null = null;
+      const response = await withSessionPermissionContext(
         {
           ...options,
           enterTenantContext: options.enterTenantContext,
@@ -417,10 +438,14 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
             event.locals.sessionParent = context.session.parent ?? null;
           }
 
+          renewalSession = context.session;
           resolveStarted = true;
           return resolve(event);
         },
       );
+      return renewCookie
+        ? await renewCookie(event, response, renewalSession, options, service)
+        : response;
     } catch (error) {
       if (resolveStarted) {
         throw error;
@@ -439,12 +464,94 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
   };
 }
 
+/** Cookie settings shared by session handlers and runtime hosts. */
+type RenewalCookieOptions = Pick<
+  SessionHandlerOptions,
+  | 'cookieName'
+  | 'cookieDomain'
+  | 'cookiePath'
+  | 'cookieSecure'
+  | 'cookieSameSite'
+>;
+
+/** Keeps a host's browser cookie aligned with a live session after routing. */
+export function createSessionCookieRenewer(ttl: SessionTtl) {
+  assertSessionTtlConfig(ttl, 'ttl');
+  const maximumInterval = 60 * 60 * 1000;
+  // When each session's cookie was last re-sent by this process. Re-sending on
+  // every response would let one in flight across a tenant switch put the old,
+  // revoked id back.
+  const renewedCookies = new Map<string, number>();
+  const renewInterval =
+    ttl === SESSION_NEVER_EXPIRES
+      ? maximumInterval
+      : Math.min(maximumInterval, ttl * 100);
+  const cookieDue = (id: string): boolean => {
+    const key = createHash('sha256').update(id).digest('base64url');
+    const now = Date.now();
+    const previous = renewedCookies.get(key);
+    if (previous !== undefined && now - previous < renewInterval) {
+      return false;
+    }
+    if (renewedCookies.size >= 10_000) renewedCookies.clear();
+    renewedCookies.set(key, now);
+    return true;
+  };
+
+  return async (
+    event: Pick<HandleInput['event'], 'cookies' | 'url'>,
+    response: Response,
+    session: SessionContext | null,
+    options: RenewalCookieOptions,
+    service: Pick<SessionService, 'isSessionLive'>,
+  ): Promise<Response> => {
+    const cookieName = options.cookieName ?? 'sid';
+    const { expiresAt, parent, sessionId } = session ?? {};
+    if (
+      !sessionId ||
+      !expiresAt ||
+      parent ||
+      event.cookies.get(cookieName) !== sessionId ||
+      response.headers
+        .getSetCookie()
+        .some((cookie) => cookie.startsWith(`${cookieName}=`)) ||
+      !cookieDue(sessionId) ||
+      !(await service.isSessionLive(sessionId).catch(() => false))
+    ) {
+      return response;
+    }
+
+    // SvelteKit has already projected route cookies onto the response.
+    // Append the renewal only after downstream logout/rotation and a
+    // fresh liveness check, preserving other response headers/cookies.
+    const maxAge = cookieMaxAgeUntil(expiresAt);
+    if (maxAge === 0) return response;
+    const headers = new Headers(response.headers);
+    headers.append(
+      'set-cookie',
+      event.cookies.serialize(cookieName, sessionId, {
+        path: options.cookiePath ?? '/',
+        domain: options.cookieDomain,
+        httpOnly: true,
+        secure: options.cookieSecure ?? event.url.protocol === 'https:',
+        sameSite: options.cookieSameSite ?? 'lax',
+        maxAge,
+      }),
+    );
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
+}
+
 /**
  * Options for creating a session cookie
  */
 export interface CreateSessionCookieOptions {
-  /** Session TTL in seconds (default: 7 days) */
-  ttl?: number;
+  /** Session TTL in seconds, or `'never'` (default: 7 days) */
+  ttl?: SessionTtl;
   /** User agent string */
   userAgent?: string;
   /** Client IP address */
@@ -461,7 +568,13 @@ export interface CreateSessionCookieOptions {
   parentSessionId?: string | null;
 }
 
-// Store for session service instances (keyed by db config hash)
+/** Seconds until `expiresAt`, within what browsers keep a cookie. */
+function cookieMaxAgeUntil(expiresAt: Date | string): number {
+  const left = Math.round((new Date(expiresAt).getTime() - Date.now()) / 1000);
+  return Math.min(MAX_SESSION_COOKIE_MAX_AGE, Math.max(0, left));
+}
+
+// Store for session service instances (keyed by db config and lifetime)
 const sessionServiceCache = new Map<string, SessionService>();
 
 /**
@@ -469,10 +582,10 @@ const sessionServiceCache = new Map<string, SessionService>();
  */
 async function getOrCreateSessionService(
   options: SmrtClassOptions,
-  ttl: number,
+  ttl: SessionTtl,
 ): Promise<SessionService> {
-  // Live handles by identity, config by value (#6120).
-  const cacheKey = dbCacheKey(options.db) ?? '';
+  // Keep live handles distinct and honor the caller's rotation policy.
+  const cacheKey = JSON.stringify([dbCacheKey(options.db), ttl]);
 
   let service = sessionServiceCache.get(cacheKey);
   if (!service) {
@@ -524,7 +637,8 @@ export async function createSessionCookie(
     },
 ): Promise<string> {
   const cookieName = options.cookieName ?? 'sid';
-  const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+  const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+  assertSessionTtlConfig(ttl, 'ttl');
   const cookiePath = options.cookiePath ?? '/';
   const cookieSameSite = options.cookieSameSite ?? 'lax';
   const cookieSecure = options.cookieSecure ?? event.url.protocol === 'https:';
@@ -547,7 +661,11 @@ export async function createSessionCookie(
     httpOnly: true,
     secure: cookieSecure,
     sameSite: cookieSameSite,
-    maxAge: ttl,
+    // Browsers cap cookies; `renewOnUse` keeps re-sending this one.
+    maxAge:
+      ttl === SESSION_NEVER_EXPIRES
+        ? MAX_SESSION_COOKIE_MAX_AGE
+        : Math.min(MAX_SESSION_COOKIE_MAX_AGE, ttl),
   });
 
   return sessionId;
@@ -578,12 +696,13 @@ export async function destroySessionCookie(
     cookieName?: string;
     cookiePath?: string;
     cookieDomain?: string;
-    ttl?: number;
+    ttl?: SessionTtl;
   },
 ): Promise<void> {
   const cookieName = options.cookieName ?? 'sid';
   const cookiePath = options.cookiePath ?? '/';
-  const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+  const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+  assertSessionTtlConfig(ttl, 'ttl');
 
   const sessionId = event.cookies.get(cookieName);
 
@@ -650,11 +769,12 @@ export async function switchSessionTenant(
     cookieDomain?: string;
     cookieSecure?: boolean;
     cookieSameSite?: 'strict' | 'lax' | 'none';
-    ttl?: number;
+    ttl?: SessionTtl;
   },
 ): Promise<boolean> {
   const cookieName = options.cookieName ?? 'sid';
-  const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+  const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+  assertSessionTtlConfig(ttl, 'ttl');
 
   const sessionId = event.cookies.get(cookieName);
   if (!sessionId) return false;
@@ -674,13 +794,10 @@ export async function switchSessionTenant(
     // may have been created with a different defaultTTL, so `ttl` here can
     // diverge from the session the service actually minted.
     const maxAge = result.session
-      ? Math.max(
-          0,
-          Math.round(
-            (new Date(result.session.expiresAt).getTime() - Date.now()) / 1000,
-          ),
-        )
-      : ttl;
+      ? cookieMaxAgeUntil(result.session.expiresAt)
+      : ttl === SESSION_NEVER_EXPIRES
+        ? MAX_SESSION_COOKIE_MAX_AGE
+        : ttl;
 
     event.cookies.set(cookieName, result.sessionId, {
       path: cookiePath,
@@ -712,7 +829,7 @@ export async function switchSessionTenant(
  */
 export async function lastActiveTenantFor(
   userId: string,
-  options: SmrtClassOptions & { ttl?: number },
+  options: SmrtClassOptions & { ttl?: SessionTtl },
 ): Promise<string | null> {
   const service = await getOrCreateSessionService(
     options,

@@ -62,9 +62,10 @@ import {
   withPrincipalPermissionContext,
   withSessionPermissionContext,
 } from '@happyvertical/smrt-users';
-import type {
-  SessionHandlerOptions,
-  SessionLocals,
+import {
+  createSessionCookieRenewer,
+  type SessionHandlerOptions,
+  type SessionLocals,
 } from '@happyvertical/smrt-users/sveltekit';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
@@ -1201,11 +1202,17 @@ export function composeSmrtSvelteKitRuntime(
       .digest('hex')
       .slice(0, 24)}_sid`;
   const sessionSkipPaths = options.session?.skipPaths ?? [];
+  const sessionTtl = options.session?.ttl ?? DEFAULT_SESSION_TTL_SECONDS;
+  const renewSessionCookie =
+    options.session?.renewOnUse === true
+      ? createSessionCookieRenewer(sessionTtl)
+      : null;
   const sessionServiceOptions = (): SessionServiceOptions => ({
     ...baseClassOptions('Session'),
     ...options.session,
-    defaultTTL: options.session?.ttl ?? DEFAULT_SESSION_TTL_SECONDS,
-    autoExtend: options.session?.autoExtend ?? false,
+    defaultTTL: sessionTtl,
+    autoExtend:
+      renewSessionCookie !== null || (options.session?.autoExtend ?? false),
   });
   /** `database-rls` isolation always runs the request RLS transaction. */
   const postgresRls = (): boolean | undefined =>
@@ -1656,7 +1663,8 @@ export function composeSmrtSvelteKitRuntime(
           },
         );
       }
-      return await withSessionPermissionContext(
+      let renewalSession: SessionContext | null = null;
+      const response = await withSessionPermissionContext(
         {
           ...sessionServiceOptions(),
           enterTenantContext: true,
@@ -1691,6 +1699,7 @@ export function composeSmrtSvelteKitRuntime(
               verifiedSessionTenants.set(locals, context.tenantId);
             }
           }
+          renewalSession = context.session;
           resolveEntered = true;
           try {
             return await resolve(event);
@@ -1699,6 +1708,14 @@ export function composeSmrtSvelteKitRuntime(
             throw error;
           }
         },
+      );
+      if (!renewSessionCookie) return response;
+      return await renewSessionCookie(
+        event,
+        response,
+        renewalSession,
+        { ...options.session, cookieName: sessionCookieName() },
+        service,
       );
     } catch (error) {
       if (downstream) throw downstream.error;

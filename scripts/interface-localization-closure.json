@@ -5680,6 +5680,14 @@
       "rationale": "Concrete runtime/HTTP/API/streaming/worker or package resolution boundary; canonical request/response ids and statuses retain identity. Resolved delta adds no stock caption under audited consumer trace. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "9bea9b1ba37f84f60240cf11c37d567decd49d7247366549730386b34ccb1bcc",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -5848,7 +5856,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "56c8928f8af8d45dd4565e4c2e6588995e3eb5d7e8d1fd383c1a1ccde6d1dd42"
+      "currentSourceSha256": "9bea9b1ba37f84f60240cf11c37d567decd49d7247366549730386b34ccb1bcc"
     },
     {
       "path": "packages/app-runtime/src/windows-custody.ts",
@@ -153210,6 +153218,14 @@
       "rationale": "Named code generation/import/SQL/auth/tool or host SDK contract; exclude only under the audited consumer trace, not a backend-wide rule. Role identity migration/OIDC claims/provisioning or exported SDK handlers. Canonical role UUIDs, issuer/audience/domain claims and SQL are machine/domain values. Stock cloud callback supplies failureRedirect; SDK fallback401 is not rendered there. Terminal approval SDK has no stock route consumer found in audited packages.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "1477ccd48e9298f6392fc4b1474d214c834a8c865c1fdc8d35709704f96cdbb9",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -153232,7 +153248,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "6f9356e0106dd5213c4a317176db80b5f71f355625feccf56aad6622e3bb9e77"
+      "currentSourceSha256": "1477ccd48e9298f6392fc4b1474d214c834a8c865c1fdc8d35709704f96cdbb9"
     },
     {
       "path": "packages/users/src/member-register/models.ts",
@@ -154091,6 +154107,14 @@
       "rationale": "Canonical model declarations remain source data; 8 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "6ec99f5b27b62554ce0257353bb2d7be031dcdcde2cad5b85616d45475c3ecae",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Exact model/field source identity proof",
           "fieldIdentities": [
             "@happyvertical/smrt-users:Session.authMethod",
@@ -154114,7 +154138,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "7843e631ca0d8f6dfac0f553200250af1a53734a4e0d99131a65210e6e47e63a"
+      "currentSourceSha256": "6ec99f5b27b62554ce0257353bb2d7be031dcdcde2cad5b85616d45475c3ecae"
     },
     {
       "path": "packages/users/src/models/Tenant.ts",
@@ -155250,6 +155274,14 @@
       "rationale": "Named code generation/import/SQL/auth/tool or host SDK contract; exclude only under the audited consumer trace, not a backend-wide rule. Role identity migration/OIDC claims/provisioning or exported SDK handlers. Canonical role UUIDs, issuer/audience/domain claims and SQL are machine/domain values. Stock cloud callback supplies failureRedirect; SDK fallback401 is not rendered there. Terminal approval SDK has no stock route consumer found in audited packages.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "003528fd1e9c1ef826feaa597a91e00867d997e6a421afc4c882af05e96561c6",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -155608,7 +155640,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "2b44be5902e1da29fd591c45266e7572fdaec9f194f88ece471a48b4154d3c75"
+      "currentSourceSha256": "003528fd1e9c1ef826feaa597a91e00867d997e6a421afc4c882af05e96561c6"
     },
     {
       "path": "packages/users/src/sveltekit/resource-list-handler.ts",

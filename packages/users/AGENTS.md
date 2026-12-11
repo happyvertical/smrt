@@ -70,8 +70,10 @@ are not prerequisites for unrelated user-package work.
   session membership when targeting a different tenant; mismatches fail closed.
   `loadSessionContext().tenantAuthorization` must be checked by required-tenant
   consumers: null membership can represent inherited authority.
-- Sessions use secure UUIDs; TTL is seconds (default seven days). Access marks
-  expired sessions EXPIRED. Magic-link tokens are single use.
+- Sessions use secure UUIDs and finite TTLs by default (seven days). A trusted
+  host can explicitly choose `'never'` for a first-class session. Protect the
+  server-set lifetime marker and keep browser renewal within the stored expiry.
+  Access marks expired sessions EXPIRED. Magic-link tokens are single use.
 - `Session.authMethod` is server-set at mint time and never read from the
   client; every mint site in this package sets it. A session with
   `parentSessionId` is valid only while its parent validates

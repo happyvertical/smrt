@@ -3056,6 +3056,43 @@ describe('desktop owner link auto sign-in', () => {
 });
 
 describe('app-scoped session cookies', () => {
+  it('optionally renews the scoped browser cookie after resolving a mounted route', async () => {
+    const { runtime } = await localRuntime('cookie-renewal', {
+      session: { ttl: 300, renewOnUse: true },
+    });
+    await runtime.init();
+    const claim = testEvent(SETUP_URL, {
+      form: {
+        token: await bootstrapToken(runtime),
+        name: 'Owner',
+        email: 'owner@example.com',
+      },
+    });
+    await runAction(createOwnerSetupPage(runtime), claim);
+    const cookie = claim.setCookies[0];
+    const event = testEvent('http://127.0.0.1:4960/', {
+      cookies: { [cookie.name]: cookie.value },
+    });
+    const serialize = vi
+      .spyOn(event.cookies, 'serialize')
+      .mockReturnValue(`${cookie.name}=${cookie.value}; Max-Age=300`);
+    const response = await runtime.handle({
+      event: event as unknown as Parameters<Handle>[0]['event'],
+      resolve: async () => new Response('ok'),
+    });
+    expect(response.headers.getSetCookie()).toContain(
+      `${cookie.name}=${cookie.value}; Max-Age=300`,
+    );
+    expect(serialize).toHaveBeenCalledWith(
+      cookie.name,
+      cookie.value,
+      expect.objectContaining({
+        maxAge: 300,
+        httpOnly: true,
+      }),
+    );
+  });
+
   it('isolates two installations on one browser host and migrates only a verified legacy session', async () => {
     const apps = [];
     for (const label of ['cookie-first', 'cookie-second']) {
