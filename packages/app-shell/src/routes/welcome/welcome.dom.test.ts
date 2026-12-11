@@ -167,7 +167,8 @@ it('the colour row picks a palette (Skip reads Continue) and is off for the happ
     [...document.querySelectorAll('button')].find((b) =>
       /^(Skip for now|Continue)$/.test(b.textContent?.trim() ?? ''),
     );
-  expect(button()?.textContent?.trim()).toBe('Skip for now');
+  expect(button()?.textContent?.trim()).toBe('Continue');
+  expect(radios().find((r) => r.checked)?.value).toBe('blue');
   radios()
     .find((r) => r.value === 'rose')
     ?.click();
