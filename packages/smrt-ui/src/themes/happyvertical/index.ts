@@ -487,6 +487,8 @@ export const happyverticalTheme: Theme = {
   duration,
   easing: calmEasing,
   glass: { ...opaqueGlass },
+  // A brand theme with fixed colours: palette selection never changes it.
+  fixedPalette: true,
   ...baselineTokens(lightColors, darkColors),
   // Day Shift roles: enamel ground, faceplate panels, bezel hairlines. The
   // strong edge is the a11y `outline` (3:1), never the decorative bezel.

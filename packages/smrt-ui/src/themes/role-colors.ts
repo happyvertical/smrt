@@ -155,6 +155,62 @@ export const roleColors = {
   dark: darkRoleColors,
 } as const;
 
+/** The role-colour keys, in emission order. */
+export const roleColorKeys = Object.keys(lightRoleColors) as RoleColorKey[];
+
+/** The container roles a translucent-container theme (glass) tints. */
+export const roleContainerKeys = [
+  'primaryContainer',
+  'secondaryContainer',
+  'tertiaryContainer',
+  'infoContainer',
+  'errorContainer',
+  'warningContainer',
+  'successContainer',
+] as const satisfies readonly RoleColorKey[];
+
+/** Container roles keyed by the role hue they are tinted from. */
+const containerSource = {
+  primaryContainer: 'primary',
+  secondaryContainer: 'secondary',
+  tertiaryContainer: 'tertiary',
+  infoContainer: 'info',
+  errorContainer: 'error',
+  warningContainer: 'warning',
+  successContainer: 'success',
+} as const satisfies Record<(typeof roleContainerKeys)[number], RoleColorKey>;
+
+/**
+ * Translucent tint of a role hue. A `#rrggbb` hue becomes `rgba(r, g, b,
+ * alpha)`; any other CSS colour (a custom palette may use `rgb()`, `hsl()`, a
+ * `var()`) is mixed with `color-mix`, so the container is still translucent.
+ */
+export function tintColor(color: string, alpha: number): string {
+  if (/^#[0-9a-f]{6}$/i.test(color)) {
+    const n = Number.parseInt(color.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
+}
+
+/**
+ * The seven container roles as translucent tints of their role hues. The one
+ * transform behind glass's frosted containers: the glass theme and the palette
+ * generator both call it, so a palette on glass keeps the translucent treatment.
+ */
+export function tintRoleContainers(
+  role: RoleColors,
+  alpha: number,
+): Pick<RoleColors, (typeof roleContainerKeys)[number]> {
+  const tinted = {} as Pick<RoleColors, (typeof roleContainerKeys)[number]>;
+  for (const key of roleContainerKeys) {
+    // `info` is optional on ColorPalette; the theme generator falls back to
+    // tertiary for it, so the tint does too.
+    tinted[key] = tintColor(role[containerSource[key]] ?? role.tertiary, alpha);
+  }
+  return tinted;
+}
+
 /** Presets that take their role colors from {@link roleColors}. */
 export const roleColorPresets = [
   'smrt',

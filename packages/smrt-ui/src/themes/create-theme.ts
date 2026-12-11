@@ -62,6 +62,10 @@ export interface CreateThemeOptions {
   native?: Theme['native'];
   schemeDuration?: string;
   fontFeatureSettings?: string;
+  /** A brand theme whose colours a selected palette must never change */
+  fixedPalette?: boolean;
+  /** Render palette containers as translucent tints at this alpha per scheme (glass-style) */
+  paletteContainerAlpha?: Theme['paletteContainerAlpha'];
   /** Font family */
   fontFamily?: string;
   /** Base theme to extend (copies all tokens as starting point) */
@@ -431,6 +435,8 @@ export function createTheme(options: CreateThemeOptions): Theme {
       native: options.native,
       schemeDuration: options.schemeDuration,
       fontFeatureSettings: options.fontFeatureSettings,
+      fixedPalette: options.fixedPalette,
+      paletteContainerAlpha: options.paletteContainerAlpha,
     }),
     fontFamily:
       options.fontFamily || baseTheme?.fontFamily || 'system-ui, sans-serif',

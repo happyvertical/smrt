@@ -6,9 +6,12 @@
  */
 
 import { generateBaselineVariables } from './derive.js';
+import { generateThemePaletteVariables } from './palette-tokens.js';
+import type { Palette } from './palettes.js';
 import { themes } from './registry.js';
 import {
   borderRadiusAliases,
+  colorTokenName,
   durationAliases,
   fontFamilyAliases,
   fontWeightTokens,
@@ -34,6 +37,12 @@ export interface GenerateCSSOptions {
   prefix?: string;
   /** Include theme ID as data attribute selector */
   includeDataAttr?: boolean;
+  /**
+   * Render the role colours from this palette instead of the theme's own.
+   * Ignored for a theme with `fixedPalette`. Absent = the theme's own colours
+   * (the default, byte-identical to the output before palettes existed).
+   */
+  palette?: Palette;
 }
 
 /**
@@ -55,8 +64,7 @@ function generateColorVariables(
   for (const [key, value] of Object.entries(withInfo)) {
     if (value === undefined) continue;
     // Convert camelCase to kebab-case: primaryContainer -> primary-container
-    const cssKey = key.replace(/([A-Z])/g, '-$1').toLowerCase();
-    vars[`${prefix}-color-${cssKey}`] = value;
+    vars[colorTokenName(key, prefix)] = value;
   }
 
   return vars;
@@ -243,7 +251,7 @@ export function generateThemeVariables(
   isDark: boolean,
   options: GenerateCSSOptions = {},
 ): Record<string, string> {
-  const { prefix = '--smrt' } = options;
+  const { prefix = '--smrt', palette } = options;
   const colors = isDark ? theme.dark : theme.light;
   // Per-scheme elevation: dark uses `darkElevation` when the preset defines it,
   // so the JS generator and the static dark CSS stay in lockstep (#1586).
@@ -262,6 +270,12 @@ export function generateThemeVariables(
 
     // Colors
     ...generateColorVariables(colors, prefix),
+
+    // Palette role colours over the theme's own (same generator as the static
+    // palette stylesheet and the provider's runtime path)
+    ...(palette
+      ? generateThemePaletteVariables(theme, palette, isDark, prefix)
+      : {}),
 
     // Typography
     ...generateTypographyVariables(theme.typography, prefix),
