@@ -130,7 +130,7 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   ).toContain('Connect your AI');
 });
 
-it('the colour row picks a palette (Skip reads Continue) and is off for the happyvertical look', async () => {
+it('the colour row picks a palette (Continue stays) and is off for the happyvertical look', async () => {
   page.url = new URL('http://localhost/welcome');
   vi.stubGlobal(
     'fetch',
@@ -165,15 +165,15 @@ it('the colour row picks a palette (Skip reads Continue) and is off for the happ
   ).toBe(true);
   const button = () =>
     [...document.querySelectorAll('button')].find((b) =>
-      /^(Skip for now|Continue)$/.test(b.textContent?.trim() ?? ''),
+      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
     );
-  expect(button()?.textContent?.trim()).toBe('Continue');
+  expect(button()?.textContent?.trim()).toBe('Continue →');
   expect(radios().find((r) => r.checked)?.value).toBe('blue');
   radios()
     .find((r) => r.value === 'rose')
     ?.click();
   await tick();
-  expect(button()?.textContent?.trim()).toBe('Continue');
+  expect(button()?.textContent?.trim()).toBe('Continue →');
   expect(document.documentElement.getAttribute('data-palette')).toBe('rose');
   expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
     true,
