@@ -12,9 +12,11 @@ const { completeFresh, OnboardingError, skipOnboarding } = $derived(
   createLocalizedOnboardingClient(shellT, shellI18n.locale),
 );
 
+import { Stepper } from '@happyvertical/smrt-ui';
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
-import { tick } from 'svelte';
+import { type ComponentProps, tick } from 'svelte';
+import ApiKeyForm from '#lib/components/ApiKeyForm.svelte';
 import AppearancePicker from '#lib/components/AppearancePicker.svelte';
 import ConnectAi from '#lib/components/ConnectAi.svelte';
 import { ASSISTANT_OPEN_EVENT } from '#lib/ui/layout.js';
@@ -24,7 +26,17 @@ import { page } from '$app/state';
 
 // Hosted (cloud): your own API key only, and no spreadsheet start (the
 // desktop's workbook import is refused there).
-const { data }: { data?: { hosted?: boolean } } = $props();
+const {
+  data,
+}: {
+  data?: {
+    hosted?: boolean;
+    inference?: {
+      defaults: ComponentProps<typeof ApiKeyForm>['defaults'];
+      providers: ComponentProps<typeof ApiKeyForm>['providers'];
+    } | null;
+  };
+} = $props();
 let hostedSeen = $state(false);
 const hosted = $derived(data?.hosted === true || hostedSeen);
 
@@ -34,7 +46,8 @@ let step = $state<1 | 2 | 3>(
   requestedStep === '3' ? 3 : requestedStep === '2' ? 2 : 1,
 );
 const totalSteps = 3;
-let ready = $state(false);
+// Step 2 shows the API key form in place of the choices.
+let keyForm = $state(false);
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
 let start = $state<'fresh' | 'spreadsheet'>('fresh');
@@ -97,14 +110,18 @@ async function skip() {
 <div class="smrt-app-shell__page smrt-app-shell-welcome__welcome">
   <header class="smrt-app-shell__head">
     <div>
-      <p class="smrt-app-shell__sub" id="progress">
-        {shellT(ShellM['app_shell.welcome.progress'], {
-          current: formatLocalizedNumber(step, { locale: shellI18n.locale }),
-          total: formatLocalizedNumber(totalSteps, { locale: shellI18n.locale }),
-        })}
-      </p>
-      <h1 tabindex="-1" bind:this={heading} aria-describedby="progress">
-        {step === 1 ? shellT(ShellM["app_shell.page.choose_a_look"]) : step === 2 ? shellT(ShellM["app_shell.page.connect_your_ai"]) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
+      <Stepper
+        label={shellT(ShellM['app_shell.welcome.steps'])}
+        current={String(step)}
+        steps={[
+          { id: '1', label: shellT(ShellM['app_shell.welcome.step_look']) },
+          { id: '2', label: shellT(ShellM['app_shell.welcome.step_connect']) },
+          { id: '3', label: shellT(ShellM['app_shell.welcome.step_start']) },
+        ]}
+        onselect={(id) => go(Number(id) as 1 | 2 | 3)}
+      />
+      <h1 tabindex="-1" bind:this={heading}>
+        {step === 1 ? shellT(ShellM["app_shell.page.choose_a_look"]) : step === 2 ? (keyForm ? shellT(ShellM["app_shell.welcome.use_key_title"]) : shellT(ShellM["app_shell.page.connect_your_ai"])) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
       </h1>
     </div>
     <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
@@ -115,41 +132,47 @@ async function skip() {
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
       <AppearancePicker />
     </section>
-    <div class="smrt-app-shell-welcome__actions">
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)}>{shellT(ShellM["app_shell.page.next"])}</button>
-    </div>
   {:else if step === 2}
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
-      <p id="connect-intro">
-        {#if hosted}
-          {shellT(ShellM["app_shell.page.the_assistant_builds_and_changes_your_app_for_you_it_runs_on_your_own_api_k"])}
-        {:else}
-          {shellT(ShellM["app_shell.page.pick_one_to_get_started"])}
-        {/if}
-      </p>
-      <ConnectAi
-        onchange={(info, ok) => {
-          ready = ok;
-          if (info.hosted) hostedSeen = true;
-          // A pick-one step: once a choice finishes connecting, move on. The
-          // first report only records what was already connected (coming
-          // back here shows it, and Change picks again).
-          const key = ok ? info.engine : null;
-          if (seenConnection === undefined) seenConnection = key;
-          else if (key && key !== seenConnection) {
-            seenConnection = key;
+      {#if keyForm && data?.inference}
+        <ApiKeyForm
+          defaults={data.inference.defaults}
+          providers={data.inference.providers}
+          isReady={async () =>
+            (await createLocalizedOnboardingClient(shellT, shellI18n.locale)
+              .createShellConnectAiClient({})
+              .state()).configured}
+          onready={() => {
+            keyForm = false;
             void go(3);
-          } else if (!key) seenConnection = null;
-        }}
-      />
-    </section>
-    <div class="smrt-app-shell-welcome__actions">
-      <button type="button" class="smrt-app-shell__btn" onclick={() => go(1)}>{shellT(ShellM["app_shell.page.back"])}</button>
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!ready} onclick={() => go(3)}>{shellT(ShellM["app_shell.page.next"])}</button>
-      {#if !ready && hosted}
-        <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.connect_an_ai_to_continue"])}</span>
+          }}
+          onback={() => (keyForm = false)}
+        />
+      {:else}
+        <p id="connect-intro">
+          {#if hosted}
+            {shellT(ShellM["app_shell.page.the_assistant_builds_and_changes_your_app_for_you_it_runs_on_your_own_api_k"])}
+          {:else}
+            {shellT(ShellM["app_shell.page.pick_one_to_get_started"])}
+          {/if}
+        </p>
+        <ConnectAi
+          onUseApiKey={data?.inference ? () => (keyForm = true) : undefined}
+          onchange={(info, ok) => {
+            if (info.hosted) hostedSeen = true;
+            // A pick-one step: once a choice finishes connecting, move on. The
+            // first report only records what was already connected (coming
+            // back here shows it, and Change picks again).
+            const key = ok ? info.engine : null;
+            if (seenConnection === undefined) seenConnection = key;
+            else if (key && key !== seenConnection) {
+              seenConnection = key;
+              void go(3);
+            } else if (!key) seenConnection = null;
+          }}
+        />
       {/if}
-    </div>
+    </section>
   {:else}
     <form
       class="smrt-app-shell__card"
@@ -178,7 +201,6 @@ async function skip() {
         {/if}
       </fieldset>
       <div class="smrt-app-shell-welcome__actions">
-        <button type="button" class="smrt-app-shell__btn" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.page.back"])}</button>
         <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy}>
           {busy ? shellT(ShellM["app_shell.page.starting"]) : shellT(ShellM["app_shell.page.start"])}
         </button>

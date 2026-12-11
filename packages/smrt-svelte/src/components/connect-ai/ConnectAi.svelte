@@ -24,6 +24,7 @@ import {
   toolAction,
   visibleTools,
 } from './client.js';
+import LocalServerMark from './LocalServerMark.svelte';
 import type {
   ConnectAiClient,
   ConnectAiLocalServer,
@@ -45,6 +46,11 @@ interface Props {
   pollMs?: number;
   /** Compact saved-product wording/grouping; defaults stay unchanged. */
   presentation?: 'compact';
+  /**
+   * When set, "Use an API key" calls this instead of following `apiKeyHref`
+   * (the host shows its own key form in place; the link stays the fallback).
+   */
+  onUseApiKey?: () => void;
   /** Parent step heading. Reuses its name instead of rendering a second heading. */
   headingId?: string;
 }
@@ -58,6 +64,7 @@ let {
   pollMs = 2500,
   presentation,
   headingId,
+  onUseApiKey,
 }: Props = $props();
 let info = $state<ConnectAiState | undefined>(untrack(() => initialState));
 let busy = $state(false);
@@ -385,7 +392,7 @@ onMount(() => {
       {#if servers.length > 0}
       <div class="smrt-connect-ai__section smrt-connect-ai__simple-local" role="group" aria-labelledby="{titleId}-local">
         <p class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</p>
-        <!-- Provider logos are a later slot: .smrt-connect-ai__local-mark stays empty until a brand is cleared. -->
+        <!-- Ollama and Lemonade show their own marks (nominative use); others a generic icon. -->
         <ul class="smrt-connect-ai__local">
           {#each servers as server (server.id)}
             {@const inUse = compactInfo.engine === 'api' && localInfo?.active === server.id}
@@ -398,7 +405,7 @@ onMount(() => {
                 aria-pressed={inUse}
                                 onclick={() => useLocal(server)}
               >
-                <span class="smrt-connect-ai__local-mark" aria-hidden="true"></span>
+                <span class="smrt-connect-ai__local-mark" aria-hidden="true"><LocalServerMark id={server.id} /></span>
                 <span class="smrt-connect-ai__local-text">
                   <span class="smrt-connect-ai__local-name">{server.label}</span>
                   <span class="smrt-connect-ai__local-addr">{server.address}</span>
@@ -412,13 +419,17 @@ onMount(() => {
       {/if}
 
       <p class="smrt-connect-ai__simple-more">
-        <a class="smrt-app-shell__link" href={safeHref(apiKeyHref) ?? undefined}>{t(M['ui.connect_ai.simple_use_key'])}</a>
+        <a
+          class="smrt-app-shell__link"
+          href={safeHref(apiKeyHref) ?? undefined}
+          onclick={onUseApiKey
+            ? (event) => {
+                event.preventDefault();
+                onUseApiKey();
+              }
+            : undefined}
+        >{t(M['ui.connect_ai.simple_use_key'])}</a>
       </p>
-      <details class="smrt-connect-ai__help">
-        <summary>{t(M['ui.connect_ai.simple_help'])}</summary>
-        <p class="smrt-app-shell__muted">{t(M['ui.connect_ai.simple_help_text'])}</p>
-        <p><a class="smrt-app-shell__link" href="https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations" target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.preview'])}<span class="smrt-app-shell__sr-only"> {t(M['ui.connect_ai.new_tab'])}</span></a></p>
-      </details>
     </div>
   {:else}
     {@const gpt = chatgptAction(compactInfo, t)}
@@ -704,19 +715,6 @@ onMount(() => {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-  }
-  .smrt-connect-ai__local-mark:empty {
-    display: none;
-  }
-  .smrt-connect-ai__hint {
-    margin-block-start: var(--smrt-spacing-2);
-  }
-  .smrt-connect-ai__help summary {
-    cursor: pointer;
-    inline-size: fit-content;
-  }
-  .smrt-connect-ai__help p {
-    margin-block-start: var(--smrt-spacing-2);
   }
   /* OpenAI's approved Continue with ChatGPT button: logo at the start, label beside it (colors: theme layer). */
   .smrt-connect-ai__siwc {

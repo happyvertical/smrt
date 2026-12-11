@@ -11,9 +11,10 @@
  */
 
 import type { ComponentProps } from 'svelte';
+import InferenceDefaultView from './components/InferenceDefaultView.svelte';
 import InferenceSettingsPanel from './components/InferenceSettingsPanel.svelte';
 
-export { InferenceSettingsPanel };
+export { InferenceDefaultView, InferenceSettingsPanel };
 export type InferenceSettingsPanelProps = ComponentProps<
   typeof InferenceSettingsPanel
 >;

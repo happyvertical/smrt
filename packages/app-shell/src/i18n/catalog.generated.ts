@@ -5078,5 +5078,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'Step {current} of {total}',
     },
+    {
+      key: 'app_shell.welcome.step_connect',
+      locale: 'en',
+      template: 'Connect your AI',
+    },
+    {
+      key: 'app_shell.welcome.step_look',
+      locale: 'en',
+      template: 'Choose a look',
+    },
+    {
+      key: 'app_shell.welcome.step_start',
+      locale: 'en',
+      template: 'How to start',
+    },
+    {
+      key: 'app_shell.welcome.steps',
+      locale: 'en',
+      template: 'Welcome steps',
+    },
+    {
+      key: 'app_shell.welcome.use_key_title',
+      locale: 'en',
+      template: 'Use an API key',
+    },
   ],
 };

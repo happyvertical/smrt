@@ -79,6 +79,11 @@ export const spanishMessages = {
     'Elige un aspecto. Puedes cambiarlo cuando quieras en Ajustes.',
   'app_shell.appearance.title': 'Apariencia',
   'app_shell.page.choose_a_look': 'Elige un aspecto',
+  'app_shell.welcome.steps': 'Pasos de bienvenida',
+  'app_shell.welcome.step_start': 'Cómo empezar',
+  'app_shell.welcome.step_connect': 'Conecta tu IA',
+  'app_shell.welcome.step_look': 'Elige un aspecto',
+  'app_shell.welcome.use_key_title': 'Usar una clave de API',
   'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'No hay {label} todavía',
   'app_shell.related_records.empty_for':

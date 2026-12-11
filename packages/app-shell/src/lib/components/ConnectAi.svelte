@@ -17,11 +17,14 @@ interface Props {
   variant?: 'welcome' | 'settings';
   advancedHref?: string;
   onchange?: (info: OnboardingInfo, ready: boolean) => void;
+  /** Show the API key form in place instead of leaving for Settings. */
+  onUseApiKey?: () => void;
 }
 const {
   variant = 'welcome',
   advancedHref = '/settings/inference?from=welcome',
   onchange,
+  onUseApiKey,
 }: Props = $props();
 let lastStatus = '';
 const client = $derived(
@@ -38,4 +41,4 @@ const client = $derived(
 );
 </script>
 
-<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" />
+<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" {onUseApiKey} />

@@ -264,9 +264,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.simple_account': 'Cuenta existente',
   'ui.connect_ai.simple_local': 'Modelos locales',
   'ui.connect_ai.simple_use_key': 'Usar una clave de API',
-  'ui.connect_ai.simple_help': 'Ayuda',
-  'ui.connect_ai.simple_help_text':
-    'ChatGPT usa tu propio plan, con sesión iniciada en la página de OpenAI. Un modelo local se ejecuta en este equipo. Esta aplicación nunca ve tu contraseña.',
   'ui.connect_ai.simple_using': 'Usando {server}.',
   'ui.connect_ai.simple_connected': 'Conectado',
   'ui.connect_ai.simple_connected_to': 'Conectado a {tool}',

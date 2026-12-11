@@ -1,0 +1,90 @@
+<!--
+  The API key form inside the welcome card: Settings > Inference's own form
+  (smrt-inference's InferenceDefaultView, saved through that page's actions),
+  so the two never drift. Back returns to the choices; a saved key that makes
+  the assistant ready calls `onready`.
+-->
+<script lang="ts">
+import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { createLocalizedSettingsClient } from '#lib/ui/settings-client.js';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+interface Props {
+  defaults: ComponentProps<typeof InferenceDefaultView>['defaults'];
+  providers: ComponentProps<typeof InferenceDefaultView>['providers'];
+  /** Whether the assistant can run now (after a save). */
+  isReady: () => Promise<boolean>;
+  onready: () => void;
+  onback: () => void;
+}
+
+import type { ComponentProps } from 'svelte';
+
+const { defaults, providers, isReady, onready, onback }: Props = $props();
+
+const i18n = useI18n();
+const t = i18n.t;
+const { postSetting } = $derived(createLocalizedSettingsClient(t, i18n.locale));
+const PATH = '/settings/inference';
+
+let busy = $state(false);
+let error = $state<string | null>(null);
+let discovered = $state<
+  { service: string; baseUrl: string; models: string[] }[]
+>([]);
+
+async function save(action: string, payload: unknown): Promise<void> {
+  busy = true;
+  error = null;
+  const outcome = await postSetting(action, payload, { path: PATH });
+  busy = false;
+  if (!outcome.ok) {
+    error = outcome.error ?? ShellM['app_shell.page.the_change_was_refused'];
+    return;
+  }
+  if (await isReady()) onready();
+}
+
+async function probe(action: string, payload: unknown) {
+  const outcome = await postSetting(action, payload, {
+    reload: false,
+    path: PATH,
+  });
+  if (!outcome.ok || !outcome.data?.result) {
+    return {
+      reachable: false,
+      detail: outcome.error ?? t(ShellM['app_shell.page.the_probe_failed']),
+    };
+  }
+  return outcome.data.result as { reachable: boolean; detail: string };
+}
+
+async function discover(): Promise<void> {
+  const outcome = await postSetting(
+    'discoverModels',
+    {},
+    { reload: false, path: PATH },
+  );
+  discovered = (outcome.data?.discovered as typeof discovered) ?? [];
+}
+</script>
+
+<div class="smrt-app-shell-apikey">
+  <p>
+    <button type="button" class="smrt-app-shell__link smrt-app-shell-apikey__back" onclick={onback}>{t(ShellM['app_shell.page.back'])}</button>
+  </p>
+  <InferenceDefaultView
+    {defaults}
+    {providers}
+    discoveredModels={discovered}
+    {busy}
+    hostedModeAvailable={false}
+    onSaveDefaults={(change) => save('saveDefaults', change)}
+    onSaveKey={(change) => save('saveKey', change)}
+    onTestConnection={(request) => probe('testConnection', request)}
+    onDiscoverModels={discover}
+  />
+  <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{localizeStoredMessage(error, t)}</p>
+</div>

@@ -5,9 +5,6 @@ export const M = defineMessages({
   'ui.connect_ai.simple_account': 'Existing Account',
   'ui.connect_ai.simple_local': 'Local Models',
   'ui.connect_ai.simple_use_key': 'Use an API key',
-  'ui.connect_ai.simple_help': 'Help',
-  'ui.connect_ai.simple_help_text':
-    'ChatGPT uses your own plan, signed in on OpenAI’s page. A local model runs on this computer. This app never sees your password.',
   'ui.connect_ai.simple_using': 'Using {server}.',
   'ui.connect_ai.simple_connected': 'Connected',
   'ui.connect_ai.simple_connected_to': 'Connected to {tool}',

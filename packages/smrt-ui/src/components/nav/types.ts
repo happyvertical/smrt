@@ -31,3 +31,13 @@ export interface Tab {
   /** Short attention badge (e.g. `3` pending, `!`); `null`/absent shows none. */
   badge?: string | number | null;
 }
+
+/** One step of a {@link Stepper}. */
+export interface Step {
+  /** Stable identifier passed to `onselect` and matched by `current`. */
+  id: string;
+  /** What the step is called. */
+  label: string;
+  /** Not reachable right now. */
+  disabled?: boolean;
+}

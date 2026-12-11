@@ -576,7 +576,7 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     ).toHaveAttribute('href', '/settings/inference?from=welcome');
     const text = container.textContent ?? '';
     expect(text).not.toMatch(/Claude Code|Codex|Nothing connected yet/);
-    expect(container.querySelector('details')).not.toBeNull();
+    expect(container.querySelector('details')).toBeNull();
     await expectNoA11yViolations(container);
   });
 
