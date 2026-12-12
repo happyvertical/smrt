@@ -183,6 +183,7 @@ async function importFile(file: File | undefined) {
       headers: {
         'content-type':
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'x-file-name': encodeURIComponent(file.name),
       },
       body: file,
     });

@@ -1313,6 +1313,25 @@ export const spanishMessages = {
   'app_shell.import.elapsed_one': 'Procesando · {count} segundo transcurrido',
   'app_shell.import.elapsed_other':
     'Procesando · {count} segundos transcurridos',
+  'app_shell.import_progress.title_file': 'Importando {name}',
+  'app_shell.import_progress.title': 'Importando tu libro',
+  'app_shell.import_progress.paused': 'Importación en pausa',
+  'app_shell.import_progress.ready':
+    'Listo para revisar: superó sus comprobaciones',
+  'app_shell.import_progress.failed': 'La importación no pudo terminar',
+  'app_shell.import_progress.sheets_rows': 'Hojas: {sheets} · Filas: {rows}',
+  'app_shell.import_progress.plan_counts':
+    'Tablas: {tables} · Registros: {planned}',
+  'app_shell.import_progress.loaded':
+    'Registros cargados: {loaded} de {planned}',
+  'app_shell.import_progress.proved':
+    'Tablas comprobadas: {proved} de {tables}',
+  'app_shell.import_progress.reason_engine': 'No se pudo conectar con tu IA.',
+  'app_shell.import_progress.reason_plan':
+    'El asistente no pudo planificar este libro.',
+  'app_shell.import_progress.reason_workbook':
+    'El libro necesita una corrección.',
+  'app_shell.import_progress.reason_other': 'Algo salió mal en este paso.',
   'app_shell.import.waiting_one':
     'Tienes {count} cambio pendiente. Aplícalo o descártalo antes de importar un libro.',
   'app_shell.import.waiting_other':

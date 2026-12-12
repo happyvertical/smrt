@@ -2277,6 +2277,71 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your import is ready to review',
     },
     {
+      key: 'app_shell.import_progress.failed',
+      locale: 'en',
+      template: 'The import could not finish',
+    },
+    {
+      key: 'app_shell.import_progress.loaded',
+      locale: 'en',
+      template: 'Records loaded: {loaded} of {planned}',
+    },
+    {
+      key: 'app_shell.import_progress.paused',
+      locale: 'en',
+      template: 'Import paused',
+    },
+    {
+      key: 'app_shell.import_progress.plan_counts',
+      locale: 'en',
+      template: 'Tables: {tables} · Records: {planned}',
+    },
+    {
+      key: 'app_shell.import_progress.proved',
+      locale: 'en',
+      template: 'Tables checked: {proved} of {tables}',
+    },
+    {
+      key: 'app_shell.import_progress.ready',
+      locale: 'en',
+      template: 'Ready to review — passed its checks',
+    },
+    {
+      key: 'app_shell.import_progress.reason_engine',
+      locale: 'en',
+      template: 'Your AI could not be reached.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_other',
+      locale: 'en',
+      template: 'Something went wrong here.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_plan',
+      locale: 'en',
+      template: 'The assistant could not plan this workbook.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_workbook',
+      locale: 'en',
+      template: 'The workbook needs a correction.',
+    },
+    {
+      key: 'app_shell.import_progress.sheets_rows',
+      locale: 'en',
+      template: 'Sheets: {sheets} · Rows: {rows}',
+    },
+    {
+      key: 'app_shell.import_progress.title',
+      locale: 'en',
+      template: 'Importing your workbook',
+    },
+    {
+      key: 'app_shell.import_progress.title_file',
+      locale: 'en',
+      template: 'Importing {name}',
+    },
+    {
       key: 'app_shell.import_review.are_shown',
       locale: 'en',
       template: 'are shown',

@@ -158,7 +158,7 @@ it('dropping a workbook completes onboarding, posts the file to the importer and
     expect.objectContaining({
       method: 'POST',
       body: file,
-      headers: { 'content-type': XLSX_TYPE },
+      headers: { 'content-type': XLSX_TYPE, 'x-file-name': 'plan.xlsx' },
     }),
   );
   expect(navigation.goto).toHaveBeenCalledWith('/import');

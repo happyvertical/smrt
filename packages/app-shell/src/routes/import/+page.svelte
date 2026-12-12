@@ -14,6 +14,7 @@ const { importStages, importNote } = $derived(
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
 import { onMount, untrack } from 'svelte';
+import ImportProgress from '#lib/components/ImportProgress.svelte';
 import ImportReview from '#lib/components/ImportReview.svelte';
 import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
 import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
@@ -30,20 +31,6 @@ let error = $state('');
 let busy = $state(false);
 let reading = $state(false);
 let dragging = $state(false);
-let now = $state(Date.now());
-const planningSince = $derived(
-  current?.progress?.findLast((entry) => entry.stage === 'planning')?.at,
-);
-const visibleProgress = $derived(
-  current?.progress?.filter((entry) =>
-    ['reading', 'planning', 'checking', 'loading', 'proving'].includes(
-      entry.stage,
-    ),
-  ) ?? [],
-);
-const elapsed = $derived(
-  Math.max(0, Math.floor((now - (planningSince ?? now)) / 1000)),
-);
 const active = $derived(
   current &&
     ['running', 'stopped'].includes(current.state) &&
@@ -102,9 +89,6 @@ async function refresh() {
   current = body.import;
 }
 onMount(() => {
-  const clock = setInterval(() => {
-    now = Date.now();
-  }, 1000);
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
   const poll = async () => {
@@ -123,7 +107,6 @@ onMount(() => {
   return () => {
     stopped = true;
     clearTimeout(timer);
-    clearInterval(clock);
   };
 });
 async function upload(file: File | undefined) {
@@ -148,6 +131,7 @@ async function upload(file: File | undefined) {
       headers: {
         'content-type':
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'x-file-name': encodeURIComponent(file.name),
       },
       body: file,
     });
@@ -195,31 +179,30 @@ async function action(name: string) {
 <svelte:head><title>{shellT(ShellM["app_shell.page.import_a_workbook"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
-  <p>{shellT(ShellM["app_shell.page.load_an_excel_workbook_check_the_proof_then_review_and_apply_it_in_one_step"])}</p>
-  <p>{shellT(ShellM["app_shell.page.a_large_workbook_can_take_about_a_minute_to_import_reviewing_and_applying_a"])}</p>
   {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(error,shellT)}</p>{/if}
   {#if reading}<p role="status">{shellT(ShellM["app_shell.page.reading_the_workbook"])}</p>{/if}
   {#if active || review}
-    <p role="status">{current?.state === 'stopped' ? shellT(ShellM["app_shell.page.import_paused"]) : importStages[current?.step ?? ''] ?? shellT(ShellM["app_shell.page.preparing_the_import"])}</p>
-    {#if current?.state === 'running' && current.step === 'planning' && planningSince}<p>{shellT(ShellM[elapsed===1?'app_shell.import.elapsed_one':'app_shell.import.elapsed_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(elapsed)})}</p>{/if}
-    {#if visibleProgress.length}<ol data-smrt-part="list" aria-label={shellT(ShellM["app_shell.page.import_progress"])}>{#each visibleProgress as entry, index (index)}<li aria-current={index === visibleProgress.length - 1 && entry.stage === current?.step ? 'step' : undefined}>{importStages[entry.stage]}</li>{/each}</ol>{/if}
+    <ImportProgress {current}>
+      {#snippet actions()}
+        {#if review}
+          <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>
+          <Button disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
+          <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
+        {:else}
+          <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action(current?.state === 'stopped' ? 'resume' : 'stop')}>{current?.state === 'stopped' ? shellT(ShellM["app_shell.page.resume_import"]) : shellT(ShellM["app_shell.page.pause_import"])}</button>
+          <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('cancel')}>{shellT(ShellM["app_shell.page.cancel_import"])}</button>
+        {/if}
+      {/snippet}
+    </ImportProgress>
     {#if current?.state === 'stopped'}<p>{current.reason === 'budget' || current.stopReason?.startsWith('max_') ? shellT(ShellM["app_shell.page.this_import_reached_its_time_or_work_limit_resume_to_give_it_more_time_and_"]) : shellT(ShellM["app_shell.page.your_progress_is_saved_resume_to_continue"])}</p>{/if}
-    {#if review}
-      <p>{shellT(ShellM["app_shell.page.the_workbook_passed_its_proof_review_it_then_apply_it_in_one_step"])}</p>
-      <a class="smrt-app-shell__btn" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>
-      <Button disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
-      {#if changes && block}<p role="status" data-smrt-part="description">{block}</p>{/if}
-      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
-    {:else}
-      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action(current?.state === 'stopped' ? 'resume' : 'stop')}>{current?.state === 'stopped' ? shellT(ShellM["app_shell.page.resume_import"]) : shellT(ShellM["app_shell.page.pause_import"])}</button>
-      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('cancel')}>{shellT(ShellM["app_shell.page.cancel_import"])}</button>
-    {/if}
+    {#if review && changes && block}<p role="status" data-smrt-part="description">{block}</p>{/if}
   {:else}
     {#if waiting}
       <p role="status" data-smrt-part="status">{shellT(ShellM[waiting===1?'app_shell.import.waiting_one':'app_shell.import.waiting_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(waiting)})} <a href="/changes">{shellT(ShellM["app_shell.page.review_them"])}</a></p>
     {/if}
     {#if current}
-      <p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>
+      {#if current.status === 'failed'}<ImportProgress {current} />
+      {:else}<p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>{/if}
       {#if currentNote !== undefined}<p role="status">{currentNote}</p>{/if}
       {#if current.status === 'failed' && (current.reason === 'engine' || current.reason === 'plan')}
         {#if currentNote === undefined}<p>{current.reason === 'plan' ? shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"]) : shellT(ShellM["app_shell.page.could_not_plan_this_import_your_workbook_is_saved_64e250"], { value1: current.engine ?? shellT(ShellM["app_shell.page.your_ai_engine"]) })}</p>{/if}

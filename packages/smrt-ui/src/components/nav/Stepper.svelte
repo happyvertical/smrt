@@ -20,6 +20,13 @@ export interface Props {
   onselect?: (id: string) => void;
   /** Announced after the name of a `skipped` step (say it in the page's language). */
   skippedLabel?: string;
+  /** Announced after the name of a `failed` step. */
+  failedLabel?: string;
+  /**
+   * `vertical` is a read-only status list (no buttons unless `onselect` is
+   * given): each step can carry a `detail` line, a `progress` bar and `failed`.
+   */
+  orientation?: 'horizontal' | 'vertical';
   /** Accessible name of the navigation (required: say what the steps are). */
   label: string;
 }
@@ -31,6 +38,8 @@ const {
   onselect,
   label,
   skippedLabel = 'skipped',
+  failedLabel = 'failed',
+  orientation = 'horizontal',
 }: Props = $props();
 
 const currentIndex = $derived(steps.findIndex((step) => step.id === current));
@@ -40,7 +49,40 @@ const isDone = (id: string, index: number) =>
   (completed ? completed.includes(id) : index < currentIndex);
 </script>
 
-<nav aria-label={label} class="smrt-stepper__root" data-smrt-component="Stepper">
+<nav aria-label={label} class="smrt-stepper__root" data-smrt-component="Stepper" data-orientation={orientation}>
+  {#if orientation === 'vertical'}
+  <ol class="smrt-stepper__list smrt-stepper__list-vertical">
+    {#each steps as step, index (step.id)}
+      {@const done = isDone(step.id, index) && !step.failed}
+      {@const failed = step.failed === true}
+      {@const isCurrent = step.id === current}
+      <li class="smrt-stepper__item smrt-stepper__item-vertical" data-reached={index <= currentIndex ? 'true' : 'false'}>
+        <div
+          class="smrt-stepper__step smrt-stepper__step-vertical"
+          class:smrt-stepper__current={isCurrent}
+          class:smrt-stepper__done={done}
+          class:smrt-stepper__failed={failed}
+          class:smrt-stepper__busy={isCurrent && !failed && step.progress !== undefined}
+          data-smrt-part="step"
+          aria-current={isCurrent ? 'step' : undefined}
+        >
+          <span class="smrt-stepper__mark" aria-hidden="true">{failed ? '!' : done ? '✓' : index + 1}</span>
+          <span class="smrt-stepper__body">
+            <span class="smrt-stepper__label">{step.label}{#if done}<span class="smrt-stepper__sr">, done</span>{/if}{#if failed}<span class="smrt-stepper__sr">, {failedLabel}</span>{/if}</span>
+            {#if step.detail}<span class="smrt-stepper__detail">{step.detail}</span>{/if}
+            {#if step.progress !== undefined && isCurrent && !failed}
+              {#if step.progress === null}
+                <span class="smrt-stepper__bar smrt-stepper__bar-indeterminate" role="progressbar" aria-label={step.label}><span class="smrt-stepper__fill"></span></span>
+              {:else}
+                <span class="smrt-stepper__bar" role="progressbar" aria-label={step.label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(Math.min(1, Math.max(0, step.progress)) * 100)}><span class="smrt-stepper__fill" style:inline-size="{Math.round(Math.min(1, Math.max(0, step.progress)) * 100)}%"></span></span>
+              {/if}
+            {/if}
+          </span>
+        </div>
+      </li>
+    {/each}
+  </ol>
+  {:else}
   <ol class="smrt-stepper__list">
     {#each steps as step, index (step.id)}
       {@const done = isDone(step.id, index)}
@@ -65,6 +107,7 @@ const isDone = (id: string, index: number) =>
       </li>
     {/each}
   </ol>
+  {/if}
 </nav>
 
 <style>
@@ -128,9 +171,52 @@ const isDone = (id: string, index: number) =>
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .smrt-stepper__list-vertical {
+    flex-direction: column;
+    gap: var(--smrt-spacing-3);
+  }
+  .smrt-stepper__item-vertical::before {
+    display: none;
+  }
+  .smrt-stepper__step-vertical {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--smrt-spacing-3);
+    text-align: start;
+    cursor: default;
+  }
+  .smrt-stepper__mark {
+    flex: none;
+  }
+  .smrt-stepper__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--smrt-spacing-1);
+    min-inline-size: 0;
+    padding-block-start: 0.25rem;
+  }
+  .smrt-stepper__bar {
+    position: relative;
+    display: block;
+    block-size: 0.25rem;
+    overflow: hidden;
+  }
+  .smrt-stepper__fill {
+    display: block;
+    block-size: 100%;
+  }
+  .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
+    inline-size: 40%;
+    animation: smrt-stepper-sweep 1.4s ease-in-out infinite;
+  }
+  @keyframes smrt-stepper-sweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+  }
   /* Narrow: circles only, plus the current step's name. */
   @container (inline-size < 30rem) {
-    .smrt-stepper__label:not(:where(.smrt-stepper__current *)) {
+    .smrt-stepper__root[data-orientation='horizontal'] .smrt-stepper__label:not(:where(.smrt-stepper__current *)) {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -173,6 +259,62 @@ const isDone = (id: string, index: number) =>
     border-color: var(--smrt-color-primary);
     background: var(--smrt-color-primary);
     color: var(--smrt-color-on-primary);
+  }
+  .smrt-stepper__detail {
+    font: var(--smrt-typography-body-small-font);
+    color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-stepper__bar {
+    border-radius: var(--smrt-radius-full);
+    background: var(--smrt-color-surface-container-highest, var(--smrt-color-outline-variant));
+  }
+  .smrt-stepper__fill {
+    border-radius: var(--smrt-radius-full);
+    background: var(--smrt-color-primary);
+    transition: inline-size 300ms;
+  }
+  .smrt-stepper__failed .smrt-stepper__mark {
+    border-color: var(--smrt-color-error);
+    background: var(--smrt-color-error);
+    color: var(--smrt-color-on-error);
+  }
+  .smrt-stepper__failed .smrt-stepper__detail {
+    color: var(--smrt-color-error);
+  }
+  .smrt-stepper__step-vertical .smrt-stepper__mark {
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface-variant);
+    border-color: var(--smrt-color-outline);
+  }
+  .smrt-stepper__step-vertical.smrt-stepper__current .smrt-stepper__mark {
+    border-color: var(--smrt-color-primary);
+    color: var(--smrt-color-primary);
+  }
+  .smrt-stepper__step-vertical.smrt-stepper__done .smrt-stepper__mark {
+    border-color: var(--smrt-color-primary);
+    background: var(--smrt-color-primary);
+    color: var(--smrt-color-on-primary);
+  }
+  .smrt-stepper__step-vertical.smrt-stepper__failed .smrt-stepper__mark {
+    border-color: var(--smrt-color-error);
+    background: var(--smrt-color-error);
+    color: var(--smrt-color-on-error);
+  }
+  .smrt-stepper__busy .smrt-stepper__mark {
+    animation: smrt-stepper-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes smrt-stepper-pulse {
+    50% { box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--smrt-color-primary) 25%, transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .smrt-stepper__busy .smrt-stepper__mark,
+    .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
+      animation: none;
+    }
+    .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
+      inline-size: 100%;
+      opacity: 0.5;
+    }
   }
   .smrt-stepper__skipped .smrt-stepper__mark {
     border-style: dashed;
