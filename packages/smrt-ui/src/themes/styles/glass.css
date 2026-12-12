@@ -833,6 +833,7 @@
 }
 
 /* generated-system-accent:start */
+@layer smrt.theme {
 :root {
   --smrt-os-accent: initial;
   --smrt-os-accent-text: initial;
@@ -846,6 +847,7 @@
 :where([data-theme="glass"][data-color-scheme="dark"]) {
   --smrt-system-accent: #78afff;
   --smrt-system-accent-text: #0b1a33;
+}
 }
 /* generated-system-accent:end */
 

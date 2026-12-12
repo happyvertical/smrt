@@ -741,6 +741,7 @@
 }
 
 /* generated-system-accent:start */
+@layer smrt.theme {
 :root {
   --smrt-os-accent: initial;
   --smrt-os-accent-text: initial;
@@ -754,6 +755,7 @@
 :where([data-theme="happyvertical"][data-color-scheme="dark"]) {
   --smrt-system-accent: #ffb454;
   --smrt-system-accent-text: #14181b;
+}
 }
 /* generated-system-accent:end */
 

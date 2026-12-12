@@ -5,6 +5,7 @@
  * Generates CSS variables for colors, typography, spacing, elevation, etc.
  */
 
+import { SMRT_CASCADE_LAYERS_CSS } from '../styles/layers.js';
 import {
   generateBaselineVariables,
   generateDensityVariables,
@@ -364,7 +365,7 @@ export function generateThemeCSS(
  * @returns Complete CSS for all themes
  */
 export async function generateAllThemesCSS(): Promise<string> {
-  const cssParts: string[] = [];
+  const cssParts = [SMRT_CASCADE_LAYERS_CSS];
 
   for (const theme of Object.values<Theme>(themes)) {
     cssParts.push(generateThemeCSS(theme, false, { includeDataAttr: true }));
@@ -406,10 +407,12 @@ export function generateSystemAccentCSS(theme: Theme): string {
   // so var(..., fallback) still resolves the system/static colour. Define the
   // bridge hooks only on :root: provider-local defaults would mask values
   // inherited from the desktop bridge's inline <html> properties.
-  return `:root {
+  return `@layer smrt.theme {
+:root {
   --smrt-os-accent: initial;
   --smrt-os-accent-text: initial;
-}\n\n${blocks.join('\n\n')}`;
+}\n\n${blocks.join('\n\n')}
+}`;
 }
 
 /** Generate the opt-in compact rule shared by every preset. */

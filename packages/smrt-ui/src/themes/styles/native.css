@@ -628,6 +628,7 @@
 }
 
 /* generated-system-accent:start */
+@layer smrt.theme {
 :root {
   --smrt-os-accent: initial;
   --smrt-os-accent-text: initial;
@@ -648,6 +649,7 @@
     --smrt-system-accent: AccentColor;
     --smrt-system-accent-text: AccentColorText;
   }
+}
 }
 /* generated-system-accent:end */
 

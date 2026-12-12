@@ -340,6 +340,7 @@ time,
 /* Surface effects are an enhancement. These gates override generated inline
  * variables too, while the component's public fill/filter hooks remain the
  * values used whenever the browser and accessibility preferences permit it. */
+@layer smrt.theme {
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   [data-theme][data-color-scheme] {
     --smrt-fallback-panel-fill: initial !important;
@@ -386,7 +387,7 @@ html[data-os-reduced-transparency] [data-theme][data-color-scheme] {
   }
 }
 
-/* Unlayered so the provider's layered paint cannot cover native materials. */
+/* The window selector outranks the provider's default paint in this layer. */
 html[data-window-material],
 html[data-window-material] body,
 html[data-window-material] .smrt-theme-provider__root:not(.smrt-theme-provider__no-paint) {
@@ -410,4 +411,5 @@ html[data-window-material] .smrt-theme-provider__root:not(.smrt-theme-provider__
     --smrt-window-ground-fill: var(--smrt-color-background) !important;
     --smrt-surface-control: var(--smrt-surface-control-opaque) !important;
   }
+}
 }
