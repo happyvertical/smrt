@@ -25,6 +25,7 @@ import {
   flushChecks,
   undoOwnBatch,
 } from '../lib/server/changes.ts';
+import { startDraft } from '../lib/server/drafts.ts';
 import { getHost } from '../lib/server/host.ts';
 import { mountOnboardingRoutes } from '../lib/server/onboarding.ts';
 import { mountTemplateRoutes } from '../lib/server/template-routes.ts';
@@ -574,6 +575,37 @@ describe.each([
     expect(await welcome(shell.owner)).toMatchObject({
       pendingTemplate: null,
       publishedTemplateAttempt: null,
+    });
+  });
+
+  it.each([
+    'waiting',
+    'held',
+  ] as const)('returns 404 for a missing template rather than diagnosing %s unrelated work', async (kind) => {
+    const before =
+      kind === 'waiting'
+        ? await queueUnrelated()
+        : await runAs(shell.owner, async () => {
+            await startDraft('Workbook', shell.owner, undefined, {
+              message: 'Workbook import still owns these changes.',
+              reason: 'workbook_import',
+            });
+            return changesState();
+          });
+    const hidden = buildCatalog({});
+    hidden.hide('contacts');
+    const removed = mountTemplateRoutes(() => hidden, configured);
+    const missing = await removed.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id: 'contacts',
+        surface: 'welcome',
+      }),
+    );
+    expect(missing.status).toBe(404);
+    expect(await state()).toEqual(before);
+    expect(await preferences()).toMatchObject({
+      onboarding: null,
+      onboardingTemplate: null,
     });
   });
 

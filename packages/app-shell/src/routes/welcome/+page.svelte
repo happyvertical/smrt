@@ -308,6 +308,16 @@ async function skip() {
       </div>
   </header>
 
+  {#if step === 3 && (startView === 'options' || startView === 'resume') && pendingTemplate && publishedTemplateAttempt}
+    <p>{shellT(ShellM["app_shell.page.applied_your_app_is_live"])}</p>
+    <button
+      type="button"
+      class="smrt-app-shell__btn smrt-app-shell__btn-primary"
+      onclick={() => applyTemplate(pendingTemplate, publishedTemplateAttempt)}
+      disabled={busy}
+    >{shellT(ShellM["app_shell.welcome.continue"])}</button>
+  {/if}
+
   {#if step === 1}
     <section class="smrt-app-shell__card" aria-labelledby="look-intro">
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
@@ -400,20 +410,12 @@ async function skip() {
     {#if !workbookStart}
       <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
     {/if}
-  {:else if startView === 'resume' && pendingTemplate && publishedTemplateAttempt}
-    <p>{shellT(ShellM["app_shell.page.applied_your_app_is_live"])}</p>
-    <button
-      type="button"
-      class="smrt-app-shell__btn smrt-app-shell__btn-primary"
-      onclick={() => applyTemplate(pendingTemplate, publishedTemplateAttempt)}
-      disabled={busy}
-    >{shellT(ShellM["app_shell.welcome.continue"])}</button>
   {:else if startView === 'template'}
     <section class="smrt-app-shell__card" aria-labelledby="template-intro">
       <p id="template-intro">{shellT(ShellM["app_shell.welcome.template_intro"])}</p>
       <TemplatePicker templates={data?.templates ?? []} bind:selected={templateSelected} {busy} onadd={applyTemplate} />
     </section>
-  {:else}
+  {:else if startView === 'options'}
     <section aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
       <div class="smrt-app-shell-welcome__options">
         {#if !hosted}

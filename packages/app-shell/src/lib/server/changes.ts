@@ -1483,31 +1483,31 @@ export async function prepareWelcomeTemplate(
       (await welcomeTemplateApplied(owner, WELCOME_TEMPLATE_GROUP + known))
     )
       return { status: 'applied' as const, attempt: known };
-    if (open?.status === 'held') throw otherChangesWait();
     const active = open
       ? (await cardsOf(open.id as string)).filter(isActive)
       : [];
-    if (active.length) {
-      const [card] = active;
-      if (
-        active.length === 1 &&
-        matching &&
-        card.cardGroup === WELCOME_TEMPLATE_GROUP + matching &&
-        Number(card.revision) === 1
-      ) {
-        // Card and batch are separate writes. If the card was saved before a
-        // stop, a batch with no prior check must still get its exact check.
-        if (open?.checkState === 'none') await bump(open);
-        return {
-          status: 'change_waiting' as const,
-          attempt: matching,
-          cardId: card.id,
-        };
-      }
-      throw otherChangesWait();
+    const card = matching
+      ? active.find(
+          (entry) =>
+            entry.cardGroup === WELCOME_TEMPLATE_GROUP + matching &&
+            Number(entry.revision) === 1,
+        )
+      : undefined;
+    if (open && matching && card) {
+      if (open.status === 'held' || active.length !== 1)
+        throw otherChangesWait();
+      // Card and batch are separate writes. If the card was saved before a
+      // stop, a batch with no prior check must still get its exact check.
+      if (open.checkState === 'none') await bump(open);
+      return {
+        status: 'change_waiting' as const,
+        attempt: matching,
+        cardId: card.id,
+      };
     }
     const input = template();
     if (!input) throw new EngineError('unknown template', 'not_found');
+    if (open?.status === 'held' || active.length) throw otherChangesWait();
     if (!ready) throw new EngineError('Connect your AI first.', 'refused');
     const attempt = matching ?? `${id}:${randomUUID()}`;
     if (!matching)

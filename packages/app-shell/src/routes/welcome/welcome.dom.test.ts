@@ -423,7 +423,11 @@ it('reopens the exact pending template after a reload and finishes without apply
   expect(navigation.goto).toHaveBeenCalledWith('/');
 });
 
-it('finishes a verified published template absent from the catalog without staging or applying', async () => {
+it.each([
+  ['on reload', '', null],
+  ['after Connect AI', '?step=2', /^Continue.*→$/],
+  ['after Back', '', /Back$/],
+] as const)('finishes a verified published template absent from the catalog %s', async (_route, search, navigate) => {
   const send = stub();
   await mountStep3(
     send,
@@ -432,8 +436,10 @@ it('finishes a verified published template absent from the catalog without stagi
       pendingTemplate: 'contacts',
       publishedTemplateAttempt: 'contacts:attempt',
     },
-    '',
+    search,
   );
+  if (navigate) await click(navigate);
+  expect(button('Continue')).toBeDefined();
   await click('Continue');
   expect(send).toHaveBeenCalledWith(
     '/api/shell/onboarding/complete?target=live',
