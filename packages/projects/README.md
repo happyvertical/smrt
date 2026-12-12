@@ -216,6 +216,49 @@ and verify schema parity before enabling the updated services. Run
 participant lifecycle with the repository's disposable PostgreSQL database
 wrapper.
 
+#### Observe committed participant submissions
+
+Trusted server consumers can authorize a tenant/project, then capture a
+future-only boundary with
+`captureCommittedParticipantSubmissionHead(db, scope)`. Persist that
+checkpoint before polling
+`readCommittedParticipantSubmissions(db, { scope, checkpoint, limit })`.
+The reader emits only history ID, request ID, tenant/project references, and
+the initial submission timestamp. Request updates, withdrawals, managed
+integration intake, and participant split requests create no submission event
+on this surface. The optional `scope.types` narrows by current request type at
+observation. Leave it unspecified to observe all direct participant types.
+
+After consuming a full page, persist its `checkpoint`. If a consumer
+acknowledges individual rows, use each row's `checkpoint` so a restart resumes
+after that row. Use the immutable history ID to deduplicate repeated delivery.
+Store checkpoint state on the trusted server, or encrypt and authenticate it
+before external transport and bind the exact tenant, project, type selection,
+and consumer authority. The reader rejects invalid or incompatible checkpoints.
+Retain the last checkpoint on transient failures. Starting from a new head
+discards previously unacknowledged history and requires a deliberate decision.
+
+The reader uses PostgreSQL snapshots and the existing append-only history
+with no additional schema. Use a separate read-only executor for capture and
+polling. Ordinary pooled reads and a transaction with no assigned transaction
+ID qualify. Once an executor has an assigned transaction ID, both operations
+reject it because its snapshot can include its own uncommitted writes.
+The native PostgreSQL guarantee covers the canonical
+participant writer's own top-level transaction and a top-level caller-owned
+transaction. Savepoint writes fall outside that guarantee because the snapshot
+identifies top-level transaction IDs. Keep source history and checkpoints within the transaction ID
+epochs that PostgreSQL's 32-bit row `xmin` can distinguish, and keep a checkpoint
+on the same database lineage as its source. The reader refuses a checkpoint
+whose snapshot is ahead of the current database or spans half an XID epoch.
+PGlite also supports the read queries for single-connection tests.
+
+An unchanged database snapshot requires no history query. When the snapshot
+changes, the query narrows by tenant, project and request history indexes.
+Snapshot visibility is evaluated on candidate history rows. The page limit
+bounds returned rows. A changed snapshot can inspect all matching history
+after unrelated database writes. Consumers should pace idle polling. A source-level indexed
+commit marker would be needed to bound that scan independently of project history.
+
 ### STI Hierarchy
 
 `PullRequest` extends `Issue` via single-table inheritance. Both share the same table, discriminated by `_meta_type`. PullRequest adds `headRef`, `baseRef`, `merged`, `draft`, `additions`, `deletions`, `changedFiles`.
