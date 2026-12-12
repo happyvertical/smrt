@@ -71436,6 +71436,12 @@
       "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical.",
       "evidence": [
         {
+          "method": "Owning generator regeneration for #6096",
+          "previousSourceSha256": "8d57521eafeb23d7b99e34b290e8488a9d7914a2cf42245a4234e979464199ea",
+          "currentSourceSha256": "7625f18deabf8438c3f9e8c1beba1570151de126339ec1604a90a52faa78503d",
+          "rationale": "The primary Planner stock generator uses canonical selected and required provider owner membership and retains the exact published owner payload and source fingerprints."
+        },
+        {
           "method": "Pure catalog table/production graph proof",
           "checks": [
             "scripts/check-message-catalog-node.mjs",
@@ -71522,7 +71528,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "8d57521eafeb23d7b99e34b290e8488a9d7914a2cf42245a4234e979464199ea"
+      "currentSourceSha256": "7625f18deabf8438c3f9e8c1beba1570151de126339ec1604a90a52faa78503d"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
