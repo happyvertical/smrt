@@ -7,6 +7,7 @@ import {
 import { Card } from '@happyvertical/smrt-ui';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
 import { M as ShellM } from '../../i18n/messages.js';
 import type { PageProps } from './$types';
 
@@ -51,7 +52,13 @@ const attention = $derived(data.attention);
         </Card>
       {/snippet}
       {#snippet empty()}
-        <p class="smrt-app-shell__empty" data-smrt-part="empty">{shellT(ShellM['app_shell.attention.empty'])}</p>
+        <div data-smrt-part="empty">
+          <EmptyState
+            description={shellT(ShellM['app_shell.attention.empty'])}
+            icon={null}
+            size="sm"
+          />
+        </div>
       {/snippet}
     </AttentionQueue>
   {/if}

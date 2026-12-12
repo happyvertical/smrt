@@ -10,6 +10,7 @@ import {
 } from '@happyvertical/smrt-ui/data';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -201,12 +202,20 @@ async function confirmDelete() {
 {/if}
 
 {#if sorted.length === 0}
-  <div class="smrt-app-shell__empty" data-smrt-part="empty">
-    <p><strong>{shellT(ShellM["app_shell.record_list.empty"], { label: info.label })}</strong></p>
-    {#if canCreate}
-      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.record_list.add_the_first_one_to_get_started"])}</p>
-      <Button href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</Button>
-    {/if}
+  <div data-smrt-part="empty">
+    <EmptyState
+      title={shellT(ShellM["app_shell.record_list.empty"], { label: info.label })}
+      titleElement="p"
+      description={canCreate ? shellT(ShellM["app_shell.record_list.add_the_first_one_to_get_started"]) : undefined}
+      icon={null}
+      size="sm"
+    >
+      {#snippet action()}
+        {#if canCreate}
+          <Button href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</Button>
+        {/if}
+      {/snippet}
+    </EmptyState>
   </div>
 {:else}
   <div class="smrt-record-list__table">

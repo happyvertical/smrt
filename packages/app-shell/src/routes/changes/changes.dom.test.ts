@@ -226,7 +226,11 @@ describe('changes waiting view', () => {
       vi.fn(async () => json(back)),
     );
     await render(only);
-    expect(container.textContent).toContain('Nothing waiting');
+    expect(
+      container.querySelector(
+        '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]',
+      )?.textContent,
+    ).toContain('Nothing waiting');
     expect(container.textContent).toContain('Removed: New report Orders');
     expect(button('Discard all')).toBeTruthy();
     button('Put back: New report Orders')?.click();

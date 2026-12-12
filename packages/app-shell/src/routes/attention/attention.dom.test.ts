@@ -66,7 +66,11 @@ describe('needs your attention page', () => {
 
   it('says so when nothing waits', async () => {
     await page({ ok: true, count: 0, items: [] });
-    expect(container.textContent).toContain('Nothing needs your attention.');
+    expect(
+      container.querySelector(
+        '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]',
+      )?.textContent,
+    ).toContain('Nothing needs your attention.');
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -78,6 +82,7 @@ describe('needs your attention page', () => {
     expect(container.textContent).not.toContain(
       'Nothing needs your attention.',
     );
+    expect(container.querySelector('[data-smrt-part="empty"]')).toBeNull();
   });
 });
 

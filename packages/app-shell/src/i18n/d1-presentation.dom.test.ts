@@ -5,6 +5,8 @@ import AssistantPanel from '../lib/assistant/AssistantPanel.svelte';
 import RecordList from '../lib/components/RecordList.svelte';
 import RelatedRecords from '../lib/components/RelatedRecords.svelte';
 import type { AccessSettingsState } from '../lib/server/access-settings.ts';
+import Home from '../routes/+page.svelte';
+import Approvals from '../routes/approvals/+page.svelte';
 import AccessPage from '../routes/settings/access/+page.svelte';
 import { description } from '../test/draft-fixtures.ts';
 import Harness from './__tests__/AcceptedFindingsHarness.svelte';
@@ -292,9 +294,13 @@ it.each([
           related: [],
         },
   );
-  const empty = target.querySelector('[data-smrt-part="empty"]');
+  const empty = target.querySelector(
+    list
+      ? '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]'
+      : '[data-smrt-part="empty"]',
+  );
   assert(empty);
-  const label = empty.querySelector(list ? 'strong' : 'span');
+  const label = empty.querySelector(list ? '[data-smrt-part="title"]' : 'span');
   const link = empty.querySelector('a');
   assert(label && link);
   const href = link.getAttribute('href');
@@ -313,4 +319,47 @@ it.each([
   expect(label.textContent).toBe('My <b>Orders</b> (vacío)');
   expect(label.querySelector('b')).toBeNull();
   expect(link.getAttribute('href')).toBe(href);
+});
+
+it('keeps the record-list empty state read-only for staff without create access', async () => {
+  const desc = { ...description(), staff: true };
+  await render(RecordList, { model: 'Order', description: desc, rows: [] });
+  const empty = target.querySelector(
+    '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]',
+  );
+  assert(empty);
+  expect(empty.querySelector('p > strong')?.textContent).toBe('No Orders yet.');
+  expect(empty.querySelector('a')).toBeNull();
+  expect(empty.querySelector('[data-smrt-part="description"]')).toBeNull();
+});
+
+it.each([
+  { staff: false, message: 'Your app is empty' },
+  { staff: true, message: 'Nothing has been shared with you yet.' },
+])('keeps the home empty hook with staff=$staff', async ({
+  staff,
+  message,
+}) => {
+  await render(Home, {
+    data: {
+      counts: {},
+      session: { authenticated: true, user: { id: 'user', name: 'Ada' } },
+      description: { ...description(), models: {}, staff },
+    },
+  });
+  const empty = target.querySelector(
+    '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]',
+  );
+  assert(empty);
+  expect(empty.textContent).toContain(message);
+  expect(Boolean(empty.querySelector('a[href="/import"]'))).toBe(!staff);
+});
+
+it('keeps the approvals empty hook when nothing needs a decision', async () => {
+  await render(Approvals, { data: { approvals: [] } });
+  expect(
+    target.querySelector(
+      '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]',
+    )?.textContent,
+  ).toContain('Nothing is waiting for a decision.');
 });

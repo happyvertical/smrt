@@ -1,6 +1,8 @@
 <script lang="ts">
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
+import { Badge } from '@happyvertical/smrt-ui/ui';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -220,7 +222,7 @@ async function apply() {
 <div class="smrt-app-shell__page" data-smrt-component="AppShellChanges">
   <header class="smrt-app-shell__head" data-smrt-part="header">
     <div>
-      <h1 tabindex="-1" bind:this={heading}>{shellT(ShellM["app_shell.page.changes_waiting"])}{#if changes && changes.count > 0} <span class="smrt-changes__count" aria-hidden="true">{changes.count}</span>{/if}</h1>
+      <h1 tabindex="-1" bind:this={heading}>{shellT(ShellM["app_shell.page.changes_waiting"])}{#if changes && changes.count > 0} <Badge variant="primary" size="sm" aria-hidden="true" data-smrt-part="count">{changes.count}</Badge>{/if}</h1>
       <p class="smrt-app-shell__sub" data-smrt-part="description">
         {shellT(ShellM["app_shell.page.things_set_up_for_you_they_are_not_in_your_app_until_you_click_apply"])}
       </p>
@@ -245,12 +247,20 @@ async function apply() {
 {/snippet}
 
   {#if !changes || changes.count === 0}
-    <div class="smrt-app-shell__empty" data-smrt-part="empty">
-      <p><strong>{shellT(ShellM["app_shell.page.nothing_waiting"])}</strong></p>
-      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.your_app_is_as_you_left_it"])}</p>
-      {#if changes?.discarded}
-        <Button variant="secondary" size="sm" disabled={busy} onclick={() => act(() => changesApi.restoreDiscarded({ generation: changes?.discarded?.generation }), undefined, shellT(ShellM["app_shell.page.your_changes_are_back"]))}>{shellT(ShellM["app_shell.page.put_them_back"])}{plural(changes.discarded.count, 'change')})</Button>
-      {/if}
+    <div data-smrt-part="empty">
+      <EmptyState
+        title={shellT(ShellM["app_shell.page.nothing_waiting"])}
+        titleElement="p"
+        description={shellT(ShellM["app_shell.page.your_app_is_as_you_left_it"])}
+        icon={null}
+        size="sm"
+      >
+        {#snippet action()}
+          {#if changes?.discarded}
+            <Button variant="secondary" size="sm" disabled={busy} onclick={() => act(() => changesApi.restoreDiscarded({ generation: changes?.discarded?.generation }), undefined, shellT(ShellM["app_shell.page.your_changes_are_back"]))}>{shellT(ShellM["app_shell.page.put_them_back"])}{plural(changes.discarded.count, 'change')})</Button>
+          {/if}
+        {/snippet}
+      </EmptyState>
     </div>
     {#if removed.length}
       <div class="smrt-changes__box">
@@ -268,7 +278,7 @@ async function apply() {
             <li class="smrt-changes__group" data-testid="change-group" data-group={row.id}>
               <button type="button" class="smrt-changes__group-head" aria-expanded={isOpen(row)} aria-controls="group-{row.id}" onclick={() => (opened[row.id] = !isOpen(row))}>
                 <span class="smrt-changes__group-title">{row.title}</span>
-                <span class="smrt-changes__count" aria-hidden="true">{row.cards.length}</span>
+                <Badge variant="primary" size="sm" aria-hidden="true" data-smrt-part="count">{row.cards.length}</Badge>
                 <span class="smrt-app-shell__muted">{plural(row.cards.length, 'change')}{#if needsLook(row)} {shellT(ShellM["app_shell.page.needs_a_look"])}{/if}</span>
                 <span class="smrt-changes__chev" aria-hidden="true">{isOpen(row) ? '▾' : '▸'}</span>
               </button>
@@ -425,13 +435,6 @@ async function apply() {
   .smrt-changes__actions :global(.smrt-button__primary) {
     inline-size: 100%;
   }
-  .smrt-changes__count {
-    display: inline-grid;
-    place-items: center;
-    min-inline-size: 1.5rem;
-    block-size: 1.5rem;
-    padding-inline: 0.4rem;
-  }
   .smrt-changes__spin {
     display: inline-block;
     inline-size: 0.9rem;
@@ -479,11 +482,6 @@ async function apply() {
     border-radius: var(--smrt-radius-lg, 0.75rem);
     background: var(--smrt-color-surface);
   }
-  .smrt-changes__count {
-    border-radius: var(--smrt-radius-full);
-    background: var(--smrt-color-primary-container);
-    color: var(--smrt-color-on-primary-container);
-  }
   .smrt-changes__check {
     border-radius: var(--smrt-radius-md, 0.5rem);
     background: var(--smrt-color-surface-container);
@@ -507,10 +505,8 @@ async function apply() {
   .smrt-changes__sum {
     font-size: 0.875rem;
   }
-  .smrt-changes__count {
+  h1 :global([data-smrt-part='count']) {
     vertical-align: middle;
-    font-size: 0.8125rem;
-    font-weight: 700;
   }
   .smrt-changes__spin {
     border: 2px solid currentColor;

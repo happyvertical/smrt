@@ -52,6 +52,15 @@ async function render(
 }
 
 describe('publish history', () => {
+  it('keeps the history empty hook when there are no changes', async () => {
+    await render([]);
+    expect(
+      container.querySelector(
+        '[data-smrt-part="empty"] > [data-smrt-component="EmptyState"]',
+      )?.textContent,
+    ).toContain('No changes yet');
+  });
+
   it.each([
     200, 202,
   ])('groups versions and undoes the publish through the first parent (%s)', async (status) => {
@@ -114,6 +123,12 @@ describe('publish history', () => {
   it('offers no undo for a publish that crossed a purged version', async () => {
     await render(versions.map((v) => ({ ...v, purged: v.version === 2 })));
     expect(button('Undo these changes')).toBeUndefined();
+    const current = container.querySelector('article[aria-current="true"]');
+    expect(
+      [
+        ...(current?.querySelectorAll('[data-smrt-component="Badge"]') ?? []),
+      ].map((badge) => badge.textContent),
+    ).toEqual(['Current', 'Cannot be undone']);
   });
 });
 

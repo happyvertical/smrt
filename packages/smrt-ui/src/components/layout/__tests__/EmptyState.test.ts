@@ -33,6 +33,35 @@ describe('EmptyState', () => {
     expect(screen.getByText('Try adjusting your filters.')).toBeInTheDocument();
   });
 
+  it('renders description-only states without a heading or icon', () => {
+    const { container } = render(EmptyState, {
+      props: { description: 'Nothing needs your attention.', icon: null },
+    });
+    expect(screen.getByText('Nothing needs your attention.').tagName).toBe('P');
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-smrt-part="icon"]')).toBeNull();
+  });
+
+  it('supports a paragraph title and a custom disabled action', () => {
+    const action = createRawSnippet(() => ({
+      render: () => '<button type="button" disabled>Restoring</button>',
+    }));
+    render(EmptyState, {
+      props: {
+        title: 'Nothing waiting',
+        titleElement: 'p',
+        action,
+        actionLabel: 'Restore',
+        actionHref: '/restore',
+      },
+    });
+    const title = screen.getByText('Nothing waiting');
+    expect(title.tagName).toBe('STRONG');
+    expect(title.parentElement?.tagName).toBe('P');
+    expect(screen.getByRole('button', { name: 'Restoring' })).toBeDisabled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('renders a default built-in icon when icon is a string name', () => {
     const { container } = render(EmptyState, {
       props: { title: 'Empty', icon: 'search' },

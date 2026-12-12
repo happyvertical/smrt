@@ -53,6 +53,12 @@ already announced by a separate live region. Use `hidden` to keep the same
 notice mounted while it is empty and `id` to reference its message from
 another control.
 
+`EmptyState` accepts a description by itself. For a titled state within an
+existing section, `titleElement="p"` keeps the title out of the heading outline.
+Pass `icon={null}` to omit the built-in icon. Pass the `action` snippet when the
+control needs its own state or content. The snippet takes precedence over
+`actionLabel`, `actionHref`, and `onaction`.
+
 ### Phone surfaces
 
 - `PhoneSheet` (`/feedback`) is the phone replacement for drawers and centered

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
 import {
   type Feedback,
   feedbackText,
@@ -122,7 +123,13 @@ async function decide(approval: ApprovalView, approve: boolean) {
       {shellT(ShellM["app_shell.page.waiting_for_you"])}{#if groups.pending.length} ({groups.pending.length}){/if}
     </h2>
     {#if groups.pending.length === 0}
-      <div class="smrt-app-shell__empty" data-smrt-part="empty"><p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.nothing_is_waiting_for_a_decision"])}</p></div>
+      <div data-smrt-part="empty">
+        <EmptyState
+          description={shellT(ShellM['app_shell.page.nothing_is_waiting_for_a_decision'])}
+          icon={null}
+          size="sm"
+        />
+      </div>
     {:else}
       <div aria-live="polite">
         {#each groups.pending as approval (approval.id)}

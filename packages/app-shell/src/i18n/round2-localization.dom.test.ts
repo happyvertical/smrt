@@ -171,17 +171,21 @@ for (const count of [0, 1, 2])
         const short = pill?.querySelector(
           '.smrt-changes-pill__short',
         )?.textContent;
+        const badge = pill?.querySelector('[data-smrt-component="Badge"]');
         if (state === 'ok') {
-          expect(
-            pill?.querySelector('.smrt-changes-pill__n')?.textContent,
-          ).toBe(String(count));
+          expect(badge?.textContent).toBe(String(count));
+          expect(badge?.getAttribute('aria-hidden')).toBe('true');
           expect(long).toBe(waiting.replace(/^\d+ /, ''));
           expect(short).toBe(long);
         } else if (state === 'checking') {
-          expect(pill?.querySelector('.smrt-changes-pill__n')).toBeNull();
+          expect(badge).toBeNull();
           expect(long).toBe(waiting);
           expect(short).toBe(waiting);
-        } else expect(long).toContain(waiting);
+        } else {
+          expect(badge?.textContent).toBe('!');
+          expect(badge?.getAttribute('aria-hidden')).toBe('true');
+          expect(long).toContain(waiting);
+        }
       }
       expect(value).toEqual(before);
     });

@@ -1,6 +1,8 @@
 <script lang="ts">
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
+import { Badge } from '@happyvertical/smrt-ui/ui';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -156,9 +158,14 @@ async function undo() {
   {/if}
 
   {#if data.versions.length === 0}
-    <div class="smrt-app-shell__empty" data-smrt-part="empty">
-      <p><strong>{shellT(ShellM["app_shell.page.no_changes_yet"])}</strong></p>
-      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.changes_to_your_app_will_be_listed_here_and_you_can_undo_the_latest_one"])}</p>
+    <div data-smrt-part="empty">
+      <EmptyState
+        title={shellT(ShellM["app_shell.page.no_changes_yet"])}
+        titleElement="p"
+        description={shellT(ShellM["app_shell.page.changes_to_your_app_will_be_listed_here_and_you_can_undo_the_latest_one"])}
+        icon={null}
+        size="sm"
+      />
     </div>
   {:else}
     <ol class="smrt-app-shell__list">
@@ -169,8 +176,8 @@ async function undo() {
             <div class="smrt-app-shell-history__row">
               <h2>{titleOf(entry)}</h2>
               <div class="smrt-app-shell-history__badges" data-smrt-part="badges">
-                {#if entry.current}<span class="smrt-app-shell__badge smrt-app-shell__badge-ok" data-smrt-part="badge">{shellT(ShellM["app_shell.page.current"])}</span>{/if}
-                {#if entry.purged}<span class="smrt-app-shell__badge smrt-app-shell__badge-warn" data-smrt-part="badge">{shellT(ShellM["app_shell.page.cannot_be_undone"])}</span>{/if}
+                {#if entry.current}<Badge variant="success" size="sm" data-smrt-part="badge">{shellT(ShellM["app_shell.page.current"])}</Badge>{/if}
+                {#if entry.purged}<Badge variant="warning" size="sm" data-smrt-part="badge">{shellT(ShellM["app_shell.page.cannot_be_undone"])}</Badge>{/if}
               </div>
             </div>
             <p class="smrt-app-shell__muted" data-smrt-part="description">
@@ -254,7 +261,11 @@ async function undo() {
   }
   .smrt-app-shell-history__badges {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--smrt-spacing-sm);
+  }
+  .smrt-app-shell-history__badges :global([data-smrt-part='badge']) {
+    white-space: normal;
   }
   .smrt-app-shell-history__changes ul {
     margin: var(--smrt-spacing-sm, 0.5rem) 0 0;

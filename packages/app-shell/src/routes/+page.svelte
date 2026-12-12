@@ -2,6 +2,7 @@
 import { Button, Card } from '@happyvertical/smrt-ui';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
 import { M as ShellM } from '../i18n/messages.js';
 
 const shellI18n = useShellI18n();
@@ -86,18 +87,26 @@ const hello = $derived(greeting(data.session.user));
     </header>
 
     {#if models.length === 0 && description.staff}
-      <div class="smrt-app-shell__empty" data-smrt-part="empty">
-        <p class="smrt-app-shell__muted" data-smrt-part="description">
-          {shellT(ShellM["app_shell.page.nothing_has_been_shared_with_you_yet"])}
-        </p>
+      <div data-smrt-part="empty">
+        <EmptyState
+          description={shellT(ShellM["app_shell.page.nothing_has_been_shared_with_you_yet"])}
+          icon={null}
+          size="sm"
+        />
       </div>
     {:else if models.length === 0}
-      <div class="smrt-app-shell__empty" data-smrt-part="empty">
-        <p><strong>{shellT(ShellM["app_shell.page.your_app_is_empty"])}</strong></p>
-        <Button href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</Button>
-        <p class="smrt-app-shell__muted" data-smrt-part="description">
-          {shellT(ShellM["app_shell.page.ask_the_assistant_to_build_something_for_example_track_my_chores_with_a_due"])}
-        </p>
+      <div data-smrt-part="empty">
+        <EmptyState
+          title={shellT(ShellM["app_shell.page.your_app_is_empty"])}
+          titleElement="p"
+          description={shellT(ShellM["app_shell.page.ask_the_assistant_to_build_something_for_example_track_my_chores_with_a_due"])}
+          icon={null}
+          size="sm"
+        >
+          {#snippet action()}
+            <Button href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</Button>
+          {/snippet}
+        </EmptyState>
       </div>
     {:else}
       <h2 class="smrt-app-shell-home__sr-only" data-smrt-part="label">{shellT(ShellM["app_shell.page.your_data"])}</h2>

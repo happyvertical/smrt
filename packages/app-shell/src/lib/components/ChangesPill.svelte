@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Badge } from '@happyvertical/smrt-ui/ui';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 
 const i18n = useI18n();
@@ -28,7 +29,12 @@ const plan = $derived(helpers.planPill(changes));
     {#if plan.state === 'checking'}
       <span class="smrt-changes-pill__spin" aria-hidden="true"></span>
     {:else}
-      <span class="smrt-changes-pill__n" aria-hidden="true">{plan.state === 'blocked' ? '!' : plan.count}</span>
+      <Badge
+        variant={plan.state === 'blocked' ? 'error' : 'primary'}
+        size="sm"
+        aria-hidden="true"
+        data-smrt-part="count"
+      >{plan.state === 'blocked' ? '!' : plan.count}</Badge>
     {/if}
     <span class="smrt-changes-pill__long" aria-hidden="true">{plan.long}</span>
     <span class="smrt-changes-pill__short" aria-hidden="true">{plan.short}</span>
@@ -47,12 +53,8 @@ const plan = $derived(helpers.planPill(changes));
     padding-inline: 0.3rem 0.75rem;
     white-space: nowrap;
   }
-  .smrt-changes-pill__n {
-    display: inline-grid;
-    place-items: center;
+  .smrt-changes-pill__root :global([data-smrt-part='count']) {
     min-inline-size: 1.5rem;
-    block-size: 1.5rem;
-    padding-inline: 0.35rem;
   }
   .smrt-changes-pill__spin {
     inline-size: 0.9rem;
@@ -89,8 +91,8 @@ const plan = $derived(helpers.planPill(changes));
     outline: 2px solid var(--smrt-color-primary);
     outline-offset: 2px;
   }
-  .smrt-changes-pill__n {
-    /* Button-only shade (5:1 with white); the global primary token is unchanged. */
+  .smrt-changes-pill__root :global([data-smrt-part='count']) {
+    /* A filled count remains distinct inside the tonal link. */
     background: var(--smrt-app-shell-action, var(--smrt-color-primary));
     color: var(--smrt-color-on-primary);
   }
@@ -98,9 +100,9 @@ const plan = $derived(helpers.planPill(changes));
     background: var(--smrt-color-error-container);
     color: var(--smrt-color-on-error-container);
   }
-  .smrt-changes-pill__bad .smrt-changes-pill__n {
+  .smrt-changes-pill__bad :global([data-smrt-part='count']) {
     background: var(--smrt-color-error);
-    color: var(--smrt-color-surface);
+    color: var(--smrt-color-on-error);
   }
   .smrt-changes-pill__root {
     border: 1px solid transparent;
@@ -108,11 +110,6 @@ const plan = $derived(helpers.planPill(changes));
     font-size: 0.875rem;
     font-weight: 600;
     text-decoration: none;
-  }
-  .smrt-changes-pill__n {
-    border-radius: var(--smrt-radius-full);
-    font-size: 0.8125rem;
-    font-weight: 700;
   }
   .smrt-changes-pill__spin {
     border: 2px solid currentColor;

@@ -63,9 +63,6 @@
   .smrt-app-shell__card + .smrt-app-shell__card {
     margin-block-start: var(--smrt-spacing-md, 0.75rem);
   }
-  .smrt-app-shell__empty {
-    padding: var(--smrt-spacing-2xl, 2rem) var(--smrt-spacing-lg, 1rem);
-  }
   .smrt-app-shell__notice {
     margin-block-end: var(--smrt-spacing-md);
   }
@@ -269,11 +266,6 @@
   .smrt-app-shell__muted {
     color: var(--smrt-color-on-surface-variant, inherit);
     font-size: 0.875rem;
-  }
-  .smrt-app-shell__empty {
-    text-align: center;
-    border: 1px dashed var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
   }
   .smrt-app-shell__alert {
     border-radius: var(--smrt-radius-md, 0.5rem);

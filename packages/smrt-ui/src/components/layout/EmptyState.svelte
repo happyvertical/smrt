@@ -10,29 +10,35 @@ import type { Snippet } from 'svelte';
 import { ripple } from '../../actions/ripple.js';
 
 export interface Props {
-  /** Main title text */
-  title: string;
+  /** Main title text. Omit for a description-only state. */
+  title?: string;
+  /** Element for the title. Use a paragraph inside an existing section. */
+  titleElement?: 'h3' | 'p';
   /** Optional description */
   description?: string;
-  /** Icon slot or default icon name */
-  icon?: 'document' | 'folder' | 'users' | 'search' | 'inbox' | Snippet;
+  /** Built-in icon name, custom icon snippet, or null to omit the icon. */
+  icon?: 'document' | 'folder' | 'users' | 'search' | 'inbox' | Snippet | null;
   /** Action button label */
   actionLabel?: string;
   /** Action button href */
   actionHref?: string;
   /** Action button click handler */
   onaction?: () => void;
+  /** Custom action that takes precedence over the built-in action. */
+  action?: Snippet;
   /** Size variant */
   size?: 'sm' | 'md' | 'lg';
 }
 
 const {
   title,
+  titleElement = 'h3',
   description,
   icon = 'inbox',
   actionLabel,
   actionHref,
   onaction,
+  action,
   size = 'md',
 }: Props = $props();
 
@@ -62,21 +68,31 @@ const icons = {
 </script>
 
 <div class="smrt-empty-state__root" class:smrt-empty-state__sm={size === 'sm'} class:smrt-empty-state__lg={size === 'lg'} data-smrt-component="EmptyState">
-  <div class="smrt-empty-state__icon" data-smrt-part="icon">
-    {#if typeof icon === 'string'}
-      {@html icons[icon] ?? icons.inbox}
-    {:else}
-      {@render icon()}
-    {/if}
-  </div>
+  {#if icon !== null}
+    <div class="smrt-empty-state__icon" data-smrt-part="icon">
+      {#if typeof icon === 'string'}
+        {@html icons[icon] ?? icons.inbox}
+      {:else}
+        {@render icon()}
+      {/if}
+    </div>
+  {/if}
 
-  <h3 class="smrt-empty-state__title" data-smrt-part="title">{title}</h3>
+  {#if title !== undefined}
+    {#if titleElement === 'p'}
+      <p class="smrt-empty-state__title" data-smrt-part="title"><strong>{title}</strong></p>
+    {:else}
+      <h3 class="smrt-empty-state__title" data-smrt-part="title">{title}</h3>
+    {/if}
+  {/if}
 
   {#if description}
     <p class="smrt-empty-state__description" data-smrt-part="description">{description}</p>
   {/if}
 
-  {#if actionLabel}
+  {#if action}
+    {@render action()}
+  {:else if actionLabel}
     {#if actionHref}
       <a href={actionHref} class="smrt-empty-state__action" data-smrt-part="trigger" use:ripple>
         {actionLabel}
@@ -133,6 +149,9 @@ const icons = {
   .smrt-empty-state__description {
     margin: 0 0 2rem;
     max-width: 440px;
+  }
+  .smrt-empty-state__description:only-child {
+    margin: 0;
   }
   .smrt-empty-state__action {
     display: inline-flex;
