@@ -512,6 +512,21 @@ describe('session lifetimes (#6027)', () => {
       expect(await response.text()).toBe('body');
     });
 
+    it('keeps serving requests from adapters without a cookie serializer', async () => {
+      const id = await createSessionCookie(event(), userId, tenantId, options);
+      const request = event(id);
+      const { get, set, delete: deleteCookie } = request.cookies;
+      const response = await createSessionHandler({
+        ...options,
+        renewOnUse: true,
+      })({
+        event: { ...request, cookies: { get, set, delete: deleteCookie } },
+        resolve: resolveWith(async () => {}),
+      });
+      expect(response.headers.getSetCookie()).toEqual(['other=1; Path=/']);
+      expect(await response.text()).toBe('body');
+    });
+
     it('keeps the renewal of a live session', async () => {
       const id = await createSessionCookie(event(), userId, tenantId, options);
       const response = await createSessionHandler({

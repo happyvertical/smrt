@@ -210,6 +210,11 @@ type HandleInput = {
         name: string,
         options: Record<string, unknown> & { path: string },
       ) => void;
+      serialize?: (
+        name: string,
+        value: string,
+        options: Record<string, unknown> & { path: string },
+      ) => string;
     };
     locals: Partial<SessionLocals>;
     url: { pathname: string; protocol?: string };
@@ -511,6 +516,7 @@ export function createSessionCookieRenewer(ttl: SessionTtl) {
       !sessionId ||
       !expiresAt ||
       parent ||
+      !event.cookies.serialize ||
       event.cookies.get(cookieName) !== sessionId ||
       response.headers
         .getSetCookie()
