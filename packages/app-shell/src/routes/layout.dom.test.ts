@@ -3,6 +3,11 @@
 // vitest.dom.config.ts (jsdom).
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ASSISTANT_KICKOFF_KEY,
+  ASSISTANT_OPEN_EVENT,
+  requestAssistantKickoff,
+} from '../lib/ui/layout.ts';
 import { loadRecords } from '../lib/ui/load.ts';
 import type { Description } from '../lib/ui/types.ts';
 import { page } from '../test/app-state.ts';
@@ -52,6 +57,7 @@ beforeEach(() => {
   phone = false;
   vi.resetAllMocks();
   localStorage.clear();
+  sessionStorage.removeItem(ASSISTANT_KICKOFF_KEY);
   page.url = new URL('http://localhost/');
   page.route = { id: '/' };
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -77,6 +83,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: unknown) => {
       const url = String(input);
+      if (url.includes('/turn'))
+        return new Response(
+          'event: turn\ndata: {"type":"text","delta":"What would you like to build?"}\n\n',
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
       const body = url.includes('/status')
         ? { configured: true, engine: 'api', engineLabel: 'a test model' }
         : url.includes('/threads')
@@ -238,10 +249,10 @@ describe('desktop layout', () => {
     localStorage.setItem(OPEN_KEY, '0');
     await render();
     expect(panel()?.getAttribute('hidden')).not.toBeNull();
-    window.dispatchEvent(new CustomEvent('smrt-app-shell:open-assistant'));
-    await tick();
-    await tick();
+    window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
+    await flush();
     expect(panel()?.getAttribute('hidden')).toBeNull();
+    expect(localStorage.getItem(OPEN_KEY)).toBe('1');
   });
 
   it('docks the chat at the right of the page at 400px, with no engine line', async () => {
@@ -609,6 +620,41 @@ describe('phone width', () => {
     await tick();
     expect(panel()?.getAttribute('hidden')).not.toBeNull();
     expect(q('#smrt-admin-shell-main')?.inert).toBe(false);
+  });
+
+  it('opens the chat from Welcome and sends the kickoff once on a phone', async () => {
+    localStorage.setItem(OPEN_KEY, '0');
+    await render();
+    const tab = q<HTMLElement>(
+      '[data-testid="phone-bottom-bar"] [data-item="panel"]',
+    );
+    const turns = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).includes('/turn'));
+    expect(tab?.getAttribute('aria-expanded')).toBe('false');
+    expect(turns()).toHaveLength(0);
+
+    requestAssistantKickoff();
+    window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
+    await flush();
+    expect(tab?.getAttribute('aria-expanded')).toBe('true');
+    expect(panel()?.getAttribute('hidden')).toBeNull();
+    expect(q('#smrt-admin-shell-main')?.inert).toBe(true);
+    expect(localStorage.getItem(OPEN_KEY)).toBe('0');
+    await vi.waitFor(() =>
+      expect(panel()?.textContent).toContain('What would you like to build?'),
+    );
+    expect(turns()).toHaveLength(1);
+    expect(sessionStorage.getItem(ASSISTANT_KICKOFF_KEY)).toBeNull();
+
+    tab?.click();
+    await flush();
+    expect(panel()?.getAttribute('hidden')).not.toBeNull();
+    tab?.click();
+    await flush();
+    expect(panel()?.getAttribute('hidden')).toBeNull();
+    expect(turns()).toHaveLength(1);
   });
 
   it('keeps the user menu reachable with the Approvals count', async () => {

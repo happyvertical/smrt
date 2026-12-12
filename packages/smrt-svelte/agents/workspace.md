@@ -210,7 +210,10 @@ panel is a full-size view over main (main is `inert`), no separator.
 `item:panel-toggle` (icon `ShellIconButton`, `aria-pressed`, default slot
 `leftSidebar.footer`); on a phone with `phoneTabBar` it is the "panel" tab
 instead (`PhoneTabBar` `panelTab`), the open state is internal (starts closed,
-closes on `currentHref` change). `voiceToggle: { label, state: 'off' | 'on' |
+closes on `currentHref` change). A host with an explicit open action can call
+`openPanel()` on the bound `AppShell` instance. It opens the current
+viewport’s panel and keeps the desktop preference independent of the phone
+view. `voiceToggle: { label, state: 'off' | 'on' |
 'unavailable', unavailableLabel?, onpress?, slot? }` is `item:voice` above it:
 a toggle, or a dimmed `aria-disabled` control with no pressed state that never
 calls `onpress`. `ShellSlotItem.rail` (and these two items) keeps a
