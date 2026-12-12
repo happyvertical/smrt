@@ -49,6 +49,9 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   (`vite.config.ts` selects ONNX Runtime's extern-wasm build; transformers.js fetches it from
   jsDelivr), the widget bundles no on-device model runtime (`docs/mcp-widget.md`), and
   `scripts/planner-size-budgets.mjs` holds the tarball and widget byte budgets.
+  The MCP entry packs its generated catalog losslessly and decodes it
+  synchronously on startup. The browser test checks the embedded catalog
+  against the generated source. The hosted app uses the original JSON.
   The hosted app and its WebLLM module worker import one content-hashed vendor
   module bundled with its license under `app/_app/immutable/vendor/`. Their
   relative imports work at the site root and after `materializeApp`; installed
