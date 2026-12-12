@@ -5,10 +5,10 @@ description: "Core SMRT framework for business objects, persistence, and generat
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-29T11:50:19Z"
+  at: "2026-12-12T16:32:58Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:ce6832a89c0bcaf7f998e9a816e56459d04f6e482bb5893e1f8f26cf980b50e5"
+source_revision: "sha256:0633be3f25efff80828e34a015e3055da46fef5e171598f36cf017733a89ad92"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/package.json"
@@ -206,6 +206,8 @@ sources:
 - `./generators/rest`
 - `./generators/swagger`
 - `./http`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./inference-availability`
 - `./knowledge`
 - `./manifest`

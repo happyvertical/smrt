@@ -5,10 +5,10 @@ description: "Outbound webhook subscriptions, signed delivery, and durable retri
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:f5282701ffdaa4f354a923d02010316c5c5d7ec8f1d65ec3b2cca1cfdd187690"
+source_revision: "sha256:1b32f6917f24c6e65daf8fa9aebb53bd909e0b3ea6a14159be4802f7c48087c8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/webhooks/package.json"
@@ -47,6 +47,8 @@ sources:
 
 - `.`
 - `./admin`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

@@ -5,10 +5,10 @@ description: "Profile management system with relationships, metadata, and recipr
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-29T09:45:13Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:fb009cf37e2a9a851633cafb4b08848e1c308373bafca0c01d484cf67b8a2a33"
+source_revision: "sha256:02d0639a111b7cdb4805b18ab5085a2d2b434098310db98aacd74eda2d947b8f"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/profiles/package.json"
@@ -50,6 +50,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./internal/oidc-provisioning`
 - `./manifest`
 - `./manifest.json`

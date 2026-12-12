@@ -5,10 +5,10 @@ description: "Shared playground discovery, runtime, and host components for SMRT
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-12T19:19:24Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:fe12481207c0216d6a544ef496f6dbc1de11cdbbb923e094687ac42d28ce6b82"
+source_revision: "sha256:61cb3175893a0c93296b57d0bdca5490c2826fa79a73dedcaad4262038286713"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-playground/package.json"
@@ -42,5 +42,7 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./svelte`
 - `./vite`

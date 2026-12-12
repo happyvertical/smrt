@@ -5,10 +5,10 @@ description: "Multi-tenant user management for the SMRT framework - users, tenan
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-29T09:45:13Z"
+  at: "2026-12-07T22:57:09Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:4df8ebae8f56a96ccb70f292ebc5ec26ead9224ae84306f114127972081c383c"
+source_revision: "sha256:80e14dab8692c48a0ad215ac425ad048d6a33d6fd195b62a96f5c796f955c4e8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/package.json"
@@ -17,27 +17,30 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/AGENTS.md"
     title: "@happyvertical/smrt-users packages/users/AGENTS.md"
   - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/credential-delegation.md"
+    title: "@happyvertical/smrt-users packages/users/agents/credential-delegation.md"
+  - id: "agents-3"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/family-invitations.md"
     title: "@happyvertical/smrt-users packages/users/agents/family-invitations.md"
-  - id: "agents-3"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/mobile-auth.md"
     title: "@happyvertical/smrt-users packages/users/agents/mobile-auth.md"
-  - id: "agents-4"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/oauth-authorization.md"
     title: "@happyvertical/smrt-users packages/users/agents/oauth-authorization.md"
-  - id: "agents-5"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/oidc-provisioning.md"
     title: "@happyvertical/smrt-users packages/users/agents/oidc-provisioning.md"
-  - id: "agents-6"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/permissions.md"
     title: "@happyvertical/smrt-users packages/users/agents/permissions.md"
-  - id: "agents-7"
+  - id: "agents-8"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/retention.md"
     title: "@happyvertical/smrt-users packages/users/agents/retention.md"
-  - id: "agents-8"
+  - id: "agents-9"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/service-principals.md"
     title: "@happyvertical/smrt-users packages/users/agents/service-principals.md"
-  - id: "agents-9"
+  - id: "agents-10"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/agents/terminal-auth-testing.md"
     title: "@happyvertical/smrt-users packages/users/agents/terminal-auth-testing.md"
 ---
@@ -54,6 +57,7 @@ sources:
 ## Documentation
 
 - `packages/users/AGENTS.md`
+- `packages/users/agents/credential-delegation.md`
 - `packages/users/agents/family-invitations.md`
 - `packages/users/agents/mobile-auth.md`
 - `packages/users/agents/oauth-authorization.md`
@@ -83,8 +87,11 @@ sources:
 
 - `.`
 - `./app-contract`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
+- `./oidc-readiness`
 - `./operator`
 - `./permission-registry`
 - `./playground`
@@ -98,6 +105,10 @@ sources:
 
 - `AccessRequest` (collection `accessrequests`, extends `SmrtObject`)
 - `AccessRequestCollection` (collection `accessrequests`, extends `SmrtCollection`)
+- `CredentialDelegationBinding` (collection `credentialdelegationbindings`, extends `SmrtObject`)
+- `CredentialDelegationBindingCollection` (collection `credentialdelegationbindings`, extends `SmrtCollection`)
+- `CredentialIssuerAppointment` (collection `credentialissuerappointments`, extends `SmrtObject`)
+- `CredentialIssuerAppointmentCollection` (collection `credentialissuerappointments`, extends `SmrtCollection`)
 - `Group` (collection `groups`, extends `SmrtObject`)
 - `GroupCollection` (collection `groups`, extends `SmrtCollection`)
 - `GroupMember` (collection `groupmembers`, extends `SmrtObject`)

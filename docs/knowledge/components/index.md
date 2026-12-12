@@ -13,7 +13,9 @@
 * [@happyvertical/smrt-assets-ergot](/components/smrt-assets-ergot.md) - Ergot-backed processing, search, and workflow adapter for SMRT assets
 * [@happyvertical/smrt-assets-local](/components/smrt-assets-local.md) - Local image metadata and variant processor for SMRT assets
 * [@happyvertical/smrt-assets](/components/smrt-assets.md) - Asset management system with versioning, metadata, and AI-powered operations for SMRT framework
+* [@happyvertical/smrt-attention](/components/smrt-attention.md) - Tenant- and recipient-scoped attention projection with shared Svelte components
 * [@happyvertical/smrt-bookings](/components/smrt-bookings.md) - Operator-managed service reservations for SMRT
+* [@happyvertical/smrt-budgets](/components/smrt-budgets.md) - Planned-money budgets for the SMRT framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions
 * [@happyvertical/smrt-bundle-gate](/components/smrt-bundle-gate.md) - Consumer bundle reachability and size regression gate for SMRT packages
 * [@happyvertical/smrt-capacitor-session](/components/smrt-capacitor-session.md) - Capacitor Android plugin that keeps a WebView cookie session durable: flushes the WebView CookieManager to disk when the cookie jar changes and on pause, stop and destroy
 * [@happyvertical/smrt-chat](/components/smrt-chat.md) - Chat rooms, DMs, threads, and agent conversations for the SMRT framework
@@ -41,6 +43,7 @@
 * [@happyvertical/smrt-jobs](/components/smrt-jobs.md) - Background job processing for SMRT objects with persistence and scheduling
 * [@happyvertical/smrt-languages](/components/smrt-languages.md) - Code-first language strings with config + tenant overrides and AI auto-translation for SMRT
 * [@happyvertical/smrt-ledgers](/components/smrt-ledgers.md) - Double-entry accounting ledger for the SMRT framework
+* [@happyvertical/smrt-manual](/components/smrt-manual.md) - Bundled product manuals for in-app Help and cited assistant answers
 * [@happyvertical/smrt-manufacturing](/components/smrt-manufacturing.md) - Bills of materials, cost rollup, and production-order operations for the SMRT framework — strictly industry-neutral
 * [@happyvertical/smrt-marketing](/components/smrt-marketing.md) - Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for SMRT
 * [@happyvertical/smrt-mcp-apps](/components/smrt-mcp-apps.md) - Framework-neutral browser bridge for portable MCP Apps
@@ -55,6 +58,7 @@
 * [@happyvertical/smrt-playbooks](/components/smrt-playbooks.md) - Layered playbook registry, app/tenant overrides, and plan resolution for SMRT agents
 * [@happyvertical/smrt-playground](/components/smrt-playground.md) - Shared playground discovery, runtime, and host components for SMRT UI packages
 * [@happyvertical/smrt-preferences](/components/smrt-preferences.md) - Tenant defaults and per-user overrides for user-interface preferences (overview layouts, shell layout), validated per registered kind
+* [@happyvertical/smrt-product-kit](/components/smrt-product-kit.md) - Product kit for apps built on SMRT: in-app support (server half), error reporting, analytics and a desktop client piece delivered by configuration, with independent subpaths for each feature
 * [@happyvertical/smrt-products](/components/smrt-products.md) - SMRT products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries
 * [@happyvertical/smrt-profiles](/components/smrt-profiles.md) - Profile management system with relationships, metadata, and reciprocal associations for SMRT framework
 * [@happyvertical/smrt-projects](/components/smrt-projects.md) - Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework
@@ -62,6 +66,7 @@
 * [@happyvertical/smrt-properties](/components/smrt-properties.md) - Digital property and zone management models for SMRT framework
 * [@happyvertical/smrt-reactions](/components/smrt-reactions.md) - Tenant-scoped reactions and lightweight polls with shared participation enforcement
 * [@happyvertical/smrt-reports](/components/smrt-reports.md) - Materialized aggregate report models for SMRT
+* [@happyvertical/smrt-roadmaps](/components/smrt-roadmaps.md) - Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the SMRT framework
 * [@happyvertical/smrt-sales](/components/smrt-sales.md) - Modular sales for the SMRT framework: agreement execution, CRM, referral intake, neutral commissions, and reusable Svelte surfaces
 * [@happyvertical/smrt-scanner](/components/smrt-scanner.md) - High-performance TypeScript scanner using OXC for SMRT manifest generation
 * [@happyvertical/smrt-secrets](/components/smrt-secrets.md) - Per-tenant secret management with envelope encryption for SMRT
@@ -69,6 +74,7 @@
 * [@happyvertical/smrt-social](/components/smrt-social.md) - Social media account management for multi-platform publishing in the SMRT ecosystem
 * [@happyvertical/smrt-spreadsheets](/components/smrt-spreadsheets.md) - Spreadsheet capabilities for smrt, starting with validated import plans, workbook checks and batch loading through a target adapter
 * [@happyvertical/smrt-subscriptions](/components/smrt-subscriptions.md) - Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for SMRT
+* [@happyvertical/smrt-support-contract](/components/smrt-support-contract.md) - Public wire contract, request signing and fetch client for HappyVertical Work's signed product support intake API
 * [@happyvertical/smrt-support](/components/smrt-support.md) - AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the SMRT framework
 * [@happyvertical/smrt-svelte](/components/smrt-svelte.md) - Svelte 5 components for SMRT user management - auth, users, tenants, roles, permissions, groups
 * [@happyvertical/smrt-tags](/components/smrt-tags.md) - Reusable tagging system with hierarchies, contexts, and multi-language support for SMRT framework
