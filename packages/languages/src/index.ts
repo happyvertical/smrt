@@ -97,4 +97,5 @@ export {
   languageOperationSchema,
   parseLanguageOperation,
 } from './operations.js';
+export { LanguagesSettingsRecipe } from './recipes.js';
 export type * from './settings-types.js';

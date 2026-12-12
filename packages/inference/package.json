@@ -24,6 +24,14 @@
       "types": "./dist/resolver.d.ts",
       "import": "./dist/resolver.js"
     },
+    "./provider-settings": {
+      "types": "./dist/provider-settings.d.ts",
+      "import": "./dist/provider-settings.js"
+    },
+    "./provider-settings/operations": {
+      "types": "./dist/provider-settings/operations.d.ts",
+      "import": "./dist/provider-settings/operations.js"
+    },
     "./models": {
       "types": "./dist/models.d.ts",
       "import": "./dist/models.js"
@@ -76,6 +84,7 @@
   "dependencies": {
     "@happyvertical/ai": "catalog:",
     "@happyvertical/auth": "catalog:",
+    "@happyvertical/logger": "catalog:",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",

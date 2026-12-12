@@ -16,6 +16,7 @@ export { buildCookbookShell, humanize, pluralize } from './build.js';
 export { default as CookbookApp } from './CookbookApp.svelte';
 export { default as CookbookSectionOverview } from './CookbookSectionOverview.svelte';
 export { default as CookbookSectionPage } from './CookbookSectionPage.svelte';
+export { default as CookbookSettingsPanels } from './CookbookSettingsPanels.svelte';
 export {
   type CookbookManifest,
   catalogFromManifests,

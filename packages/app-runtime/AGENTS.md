@@ -337,13 +337,10 @@
 Build first: `sveltekit-production.test.ts` copies the published `dist` entry
 and exercises the final adapter-node HTTP handler in a separate process.
 
-```bash
-pnpm --filter @happyvertical/smrt-app-runtime build
-pnpm --filter @happyvertical/smrt-app-runtime test
-pnpm --filter @happyvertical/smrt-app-runtime typecheck
-```
+`pnpm --filter @happyvertical/smrt-app-runtime build` (also `test`, `typecheck`).
 
-Application authorization: [contract and tests](agents/application-permissions.md).
+Application authorization: [contract](agents/application-permissions.md).
+Recipe mount: [docs](agents/recipe-surfaces.md).
 
 ## Owner tool approvals
 

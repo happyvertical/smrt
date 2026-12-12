@@ -11,6 +11,7 @@ import type { LanguageOverride } from './models/LanguageOverride.js';
 import { LanguagePreferences } from './models/LanguagePreferences.js';
 import type {
   LanguageCatalog,
+  LanguageChoice,
   LanguagePreferencesValue,
   LanguageScope,
   LanguageSettingsAuthorizer,
@@ -150,17 +151,95 @@ export class LanguageSettingsService {
   }
 
   private async readPreferences(): Promise<LanguagePreferencesValue> {
+    return (await this.readPolicy()).preferences;
+  }
+  private async readPolicy(): Promise<
+    Pick<LanguageChoice, 'preferences' | 'preferencesSource'>
+  > {
     const own = await this.storedPreferences.list({
       where: { context: this.context },
     });
-    if (own[0]) return own[0].getValue();
+    if (own[0])
+      return {
+        preferences: own[0].getValue(),
+        preferencesSource: this.tenantId ? 'tenant' : 'app',
+      };
     if (this.tenantId) {
       const app = await this.storedPreferences.list({
         where: { context: '__app__' },
       });
-      if (app[0]) return app[0].getValue();
+      if (app[0])
+        return { preferences: app[0].getValue(), preferencesSource: 'app' };
     }
-    return preferences(this.options.defaults as LanguagePreferencesValue);
+    return {
+      preferences: preferences(
+        this.options.defaults as LanguagePreferencesValue,
+      ),
+      preferencesSource: 'default',
+    };
+  }
+  /**
+   * One user's row of the preferences table, keyed by tenant and user. The
+   * user id is trusted server identity, never request input.
+   */
+  private userContext(userId: string): string {
+    const tenantId = this.tenantId;
+    if (!tenantId) throw new Error('A user language needs a tenant scope');
+    if (
+      typeof userId !== 'string' ||
+      !userId ||
+      userId !== userId.trim() ||
+      userId.includes('/') ||
+      tenantId.includes('/')
+    )
+      throw new Error('Invalid user identity');
+    return `${tenantId}/user/${userId}`;
+  }
+  /** The locale this user sees. A disabled stored choice is ignored. */
+  async getChoice(userId: string | null): Promise<LanguageChoice> {
+    await this.authorizeOperation('read');
+    const policy = await this.readPolicy();
+    let userLocale: string | null = null;
+    if (userId !== null && this.tenantId) {
+      const rows = await this.storedPreferences.list({
+        where: { context: this.userContext(userId) },
+      });
+      userLocale = rows[0]?.getValue().defaultLocale ?? null;
+    }
+    const chosen =
+      userLocale !== null &&
+      policy.preferences.enabledLocales.includes(userLocale)
+        ? userLocale
+        : null;
+    return {
+      ...policy,
+      userLocale,
+      locale: chosen ?? policy.preferences.defaultLocale,
+      source: chosen ? 'user' : policy.preferencesSource,
+    };
+  }
+  /** Store this user's language, or `null` to follow the tenant default. */
+  async setUserLocale(userId: string, value: string | null): Promise<void> {
+    await this.authorizeOperation('personalize');
+    const context = this.userContext(userId);
+    const rows = await this.storedPreferences.list({ where: { context } });
+    if (value === null) {
+      if (rows[0]) await rows[0].delete();
+      return;
+    }
+    const chosen = locale(value);
+    if (!(await this.readPreferences()).enabledLocales.includes(chosen))
+      throw new Error('Locale is not enabled');
+    const next = { defaultLocale: chosen, enabledLocales: [chosen] };
+    if (!rows[0]) {
+      await this.storedPreferences.create({
+        context,
+        value: JSON.stringify(next),
+      });
+      return;
+    }
+    rows[0].setValue(next);
+    await rows[0].save();
   }
   async getPreferences(): Promise<LanguagePreferencesValue> {
     await this.authorizeOperation('read');

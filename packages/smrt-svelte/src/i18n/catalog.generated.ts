@@ -3828,6 +3828,176 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back',
     },
     {
+      key: 'ui.recipe_settings.agent_allow',
+      locale: 'en',
+      template: 'Allow',
+    },
+    {
+      key: 'ui.recipe_settings.agent_deny',
+      locale: 'en',
+      template: 'Do not allow',
+    },
+    {
+      key: 'ui.recipe_settings.agent_message',
+      locale: 'en',
+      template: 'Check what it will send. Keys are hidden.',
+    },
+    {
+      key: 'ui.recipe_settings.agent_title',
+      locale: 'en',
+      template: 'An assistant wants to change settings',
+    },
+    {
+      key: 'ui.recipe_settings.api_key',
+      locale: 'en',
+      template: 'API key (leave empty to keep the stored one)',
+    },
+    {
+      key: 'ui.recipe_settings.base_url',
+      locale: 'en',
+      template: 'Server address',
+    },
+    {
+      key: 'ui.recipe_settings.conflict',
+      locale: 'en',
+      template: 'This setting cannot be changed here.',
+    },
+    {
+      key: 'ui.recipe_settings.default_language',
+      locale: 'en',
+      template: 'Default language',
+    },
+    {
+      key: 'ui.recipe_settings.failed',
+      locale: 'en',
+      template: 'The request failed.',
+    },
+    {
+      key: 'ui.recipe_settings.follow_default',
+      locale: 'en',
+      template: 'Organisation default ({language})',
+    },
+    {
+      key: 'ui.recipe_settings.forbidden',
+      locale: 'en',
+      template: 'You do not have permission to do this.',
+    },
+    {
+      key: 'ui.recipe_settings.invalid',
+      locale: 'en',
+      template: 'Those values were not accepted.',
+    },
+    {
+      key: 'ui.recipe_settings.key_stored',
+      locale: 'en',
+      template: 'A key is stored.',
+    },
+    {
+      key: 'ui.recipe_settings.language',
+      locale: 'en',
+      template: 'Language',
+    },
+    {
+      key: 'ui.recipe_settings.loading',
+      locale: 'en',
+      template: 'Loading settings…',
+    },
+    {
+      key: 'ui.recipe_settings.managed',
+      locale: 'en',
+      template: 'Managed by the platform.',
+    },
+    {
+      key: 'ui.recipe_settings.model',
+      locale: 'en',
+      template: 'Model',
+    },
+    {
+      key: 'ui.recipe_settings.my_language',
+      locale: 'en',
+      template: 'Your language',
+    },
+    {
+      key: 'ui.recipe_settings.my_provider',
+      locale: 'en',
+      template: 'Your AI provider',
+    },
+    {
+      key: 'ui.recipe_settings.new_api_key',
+      locale: 'en',
+      template: 'API key',
+    },
+    {
+      key: 'ui.recipe_settings.no_key',
+      locale: 'en',
+      template: 'No key is stored.',
+    },
+    {
+      key: 'ui.recipe_settings.not_set',
+      locale: 'en',
+      template: 'No provider is saved here.',
+    },
+    {
+      key: 'ui.recipe_settings.off',
+      locale: 'en',
+      template: 'AI is switched off here.',
+    },
+    {
+      key: 'ui.recipe_settings.offered',
+      locale: 'en',
+      template: 'Languages offered',
+    },
+    {
+      key: 'ui.recipe_settings.organisation',
+      locale: 'en',
+      template: 'Organisation',
+    },
+    {
+      key: 'ui.recipe_settings.provider',
+      locale: 'en',
+      template: 'Provider',
+    },
+    {
+      key: 'ui.recipe_settings.reachable',
+      locale: 'en',
+      template: 'The provider answered.',
+    },
+    {
+      key: 'ui.recipe_settings.remove',
+      locale: 'en',
+      template: 'Remove',
+    },
+    {
+      key: 'ui.recipe_settings.reset',
+      locale: 'en',
+      template: 'Use the application default',
+    },
+    {
+      key: 'ui.recipe_settings.save',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'ui.recipe_settings.test',
+      locale: 'en',
+      template: 'Test connection',
+    },
+    {
+      key: 'ui.recipe_settings.unavailable',
+      locale: 'en',
+      template: 'Settings storage is not available.',
+    },
+    {
+      key: 'ui.recipe_settings.unreachable',
+      locale: 'en',
+      template: 'The provider did not accept the request.',
+    },
+    {
+      key: 'ui.recipe_settings.unusable',
+      locale: 'en',
+      template: 'This server address is no longer allowed.',
+    },
+    {
       key: 'ui.screens.advanced_fields',
       locale: 'en',
       template: 'Advanced fields',

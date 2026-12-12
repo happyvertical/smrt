@@ -15,8 +15,13 @@ import type {
 import type { CookbookAppProps } from '../app-props.js';
 import CookbookApp from '../CookbookApp.svelte';
 import CookbookSectionPage from '../CookbookSectionPage.svelte';
+import CookbookSettingsPanels from '../CookbookSettingsPanels.svelte';
 import { getCookbookContext } from '../context.js';
-import type { CookbookCatalog, CookbookLoaders } from '../types.js';
+import type {
+  CookbookCatalog,
+  CookbookLoaders,
+  CookbookSettingsPanel,
+} from '../types.js';
 
 interface Props {
   cookbook: Cookbook;
@@ -35,6 +40,7 @@ interface Props {
   assistant?: CookbookAppProps['assistant'];
   webmcp?: CookbookAppProps['webmcp'];
   embed?: boolean;
+  panelProps?: (panel: CookbookSettingsPanel) => Record<string, unknown> | null;
 }
 let {
   cookbook,
@@ -53,6 +59,7 @@ let {
   assistant,
   webmcp,
   embed,
+  panelProps,
 }: Props = $props();
 </script>
 
@@ -114,5 +121,6 @@ let {
     heading={customHeading ? customTitle : undefined}
   />
   {/if}
+  {#if panelProps}<CookbookSettingsPanels {panelProps} />{/if}
   {@render saver()}
 </CookbookApp>

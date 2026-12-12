@@ -32,6 +32,12 @@
       "import": "./dist/components/notifications/index.js",
       "default": "./dist/components/notifications/index.js"
     },
+    "./recipe-settings": {
+      "types": "./dist/components/recipe-settings/index.d.ts",
+      "svelte": "./dist/components/recipe-settings/index.js",
+      "import": "./dist/components/recipe-settings/index.js",
+      "default": "./dist/components/recipe-settings/index.js"
+    },
     "./settings": {
       "types": "./dist/components/settings/index.d.ts",
       "svelte": "./dist/components/settings/index.js",

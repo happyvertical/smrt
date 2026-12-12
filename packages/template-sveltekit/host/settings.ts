@@ -18,6 +18,7 @@ import type { SettingErrorPresentation } from './sveltekit-client.js';
 export interface SettingsSession {
   tenantId: string;
   userId: string;
+  sessionId?: string;
   can(permission: string): boolean;
   translate?: InferenceControllerSession['translate'];
 }
@@ -33,6 +34,7 @@ export const requireSettingsSession = (input: unknown): SettingsSession => {
   return {
     tenantId: locals.tenantId,
     userId: locals.user.id,
+    ...(locals.sessionId ? { sessionId: locals.sessionId } : {}),
     can: (permission) => permissions.has(permission),
     ...(messages
       ? {

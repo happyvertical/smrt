@@ -18,6 +18,7 @@ export type LanguageSettingsOperation =
   | 'reset'
   | 'review'
   | 'preferences'
+  | 'personalize'
   | 'fill';
 export interface LanguageSettingsAuthorization {
   operation: LanguageSettingsOperation;
@@ -29,6 +30,16 @@ export type LanguageSettingsAuthorizer = (
 export interface LanguagePreferencesValue {
   defaultLocale: string;
   enabledLocales: string[];
+}
+/** What one user sees: their own choice over the tenant's or app's policy. */
+export interface LanguageChoice {
+  /** The locale to render for this user. */
+  locale: string;
+  source: 'user' | 'tenant' | 'app' | 'default';
+  /** The stored choice, or null. Ignored while its locale is disabled. */
+  userLocale: string | null;
+  preferences: LanguagePreferencesValue;
+  preferencesSource: 'tenant' | 'app' | 'default';
 }
 export interface LanguageSettingsRow {
   key: string;

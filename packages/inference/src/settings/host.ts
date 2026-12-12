@@ -56,11 +56,23 @@ export interface InferenceSettingsHostOptions {
    * resolver by {@link InferenceSettingsHost.install}.
    */
   chatgptPlan?: Omit<ChatGPTPlanResolverOptions, 'fallback'>;
+  /**
+   * Whether this session is the deployment's operator, who may write
+   * application-scope settings (they apply to every tenant). Only `true`
+   * allows; absent, application scope is read-only for everyone. Never answer
+   * from a permission a tenant role can hold: a single-owner local app is the
+   * usual case that returns `true`.
+   */
+  applicationScope?: (
+    session: InferenceSettingsSession,
+  ) => boolean | Promise<boolean>;
 }
 
 /** The principal of a settings request. */
 export interface InferenceSettingsSession {
   tenantId: string;
+  /** Verified server-side session, when the application checks installation authority. */
+  sessionId?: string;
   /** Whether the session holds `permission` (the host's own check). */
   can(permission: string): boolean;
 }
@@ -80,9 +92,9 @@ export interface InferenceSettingsHost {
    */
   install(): UserInferenceResolver;
   /**
-   * Settings reads, plus writes for a session holding `permission`. An app
-   * scope write is allowed for that session; a tenant scope write only for
-   * the session's own tenant.
+   * Settings reads, plus writes for a session holding `permission`: tenant
+   * scope only for the session's own tenant, application scope only when
+   * {@link InferenceSettingsHostOptions.applicationScope} also answers `true`.
    */
   settingsService(
     session: InferenceSettingsSession,
@@ -142,9 +154,12 @@ export function createInferenceSettingsHost(
       return userResolver();
     },
     settingsService(session, permission) {
-      const authorize: InferenceOverrideAuthorizer = (request) =>
-        session.can(permission) &&
-        (request.scopeType === 'app' || request.scopeId === session.tenantId);
+      const authorize: InferenceOverrideAuthorizer = async (request) => {
+        if (!session.can(permission)) return false;
+        if (request.scopeType === 'tenant')
+          return request.scopeId === session.tenantId;
+        return (await options.applicationScope?.(session)) === true;
+      };
       return InferenceSettingsService.create(options.overrides(), {
         authorize,
       });
