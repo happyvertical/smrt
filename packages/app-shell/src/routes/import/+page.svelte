@@ -25,9 +25,16 @@ import { goto, invalidate, invalidateAll } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
-let current = $state<ImportState | null>(untrack(() => data.current));
+let current = $state<ImportState | null | undefined>(
+  untrack(() => data.current),
+);
+const statusReadError =
+  ShellM[
+    'app_shell.page.the_import_status_could_not_be_read_check_your_connection_and_refresh'
+  ];
 const currentNote = $derived(current ? importNote(current) : undefined);
 let error = $state('');
+let pollFailed = $state(false);
 let busy = $state(false);
 let reading = $state(false);
 let dragging = $state(false);
@@ -81,12 +88,13 @@ async function apply() {
 async function refresh() {
   const response = await fetch('/api/shell/import');
   const body = await response.json();
-  if (!response.ok)
+  if (!response.ok || body?.import === undefined)
     throw new Error(
-      body.error ??
+      body?.error ??
         shellT(ShellM['app_shell.page.the_import_status_could_not_be_read']),
     );
   current = body.import;
+  pollFailed = false;
 }
 onMount(() => {
   let stopped = false;
@@ -95,11 +103,7 @@ onMount(() => {
     try {
       await refresh();
     } catch {
-      if (!stopped)
-        error =
-          ShellM[
-            'app_shell.page.the_import_status_could_not_be_read_check_your_connection_and_refresh'
-          ];
+      if (!stopped) pollFailed = true;
     }
     if (!stopped) timer = setTimeout(poll, 1000);
   };
@@ -180,8 +184,11 @@ async function action(name: string) {
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
   {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(error,shellT)}</p>{/if}
+  {#if pollFailed || current === undefined}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(statusReadError,shellT)}</p>{/if}
   {#if reading}<p role="status">{shellT(ShellM["app_shell.page.reading_the_workbook"])}</p>{/if}
-  {#if current && (active || review)}
+  {#if current === undefined}
+    <a class="smrt-app-shell__btn" href="/import" data-sveltekit-reload>{shellT(ShellM["app_shell.page.try_again"])}</a>
+  {:else if current && (active || review)}
     <ImportProgress {current}>
       {#snippet actions()}
         {#if review}

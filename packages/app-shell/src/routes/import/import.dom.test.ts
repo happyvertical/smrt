@@ -7,8 +7,26 @@ import {
 } from '../../../test-support/import-workbook.ts';
 import ImportReview from '../../lib/components/ImportReview.svelte';
 import type { ImportState } from '../../lib/ui/import.ts';
+import { page } from '../../test/app-state.ts';
 import Settings from '../settings/import/+page.svelte';
+import Welcome from '../welcome/+page.svelte';
+import { load } from './+page.server.js';
 import Page from './+page.svelte';
+
+const { goto, ownerOf } = vi.hoisted(() => ({
+  goto: vi.fn<(path: string) => Promise<void>>(async () => {}),
+  ownerOf: vi.fn(async () => {}),
+}));
+vi.mock('$app/navigation', async (original) => ({
+  ...(await original<typeof import('$app/navigation')>()),
+  goto,
+}));
+vi.mock('#lib/server/http.js', () => ({
+  ownerOf,
+  loadError: async (cause: unknown) => {
+    throw cause;
+  },
+}));
 
 let component: ReturnType<typeof mount> | undefined;
 afterEach(async () => {
@@ -17,6 +35,107 @@ afterEach(async () => {
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  page.url = new URL('http://localhost/');
+  vi.clearAllMocks();
+});
+
+it('recovers an accepted Welcome upload after its initial status read fails', async () => {
+  vi.useFakeTimers();
+  page.url = new URL('http://localhost/welcome?step=3');
+  const current: ImportState = {
+    ...ready(),
+    state: 'running',
+    status: 'running',
+    step: 'planning',
+    fileName: 'Accepted.xlsx',
+    proof: undefined,
+  };
+  const status = vi.fn(
+    async () => new Response(JSON.stringify({ import: current })),
+  );
+  status
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }));
+  const send = vi.fn(async (url: string, init?: RequestInit) => {
+    if (new URL(url, page.url).pathname === '/api/shell/import') {
+      if (init?.method === 'POST') return new Response('{}', { status: 202 });
+      return status();
+    }
+    return new Response(
+      JSON.stringify({
+        engine: 'api',
+        apiReady: true,
+        tools: [],
+        chatgpt: { signedIn: false, signingIn: false },
+      }),
+    );
+  });
+  vi.stubGlobal('fetch', send);
+  // A handled destination load error resolves goto, as it does when Kit
+  // renders the error page. Capture the load result for the destination mount.
+  let loaded: Awaited<ReturnType<typeof load>> | undefined;
+  const destination = Promise.withResolvers<void>();
+  goto.mockImplementationOnce(async () => {
+    loaded = await Promise.resolve(
+      load({
+        parent: async () => ({ description: {} }),
+        fetch: send,
+      } as unknown as Parameters<typeof load>[0]),
+    ).catch(() => undefined);
+    destination.resolve();
+  });
+  component = mount(Welcome, {
+    target: document.body,
+    props: { data: { templates: [] } },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  Array.from(document.querySelectorAll('button'))
+    .find((button) => button.textContent?.trim().startsWith('Import data'))
+    ?.click();
+  await tick();
+  const picker = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!picker) throw new Error('Welcome workbook picker did not render');
+  const file = new File(['x'], 'Accepted.xlsx');
+  Object.defineProperty(picker, 'files', { value: [file] });
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(goto).toHaveBeenCalledWith('/import');
+  await destination.promise;
+  expect(loaded).toBeDefined();
+  await unmount(component);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: loaded as never, params: {}, form: null },
+  });
+  await tick();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'The import status could not be read.',
+  );
+  expect(document.querySelector('a[href="/import"]')?.textContent).toBe(
+    'Try again',
+  );
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(document.body.textContent).toContain('Importing Accepted.xlsx');
+  expect(
+    send.mock.calls.filter(
+      ([, init]) => init?.method === 'POST' && init.body === file,
+    ),
+  ).toHaveLength(1);
+});
+
+it('propagates an authorization refusal from the import status endpoint', async () => {
+  const fetch = vi.fn(async () => new Response('{}', { status: 403 }));
+  await expect(
+    load({
+      parent: async () => ({ description: {} }),
+      fetch,
+    } as unknown as Parameters<typeof load>[0]),
+  ).rejects.toMatchObject({ status: 403 });
 });
 function ready(): ImportState {
   const { workbook, plan } = businessWorkbook();
