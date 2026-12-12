@@ -219,6 +219,8 @@ export interface DataTableProps<T> {
   rowLabel?: (row: T, index: number) => string;
   /** Enable sorting */
   sortable?: boolean;
+  /** Set `aria-sort="none"` on inactive columns with built-in sort buttons. */
+  announceUnsortedColumns?: boolean;
   /** Current sort state */
   sort?: SortState;
   /** Sort change callback */

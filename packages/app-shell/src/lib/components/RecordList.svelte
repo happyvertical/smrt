@@ -213,6 +213,7 @@ async function confirmDelete() {
       rowKey="id"
       caption={tableCaption}
       sortable
+      announceUnsortedColumns
       manualSorting
       sortClearable={false}
       state={tableState}

@@ -81,6 +81,57 @@ describe('DataTable', () => {
     expect(nameHeader).not.toHaveAttribute('aria-sort');
   });
 
+  it('can announce inactive sortable headers while leaving other headers unmarked', async () => {
+    const sortableColumns = [
+      columns[0],
+      { ...columns[1], sortable: true },
+      { id: 'actions', label: 'Actions', role: 'action' as const },
+    ];
+    const { rerender } = render(DataTable, {
+      props: {
+        data,
+        columns: sortableColumns,
+        sortable: true,
+        announceUnsortedColumns: true,
+      },
+    });
+    const name = screen.getByRole('columnheader', { name: 'Name' });
+    const age = screen.getByRole('columnheader', { name: 'Age' });
+    const actions = screen.getByRole('columnheader', { name: 'Actions' });
+    const button = within(name).getByRole('button', {
+      name: 'Sort Name ascending',
+    });
+    const icon = button.querySelector('[data-smrt-part="icon"]');
+
+    expect(button.tagName).toBe('BUTTON');
+    expect(button).toHaveAttribute('type', 'button');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon).toHaveTextContent('↕');
+    expect(name).toHaveAttribute('aria-sort', 'none');
+    expect(age).toHaveAttribute('aria-sort', 'none');
+    expect(actions).not.toHaveAttribute('aria-sort');
+    expect(within(actions).queryByRole('button')).not.toBeInTheDocument();
+
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(name).toHaveAttribute('aria-sort', 'ascending');
+    expect(icon).toHaveTextContent('↑');
+    expect(age).toHaveAttribute('aria-sort', 'none');
+
+    await userEvent.keyboard(' ');
+    expect(name).toHaveAttribute('aria-sort', 'descending');
+    expect(icon).toHaveTextContent('↓');
+
+    await userEvent.keyboard('{Enter}');
+    expect(name).toHaveAttribute('aria-sort', 'none');
+    expect(icon).toHaveTextContent('↕');
+
+    await rerender({ sortable: false });
+    expect(name).not.toHaveAttribute('aria-sort');
+    expect(age).not.toHaveAttribute('aria-sort');
+    expect(within(name).queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('starts a date/count column descending and toggles without clearing when not clearable', async () => {
     render(DataTable, {
       props: {

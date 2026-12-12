@@ -81,6 +81,7 @@ let {
   onRowClick,
   rowLabel,
   sortable = false,
+  announceUnsortedColumns = false,
   sort = $bindable({ columnId: null, direction: null }),
   onSortChange,
   sortClearable = true,
@@ -1590,7 +1591,9 @@ $effect(() => {
                   ? currentSort.direction === 'asc'
                     ? 'ascending'
                     : 'descending'
-                  : undefined}
+                  : announceUnsortedColumns && usesAutomaticSortButton(column)
+                    ? 'none'
+                    : undefined}
               >
                 {#if usesAutomaticSortButton(column)}
                   {#if column.header}
