@@ -25,7 +25,8 @@ $effect(() => {
     body: JSON.stringify({
       theme: preset,
       colorScheme,
-      ...(palette ? { palette } : {}),
+      // null clears a pick the owner has put back to the default colour.
+      palette: palette ?? null,
     }),
   }).catch(() => {});
 });

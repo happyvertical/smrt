@@ -26,6 +26,19 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
   re-checked on every execution (`isOwner` bound to the calling principal). The
   assistant instruction is appended by `composeSystemPrompt`.
 - Help routes call `ownerOf` before reading chapter data.
+- `local-help-provider.ts` publishes the host selection through a process-local
+  registry slot. Trusted product code registers the default and any alternate providers before importing
+  `./start` or `./embed`. Browser code calls the JSON Help route.
+- `local-help.ts` owns the explicit question operation shared by that route and
+  the ordinary owner MCP endpoint. Target discovery only reads process-local
+  registration. Each request resolves an explicit target or the default. A
+  qualification block refuses the selected provider before a status probe, and
+  an unavailable target never causes another provider to run. The service
+  checks the owner and local profile before
+  looking up Help evidence. It only invokes the selected local provider after
+  the lexical evidence check. The model selects passage numbers. The server
+  builds all excerpts and links from actual retrieved sections. The ordinary
+  assistant and workbook planning catalogs have no access to this operation.
 
 ## Product theme and owner look
 

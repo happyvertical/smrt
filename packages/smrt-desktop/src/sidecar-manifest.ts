@@ -34,6 +34,7 @@ export const RESERVED_ENV_KEYS = [
   'SMRT_DATA_DIR',
   'SMRT_DESKTOP_OWNER_LINK_SECRET',
   'SMRT_DESKTOP_KEYCHAIN',
+  'SMRT_DESKTOP_APPLE_BRIDGE',
 ] as const;
 
 const requiredKeys = [

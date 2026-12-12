@@ -446,21 +446,26 @@ function localizedLevel(level: string | undefined): string {
   .smrt-inference-settings-panel__hint {
     margin: 0;
   }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component])) {
+    min-block-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
+    padding: var(--smrt-spacing-2, 0.5rem) var(--smrt-spacing-4, 1rem);
+    cursor: pointer;
+  }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):disabled) {
+    cursor: not-allowed;
+  }
 }
 
 @layer smrt.theme {
   /* The panel and its sections use plain <button>s: give them the theme's
      control shape. smrt-ui components inside keep their own. */
   .smrt-inference-settings-panel__root :global(button:not([data-smrt-component])) {
-    min-block-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
-    padding: var(--smrt-spacing-2, 0.5rem) var(--smrt-spacing-4, 1rem);
     border: var(--smrt-hairline-strong);
     border-radius: var(--smrt-control-radius, 0.5rem);
     background: var(--smrt-color-surface);
     color: var(--smrt-color-on-surface);
     font: inherit;
     font-weight: var(--smrt-control-weight, 500);
-    cursor: pointer;
   }
   .smrt-inference-settings-panel__root :global(button[type='submit']:not([data-smrt-component])) {
     border-color: var(--smrt-color-primary);
@@ -476,7 +481,6 @@ function localizedLevel(level: string | undefined): string {
   }
   .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):disabled) {
     opacity: var(--smrt-state-disabled, 0.55);
-    cursor: not-allowed;
   }
   .smrt-inference-settings-panel__tabs {
     border-bottom: var(--smrt-hairline);

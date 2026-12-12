@@ -114,6 +114,15 @@ describe('appearanceScript', () => {
       }),
     ).toContain('var f=false');
   });
+  it('a saved Default removes a stale palette pick this browser remembers', () => {
+    const base = { preset: 'material', colorScheme: 'light' } as const;
+    expect(appearanceScript({ ...base, palette: null, saved: true })).toContain(
+      'delete c.palette;',
+    );
+    expect(
+      appearanceScript({ ...base, palette: null, saved: false }),
+    ).not.toContain('delete c.palette');
+  });
   it('never emits anything but validated names', () => {
     const script = appearanceScript({
       preset: "x';alert(1);'" as never,

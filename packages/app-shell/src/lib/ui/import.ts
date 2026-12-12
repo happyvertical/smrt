@@ -5,6 +5,20 @@ import type {
   UntranslatedFormula,
 } from '@happyvertical/smrt-spreadsheets/import';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
+/** Real counts only: each is set where the importer measured it, never estimated. */
+export interface ImportCounts {
+  sheets?: number;
+  /** Rows with any cell in the workbook, across sheets. */
+  rows?: number;
+  /** Tables in the checked plan. */
+  tables?: number;
+  /** Records the plan will load. */
+  planned?: number;
+  /** Records loaded so far. */
+  loaded?: number;
+  /** Tables read back and compared so far. */
+  proved?: number;
+}
 export interface ImportState {
   id: string;
   state: string;
@@ -17,6 +31,10 @@ export interface ImportState {
   reason?: 'workbook' | 'plan' | 'engine' | 'budget' | 'paused' | 'app' | null;
   engine?: string;
   progress?: { stage: string; at: number }[];
+  /** The workbook's name as uploaded (display only). */
+  fileName?: string;
+  /** What the import has measured so far; a key is absent until it is known. */
+  counts?: ImportCounts;
   plan?: RetainedImportPlan;
   untranslatedFormulas?: UntranslatedFormula[];
   findings?: Finding[];

@@ -72,6 +72,7 @@ export const M = defineMessages({
   'app_shell.model.read_only':
     'You can view records in {model}. Ask the owner if you need to add a record.',
   'app_shell.appearance.colour': 'Colour',
+  'app_shell.appearance.colour_default': 'Default',
   'app_shell.appearance.colour_fixed':
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',
@@ -966,6 +967,32 @@ export const M = defineMessages({
   'app_shell.attention.kind_change': 'Change waiting to apply',
   'app_shell.help.title': 'Help',
   'app_shell.help.chapters': 'Help chapters',
+  'app_shell.help.model': 'On-device model',
+  'app_shell.help.qualification_required': 'Device testing required',
+  'app_shell.help.models_failed':
+    'On-device models could not be loaded. Reload the page or browse the chapters.',
+  'app_shell.help.models_loading': 'Finding on-device models…',
+  'app_shell.help.question': 'Question about using this app',
+  'app_shell.help.ask': 'Ask Help',
+  'app_shell.help.cancel': 'Cancel',
+  'app_shell.help.searching': 'Finding an answer in Help…',
+  'app_shell.help.no_coverage':
+    'Help does not cover that question. Try different wording or browse the chapters.',
+  'app_shell.help.failed':
+    'Ask Help could not finish. Try again or browse the chapters.',
+  'app_shell.help.incomplete':
+    'The answer was incomplete. Try a shorter question or browse the chapters.',
+  'app_shell.help.timeout':
+    'The local model took too long. Try again or browse the chapters.',
+  'app_shell.help.cancelled': 'Question cancelled.',
+  'app_shell.help.browse_help':
+    'Ask Help needs an available on-device model. You can still browse the chapters.',
+  'app_shell.help.install_model':
+    'Finish setting up the local model in your desktop app or browse the chapters.',
+  'app_shell.help.wait':
+    'The local model is getting ready. Try again in a moment or browse the chapters.',
+  'app_shell.help.enable_apple_intelligence':
+    'Turn on Apple Intelligence in System Settings or browse the chapters.',
   'app_shell.reports.is_not_e1bf15': 'is not',
   'app_shell.reports.is_more_than_cc0e5f': 'is more than',
   'app_shell.reports.is_at_least_d65b49': 'is at least',
@@ -1273,6 +1300,22 @@ export const M = defineMessages({
   'app_shell.import.findings_other': '{count} findings',
   'app_shell.import.elapsed_one': 'Still working · {count} second elapsed',
   'app_shell.import.elapsed_other': 'Still working · {count} seconds elapsed',
+  'app_shell.import_progress.title_file': 'Importing {name}',
+  'app_shell.import_progress.title': 'Importing your workbook',
+  'app_shell.import_progress.paused': 'Import paused',
+  'app_shell.import_progress.ready': 'Ready to review — passed its checks',
+  'app_shell.import_progress.failed': 'The import could not finish',
+  'app_shell.import_progress.sheets_rows': 'Sheets: {sheets} · Rows: {rows}',
+  'app_shell.import_progress.plan_counts':
+    'Tables: {tables} · Records: {planned}',
+  'app_shell.import_progress.loaded': 'Records loaded: {loaded} of {planned}',
+  'app_shell.import_progress.proved': 'Tables checked: {proved} of {tables}',
+  'app_shell.import_progress.reason_engine': 'Your AI could not be reached.',
+  'app_shell.import_progress.reason_plan':
+    'The assistant could not plan this workbook.',
+  'app_shell.import_progress.reason_workbook':
+    'The workbook needs a correction.',
+  'app_shell.import_progress.reason_other': 'Something went wrong here.',
   'app_shell.import.waiting_one':
     'You have {count} change waiting. Apply or discard it before importing a workbook.',
   'app_shell.import.waiting_other':

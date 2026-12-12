@@ -45,4 +45,13 @@ export interface Step {
    * check, and is announced with `skippedLabel`.
    */
   skipped?: boolean;
+  /** A short status line under the name (vertical status lists). */
+  detail?: string;
+  /**
+   * A bar under the step: a number from 0 to 1 is determinate, `null` is
+   * indeterminate (working, nothing measurable), absent shows no bar.
+   */
+  progress?: number | null;
+  /** The step did not finish; it shows `!` and is announced with `failedLabel`. */
+  failed?: boolean;
 }

@@ -50,3 +50,12 @@ export interface ProductManual {
   getChapter(id: string): ManualChapter | undefined;
   search(query: string, limit?: number): Promise<readonly ManualSearchResult[]>;
 }
+
+/** The indexed manual returned by createProductManual. */
+export interface IndexedProductManual extends ProductManual {
+  /** Strong lexical matches only. Never invokes an embedding provider. */
+  searchLexicalEvidence(
+    query: string,
+    limit?: number,
+  ): readonly ManualSearchResult[];
+}

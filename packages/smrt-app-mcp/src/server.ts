@@ -378,6 +378,8 @@ export interface ListToolsInput {
 /** Tool call inputs. */
 export interface CallToolInput {
   name: string;
+  /** Set by a live protocol request when the caller can cancel the operation. */
+  signal?: AbortSignal;
   arguments?: Record<string, unknown>;
   /** Caller used for public/authenticated and optional tool-policy checks. */
   principal?: McpAppPrincipal | null;

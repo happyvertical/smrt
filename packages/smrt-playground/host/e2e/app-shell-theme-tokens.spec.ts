@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { accentCss } from '../../../app-shell/src/lib/ui/accent.ts';
+import { accentCss, parseHexColor } from '../../../app-shell/src/lib/ui/accent.ts';
+import { resolvePalette } from '../../../smrt-ui/src/themes/palette-registry.ts';
 
 const read = (path: string) =>
   readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
@@ -84,14 +85,30 @@ test('shell controls follow the focus, disabled, typography and hover tokens', a
   await expect(first).toHaveCSS('background-color', /color\(srgb 0\.5 0\.5 0\.5\)|rgb\(128, 128, 128\)/);
 });
 
-test('product accent keeps the on-primary pair in both schemes', async ({ page }) => {
+test('shell actions follow the product accent until the owner picks a palette', async ({ page }) => {
   for (const scheme of schemes) {
     await load(page, 'smrt', scheme, '<div class="action">Action</div><div class="expected">Primary</div>', `
-      ${accentCss({ SMRT_APP_SHELL_ACCENT: '#0b6a5a' })}
+      ${read(`${ui}themes/styles/palettes.css`)}
+      ${accentCss({ SMRT_APP_SHELL_ACCENT: '#1a1a1a', SMRT_APP_SHELL_ACCENT_DARK: '#e6e6e6' })}
       .action { background: var(--smrt-app-shell-action); color: var(--smrt-color-on-primary); }
       .expected { background: var(--smrt-color-primary); color: var(--smrt-color-on-primary); }`);
     const props = ['background-color', 'color'];
+    const product = scheme === 'light' ? 'rgb(26, 26, 26)' : 'rgb(230, 230, 230)';
+    await expect(page.locator('.action')).toHaveCSS('background-color', product);
     expect(await computed(page, '.action', props)).toEqual(await computed(page, '.expected', props));
+    await page.locator('html').evaluate((root) => {
+      root.setAttribute('data-palette', 'teal');
+      root.setAttribute('data-palette-picked', '');
+    });
+    const picked = parseHexColor(resolvePalette('teal')[scheme].primary);
+    if (!picked) throw new Error('Expected a hex palette primary');
+    await expect(page.locator('.action')).toHaveCSS('background-color', `rgb(${picked.join(', ')})`);
+    expect(await computed(page, '.action', props)).toEqual(await computed(page, '.expected', props));
+    await page.locator('html').evaluate((root) => {
+      root.removeAttribute('data-palette');
+      root.removeAttribute('data-palette-picked');
+    });
+    await expect(page.locator('.action')).toHaveCSS('background-color', product);
   }
 });
 

@@ -44,6 +44,7 @@ import {
 import { isSupportedTarget, type TargetTriple } from '../bundler/targets.js';
 import { parseStrictJson } from '../internal/strict-json.js';
 import {
+  APPLE_FOUNDATION_MODELS_BIN,
   INSTALLER_KINDS,
   MISSING_UPDATER_KEY_PLACEHOLDER,
   PRODUCT_ICON_DIR,
@@ -769,6 +770,40 @@ export async function runBuild(
 
     // ---- configure -------------------------------------------------------
     stage('configure');
+    const appleFoundationModels =
+      config.appleFoundationModels === true &&
+      plan.target === 'aarch64-apple-darwin';
+    if (appleFoundationModels) {
+      const output = `${APPLE_FOUNDATION_MODELS_BIN}-${plan.target}`;
+      const nativeOutput = join(scratch, output);
+      if ((await fs.kind(nativeOutput)) !== 'missing') {
+        throw new BuildError('bundle_invalid', { stage: current });
+      }
+      try {
+        const code = await seams.run({
+          command: 'xcrun',
+          args: [
+            '--sdk',
+            'macosx',
+            'swiftc',
+            '-parse-as-library',
+            '-target',
+            'arm64-apple-macosx26.0',
+            '-O',
+            'native/apple-foundation-models.swift',
+            '-o',
+            output,
+          ],
+          cwd: scratch,
+          env: childEnv,
+        });
+        if (code !== 0 || (await fs.kind(nativeOutput)) !== 'file') {
+          throw new Error('Swift bridge build failed');
+        }
+      } catch {
+        throw new BuildError('apple_bridge_build_failed', { stage: current });
+      }
+    }
     const iconNames: string[] = [];
     for (const icon of config.icons) {
       const name = posix.basename(icon);
@@ -801,6 +836,7 @@ export async function runBuild(
       ...(config.theme === undefined
         ? {}
         : { windowMaterial: config.theme.windowMaterial }),
+      ...(appleFoundationModels ? { appleFoundationModels: true } : {}),
       ...(config.cloudOrigin === undefined
         ? {}
         : { cloudOrigin: config.cloudOrigin }),
@@ -814,7 +850,10 @@ export async function runBuild(
       version: report.product.productVersion,
       bundle: {
         icon: iconNames.map((name) => `${PRODUCT_ICON_DIR}/${name}`),
-        externalBin: [sidecarName],
+        externalBin: [
+          sidecarName,
+          ...(appleFoundationModels ? [APPLE_FOUNDATION_MODELS_BIN] : []),
+        ],
         resources: { 'resources/': './' },
         createUpdaterArtifacts: false,
         // Tauri calls this for every Windows binary it would sign; the relay

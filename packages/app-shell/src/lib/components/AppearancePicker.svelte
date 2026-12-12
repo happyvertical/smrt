@@ -1,5 +1,5 @@
 <!--
-  Choose a look: the five built-in theme presets as preview tiles (each one
+  Choose a look: the built-in theme presets as preview tiles (each one
   drawn with its own theme tokens), then Light / Dark / Match my computer.
   Picking applies at once to the whole page; the layout saves it for the owner
   (see AppearanceSync). The welcome step and Settings > Appearance share it.
@@ -13,14 +13,20 @@ import {
   getThemeOptions,
   resolvePalette,
 } from '@happyvertical/smrt-ui/themes';
+import type { AccentSwatch } from '#lib/ui/accent.js';
 import type { ColorScheme } from '#lib/ui/theme.js';
 import { M as ShellM } from '../../i18n/messages.js';
 
 interface Props {
   /** Called when the owner picks a preset or a colour scheme. */
   onpick?: () => void;
+  /**
+   * The product's accent (its default colour), when it sets one. It leads the
+   * colour row as "Default", selected until the owner picks another colour.
+   */
+  accent?: AccentSwatch | null;
 }
-const { onpick }: Props = $props();
+const { onpick, accent = null }: Props = $props();
 const { t } = useI18n();
 const theme = getThemeContext();
 const presets = getThemeOptions();
@@ -46,6 +52,12 @@ const paletteFixed = $derived(theme.state.theme.fixedPalette ?? false);
 const paletteSelected = $derived(
   theme.state.palettePicked ? theme.state.palette : null,
 );
+// The product swatch represents the absence of an explicit user pick.
+const onDefault = $derived(accent !== null && paletteSelected === null);
+const defaultColour = $derived(
+  (theme.state.resolvedScheme === 'dark' ? accent?.dark : accent?.light) ??
+    'var(--smrt-color-primary)',
+);
 const swatch = (id: string) =>
   resolvePalette(id)[theme.state.resolvedScheme === 'dark' ? 'dark' : 'light']
     .primary;
@@ -54,7 +66,7 @@ const colorScheme = $derived(theme.state.colorScheme);
 const resolved = $derived(theme.state.resolvedScheme);
 </script>
 
-<div class="smrt-app-shell-appearance" data-smrt-component="AppearancePicker">
+<div class="smrt-app-shell-appearance__root" data-smrt-component="AppearancePicker">
   <div class="smrt-app-shell-appearance__scheme-row">
     <SegmentedControl
       iconOnly
@@ -104,6 +116,23 @@ const resolved = $derived(theme.state.resolvedScheme);
   <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed}>
     <legend class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
     <div class="smrt-app-shell-appearance__swatches">
+      {#if accent}
+        <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && onDefault} style:--smrt-app-shell-swatch={defaultColour}>
+          <input
+            class="smrt-app-shell__sr-only"
+            type="radio"
+            name="theme-palette"
+            value=""
+            checked={!paletteFixed && onDefault}
+            onchange={() => {
+              theme.clearPalette();
+              onpick?.();
+            }}
+          />
+          <span class="smrt-app-shell-appearance__dot" aria-hidden="true"></span>
+          <span class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.colour_default'])}</span>
+        </label>
+      {/if}
       {#each palettes as option (option.value)}
         <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && paletteSelected === option.value} style:--smrt-app-shell-swatch={swatch(option.value)}>
           <input
@@ -132,7 +161,7 @@ const resolved = $derived(theme.state.resolvedScheme);
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-app-shell-appearance {
+  .smrt-app-shell-appearance__root {
     display: grid;
     gap: var(--smrt-spacing-4);
   }
@@ -197,8 +226,11 @@ const resolved = $derived(theme.state.resolvedScheme);
     inline-size: 2.5rem;
     block-size: 0.875rem;
   }
-  .smrt-app-shell-appearance__name {
-    text-align: center;
+  .smrt-app-shell-appearance__legend {
+    padding: 0;
+  }
+  fieldset:disabled .smrt-app-shell-appearance__swatch {
+    cursor: not-allowed;
   }
 }
 
@@ -207,7 +239,6 @@ const resolved = $derived(theme.state.resolvedScheme);
     border: 0;
   }
   .smrt-app-shell-appearance__legend {
-    padding: 0;
     color: var(--smrt-color-on-surface-variant);
   }
   .smrt-app-shell-appearance__dot {
@@ -227,7 +258,6 @@ const resolved = $derived(theme.state.resolvedScheme);
   }
   fieldset:disabled .smrt-app-shell-appearance__swatch {
     opacity: 0.38;
-    cursor: not-allowed;
   }
   .smrt-app-shell-appearance__tile {
     border: var(--smrt-card-border, var(--smrt-hairline));
@@ -264,6 +294,9 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__button {
     border-radius: var(--smrt-radius-sm);
     background: var(--smrt-color-primary);
+  }
+  .smrt-app-shell-appearance__name {
+    text-align: center;
   }
 }
 </style>

@@ -42,7 +42,7 @@
     gap: 0.4rem;
     min-height: max(
       var(--smrt-control-height, 2.5rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
     padding: 0 var(--smrt-spacing-lg, 1rem);
     cursor: pointer;
@@ -53,7 +53,7 @@
   .smrt-app-shell__btn-small {
     min-height: max(
       var(--smrt-control-height-small, 2rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
     padding: 0 var(--smrt-spacing-md, 0.75rem);
   }
@@ -80,7 +80,7 @@
     width: 100%;
     min-height: max(
       var(--smrt-control-height, 2.5rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
     padding: calc(0.4rem * var(--smrt-control-padding-scale)) 0.6rem;
   }
@@ -94,7 +94,7 @@
     gap: 0.5rem;
     min-height: max(
       var(--smrt-control-height, 2.5rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
   }
   .smrt-app-shell__check input {
@@ -421,11 +421,12 @@
   }
 }
 
-/* Actions use the current theme's primary/on-primary pair. Resolve the alias
-   on every theme host so a nested provider cannot inherit a parent preset's
-   resolved shade. Product accents may override it through accent.ts. */
+/* The fill of the action buttons: the theme's own primary, in both schemes.
+   A product accent overrides it (accent.ts) unless the user picked a palette.
+   Declared on each scheme element too, so the var() resolves against that
+   element's primary and not the root's. */
 :root,
-[data-theme][data-color-scheme] {
+[data-color-scheme] {
   --smrt-app-shell-action: var(--smrt-color-primary);
 }
 

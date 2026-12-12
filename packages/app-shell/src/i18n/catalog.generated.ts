@@ -45,6 +45,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Colour',
     },
     {
+      key: 'app_shell.appearance.colour_default',
+      locale: 'en',
+      template: 'Default',
+    },
+    {
       key: 'app_shell.appearance.colour_fixed',
       locale: 'en',
       template: 'The HappyVertical look keeps its own colours.',
@@ -1954,14 +1959,107 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Hello, {name}.',
     },
     {
+      key: 'app_shell.help.ask',
+      locale: 'en',
+      template: 'Ask Help',
+    },
+    {
+      key: 'app_shell.help.browse_help',
+      locale: 'en',
+      template:
+        'Ask Help needs an available on-device model. You can still browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.cancel',
+      locale: 'en',
+      template: 'Cancel',
+    },
+    {
+      key: 'app_shell.help.cancelled',
+      locale: 'en',
+      template: 'Question cancelled.',
+    },
+    {
       key: 'app_shell.help.chapters',
       locale: 'en',
       template: 'Help chapters',
     },
     {
+      key: 'app_shell.help.enable_apple_intelligence',
+      locale: 'en',
+      template:
+        'Turn on Apple Intelligence in System Settings or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.failed',
+      locale: 'en',
+      template: 'Ask Help could not finish. Try again or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.incomplete',
+      locale: 'en',
+      template:
+        'The answer was incomplete. Try a shorter question or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.install_model',
+      locale: 'en',
+      template:
+        'Finish setting up the local model in your desktop app or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.model',
+      locale: 'en',
+      template: 'On-device model',
+    },
+    {
+      key: 'app_shell.help.models_failed',
+      locale: 'en',
+      template:
+        'On-device models could not be loaded. Reload the page or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.models_loading',
+      locale: 'en',
+      template: 'Finding on-device models…',
+    },
+    {
+      key: 'app_shell.help.no_coverage',
+      locale: 'en',
+      template:
+        'Help does not cover that question. Try different wording or browse the chapters.',
+    },
+    {
+      key: 'app_shell.help.qualification_required',
+      locale: 'en',
+      template: 'Device testing required',
+    },
+    {
+      key: 'app_shell.help.question',
+      locale: 'en',
+      template: 'Question about using this app',
+    },
+    {
+      key: 'app_shell.help.searching',
+      locale: 'en',
+      template: 'Finding an answer in Help…',
+    },
+    {
+      key: 'app_shell.help.timeout',
+      locale: 'en',
+      template:
+        'The local model took too long. Try again or browse the chapters.',
+    },
+    {
       key: 'app_shell.help.title',
       locale: 'en',
       template: 'Help',
+    },
+    {
+      key: 'app_shell.help.wait',
+      locale: 'en',
+      template:
+        'The local model is getting ready. Try again in a moment or browse the chapters.',
     },
     {
       key: 'app_shell.history.batch_undo_one',
@@ -2275,6 +2373,71 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.import.your_import_is_ready_to_review_6b433a',
       locale: 'en',
       template: 'Your import is ready to review',
+    },
+    {
+      key: 'app_shell.import_progress.failed',
+      locale: 'en',
+      template: 'The import could not finish',
+    },
+    {
+      key: 'app_shell.import_progress.loaded',
+      locale: 'en',
+      template: 'Records loaded: {loaded} of {planned}',
+    },
+    {
+      key: 'app_shell.import_progress.paused',
+      locale: 'en',
+      template: 'Import paused',
+    },
+    {
+      key: 'app_shell.import_progress.plan_counts',
+      locale: 'en',
+      template: 'Tables: {tables} · Records: {planned}',
+    },
+    {
+      key: 'app_shell.import_progress.proved',
+      locale: 'en',
+      template: 'Tables checked: {proved} of {tables}',
+    },
+    {
+      key: 'app_shell.import_progress.ready',
+      locale: 'en',
+      template: 'Ready to review — passed its checks',
+    },
+    {
+      key: 'app_shell.import_progress.reason_engine',
+      locale: 'en',
+      template: 'Your AI could not be reached.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_other',
+      locale: 'en',
+      template: 'Something went wrong here.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_plan',
+      locale: 'en',
+      template: 'The assistant could not plan this workbook.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_workbook',
+      locale: 'en',
+      template: 'The workbook needs a correction.',
+    },
+    {
+      key: 'app_shell.import_progress.sheets_rows',
+      locale: 'en',
+      template: 'Sheets: {sheets} · Rows: {rows}',
+    },
+    {
+      key: 'app_shell.import_progress.title',
+      locale: 'en',
+      template: 'Importing your workbook',
+    },
+    {
+      key: 'app_shell.import_progress.title_file',
+      locale: 'en',
+      template: 'Importing {name}',
     },
     {
       key: 'app_shell.import_review.are_shown',

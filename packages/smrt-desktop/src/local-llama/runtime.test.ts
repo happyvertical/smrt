@@ -1,0 +1,435 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { curateCatalog } from '../model-bank/catalog.js';
+import type { ModelBank } from '../model-bank/index.js';
+import {
+  checkManagedLlamaRuntime,
+  createManagedLlamaProvider,
+  createOnDemandLlamaProvider,
+} from './index.js';
+import { withOnDemandStart } from './on-demand.js';
+import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
+import { checkHost } from './qualification.js';
+import { LlamaRuntime } from './runtime.js';
+
+const profile = {
+  device: 'MTL0',
+  contextTokens: 4096,
+  minimumMemoryBytes: 64 * 1024 ** 3,
+  minimumAvailableMemoryBytes: 40 * 1024 ** 3,
+};
+
+const input = {
+  system: 'Answer from Help.',
+  prompt: 'Settings?',
+  maxOutputTokens: 5,
+};
+
+const fakeServer = `
+const { createServer } = require('node:http');
+const { readFileSync, writeFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+const value = (flag) => args[args.indexOf(flag) + 1];
+const model = value('--model');
+const behavior = readFileSync(model, 'utf8');
+const alias = value('--alias');
+const secret = readFileSync(value('--api-key-file'), 'utf8');
+const socket = value('--host');
+writeFileSync(model + '.state', JSON.stringify({ pid: process.pid, socket }));
+if (behavior === 'stalled' || behavior === 'ignores-stop') {
+  if (behavior === 'ignores-stop') process.on('SIGTERM', () => {});
+  setInterval(() => {}, 1000);
+} else {
+  createServer(async (req, res) => {
+    const output = (body, status = 200) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    if (req.headers.authorization !== 'Bearer ' + secret) return output({}, 401);
+    if (req.url === '/health') return output({ status: 'ok' });
+    if (req.url === '/props') return output({
+      model_alias: alias,
+      model_path: behavior === 'wrong-model' ? '/other.gguf' : model,
+      is_sleeping: behavior === 'sleeping',
+      total_slots: Number(value('--parallel')),
+      default_generation_settings: { n_ctx: Number(value('--ctx-size')) },
+      modalities: { vision: !args.includes('--no-mmproj'), video: false, audio: false },
+    });
+    if (req.method !== 'POST' || req.url !== '/v1/chat/completions') return output({}, 404);
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const input = JSON.parse(Buffer.concat(chunks).toString());
+    const prompt = input.messages[1].content;
+    if (prompt === 'Crash') process.exit(2);
+    if (prompt === 'Hang') {
+      res.on('close', () => writeFileSync(model + '.cancelled', 'cancelled'));
+      writeFileSync(model + '.waiting', 'waiting');
+      return;
+    }
+    if (behavior === 'bad-probe') return output({ choices: [] });
+    output({
+      model: input.model,
+      choices: [{
+        finish_reason: prompt === 'Truncated' ? 'length' : 'stop',
+        message: { role: 'assistant', content: prompt === 'Say ready.' ? 'Ready.' : 'Open Settings.' },
+      }],
+    });
+  }).listen(socket);
+}
+`;
+
+async function fixture(behavior = 'normal', startupMs = 5_000) {
+  const root = await realpath(await mkdtemp('/tmp/smrt-llama-fixture-'));
+  const binary = join(root, 'test-server');
+  const source = `#!${process.execPath}\n${fakeServer}`;
+  await writeFile(binary, source);
+  const paths = QWEN4_MODEL_PACK.files.map((file) => join(root, file.name));
+  await writeFile(paths[0], behavior);
+  await writeFile(paths[1], 'trusted shard 2');
+
+  const resolveInstalled = vi.fn<ModelBank['resolveInstalled']>(
+    async () => paths,
+  );
+  const provider = new LlamaRuntime(
+    { bank: { resolveInstalled }, binaryDirectory: root },
+    {
+      pack: QWEN4_MODEL_PACK,
+      release: {
+        executable: 'test-server',
+        files: {
+          'test-server': createHash('sha256').update(source).digest('hex'),
+        },
+      },
+      qualify: () => profile,
+      startupMs,
+    },
+  );
+  cleanup.push(async () => {
+    await provider.stop();
+    await rm(root, { recursive: true, force: true });
+  });
+  return {
+    paths,
+    binary,
+    resolveInstalled,
+    provider,
+    async workerState(): Promise<{ pid: number; socket: string }> {
+      return JSON.parse(await readFile(`${paths[0]}.state`, 'utf8'));
+    },
+  };
+}
+
+const cleanup: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+  for (const remove of cleanup.splice(0)) await remove();
+});
+
+describe('pinned managed llama.cpp', () => {
+  it('pins the optional exact two-shard artifact and a platform release', () => {
+    const bankCatalog = curateCatalog({
+      version: 1,
+      packs: [QWEN4_MODEL_PACK],
+    });
+    expect(bankCatalog.get(QWEN4_MODEL_PACK.target.id)?.expectedBytes).toBe(
+      35_184_587_040,
+    );
+    expect(QWEN4_MODEL_PACK.files.map((file) => file.url)).toEqual(
+      QWEN4_MODEL_PACK.files.map(
+        (file) =>
+          `https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/${QWEN4_MODEL_PACK.revision}/UD-Q4_K_M/${file.name}`,
+      ),
+    );
+    expect(Object.isFrozen(QWEN4_MODEL_PACK.files[1])).toBe(true);
+    expect(Object.keys(LLAMA_DARWIN_ARM64_RELEASE.files)).toHaveLength(11);
+  });
+
+  it('refuses all public activation without qualification and blocks low-resource hosts', async () => {
+    const resolveInstalled = vi.fn();
+    const provider = createManagedLlamaProvider({
+      bank: { resolveInstalled },
+      binaryDirectory: '/does/not/exist',
+    });
+    expect((await provider.start()).readiness.state).not.toBe('ready');
+    await expect(provider.complete(input)).rejects.toThrow('unavailable');
+    expect(resolveInstalled).not.toHaveBeenCalled();
+    expect(await checkManagedLlamaRuntime('/does/not/exist')).not.toBe('ready');
+    const profiles = new Map([['measured-host', profile]]);
+    const host = () => 'measured-host';
+    expect(checkHost('linux', 'arm64', 100e9, 100e9, host, profiles)).toBe(
+      'unsupported-platform',
+    );
+    expect(checkHost('darwin', 'arm64', 24e9, 20e9, host, profiles)).toBe(
+      'insufficient-memory',
+    );
+    expect(checkHost('darwin', 'arm64', 70e9, 20e9, host, profiles)).toBe(
+      'insufficient-memory',
+    );
+    expect(
+      checkHost(
+        'darwin',
+        'arm64',
+        70e9,
+        50e9,
+        () => 'different-host',
+        profiles,
+      ),
+    ).toBe('runtime-unavailable');
+    expect(checkHost('darwin', 'arm64', 70e9, 50e9, host, profiles)).toBe(
+      profile,
+    );
+  });
+
+  it('never accesses the bank on unqualified on-demand status or completion', async () => {
+    const resolveInstalled = vi.fn();
+    const provider = createOnDemandLlamaProvider({
+      bank: { resolveInstalled },
+      binaryDirectory: '/does/not/exist',
+    });
+    expect((await provider.status()).readiness.state).not.toBe('ready');
+    await expect(provider.complete(input)).rejects.toThrow('unavailable');
+    expect(resolveInstalled).not.toHaveBeenCalled();
+  });
+
+  it('checks availability without launching, then starts on the explicit completion', async () => {
+    const { provider: runtime, workerState } = await fixture();
+    const ready = vi.fn(async () => ({ state: 'ready' as const }));
+    const provider = withOnDemandStart(runtime, ready);
+    expect((await provider.status()).readiness.state).toBe('ready');
+    expect(ready).toHaveBeenCalledOnce();
+    expect((await runtime.status()).readiness.state).toBe('unavailable');
+    await expect(workerState()).rejects.toMatchObject({ code: 'ENOENT' });
+    const cancel = new AbortController();
+    cancel.abort();
+    await expect(
+      provider.complete({ ...input, signal: cancel.signal }),
+    ).rejects.toThrow('unavailable');
+    await expect(workerState()).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(provider.complete(input)).resolves.toEqual({
+      text: 'Open Settings.',
+    });
+    expect((await runtime.status()).readiness.state).toBe('ready');
+    const { socket } = await workerState();
+    expect((await stat(socket)).isSocket()).toBe(true);
+    await provider.stop();
+    await expect(stat(socket)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('starts once from both verified shards, completes, stops and restarts', async () => {
+    const { provider, resolveInstalled, workerState } = await fixture();
+    expect((await provider.status()).readiness.state).toBe('unavailable');
+    const starts = await Promise.all([provider.start(), provider.start()]);
+    expect(starts.map((start) => start.readiness.state)).toEqual([
+      'ready',
+      'ready',
+    ]);
+    expect(resolveInstalled).toHaveBeenCalledOnce();
+    expect(resolveInstalled).toHaveBeenCalledWith(provider.target.id, {
+      expected: QWEN4_MODEL_PACK,
+      signal: expect.any(AbortSignal),
+    });
+    const first = await workerState();
+    expect((await stat(first.socket)).isSocket()).toBe(true);
+    expect((await stat(join(first.socket, '..'))).mode & 0o777).toBe(0o700);
+    await expect(provider.complete(input)).resolves.toEqual({
+      text: 'Open Settings.',
+    });
+    await expect(
+      provider.complete({ ...input, prompt: 'Truncated' }),
+    ).rejects.toThrow('did not complete');
+    await expect(
+      provider.complete({ ...input, maxOutputTokens: 1025 }),
+    ).rejects.toThrow('exceeds');
+    await provider.stop();
+    await expect(stat(first.socket)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(() => process.kill(first.pid, 0)).toThrow();
+    expect((await provider.start()).readiness.state).toBe('ready');
+    expect((await workerState()).socket).not.toBe(first.socket);
+  });
+
+  it('allows exactly one active model allocation in the sidecar', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    const starting = first.provider.start();
+    expect((await second.provider.start()).readiness.state).toBe('unavailable');
+    expect(second.resolveInstalled).not.toHaveBeenCalled();
+    expect((await starting).readiness.state).toBe('ready');
+    await first.provider.stop();
+    expect((await second.provider.start()).readiness.state).toBe('ready');
+  });
+
+  it('rejects a missing or misordered installed shard and altered runtime', async () => {
+    const { provider, paths, binary, resolveInstalled, workerState } =
+      await fixture();
+    resolveInstalled.mockResolvedValueOnce(null);
+    expect((await provider.start()).readiness.state).toBe('not-installed');
+    resolveInstalled.mockResolvedValueOnce([...paths].reverse());
+    expect((await provider.start()).readiness.state).toBe('failed');
+    await writeFile(binary, 'malicious replacement');
+    expect((await provider.start()).readiness.state).toBe('failed');
+    await expect(workerState()).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.each([
+    'wrong-model',
+    'sleeping',
+    'bad-probe',
+  ])('rejects %s despite healthy socket', async (behavior) => {
+    const { provider, workerState } = await fixture(behavior);
+    expect((await provider.start()).readiness.state).toBe('failed');
+    await expect(stat((await workerState()).socket)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it('bounds startup and reaps a worker that ignores graceful stop', async () => {
+    const { provider, workerState } = await fixture('ignores-stop', 800);
+    expect((await provider.start()).readiness.state).toBe('failed');
+    const { pid } = await workerState();
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
+
+  it('cancels verification, cleans up after a crash, and can start again', async () => {
+    const { provider, paths, resolveInstalled, workerState } = await fixture();
+    const cancel = new AbortController();
+    resolveInstalled.mockImplementationOnce(async (_targetId, options) => {
+      await new Promise<void>((resolve) =>
+        options?.signal?.addEventListener('abort', () => resolve(), {
+          once: true,
+        }),
+      );
+      return paths;
+    });
+    const start = provider.start(cancel.signal);
+    cancel.abort();
+    expect((await start).readiness.state).toBe('cancelled');
+    expect((await provider.start()).readiness.state).toBe('ready');
+    const first = await workerState();
+    await expect(
+      provider.complete({ ...input, prompt: 'Crash' }),
+    ).rejects.toThrow();
+    await vi.waitFor(async () =>
+      expect((await provider.status()).readiness.state).toBe('failed'),
+    );
+    await expect(stat(first.socket)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await provider.start()).readiness.state).toBe('ready');
+  });
+
+  it('aborts an in-flight completion and remains ready', async () => {
+    const { provider, paths } = await fixture();
+    expect((await provider.start()).readiness.state).toBe('ready');
+    const cancel = new AbortController();
+    const request = provider.complete({
+      ...input,
+      prompt: 'Hang',
+      signal: cancel.signal,
+    });
+    const finished = expect(request).rejects.toThrow('did not complete');
+    await vi.waitFor(async () =>
+      expect(await readFile(`${paths[0]}.waiting`, 'utf8')).toBe('waiting'),
+    );
+    await expect(provider.complete(input)).rejects.toThrow('busy');
+    cancel.abort();
+    await finished;
+    await vi.waitFor(async () =>
+      expect(await readFile(`${paths[0]}.cancelled`, 'utf8')).toBe('cancelled'),
+    );
+    expect((await provider.status()).readiness.state).toBe('ready');
+  });
+});
+
+it('reaps the native child after its owning sidecar is killed', async () => {
+  const directory = await realpath(await mkdtemp('/tmp/smrt-llama-watchdog-'));
+  const marker = join(directory, 'worker');
+  const supervisor = fileURLToPath(new URL('./process.ts', import.meta.url));
+  const sidecar = spawn(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { supervise } from ${JSON.stringify(supervisor)};
+       supervise(process.argv[1], process.execPath, [
+         '-e',
+         "require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000);",
+         process.argv[2],
+       ]);`,
+      '--',
+      directory,
+      marker,
+    ],
+    { stdio: 'ignore' },
+  );
+  cleanup.push(async () => {
+    sidecar.kill('SIGKILL');
+    await rm(directory, { recursive: true, force: true });
+  });
+  let pid = 0;
+  await vi.waitFor(async () => {
+    pid = Number(await readFile(marker, 'utf8'));
+    expect(pid).toBeGreaterThan(0);
+  });
+  sidecar.kill('SIGKILL');
+  await vi.waitFor(async () => {
+    await expect(stat(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
+});
+
+const nativeBinary = process.env.SMRT_LLAMA_SMOKE_BINARY_DIRECTORY;
+const nativeFixtures = process.env.SMRT_LLAMA_SMOKE_FIXTURE_DIRECTORY;
+
+it.skipIf(!nativeBinary || !nativeFixtures)(
+  'loads two real GGUF shards and completes with the pinned Metal server',
+  async () => {
+    const root = await realpath(nativeFixtures as string);
+    const paths = [
+      join(root, 'testpack-00001-of-00002.gguf'),
+      join(root, 'testpack-00002-of-00002.gguf'),
+    ];
+    const digests = [
+      '986b81478f0dc908f38538450cbe53d7df2eb2b755952d08951fa248765d09f9',
+      'a52931a1cf784710ce4821f1913d285e72db773531e031e2a888678cce274059',
+    ];
+    for (const [index, path] of paths.entries()) {
+      expect(
+        createHash('sha256')
+          .update(await readFile(path))
+          .digest('hex'),
+      ).toBe(digests[index]);
+    }
+    const provider = new LlamaRuntime(
+      {
+        bank: { resolveInstalled: async () => paths },
+        binaryDirectory: nativeBinary as string,
+      },
+      {
+        pack: {
+          ...QWEN4_MODEL_PACK,
+          files: QWEN4_MODEL_PACK.files.map((file, index) => ({
+            ...file,
+            name: `testpack-0000${index + 1}-of-00002.gguf`,
+          })),
+        },
+        release: LLAMA_DARWIN_ARM64_RELEASE,
+        qualify: () => ({ ...profile, contextTokens: 128 }),
+        startupMs: 20_000,
+      },
+    );
+    cleanup.push(() => provider.stop());
+    // The start handshake includes a real token-producing completion. The
+    // tiny base model is a transport fixture, so do not grade its answer.
+    expect((await provider.start()).readiness.state).toBe('ready');
+    expect((await provider.status()).readiness.state).toBe('ready');
+  },
+);

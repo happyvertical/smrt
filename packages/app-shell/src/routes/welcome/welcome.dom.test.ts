@@ -1,5 +1,6 @@
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { TemplateSummary } from '#lib/templates/catalog.js';
 import { page } from '../../test/app-state.ts';
 import Page from './+page.svelte';
 import WelcomeHarness from './WelcomeHarness.svelte';
@@ -17,7 +18,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-const TEMPLATES = [
+const TEMPLATES: TemplateSummary[] = [
   {
     id: 'contacts',
     name: 'Contacts',
@@ -39,12 +40,14 @@ const XLSX_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 // One fetch stub for the whole step: the AI-state read, onboarding, the
 // importer, the template command and the waiting changes.
-const stub = (configured = true) =>
-  vi.fn(async (url: string) => {
+const stub = (configured = true) => {
+  let added = false;
+  return vi.fn(async (url: string) => {
+    if (url.startsWith('/api/shell/templates')) added = true;
     if (url.startsWith('/api/shell/changes') && !url.includes('apply'))
       return new Response(
         JSON.stringify({
-          count: 1,
+          count: added ? 1 : 0,
           digest: 'd1',
           generation: 4,
           checkState: 'ok',
@@ -71,6 +74,7 @@ const stub = (configured = true) =>
       }),
     );
   });
+};
 const mountStep3 = async (send: ReturnType<typeof vi.fn>, data = {}) => {
   page.url = new URL('http://localhost/welcome?step=3');
   vi.stubGlobal('fetch', send);
@@ -158,7 +162,7 @@ it('dropping a workbook completes onboarding, posts the file to the importer and
     expect.objectContaining({
       method: 'POST',
       body: file,
-      headers: { 'content-type': XLSX_TYPE },
+      headers: { 'content-type': XLSX_TYPE, 'x-file-name': 'plan.xlsx' },
     }),
   );
   expect(navigation.goto).toHaveBeenCalledWith('/import');

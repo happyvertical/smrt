@@ -61,12 +61,14 @@ export interface RankedPassage {
 interface LexicalRankedPassage extends RankedPassage {
   bodyMatch: boolean;
   headingOnly: boolean;
+  coversQuery: boolean;
 }
 
 interface LexicalMatch {
   score: number;
   bodyMatch: boolean;
   headingTermCount: number;
+  matchedTerms: number;
 }
 
 export function createLexicalRanker(passages: readonly ManualPassage[]) {
@@ -124,11 +126,13 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
           score: 0,
           bodyMatch: false,
           headingTermCount: 0,
+          matchedTerms: 0,
         };
         // Repeating a section word in its body helps rank the section but
         // does not identify a more specific place to begin reading it.
         if (sectionTerms.has(term)) match.headingTermCount += 1;
         else if (bodyTerms.has(term)) match.bodyMatch = true;
+        match.matchedTerms += 1;
         const tf = frequencies.get(term) ?? 0;
         const normalization = k1 * (1 - b + (b * length) / averageLength);
         match.score += (idf * tf * (k1 + 1)) / (tf + normalization);
@@ -136,11 +140,13 @@ export function createLexicalRanker(passages: readonly ManualPassage[]) {
       }
     }
     return [...matchesByIndex]
-      .map(([index, { score, bodyMatch, headingTermCount }]) => ({
+      .map(([index, { score, bodyMatch, headingTermCount, matchedTerms }]) => ({
         index,
         score,
         bodyMatch,
         headingOnly: headingTermCount === terms.size,
+        // A common single term in a multi-term question is weak evidence.
+        coversQuery: matchedTerms >= Math.ceil((terms.size * 2) / 3),
       }))
       .sort(
         (left, right) => right.score - left.score || left.index - right.index,

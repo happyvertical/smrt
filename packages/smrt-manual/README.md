@@ -74,3 +74,9 @@ It uses keyword results while indexing, during provider failures and when a
 query embedding exceeds its response budget. Configure the embedding provider
 with your app's privacy requirements in mind. The manual owns no credentials
 or persisted state.
+
+Use `manual.searchLexicalEvidence(query, limit)` for a grounded answer flow.
+It selects up to five distinct Help sections using the same lexical ranker
+and requires two thirds of the query's distinct normalized terms to match a
+single passage or its headings. An empty result lets the host skip generation.
+This method is deterministic even when the manual is configured with embeddings.

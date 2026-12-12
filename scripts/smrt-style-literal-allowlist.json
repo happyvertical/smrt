@@ -110,6 +110,7 @@
     "packages/images/src/svelte/components/ImageUploader.svelte": 11,
     "packages/images/src/svelte/components/PhotoCutoutSetup.svelte": 8,
     "packages/images/src/svelte/routes/ImageStudioRoute.svelte": 9,
+    "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte": 4,
     "packages/jobs/src/svelte/components/JobDashboard.svelte": 2,
     "packages/jobs/src/svelte/components/JobDetail.svelte": 1,
     "packages/jobs/src/svelte/components/JobList.svelte": 5,

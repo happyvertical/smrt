@@ -4,6 +4,7 @@ import {
   ManualNavigation,
 } from '@happyvertical/smrt-manual/svelte';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import AskHelp from '#lib/components/AskHelp.svelte';
 import { M as ShellM } from '../../../i18n/messages.js';
 import type { PageProps } from './$types';
 
@@ -21,7 +22,12 @@ let { data }: PageProps = $props();
     currentChapterId={data.chapter.id}
     label={shellT(ShellM['app_shell.help.chapters'])}
   />
-  <ManualChapter chapter={data.chapter} />
+  <div>
+    {#if data.askHelp}
+      <AskHelp selectTarget={data.selectHelpTarget} />
+    {/if}
+    <ManualChapter chapter={data.chapter} />
+  </div>
 </div>
 
 <style>

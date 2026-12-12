@@ -71,6 +71,7 @@ export const spanishMessages = {
   'app_shell.model.read_only':
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
   'app_shell.appearance.colour': 'Color',
+  'app_shell.appearance.colour_default': 'Predeterminado',
   'app_shell.appearance.colour_fixed':
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',
@@ -995,6 +996,32 @@ export const spanishMessages = {
   'app_shell.attention.kind_change': 'Cambio pendiente de aplicar',
   'app_shell.help.title': 'Ayuda',
   'app_shell.help.chapters': 'Capítulos de ayuda',
+  'app_shell.help.model': 'Modelo en el dispositivo',
+  'app_shell.help.qualification_required': 'Requiere pruebas en el dispositivo',
+  'app_shell.help.models_failed':
+    'No se pudieron cargar los modelos del dispositivo. Vuelve a cargar la página o consulta los capítulos.',
+  'app_shell.help.models_loading': 'Buscando modelos en el dispositivo…',
+  'app_shell.help.question': 'Pregunta sobre cómo usar esta aplicación',
+  'app_shell.help.ask': 'Preguntar a Ayuda',
+  'app_shell.help.cancel': 'Cancelar',
+  'app_shell.help.searching': 'Buscando una respuesta en Ayuda…',
+  'app_shell.help.no_coverage':
+    'Ayuda no cubre esa pregunta. Prueba a formularla de otra manera o consulta los capítulos.',
+  'app_shell.help.failed':
+    'Ayuda no pudo responder. Inténtalo de nuevo o consulta los capítulos.',
+  'app_shell.help.incomplete':
+    'La respuesta quedó incompleta. Prueba con una pregunta más corta o consulta los capítulos.',
+  'app_shell.help.timeout':
+    'El modelo local tardó demasiado. Inténtalo de nuevo o consulta los capítulos.',
+  'app_shell.help.cancelled': 'Pregunta cancelada.',
+  'app_shell.help.browse_help':
+    'Preguntar a Ayuda requiere un modelo disponible en el dispositivo. Puedes consultar los capítulos.',
+  'app_shell.help.install_model':
+    'Termina de configurar el modelo local en la aplicación de escritorio o consulta los capítulos.',
+  'app_shell.help.wait':
+    'El modelo local se está preparando. Vuelve a intentarlo en un momento o consulta los capítulos.',
+  'app_shell.help.enable_apple_intelligence':
+    'Activa Apple Intelligence en Ajustes del Sistema o consulta los capítulos.',
   'app_shell.reports.is_not_e1bf15': 'no es',
   'app_shell.reports.is_more_than_cc0e5f': 'es mayor que',
   'app_shell.reports.is_at_least_d65b49': 'es al menos',
@@ -1313,6 +1340,25 @@ export const spanishMessages = {
   'app_shell.import.elapsed_one': 'Procesando · {count} segundo transcurrido',
   'app_shell.import.elapsed_other':
     'Procesando · {count} segundos transcurridos',
+  'app_shell.import_progress.title_file': 'Importando {name}',
+  'app_shell.import_progress.title': 'Importando tu libro',
+  'app_shell.import_progress.paused': 'Importación en pausa',
+  'app_shell.import_progress.ready':
+    'Listo para revisar: superó sus comprobaciones',
+  'app_shell.import_progress.failed': 'La importación no pudo terminar',
+  'app_shell.import_progress.sheets_rows': 'Hojas: {sheets} · Filas: {rows}',
+  'app_shell.import_progress.plan_counts':
+    'Tablas: {tables} · Registros: {planned}',
+  'app_shell.import_progress.loaded':
+    'Registros cargados: {loaded} de {planned}',
+  'app_shell.import_progress.proved':
+    'Tablas comprobadas: {proved} de {tables}',
+  'app_shell.import_progress.reason_engine': 'No se pudo conectar con tu IA.',
+  'app_shell.import_progress.reason_plan':
+    'El asistente no pudo planificar este libro.',
+  'app_shell.import_progress.reason_workbook':
+    'El libro necesita una corrección.',
+  'app_shell.import_progress.reason_other': 'Algo salió mal en este paso.',
   'app_shell.import.waiting_one':
     'Tienes {count} cambio pendiente. Aplícalo o descártalo antes de importar un libro.',
   'app_shell.import.waiting_other':

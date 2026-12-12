@@ -173,6 +173,7 @@ function protocolServer(
       return (await appServer.callTool({
         name: request.params.name,
         arguments: request.params.arguments,
+        signal: context.mcpReq.signal,
         principal: await resolvePrincipal(options.principal, context),
       })) as CallToolResult;
     } catch (error) {
