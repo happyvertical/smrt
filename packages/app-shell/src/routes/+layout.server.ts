@@ -108,6 +108,7 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
         modelCount,
         onboarding: settings.onboarding,
         templatePending,
+        waitingChanges: (changes?.count ?? 0) > 0,
       })
     )
       // The embed flag survives the redirect (the iframe header does anyway).

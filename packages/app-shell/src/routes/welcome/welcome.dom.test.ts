@@ -348,7 +348,14 @@ it('Choose a template lists the catalog; a detail view says what it creates; Add
   );
   expect(send).toHaveBeenCalledWith(
     '/api/shell/changes/apply',
-    expect.objectContaining({ method: 'POST' }),
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        expect: 'd1',
+        generation: 4,
+        welcomeAttempt: 'contacts:attempt',
+      }),
+    }),
   );
   expect(send).toHaveBeenCalledWith(
     '/api/shell/onboarding/complete?target=live',
@@ -378,6 +385,9 @@ it('refusing a template leaves onboarding open so the owner can choose a blank s
   await click(/^Contacts/);
   await click('Add to my app');
   expect(document.body.textContent).toContain('Other changes are waiting.');
+  expect(document.querySelector('a[href="/changes"]')?.textContent).toBe(
+    'Changes waiting',
+  );
   expect(
     send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
   ).toBe(false);
@@ -410,6 +420,33 @@ it('reopens the exact pending template after a reload and finishes without apply
   expect(
     send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
   ).toBe(true);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('finishes a verified published template absent from the catalog without staging or applying', async () => {
+  const send = stub();
+  await mountStep3(
+    send,
+    {
+      templates: [],
+      pendingTemplate: 'contacts',
+      publishedTemplateAttempt: 'contacts:attempt',
+    },
+    '',
+  );
+  await click('Continue');
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/onboarding/complete?target=live',
+    expect.objectContaining({
+      body: JSON.stringify({ start: 'template', attempt: 'contacts:attempt' }),
+    }),
+  );
+  expect(
+    send.mock.calls.some(
+      ([url]) =>
+        url === '/api/shell/templates' || url === '/api/shell/changes/apply',
+    ),
+  ).toBe(false);
   expect(navigation.goto).toHaveBeenCalledWith('/');
 });
 

@@ -7,10 +7,11 @@ import {
   asSettingsOwner,
   assistantSettings,
 } from '#lib/server/agent-cli/service.js';
+import { publishedWelcomeAttempt } from '#lib/server/changes.js';
 import { shellProfile } from '#lib/server/host.js';
 import { shellInferenceController } from '#lib/server/inference.js';
 import { ownedInference } from '#lib/server/inference-owned.js';
-import { principalFromLocals, requireOwner } from '#lib/server/owner.js';
+import { principalFromLocals, requireOwner, runAs } from '#lib/server/owner.js';
 import { listTemplateSummaries } from '#lib/server/templates.js';
 import type { PageServerLoad } from './$types';
 
@@ -18,9 +19,22 @@ export const load: PageServerLoad = async (event) => {
   const hosted = (await shellProfile()) === 'cloud';
   // Owner only; a refusal just means no key form (the welcome page itself is
   // gated by the layout).
-  const templatePending = requireOwner(principalFromLocals(event.locals))
-    .then((owner) => asSettingsOwner(owner, () => assistantSettings().read()))
-    .then((settings) => settings.onboardingTemplate?.split(':')[0] ?? null)
+  const templates = listTemplateSummaries();
+  const resume = requireOwner(principalFromLocals(event.locals))
+    .then(async (owner) => {
+      const { onboardingTemplate } = await asSettingsOwner(owner, () =>
+        assistantSettings().read(),
+      );
+      const pendingTemplate = onboardingTemplate?.split(':')[0] ?? null;
+      const publishedTemplateAttempt =
+        onboardingTemplate &&
+        !templates.some(({ id }) => id === pendingTemplate)
+          ? await runAs(owner, () =>
+              publishedWelcomeAttempt(onboardingTemplate),
+            )
+          : null;
+      return { pendingTemplate, publishedTemplateAttempt };
+    })
     .catch(() => null);
   const inference = await ownedInference(
     event.locals,
@@ -34,7 +48,7 @@ export const load: PageServerLoad = async (event) => {
   return {
     hosted,
     inference,
-    templates: listTemplateSummaries(),
-    pendingTemplate: await templatePending,
+    templates,
+    ...(await resume),
   };
 };

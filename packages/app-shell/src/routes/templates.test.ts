@@ -17,6 +17,7 @@ import {
   type AssistantConfigOptions,
   resolveAssistantOptions,
 } from '../lib/server/assistant/config.ts';
+import * as changesService from '../lib/server/changes.ts';
 import {
   changesState,
   discardChanges,
@@ -27,6 +28,7 @@ import {
 import { getHost } from '../lib/server/host.ts';
 import { mountOnboardingRoutes } from '../lib/server/onboarding.ts';
 import { mountTemplateRoutes } from '../lib/server/template-routes.ts';
+import * as templatesServer from '../lib/server/templates.ts';
 import { buildCatalog } from '../lib/server/templates.ts';
 import {
   applyWaiting,
@@ -36,6 +38,8 @@ import {
 } from '../lib/server/test-support.ts';
 import { load as loadLayout } from './+layout.server.ts';
 import { POST as applyRoute } from './api/shell/changes/apply/+server.ts';
+import { load as loadChangesPage } from './changes/+page.server.ts';
+import { load as loadWelcome } from './welcome/+page.server.ts';
 
 const routes = mountTemplateRoutes(() => buildCatalog({}));
 let h: ShellHarness;
@@ -176,24 +180,25 @@ describe.each([
       assistantPreferences.assistantSettings().read(),
     );
   const state = () => runAs(shell.owner, changesState);
-  const home = () =>
+  const home = (path = '/') =>
     loadLayout({
-      ...(request(shell.owner, 'GET', '/') as object),
+      ...(request(shell.owner, 'GET', path) as object),
       depends: () => {},
       cookies: { get: () => undefined },
-      fetch: async (path: string) => {
-        if (path.startsWith('/api/shell/describe')) {
+      fetch: async (endpoint: string) => {
+        if (endpoint.startsWith('/api/shell/describe')) {
           const description = await runAs(shell.owner, async () =>
             (await getHost()).describe(),
           );
           return Response.json(description);
         }
-        if (path === '/api/shell/changes') return Response.json(await state());
+        if (endpoint === '/api/shell/changes')
+          return Response.json(await state());
         return Response.json({ items: [], count: 0 });
       },
     } as never);
 
-  const apply = async () => {
+  const apply = async (welcomeAttempt?: string) => {
     await state();
     await flushChecks();
     const { digest, generation } = await state();
@@ -201,6 +206,7 @@ describe.each([
       request(shell.owner, 'POST', '/api/shell/changes/apply', {
         expect: digest,
         generation,
+        welcomeAttempt,
       }),
     );
   };
@@ -408,6 +414,167 @@ describe.each([
     expect((await select('contacts')).status).toBe(409);
     expect((await state()).liveVersion).toBe(revised.liveVersion);
     expect(await preferences()).toMatchObject({ onboarding: null });
+  });
+
+  it.each([
+    'blank',
+    'skip',
+  ] as const)('refuses a superseded Welcome Apply after %s even if approval was already recorded', async (choice) => {
+    const staged = await select('contacts');
+    const { result } = await staged.json();
+    const pending = await state();
+    const checked = {
+      expect: pending.digest,
+      generation: pending.generation,
+      welcomeAttempt: result.attempt,
+    };
+    await expect(
+      applyRoute(request(null, 'POST', '/api/shell/changes/apply', checked)),
+    ).resolves.toMatchObject({ status: 401 });
+    await expect(
+      applyRoute(
+        request(shell.member, 'POST', '/api/shell/changes/apply', checked),
+      ),
+    ).resolves.toMatchObject({ status: 403 });
+    await expect(
+      applyRoute(
+        request(
+          shell.owner,
+          'POST',
+          '/api/shell/changes/apply',
+          checked,
+          'https://cross.example',
+        ),
+      ),
+    ).resolves.toMatchObject({ status: 403 });
+    await expect(
+      applyRoute(
+        request(shell.owner, 'POST', '/api/shell/changes/apply', {
+          ...checked,
+          welcomeAttempt: 'invalid',
+        }),
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+
+    const recorded = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const requestApply = changesService.requestApply;
+    vi.spyOn(changesService, 'requestApply').mockImplementationOnce(
+      async (...args) => {
+        const approval = await requestApply(...args);
+        recorded.resolve();
+        await resume.promise;
+        return approval;
+      },
+    );
+    const stale = apply(result.attempt);
+    await Promise.race([
+      recorded.promise,
+      stale.then(() => {
+        throw new Error('Apply completed before the approval pause');
+      }),
+    ]);
+    try {
+      const changed =
+        choice === 'blank'
+          ? await complete({ start: 'blank' })
+          : await onboardingRoutes.skip(
+              request(shell.owner, 'POST', '/api/shell/onboarding/skip', {}),
+            );
+      expect(changed.status).toBe(200);
+    } finally {
+      resume.resolve();
+    }
+    expect((await stale).status).toBe(409);
+    expect((await apply(result.attempt)).status).toBe(409);
+    expect(await state()).toMatchObject({
+      cards: pending.cards,
+      liveVersion: pending.liveVersion,
+    });
+    expect((await apply()).status).toBe(200);
+  });
+
+  it('lets the owner reach Changes when a revised Welcome card needs review', async () => {
+    const staged = await select('contacts');
+    const { result } = await staged.json();
+    await runAs(shell.owner, () =>
+      editChangeCard(result.cardId, { label: 'People' }),
+    );
+    expect((await select('contacts')).status).toBe(409);
+    const parent = () => home('/changes');
+    const page = (who: Who) =>
+      loadChangesPage({
+        ...(request(who, 'GET', '/changes') as object),
+        parent,
+        depends: () => {},
+        cookies: { get: () => undefined },
+      } as never);
+    await expect(page(shell.owner)).resolves.toEqual({});
+    await expect(page(null)).rejects.toMatchObject({ status: 401 });
+    await expect(page(shell.member)).rejects.toMatchObject({ status: 403 });
+    if (profile === 'local')
+      await expect(home('/m/Contact')).rejects.toMatchObject({ status: 303 });
+    await discard();
+    expect((await select('contacts')).status).toBe(200);
+  });
+
+  it('resumes a published Welcome receipt after its catalog entry disappears', async () => {
+    const staged = await select('contacts');
+    const { result } = await staged.json();
+    const hidden = buildCatalog({});
+    hidden.hide('contacts', 'appointments');
+    const removed = mountTemplateRoutes(() => hidden, configured);
+    const resume = () =>
+      removed.add(
+        request(shell.owner, 'POST', '/api/shell/templates', {
+          id: 'contacts',
+          surface: 'welcome',
+        }),
+      );
+    const queued = await resume();
+    expect(queued.status).toBe(200);
+    expect((await queued.json()).result).toEqual(result);
+    expect((await apply(result.attempt)).status).toBe(200);
+    const before = await state();
+    vi.spyOn(templatesServer, 'listTemplateSummaries').mockImplementation(() =>
+      hidden.list(),
+    );
+    const welcome = (who: Who) =>
+      loadWelcome({
+        ...(request(who, 'GET', '/welcome') as object),
+        cookies: { get: () => undefined },
+        depends: () => {},
+      } as never);
+    expect(await welcome(shell.owner)).toMatchObject({
+      pendingTemplate: 'contacts',
+      publishedTemplateAttempt: result.attempt,
+    });
+    expect(await welcome(shell.member)).not.toHaveProperty(
+      'publishedTemplateAttempt',
+    );
+    expect(await welcome(null)).not.toHaveProperty('publishedTemplateAttempt');
+
+    const missing = await removed.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id: 'appointments',
+        surface: 'welcome',
+      }),
+    );
+    expect(missing.status).toBe(404);
+    const reply = await resume();
+    expect(reply.status).toBe(200);
+    expect((await reply.json()).result).toEqual({
+      status: 'applied',
+      attempt: result.attempt,
+    });
+    expect(
+      (await complete({ start: 'template', attempt: result.attempt })).status,
+    ).toBe(200);
+    expect(await state()).toEqual(before);
+    expect(await welcome(shell.owner)).toMatchObject({
+      pendingTemplate: null,
+      publishedTemplateAttempt: null,
+    });
   });
 
   it('requires an exact current Welcome receipt, refuses forged, manual and undone receipts', async () => {

@@ -53,6 +53,7 @@ export async function addWelcomeTemplate(
       data.result.cardId,
       changesApi,
       (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      data.result.attempt,
     );
   return data.result.attempt;
 }
@@ -61,6 +62,7 @@ async function applyTemplateCard(
   cardId: string | undefined,
   changesApi: ChangesApi,
   wait: (ms: number) => Promise<void>,
+  welcomeAttempt?: string,
 ): Promise<void> {
   let waiting = (await changesApi.get()).data;
   for (let i = 0; i < 40 && waiting.count > 0; i++) {
@@ -87,5 +89,8 @@ async function applyTemplateCard(
     );
   if (!waiting.canApply || waiting.blockers.length)
     throw new Error('This template cannot be added to your app right now.');
-  await changesApi.apply(waiting.digest, { generation: waiting.generation });
+  await changesApi.apply(waiting.digest, {
+    generation: waiting.generation,
+    ...(welcomeAttempt === undefined ? {} : { welcomeAttempt }),
+  });
 }

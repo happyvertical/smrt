@@ -97,7 +97,11 @@ export function createLocalizedChanges(
         ...w,
       }),
     /** `expect` is the digest of the state the owner reviewed (409: review again). */
-    apply: (expect: string, w: Write = {}, source?: 'chat') =>
+    apply: (
+      expect: string,
+      w: Write & { welcomeAttempt?: string } = {},
+      source?: 'chat',
+    ) =>
       call<{ id: string; status: string }>('/apply', 'POST', {
         expect,
         ...w,

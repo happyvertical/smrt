@@ -40,6 +40,7 @@ import {
 import { applySummary, CHANGES_WAITING_NAME } from '../ui/changes.ts';
 import { commandSummary, versionSummary } from '../ui/command-summary.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
+import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
 import {
   type ApplyNowInput,
   applyNowEligible,
@@ -1440,10 +1441,28 @@ async function welcomeTemplateApplied(owner: Principal, group: string) {
   return false;
 }
 
+/** Return the exact pending publish when the wizard has no current catalog entry. */
+export async function publishedWelcomeAttempt(expected: string) {
+  const owner = await assertOwner();
+  return serial(async () => {
+    const { onboardingTemplate: attempt } = await asSettingsOwner(owner, () =>
+      assistantSettings().read(),
+    );
+    if (attempt !== expected) return null;
+    await syncBatch(owner);
+    return (await welcomeTemplateApplied(
+      owner,
+      WELCOME_TEMPLATE_GROUP + attempt,
+    ))
+      ? attempt
+      : null;
+  });
+}
+
 /** Find or stage the owner's exact Welcome template operation under the changes lock. */
 export async function prepareWelcomeTemplate(
   id: string,
-  input: Pick<CardInput, 'commands' | 'summary'>,
+  template: () => Pick<CardInput, 'commands' | 'summary'> | undefined,
   { ready, priorAttempt }: { ready: boolean; priorAttempt?: string },
 ) {
   const owner = await assertOwner();
@@ -1487,6 +1506,8 @@ export async function prepareWelcomeTemplate(
       }
       throw otherChangesWait();
     }
+    const input = template();
+    if (!input) throw new EngineError('unknown template', 'not_found');
     if (!ready) throw new EngineError('Connect your AI first.', 'refused');
     const attempt = matching ?? `${id}:${randomUUID()}`;
     if (!matching)
@@ -2326,6 +2347,14 @@ export interface ApplyAction {
   digest: string;
   /** The engine's `replayDigest`, passed to `publishDraft` as its `expect`. */
   engineDigest: string;
+  /** Only Welcome's automatic Apply is bound to the still-current setup choice. */
+  welcomeAttempt?: string;
+}
+
+export interface ApplyRequestOptions {
+  generation?: unknown;
+  source?: unknown;
+  welcomeAttempt?: unknown;
 }
 
 /**
@@ -2387,6 +2416,33 @@ const REVIEW_AGAIN = (): EngineError =>
   );
 
 /**
+ * Must run inside the same changes queue as finishOnboarding. Manual Apply is
+ * independent of which Welcome choice the owner made.
+ */
+async function assertCurrentWelcomeApply(
+  owner: Principal,
+  attempt: string | undefined,
+  active: ChangeCard[],
+): Promise<void> {
+  if (attempt === undefined) return;
+  const { onboardingTemplate } = await asSettingsOwner(owner, () =>
+    assistantSettings().read(),
+  );
+  const [card] = active;
+  if (
+    onboardingTemplate !== attempt ||
+    active.length !== 1 ||
+    card.cardGroup !== WELCOME_TEMPLATE_GROUP + attempt ||
+    Number(card.revision) !== 1
+  )
+    throw new EngineError(
+      'Welcome has changed. Review the waiting changes before applying them.',
+      'refused',
+      { reason: 'changed' },
+    );
+}
+
+/**
  * Record the `apply-batch` Approval for the digest the owner reviewed (`expect`
  * is required). A fresh exact check must still produce that digest, else 409
  * (review again). Called only by `applyOwnBatch` (approvals.ts).
@@ -2394,7 +2450,7 @@ const REVIEW_AGAIN = (): EngineError =>
 export function requestApply(
   expect: unknown,
   requestedBy: string,
-  opts: { generation?: unknown; source?: unknown } = {},
+  opts: ApplyRequestOptions = {},
 ): Promise<PendingApproval> {
   return (async () => {
     const owner = await assertOwner();
@@ -2403,6 +2459,12 @@ export function requestApply(
         'expect must be the digest of the changes you reviewed',
         'invalid',
       );
+    const { welcomeAttempt } = opts;
+    if (
+      welcomeAttempt !== undefined &&
+      !isWelcomeTemplateAttempt(welcomeAttempt)
+    )
+      throw new EngineError('invalid template attempt', 'invalid');
     return serial(async () => {
       const batch = await syncBatch(owner);
       if (!batch || !(await cardsOf(batch.id as string)).some(isActive))
@@ -2416,6 +2478,7 @@ export function requestApply(
       checkGeneration(batch, opts.generation);
       const host = await workingCopy(batch, owner);
       const { check, digest, active } = await freshCheck(batch, owner, host);
+      await assertCurrentWelcomeApply(owner, welcomeAttempt, active);
       if (digest !== expect) {
         // Keep what the fresh check found, so the next state read shows the
         // digest the owner must review and a retry with it succeeds.
@@ -2460,6 +2523,7 @@ export function requestApply(
         generation: Number(batch.generation),
         digest,
         engineDigest: check.engineDigest as string,
+        ...(welcomeAttempt === undefined ? {} : { welcomeAttempt }),
       };
       const n = active.length;
       return requestApproval(
@@ -2507,8 +2571,9 @@ export function applyApproved(
         );
       if (Number(batch.generation) !== action.generation) throw REVIEW_AGAIN();
       const host = await workingCopy(batch, owner);
-      const { check, digest } = await freshCheck(batch, owner, host);
+      const { check, digest, active } = await freshCheck(batch, owner, host);
       if (digest !== action.digest) throw REVIEW_AGAIN();
+      await assertCurrentWelcomeApply(owner, action.welcomeAttempt, active);
       scheduler.cancel(batch.id as string);
       const result = await publishApproved(
         { draftId: action.draftId, digest: check.engineDigest as string },

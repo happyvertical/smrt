@@ -50,6 +50,8 @@ const {
     accent?: AccentSwatch | null;
     templates?: TemplateSummary[];
     pendingTemplate?: string | null;
+    publishedTemplateAttempt?: string | null;
+    changes?: { count: number } | null;
     inference?: {
       defaults: ComponentProps<typeof ApiKeyForm>['defaults'];
       providers: ComponentProps<typeof ApiKeyForm>['providers'];
@@ -62,6 +64,9 @@ const hosted = $derived(data?.hosted === true || hostedSeen);
 // 1. choose a look, 2. connect your AI, 3. how to start.
 const requestedStep = page.url.searchParams.get('step');
 const pendingTemplate = untrack(() => data?.pendingTemplate ?? null);
+const publishedTemplateAttempt = untrack(
+  () => data?.publishedTemplateAttempt ?? null,
+);
 const initialTemplate = untrack(() =>
   data?.templates?.some(({ id }) => id === pendingTemplate)
     ? pendingTemplate
@@ -77,8 +82,12 @@ let keyForm = $state(false);
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
 // Step 3: the three ways to start, and the sub-view one of them opens.
-let startView = $state<'options' | 'import' | 'template'>(
-  initialTemplate ? 'template' : 'options',
+let startView = $state<'options' | 'import' | 'template' | 'resume'>(
+  publishedTemplateAttempt
+    ? 'resume'
+    : initialTemplate
+      ? 'template'
+      : 'options',
 );
 // Whether an AI is connected (null until known): every way of starting needs it.
 let aiConnected = $state<boolean | null>(null);
@@ -90,6 +99,7 @@ let fileInput: HTMLInputElement | undefined = $state();
 let workbookStart = $state<{ name: string; navigationFailed?: boolean }>();
 let busy = $state(false);
 let error = $state('');
+let reviewTemplateChanges = $state(false);
 let heading: HTMLHeadingElement | undefined = $state();
 
 async function refreshAi() {
@@ -144,16 +154,19 @@ function backToStart() {
   error = '';
 }
 
-async function applyTemplate(id: string) {
+async function applyTemplate(id: string, publishedAttempt?: string) {
   if (busy) return;
   busy = true;
   error = '';
+  reviewTemplateChanges = false;
   try {
-    const attempt = await addWelcomeTemplate(
-      id,
-      changesApi,
-      appliedTemplate?.id === id ? appliedTemplate.attempt : undefined,
-    );
+    const attempt =
+      publishedAttempt ??
+      (await addWelcomeTemplate(
+        id,
+        changesApi,
+        appliedTemplate?.id === id ? appliedTemplate.attempt : undefined,
+      ));
     appliedTemplate = { id, attempt };
     await completeTemplate(attempt);
     await invalidateAll();
@@ -164,6 +177,10 @@ async function applyTemplate(id: string) {
       e instanceof OnboardingError || (e instanceof Error && e.message)
         ? e.message
         : shellT(ShellM['app_shell.welcome.template_failed']);
+    reviewTemplateChanges = await changesApi
+      .get()
+      .then(({ data }) => data.count > 0)
+      .catch(() => false);
   } finally {
     busy = false;
   }
@@ -383,6 +400,14 @@ async function skip() {
     {#if !workbookStart}
       <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
     {/if}
+  {:else if startView === 'resume' && pendingTemplate && publishedTemplateAttempt}
+    <p>{shellT(ShellM["app_shell.page.applied_your_app_is_live"])}</p>
+    <button
+      type="button"
+      class="smrt-app-shell__btn smrt-app-shell__btn-primary"
+      onclick={() => applyTemplate(pendingTemplate, publishedTemplateAttempt)}
+      disabled={busy}
+    >{shellT(ShellM["app_shell.welcome.continue"])}</button>
   {:else if startView === 'template'}
     <section class="smrt-app-shell__card" aria-labelledby="template-intro">
       <p id="template-intro">{shellT(ShellM["app_shell.welcome.template_intro"])}</p>
@@ -433,6 +458,9 @@ async function skip() {
   </div>
 
   <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{localizeStoredMessage(error,shellT)}</p>
+  {#if step === 3 && (reviewTemplateChanges || (data?.changes?.count && (startView === 'template' || pendingTemplate)))}
+    <a class="smrt-app-shell__btn" href="/changes">{shellT(ShellM["app_shell.page.changes_waiting"])}</a>
+  {/if}
 </main>
 
 <style>

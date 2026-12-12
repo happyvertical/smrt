@@ -35,9 +35,8 @@ export function mountTemplateRoutes(
     add: guarded(async (event) => {
       const owner = await ownerOf(event);
       const body = await readJson(event.request);
-      const entry =
-        typeof body.id === 'string' ? catalog().get(body.id) : undefined;
-      if (!entry) throw new HttpError(404, 'unknown template');
+      const { id } = body;
+      if (typeof id !== 'string') throw new HttpError(404, 'unknown template');
       try {
         if (body.surface === 'welcome') {
           const attempt = body.attempt;
@@ -46,16 +45,22 @@ export function mountTemplateRoutes(
           const ready = await isOnboardingReady(owner, config);
           const result = await runAs(owner, () =>
             prepareWelcomeTemplate(
-              entry.id,
-              {
-                commands: templateCommands(entry),
-                summary: `Add ${entry.name}`,
+              id,
+              () => {
+                const entry = catalog().get(id);
+                if (!entry) return undefined;
+                return {
+                  commands: templateCommands(entry),
+                  summary: `Add ${entry.name}`,
+                };
               },
               { ready, priorAttempt: attempt },
             ),
           );
           return json({ action: 'addTemplate', result });
         }
+        const entry = catalog().get(id);
+        if (!entry) throw new HttpError(404, 'unknown template');
         const result = await runAs(owner, () =>
           withScope(scopeFor('live'), () =>
             addCommandsCard(

@@ -148,7 +148,13 @@ export function createLocalizedOnboardingClient(
     modelCount: number;
     onboarding: 'fresh' | 'skipped' | null;
     templatePending?: boolean;
+    waitingChanges?: boolean;
   }): boolean {
+    if (
+      input.pathname === '/changes' &&
+      (input.templatePending || input.waitingChanges)
+    )
+      return false;
     return (
       !NO_WELCOME.test(input.pathname) &&
       (input.templatePending === true ||

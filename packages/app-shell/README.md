@@ -372,10 +372,14 @@ hosted API connection and can start from blank or a template.
 A template starts one waiting card. Welcome compares the checked card and
 generation before using the ordinary owner Apply route. When other changes
 already wait, adding a template leaves those changes and onboarding intact.
-Back returns to the Start choices. After a template is queued, the wizard can
-reopen that choice from the saved attempt. It finishes only after the server
-verifies the corresponding publish. A retry after Apply or a failed completion
-write recognizes that same publish and leaves later waiting changes in place.
+Back returns to the Start choices. The Changes waiting link opens the owner's
+review page, where the owner can apply or discard waiting work before returning
+to Welcome. Picking Blank or Skip in another tab cancels Welcome's automatic
+Apply and leaves the card available for manual review. After a template is
+queued, the wizard can reopen that choice from the saved attempt. It finishes
+only after the server verifies the corresponding publish. A retry after Apply or
+a failed completion write recognizes that same publish, even if the template was
+removed from the catalog, and leaves later waiting changes in place.
 
 The outcome is stored as `onboarding` in the `assistant` preference
 (`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses).
