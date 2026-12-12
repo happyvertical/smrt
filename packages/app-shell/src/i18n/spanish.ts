@@ -71,6 +71,7 @@ export const spanishMessages = {
   'app_shell.model.read_only':
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
   'app_shell.appearance.colour': 'Color',
+  'app_shell.appearance.colour_default': 'Predeterminado',
   'app_shell.appearance.colour_fixed':
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',

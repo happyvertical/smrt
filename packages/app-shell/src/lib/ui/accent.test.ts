@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   accentCss,
+  accentSwatch,
   contrastRatio,
   parseHexColor,
   productAccent,
@@ -162,5 +163,35 @@ describe('default action colour', () => {
       },
     ]);
     expect(css).not.toMatch(/--smrt-app-shell-action:\s*#/);
+  });
+});
+
+describe('monochrome product accent', () => {
+  const env = {
+    SMRT_APP_SHELL_ACCENT: '#1a1a1a',
+    SMRT_APP_SHELL_ACCENT_DARK: '#e6e6e6',
+  };
+
+  it('keeps the text on its buttons and selected fill readable in both modes', () => {
+    const { light, dark } = productAccent(
+      env.SMRT_APP_SHELL_ACCENT,
+      env.SMRT_APP_SHELL_ACCENT_DARK,
+    );
+    if (!light || !dark) throw new Error('expected both modes');
+    expect([light.primary, dark.primary]).toEqual(['#1a1a1a', '#e6e6e6']);
+    for (const t of [light, dark]) {
+      expect(
+        contrastRatio(rgb(t.primary), rgb(t.onPrimary)),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(rgb(t.container), rgb(t.onContainer)),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('the colour row draws it per mode; no accent means no swatch', () => {
+    expect(accentSwatch(env)).toEqual({ light: '#1a1a1a', dark: '#e6e6e6' });
+    expect(accentSwatch({})).toBeNull();
+    expect(accentSwatch({ SMRT_APP_SHELL_ACCENT: 'red' })).toBeNull();
   });
 });

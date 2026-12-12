@@ -72,6 +72,7 @@ export const M = defineMessages({
   'app_shell.model.read_only':
     'You can view records in {model}. Ask the owner if you need to add a record.',
   'app_shell.appearance.colour': 'Colour',
+  'app_shell.appearance.colour_default': 'Default',
   'app_shell.appearance.colour_fixed':
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',

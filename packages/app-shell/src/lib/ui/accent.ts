@@ -192,6 +192,25 @@ export function accentCss(env: HostEnv = readEnv()): string {
   return rules.join('\n');
 }
 
+/** The accent as the colour row draws it; a mode without one is null. */
+export interface AccentSwatch {
+  light: string | null;
+  dark: string | null;
+}
+
+/**
+ * The product accent's primary colour in each mode (what the buttons use), or
+ * null when no usable accent is set. The colour row shows it as "Default".
+ */
+export function accentSwatch(env: HostEnv = readEnv()): AccentSwatch | null {
+  const { light, dark } = productAccent(
+    env.SMRT_APP_SHELL_ACCENT,
+    env.SMRT_APP_SHELL_ACCENT_DARK,
+  );
+  if (!light && !dark) return null;
+  return { light: light?.primary ?? null, dark: dark?.primary ?? null };
+}
+
 /** The `<style>` element for `css` (from {@link accentCss}), or '' for none. */
 export function accentStyleTag(css: string | undefined): string {
   return css ? `<style>${css}</style>` : '';

@@ -25,6 +25,7 @@ import AppearancePicker from '#lib/components/AppearancePicker.svelte';
 import ConnectAi from '#lib/components/ConnectAi.svelte';
 import TemplatePicker from '#lib/components/TemplatePicker.svelte';
 import type { TemplateSummary } from '#lib/templates/catalog.js';
+import type { AccentSwatch } from '#lib/ui/accent.js';
 import { addTemplate } from '#lib/ui/add-template.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import {
@@ -42,6 +43,7 @@ const {
 }: {
   data?: {
     hosted?: boolean;
+    accent?: AccentSwatch | null;
     templates?: TemplateSummary[];
     inference?: {
       defaults: ComponentProps<typeof ApiKeyForm>['defaults'];
@@ -253,7 +255,7 @@ async function skip() {
   {#if step === 1}
     <section class="smrt-app-shell__card" aria-labelledby="look-intro">
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
-      <AppearancePicker />
+      <AppearancePicker accent={data?.accent ?? null} />
     </section>
   {:else if step === 2}
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">

@@ -45,6 +45,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Colour',
     },
     {
+      key: 'app_shell.appearance.colour_default',
+      locale: 'en',
+      template: 'Default',
+    },
+    {
       key: 'app_shell.appearance.colour_fixed',
       locale: 'en',
       template: 'The HappyVertical look keeps its own colours.',

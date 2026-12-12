@@ -92,4 +92,12 @@ describe('appearance', () => {
     });
     expect((await call(h.owner, 'GET')).body.palette).toBe('teal');
   });
+
+  it('a null palette clears the pick (back to the product default colour)', async () => {
+    await call(h.owner, 'PUT', { palette: 'teal' });
+    const res = await call(h.owner, 'PUT', { palette: null });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ palette: null, saved: true });
+    expect((await call(h.owner, 'GET')).body.palette).toBeNull();
+  });
 });

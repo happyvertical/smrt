@@ -49,7 +49,7 @@ export function mountAppearanceRoutes(
       const patch: {
         theme?: Appearance['preset'];
         colorScheme?: Appearance['colorScheme'];
-        palette?: string;
+        palette?: string | null;
       } = {};
       if (body.theme !== undefined) {
         if (!isThemePreset(body.theme))
@@ -61,12 +61,14 @@ export function mountAppearanceRoutes(
           throw new HttpError(400, 'unknown colour scheme');
         patch.colorScheme = body.colorScheme;
       }
-      if (body.palette !== undefined) {
+      // `null` clears the owner's pick: back to the product's default colour.
+      if (body.palette === null) patch.palette = null;
+      else if (body.palette !== undefined) {
         if (!isPaletteId(body.palette))
           throw new HttpError(400, 'unknown palette');
         patch.palette = body.palette;
       }
-      if (!patch.theme && !patch.colorScheme && !patch.palette)
+      if (!patch.theme && !patch.colorScheme && patch.palette === undefined)
         throw new HttpError(400, 'nothing to save');
       await asSettingsOwner(owner, () => assistantSettings().write(patch));
       return json(await current(owner));

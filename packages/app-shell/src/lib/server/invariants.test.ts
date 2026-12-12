@@ -160,6 +160,7 @@ function layoutPolicyBody(raw: string): string | null {
             'direction',
             'productName',
             'accentCss',
+            'accent',
             'appearance',
           ].includes(node.name.text)
         ),

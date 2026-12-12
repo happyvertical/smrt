@@ -11,7 +11,10 @@ import { readLimitNotices } from '#lib/server/limit-notices.js';
 import { productManual } from '#lib/server/manual.js';
 import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
 import { staffDescription } from '#lib/server/staff-access.js';
-import { accentCss as productAccentCss } from '#lib/ui/accent.js';
+import {
+  accentCss as productAccentCss,
+  accentSwatch as productAccentSwatch,
+} from '#lib/ui/accent.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
 import { loadAttention, loadChanges, loadDescription } from '#lib/ui/load.js';
@@ -159,6 +162,7 @@ export const load: LayoutServerLoad = async (event) => {
   const productName = hostProductName();
   // The product's accent colour (config), as CSS the layout puts in <head>.
   const accentCss = productAccentCss();
+  const accent = productAccentSwatch();
   // The look: the owner's saved choice over the product's default theme
   // (`SMRT_APP_SHELL_THEME`), rendered on the server so nothing flashes.
   const viewer = principalFromLocals(event.locals);
@@ -174,6 +178,7 @@ export const load: LayoutServerLoad = async (event) => {
     direction,
     productName,
     accentCss,
+    accent,
     appearance,
   };
 };

@@ -248,7 +248,12 @@ export function createAssistantSettings(
     },
 
     /** Merge `patch` into the owner's tenant-level choice. */
-    async write(patch: AssistantPreferences): Promise<AssistantSettings> {
+    async write(
+      patch: Omit<AssistantPreferences, 'palette'> & {
+        /** `null` clears the pick. */
+        palette?: string | null;
+      },
+    ): Promise<AssistantSettings> {
       const s = await store();
       for (let attempt = 0; ; attempt++) {
         const state = await s.load(
@@ -258,7 +263,8 @@ export function createAssistantSettings(
         const next = {
           ...((state.tenant.payload as AssistantPreferences | null) ?? {}),
           ...patch,
-        };
+        } as AssistantPreferences & { palette?: string | null };
+        if (next.palette === null) delete next.palette;
         const result = await s.save(
           ASSISTANT_PREFERENCE_KIND,
           ASSISTANT_PREFERENCE_SURFACE,
