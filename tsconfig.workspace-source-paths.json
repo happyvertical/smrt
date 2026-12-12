@@ -1048,8 +1048,20 @@
       "@happyvertical/smrt-projects/playground": [
         "./packages/projects/src/playground.ts"
       ],
+      "@happyvertical/smrt-projects/questions": [
+        "./packages/projects/src/questions.ts"
+      ],
+      "@happyvertical/smrt-projects/questions/cli": [
+        "./packages/projects/src/questions/cli.ts"
+      ],
+      "@happyvertical/smrt-projects/questions/operations": [
+        "./packages/projects/src/questions/operations.ts"
+      ],
       "@happyvertical/smrt-projects/svelte": [
         "./packages/projects/src/svelte/index.ts"
+      ],
+      "@happyvertical/smrt-projects/svelte/questions": [
+        "./packages/projects/src/svelte/questions/index.ts"
       ],
       "@happyvertical/smrt-projects/ui": [
         "./packages/projects/src/ui.ts"
