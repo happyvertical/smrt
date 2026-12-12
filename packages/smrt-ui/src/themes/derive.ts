@@ -181,6 +181,7 @@ export function generateBaselineVariables(
   const rim = `inset 0 1px 0 var(${prefix}-glass-edge)`;
   // Composite translucent fills over the scheme ground. Dropping alpha would
   // turn a light recessed well into dark grey and destroy its boundary contrast.
+  const groundColor = colors.background ?? colors.surface;
   const opaque = (value: string): string => {
     const mix = value.match(
       /color-mix\(in srgb, (#[\da-f]+) ([\d.]+)%, transparent\)/i,
@@ -191,10 +192,10 @@ export function generateBaselineVariables(
       .split(/[\s,/]+/)
       .filter(Boolean);
     const alpha = mix ? Number(mix[2]) / 100 : Number(channels?.[3] ?? 1);
-    const ground = hexToRgb(colors.background);
+    const ground = hexToRgb(groundColor);
     return [r, g, b].every(Number.isFinite)
       ? `rgb(${[r, g, b].map((channel, i) => Math.round(channel * alpha + [ground.r, ground.g, ground.b][i] * (1 - alpha))).join(' ')})`
-      : colors.background;
+      : groundColor;
   };
   const shadowColor =
     theme.shadowColor?.[scheme] ?? toRgbTriplet(colors.shadow);
