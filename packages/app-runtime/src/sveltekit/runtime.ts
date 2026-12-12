@@ -1714,7 +1714,13 @@ export function composeSmrtSvelteKitRuntime(
         event,
         response,
         renewalSession,
-        { ...options.session, cookieName: sessionCookieName() },
+        {
+          cookieName: sessionCookie.name,
+          cookiePath: sessionCookie.path,
+          cookieDomain: sessionCookie.domain,
+          cookieSameSite: sessionCookie.sameSite,
+          cookieSecure: sessionCookie.secure,
+        },
         service,
       );
     } catch (error) {

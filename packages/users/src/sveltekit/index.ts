@@ -532,6 +532,10 @@ export function createSessionCookieRenewer(ttl: SessionTtl) {
     // fresh liveness check, preserving other response headers/cookies.
     const maxAge = cookieMaxAgeUntil(expiresAt);
     if (maxAge === 0) return response;
+    // An upstream TLS terminator may leave an HTTP URL here. Let the
+    // framework apply its cookie security default in that case.
+    const secureByProtocol = event.url.protocol === 'https:' ? true : undefined;
+    const secure = options.cookieSecure ?? secureByProtocol;
     const headers = new Headers(response.headers);
     headers.append(
       'set-cookie',
@@ -539,7 +543,7 @@ export function createSessionCookieRenewer(ttl: SessionTtl) {
         path: options.cookiePath ?? '/',
         domain: options.cookieDomain,
         httpOnly: true,
-        secure: options.cookieSecure ?? event.url.protocol === 'https:',
+        ...(secure !== undefined ? { secure } : {}),
         sameSite: options.cookieSameSite ?? 'lax',
         maxAge,
       }),

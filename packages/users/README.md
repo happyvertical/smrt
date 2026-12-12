@@ -499,8 +499,9 @@ sessions with an idle or absolute time limit always have a finite lifetime.
 Set `renewOnUse: true` on `createSessionHandler` to renew browser sessions and
 reissue their cookies. Applications using `createSmrtSvelteKitRuntime` can set
 `session.renewOnUse`. Supply the same cookie name, domain, path, and security
-attributes as the sign-in flow. `autoExtend` alone continues to update only
-the stored session. Browser cookies are capped at 400 days, including those
+attributes as the sign-in flow. With `cookieSecure` unset, HTTPS renewals keep
+`Secure` and HTTP requests use SvelteKit's cookie default. `autoExtend` alone
+continues to update only the stored session. Browser cookies are capped at 400 days, including those
 used for explicit non-expiring sessions. Sign-out and explicit revocation
 still end the stored session.
 

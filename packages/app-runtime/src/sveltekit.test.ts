@@ -3068,18 +3068,22 @@ describe('app-scoped session cookies', () => {
     });
     await runAction(createOwnerSetupPage(runtime), claim);
     const cookie = claim.setCookies[0];
-    const event = testEvent('http://127.0.0.1:4960/', {
+    const event = testEvent('http://proxy.example.com/', {
       cookies: { [cookie.name]: cookie.value },
     });
-    const serialize = vi
-      .spyOn(event.cookies, 'serialize')
-      .mockReturnValue(`${cookie.name}=${cookie.value}; Max-Age=300`);
+    const serialize = vi.fn(
+      (name: string, value: string, options: Record<string, unknown>) =>
+        `${name}=${value}; Max-Age=${options.maxAge}${options.secure === false ? '' : '; Secure'}`,
+    );
     const response = await runtime.handle({
-      event: event as unknown as Parameters<Handle>[0]['event'],
+      event: {
+        ...event,
+        cookies: { ...event.cookies, serialize },
+      } as unknown as Parameters<Handle>[0]['event'],
       resolve: async () => new Response('ok'),
     });
     expect(response.headers.getSetCookie()).toContain(
-      `${cookie.name}=${cookie.value}; Max-Age=300`,
+      `${cookie.name}=${cookie.value}; Max-Age=300; Secure`,
     );
     expect(serialize).toHaveBeenCalledWith(
       cookie.name,
@@ -3089,6 +3093,7 @@ describe('app-scoped session cookies', () => {
         httpOnly: true,
       }),
     );
+    expect(serialize.mock.calls[0]?.[2]).not.toHaveProperty('secure');
   });
 
   it('isolates two installations on one browser host and migrates only a verified legacy session', async () => {
