@@ -2375,6 +2375,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your import is ready to review',
     },
     {
+      key: 'app_shell.import_progress.ai_planning',
+      locale: 'en',
+      template: 'AI is planning the import',
+    },
+    {
       key: 'app_shell.import_progress.failed',
       locale: 'en',
       template: 'The import could not finish',
@@ -5323,6 +5328,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Connect an AI',
     },
     {
+      key: 'app_shell.welcome.import_file_accepted',
+      locale: 'en',
+      template: '{name} was accepted.',
+    },
+    {
       key: 'app_shell.welcome.import_later',
       locale: 'en',
       template:
@@ -5333,6 +5343,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Connect an AI first. Every way of starting uses the assistant.',
+    },
+    {
+      key: 'app_shell.welcome.open_import',
+      locale: 'en',
+      template: 'Open import',
     },
     {
       key: 'app_shell.welcome.option_blank_line',
@@ -5378,6 +5393,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.welcome.skipped',
       locale: 'en',
       template: 'skipped',
+    },
+    {
+      key: 'app_shell.welcome.starting_import_file',
+      locale: 'en',
+      template: 'Starting import for {name}',
     },
     {
       key: 'app_shell.welcome.step_connect',

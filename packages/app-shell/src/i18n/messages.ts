@@ -91,6 +91,9 @@ export const M = defineMessages({
     'Drop a spreadsheet here, or choose a file',
   'app_shell.welcome.drop_to_import': 'Drop to import',
   'app_shell.welcome.choose_file': 'Choose file',
+  'app_shell.welcome.starting_import_file': 'Starting import for {name}',
+  'app_shell.welcome.import_file_accepted': '{name} was accepted.',
+  'app_shell.welcome.open_import': 'Open import',
   'app_shell.welcome.import_later':
     'You can import spreadsheets any time later, from Import workbook in the menu.',
   'app_shell.assistant_panel.kickoff_message':
@@ -1301,6 +1304,7 @@ export const M = defineMessages({
   'app_shell.import.elapsed_one': 'Still working · {count} second elapsed',
   'app_shell.import.elapsed_other': 'Still working · {count} seconds elapsed',
   'app_shell.import_progress.title_file': 'Importing {name}',
+  'app_shell.import_progress.ai_planning': 'AI is planning the import',
   'app_shell.import_progress.title': 'Importing your workbook',
   'app_shell.import_progress.paused': 'Import paused',
   'app_shell.import_progress.ready': 'Ready to review — passed its checks',

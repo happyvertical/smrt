@@ -114,7 +114,11 @@ refusal, hidden provenance, and 10,000-row load/publish rehearsal.
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
 owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
 covers picker/refusals, progress/controls, label-only proof review and settings.
-Welcome's DOM test covers completing onboarding directly into `/import`.
+Welcome acknowledges the selected filename while onboarding and upload run.
+An accepted upload goes to `/import`, where the running planning step names
+the AI work. If navigation from Welcome fails, its recovery link opens the
+accepted import. Welcome's DOM test covers this handoff and retry after a
+rejected upload.
 All run under package `test` on Node 26/in-process SQLite or Svelte 5/jsdom.
 New capability: no bug-fix base comparison; browser visual QA belongs to integration.
 

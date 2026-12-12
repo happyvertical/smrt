@@ -16,7 +16,7 @@ const { completeFresh, OnboardingError, skipOnboarding } = $derived(
   createLocalizedOnboardingClient(shellT, shellI18n.locale),
 );
 
-import { Stepper } from '@happyvertical/smrt-ui';
+import { Progress, Stepper } from '@happyvertical/smrt-ui';
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
 import { type ComponentProps, onMount, tick } from 'svelte';
@@ -73,6 +73,7 @@ let needAi = $state(false);
 let templateSelected = $state<string | null>(null);
 let dragging = $state(false);
 let fileInput: HTMLInputElement | undefined = $state();
+let workbookStart = $state<{ name: string; navigationFailed?: boolean }>();
 let busy = $state(false);
 let error = $state('');
 let heading: HTMLHeadingElement | undefined = $state();
@@ -164,7 +165,7 @@ async function finish(kickoff = false) {
 // Hand a dropped or chosen workbook to the importer the Import page uses: the
 // same endpoint and the same file type and size limits.
 async function importFile(file: File | undefined) {
-  if (!file || busy) return;
+  if (!file || busy || workbookStart) return;
   error = '';
   if (!file.name.toLowerCase().endsWith('.xlsx')) {
     error = ShellM['app_shell.page.choose_an_excel_workbook_saved_as_xlsx'];
@@ -177,7 +178,7 @@ async function importFile(file: File | undefined) {
       ];
     return;
   }
-  busy = true;
+  workbookStart = { name: file.name };
   try {
     await completeFresh();
     const response = await fetch('/api/shell/import', {
@@ -189,21 +190,28 @@ async function importFile(file: File | undefined) {
       },
       body: file,
     });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok)
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
       throw new Error(
         body.error ??
           shellT(ShellM['app_shell.page.the_import_could_not_start']),
       );
-    await invalidateAll();
-    await goto('/import');
+    }
   } catch (e) {
+    workbookStart = undefined;
     error =
       e instanceof Error
         ? e.message
         : ShellM['app_shell.page.the_import_could_not_start_please_try_again'];
-  } finally {
-    busy = false;
+    return;
+  }
+
+  try {
+    await invalidateAll();
+    await goto('/import');
+  } catch {
+    // The workbook is already saved. Open its job without uploading again.
+    workbookStart = { name: file.name, navigationFailed: true };
   }
 }
 
@@ -233,14 +241,15 @@ async function skip() {
         current={String(step)}
         skippedLabel={shellT(ShellM['app_shell.welcome.skipped'])}
         steps={[
-          { id: '1', label: shellT(ShellM['app_shell.welcome.step_look']) },
+          { id: '1', label: shellT(ShellM['app_shell.welcome.step_look']), disabled: !!workbookStart },
           {
             id: '2',
             label: shellT(ShellM['app_shell.welcome.step_connect']),
             // Passed without an AI connected: not done.
             skipped: step > 2 && aiConnected === false,
+            disabled: !!workbookStart,
           },
-          { id: '3', label: shellT(ShellM['app_shell.welcome.step_start']) },
+          { id: '3', label: shellT(ShellM['app_shell.welcome.step_start']), disabled: !!workbookStart },
         ]}
         onselect={(id) => go(Number(id) as 1 | 2 | 3)}
       />
@@ -304,14 +313,28 @@ async function skip() {
       class="smrt-app-shell__card smrt-app-shell-welcome__drop"
       class:smrt-app-shell-welcome__drop-over={dragging}
       aria-label={shellT(ShellM["app_shell.welcome.drop_zone_label"])}
-      ondragover={(event) => { event.preventDefault(); dragging = true; }}
+      ondragover={(event) => { event.preventDefault(); dragging = !workbookStart; }}
       ondragleave={() => { dragging = false; }}
       ondrop={(event) => { event.preventDefault(); dragging = false; void importFile(event.dataTransfer?.files[0]); }}
     >
       <p class="smrt-app-shell-welcome__drop-text">
-        {dragging ? shellT(ShellM["app_shell.welcome.drop_to_import"]) : shellT(ShellM["app_shell.welcome.drop_a_spreadsheet"])}
+        {#if !workbookStart}
+          {dragging ? shellT(ShellM["app_shell.welcome.drop_to_import"]) : shellT(ShellM["app_shell.welcome.drop_a_spreadsheet"])}
+        {/if}
+        <span role="status">
+          {#if workbookStart}
+            {shellT(ShellM[workbookStart.navigationFailed ? 'app_shell.welcome.import_file_accepted' : 'app_shell.welcome.starting_import_file'], { name: workbookStart.name })}
+          {/if}
+        </span>
       </p>
-      <button type="button" class="smrt-app-shell__btn" onclick={() => fileInput?.click()} disabled={busy}>{shellT(ShellM["app_shell.welcome.choose_file"])}</button>
+      {#if workbookStart?.navigationFailed}
+        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-sveltekit-reload>{shellT(ShellM['app_shell.welcome.open_import'])}</a>
+      {:else}
+        {#if workbookStart}
+          <Progress label={shellT(ShellM['app_shell.page.import_progress'])} />
+        {/if}
+        <button type="button" class="smrt-app-shell__btn" onclick={() => fileInput?.click()} disabled={busy || !!workbookStart}>{shellT(ShellM["app_shell.welcome.choose_file"])}</button>
+      {/if}
       <input
         bind:this={fileInput}
         class="smrt-app-shell__sr-only"
@@ -319,7 +342,7 @@ async function skip() {
         tabindex="-1"
         aria-hidden="true"
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        disabled={busy}
+        disabled={busy || !!workbookStart}
         onchange={(event) => {
           const input = event.currentTarget;
           void importFile(input.files?.[0]);
@@ -327,7 +350,9 @@ async function skip() {
         }}
       />
     </section>
+    {#if !workbookStart}
       <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
+    {/if}
   {:else if startView === 'template'}
     <section class="smrt-app-shell__card" aria-labelledby="template-intro">
       <p id="template-intro">{shellT(ShellM["app_shell.welcome.template_intro"])}</p>
@@ -368,7 +393,7 @@ async function skip() {
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
     {:else if step === 3}
       {#if startView !== 'options'}
-        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy || !!workbookStart}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
       {/if}
     {:else if aiConnected === true}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
@@ -418,6 +443,7 @@ async function skip() {
   }
   .smrt-app-shell-welcome__drop-text {
     margin: 0;
+    overflow-wrap: anywhere;
   }
   .smrt-app-shell-welcome__options {
     display: grid;

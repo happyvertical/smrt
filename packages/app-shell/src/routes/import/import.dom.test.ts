@@ -335,6 +335,7 @@ it.each([
   expect(document.body.textContent).toContain(
     `${engine} could not plan this import`,
   );
+  expect(document.body.textContent).not.toContain('AI is planning the import');
   expect(document.body.textContent).not.toContain('findings below');
   expect(document.querySelector('a[href="/settings/assistant"]')).toBeTruthy();
   Array.from(document.querySelectorAll('button'))
@@ -404,7 +405,7 @@ it.each([
   expect(document.body.textContent).toContain('Resume import');
   expect(document.body.textContent).not.toContain('findings below');
 });
-it('polls each reported stage, retains completed stages and shows planning elapsed time', async () => {
+it('polls each reported stage and identifies AI planning with elapsed time', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
   const began = Date.now();
@@ -428,7 +429,7 @@ it('polls each reported stage, retains completed stages and shows planning elaps
   });
   await tick();
   for (const [stage, label] of [
-    ['planning', 'Planning the import'],
+    ['planning', 'AI is planning the import'],
     ['checking', 'Checking the plan'],
     ['loading', 'Loading your data'],
     ['proving', 'Proving the loaded data'],
@@ -447,6 +448,10 @@ it('polls each reported stage, retains completed stages and shows planning elaps
     if (stage === 'planning')
       expect(document.body.textContent).toContain(
         'Still working · 1 second elapsed',
+      );
+    else
+      expect(document.body.textContent).not.toContain(
+        'AI is planning the import',
       );
   }
   expect(

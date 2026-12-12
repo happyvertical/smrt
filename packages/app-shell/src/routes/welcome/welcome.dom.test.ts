@@ -191,6 +191,117 @@ it('choosing a file with the picker starts the import too', async () => {
   expect(navigation.goto).toHaveBeenCalledWith('/import');
 });
 
+it('acknowledges a workbook through onboarding, upload and accepted navigation, then links to the saved job if navigation fails', async () => {
+  const onboarding = Promise.withResolvers<Response>();
+  const upload = Promise.withResolvers<Response>();
+  const handoff = Promise.withResolvers<void>();
+  const fallback = stub();
+  const send = vi.fn((url: string) => {
+    if (url.startsWith('/api/shell/onboarding/complete'))
+      return onboarding.promise;
+    if (url === '/api/shell/import') return upload.promise;
+    return fallback(url);
+  });
+  await mountStep3(send);
+  await click(/^Import data/);
+  const file = new File(['x'], 'Quarterly budget.xlsx', { type: XLSX_TYPE });
+  await dropOn(file);
+
+  const progress = () =>
+    document.querySelector(
+      '[role="progressbar"][aria-label="Import progress"]',
+    );
+  expect(
+    document.querySelector('[role="status"]')?.textContent ?? '',
+  ).toContain('Starting import for Quarterly budget.xlsx');
+  expect(progress()).toBeTruthy();
+  expect(progress()?.hasAttribute('aria-valuenow')).toBe(false);
+  expect(
+    document.querySelector('[data-smrt-component="ImportProgress"]'),
+  ).toBeNull();
+  expect(button('Choose file')?.disabled).toBe(true);
+  expect(button(/Back$/)?.disabled).toBe(true);
+  expect(
+    document.querySelector<HTMLButtonElement>('nav button')?.disabled,
+  ).toBe(true);
+  expect(send).not.toHaveBeenCalledWith('/api/shell/import', expect.anything());
+
+  onboarding.resolve(new Response('{}'));
+  await vi.waitFor(() =>
+    expect(send).toHaveBeenCalledWith(
+      '/api/shell/import',
+      expect.objectContaining({ method: 'POST', body: file }),
+    ),
+  );
+  expect(progress()).toBeTruthy();
+  expect(navigation.goto).not.toHaveBeenCalled();
+  await dropOn(file);
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(1);
+
+  navigation.goto.mockImplementationOnce(() => handoff.promise);
+  upload.resolve(new Response(JSON.stringify({ import: {} }), { status: 202 }));
+  await vi.waitFor(() =>
+    expect(navigation.goto).toHaveBeenCalledWith('/import'),
+  );
+  expect(progress()).toBeTruthy();
+  handoff.reject(new Error('Navigation interrupted'));
+  await settle();
+
+  expect(progress()).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).toContain(
+    'Quarterly budget.xlsx was accepted.',
+  );
+  expect(document.querySelector('a[href="/import"]')?.textContent).toBe(
+    'Open import',
+  );
+  expect(button('Choose file')).toBeUndefined();
+  await dropOn(file);
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(1);
+});
+
+it('clears the pending state after a rejected upload and allows choosing the same file again', async () => {
+  const rejected = Promise.withResolvers<Response>();
+  const fallback = stub();
+  const send = vi.fn((url: string) => fallback(url));
+  await mountStep3(send);
+  await click(/^Import data/);
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error('Workbook picker did not render');
+  const file = new File(['x'], 'Retry.xlsx');
+  Object.defineProperty(input, 'files', { value: [file] });
+  send
+    .mockImplementationOnce(async () => new Response('{}'))
+    .mockImplementationOnce(() => rejected.promise);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  expect(document.querySelector('[role="progressbar"]')).toBeTruthy();
+  rejected.resolve(
+    new Response(
+      JSON.stringify({ error: 'The workbook could not be uploaded.' }),
+      { status: 400 },
+    ),
+  );
+  await settle();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'The workbook could not be uploaded.',
+  );
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).not.toContain(
+    'Retry.xlsx',
+  );
+  expect(input.disabled).toBe(false);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  expect(navigation.goto).toHaveBeenCalledWith('/import');
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(2);
+});
+
 it('another file type gets a friendly inline error and starts nothing', async () => {
   const send = stub();
   await mountStep3(send);
@@ -201,6 +312,7 @@ it('another file type gets a friendly inline error and starts nothing', async ()
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
     'Choose an Excel workbook saved as .xlsx.',
   );
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
   expect(navigation.goto).not.toHaveBeenCalled();
 });
 

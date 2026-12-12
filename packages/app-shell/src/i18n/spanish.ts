@@ -90,6 +90,10 @@ export const spanishMessages = {
     'Suelta una hoja de cálculo aquí o elige un archivo',
   'app_shell.welcome.drop_to_import': 'Suelta para importar',
   'app_shell.welcome.choose_file': 'Elegir archivo',
+  'app_shell.welcome.starting_import_file':
+    'Iniciando la importación de {name}',
+  'app_shell.welcome.import_file_accepted': 'Se aceptó {name}.',
+  'app_shell.welcome.open_import': 'Abrir importación',
   'app_shell.welcome.import_later':
     'Puedes importar hojas de cálculo en cualquier momento, desde Importar libro en el menú.',
   'app_shell.assistant_panel.kickoff_message':
@@ -1341,6 +1345,8 @@ export const spanishMessages = {
   'app_shell.import.elapsed_other':
     'Procesando · {count} segundos transcurridos',
   'app_shell.import_progress.title_file': 'Importando {name}',
+  'app_shell.import_progress.ai_planning':
+    'La IA está planificando la importación',
   'app_shell.import_progress.title': 'Importando tu libro',
   'app_shell.import_progress.paused': 'Importación en pausa',
   'app_shell.import_progress.ready':
