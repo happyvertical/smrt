@@ -426,18 +426,22 @@ it('saves a number setting through the owner route and shows its outcome', async
   expect(document.body.textContent).toContain('Import limit saved.');
 });
 it.each([
-  'Codex',
-  'Claude Code',
-  'ChatGPT',
-  'API-key inference',
-])('names %s after an engine failure and retries the saved upload', async (engine) => {
+  ['engine_transport', 'Check your network connection', false],
+  ['engine_timeout', 'did not respond in time', false],
+  ['engine_auth', 'Check your AI sign-in or API key', true],
+  ['engine_setup', 'Connect an AI in Settings', true],
+  ['engine_limit', 'reached a usage or request limit', false],
+  ['engine_unknown', 'could not finish planning this import', false],
+  ['engine_connection', 'could not finish planning this import', false],
+] as const)('explains %s and retries the saved upload', async (noteReason, explanation, settings) => {
   const current: ImportState = {
     ...ready(),
     state: 'failed',
     status: 'failed',
     step: 'failed',
     reason: 'engine',
-    engine,
+    noteReason,
+    note: 'Raw provider text: https://private.invalid?key=fixture',
     findings: [],
     plan: undefined,
     proof: undefined,
@@ -451,12 +455,17 @@ it.each([
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
-  expect(document.body.textContent).toContain(
-    `${engine} could not plan this import`,
+  expect(document.body.textContent).toContain(explanation);
+  expect(document.body.textContent).toContain('Your workbook is saved.');
+  expect(document.body.textContent).not.toContain('private.invalid');
+  expect(document.body.textContent).not.toContain(
+    'Your AI could not be reached',
   );
   expect(document.body.textContent).not.toContain('AI is planning the import');
   expect(document.body.textContent).not.toContain('findings below');
-  expect(document.querySelector('a[href="/settings/assistant"]')).toBeTruthy();
+  expect(!!document.querySelector('a[href="/settings/assistant"]')).toBe(
+    settings,
+  );
   Array.from(document.querySelectorAll('button'))
     .find((b) => b.textContent === 'Try again')
     ?.click();
@@ -585,7 +594,7 @@ it('offers a saved-file retry for a refused plan without blaming settings or sho
     state: 'failed',
     status: 'failed',
     reason: 'plan',
-    note: 'The assistant could not work out a plan for this workbook on “Orders”, column “Total”. It stumbled on translating a formula. Your workbook is saved. Try again to ask for a new plan.',
+    note: 'The assistant could not work out a plan for this workbook. It stumbled on translating a formula. Your workbook is saved. Try again to ask for a new plan.',
     proof: undefined,
   };
   vi.stubGlobal(
@@ -597,7 +606,7 @@ it('offers a saved-file retry for a refused plan without blaming settings or sho
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
-  expect(document.body.textContent).toContain('column “Total”');
+  expect(document.body.textContent).toContain('translating a formula');
   expect(document.body.textContent).toContain('Try again');
   expect(document.body.textContent).not.toContain('findings below');
   expect(document.body.textContent).not.toContain('tables[0].fields');
@@ -776,7 +785,7 @@ it('marks the stage that failed with a short reason and offers retry', async () 
   );
   const failedStep = document.querySelector('.smrt-stepper__failed');
   expect(failedStep?.textContent).toContain('Loading your data');
-  expect(failedStep?.textContent).toContain('Your AI could not be reached.');
+  expect(failedStep?.textContent).toContain('AI planning failed.');
   expect(failedStep?.querySelector('[role="progressbar"]')).toBeNull();
   expect(document.body.textContent).toContain('Try again');
 });

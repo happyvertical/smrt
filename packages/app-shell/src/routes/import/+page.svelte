@@ -212,8 +212,8 @@ async function action(name: string) {
       {:else}<p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>{/if}
       {#if currentNote !== undefined}<p role="status">{currentNote}</p>{/if}
       {#if current.status === 'failed' && (current.reason === 'engine' || current.reason === 'plan')}
-        {#if currentNote === undefined}<p>{current.reason === 'plan' ? shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"]) : shellT(ShellM["app_shell.page.could_not_plan_this_import_your_workbook_is_saved_64e250"], { value1: current.engine ?? shellT(ShellM["app_shell.page.your_ai_engine"]) })}</p>{/if}
-        {#if current.reason === 'engine'}<a href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
+        {#if currentNote === undefined}<p>{shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"])}</p>{/if}
+        {#if current.noteReason === 'engine_auth' || current.noteReason === 'engine_setup' || current.noteReason === 'restart_failed'}<a href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
         <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
         <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
       {:else if current.status === 'failed' && current.findings?.length}<p>{shellT(ShellM["app_shell.page.correct_the_workbook_using_the_findings_below_then_choose_the_corrected_fil"])}</p>{/if}

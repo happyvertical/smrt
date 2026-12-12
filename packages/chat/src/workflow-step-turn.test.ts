@@ -9,6 +9,7 @@ import {
 import { definePrompt, resolvePrompt } from '@happyvertical/smrt-prompts';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { AssistantTurnUserError } from './assistant-turn.js';
 import { chatClientForTracking } from './turn-tracking.js';
 import { runWorkflowStepTurn } from './workflow-step-turn.js';
 
@@ -168,6 +169,28 @@ it('propagates parent budget stops before starting an external engine', async ()
   expect(await getAiRun(db, run.id)).toMatchObject({
     status: 'stopped',
     stopReason: 'max_calls',
+  });
+});
+
+it('keeps a typed engine failure code without returning its message', async () => {
+  const { options } = await setup();
+  await expect(
+    runWorkflowStepTurn({
+      ...options,
+      selection: { engine: 'codex', tier: 'best' },
+      turnDriver: {
+        async run() {
+          throw new AssistantTurnUserError(
+            'Private provider detail',
+            'agent_cli_signed_out',
+          );
+        },
+      },
+    }),
+  ).rejects.toMatchObject({
+    name: 'AssistantTurnUserError',
+    code: 'agent_cli_signed_out',
+    message: 'The workflow planning turn did not finish.',
   });
 });
 

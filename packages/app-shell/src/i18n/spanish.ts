@@ -27,8 +27,18 @@ export const spanishMessages = {
     'No se pudo reiniciar la importación. Tu libro de trabajo está guardado. Comprueba que el seguimiento del uso de IA esté activado y que el asistente esté conectado. Luego vuelve a intentarlo o descarta la importación.',
   'app_shell.import.recovery_failed':
     'No se pudo recuperar la importación guardada. Descarta esta importación y vuelve a elegir el libro de trabajo.',
-  'app_shell.import.engine_connection_failure':
-    '{engine} no pudo planificar esta importación. Comprueba su conexión en los ajustes del Asistente y vuelve a intentarlo. Tu libro de trabajo está guardado.',
+  'app_shell.import.engine_unknown_failure':
+    'La IA no pudo terminar de planificar esta importación. Vuelve a intentarlo. Tu libro de trabajo está guardado.',
+  'app_shell.import.engine_auth_failure':
+    'Se denegó el acceso a la IA. Comprueba tu sesión o tu clave de API en los ajustes y vuelve a intentarlo. Tu libro de trabajo está guardado.',
+  'app_shell.import.engine_limit_failure':
+    'Tu IA alcanzó un límite de uso o de solicitudes. Vuelve a intentarlo más tarde o revisa tu plan de IA. Tu libro de trabajo está guardado.',
+  'app_shell.import.engine_setup_failure':
+    'Conecta una IA en los ajustes y vuelve a intentarlo. Tu libro de trabajo está guardado.',
+  'app_shell.import.engine_timeout_failure':
+    'La IA no respondió a tiempo. Vuelve a intentarlo. Tu libro de trabajo está guardado.',
+  'app_shell.import.engine_transport_failure':
+    'La aplicación no pudo conectarse a la IA. Comprueba tu conexión a la red y vuelve a intentarlo. Tu libro de trabajo está guardado.',
   'app_shell.changes.workbook_hold':
     'Aún se está comprobando la importación del libro. Vuelve a Importar para terminarla o descartarla.',
   'app_shell.changes.workbook_table_one':
@@ -1360,7 +1370,7 @@ export const spanishMessages = {
     'Registros cargados: {loaded} de {planned}',
   'app_shell.import_progress.proved':
     'Tablas comprobadas: {proved} de {tables}',
-  'app_shell.import_progress.reason_engine': 'No se pudo conectar con tu IA.',
+  'app_shell.import_progress.reason_engine': 'La planificación con IA falló.',
   'app_shell.import_progress.reason_plan':
     'El asistente no pudo planificar este libro.',
   'app_shell.import_progress.reason_workbook':

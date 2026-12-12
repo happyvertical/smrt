@@ -5,6 +5,28 @@ import type {
   UntranslatedFormula,
 } from '@happyvertical/smrt-spreadsheets/import';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
+export type ImportPlanFailureReason =
+  | 'engine_auth'
+  | 'engine_limit'
+  | 'engine_setup'
+  | 'engine_timeout'
+  | 'engine_transport'
+  | 'engine_unknown';
+
+export function safeImportPlanFailure(
+  reason: unknown,
+): ImportPlanFailureReason {
+  switch (reason) {
+    case 'engine_auth':
+    case 'engine_limit':
+    case 'engine_setup':
+    case 'engine_timeout':
+    case 'engine_transport':
+      return reason;
+    default:
+      return 'engine_unknown';
+  }
+}
 /** Real counts only: each is set where the importer measured it, never estimated. */
 export interface ImportCounts {
   sheets?: number;
@@ -27,7 +49,11 @@ export interface ImportState {
   stopReason: string | null;
   draftId: string | null;
   note?: string;
-  noteReason?: 'engine_connection' | 'restart_failed' | 'recovery_failed';
+  noteReason?:
+    | ImportPlanFailureReason
+    | 'engine_connection'
+    | 'restart_failed'
+    | 'recovery_failed';
   reason?: 'workbook' | 'plan' | 'engine' | 'budget' | 'paused' | 'app' | null;
   engine?: string;
   progress?: { stage: string; at: number }[];
@@ -52,18 +78,29 @@ export function createLocalizedImport(
 ) {
   function importNote(state: ImportState): string | undefined {
     switch (state.noteReason) {
-      case 'engine_connection':
-        return shellTranslate('app_shell.import.engine_connection_failure', {
-          engine:
-            state.engine ?? shellTranslate('app_shell.page.your_ai_engine'),
-        });
       case 'restart_failed':
         return shellTranslate('app_shell.import.restart_failed');
       case 'recovery_failed':
         return shellTranslate('app_shell.import.recovery_failed');
-      default:
-        return state.note;
     }
+    if (state.reason === 'engine') {
+      const failure = safeImportPlanFailure(state.noteReason);
+      switch (failure) {
+        case 'engine_auth':
+          return shellTranslate('app_shell.import.engine_auth_failure');
+        case 'engine_limit':
+          return shellTranslate('app_shell.import.engine_limit_failure');
+        case 'engine_setup':
+          return shellTranslate('app_shell.import.engine_setup_failure');
+        case 'engine_timeout':
+          return shellTranslate('app_shell.import.engine_timeout_failure');
+        case 'engine_transport':
+          return shellTranslate('app_shell.import.engine_transport_failure');
+        default:
+          return shellTranslate('app_shell.import.engine_unknown_failure');
+      }
+    }
+    return state.note;
   }
   const importStages: Record<string, string> = {
     reading: shellTranslate('app_shell.import.reading_the_workbook_150216'),

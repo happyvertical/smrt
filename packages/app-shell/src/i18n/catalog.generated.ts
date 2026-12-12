@@ -2205,10 +2205,40 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Still working · {count} seconds elapsed',
     },
     {
-      key: 'app_shell.import.engine_connection_failure',
+      key: 'app_shell.import.engine_auth_failure',
       locale: 'en',
       template:
-        '{engine} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.',
+        'AI access was denied. Check your AI sign-in or API key in Settings, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_limit_failure',
+      locale: 'en',
+      template:
+        'Your AI reached a usage or request limit. Try again later or check your AI plan. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_setup_failure',
+      locale: 'en',
+      template:
+        'Connect an AI in Settings, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_timeout_failure',
+      locale: 'en',
+      template:
+        'The AI did not respond in time. Try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_transport_failure',
+      locale: 'en',
+      template:
+        'The app could not connect to the AI. Check your network connection, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_unknown_failure',
+      locale: 'en',
+      template:
+        'The AI could not finish planning this import. Try again. Your workbook is saved.',
     },
     {
       key: 'app_shell.import.field_f45fc1',
@@ -2417,7 +2447,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.import_progress.reason_engine',
       locale: 'en',
-      template: 'Your AI could not be reached.',
+      template: 'AI planning failed.',
     },
     {
       key: 'app_shell.import_progress.reason_other',

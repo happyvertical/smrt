@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import {
   type AssistantTurnDriver,
+  AssistantTurnUserError,
   chatClientForTracking,
   runWorkflowStepTurn,
   type WorkflowStepTurnOptions,
@@ -12,6 +13,7 @@ import {
 } from '@happyvertical/smrt-chat/engines';
 import {
   createTrackedAiClient,
+  InferenceUnavailableError,
   type TrackedAiClient,
 } from '@happyvertical/smrt-core';
 import {
@@ -23,8 +25,10 @@ import {
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { AssistantEngineId } from '../assistant/events.ts';
+import type { ImportPlanFailureReason } from '../ui/import.ts';
 import { cliStatus } from './agent-cli/service.ts';
 import {
+  AssistantNotConfiguredError,
   resolveAssistantOptions,
   resolveChatGPTAssistantModel,
 } from './assistant/config.ts';
@@ -37,6 +41,73 @@ import {
 } from './chatgpt.ts';
 import { HttpError } from './http.ts';
 import type { Principal } from './owner.ts';
+
+const NETWORK_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EADDRNOTAVAIL',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'ENOTFOUND',
+  'UND_ERR_SOCKET',
+]);
+
+const TIMEOUT_CODES = new Set([
+  'AI_TIMEOUT',
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
+
+/** Classify positive evidence only. Routing's "transient" includes ambiguous
+ * SDK failures and cannot establish that the network was the cause. */
+export function importPlanFailure(
+  error: unknown,
+  engine: AssistantEngineId,
+): ImportPlanFailureReason {
+  if (
+    error instanceof AssistantNotConfiguredError ||
+    (error instanceof InferenceUnavailableError &&
+      (error.reason === 'unconfigured' || error.reason === 'off'))
+  )
+    return 'engine_setup';
+  if (error instanceof AssistantTurnUserError) {
+    if (engine === 'chatgpt') {
+      if (error.code === 'chatgpt_session_revoked') return 'engine_auth';
+      if (error.code === 'chatgpt_usage_limit') return 'engine_limit';
+    } else if (engine === 'codex' || engine === 'claude-code') {
+      if (error.code === 'agent_cli_missing') return 'engine_setup';
+      if (error.code === 'agent_cli_signed_out') return 'engine_auth';
+      if (error.code === 'timeout') return 'engine_timeout';
+    }
+    return 'engine_unknown';
+  }
+  if (engine !== 'api') return 'engine_unknown';
+  for (
+    let cause = error, depth = 0;
+    cause instanceof Error && depth < 6;
+    depth++
+  ) {
+    const { code, status, statusCode, context } = cause as Error & {
+      code?: string;
+      status?: number;
+      statusCode?: number;
+      context?: { originalError?: unknown };
+    };
+    // A chain's last error does not establish why every candidate failed.
+    if (code === 'INFERENCE_EXHAUSTED') break;
+    if (code === 'RATE_LIMIT' || (status ?? statusCode) === 429)
+      return 'engine_limit';
+    if (code === 'AUTH_ERROR' || [401, 403].includes(status ?? statusCode ?? 0))
+      return 'engine_auth';
+    if (code && TIMEOUT_CODES.has(code)) return 'engine_timeout';
+    if (code && NETWORK_CODES.has(code)) return 'engine_transport';
+    cause = cause.cause ?? context?.originalError;
+  }
+  return 'engine_unknown';
+}
 
 export interface ImportAssistantOptions {
   engine?: (owner: Principal) => Promise<AssistantEngineId>;
@@ -134,6 +205,7 @@ export function createImportAssistant(
     async plan(
       owner: Principal,
       input: {
+        engine?: AssistantEngineId;
         prompt: ResolvedPrompt;
         parent: WorkflowStepTurnOptions['tracking']['parent'];
         signal: AbortSignal;
@@ -141,7 +213,7 @@ export function createImportAssistant(
         tracked?: TrackedAiClient;
       },
     ) {
-      const engine = await engineOf(owner);
+      const engine = input.engine ?? (await engineOf(owner));
       const model =
         engine === 'chatgpt'
           ? await resolveChatGPTAssistantModel(owner, { tier: 'best' })
