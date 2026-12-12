@@ -148,11 +148,12 @@ async function submit(event: SubmitEvent) {
   }
   sending = true;
   alertKey = null;
+  const replay = replayableReport;
   try {
     const image = screenshot;
     const reportCategory = category;
     const withDiagnostics = includeDiagnostics;
-    let report = replayableReport;
+    let report = replay;
     if (!report) {
       // Snapshot host-provided fields and capture browser diagnostics once per intent.
       const submittedClientInfo = clientInfo && { ...clientInfo };
@@ -193,7 +194,9 @@ async function submit(event: SubmitEvent) {
     voiceNote = null;
     onsubmitted?.(result);
   } catch (caught) {
+    // A rejection on a replay doesn't determine whether the first write reached Work.
     if (
+      !replay &&
       caught instanceof SupportClientError &&
       (caught.status === 400 || caught.status === 413)
     ) {

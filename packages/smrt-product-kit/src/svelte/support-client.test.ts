@@ -527,17 +527,31 @@ describe('support Svelte client against the real kit handlers', () => {
 
   it('replays the whole report after a lost acknowledgement and gives changed or later reports fresh IDs', async () => {
     let loseReport = true;
+    let rejectReplay = false;
     let diagnosticsCaptures = 0;
-    const { api, browser } = createApp(undefined, (request) => {
-      if (
-        !loseReport ||
-        request.method !== 'POST' ||
-        !request.url.endsWith('/requests')
-      )
-        return false;
-      loseReport = false;
-      return true;
-    });
+    const { api, browser } = createApp(
+      undefined,
+      (request) => {
+        if (
+          !loseReport ||
+          request.method !== 'POST' ||
+          !request.url.endsWith('/requests')
+        )
+          return false;
+        loseReport = false;
+        return true;
+      },
+      (request) => {
+        if (
+          rejectReplay &&
+          request.method === 'POST' &&
+          request.url.endsWith('/requests')
+        ) {
+          rejectReplay = false;
+          return Response.json({ error: 'Body is too large' }, { status: 413 });
+        }
+      },
+    );
     const retryScope = {};
     const rendered = render(LocalizedSupport, {
       props: {
@@ -578,9 +592,14 @@ describe('support Svelte client against the real kit handlers', () => {
       diagnosticsExtra: () => ({ hostCapture: 'refreshed' }),
     });
     expect(preview()).toEqual(initialDiagnostics);
+    rejectReplay = true;
     await send();
-    const [, first, replay] = posts(); // The first request mints the guest session after a 401.
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(preview()).toEqual(initialDiagnostics);
+    await send();
+    const [, first, rejected, replay] = posts(); // The first request mints the guest session after a 401.
     expect(first?.body).toBeTruthy();
+    expect(rejected?.body).toBe(first?.body);
     expect(replay?.body).toBe(first?.body);
     expect(JSON.parse(first?.body ?? '{}').diagnostics.capturedAt).toBeTruthy();
     expect((await api.list()).submissions).toHaveLength(1);
