@@ -175,6 +175,10 @@ always waits. Details: [`docs/assistant-dock.md`](../../docs/assistant-dock.md).
 
 ## Assistant seams
 
+Node workers use the `./headless` entry for one principal-bound model/tool
+turn with explicit host tools and live operation RBAC. See
+[agents/headless-tool-turn.md](agents/headless-tool-turn.md).
+
 External turn drivers (`turnDriver`, `resolveTurnDriver`; chat keeps authorization,
 authoring, SSE and cancellation): [agents/turn-drivers.md](agents/turn-drivers.md).
 Durable owner approvals of destructive server tools: [agents/owner-approvals.md](agents/owner-approvals.md).

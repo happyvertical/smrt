@@ -235,6 +235,9 @@
       "@happyvertical/smrt-chat/engines": [
         "./packages/chat/src/engines.ts"
       ],
+      "@happyvertical/smrt-chat/headless": [
+        "./packages/chat/src/headless.ts"
+      ],
       "@happyvertical/smrt-chat/helper-preferences": [
         "./packages/chat/src/helper-preferences.ts"
       ],

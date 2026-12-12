@@ -59,6 +59,10 @@
       "types": "./dist/engines.d.ts",
       "import": "./dist/engines.js"
     },
+    "./headless": {
+      "types": "./dist/headless.d.ts",
+      "node": "./dist/headless.js"
+    },
     "./tool-summary": {
       "types": "./dist/tool-summary.d.ts",
       "import": "./dist/tool-summary.js"
