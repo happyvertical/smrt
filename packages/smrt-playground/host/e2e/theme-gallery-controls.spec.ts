@@ -142,3 +142,33 @@ for (const size of [
     }
   }
 }
+
+
+for (const density of ['comfortable', 'compact']) {
+  test(`virtualized table keeps phone card contents in their rows at ${density} density`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/theme-gallery?theme=native&virtual-cards=${density}`);
+    await expect(page.locator(ready)).toBeVisible();
+    const table = page.getByRole('table', { name: 'Quarterly accounts' });
+    const dataRows = table.locator('tbody tr');
+    await expect(dataRows).toHaveCount(4);
+    await expect.poll(() => dataRows.evaluateAll((rows) =>
+      rows.every((row, index) => {
+        const box = row.getBoundingClientRect();
+        const next = rows[index + 1]?.getBoundingClientRect();
+        const lastCell = row.lastElementChild?.getBoundingClientRect();
+        return (
+          box.height > 48 &&
+          lastCell !== undefined &&
+          lastCell.bottom <= box.bottom &&
+          (!next || box.bottom <= next.top)
+        );
+      })
+    )).toBe(true);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(table).toHaveAttribute('aria-rowcount', '5');
+    await expect(table.locator('[data-smrt-part="spacer"]')).toHaveCount(1);
+    await expect(table.locator('tbody tr:not([aria-hidden])')).toHaveCount(1);
+  });
+}

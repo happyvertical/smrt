@@ -560,11 +560,12 @@ colour scheme. The layout resolves the owner's saved choice on the server
 and applies it in an inline script before first paint.
 
 The first welcome step ("Choose a look") and Settings > Appearance let the
-owner choose a preset, a palette and Light / Dark / Match my computer. The
-choice applies to the whole page and is saved per owner through
+owner choose a preset, a palette and Light / Dark / Match my computer. Default
+clears the palette pick and restores the product or preset colours, including
+Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
 `GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
 relaunch on a different port, the owner preference takes priority over the
-product default and the browser cache.
+product default and the browser cache, even if browser storage is unavailable.
 
 ### Ask Help on desktop
 

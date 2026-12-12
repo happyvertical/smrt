@@ -127,6 +127,7 @@ export type {
   ResolvedScheme,
   SpacingScale,
   Theme,
+  ThemeAppearance,
   ThemeConfig,
   ThemeContext,
   ThemeDensity,

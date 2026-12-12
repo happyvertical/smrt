@@ -8,12 +8,13 @@ const template = readFileSync(
 );
 const state = {
   origin: 'http://127.0.0.1:49152',
+  protocol: 'http:',
   material: 'vibrancy',
   reduced: false,
   accent: '#007aff',
   text: '#000000',
 };
-function page(origin = state.origin, subframe = false, ready = true) {
+function page(href = state.origin, subframe = false, ready = true) {
   const attributes = new Map<string, string>();
   const properties = new Map<string, string>();
   const root = {
@@ -34,7 +35,11 @@ function page(origin = state.origin, subframe = false, ready = true) {
     addEventListener: (_name: string, listener: () => void) =>
       listeners.push(listener),
   };
-  const context = vm.createContext({ window, document, location: { origin } });
+  const context = vm.createContext({
+    window,
+    document,
+    location: new URL(href),
+  });
   return {
     attributes,
     properties,
@@ -80,6 +85,7 @@ describe('native appearance bridge', () => {
       'http://127.0.0.1:49153',
       'https://127.0.0.1:49152',
       'tauri://localhost',
+      'blob:http://127.0.0.1:49152/object',
     ]) {
       const fixture = page(origin);
       fixture.run(state);
@@ -93,7 +99,12 @@ describe('native appearance bridge', () => {
 
   it('waits for the document root and supports guarded cloud metadata', () => {
     const fixture = page('https://work.example', false, false);
-    fixture.run({ ...state, origin: 'https://work.example', material: null });
+    fixture.run({
+      ...state,
+      origin: 'https://work.example',
+      protocol: 'https:',
+      material: null,
+    });
     expect(fixture.properties.size).toBe(0);
     fixture.ready();
     expect(fixture.properties.get('--smrt-os-accent')).toBe('#007aff');

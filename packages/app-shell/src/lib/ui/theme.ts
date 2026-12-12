@@ -60,7 +60,7 @@ export interface Appearance {
   preset: ThemePreset;
   colorScheme: ColorScheme;
   /** The owner's palette pick, or null (the app default palette). */
-  palette: string | null;
+  palette: PaletteId | null;
   /** Configured product palette, independent of the owner's saved pick. */
   defaultPalette?: PaletteId;
   /** The owner has chosen (saved): their choice replaces what the browser remembers. */
@@ -104,32 +104,4 @@ export function resolveAppearance(
     saved:
       preset !== undefined || colorScheme !== undefined || palette !== null,
   };
-}
-
-/**
- * The inline script that runs before first paint. The theme provider reads
- * the browser's remembered choice (`smrt-theme`), so the server's look is
- * written there first: always when the owner has saved one, otherwise only
- * where the browser remembers none (the product default). The values are
- * validated names, never free text.
- */
-export function appearanceScript(appearance: Appearance): string {
-  const preset = isThemePreset(appearance.preset)
-    ? appearance.preset
-    : FALLBACK_THEME;
-  const scheme = isColorScheme(appearance.colorScheme)
-    ? appearance.colorScheme
-    : 'system';
-  const palette = isPaletteId(appearance.palette) ? appearance.palette : null;
-  const inlineLiteral = (value: string) =>
-    JSON.stringify(value)
-      .replace(/</g, '\\u003c')
-      .replace(/\u2028/g, '\\u2028')
-      .replace(/\u2029/g, '\\u2029');
-  // A saved palette pick is written as the browser's own pick, so the theme
-  // script stamps data-palette and data-palette-picked before first paint.
-  const pick = palette
-    ? `c.palette=${inlineLiteral(palette)}`
-    : 'delete c.palette';
-  return `(function(){try{var k='smrt-theme',c;try{c=JSON.parse(localStorage.getItem(k)||'null')}catch(_){}if(!c||typeof c!=='object'||Array.isArray(c))c={};var f=${appearance.saved ? 'true' : 'false'};if(f||typeof c.preset!=='string')c.preset=${inlineLiteral(preset)};if(f||typeof c.colorScheme!=='string')c.colorScheme='${scheme}';if(f){${pick}}localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();`;
 }

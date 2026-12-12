@@ -3,6 +3,7 @@ import {
   type ColorScheme,
   type ContrastPreference,
   type PaletteId,
+  type ThemeAppearance,
   type ThemeConfig,
   type ThemePreset,
   ThemeProvider,
@@ -239,6 +240,8 @@ interface Props {
    * It applies until the user picks one; the user's persisted pick wins.
    */
   palette?: PaletteId;
+  /** Host-saved appearance for the initial render. */
+  initialAppearance?: ThemeAppearance;
   /** Optional host asset loader for the resolved preset's additional font stylesheet. */
   loadThemeFontStylesheet?: (name: string) => Promise<unknown> | undefined;
   /** Corner radius scale passed to the ThemeProvider; the user's persisted choice wins. */
@@ -404,6 +407,7 @@ let {
   preset = 'smrt',
   colorScheme = 'system',
   palette,
+  initialAppearance,
   loadThemeFontStylesheet,
   borderRadius,
   density,
@@ -1270,6 +1274,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
     {preset}
     {colorScheme}
     {palette}
+    {initialAppearance}
     {borderRadius}
     {density}
     {contrast}

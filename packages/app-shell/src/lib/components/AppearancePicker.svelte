@@ -8,6 +8,7 @@
 import { SegmentedControl } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
+  defaultPaletteId,
   getPaletteOptions,
   getThemeContext,
   getThemeOptions,
@@ -21,8 +22,7 @@ interface Props {
   /** Called when the owner picks a preset or a colour scheme. */
   onpick?: () => void;
   /**
-   * The product's accent (its default colour), when it sets one. It leads the
-   * colour row as "Default", selected until the owner picks another colour.
+   * The product's accent, when set. It supplies the Default swatch colour.
    */
   accent?: AccentSwatch | null;
 }
@@ -52,15 +52,20 @@ const paletteFixed = $derived(theme.state.theme.fixedPalette ?? false);
 const paletteSelected = $derived(
   theme.state.palettePicked ? theme.state.palette : null,
 );
-// The product swatch represents the absence of an explicit user pick.
-const onDefault = $derived(accent !== null && paletteSelected === null);
-const defaultColour = $derived(
-  (theme.state.resolvedScheme === 'dark' ? accent?.dark : accent?.light) ??
-    'var(--smrt-color-primary)',
+const onDefault = $derived(paletteSelected === null);
+const defaultPalette = $derived(
+  theme.state.config.palette === defaultPaletteId &&
+    !theme.state.theme.systemAccent
+    ? undefined
+    : theme.state.config.palette,
 );
 const swatch = (id: string) =>
   resolvePalette(id)[theme.state.resolvedScheme === 'dark' ? 'dark' : 'light']
     .primary;
+const defaultColour = $derived(
+  accent?.[theme.state.resolvedScheme] ??
+    (defaultPalette ? swatch(defaultPalette) : undefined),
+);
 const preset = $derived(theme.state.preset);
 const colorScheme = $derived(theme.state.colorScheme);
 const resolved = $derived(theme.state.resolvedScheme);
@@ -116,7 +121,7 @@ const resolved = $derived(theme.state.resolvedScheme);
   <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed}>
     <legend class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
     <div class="smrt-app-shell-appearance__swatches">
-      {#if accent}
+      {#if !paletteFixed}
         <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && onDefault} style:--smrt-app-shell-swatch={defaultColour}>
           <input
             class="smrt-app-shell__sr-only"
@@ -129,7 +134,7 @@ const resolved = $derived(theme.state.resolvedScheme);
               onpick?.();
             }}
           />
-          <span class="smrt-app-shell-appearance__dot" aria-hidden="true"></span>
+          <span class="smrt-app-shell-appearance__dot" data-theme={preset} data-color-scheme={resolved} aria-hidden="true"></span>
           <span class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.colour_default'])}</span>
         </label>
       {/if}
@@ -243,7 +248,7 @@ const resolved = $derived(theme.state.resolvedScheme);
   }
   .smrt-app-shell-appearance__dot {
     border-radius: var(--smrt-radius-full);
-    background: var(--smrt-app-shell-swatch);
+    background: var(--smrt-app-shell-swatch, var(--smrt-color-primary));
   }
   .smrt-app-shell-appearance__swatch {
     border: 0.125rem solid transparent;

@@ -1,6 +1,11 @@
 (() => {
   const state = /*__SMRT_NATIVE_APPEARANCE__*/ null;
-  if (window.top !== window || location.origin !== state.origin) return;
+  if (
+    window.top !== window ||
+    location.protocol !== state.protocol ||
+    location.origin !== state.origin
+  )
+    return;
   const apply = () => {
     const root = document.documentElement;
     if (!root) return;

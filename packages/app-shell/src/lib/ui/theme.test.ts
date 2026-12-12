@@ -1,11 +1,5 @@
-import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  appearanceScript,
-  productTheme,
-  resolveAppearance,
-  THEME_PRESETS,
-} from './theme.js';
+import { productTheme, resolveAppearance, THEME_PRESETS } from './theme.js';
 
 describe('productTheme (SMRT_APP_SHELL_THEME)', () => {
   it('defaults to smrt when unset or blank', () => {
@@ -91,67 +85,5 @@ describe('resolveAppearance', () => {
       palette: null,
       saved: false,
     });
-  });
-});
-
-describe('appearanceScript', () => {
-  it('forces the saved look, else only fills what the browser lacks', () => {
-    const saved = appearanceScript({
-      preset: 'studio',
-      colorScheme: 'light',
-      palette: 'violet',
-      saved: true,
-    });
-    expect(saved).toContain('var f=true');
-    expect(saved).toContain('c.preset="studio"');
-    expect(saved).toContain("c.colorScheme='light'");
-    expect(saved).toContain('c.palette="violet"');
-    expect(
-      appearanceScript({
-        preset: 'material',
-        colorScheme: 'system',
-        palette: null,
-        saved: false,
-      }),
-    ).toContain('var f=false');
-  });
-  it.each([
-    true,
-    false,
-  ])('keeps or clears the cached palette according to saved own appearance (%s)', (saved) => {
-    const remembered = {
-      preset: 'glass',
-      colorScheme: 'dark',
-      palette: 'teal',
-    };
-    const localStorage = {
-      getItem: () => JSON.stringify(remembered),
-      setItem: vi.fn(),
-    };
-    runInNewContext(
-      appearanceScript({
-        preset: 'material',
-        colorScheme: 'light',
-        palette: null,
-        saved,
-      }),
-      { localStorage },
-    );
-    expect(localStorage.setItem).toHaveBeenCalledExactlyOnceWith(
-      'smrt-theme',
-      JSON.stringify(
-        saved ? { preset: 'material', colorScheme: 'light' } : remembered,
-      ),
-    );
-  });
-  it('never emits anything but validated names', () => {
-    const script = appearanceScript({
-      preset: "x';alert(1);'" as never,
-      colorScheme: '</script>' as never,
-      palette: "x';alert(2);'",
-      saved: false,
-    });
-    expect(script).not.toContain('alert');
-    expect(script).not.toContain('</script>');
   });
 });

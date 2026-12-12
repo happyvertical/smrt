@@ -1,9 +1,13 @@
-import { mount, tick, unmount } from 'svelte';
+import { themeScript } from '@happyvertical/smrt-ui/themes';
+import { type ComponentProps, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import AppearancePickerHarness from './AppearancePickerHarness.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
+const save = vi.fn().mockResolvedValue(undefined);
 beforeEach(() => {
+  save.mockClear();
+  vi.stubGlobal('fetch', save);
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -21,11 +25,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 const mountPicker = async (
-  accent: { light: string | null; dark: string | null } | null,
+  props: ComponentProps<typeof AppearancePickerHarness>,
 ) => {
   component = mount(AppearancePickerHarness, {
     target: document.body,
-    props: { accent },
+    props,
   });
   await tick();
 };
@@ -36,7 +40,7 @@ const checked = () => radios().find((r) => r.checked)?.value;
 const ACCENT = { light: '#1a1a1a', dark: '#e6e6e6' };
 
 it('a product accent leads the colour row as Default and is selected until another colour is picked', async () => {
-  await mountPicker(ACCENT);
+  await mountPicker({ accent: ACCENT });
   expect(radios().map((r) => r.value)).toEqual([
     '',
     'blue',
@@ -60,7 +64,7 @@ it('a product accent leads the colour row as Default and is selected until anoth
 });
 
 it('picking teal selects it, and picking Default again clears the pick', async () => {
-  await mountPicker(ACCENT);
+  await mountPicker({ accent: ACCENT });
   document
     .querySelector<HTMLInputElement>(
       'input[name="theme-preset"][value="native"]',
@@ -85,22 +89,107 @@ it('picking teal selects it, and picking Default again clears the pick', async (
   );
 });
 
-it('without an accent the picker leaves Blue available as an explicit choice', async () => {
-  await mountPicker(null);
-  expect(radios().map((r) => r.value)).toEqual([
-    'blue',
-    'violet',
-    'teal',
-    'green',
-    'orange',
-    'rose',
-  ]);
-  expect(checked()).toBeUndefined();
-  expect(document.body.textContent).not.toContain('Default');
-  radios()[0].click();
+it.each([
+  'teal',
+  undefined,
+])('without an accent, Default clears an explicit Blue pick and restores the default on reload (product palette: %s)', async (palette) => {
+  const initialAppearance = {
+    preset: 'native',
+    colorScheme: 'light',
+    palettePick: null,
+  } as const;
+  await mountPicker({ initialAppearance, palette });
+  expect(checked()).toBe('');
+  expect(radios().map((r) => r.value)).toContain('blue');
+  const defaultSwatch = radios()[0].closest('label');
+  const defaultColour = defaultSwatch?.style.getPropertyValue(
+    '--smrt-app-shell-swatch',
+  );
+  radios()
+    .find((r) => r.value === 'blue')
+    ?.click();
   await tick();
   expect(checked()).toBe('blue');
+  expect(defaultSwatch?.style.getPropertyValue('--smrt-app-shell-swatch')).toBe(
+    defaultColour,
+  );
   expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
     true,
   );
+  radios()[0].click();
+  await tick();
+  expect(checked()).toBe('');
+  expect(document.documentElement.getAttribute('data-palette')).toBe(
+    palette ?? null,
+  );
+  expect(save).toHaveBeenLastCalledWith(
+    '/api/shell/appearance',
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({
+        theme: 'native',
+        colorScheme: 'light',
+        palette: null,
+      }),
+    }),
+  );
+
+  if (component) await unmount(component);
+  await mountPicker({ initialAppearance, palette });
+  expect(checked()).toBe('');
+  expect(document.documentElement.getAttribute('data-palette')).toBe(
+    palette ?? null,
+  );
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    false,
+  );
+});
+
+it.each([
+  true,
+  false,
+])('preserves the server choice before paint and after mount when writes fail (reads available: %s)', async (canRead) => {
+  const initialAppearance = {
+    preset: 'native',
+    colorScheme: 'dark',
+    palettePick: 'rose',
+  } as const;
+  const getItem = vi.fn(() =>
+    JSON.stringify({
+      preset: 'glass',
+      colorScheme: 'light',
+      palette: 'orange',
+      density: 'compact',
+    }),
+  );
+  const setItem = vi.fn(() => {
+    throw new DOMException('Blocked', 'QuotaExceededError');
+  });
+  vi.stubGlobal('localStorage', { getItem, setItem });
+  if (!canRead) {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  }
+
+  // biome-ignore lint/security/noGlobalEval: executes the actual inline bootstrap
+  (0, eval)(themeScript({ palette: 'teal', initialAppearance }));
+  const root = document.documentElement;
+  const expectAppearance = () => {
+    expect(root.getAttribute('data-theme')).toBe('native');
+    expect(root.getAttribute('data-color-scheme')).toBe('dark');
+    expect(root.getAttribute('data-palette')).toBe('rose');
+    expect(root.hasAttribute('data-palette-picked')).toBe(true);
+    expect(root.getAttribute('data-density')).toBe(canRead ? 'compact' : null);
+  };
+  expectAppearance();
+
+  await mountPicker({ palette: 'teal', initialAppearance, persist: true });
+  expect(setItem).toHaveBeenCalledTimes(canRead ? 1 : 0);
+  expect(checked()).toBe('rose');
+  expectAppearance();
+  expect(save).not.toHaveBeenCalled();
 });

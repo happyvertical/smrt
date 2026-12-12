@@ -409,6 +409,14 @@ export interface Theme {
   fontFamilyMono?: string;
 }
 
+/** Saved appearance supplied by a host before paint and at provider mount. */
+export interface ThemeAppearance {
+  preset: ThemePreset;
+  colorScheme: ColorScheme;
+  /** Null means the user has returned to the product or system default. */
+  palettePick: PaletteId | null;
+}
+
 /**
  * Theme configuration options
  */

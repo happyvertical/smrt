@@ -316,6 +316,7 @@ import '@happyvertical/smrt-ui/themes/styles/palettes.css'; // only if you offer
 | `borderRadius` | `'none' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'md'` | Border radius scale |
 | `overrides` | `Record<string, string>` | `{}` | Custom CSS variable overrides |
 | `persist` | `boolean` | `true` | Persist to localStorage |
+| `initialAppearance` | `ThemeAppearance` | — | Use a host-saved preset, scheme and palette pick on the first render |
 | `density` | `'comfortable' \| 'compact' \| 'touch'` | - | Default control target size (`--smrt-control-target-min`); persisted |
 | `contrast` | `'auto' \| 'standard' \| 'more'` | `'auto'` | `auto` follows `prefers-contrast: more`; persisted when explicit |
 | `storageKey` | `string` | `'smrt-theme'` | localStorage key |
@@ -339,6 +340,12 @@ Behaviour notes (state exposed on context: `contrast`, `isChangingScheme`):
   persisted) `data-density` pre-paint.
 - Context: `setPalette(id)` records the user's pick, `clearPalette()` returns to the app
   default; `state.palette`, `state.paletteDefinition` and `state.palettePicked` expose it.
+
+A host that has already loaded a saved appearance can pass the same
+`initialAppearance` to `themeScript()` and `ThemeProvider`. The saved
+preset, scheme and palette take precedence over localStorage, including when it
+is unavailable. A `palettePick` of `null` uses the app or preset default.
+Local density, contrast and control radius preferences still apply.
 
 ## Palettes
 

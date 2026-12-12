@@ -25,6 +25,7 @@ import type {
   ContrastPreference,
   ResolvedContrast,
   Theme,
+  ThemeAppearance,
   ThemeConfig,
   ThemePreset,
   ThemeState as ThemeStateType,
@@ -56,6 +57,8 @@ interface Props {
    * fall back to `blue`; `happyvertical` ignores palettes.
    */
   palette?: PaletteId;
+  /** Host-saved appearance for the first render, ahead of the browser cache. */
+  initialAppearance?: ThemeAppearance;
   /** Border radius preference */
   borderRadius?: ThemeConfig['borderRadius'];
   /** Custom CSS variable overrides */
@@ -101,6 +104,7 @@ let {
   colorScheme = defaultThemeConfig.colorScheme,
   primaryColor,
   palette,
+  initialAppearance,
   borderRadius = defaultThemeConfig.borderRadius,
   overrides = {},
   paintSurface = true,
@@ -118,15 +122,18 @@ let {
 // reflects the requested preset. The prop-sync $effect below only runs on the
 // client, so seeding from defaults made SSR / first paint / JS-disabled emit
 // the default preset regardless of the `preset` prop.
+const savedAppearance = untrack(() => initialAppearance);
 let config = $state<ThemeConfig>(
   // untrack: intentionally capture the props' initial values here; the
   // "Sync props to state" $effect below keeps config reactive to later changes.
   untrack(() => ({
-    preset,
-    colorScheme,
+    preset: savedAppearance?.preset ?? preset,
+    colorScheme: savedAppearance?.colorScheme ?? colorScheme,
     primaryColor,
     palette,
-    palettePick: undefined,
+    palettePick: isValidPalette(savedAppearance?.palettePick)
+      ? savedAppearance.palettePick
+      : undefined,
     borderRadius,
     density,
     contrast,
@@ -411,7 +418,7 @@ function persistedPalettePick(): string | undefined {
 }
 
 function persistConfig(): void {
-  if (!config.persist || typeof localStorage === 'undefined') return;
+  if (!config.persist) return;
 
   try {
     const data = JSON.stringify({
@@ -433,7 +440,7 @@ function persistConfig(): void {
 }
 
 function loadPersistedConfig(): void {
-  if (!config.persist || typeof localStorage === 'undefined') return;
+  if (!config.persist) return;
 
   try {
     const stored = localStorage.getItem(config.storageKey!);
@@ -442,19 +449,25 @@ function loadPersistedConfig(): void {
       if (!data || typeof data !== 'object') return;
       const persisted = data as Record<string, unknown>;
       if (
+        !savedAppearance &&
         typeof persisted.preset === 'string' &&
         isValidPreset(persisted.preset)
       ) {
         config.preset = persisted.preset;
       }
       // An unknown stored id is not a pick: the app default / blue applies.
-      if (!sharesParentStore() && isValidPalette(persisted.palette)) {
+      if (
+        !savedAppearance &&
+        !sharesParentStore() &&
+        isValidPalette(persisted.palette)
+      ) {
         config.palettePick = persisted.palette;
       }
       // A nested provider asked for `system` follows its parent, so a stored
       // scheme (written by an earlier build, or by a person's explicit pick in
       // a nested control) must not beat the host's choice.
       if (
+        !savedAppearance &&
         !(parentContext && colorScheme === 'system') &&
         (persisted.colorScheme === 'light' ||
           persisted.colorScheme === 'dark' ||
@@ -535,6 +548,7 @@ onMount(() => {
 
     // Load persisted preferences
     loadPersistedConfig();
+    if (savedAppearance) persistConfig();
 
     mounted = true;
 

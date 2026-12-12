@@ -1056,14 +1056,37 @@ let virtualStructuralHeight = $state(0);
 let virtualCaptionHeight = $state(0);
 let virtualFooterHeight = $state(0);
 
-const virtualizedBody = $derived(Boolean(virtualization) && !expandedContent);
+let phoneCardsActive = $state(false);
+$effect(() => {
+  if (
+    !virtualization ||
+    phoneLayout !== 'cards' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    phoneCardsActive = false;
+    return;
+  }
+  const query = window.matchMedia('(max-width: 48rem)');
+  phoneCardsActive = query.matches;
+  const onChange = (event: MediaQueryListEvent) => {
+    phoneCardsActive = event.matches;
+    if (event.matches) virtualScrollTop = 0;
+  };
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+});
+
+const variableRowHeight = $derived(
+  Boolean(expandedContent) || phoneCardsActive,
+);
+const virtualizedBody = $derived(Boolean(virtualization) && !variableRowHeight);
 
 const virtualizationWindow = $derived.by(() =>
   resolveDataTableVirtualWindow({
     options: virtualization,
     rowCount: displayRows.length,
     scrollTop: virtualization?.scrollTop ?? virtualScrollTop,
-    hasVariableRowHeight: Boolean(expandedContent),
+    hasVariableRowHeight: variableRowHeight,
     headerRowCount,
     summaryRowCount: structuralRowCount,
   }),

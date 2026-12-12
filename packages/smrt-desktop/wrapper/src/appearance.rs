@@ -1,7 +1,7 @@
 //! Native material selection. Unsupported platforms and failed effects stay opaque.
 use serde::Deserialize;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Url};
 #[cfg(target_os = "macos")]
 #[path = "appearance/macos.rs"]
 mod platform;
@@ -139,7 +139,7 @@ pub(super) struct NativeSnapshot {
 
 struct Bridge {
     preference: Preference,
-    origin: Mutex<Option<String>>,
+    origin: Mutex<Option<Url>>,
     observing: std::sync::atomic::AtomicBool,
     material: Mutex<Option<(Material, Material)>>,
 }
@@ -155,10 +155,11 @@ pub(crate) fn install(app: &tauri::App, cloud: bool) -> Result<(), &'static str>
     Ok(())
 }
 
-pub(crate) fn set_origin(app: &AppHandle, url: &tauri::Url) {
+pub(crate) fn set_origin(app: &AppHandle, url: &Url) {
     // Only called by the verified readiness path or the validated cloud config.
     if let Some(bridge) = app.try_state::<Bridge>() {
-        *bridge.origin.lock().unwrap() = Some(url.origin().ascii_serialization());
+        *bridge.origin.lock().unwrap() =
+            matches!(url.scheme(), "http" | "https").then(|| url.clone());
     }
 }
 
@@ -225,13 +226,16 @@ fn refresh(app: &AppHandle) {
     let Some(origin) = origin else { return };
     // Evaluate only in the trusted webview origin. JS repeats this check to
     // close a navigation race and rejects subframes (also on Windows).
-    if window.url().ok().is_some_and(|url| {
-        url.origin().ascii_serialization() == origin
-            && url.username().is_empty()
-            && url.password().is_none()
-    }) {
+    if window.url().ok().is_some_and(|url| permits(&origin, &url)) {
         let _ = window.eval(script(&origin, material, &snapshot));
     }
+}
+
+fn permits(origin: &Url, url: &Url) -> bool {
+    url.scheme() == origin.scheme()
+        && url.origin() == origin.origin()
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 fn luminance(rgb: [u8; 3]) -> f64 {
@@ -255,7 +259,7 @@ fn accent_pair(rgb: [u8; 3]) -> (String, &'static str) {
     )
 }
 
-fn script(origin: &str, material: Material, snapshot: &NativeSnapshot) -> String {
+fn script(origin: &Url, material: Material, snapshot: &NativeSnapshot) -> String {
     let material = match material {
         Material::None => None,
         Material::Vibrancy => Some("vibrancy"),
@@ -266,7 +270,14 @@ fn script(origin: &str, material: Material, snapshot: &NativeSnapshot) -> String
         .accent
         .map(accent_pair)
         .map_or((None, None), |(a, t)| (Some(a), Some(t)));
-    let state = serde_json::json!({"origin": origin, "material": material, "reduced": snapshot.reduced, "accent": accent, "text": text});
+    let state = serde_json::json!({
+        "origin": origin.origin().ascii_serialization(),
+        "protocol": format!("{}:", origin.scheme()),
+        "material": material,
+        "reduced": snapshot.reduced,
+        "accent": accent,
+        "text": text
+    });
     include_str!("appearance.js").replace("/*__SMRT_NATIVE_APPEARANCE__*/ null", &state.to_string())
 }
 
@@ -327,20 +338,20 @@ mod tests {
     }
 
     #[test]
-    fn script_serializes_vetted_metadata_and_escapes_the_origin() {
+    fn script_serializes_vetted_metadata() {
         let snapshot = NativeSnapshot {
             reduced: false,
             effects_available: true,
             accent: Some([0, 122, 255]),
         };
-        let origin = "https://example.com/\"quoted";
+        let origin = Url::parse("https://example.com/").unwrap();
         for (material, name) in [
             (Material::Vibrancy, Some("vibrancy")),
             (Material::Mica, Some("mica")),
             (Material::Acrylic, Some("acrylic")),
             (Material::None, None),
         ] {
-            let js = script(origin, material, &snapshot);
+            let js = script(&origin, material, &snapshot);
             let state: serde_json::Value = serde_json::from_str(
                 js.split("const state = ")
                     .nth(1)
@@ -350,7 +361,8 @@ mod tests {
                     .unwrap(),
             )
             .unwrap();
-            assert_eq!(state["origin"], origin);
+            assert_eq!(state["origin"], "https://example.com");
+            assert_eq!(state["protocol"], "https:");
             assert_eq!(state["material"], serde_json::json!(name));
             assert_eq!(state["accent"], "#007aff");
             assert!(js.contains("window.top !== window"));
@@ -358,12 +370,26 @@ mod tests {
             assert!(!js.contains("__SMRT_NATIVE_APPEARANCE__"));
         }
         let js = script(
-            "http://127.0.0.1:1234",
+            &Url::parse("http://127.0.0.1:1234").unwrap(),
             Material::None,
             &NativeSnapshot::default(),
         );
         assert!(js.contains("\"accent\":null"));
         assert!(js.contains("\"reduced\":false"));
+    }
+
+    #[test]
+    fn bridge_requires_the_expected_scheme_and_origin() {
+        let origin = Url::parse("http://127.0.0.1:1234").unwrap();
+        let local = origin.join("/tasks").unwrap();
+        let blob = Url::parse("blob:http://127.0.0.1:1234/object").unwrap();
+        assert_eq!(origin.origin(), blob.origin());
+        assert!(permits(&origin, &local));
+        assert!(!permits(&origin, &blob));
+        assert!(!permits(
+            &origin,
+            &Url::parse("https://127.0.0.1:1234").unwrap()
+        ));
     }
 
     #[test]

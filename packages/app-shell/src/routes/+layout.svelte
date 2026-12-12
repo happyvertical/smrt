@@ -29,17 +29,25 @@ import {
 import { LiveUpdates } from '#lib/ui/live.svelte.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import { createLocalizedSignOut } from '#lib/ui/sign-out.js';
-import { appearanceScript } from '#lib/ui/theme.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
 // Match themeScript below: let the provider inherit its prepaint document
 // tokens until mount, including when this page was rendered on the server.
 setContext('smrt-theme-prepaint', true);
+const initialAppearance = $derived(
+  data.appearance.saved
+    ? {
+        preset: data.appearance.preset,
+        colorScheme: data.appearance.colorScheme,
+        palettePick: data.appearance.palette,
+      }
+    : undefined,
+);
 // The element is assembled from pieces: a literal closing script tag inside a
 // component's script block would end it.
 const lookScript = $derived(
-  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, palette: data.appearance.defaultPalette })}</${'script'}>`,
+  `<${'script'}>${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, palette: data.appearance.defaultPalette, initialAppearance })}</${'script'}>`,
 );
 const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
 const shellT = localeStore.t;
@@ -220,6 +228,7 @@ onMount(() => {
   preset={data.appearance.preset}
   colorScheme={data.appearance.colorScheme}
   palette={data.appearance.defaultPalette}
+  {initialAppearance}
   loadThemeFontStylesheet={(name) => name === 'happyvertical-fonts.css'
     ? import('@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css')
     : undefined}
