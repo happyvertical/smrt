@@ -619,8 +619,90 @@ describe(`${engine} lazy activation`, () => {
     expect(coordinator.isReady(UNUSED)).toBe(true);
   });
 
-  it('refuses undeclared registration side effects on every retry without migrating them', async () => {
+  it('leaves models discovered as metadata inactive and does not migrate them', async () => {
     const { options, loaders } = fixture();
+    const packageName = '@activation/unrelated';
+    const id = `${packageName}:Unrelated`;
+    const coordinator = createActivationCoordinator({
+      ...options,
+      scope: `${options.scope}-metadata-only`,
+      loaders: {
+        ...loaders,
+        [UNUSED]: async () => {
+          ObjectRegistry.registerFromManifest(
+            'Unrelated',
+            manifestEntry({
+              className: 'Unrelated',
+              packageName,
+              filePath: '/fixture/Unrelated.ts',
+              tableName: 'activation_unrelated',
+              fields: {},
+            }),
+            packageName,
+          );
+          await loaders[UNUSED]();
+        },
+      },
+    });
+    await coordinator.activate([UNUSED]);
+    expect(coordinator.isReady(UNUSED)).toBe(true);
+    expect(ObjectRegistry.getClass(id)).toBeDefined();
+    expect(ObjectRegistry.hasRuntimeConstructor(id)).toBe(false);
+    expect(coordinator.isReady(id)).toBe(false);
+    expect(await applicationTables()).toEqual([
+      'activation_host',
+      'activation_unused',
+    ]);
+  });
+
+  it('requires an executable constructor for an enabled model', async () => {
+    const { options, loaders } = fixture();
+    const packageName = '@activation/unused';
+    const coordinator = createActivationCoordinator({
+      ...options,
+      scope: `${options.scope}-missing-constructor`,
+      loaders: {
+        ...loaders,
+        [UNUSED]: async () => {
+          ObjectRegistry.registerFromManifest(
+            'Unused',
+            manifestEntry({
+              className: 'Unused',
+              packageName,
+              filePath: '/fixture/Unused.ts',
+              tableName: 'activation_unused',
+              fields: {},
+            }),
+            packageName,
+          );
+        },
+      },
+    });
+    await expect(coordinator.activate([UNUSED])).rejects.toThrow(
+      `Activation loader did not register ${UNUSED}`,
+    );
+    expect(coordinator.isReady(UNUSED)).toBe(false);
+    expect(await applicationTables()).toEqual([]);
+  });
+
+  it.each([
+    false,
+    true,
+  ])('refuses undeclared constructor registration on every retry (metadata already present: %s)', async (hasMetadata) => {
+    const { options, loaders } = fixture();
+    const packageName = '@activation/surprise';
+    if (hasMetadata)
+      ObjectRegistry.registerFromManifest(
+        'Surprise',
+        manifestEntry({
+          className: 'Surprise',
+          packageName,
+          filePath: '/fixture/Surprise.ts',
+          tableName: 'activation_surprise',
+          fields: {},
+        }),
+        packageName,
+      );
     const coordinator = createActivationCoordinator({
       ...options,
       scope: `${options.scope}-undeclared`,
@@ -629,7 +711,7 @@ describe(`${engine} lazy activation`, () => {
         [UNUSED]: async () => {
           class Surprise extends SmrtObject {}
           ObjectRegistry.register(Surprise, {
-            packageName: '@activation/surprise',
+            packageName,
             tableName: 'activation_surprise',
           });
           await loaders[UNUSED]();

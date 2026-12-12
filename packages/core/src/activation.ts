@@ -17,6 +17,7 @@ import {
   revokeActivatedDatabase,
 } from './migrations/runtime-managed-database.js';
 import { isFrameworkBaseClass } from './registry/framework-base-classes.js';
+import type { RegisteredClass } from './registry/types.js';
 import { ObjectRegistry } from './registry.js';
 import {
   COOKBOOK_TOOLS_MODEL,
@@ -225,7 +226,14 @@ export function createActivationCoordinator(
             throw new Error(
               `Activation table ${table} is already used by the run-time model ${list}; it cannot also hold ${closure.models.join(', ')}`,
             );
-        const before = new Set(ObjectRegistry.getAllClasses().keys());
+        // Manifest lookup can seed metadata for inactive models while an
+        // installed loader runs. Track executable and app-defined models so
+        // promoting a pre-existing metadata stub still counts as a new load.
+        const isRuntimeRegistration = (id: string, entry: RegisteredClass) =>
+          entry.runtimeModel || ObjectRegistry.hasRuntimeConstructor(id);
+        const before = new Set<string>();
+        for (const [id, entry] of ObjectRegistry.getAllClasses())
+          if (isRuntimeRegistration(id, entry)) before.add(id);
         const allowed = new Set([
           ...closure.models,
           ...closure.modules.flatMap(
@@ -243,6 +251,7 @@ export function createActivationCoordinator(
             if (
               !before.has(id) &&
               !allowed.has(id) &&
+              isRuntimeRegistration(id, entry) &&
               !isFrameworkBaseClass(entry.name, entry.packageName)
             ) {
               invalidGraph = new Error(
@@ -253,7 +262,11 @@ export function createActivationCoordinator(
         }
         if (invalidGraph) throw invalidGraph;
         for (const id of closure.models) {
-          if (!ObjectRegistry.getClass(options.manifest.models[id].effective))
+          if (
+            !ObjectRegistry.hasRuntimeConstructor(
+              options.manifest.models[id].effective,
+            )
+          )
             throw new Error(`Activation loader did not register ${id}`);
         }
         // A stale/incomplete graph must never silently migrate an extra table.
