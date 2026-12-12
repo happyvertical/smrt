@@ -37,6 +37,7 @@ function renderEditor(
     onCancel?: () => void;
     mode?: 'simple' | 'full';
   } = {},
+  flush = true,
 ) {
   const target = document.createElement('div');
   document.body.appendChild(target);
@@ -64,7 +65,7 @@ function renderEditor(
   });
 
   mountedComponents.push(component);
-  flushSync();
+  if (flush) flushSync();
 
   return target;
 }
@@ -152,6 +153,32 @@ beforeEach(() => {
 });
 
 describe('ContentEditor component', () => {
+  it('uses initialized or empty props on the first client render', () => {
+    const initialized = renderEditor(
+      {
+        content: {
+          id: 'content-1',
+          title: 'Initial article',
+          body: '<p>Initial story</p>',
+        },
+        hideChat: true,
+      },
+      false,
+    );
+    const empty = renderEditor({ hideChat: true }, false);
+
+    expect(
+      initialized.querySelector<HTMLInputElement>('input[name=title]')?.value,
+    ).toBe('Initial article');
+    expect(
+      empty.querySelector<HTMLInputElement>('input[name=title]')?.value,
+    ).toBe('');
+    expect(
+      initialized.querySelector('.smrt-content-body-editor__surface')
+        ?.innerHTML,
+    ).toContain('<p>Initial story</p>');
+  });
+
   it('simple mode hides type, state, and references and collapses Details', () => {
     const target = renderEditor({ mode: 'simple', hideChat: true });
     expect(target.querySelector('#type-select')).toBeNull();
@@ -665,11 +692,23 @@ describe('ContentEditor component', () => {
     );
   });
 
-  it('drags attached media images into the body editor', async () => {
+  it.each([
+    [
+      'https://example.com/attached.jpg',
+      undefined,
+      'https://example.com/attached.jpg',
+    ],
+    [
+      'file:///local/storage/attached.jpg',
+      '/api/v1/assets/asset-attached-1/download',
+      '/api/v1/assets/asset-attached-1/download',
+    ],
+  ])('drags attached media into the body using a browser URL (%s)', async (sourceUri, deliveryUrl, displayUrl) => {
     const asset = {
       id: 'asset-attached-1',
       name: 'Attached Asset',
-      sourceUri: 'https://example.com/attached.jpg',
+      sourceUri,
+      deliveryUrl,
       alt: 'Attached alt',
     };
     const target = renderEditor({
@@ -719,7 +758,16 @@ describe('ContentEditor component', () => {
       'application/x-smrt-image',
       expect.any(String),
     );
-    expect(dragData.get('text/plain')).toBe(asset.sourceUri);
+    expect(mediaItem.querySelector('img')?.getAttribute('src')).toBe(
+      displayUrl,
+    );
+    expect(dragData.get('text/plain')).toBe(displayUrl);
+    expect(
+      JSON.parse(dragData.get('application/x-smrt-image') || '{}'),
+    ).toMatchObject({
+      sourceUri: displayUrl,
+      alt: asset.alt,
+    });
 
     bodySurface.dispatchEvent(
       createDropEvent({
@@ -729,7 +777,7 @@ describe('ContentEditor component', () => {
 
     await vi.waitFor(() =>
       expect(bodySurface.querySelector('img')?.getAttribute('src')).toBe(
-        asset.sourceUri,
+        displayUrl,
       ),
     );
   });

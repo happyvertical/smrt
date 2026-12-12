@@ -378,10 +378,25 @@ describe('content governance models', () => {
       }),
     );
     expect(created.getSnapshot()).toMatchObject({
+      tags: ['local'],
       referenceIds: ['reference-1'],
       assetIds: ['asset-1'],
       factIds: ['fact-1'],
     });
+
+    for (const [tags, expected] of [
+      [undefined, []],
+      [{ legacy: true }, []],
+      ['legacy', []],
+      [
+        ['local', 3, null, 'civic'],
+        ['local', 'civic'],
+      ],
+    ] as const) {
+      content.tags = tags;
+      const snapshot = await versions.createSnapshot(content);
+      expect(snapshot.getSnapshot().tags).toEqual(expected);
+    }
 
     const restoredContent = {
       id: 'content-1',

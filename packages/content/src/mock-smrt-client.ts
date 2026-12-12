@@ -490,15 +490,62 @@ function toQueryString(params: Record<string, unknown>): string {
   return query ? `?${query}` : '';
 }
 
+async function getApiErrorMessage(response: Response): Promise<string> {
+  const fallback = `Request failed (${response.status || 'unknown status'})`;
+  const mediaType = response.headers
+    .get('content-type')
+    ?.split(';', 1)[0]
+    ?.trim()
+    .toLowerCase();
+  if (
+    response.status < 400 ||
+    response.status >= 500 ||
+    (mediaType !== 'application/json' && !mediaType?.endsWith('+json'))
+  ) {
+    return fallback;
+  }
+
+  // The API's public 4xx envelopes carry a message. Other bodies can contain
+  // debugging information from a generic server or proxy error page.
+  const body = (await response.json().catch(() => null)) as {
+    error?: string | { message?: unknown };
+    message?: unknown;
+    detail?: unknown;
+  } | null;
+  for (const message of [
+    typeof body?.error === 'string' ? body.error : body?.error?.message,
+    body?.message,
+    body?.detail,
+  ]) {
+    if (typeof message === 'string' && message.trim()) {
+      return message.trim();
+    }
+  }
+  return fallback;
+}
+
 class ApiClient {
   constructor(public baseUrl: string) {}
+
+  private async fetchChecked(
+    path: string,
+    options?: RequestInit,
+  ): Promise<Response> {
+    const headers = new Headers(options?.headers);
+    if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+    if (!response.ok) throw new Error(await getApiErrorMessage(response));
+    return response;
+  }
 
   private async request<T>(
     path: string,
     options?: RequestInit,
   ): Promise<ApiResponse<T>> {
-    const res = await fetch(`${this.baseUrl}${path}`, options);
-    if (!res.ok) throw new Error(await res.text());
+    const res = await this.fetchChecked(path, options);
     const payload = await res.json();
     return { data: getItemData<T>(payload), success: true };
   }
@@ -507,8 +554,7 @@ class ApiClient {
     path: string,
     options?: RequestInit,
   ): Promise<ApiResponse<T[]>> {
-    const res = await fetch(`${this.baseUrl}${path}`, options);
-    if (!res.ok) throw new Error(await res.text());
+    const res = await this.fetchChecked(path, options);
     const payload = await res.json();
     return { data: getListData<T>(payload), success: true };
   }
@@ -555,10 +601,9 @@ class ApiClient {
       }),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-      const res = await fetch(`${this.baseUrl}/contents/${id}`, {
+      await this.fetchChecked(`/contents/${id}`, {
         method: 'DELETE',
       });
-      if (!res.ok) throw new Error(await res.text());
       return { data: undefined, success: true };
     },
 
@@ -818,13 +863,9 @@ class ApiClient {
       ),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-      const res = await fetch(
-        `${this.baseUrl}/contentgovernancepolicies/${id}`,
-        {
-          method: 'DELETE',
-        },
-      );
-      if (!res.ok) throw new Error(await res.text());
+      await this.fetchChecked(`/contentgovernancepolicies/${id}`, {
+        method: 'DELETE',
+      });
       return { data: undefined, success: true };
     },
   };
@@ -865,13 +906,9 @@ class ApiClient {
       ),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-      const res = await fetch(
-        `${this.baseUrl}/contentgovernanceprofiles/${id}`,
-        {
-          method: 'DELETE',
-        },
-      );
-      if (!res.ok) throw new Error(await res.text());
+      await this.fetchChecked(`/contentgovernanceprofiles/${id}`, {
+        method: 'DELETE',
+      });
       return { data: undefined, success: true };
     },
   };
@@ -915,13 +952,9 @@ class ApiClient {
       ),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-      const res = await fetch(
-        `${this.baseUrl}/contentgovernanceassignments/${id}`,
-        {
-          method: 'DELETE',
-        },
-      );
-      if (!res.ok) throw new Error(await res.text());
+      await this.fetchChecked(`/contentgovernanceassignments/${id}`, {
+        method: 'DELETE',
+      });
       return { data: undefined, success: true };
     },
   };
@@ -1070,13 +1103,9 @@ class ApiClient {
       ),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-      const res = await fetch(
-        `${this.baseUrl}/contentcontributiontypes/${id}`,
-        {
-          method: 'DELETE',
-        },
-      );
-      if (!res.ok) throw new Error(await res.text());
+      await this.fetchChecked(`/contentcontributiontypes/${id}`, {
+        method: 'DELETE',
+      });
       return { data: undefined, success: true };
     },
   };
@@ -1108,10 +1137,9 @@ class ApiClient {
       }),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
-      const res = await fetch(`${this.baseUrl}/contentcontributors/${id}`, {
+      await this.fetchChecked(`/contentcontributors/${id}`, {
         method: 'DELETE',
       });
-      if (!res.ok) throw new Error(await res.text());
       return { data: undefined, success: true };
     },
   };

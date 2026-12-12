@@ -9,7 +9,10 @@ import {
   isTenancyEnabled,
 } from '@happyvertical/smrt-tenancy';
 import { json } from '@sveltejs/kit';
-import { seedImages } from '#lib/server/seed-images.js';
+import {
+  getSeedImageDeliveryUrl,
+  seedImages,
+} from '#lib/server/seed-images.js';
 import { runtime } from '#lib/server/smrt.js';
 import { dev } from '$app/env';
 import type { RequestHandler } from './$types';
@@ -54,7 +57,10 @@ export const GET: RequestHandler = async ({ locals }) => {
     const items = await collection.list(readScope ? { where: readScope } : {});
 
     return json({
-      items: items,
+      items: items.map((item) => {
+        const deliveryUrl = getSeedImageDeliveryUrl(item.sourceUri);
+        return deliveryUrl ? { ...item.toJSON(), deliveryUrl } : item;
+      }),
       meta: { total: items.length },
     });
   } catch (err) {
