@@ -3,8 +3,8 @@
   "packageCount": 91,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 19474,
-  "spanish": 19474,
+  "english": 19476,
+  "spanish": 19476,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -253,8 +253,8 @@
     },
     "projects": {
       "kind": "interface",
-      "english": 586,
-      "spanish": 586
+      "english": 588,
+      "spanish": 588
     },
     "prompts": {
       "kind": "interface",

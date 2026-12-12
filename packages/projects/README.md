@@ -55,6 +55,25 @@ await issue.rollback();
 
 ## API
 
+### Forgejo repositories
+
+Set `providerType: 'forgejo'` and the self-hosted `baseUrl`. Pass the provider to
+coordinate lookups when more than one forge has the same owner/name. The
+ambient SDK repository client and project-board client return an unsupported
+error for Forgejo. Hosts which provide an `IRepository` can bind it with
+`withRepositoryClient()` for exactly one provider, owner, repository, base URL,
+and tenant. The SDK's `ForgejoForgeProvider` exposes a separate forge interface.
+
+For organization sync, supply a Forgejo API base URL and a `lister` that returns
+all pages as one snapshot or rejects if any page fails. The token config key
+defaults to `FORGEJO_TOKEN`. One tenant can map a Forgejo owner to one host
+under the existing repository uniqueness key. Rows from other tenants and
+providers retain their own sync state.
+
+Metadata syncs on the same `Repository` or `Project` instance run in sequence.
+If an `afterSave` hook fails after the row is written, the sync still surfaces
+the hook error and retains the committed row identity for a retry.
+
 ### Models
 
 | Export | Description |
@@ -226,7 +245,7 @@ wrapper.
 
 ### Key Types
 
-`RepositoryProviderType` (`github | gitlab | bitbucket | azure`), `ProjectProviderType` (`github | jira | linear | zenhub`), `ProjectStatus`, `SyncStatus`, `SyncOptions`, `SearchFilters`, `CreateIssueInput`, `CreatePRInput`, `MergeMethod`, `IncorporateFeedbackOptions`, `IncorporateFeedbackResult`, `ProjectItem`, `ItemFilters`
+`RepositoryProviderType` (`github | gitlab | bitbucket | azure | forgejo`), `ProjectProviderType` (`github | jira | linear | zenhub | forgejo`), `ProjectStatus`, `SyncStatus`, `SyncOptions`, `SearchFilters`, `CreateIssueInput`, `CreatePRInput`, `MergeMethod`, `IncorporateFeedbackOptions`, `IncorporateFeedbackResult`, `ProjectItem`, `ItemFilters`
 
 ### Options Types
 
@@ -239,9 +258,11 @@ client to one async request. Its `RepositoryClientScope` must exactly match the
 repository's provider, owner, name, tenant, and self-hosted `baseUrl`; a
 mismatch throws before environment token resolution. The client is not stored
 on models or persisted, and the previous scope is restored when the callback
-settles. In an active `TenantContext`, its tenant must also match the scoped
-repository; only an explicit `withSystemContext()` authorization bypasses that
-request-tenant check.
+settles. Scoped clients require the repository's tenant context. A global
+binding requires the global context. Explicit `withSystemContext()`
+authorization can use either binding. Configured repository and board clients
+support context-free services. An active tenant can use its own models and
+global models.
 
 ```typescript
 await withRepositoryClient(

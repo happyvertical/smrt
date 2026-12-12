@@ -6,8 +6,13 @@
 
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
-import { Issue } from '../models/Issue';
-import type { Repository } from '../models/Repository';
+import { Issue, withIssueSaveGuard } from '../models/Issue';
+import {
+  assertLiveRepositoryClientTarget,
+  buildRepositoryClientCacheKey,
+  type Repository,
+} from '../models/Repository';
+import { callRepositoryProvider } from '../repository-client-scope';
 import type { SearchFilters } from '../types';
 
 export class IssueCollection extends SmrtCollection<Issue> {
@@ -35,14 +40,21 @@ export class IssueCollection extends SmrtCollection<Issue> {
       throw new Error('Repository must be saved before discovering issues');
     }
 
+    const expectedRepoKey = buildRepositoryClientCacheKey(repository);
     const repoClient = await repository.getClient();
+    assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
     // Fetch issues from provider
-    const remoteIssues = await repoClient.searchIssues('', filters);
+    const remoteIssues = await callRepositoryProvider(
+      repository.providerType,
+      () => repoClient.searchIssues('', filters),
+    );
+    assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
     const issues: Issue[] = [];
 
     for (const remote of remoteIssues) {
+      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
       // Find existing issue by repository + number
       let issue = await this.findOne({
         where: {
@@ -50,6 +62,7 @@ export class IssueCollection extends SmrtCollection<Issue> {
           number: remote.number,
         },
       });
+      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
       if (!issue) {
         // Create new issue
@@ -79,7 +92,27 @@ export class IssueCollection extends SmrtCollection<Issue> {
         issue.lastSyncedAt = new Date();
       }
 
-      await issue.save();
+      const currentIssue = issue;
+      await withIssueSaveGuard(
+        currentIssue,
+        (rowData) => {
+          if (
+            (repository.id ?? undefined) !== repositoryId ||
+            currentIssue.repositoryId !== repositoryId ||
+            rowData.repository_id !== repositoryId
+          ) {
+            throw new Error(
+              'Repository provider or identity changed while operation was in progress.',
+            );
+          }
+          assertLiveRepositoryClientTarget(
+            repository,
+            expectedRepoKey,
+            repoClient,
+          );
+        },
+        () => currentIssue.save(),
+      );
       issues.push(issue);
     }
 

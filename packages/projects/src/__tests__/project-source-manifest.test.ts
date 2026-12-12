@@ -62,6 +62,14 @@ describe('project source runtime contract', () => {
       notNull: false,
     });
     expect(request.fields.status.enum).toContain('withdrawn');
+    expect(
+      manifest.objects['@happyvertical/smrt-projects:Repository'].fields
+        .providerType.enum,
+    ).toContain('forgejo');
+    expect(
+      manifest.objects['@happyvertical/smrt-projects:Project'].fields
+        .providerType.enum,
+    ).toContain('forgejo');
     expect(text).not.toContain('/Users/');
     for (const name of [
       'ProjectQuestion',

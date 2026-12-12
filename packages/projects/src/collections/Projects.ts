@@ -7,7 +7,7 @@
 import { createLogger } from '@happyvertical/logger';
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
-import { Project } from '../models/Project';
+import { isSdkProjectClientProvider, Project } from '../models/Project';
 import type { ProjectProviderType } from '../types';
 
 const logger = createLogger({ level: 'info' });
@@ -71,8 +71,9 @@ export class ProjectCollection extends SmrtCollection<Project> {
       statusOptions?: Record<string, string>;
     } = {},
   ): Promise<Project> {
+    const providerType = options.providerType || 'github';
     let project = await this.findOne({
-      where: { projectId },
+      where: options.providerType ? { projectId, providerType } : { projectId },
     });
 
     if (!project) {
@@ -80,15 +81,19 @@ export class ProjectCollection extends SmrtCollection<Project> {
         projectId,
         title: options.title || '',
         owner: options.owner || '',
-        providerType: options.providerType || 'github',
-        tokenConfigKey: options.tokenConfigKey || 'GITHUB_TOKEN',
+        providerType,
+        tokenConfigKey:
+          options.tokenConfigKey ||
+          (providerType === 'forgejo' ? 'FORGEJO_TOKEN' : 'GITHUB_TOKEN'),
         statusFieldId: options.statusFieldId || '',
         statusOptions: options.statusOptions || {},
       });
       await project.save();
 
-      // Sync to get full project data
-      await project.sync({ force: true });
+      // Sync to get full project data when the provider supports board clients
+      if (isSdkProjectClientProvider(project.providerType)) {
+        await project.sync({ force: true });
+      }
     }
 
     return project;

@@ -59,7 +59,7 @@ import { messageCatalog as stock54 } from './catalog.stock/webhooks.generated.js
 export const stockCatalogSelection = {
   sourcePath: 'packages/planner/src/lib/catalog/catalog.json',
   sourceSha256:
-    'c3e680cb43a4f50180b04c3b9f933d44f004c25c2ca78fb0dd3b3edd403bdfa5',
+    '00b4156f723e53a90e958c37a01dd85e7178b7815a4e72d5ee74ca5835205ca0',
   selectedOwners: [
     '@happyvertical/smrt-ads',
     '@happyvertical/smrt-analytics',
@@ -1629,9 +1629,9 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/projects/dist/i18n/catalog.js',
     publicSha256:
-      'd459afb11fe8cedbc85ef6c6aa2324867b414b1c5dc162090a96712c07373827',
+      'c2b0e310870d794000b658a08ce0eff0fc6262dcddaeefa9deff1952f6c57f42',
     payloadSha256:
-      '1b2c064c36ec5ce57509530b4325b3d22e50676e418fb4fcc731ed3c13b9fd16',
+      '2f4756dd85ae8c0fd5dc89edced7f2a9395a7042c22ba71e159c122dfd756445',
     sourceFiles: {
       'packages/projects/src/i18n/catalog.es.ts':
         '182b16bd15d668baf1843f795ca19dd2ca1686c66b453dcb8f38ce9a4b551759',
@@ -1640,9 +1640,9 @@ export const stockCatalogProvenance = [
       'packages/projects/src/i18n/catalog.ts':
         '343ff30ba5dd7532cd927e2286e63318130c853779d0fe1d05ca6ae08f16ac50',
       'packages/projects/src/i18n/enum-catalog.es.ts':
-        'c136725a2e07ce7e0c421a6813715f1857642f6910e638ea0279dd44bb9e462c',
+        '719de4242f3eeca2e3fd9697b0ba85fdf9a2cbd104813868790ec4f1accc3d72',
       'packages/projects/src/i18n/enum-messages.ts':
-        '6ecd8d0a49e629403c1362171370db6c053de15cc205441a6ff8e1310a8c31c4',
+        '4dfaae38d1c5f13684e921c550684bb905a26a756a8b6b477d5962f14a281237',
       'packages/projects/src/i18n/field-catalog.es.ts':
         '2c9c6a6ec874c2fe63e4a9ef7b61916c3dc4bfb5d756e1700084753fc87c0bcb',
       'packages/projects/src/i18n/field-messages.ts':

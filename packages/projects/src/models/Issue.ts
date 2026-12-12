@@ -23,7 +23,10 @@ import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { loadEnvConfig } from '@happyvertical/utils';
 import { SYNC_THROTTLE_MS } from '../constants';
 import { issueIncorporateFeedbackPrompt } from '../prompts';
-import { hasRepositoryClientScope } from '../repository-client-scope';
+import {
+  callRepositoryProvider,
+  hasRepositoryClientScope,
+} from '../repository-client-scope';
 import type {
   IncorporateFeedbackOptions,
   IncorporateFeedbackResult,
@@ -32,7 +35,64 @@ import type {
   SyncOptions,
 } from '../types';
 import type { Comment } from './Comment';
-import type { Repository } from './Repository';
+import {
+  assertLiveRepositoryClientTarget,
+  buildRepositoryClientCacheKey,
+  type Repository,
+  RepositoryRemoteCreateReconciliationError,
+  resolveRepositoryWebUrl,
+  runActivePersistenceSaveGuards,
+  runWithPersistenceSaveGuard,
+} from './Repository';
+
+export async function withIssueSaveGuard<T>(
+  issue: Issue,
+  guard: (data: Readonly<Record<string, unknown>>) => void,
+  action: () => Promise<T>,
+): Promise<T> {
+  return await runWithPersistenceSaveGuard(issue, guard, action);
+}
+
+export async function runWithLiveIssueRepositoryClient<T, R = T>(
+  issue: Issue,
+  operation: (client: IRepository) => Promise<T>,
+  onSuccess?: (result: T) => R | Promise<R>,
+): Promise<R> {
+  const expectedRepositoryId = issue.repositoryId;
+  const repo = await issue.getRepository();
+  const expectedRepoKey = buildRepositoryClientCacheKey(repo);
+  const client = await issue.getClient();
+
+  const assertIssueTarget = (
+    rowData?: Readonly<Record<string, unknown>>,
+  ): void => {
+    if (
+      !issue.repositoryId ||
+      issue.repositoryId !== expectedRepositoryId ||
+      repo.id !== issue.repositoryId ||
+      (rowData !== undefined && rowData.repository_id !== expectedRepositoryId)
+    ) {
+      issue.clearCache();
+      throw new Error(
+        'Issue repository changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+  };
+
+  assertIssueTarget();
+  const result = await callRepositoryProvider(repo.providerType, () =>
+    operation(client),
+  );
+  assertIssueTarget();
+
+  if (onSuccess) {
+    return await withIssueSaveGuard(issue, assertIssueTarget, async () =>
+      onSuccess(result),
+    );
+  }
+  return result as unknown as R;
+}
 
 /**
  * Resolved AI configuration produced by {@link loadEnvConfig} for the
@@ -291,22 +351,30 @@ export class Issue extends SmrtObject {
    * @throws if the issue is not repository-backed (check {@link hasRepository})
    */
   async getRepository(): Promise<Repository> {
-    if (this._repository) {
+    if (!this.repositoryId) {
+      this.clearCache();
+      throw new Error('Issue is not backed by a repository (no repositoryId)');
+    }
+
+    if (this._repository && this._repository.id === this.repositoryId) {
       return this._repository;
     }
 
-    if (!this.repositoryId) {
-      throw new Error('Issue is not backed by a repository (no repositoryId)');
-    }
+    this.clearCache();
+    const requestedRepositoryId = this.repositoryId;
 
     const { RepositoryCollection } = await import(
       '../collections/Repositories'
     );
     const collection = await RepositoryCollection.create(this.options);
-    const repo = await collection.get({ id: this.repositoryId });
+    const repo = await collection.get({ id: requestedRepositoryId });
 
     if (!repo) {
-      throw new Error(`Repository ${this.repositoryId} not found`);
+      throw new Error(`Repository ${requestedRepositoryId} not found`);
+    }
+
+    if (this.repositoryId !== requestedRepositoryId) {
+      return this.getRepository();
     }
 
     this._repository = repo;
@@ -317,14 +385,19 @@ export class Issue extends SmrtObject {
    * Get the repository client for API operations
    */
   async getClient(): Promise<IRepository> {
-    // Scoped credentials are request-only. Never reuse an ambient cached
-    // client in a scoped request, and never retain the scoped client after it.
-    if (!hasRepositoryClientScope() && this._client) {
-      return this._client;
-    }
-
+    // Delegate through the cached/loaded Repository so request-scoped bindings
+    // and live providerType validation always execute before reusing a client.
+    const requestedRepositoryId = this.repositoryId;
     const repo = await this.getRepository();
     const client = await repo.getClient();
+    if (
+      !this.repositoryId ||
+      this.repositoryId !== requestedRepositoryId ||
+      repo.id !== this.repositoryId
+    ) {
+      this._client = undefined;
+      return this.getClient();
+    }
     if (!hasRepositoryClientScope()) {
       this._client = client;
     }
@@ -337,6 +410,13 @@ export class Issue extends SmrtObject {
   clearCache(): void {
     this._repository = undefined;
     this._client = undefined;
+  }
+
+  protected override normalizePersistenceData(
+    data: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> | undefined {
+    runActivePersistenceSaveGuards(this, data);
+    return super.normalizePersistenceData(data);
   }
 
   /**
@@ -360,21 +440,22 @@ export class Issue extends SmrtObject {
       return this;
     }
 
-    const client = await this.getClient();
-    const issueData = await client.getIssue(this.number);
-
-    // Update fields from remote
-    this.nodeId = issueData.id;
-    this.title = issueData.title;
-    this.body = issueData.body;
-    this.state = issueData.state;
-    this.author = issueData.author.login;
-    this.labels = issueData.labels.map((l) => l.name);
-    this.assignees = issueData.assignees.map((a) => a.login);
-    this.commentsCount = issueData.commentsCount;
-    this.lastSyncedAt = new Date();
-
-    await this.save();
+    await runWithLiveIssueRepositoryClient(
+      this,
+      (client) => client.getIssue(this.number),
+      (issueData) => {
+        this.nodeId = issueData.id;
+        this.title = issueData.title;
+        this.body = issueData.body;
+        this.state = issueData.state;
+        this.author = issueData.author.login;
+        this.labels = issueData.labels.map((l) => l.name);
+        this.assignees = issueData.assignees.map((a) => a.login);
+        this.commentsCount = issueData.commentsCount;
+        this.lastSyncedAt = new Date();
+        return this.save();
+      },
+    );
     return this;
   }
 
@@ -391,8 +472,10 @@ export class Issue extends SmrtObject {
       return await collection.list({ where: { issueId: this.id } });
     }
 
-    const client = await this.getClient();
-    const comments: SDKComment[] = await client.listComments(this.number);
+    const comments: SDKComment[] = await runWithLiveIssueRepositoryClient(
+      this,
+      (client) => client.listComments(this.number),
+    );
 
     const { Comment: CommentClass } = await import('./Comment');
     return comments.map(
@@ -433,26 +516,83 @@ export class Issue extends SmrtObject {
       return local;
     }
 
-    const client = await this.getClient();
-    const created = await client.addComment(this.number, body);
-
     const { Comment: CommentClass } = await import('./Comment');
-    const comment = new CommentClass({
-      ...this.options,
-      issueId: this.id ?? undefined,
-      commentId: created.id,
-      body: created.body,
-      author: created.author.login,
-      createdAt: created.createdAt,
-      updatedAt: created.updatedAt,
-      url: created.url,
-    });
+    const expectedRepositoryId = this.repositoryId;
+    const repo = await this.getRepository();
+    const expectedRepoKey = buildRepositoryClientCacheKey(repo);
+    const client = await this.getClient();
+    if (
+      !this.repositoryId ||
+      this.repositoryId !== expectedRepositoryId ||
+      repo.id !== this.repositoryId
+    ) {
+      this.clearCache();
+      throw new Error(
+        'Issue repository changed while operation was in progress.',
+      );
+    }
+    assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
 
-    await comment.save();
-    this.commentsCount++;
-    await this.save();
+    const created = await callRepositoryProvider(repo.providerType, () =>
+      client.addComment(this.number, body),
+    );
 
-    return comment;
+    const priorCommentsCount = this.commentsCount;
+    try {
+      const assertIssueTarget = (
+        rowData?: Readonly<Record<string, unknown>>,
+      ): void => {
+        if (
+          !this.repositoryId ||
+          this.repositoryId !== expectedRepositoryId ||
+          repo.id !== this.repositoryId ||
+          (rowData !== undefined &&
+            rowData.repository_id !== expectedRepositoryId)
+        ) {
+          this.clearCache();
+          throw new Error(
+            'Issue repository changed while operation was in progress.',
+          );
+        }
+        assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+      };
+
+      assertIssueTarget();
+
+      const comment = new CommentClass({
+        ...this.options,
+        issueId: this.id ?? undefined,
+        commentId: created.id,
+        body: created.body,
+        author: created.author.login,
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+        url: created.url,
+      });
+
+      await comment.save();
+      assertIssueTarget();
+      this.commentsCount = priorCommentsCount + 1;
+      try {
+        await withIssueSaveGuard(this, assertIssueTarget, () => this.save());
+      } catch (saveErr) {
+        if (this.commentsCount === priorCommentsCount + 1) {
+          this.commentsCount = priorCommentsCount;
+        }
+        throw saveErr;
+      }
+
+      return comment;
+    } catch (cause) {
+      throw cause instanceof RepositoryRemoteCreateReconciliationError
+        ? cause
+        : new RepositoryRemoteCreateReconciliationError({
+            operation: 'addComment',
+            remoteId: created.id,
+            remoteResult: created,
+            cause,
+          });
+    }
   }
 
   /**
@@ -539,22 +679,29 @@ export class Issue extends SmrtObject {
 
     // Apply changes if requested
     if (options.apply) {
-      // Store original for rollback (only if first synthesis)
-      if (this.synthesisCount === 0) {
-        this.originalBody = this.body;
-      }
+      const nextOriginalBody =
+        this.synthesisCount === 0 ? this.body : this.originalBody;
 
       // Update the issue body
       if (this.hasRepository()) {
-        const client = await this.getClient();
-        await client.updateIssue(this.number, { body: synthesized });
+        await runWithLiveIssueRepositoryClient(
+          this,
+          (client) => client.updateIssue(this.number, { body: synthesized }),
+          () => {
+            this.originalBody = nextOriginalBody;
+            this.body = synthesized;
+            this.synthesisCount++;
+            this.lastSyncedAt = new Date();
+            return this.save();
+          },
+        );
+      } else {
+        this.originalBody = nextOriginalBody;
+        this.body = synthesized;
+        this.synthesisCount++;
+        this.lastSyncedAt = new Date();
+        await this.save();
       }
-
-      // Update local state
-      this.body = synthesized;
-      this.synthesisCount++;
-      this.lastSyncedAt = new Date();
-      await this.save();
 
       result.applied = true;
     }
@@ -706,17 +853,26 @@ export class Issue extends SmrtObject {
     }
 
     // Update the issue body on the provider
+    const restoredBody = this.originalBody;
     if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.updateIssue(this.number, { body: this.originalBody });
+      await runWithLiveIssueRepositoryClient(
+        this,
+        (client) => client.updateIssue(this.number, { body: restoredBody }),
+        () => {
+          this.body = restoredBody;
+          this.originalBody = '';
+          this.synthesisCount = 0;
+          this.lastSyncedAt = new Date();
+          return this.save();
+        },
+      );
+    } else {
+      this.body = restoredBody;
+      this.originalBody = '';
+      this.synthesisCount = 0;
+      this.lastSyncedAt = new Date();
+      await this.save();
     }
-
-    // Update local state
-    this.body = this.originalBody;
-    this.originalBody = '';
-    this.synthesisCount = 0;
-    this.lastSyncedAt = new Date();
-    await this.save();
 
     return {
       success: true,
@@ -848,8 +1004,16 @@ export class Issue extends SmrtObject {
    */
   async close(): Promise<void> {
     if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.closeIssue(this.number);
+      await runWithLiveIssueRepositoryClient(
+        this,
+        (client) => client.closeIssue(this.number),
+        () => {
+          this.state = 'closed';
+          this.lastSyncedAt = new Date();
+          return this.save();
+        },
+      );
+      return;
     }
     this.state = 'closed';
     this.lastSyncedAt = new Date();
@@ -863,8 +1027,15 @@ export class Issue extends SmrtObject {
    */
   async addLabels(labels: string[]): Promise<void> {
     if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.addLabels(this.number, labels);
+      await runWithLiveIssueRepositoryClient(
+        this,
+        (client) => client.addLabels(this.number, labels),
+        () => {
+          this.labels = [...new Set([...this.labels, ...labels])];
+          return this.save();
+        },
+      );
+      return;
     }
     this.labels = [...new Set([...this.labels, ...labels])];
     await this.save();
@@ -877,8 +1048,15 @@ export class Issue extends SmrtObject {
    */
   async removeLabel(label: string): Promise<void> {
     if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.removeLabel(this.number, label);
+      await runWithLiveIssueRepositoryClient(
+        this,
+        (client) => client.removeLabel(this.number, label),
+        () => {
+          this.labels = this.labels.filter((l) => l !== label);
+          return this.save();
+        },
+      );
+      return;
     }
     this.labels = this.labels.filter((l) => l !== label);
     await this.save();
@@ -891,8 +1069,15 @@ export class Issue extends SmrtObject {
    */
   async assign(assignees: string[]): Promise<void> {
     if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.assignIssue(this.number, assignees);
+      await runWithLiveIssueRepositoryClient(
+        this,
+        (client) => client.assignIssue(this.number, assignees),
+        () => {
+          this.assignees = [...new Set([...this.assignees, ...assignees])];
+          return this.save();
+        },
+      );
+      return;
     }
     this.assignees = [...new Set([...this.assignees, ...assignees])];
     await this.save();
@@ -903,8 +1088,10 @@ export class Issue extends SmrtObject {
    */
   getUrl(): string {
     const repo = this._repository;
-    if (repo) {
-      return `https://github.com/${repo.owner}/${repo.name}/issues/${this.number}`;
+    if (repo && this.repositoryId && repo.id === this.repositoryId) {
+      const webUrl = resolveRepositoryWebUrl(repo);
+      if (!webUrl) return '';
+      return `${webUrl}/issues/${this.number}`;
     }
     return '';
   }

@@ -8,6 +8,7 @@ import { getTestDatabase } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
+  withSystemContext,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -91,6 +92,46 @@ describe('RepositoryCollection.syncOrganization (#4905)', () => {
     expect(alpha?.latestReleaseDate?.toISOString()).toBe(
       '2026-10-30T09:00:00.000Z',
     );
+  });
+
+  it('uses the same Forgejo host and token configuration throughout a sync', async () => {
+    enableTenancy();
+    const tenantId = 'tenant-1';
+    const baseUrl = 'https://forge.example.test/api/v1';
+    await withTenant({ tenantId }, () =>
+      repos.getOrCreate('acme', 'existing', {
+        providerType: 'forgejo',
+        baseUrl,
+      }),
+    );
+    listing = [
+      summary('alpha', {
+        url: 'https://forge.example.test/acme/alpha',
+        latestRelease: null,
+      }),
+    ];
+    const options = { ...base(), providerType: 'forgejo' as const, baseUrl };
+    const pendingList = Promise.withResolvers<void>();
+    const list = repos.list.bind(repos);
+    vi.spyOn(repos, 'list').mockImplementationOnce(async (...args) => {
+      await pendingList.promise;
+      return list(...args);
+    });
+
+    await withTenant({ tenantId }, async () => {
+      const sync = repos.syncOrganization(options);
+      options.baseUrl = 'https://other.example.test/api/v1';
+      options.tokenConfigKey = 'TEST_ORG_SYNC_OTHER_TOKEN';
+      pendingList.resolve();
+
+      await expect(sync).resolves.toMatchObject({ listed: 1, created: 1 });
+      expect(lister).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ baseUrl, token: 'read-only-token' }),
+      );
+      expect(
+        await repos.findByFullName('acme', 'alpha', 'forgejo'),
+      ).toMatchObject({ baseUrl, tokenConfigKey: 'TEST_ORG_SYNC_TOKEN' });
+    });
   });
 
   it('is idempotent: a rerun updates in place and creates nothing', async () => {
@@ -211,6 +252,25 @@ describe('RepositoryCollection.syncOrganization (#4905)', () => {
     expect(t2Rows.find((r) => r.name === 'beta')?.missingSince).toBe(null);
     expect(t1Rows.every((r) => r.tenantId === 'tenant-1')).toBe(true);
     expect(t2Rows.every((r) => r.tenantId === 'tenant-2')).toBe(true);
+  });
+
+  it('requires explicit system authorization to switch tenants in GitHub sync', async () => {
+    enableTenancy();
+    const options = { ...base(), tenantId: 'tenant-2' };
+
+    await withTenant({ tenantId: 'tenant-1' }, async () => {
+      await expect(repos.syncOrganization(options)).rejects.toThrow(
+        /active tenant context/i,
+      );
+      expect(lister).not.toHaveBeenCalled();
+      await expect(
+        withSystemContext(() => repos.syncOrganization(options)),
+      ).resolves.toMatchObject({ created: 2 });
+    });
+    const rows = await withTenant({ tenantId: 'tenant-2' }, () =>
+      repos.list({}),
+    );
+    expect(rows.map((repo) => repo.tenantId)).toEqual(['tenant-2', 'tenant-2']);
   });
 
   it("without a tenant context never reads or marks another tenant's rows", async () => {

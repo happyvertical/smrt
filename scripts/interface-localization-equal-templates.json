@@ -4891,6 +4891,14 @@
     },
     {
       "package": "projects",
+      "key": "projects.fields.Project.providerType.values.forgejo.label",
+      "en": "Forgejo",
+      "es": "Forgejo",
+      "classification": "locale-neutral",
+      "rationale": "Forgejo is the project provider name for Project.providerType option forgejo. Preserve the product/platform spelling and capitalization; this is not a generic adjective or instruction (for example, do not translate the brand Forgejo)."
+    },
+    {
+      "package": "projects",
       "key": "projects.fields.Project.providerType.values.jira.label",
       "en": "Jira",
       "es": "Jira",
@@ -4996,6 +5004,14 @@
           }
         ]
       }
+    },
+    {
+      "package": "projects",
+      "key": "projects.fields.Repository.providerType.values.forgejo.label",
+      "en": "Forgejo",
+      "es": "Forgejo",
+      "classification": "locale-neutral",
+      "rationale": "Forgejo is the repository provider name for Repository.providerType option forgejo. Preserve the product/platform spelling and capitalization; this is not a generic adjective or instruction (for example, do not translate the brand Forgejo)."
     },
     {
       "package": "projects",

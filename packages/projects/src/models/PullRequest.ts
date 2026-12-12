@@ -9,7 +9,12 @@ import { smrt } from '@happyvertical/smrt-core';
 import { TenantScoped } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import type { MergeMethod, SyncOptions } from '../types';
-import { Issue, type IssueOptions } from './Issue';
+import {
+  Issue,
+  type IssueOptions,
+  runWithLiveIssueRepositoryClient,
+} from './Issue';
+import { resolveRepositoryWebUrl } from './Repository';
 
 export interface PullRequestOptions extends IssueOptions {
   headRef?: string;
@@ -110,29 +115,32 @@ export class PullRequest extends Issue {
       return this;
     }
 
-    const client = await this.getClient();
-    const prData = await client.getPullRequest(this.number);
+    await runWithLiveIssueRepositoryClient(
+      this,
+      (client) => client.getPullRequest(this.number),
+      (prData) => {
+        // Update base issue fields
+        this.nodeId = prData.id;
+        this.title = prData.title;
+        this.body = prData.body;
+        this.state = prData.state;
+        this.author = prData.author.login;
+        this.labels = prData.labels.map((l) => l.name);
+        this.assignees = prData.assignees.map((a) => a.login);
+        this.commentsCount = prData.commentsCount;
 
-    // Update base issue fields
-    this.nodeId = prData.id;
-    this.title = prData.title;
-    this.body = prData.body;
-    this.state = prData.state;
-    this.author = prData.author.login;
-    this.labels = prData.labels.map((l) => l.name);
-    this.assignees = prData.assignees.map((a) => a.login);
-    this.commentsCount = prData.commentsCount;
+        // Update PR-specific fields
+        this.headRef = prData.headRef;
+        this.baseRef = prData.baseRef;
+        this.merged = prData.merged;
+        this.mergedAt = prData.mergedAt || null;
+        this.mergeable = prData.mergeable;
+        this.draft = prData.draft;
 
-    // Update PR-specific fields
-    this.headRef = prData.headRef;
-    this.baseRef = prData.baseRef;
-    this.merged = prData.merged;
-    this.mergedAt = prData.mergedAt || null;
-    this.mergeable = prData.mergeable;
-    this.draft = prData.draft;
-
-    this.lastSyncedAt = new Date();
-    await this.save();
+        this.lastSyncedAt = new Date();
+        return this.save();
+      },
+    );
     return this;
   }
 
@@ -178,14 +186,17 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is not mergeable');
     }
 
-    const client = await this.getClient();
-    await client.mergePullRequest(this.number, method);
-
-    this.merged = true;
-    this.mergedAt = new Date();
-    this.state = 'closed';
-    this.lastSyncedAt = new Date();
-    await this.save();
+    await runWithLiveIssueRepositoryClient(
+      this,
+      (client) => client.mergePullRequest(this.number, method),
+      () => {
+        this.merged = true;
+        this.mergedAt = new Date();
+        this.state = 'closed';
+        this.lastSyncedAt = new Date();
+        return this.save();
+      },
+    );
   }
 
   /**
@@ -196,12 +207,15 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is not a draft');
     }
 
-    const client = await this.getClient();
-    await client.markPRReady(this.number);
-
-    this.draft = false;
-    this.lastSyncedAt = new Date();
-    await this.save();
+    await runWithLiveIssueRepositoryClient(
+      this,
+      (client) => client.markPRReady(this.number),
+      () => {
+        this.draft = false;
+        this.lastSyncedAt = new Date();
+        return this.save();
+      },
+    );
   }
 
   /**
@@ -212,12 +226,15 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is already a draft');
     }
 
-    const client = await this.getClient();
-    await client.convertPRToDraft(this.number);
-
-    this.draft = true;
-    this.lastSyncedAt = new Date();
-    await this.save();
+    await runWithLiveIssueRepositoryClient(
+      this,
+      (client) => client.convertPRToDraft(this.number),
+      () => {
+        this.draft = true;
+        this.lastSyncedAt = new Date();
+        return this.save();
+      },
+    );
   }
 
   /**
@@ -226,8 +243,9 @@ export class PullRequest extends Issue {
    * @param reviewers - User logins to request review from
    */
   async requestReviewers(reviewers: string[]): Promise<void> {
-    const client = await this.getClient();
-    await client.requestReview(this.number, reviewers);
+    await runWithLiveIssueRepositoryClient(this, (client) =>
+      client.requestReview(this.number, reviewers),
+    );
   }
 
   /**
@@ -236,8 +254,9 @@ export class PullRequest extends Issue {
    * @returns Related Issue or null
    */
   async findLinkedIssue(): Promise<Issue | null> {
-    const client = await this.getClient();
-    const issue = await client.findIssueForPR(this.number);
+    const issue = await runWithLiveIssueRepositoryClient(this, (client) =>
+      client.findIssueForPR(this.number),
+    );
 
     if (!issue) {
       return null;
@@ -306,8 +325,11 @@ export class PullRequest extends Issue {
    */
   override getUrl(): string {
     const repo = this._repository;
-    if (repo) {
-      return `https://github.com/${repo.owner}/${repo.name}/pull/${this.number}`;
+    if (repo && this.repositoryId && repo.id === this.repositoryId) {
+      const webUrl = resolveRepositoryWebUrl(repo);
+      if (!webUrl) return '';
+      const segment = repo.providerType === 'forgejo' ? 'pulls' : 'pull';
+      return `${webUrl}/${segment}/${this.number}`;
     }
     return '';
   }
