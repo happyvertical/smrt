@@ -513,7 +513,7 @@ export const spanishMessages = {
   'app_shell.page.the_import_could_not_be_applied_try_again':
     'No se ha podido aplicar la importación. Vuelve a intentarlo.',
   'app_shell.page.calculated': 'calculado',
-  'app_shell.page.fields': 'Campos',
+  'app_shell.page.advanced_fields': 'Campos avanzados',
   'app_shell.page.show_all': 'Mostrar todo',
   'app_shell.page.for': 'para',
   'app_shell.page.showing': 'Mostrando',

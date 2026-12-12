@@ -289,6 +289,7 @@ export const M = defineMessages({
   'app_shell.page.add': 'Add',
   'app_shell.page.add_allowed_origin': 'Add allowed origin',
   'app_shell.page.add_origin': 'Add origin',
+  'app_shell.page.advanced_fields': 'Advanced fields',
   'app_shell.page.advanced_finetune_the_api_provider_model_and_key_the_assistant_uses_when_yo':
     'Advanced. Fine-tune the API provider, model and key the assistant uses when you chose an API key. To pick what runs the assistant, use',
   'app_shell.page.all': 'All',
@@ -371,7 +372,6 @@ export const M = defineMessages({
     'Every change to your app, newest first.',
   'app_shell.page.exact_website_origins_such_as':
     'Exact website origins (such as',
-  'app_shell.page.fields': 'Fields',
   'app_shell.page.finetune_the_api_provider_model_and_key_the_assistant_uses_when_you_chose_a':
     'Fine-tune the API provider, model and key the assistant uses when you chose an API key.',
   'app_shell.page.fix_the_changes_marked_above_first':

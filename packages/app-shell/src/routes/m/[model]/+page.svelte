@@ -67,17 +67,20 @@ const newHref = $derived(
         <a class="smrt-app-shell__link" href={modelHref(data.model)} data-smrt-part="link">{shellT(ShellM["app_shell.page.show_all"])}</a>
       </p>
     {/if}
-    <details class="smrt-app-shell__card"><summary>{shellT(ShellM["app_shell.page.fields"])}</summary><dl>
-      {#each Object.entries(info.fields) as [name, field] (name)}
-        <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.calculated"])}</small>{/if}</dt>
-        <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
-      {/each}
-    </dl></details>
     <RecordList
       model={data.model}
       {description}
       rows={data.rows}
       references={data.references}
     />
+    <details class="smrt-app-shell__card">
+      <summary>{shellT(ShellM['app_shell.page.advanced_fields'])}</summary>
+      <dl>
+        {#each Object.entries(info.fields) as [name, field] (name)}
+          <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM['app_shell.page.calculated'])}</small>{/if}</dt>
+          <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
+        {/each}
+      </dl>
+    </details>
   </div>
 {/if}

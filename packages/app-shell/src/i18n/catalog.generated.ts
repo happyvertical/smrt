@@ -2825,6 +2825,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Add origin',
     },
     {
+      key: 'app_shell.page.advanced_fields',
+      locale: 'en',
+      template: 'Advanced fields',
+    },
+    {
       key: 'app_shell.page.advanced_finetune_the_api_provider_model_and_key_the_assistant_uses_when_yo',
       locale: 'en',
       template:
@@ -3178,11 +3183,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.page.exact_website_origins_such_as',
       locale: 'en',
       template: 'Exact website origins (such as',
-    },
-    {
-      key: 'app_shell.page.fields',
-      locale: 'en',
-      template: 'Fields',
     },
     {
       key: 'app_shell.page.finetune_the_api_provider_model_and_key_the_assistant_uses_when_you_chose_a',
