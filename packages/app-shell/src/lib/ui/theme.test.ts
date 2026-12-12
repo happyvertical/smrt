@@ -32,6 +32,7 @@ describe('resolveAppearance', () => {
     ).toEqual({
       preset: 'material',
       colorScheme: 'system',
+      palette: null,
       saved: false,
     });
   });
@@ -41,12 +42,32 @@ describe('resolveAppearance', () => {
         { theme: 'glass', colorScheme: 'dark' },
         { SMRT_APP_SHELL_THEME: 'material' },
       ),
-    ).toEqual({ preset: 'glass', colorScheme: 'dark', saved: true });
+    ).toEqual({
+      preset: 'glass',
+      colorScheme: 'dark',
+      palette: null,
+      saved: true,
+    });
+  });
+  it('a saved palette id is kept, anything else is dropped', () => {
+    expect(resolveAppearance({ palette: 'rose' }, {})).toMatchObject({
+      palette: 'rose',
+      saved: true,
+    });
+    expect(resolveAppearance({ palette: "x';alert(1)" }, {})).toMatchObject({
+      palette: null,
+      saved: false,
+    });
   });
   it('ignores values that are not names', () => {
     expect(
       resolveAppearance({ theme: '"><script>', colorScheme: 'sepia' }, {}),
-    ).toEqual({ preset: 'smrt', colorScheme: 'system', saved: false });
+    ).toEqual({
+      preset: 'smrt',
+      colorScheme: 'system',
+      palette: null,
+      saved: false,
+    });
   });
 });
 
@@ -55,15 +76,18 @@ describe('appearanceScript', () => {
     const saved = appearanceScript({
       preset: 'studio',
       colorScheme: 'light',
+      palette: 'violet',
       saved: true,
     });
     expect(saved).toContain('var f=true');
     expect(saved).toContain("c.preset='studio'");
     expect(saved).toContain("c.colorScheme='light'");
+    expect(saved).toContain("c.palette='violet'");
     expect(
       appearanceScript({
         preset: 'material',
         colorScheme: 'system',
+        palette: null,
         saved: false,
       }),
     ).toContain('var f=false');
@@ -72,6 +96,7 @@ describe('appearanceScript', () => {
     const script = appearanceScript({
       preset: "x';alert(1);'" as never,
       colorScheme: '</script>' as never,
+      palette: "x';alert(2);'",
       saved: false,
     });
     expect(script).not.toContain('alert');

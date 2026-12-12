@@ -1,11 +1,12 @@
 // The owner's look: `GET /api/shell/appearance` -> { preset, colorScheme,
-// saved }, `PUT` { theme?, colorScheme? } saves it (owner only). A saved look
+// saved }, `PUT` { theme?, colorScheme?, palette? } saves it (owner only). A saved look
 // replaces the product's default theme (`SMRT_APP_SHELL_THEME`) and what the
 // browser remembers, on every later load: the layout renders it on the server.
 
 import {
   type Appearance,
   isColorScheme,
+  isPaletteId,
   isThemePreset,
   resolveAppearance,
 } from '../ui/theme.ts';
@@ -29,7 +30,11 @@ export function mountAppearanceRoutes(
       assistantSettings().read(),
     );
     return resolveAppearance(
-      { theme: settings.theme, colorScheme: settings.colorScheme },
+      {
+        theme: settings.theme,
+        colorScheme: settings.colorScheme,
+        palette: settings.palette,
+      },
       env,
     );
   };
@@ -44,6 +49,7 @@ export function mountAppearanceRoutes(
       const patch: {
         theme?: Appearance['preset'];
         colorScheme?: Appearance['colorScheme'];
+        palette?: string;
       } = {};
       if (body.theme !== undefined) {
         if (!isThemePreset(body.theme))
@@ -55,7 +61,12 @@ export function mountAppearanceRoutes(
           throw new HttpError(400, 'unknown colour scheme');
         patch.colorScheme = body.colorScheme;
       }
-      if (!patch.theme && !patch.colorScheme)
+      if (body.palette !== undefined) {
+        if (!isPaletteId(body.palette))
+          throw new HttpError(400, 'unknown palette');
+        patch.palette = body.palette;
+      }
+      if (!patch.theme && !patch.colorScheme && !patch.palette)
         throw new HttpError(400, 'nothing to save');
       await asSettingsOwner(owner, () => assistantSettings().write(patch));
       return json(await current(owner));

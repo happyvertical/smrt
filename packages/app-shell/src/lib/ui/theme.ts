@@ -28,6 +28,15 @@ export function isColorScheme(value: unknown): value is ColorScheme {
   return (COLOR_SCHEMES as readonly unknown[]).includes(value);
 }
 
+/**
+ * A palette id (smrt-ui palettes: lowercase letters, digits, hyphens). Shape
+ * only: the browser's theme provider checks the id against the registered
+ * palettes and ignores an unknown one.
+ */
+export function isPaletteId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9-]{1,32}$/.test(value);
+}
+
 export interface HostEnv {
   readonly [name: string]: string | undefined;
 }
@@ -55,13 +64,18 @@ export function productTheme(
 export interface Appearance {
   preset: ThemePreset;
   colorScheme: ColorScheme;
+  /** The owner's palette pick, or null (the app default palette). */
+  palette: string | null;
   /** The owner has chosen (saved): their choice replaces what the browser remembers. */
   saved: boolean;
 }
 
 /** The look to render: the owner's saved choice over the product default. */
 export function resolveAppearance(
-  saved: { theme?: unknown; colorScheme?: unknown } | null | undefined,
+  saved:
+    | { theme?: unknown; colorScheme?: unknown; palette?: unknown }
+    | null
+    | undefined,
   env?: HostEnv,
   warn?: (message: string) => void,
 ): Appearance {
@@ -69,10 +83,13 @@ export function resolveAppearance(
   const colorScheme = isColorScheme(saved?.colorScheme)
     ? saved.colorScheme
     : undefined;
+  const palette = isPaletteId(saved?.palette) ? saved.palette : null;
   return {
     preset: preset ?? productTheme(env, warn),
     colorScheme: colorScheme ?? 'system',
-    saved: preset !== undefined || colorScheme !== undefined,
+    palette,
+    saved:
+      preset !== undefined || colorScheme !== undefined || palette !== null,
   };
 }
 
@@ -90,5 +107,9 @@ export function appearanceScript(appearance: Appearance): string {
   const scheme = isColorScheme(appearance.colorScheme)
     ? appearance.colorScheme
     : 'system';
-  return `(function(){try{var k='smrt-theme',c=JSON.parse(localStorage.getItem(k)||'null');if(!c||typeof c!=='object')c={};var f=${appearance.saved ? 'true' : 'false'};if(f||typeof c.preset!=='string')c.preset='${preset}';if(f||typeof c.colorScheme!=='string')c.colorScheme='${scheme}';localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();`;
+  const palette = isPaletteId(appearance.palette) ? appearance.palette : null;
+  // A saved palette pick is written as the browser's own pick, so the theme
+  // script stamps data-palette and data-palette-picked before first paint.
+  const pick = palette ? `if(f)c.palette='${palette}';` : '';
+  return `(function(){try{var k='smrt-theme',c=JSON.parse(localStorage.getItem(k)||'null');if(!c||typeof c!=='object')c={};var f=${appearance.saved ? 'true' : 'false'};if(f||typeof c.preset!=='string')c.preset='${preset}';if(f||typeof c.colorScheme!=='string')c.colorScheme='${scheme}';${pick}localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();`;
 }

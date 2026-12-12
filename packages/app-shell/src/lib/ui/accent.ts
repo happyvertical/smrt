@@ -164,7 +164,8 @@ const selected =
  * the preset's own `[data-theme][data-color-scheme]` rules match (the document
  * root and the ThemeProvider's element, which redeclares them for everything
  * inside it), with one more attribute-weight selector so they win whatever the
- * stylesheet order; forced colours keep the system palette. The primary colour (buttons,
+ * stylesheet order; forced colours keep the system palette, and so does a
+ * user's palette pick (the product accent is the default, not an override). The primary colour (buttons,
  * links, focus ring, caret) follows the accent; the selected navigation item
  * alone gets the accent's faint fill; every other container stays neutral.
  */
@@ -179,10 +180,13 @@ export function accentCss(env: HostEnv = readEnv()): string {
     ['dark', dark],
   ] as const) {
     if (!tokens) continue;
-    const themed = `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors])`;
+    // A user's own palette pick (`data-palette-picked`, stamped by the theme
+    // script and the provider) outranks the product accent: every rule here
+    // steps aside for it, so the palette's colours apply untouched.
+    const themed = `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked])`;
     rules.push(
-      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]){${declarations(tokens)}}`,
-      `:root[data-color-scheme='${scheme}'] .smrt-tenant-nav{${selected}}`,
+      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]):not([data-palette-picked]){${declarations(tokens)}}`,
+      `:root[data-color-scheme='${scheme}']:not([data-palette-picked]) .smrt-tenant-nav{${selected}}`,
     );
   }
   return rules.join('\n');

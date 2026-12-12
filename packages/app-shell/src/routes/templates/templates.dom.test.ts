@@ -1,0 +1,118 @@
+// New from template: the same catalog picker, reachable later from the menu.
+import { mount, tick, unmount } from 'svelte';
+import { afterEach, expect, it, vi } from 'vitest';
+import Page from './+page.svelte';
+
+const navigation = vi.hoisted(() => ({
+  goto: vi.fn(async () => {}),
+  invalidateAll: vi.fn(async () => {}),
+}));
+vi.mock('$app/navigation', () => navigation);
+let component: ReturnType<typeof mount> | undefined;
+afterEach(async () => {
+  if (component) await unmount(component);
+  component = undefined;
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+const templates = [
+  {
+    id: 'stock-suppliers',
+    name: 'Stock and suppliers',
+    description: 'Count what you have and know who to reorder from.',
+    icon: 'box',
+    source: 'shipped',
+    models: [
+      { name: 'Item', label: 'Stock items', fields: ['Item', 'In stock'] },
+    ],
+  },
+];
+const settle = async () => {
+  await new Promise((r) => setTimeout(r, 0));
+  await tick();
+};
+
+it('lists the catalog, shows what a template creates, and adds it as a checked, applied change', async () => {
+  const send = vi.fn(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          url === '/api/shell/changes'
+            ? {
+                count: 1,
+                digest: 'd',
+                generation: 2,
+                checkState: 'ok',
+                canApply: true,
+                blockers: [],
+              }
+            : { id: 'x', status: 'applied' },
+        ),
+      ),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { templates } } as never,
+  });
+  await settle();
+  const click = async (label: string) => {
+    [...document.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes(label))
+      ?.click();
+    await settle();
+  };
+  expect(document.body.textContent).toContain('New from template');
+  await click('Stock and suppliers');
+  expect(document.body.textContent).toContain('Stock items');
+  expect(document.body.textContent).toContain('In stock');
+  expect(send).not.toHaveBeenCalled();
+  await click('Add to my app');
+  await settle();
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/templates',
+    expect.objectContaining({
+      body: JSON.stringify({ id: 'stock-suppliers' }),
+    }),
+  );
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/changes/apply',
+    expect.anything(),
+  );
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('shows the server’s reason inline when a template cannot be added', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error:
+              'Your app already has something with one of this template’s names.',
+          }),
+          { status: 409 },
+        ),
+    ),
+  );
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { templates } } as never,
+  });
+  await settle();
+  const click = async (label: string) => {
+    [...document.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes(label))
+      ?.click();
+    await settle();
+  };
+  await click('Stock and suppliers');
+  await click('Add to my app');
+  await settle();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'already has something',
+  );
+  expect(navigation.goto).not.toHaveBeenCalled();
+});

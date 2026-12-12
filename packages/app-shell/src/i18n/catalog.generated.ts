@@ -40,6 +40,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'https://example.com',
     },
     {
+      key: 'app_shell.appearance.colour',
+      locale: 'en',
+      template: 'Colour',
+    },
+    {
+      key: 'app_shell.appearance.colour_fixed',
+      locale: 'en',
+      template: 'The HappyVertical look keeps its own colours.',
+    },
+    {
       key: 'app_shell.appearance.dark',
       locale: 'en',
       template: 'Dark',
@@ -594,6 +604,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.assistant_panel.it_could_not_be_applied',
       locale: 'en',
       template: 'It could not be applied.',
+    },
+    {
+      key: 'app_shell.assistant_panel.kickoff_message',
+      locale: 'en',
+      template: "I'm starting with a blank app. Ask me what I want to build.",
     },
     {
       key: 'app_shell.assistant_panel.message_the_assistant',
@@ -2546,6 +2561,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.menu.import_workbook_690023',
       locale: 'en',
       template: 'Import workbook',
+    },
+    {
+      key: 'app_shell.menu.new_from_template',
+      locale: 'en',
+      template: 'New from template',
     },
     {
       key: 'app_shell.menu.reports_dacca3',
@@ -4823,6 +4843,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'descending',
     },
     {
+      key: 'app_shell.templates.add',
+      locale: 'en',
+      template: 'Add to my app',
+    },
+    {
+      key: 'app_shell.templates.adding',
+      locale: 'en',
+      template: 'Adding…',
+    },
+    {
+      key: 'app_shell.templates.creates',
+      locale: 'en',
+      template: 'What this creates',
+    },
+    {
+      key: 'app_shell.templates.empty',
+      locale: 'en',
+      template: 'No templates are available.',
+    },
+    {
+      key: 'app_shell.templates.intro',
+      locale: 'en',
+      template:
+        'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
+    },
+    {
+      key: 'app_shell.templates.title',
+      locale: 'en',
+      template: 'New from template',
+    },
+    {
       key: 'app_shell.tool_summary.a_record_with_those_details_already_exists_47d475',
       locale: 'en',
       template: 'A record with those details already exists.',
@@ -5079,14 +5130,91 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'yes/no',
     },
     {
+      key: 'app_shell.welcome.choose_file',
+      locale: 'en',
+      template: 'Choose file',
+    },
+    {
       key: 'app_shell.welcome.continue',
       locale: 'en',
       template: 'Continue',
     },
     {
+      key: 'app_shell.welcome.drop_a_spreadsheet',
+      locale: 'en',
+      template: 'Drop a spreadsheet here, or choose a file',
+    },
+    {
+      key: 'app_shell.welcome.drop_to_import',
+      locale: 'en',
+      template: 'Drop to import',
+    },
+    {
+      key: 'app_shell.welcome.drop_zone_label',
+      locale: 'en',
+      template: 'Spreadsheet drop zone',
+    },
+    {
+      key: 'app_shell.welcome.go_connect',
+      locale: 'en',
+      template: 'Connect an AI',
+    },
+    {
+      key: 'app_shell.welcome.import_later',
+      locale: 'en',
+      template:
+        'You can import spreadsheets any time later, from Import workbook in the menu.',
+    },
+    {
+      key: 'app_shell.welcome.need_ai',
+      locale: 'en',
+      template:
+        'Connect an AI first. Every way of starting uses the assistant.',
+    },
+    {
+      key: 'app_shell.welcome.option_blank_line',
+      locale: 'en',
+      template: 'Tell it what you need and it builds it with you.',
+    },
+    {
+      key: 'app_shell.welcome.option_blank_title',
+      locale: 'en',
+      template: 'Start blank and chat with the assistant',
+    },
+    {
+      key: 'app_shell.welcome.option_import_line',
+      locale: 'en',
+      template: 'Bring in a spreadsheet you already have.',
+    },
+    {
+      key: 'app_shell.welcome.option_import_title',
+      locale: 'en',
+      template: 'Import data',
+    },
+    {
+      key: 'app_shell.welcome.option_template_line',
+      locale: 'en',
+      template: 'Start from a ready-made app.',
+    },
+    {
+      key: 'app_shell.welcome.option_template_title',
+      locale: 'en',
+      template: 'Choose a template',
+    },
+    {
+      key: 'app_shell.welcome.options_label',
+      locale: 'en',
+      template: 'Ways to start',
+    },
+    {
       key: 'app_shell.welcome.progress',
       locale: 'en',
       template: 'Step {current} of {total}',
+    },
+    {
+      key: 'app_shell.welcome.skipped',
+      locale: 'en',
+      template: 'skipped',
     },
     {
       key: 'app_shell.welcome.step_connect',
@@ -5101,12 +5229,32 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.welcome.step_start',
       locale: 'en',
-      template: 'How to start',
+      template: 'How do you want to start',
     },
     {
       key: 'app_shell.welcome.steps',
       locale: 'en',
       template: 'Welcome steps',
+    },
+    {
+      key: 'app_shell.welcome.template_failed',
+      locale: 'en',
+      template: 'That template could not be applied. Try again.',
+    },
+    {
+      key: 'app_shell.welcome.template_intro',
+      locale: 'en',
+      template: 'Pick a template to start from.',
+    },
+    {
+      key: 'app_shell.welcome.template_profiles_line',
+      locale: 'en',
+      template: 'Keep a list of the people and organizations you work with.',
+    },
+    {
+      key: 'app_shell.welcome.template_profiles_title',
+      locale: 'en',
+      template: 'People and contacts',
     },
     {
       key: 'app_shell.welcome.use_key_title',

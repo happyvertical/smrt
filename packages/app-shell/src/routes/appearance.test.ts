@@ -51,6 +51,7 @@ describe('appearance', () => {
     expect((await call(h.owner, 'GET')).body).toEqual({
       preset: 'material',
       colorScheme: 'system',
+      palette: null,
       saved: false,
     });
   });
@@ -60,6 +61,7 @@ describe('appearance', () => {
     expect((await call(h.owner, 'PUT', { colorScheme: 'sepia' })).status).toBe(
       400,
     );
+    expect((await call(h.owner, 'PUT', { palette: 'a b;' })).status).toBe(400);
     expect((await call(h.owner, 'PUT', {})).status).toBe(400);
     expect((await call(h.owner, 'GET')).body.saved).toBe(false);
   });
@@ -68,13 +70,26 @@ describe('appearance', () => {
     expect((await call(h.owner, 'PUT', { theme: 'glass' })).body).toEqual({
       preset: 'glass',
       colorScheme: 'system',
+      palette: null,
       saved: true,
     });
     expect((await call(h.owner, 'PUT', { colorScheme: 'dark' })).body).toEqual({
       preset: 'glass',
       colorScheme: 'dark',
+      palette: null,
       saved: true,
     });
     expect((await call(h.owner, 'GET')).body.preset).toBe('glass');
+  });
+
+  it('saves a palette pick alongside the look', async () => {
+    const res = await call(h.owner, 'PUT', { palette: 'teal' });
+    expect(res.body).toMatchObject({
+      preset: 'glass',
+      colorScheme: 'dark',
+      palette: 'teal',
+      saved: true,
+    });
+    expect((await call(h.owner, 'GET')).body.palette).toBe('teal');
   });
 });

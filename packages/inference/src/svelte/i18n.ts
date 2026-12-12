@@ -48,6 +48,9 @@ export const M = defineMessages({
   'inference.interface.choose_a_provider': 'Choose a provider',
   'inference.interface.find_local_models': 'Find local models',
   'inference.interface.default_tier': 'default tier',
+  'inference.interface.default_tier_label': 'Default tier',
+  'inference.interface.more_options': 'More options',
+  'inference.interface.api_key_label': 'API key',
   'inference.interface.save': 'Save',
   'inference.interface.api_key': 'API key:',
   'inference.interface.the_key_is_stored_on_the_server_and_only_ever_sent_to_this_provider_s_endpoint':
