@@ -17,6 +17,7 @@ import {
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import {
+  assertProviderTenantContext,
   callRepositoryProvider,
   getScopedRepositoryClient,
 } from '../repository-client-scope';
@@ -157,6 +158,7 @@ export function assertLiveRepositoryClientTarget(
     return;
   }
 
+  assertProviderTenantContext(repository.tenantId);
   if (!isSdkRepositoryClientProvider(repository.providerType)) {
     repository.clearClient();
     throw new Error(
@@ -530,6 +532,7 @@ export class Repository extends SmrtObject {
       return scopedClient;
     }
 
+    assertProviderTenantContext(this.tenantId);
     if (!isSdkRepositoryClientProvider(this.providerType)) {
       this.clearClient();
       throw new Error(
@@ -557,6 +560,7 @@ export class Repository extends SmrtObject {
       return postAwaitScopedClient;
     }
 
+    assertProviderTenantContext(this.tenantId);
     if (!isSdkRepositoryClientProvider(this.providerType)) {
       this.clearClient();
       throw new Error(

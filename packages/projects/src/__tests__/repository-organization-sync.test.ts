@@ -8,6 +8,7 @@ import { getTestDatabase } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
+  withSystemContext,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -211,6 +212,25 @@ describe('RepositoryCollection.syncOrganization (#4905)', () => {
     expect(t2Rows.find((r) => r.name === 'beta')?.missingSince).toBe(null);
     expect(t1Rows.every((r) => r.tenantId === 'tenant-1')).toBe(true);
     expect(t2Rows.every((r) => r.tenantId === 'tenant-2')).toBe(true);
+  });
+
+  it('requires explicit system authorization to switch tenants in GitHub sync', async () => {
+    enableTenancy();
+    const options = { ...base(), tenantId: 'tenant-2' };
+
+    await withTenant({ tenantId: 'tenant-1' }, async () => {
+      await expect(repos.syncOrganization(options)).rejects.toThrow(
+        /active tenant context/i,
+      );
+      expect(lister).not.toHaveBeenCalled();
+      await expect(
+        withSystemContext(() => repos.syncOrganization(options)),
+      ).resolves.toMatchObject({ created: 2 });
+    });
+    const rows = await withTenant({ tenantId: 'tenant-2' }, () =>
+      repos.list({}),
+    );
+    expect(rows.map((repo) => repo.tenantId)).toEqual(['tenant-2', 'tenant-2']);
   });
 
   it("without a tenant context never reads or marks another tenant's rows", async () => {

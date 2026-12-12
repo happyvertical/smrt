@@ -258,9 +258,11 @@ client to one async request. Its `RepositoryClientScope` must exactly match the
 repository's provider, owner, name, tenant, and self-hosted `baseUrl`; a
 mismatch throws before environment token resolution. The client is not stored
 on models or persisted, and the previous scope is restored when the callback
-settles. In an active `TenantContext`, its tenant must also match the scoped
-repository; only an explicit `withSystemContext()` authorization bypasses that
-request-tenant check.
+settles. Scoped clients require the repository's tenant context. A global
+binding requires the global context. Explicit `withSystemContext()`
+authorization can use either binding. Configured repository and board clients
+support context-free services. An active tenant can use its own models and
+global models.
 
 ```typescript
 await withRepositoryClient(

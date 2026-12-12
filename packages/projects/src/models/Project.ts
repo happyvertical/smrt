@@ -15,6 +15,7 @@ import {
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
+import { assertProviderTenantContext } from '../repository-client-scope';
 import type {
   IProject,
   ItemFilters,
@@ -45,6 +46,7 @@ const cachedProjectClientKeys = new WeakMap<Project, string>();
 function buildProjectClientCacheKey(project: Project): string {
   return JSON.stringify([
     project.providerType,
+    project.tenantId,
     project.projectId,
     project.tokenConfigKey,
     project.statusFieldId,
@@ -57,6 +59,7 @@ function assertLiveProjectClientTarget(
   expectedKey: string,
   expectedClient?: IProject,
 ): void {
+  assertProviderTenantContext(project.tenantId);
   if (!isSdkProjectClientProvider(project.providerType)) {
     project.clearClient();
     throw new Error(
@@ -412,6 +415,7 @@ export class Project extends SmrtObject {
    * @throws Error if token cannot be resolved
    */
   async getClient(): Promise<IProject> {
+    assertProviderTenantContext(this.tenantId);
     if (!isSdkProjectClientProvider(this.providerType)) {
       this.clearClient();
       throw new Error(
@@ -449,6 +453,7 @@ export class Project extends SmrtObject {
           : undefined,
     });
 
+    assertProviderTenantContext(this.tenantId);
     if (!isSdkProjectClientProvider(this.providerType)) {
       this.clearClient();
       throw new Error(

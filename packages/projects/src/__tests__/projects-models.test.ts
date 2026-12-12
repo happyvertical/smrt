@@ -307,6 +307,12 @@ describe('smrt-projects models', () => {
         tenantId: 'tenant-a',
       };
 
+      await expect(
+        withRepositoryClient(matchingScope, client, () =>
+          tenantARepository.getClient(),
+        ),
+      ).rejects.toThrow(/active tenant context/i);
+
       await withTenant({ tenantId: 'tenant-a' }, async () => {
         await withRepositoryClient(matchingScope, client, async () => {
           expect(await tenantARepository.getClient()).toBe(client);
@@ -1167,6 +1173,92 @@ describe('smrt-projects models', () => {
   });
 
   describe('Forgejo provider support (#5946)', () => {
+    it('checks ambient repository and board tenant identity before client acquisition and remote dispatch', async () => {
+      const tenantA = { tenantId: 'tenant-a' };
+      const tenantB = { tenantId: 'tenant-b' };
+      const repository = new Repository({
+        db,
+        owner: 'acme',
+        name: 'widgets',
+        tenantId: tenantA.tenantId,
+        tokenConfigKey: TOKEN_KEY,
+      });
+      const board = new Project({
+        db,
+        projectId: 'roadmap',
+        tenantId: tenantA.tenantId,
+        tokenConfigKey: TOKEN_KEY,
+      });
+      const repositoryClient = repoClient();
+      const boardClient = projectClient();
+      vi.mocked(getRepository).mockResolvedValue(repositoryClient);
+      vi.mocked(getProject).mockResolvedValue(boardClient);
+
+      await withTenant(tenantB, async () => {
+        await expect(repository.getClient()).rejects.toThrow(/tenant context/i);
+        await expect(board.getClient()).rejects.toThrow(/tenant context/i);
+      });
+      expect(getRepository).not.toHaveBeenCalled();
+      expect(getProject).not.toHaveBeenCalled();
+
+      await withTenant(tenantA, async () => {
+        expect(await repository.getClient()).toBe(repositoryClient);
+        expect(await board.getClient()).toBe(boardClient);
+      });
+
+      await withTenant(tenantB, async () => {
+        await expect(repository.sync({ force: true })).rejects.toThrow(
+          /tenant context/i,
+        );
+        await expect(board.removeItem('item-1')).rejects.toThrow(
+          /tenant context/i,
+        );
+      });
+      expect(repositoryClient.getRepository).not.toHaveBeenCalled();
+      expect(boardClient.removeItem).not.toHaveBeenCalled();
+      expect(getRepository).toHaveBeenCalledTimes(1);
+      expect(getProject).toHaveBeenCalledTimes(1);
+
+      await withSystemContext(async () => {
+        expect(await repository.getClient()).toBe(repositoryClient);
+        expect(await board.getClient()).toBe(boardClient);
+      });
+
+      const otherBoardClient = projectClient();
+      vi.mocked(getProject).mockResolvedValue(otherBoardClient);
+      board.tenantId = tenantB.tenantId;
+      await withTenant(tenantB, async () => {
+        expect(await board.getClient()).toBe(otherBoardClient);
+      });
+      expect(getProject).toHaveBeenCalledTimes(2);
+    });
+
+    it('preserves existing non-GitHub rows on provider-omitted lookup', async () => {
+      const repos = await RepositoryCollection.create({ db });
+      const gitlab = await repos.getOrCreate('acme', 'widgets', {
+        providerType: 'gitlab',
+      });
+
+      const found = await repos.getOrCreate('acme', 'widgets');
+      expect(found.id).toBe(gitlab.id);
+      expect(found.providerType).toBe('gitlab');
+      expect(
+        await repos.findByFullName('acme', 'widgets', 'github'),
+      ).toBeNull();
+
+      const github = await repos.getOrCreate('acme', 'widgets', {
+        providerType: 'github',
+      });
+      expect(github.id).not.toBe(gitlab.id);
+      expect(
+        (await repos.getOrCreate('acme', 'widgets', { providerType: 'gitlab' }))
+          .id,
+      ).toBe(gitlab.id);
+      expect((await repos.getOrCreate('acme', 'new-repo')).providerType).toBe(
+        'github',
+      );
+    });
+
     it('creates, persists, links, and queries Forgejo repositories alongside GitHub rows of the same owner/name', async () => {
       const provider: RepositoryProviderType = 'forgejo';
       const repos = await RepositoryCollection.create({ db });
@@ -1186,9 +1278,13 @@ describe('smrt-projects models', () => {
       expect(forgejoRepo.tokenConfigKey).toBe('FORGEJO_TOKEN');
       expect(forgejoRepo.baseUrl).toBe('https://git.happyvertical.com');
 
-      expect((await repos.getOrCreate('happyvertical', 'smrt')).id).toBe(
-        githubRepo.id,
-      );
+      expect(
+        (
+          await repos.getOrCreate('happyvertical', 'smrt', {
+            providerType: 'github',
+          })
+        ).id,
+      ).toBe(githubRepo.id);
       expect(
         (
           await repos.getOrCreate('happyvertical', 'smrt', {

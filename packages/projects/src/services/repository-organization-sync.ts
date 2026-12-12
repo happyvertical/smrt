@@ -75,7 +75,7 @@ export interface SyncOrganizationOptions {
   providerType?: RepositoryProviderType;
   /** API base URL for self-hosted providers. */
   baseUrl?: string;
-  /** Run inside this tenant's context. Defaults to the ambient context. */
+  /** Run inside this tenant's context. An active tenant requires system authorization to switch. */
   tenantId?: string;
   /** Ignore the {@link SYNC_THROTTLE_MS} throttle. */
   force?: boolean;
@@ -269,13 +269,12 @@ export async function syncOrganizationRepositories(
   if (options.tenantId) {
     const activeTenant = getCurrentTenant();
     if (
-      options.providerType === 'forgejo' &&
       activeTenant &&
       activeTenant.tenantId !== options.tenantId &&
       !isSystemContext()
     ) {
       throw new Error(
-        'Forgejo organization sync does not match the active tenant context.',
+        'Organization sync does not match the active tenant context.',
       );
     }
     return withTenant({ tenantId: options.tenantId }, () =>

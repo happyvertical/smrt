@@ -83,10 +83,10 @@ export class RepositoryCollection extends SmrtCollection<Repository> {
       baseUrl?: string;
     } = {},
   ): Promise<Repository> {
-    const providerType = options.providerType || 'github';
-    let repo = await this.findByFullName(owner, name, providerType);
+    let repo = await this.findByFullName(owner, name, options.providerType);
 
     if (!repo) {
+      const providerType = options.providerType || 'github';
       repo = await this.create({
         owner,
         name,
