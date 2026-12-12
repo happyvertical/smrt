@@ -134,6 +134,20 @@ describe('default is a no-op', () => {
     await tick();
     expect(wrappers(container)[0].hasAttribute('data-palette')).toBe(false);
   });
+
+  it('falls back to blue for an unknown nested app default', async () => {
+    let child!: ThemeContext;
+    const { container } = render(Fixture, {
+      props: {
+        hostPalette: 'violet',
+        innerPalette: 'nope',
+        oninner: (ctx) => (child = ctx),
+      },
+    });
+    await tick();
+    expect(child.state.palette).toBe('blue');
+    expect(wrappers(container)[1].hasAttribute('data-palette')).toBe(false);
+  });
 });
 
 describe('app default palette', () => {

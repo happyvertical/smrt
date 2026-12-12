@@ -223,8 +223,12 @@ const paletteState = $derived.by(() => {
   if (parent?.palettePicked) {
     return { id: parent.palette, picked: true, provided: false };
   }
-  if (isValidPalette(config.palette)) {
-    return { id: config.palette, picked: false, provided: true };
+  if (config.palette !== undefined) {
+    return {
+      id: resolvePalette(config.palette).id,
+      picked: false,
+      provided: isValidPalette(config.palette),
+    };
   }
   return {
     id: parent?.palette ?? defaultPaletteId,
