@@ -16,6 +16,7 @@ import {
   isRuntimeModelEnabled,
   setRuntimeExposureGate,
 } from '../runtime-exposure.js';
+import { registerRuntimeModel } from '../runtime-model.js';
 import type {
   SmartObjectDefinition,
   SmartObjectManifest,
@@ -655,26 +656,30 @@ describe(`${engine} lazy activation`, () => {
     ]);
   });
 
-  it('requires an executable constructor for an enabled model', async () => {
+  it.each([
+    false,
+    true,
+  ])('refuses an enabled model that still has no usable registration after its loader runs (metadata present: %s)', async (hasMetadata) => {
     const { options, loaders } = fixture();
     const packageName = '@activation/unused';
     const coordinator = createActivationCoordinator({
       ...options,
-      scope: `${options.scope}-missing-constructor`,
+      scope: `${options.scope}-missing-registration`,
       loaders: {
         ...loaders,
         [UNUSED]: async () => {
-          ObjectRegistry.registerFromManifest(
-            'Unused',
-            manifestEntry({
-              className: 'Unused',
+          if (hasMetadata)
+            ObjectRegistry.registerFromManifest(
+              'Unused',
+              manifestEntry({
+                className: 'Unused',
+                packageName,
+                filePath: '/fixture/Unused.ts',
+                tableName: 'activation_unused',
+                fields: {},
+              }),
               packageName,
-              filePath: '/fixture/Unused.ts',
-              tableName: 'activation_unused',
-              fields: {},
-            }),
-            packageName,
-          );
+            );
         },
       },
     });
@@ -725,6 +730,34 @@ describe(`${engine} lazy activation`, () => {
       expect(coordinator.isReady(UNUSED)).toBe(false);
       expect(await applicationTables()).toEqual([]);
     }
+  });
+
+  it('refuses an undeclared app-defined runtime model registered by a loader', async () => {
+    const { options, loaders } = fixture();
+    const packageName = '@activation/app';
+    const id = `${packageName}:ActivationSurprise`;
+    const coordinator = createActivationCoordinator({
+      ...options,
+      scope: `${options.scope}-undeclared-runtime-model`,
+      loaders: {
+        ...loaders,
+        [UNUSED]: async () => {
+          registerRuntimeModel({
+            packageName,
+            name: 'ActivationSurprise',
+            fields: { title: { type: 'text' } },
+          });
+          await loaders[UNUSED]();
+        },
+      },
+    });
+    await expect(coordinator.activate([UNUSED])).rejects.toThrow(
+      `Activation imported an undeclared model: ${id}`,
+    );
+    expect(ObjectRegistry.getClass(id)?.runtimeModel).toBe(true);
+    expect(ObjectRegistry.hasRuntimeConstructor(id)).toBe(false);
+    expect(coordinator.isReady(id)).toBe(false);
+    expect(await applicationTables()).toEqual([]);
   });
 
   it('keeps eager non-opt-in migration behavior and adds an explicit table subset only when requested', async () => {
