@@ -19,9 +19,12 @@ import {
   parseWindowLine,
   processesUnder,
   redact,
+  smokeFailureMessages,
   stagePlan,
+  stopSmokeWrapper,
   tokenFromSetupLocation,
   wrapperIdentifier,
+  withSmokeCleanup,
 } from './launch-smoke.mjs';
 
 // Derived from the actual 933576 /setup HTTP capture (not a failed-CI HTML
@@ -383,6 +386,163 @@ test('a failed wrapper prints only a redacted, bounded log tail and handles spli
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the launcher keeps a failed health response ahead of stage and home cleanup failures', {
+  skip: process.platform === 'win32', // The fixture is a POSIX executable script.
+}, () => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-smoke-cleanup-failure-'));
+  const script = new URL('./launch-smoke.mjs', import.meta.url);
+  const bundle = join(root, 'bundle');
+  const wrapper = join(root, 'wrapper');
+  const lockedCleanup = join(root, 'locked-cleanup.mjs');
+  try {
+    mkdirSync(join(bundle, 'resources'), { recursive: true });
+    mkdirSync(join(bundle, 'binaries'));
+    writeFileSync(join(bundle, 'bundle-report.json'), JSON.stringify({ product: { productId: 'fixture' } }));
+    writeFileSync(join(bundle, 'resources', 'sidecar-manifest.json'), JSON.stringify({
+      healthRoute: '/health', ownerClaimRoute: '/claim',
+    }));
+    writeFileSync(join(bundle, 'binaries', 'fixture-node-test-triple'), 'unused sidecar fixture');
+    writeFileSync(lockedCleanup, `
+      import fs from 'node:fs';
+      import files from 'node:fs/promises';
+      import { syncBuiltinESMExports } from 'node:module';
+      import { basename } from 'node:path';
+      const cleanupError = (path) => {
+        if (/^smrt-(?:launch-smoke|smoke-home)-/.test(basename(path))) {
+          throw new Error('EPERM ?token=fixture-cleanup-secret');
+        }
+      };
+      const removeSync = fs.rmSync;
+      fs.rmSync = (path, options) => {
+        removeSync(path, options);
+        cleanupError(path);
+      };
+      const remove = files.rm;
+      files.rm = async (path, options) => {
+        await remove(path, options);
+        cleanupError(path);
+      };
+      syncBuiltinESMExports();
+    `);
+    writeFileSync(wrapper, `#!/usr/bin/env node
+      import { mkdirSync, writeFileSync } from 'node:fs';
+      import { createServer } from 'node:http';
+      import { join } from 'node:path';
+      import { appLogDir } from ${JSON.stringify(script.href)};
+      const log = appLogDir({ platform: process.platform, env: process.env,
+        home: process.env.HOME, identifier: 'placeholder.invalid.smrt-desktop-wrapper' });
+      mkdirSync(log, { recursive: true });
+      const server = createServer((request, response) => response.writeHead(503).end());
+      server.listen(0, '127.0.0.1', () => {
+        writeFileSync(join(log, 'supervisor.log'),
+          'sidecar ready origin=http://127.0.0.1:' + server.address().port + '\\n');
+      });
+    `, { mode: 0o700 });
+    const launch = () => {
+      const result = spawnSync(process.execPath, ['--import', lockedCleanup, fileURLToPath(script),
+        '--wrapper', wrapper, '--bundle', bundle, '--triple', 'test-triple', '--timeout-ms', '10000',
+      ], { encoding: 'utf8', timeout: 15000 });
+      assert.ifError(result.error);
+      assert.equal(result.status, 1);
+      assert.doesNotMatch(result.stdout, /launch-smoke: ok/);
+      assert.doesNotMatch(result.stderr, /fixture-cleanup-secret/);
+      return result.stderr.split('\n').filter((line) => line.startsWith('launch-smoke:'));
+    };
+    const expectedCleanup = [
+      'launch-smoke: cleanup (staged bundle): EPERM ?token=[redacted]',
+      'launch-smoke: cleanup (isolated home): EPERM ?token=[redacted]',
+    ];
+    assert.deepEqual(launch(), ['launch-smoke: health answered 503', ...expectedCleanup]);
+
+    writeFileSync(wrapper, '#!/smrt-smoke-fixture-missing/interpreter\n', { mode: 0o700 });
+    const [spawnFailure, ...spawnCleanup] = launch();
+    assert.match(spawnFailure, /^launch-smoke: spawn .* ENOENT$/);
+    assert.deepEqual(spawnCleanup, expectedCleanup);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the first failure is redacted and reported before cleanup errors', async () => {
+  const events = [];
+  const primary = new Error('health request timed out ?token=example-primary');
+  await assert.rejects(
+    withSmokeCleanup(
+      () => withSmokeCleanup(
+        () => { throw primary; },
+        [
+          ['wrapper process', async () => {
+            await Promise.resolve();
+            events.push('exited');
+          }],
+          ['app data directory', () => {
+            events.push('remove data');
+            throw new Error('EPERM ?token=example-data');
+          }],
+          ['app log directory', () => events.push('remove logs')],
+        ],
+      ),
+      [['isolated home', () => {
+        events.push('restore home');
+        throw new Error('EPERM because https://user:password@host.invalid/path');
+      }]],
+    ),
+    (error) => {
+      assert.equal(error.errors[0].errors[0], primary);
+      assert.equal(error.message, primary.message);
+      const [first, ...rest] = smokeFailureMessages(error);
+      assert.equal(first, 'health request timed out ?token=[redacted]');
+      assert.deepEqual(rest, [
+        'cleanup (app data directory): EPERM ?token=[redacted]',
+        'cleanup (isolated home): EPERM because https://[redacted]@host.invalid/path',
+      ]);
+      return true;
+    },
+  );
+  assert.deepEqual(events, ['exited', 'remove data', 'remove logs', 'restore home']);
+});
+
+test('cleanup-only failure still rejects the smoke', async () => {
+  await assert.rejects(
+    withSmokeCleanup(() => 'success', [
+      ['isolated home', async () => { throw new Error('EPERM'); }],
+    ]),
+    /^Error: cleanup \(isolated home\): EPERM$/,
+  );
+});
+
+test('Windows failure teardown waits for the same owned wrapper killed by taskkill', async () => {
+  const child = {
+    pid: 3781,
+    exitCode: null,
+    signalCode: null,
+    kill: () => assert.fail('do not fall back to terminating only the wrapper'),
+  };
+  const calls = [];
+  await stopSmokeWrapper(child, {
+    windows: true,
+    force: true,
+    run(command, args, options) {
+      calls.push([command, args, options]);
+      queueMicrotask(() => { child.exitCode = 1; });
+      return { status: 0 };
+    },
+  });
+  assert.deepEqual(calls, [
+    ['taskkill', ['/PID', '3781', '/T', '/F'], { timeout: 10_000, windowsHide: true }],
+  ]);
+  assert.equal(child.exitCode, 1);
+  await stopSmokeWrapper(child, { windows: true, run: () => assert.fail('wrapper already exited') });
+});
+
+test('failed Windows tree teardown is surfaced', async () => {
+  const child = { pid: 3781, exitCode: null, signalCode: null };
+  await assert.rejects(stopSmokeWrapper(child, {
+    windows: true,
+    run: () => ({ status: 1 }),
+  }), /could not terminate the wrapper process tree/);
 });
 
 test('processes of the bundle are found from ps and from the Windows listing', () => {
