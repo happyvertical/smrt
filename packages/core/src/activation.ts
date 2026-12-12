@@ -264,7 +264,9 @@ export function createActivationCoordinator(
         for (const id of closure.models) {
           // Provider identities can resolve to manifest-backed app
           // replacements restored from the journal.
-          if (!ObjectRegistry.getClass(options.manifest.models[id].effective))
+          const effective = options.manifest.models[id].effective;
+          const entry = ObjectRegistry.getClass(effective);
+          if (!entry || !isRuntimeRegistration(effective, entry))
             throw new Error(`Activation loader did not register ${id}`);
         }
         // A stale/incomplete graph must never silently migrate an extra table.

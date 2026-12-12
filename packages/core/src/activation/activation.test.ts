@@ -656,14 +656,31 @@ describe(`${engine} lazy activation`, () => {
     ]);
   });
 
-  it('refuses an enabled model with no registration after its loader runs', async () => {
+  it.each([
+    false,
+    true,
+  ])('refuses an enabled model that still has no usable registration after its loader runs (metadata present: %s)', async (hasMetadata) => {
     const { options, loaders } = fixture();
+    const packageName = '@activation/unused';
     const coordinator = createActivationCoordinator({
       ...options,
       scope: `${options.scope}-missing-registration`,
       loaders: {
         ...loaders,
-        [UNUSED]: async () => {},
+        [UNUSED]: async () => {
+          if (hasMetadata)
+            ObjectRegistry.registerFromManifest(
+              'Unused',
+              manifestEntry({
+                className: 'Unused',
+                packageName,
+                filePath: '/fixture/Unused.ts',
+                tableName: 'activation_unused',
+                fields: {},
+              }),
+              packageName,
+            );
+        },
       },
     });
     await expect(coordinator.activate([UNUSED])).rejects.toThrow(

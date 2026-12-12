@@ -165,10 +165,11 @@ fail activation before migration and remain refused on retry until regeneration
 and restart. Registry lookups may discover manifest metadata for an inactive
 model. That metadata does not grant readiness or add its tables to migration.
 If a loader turns that metadata into an executable class, the activation closure
-must include it. Every effective model in the closure needs a registration before
-migration. This includes manifest-backed app model replacements restored from their
-journal. This contract is for a fixed build graph, not package installation at
-runtime. Runtime table bindings that disagree with the AOT
+must include it. Every effective model in the closure needs an executable
+constructor or an app-defined runtime registration before migration. App model
+replacements restored from their journal are runtime registrations backed by
+the manifest. This contract is for a fixed build graph, not package installation
+at runtime. Runtime table bindings that disagree with the AOT
 physical names are refused; regenerate the graph with the host's bindings.
 A closure table already held by a standalone run-time model (an app editor
 list) is refused before any loader runs, so the process never holds two
