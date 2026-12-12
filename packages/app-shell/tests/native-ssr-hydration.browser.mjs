@@ -370,6 +370,18 @@ test('native SSR and hydration preserve record markers for supported locales', {
         };
       }
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const token of Object.values(tokens)) {
+      const cell = page.getByRole('cell', { name: token, exact: true });
+      assert.equal(
+        await cell.evaluate((element) => {
+          const content = element.querySelector('a') ?? element;
+          return getComputedStyle(content).overflowWrap;
+        }),
+        'normal',
+        'Phone record values wrap between words',
+      );
+    }
     await Promise.all(assetReads);
     proof.loadedBrowserAssets = Object.fromEntries([...loadedAssets].sort());
     proof.sourceAndBuild = {};

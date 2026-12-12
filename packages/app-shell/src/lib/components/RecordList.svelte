@@ -271,6 +271,8 @@ async function confirmDelete() {
 @layer smrt.structure {
   .smrt-record-list__table {
     margin-block-start: var(--smrt-spacing-lg, 1rem);
+    /* Let DataTable scroll when a whole word cannot fit in its column. */
+    overflow-wrap: normal;
   }
   .smrt-record-list__actions {
     display: flex;
