@@ -246,7 +246,7 @@ function sidecarEnv(
       : {
           ...(shell.theme.preset === undefined
             ? {}
-            : { SMRT_APP_SHELL_THEME_PRESET: shell.theme.preset }),
+            : { SMRT_APP_SHELL_THEME: shell.theme.preset }),
           ...(shell.theme.palette === undefined
             ? {}
             : { SMRT_APP_SHELL_THEME_PALETTE: shell.theme.palette }),

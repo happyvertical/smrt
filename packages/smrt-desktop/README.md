@@ -403,7 +403,7 @@ text contrast in its mode. `theme` configures the product defaults, for example
 Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
 palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
 `system`, `light`, `dark`. Owner appearance preferences take precedence.
-The bundler writes `SMRT_APP_SHELL_THEME_PRESET`, `SMRT_APP_SHELL_THEME_PALETTE`,
+The bundler writes `SMRT_APP_SHELL_THEME`, `SMRT_APP_SHELL_THEME_PALETTE`,
 `SMRT_APP_SHELL_THEME_SCHEME`, and `SMRT_DESKTOP_WINDOW_MATERIAL` into the
 sidecar manifest. The legacy `"theme": "glass"` shorthand still parses.
 `windowMaterial` defaults to `none`; options are `none`, `auto`, `vibrancy`,

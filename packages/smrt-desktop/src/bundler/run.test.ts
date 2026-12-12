@@ -251,7 +251,7 @@ describe('runBundle layout', () => {
       expect(sidecar.env).toMatchObject({
         SMRT_APP_SHELL_ACCENT: '#0b6a5a',
         SMRT_APP_SHELL_ACCENT_DARK: '#6fd9be',
-        SMRT_APP_SHELL_THEME_PRESET: 'native',
+        SMRT_APP_SHELL_THEME: 'native',
         SMRT_APP_SHELL_THEME_PALETTE: 'teal',
         SMRT_APP_SHELL_THEME_SCHEME: 'dark',
         SMRT_DESKTOP_WINDOW_MATERIAL: 'auto',
