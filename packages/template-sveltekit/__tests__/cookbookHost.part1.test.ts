@@ -9,7 +9,10 @@ import {
   LOCAL_MCP_TOKEN_PRINCIPAL,
   OwnerApprovalAuthority,
 } from '@happyvertical/smrt-app-runtime';
-import type { SmrtSvelteKitRuntime } from '@happyvertical/smrt-app-runtime/sveltekit';
+import {
+  createRecipeSurfaceMount,
+  type SmrtSvelteKitRuntime,
+} from '@happyvertical/smrt-app-runtime/sveltekit';
 import {
   type AssistantTurnEvent,
   readAssistantTurnStream,
@@ -18,15 +21,24 @@ import { Customer } from '@happyvertical/smrt-commerce';
 import {
   field,
   getAiRun,
+  getInferenceResolver,
   ObjectRegistry,
   readAiRunCheckpoint,
+  resolveInference,
+  setInferenceResolver,
   smrt,
 } from '@happyvertical/smrt-core';
 import {
   getTestDatabase,
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
-import { createAgentCliService } from '@happyvertical/smrt-inference/server';
+import { inferenceSettingsRecipeSurface } from '@happyvertical/smrt-inference/provider-settings';
+import {
+  APP_INFERENCE_SCOPE_ID,
+  CUSTOMIZE_INFERENCE_PERMISSION,
+  createAgentCliService,
+  createInferenceSettingsHost,
+} from '@happyvertical/smrt-inference/server';
 import { TaskRunner } from '@happyvertical/smrt-jobs';
 import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import {
@@ -291,6 +303,9 @@ beforeEach(async ({ task }) => {
     databaseConfig: () => db,
     classOptions: () => ({ db }),
     secretMasterKey: async () => null,
+    hasApplicationPermission: async (sessionId: string, permission: string) =>
+      sessionId === 'verified-owner-session' &&
+      permission === CUSTOMIZE_INFERENCE_PERMISSION,
     signInLocalOwner: async () => {
       throw new Error('Owner-link is covered by runtime and app smoke tests');
     },
@@ -665,6 +680,108 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(clientOptions).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'strong' }),
     );
+  });
+
+  it('allows inference app settings only for a session with installation authority', async () => {
+    const { actions } = createInferenceSettingsPage(host.inferenceSettings);
+    for (const [sessionId, allowed] of [
+      [null, false],
+      ['tenant-only-session', false],
+      ['verified-owner-session', true],
+    ] as const) {
+      const e = event('/settings/inference');
+      const form = new FormData();
+      form.set(
+        'payload',
+        JSON.stringify({
+          scope: 'app',
+          tier: 'good',
+          target: { provider: 'openai', model: 'gpt-owner' },
+        }),
+      );
+      await request(e, async (current) => {
+        const result = await actions.saveTier({
+          ...current,
+          locals: {
+            ...current.locals,
+            sessionId,
+            permissions: [CUSTOMIZE_INFERENCE_PERMISSION],
+          },
+          request: new Request(e.url, { method: 'POST', body: form }),
+        });
+        expect(result).toMatchObject(allowed ? { ok: true } : { status: 403 });
+        return new Response();
+      });
+    }
+  });
+
+  it('keeps the installed tier and ChatGPT plan routes when a recipe settings mount is used', async () => {
+    const original = getInferenceResolver();
+    const masterKey = async () => 'a1'.repeat(32);
+    const settingsHost = createInferenceSettingsHost({
+      database: async () => db,
+      masterKeyProvider: masterKey,
+      overrides: () => ({ db }),
+      applicationScope: () => true,
+      chatgptPlan: {
+        connection: {
+          status: async () => ({ signedIn: true, signingIn: false }),
+          defaultModel: async () => 'gpt-plan-test',
+        },
+        appliesTo: (call) => call.className === 'ChatGPT recipe test',
+      },
+    });
+    try {
+      const settings = await settingsHost.settingsService(
+        { tenantId, can: () => true },
+        CUSTOMIZE_INFERENCE_PERMISSION,
+      );
+      await settings.setTierOverride({
+        tier: 'good',
+        scopeType: 'app',
+        scopeId: APP_INFERENCE_SCOPE_ID,
+        target: { provider: 'openai', model: 'gpt-stored-override' },
+      });
+      settingsHost.install({});
+      const installed = getInferenceResolver();
+      const mount = createRecipeSurfaceMount(
+        { databaseConfig: () => db, secretMasterKey: masterKey },
+        {
+          surfaces: [
+            inferenceSettingsRecipeSurface({
+              resolver: settingsHost.userResolver(),
+            }),
+          ],
+        },
+      );
+      await mount.init();
+      await expect(
+        mount.invoke('inference.settings', 'get', {
+          user: owner,
+          tenantId,
+          principalKind: 'human',
+          permissions: ['inference.read'],
+        }),
+      ).resolves.toMatchObject({ effective: 'application' });
+      expect(getInferenceResolver()).toBe(installed);
+      expect(
+        (await resolveInference({ tier: 'good', tenantId })).target,
+      ).toMatchObject({ model: 'gpt-stored-override' });
+      expect(
+        (
+          await resolveInference({
+            tier: 'good',
+            tenantId,
+            className: 'ChatGPT recipe test',
+          })
+        ).target,
+      ).toMatchObject({
+        provider: 'chatgpt-plan',
+        model: 'gpt-plan-test',
+      });
+    } finally {
+      setInferenceResolver(original);
+    }
   });
 
   it('loads the owner assistant settings, rejects stale saves and resets to all on', async () => {

@@ -3,7 +3,10 @@
   asks the person before a write. Secret inputs are shown redacted.
 -->
 <script lang="ts" generics="Name extends string">
-import { createOperationWebMcpTools } from '@happyvertical/smrt-core/operation-surface';
+import {
+  createOperationWebMcpTools,
+  OperationError,
+} from '@happyvertical/smrt-core/operation-surface';
 import { ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { onDestroy, untrack } from 'svelte';
@@ -16,6 +19,7 @@ const {
   group,
   operations,
   host,
+  allowed,
   onagentwrite,
   confirmText,
 }: OperationToolsProps<Name> = $props();
@@ -55,27 +59,36 @@ onDestroy(() => {
   for (const entry of queue) entry.settle(false);
 });
 
-const tools = createOperationWebMcpTools(
-  untrack(() => operations),
-  {
-    call: (name, input) => host.call(name, input),
-    confirm: (request, signal) =>
-      host.confirmToolWrite
-        ? host.confirmToolWrite(request)
-        : ask(request, signal),
-    changed: (operation, result) => {
-      host.onchange?.(operation, result);
-      onagentwrite?.();
-    },
+const definitions = untrack(() => operations);
+const tools = createOperationWebMcpTools(definitions, {
+  call: async (name, input) => {
+    if (allowed && !allowed(name))
+      throw new OperationError('forbidden', 'Forbidden');
+    return host.call(name, input);
   },
-);
+  confirm: (request, signal) => {
+    if (allowed && !allowed(request.operation)) return false;
+    return host.confirmToolWrite
+      ? host.confirmToolWrite(request)
+      : ask(request, signal);
+  },
+  changed: (operation, result) => {
+    host.onchange?.(operation, result);
+    onagentwrite?.();
+  },
+});
 
-// A Provider's `webmcp.effects` policy narrows this. Without one, every
-// operation is offered and every write is confirmed.
-for (const tool of tools)
-  useWebMcpTool(() => (owns() && host.agentTools !== false ? tool : null), {
-    effects: ['read', 'write', 'destructive'],
-  });
+// The Provider can further narrow effects; every allowed write is confirmed.
+for (const [index, tool] of tools.entries()) {
+  const name = definitions[index].name;
+  useWebMcpTool(
+    () =>
+      owns() && host.agentTools !== false && (!allowed || allowed(name))
+        ? tool
+        : null,
+    { effects: ['read', 'write', 'destructive'] },
+  );
+}
 </script>
 
 {#if asking}

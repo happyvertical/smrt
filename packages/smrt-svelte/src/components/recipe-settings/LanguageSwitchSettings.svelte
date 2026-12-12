@@ -34,7 +34,7 @@ let offered = $state<string[]>([]);
 let tenantDefault = $state('');
 
 const allowed = (name: LanguageSwitchOperationName) =>
-  host?.can?.(name) ?? true;
+  host?.can?.(name) === true;
 
 function show(next: LanguageSwitchView) {
   view = next;
@@ -46,7 +46,7 @@ async function run(
   name: LanguageSwitchOperationName,
   input?: Record<string, unknown>,
 ) {
-  if (!host || busy) return;
+  if (!host || busy || !allowed(name)) return;
   busy = true;
   failure = null;
   try {
@@ -61,7 +61,7 @@ async function run(
 }
 
 $effect(() => {
-  if (host) untrack(() => run('get'));
+  if (allowed('get')) untrack(() => run('get'));
 });
 
 function name(locale: string) {
@@ -91,12 +91,13 @@ const toggle = (locale: string, on: boolean) => {
       group="language-settings"
       operations={LANGUAGE_SWITCH_OPERATIONS}
       {host}
+      {allowed}
       onagentwrite={() => run('get')}
     />
     {#if failure}
       <Alert variant="error">{failure}</Alert>
     {/if}
-    {#if view}
+    {#if view && allowed('get')}
       <Card>
         <h3>{t(M['ui.recipe_settings.my_language'])}</h3>
         <label for="{uid}-mine">{t(M['ui.recipe_settings.language'])}</label>

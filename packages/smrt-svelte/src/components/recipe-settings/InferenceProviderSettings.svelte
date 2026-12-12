@@ -31,7 +31,7 @@ let busy = $state(false);
 let tested = $state.raw<Record<string, InferenceProviderTestResult>>({});
 
 const allowed = (name: InferenceSettingsOperationName) =>
-  host?.can?.(name) ?? true;
+  host?.can?.(name) === true;
 
 const LEVELS = [
   {
@@ -50,7 +50,7 @@ async function run(
   name: InferenceSettingsOperationName,
   input?: Record<string, unknown>,
 ) {
-  if (!host || busy) return;
+  if (!host || busy || !allowed(name)) return;
   busy = true;
   failure = null;
   try {
@@ -75,7 +75,7 @@ async function run(
 }
 
 $effect(() => {
-  if (host) untrack(() => run('get'));
+  if (allowed('get')) untrack(() => run('get'));
 });
 </script>
 
@@ -89,12 +89,13 @@ $effect(() => {
       group="inference-settings"
       operations={INFERENCE_SETTINGS_OPERATIONS}
       {host}
+      {allowed}
       onagentwrite={() => run('get')}
     />
     {#if failure}
       <Alert variant="error">{failure}</Alert>
     {/if}
-    {#if view}
+    {#if view && allowed('get')}
       {#each LEVELS as level (level.key)}
         {#if allowed(`set${level.suffix}`)}
           <InferenceProviderForm

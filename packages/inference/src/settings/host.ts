@@ -27,6 +27,7 @@ import {
   knownInferenceText,
   translateInferenceText,
 } from '../i18n/presentation.js';
+import { guardInferenceEndpoints } from '../provider-settings/endpoints.js';
 import { createInferenceResolver } from '../register.js';
 import {
   createUserInferenceResolver,
@@ -88,9 +89,13 @@ export interface InferenceSettingsHost {
   userResolver(): UserInferenceResolver;
   /**
    * Register {@link userResolver} for every inference call in this process
-   * (the chain validation stays outermost).
+   * (the chain validation stays outermost). For recipe settings, pass the
+   * operator's endpoint policy so stored provider bindings are checked at use.
    */
-  install(): UserInferenceResolver;
+  install(recipeEndpoints?: {
+    allowedBaseUrls?: readonly string[];
+    hostedBaseUrls?: readonly string[];
+  }): UserInferenceResolver;
   /**
    * Settings reads, plus writes for a session holding `permission`: tenant
    * scope only for the session's own tenant, application scope only when
@@ -140,18 +145,23 @@ export function createInferenceSettingsHost(
   return {
     secrets,
     userResolver,
-    install: () => {
-      if (!options.chatgptPlan)
-        return registerUserInferenceResolver(userResolver());
-      setInferenceResolver(
-        createInferenceResolver(
-          createChatGPTPlanResolver({
-            ...options.chatgptPlan,
-            fallback: userResolver(),
-          }),
-        ),
-      );
-      return userResolver();
+    install: (recipeEndpoints) => {
+      const user = userResolver();
+      const fallback = recipeEndpoints
+        ? guardInferenceEndpoints(user, recipeEndpoints.allowedBaseUrls, {
+            hostedBaseUrls: recipeEndpoints.hostedBaseUrls,
+          })
+        : user;
+      if (!options.chatgptPlan) {
+        registerUserInferenceResolver(fallback);
+      } else {
+        setInferenceResolver(
+          createInferenceResolver(
+            createChatGPTPlanResolver({ ...options.chatgptPlan, fallback }),
+          ),
+        );
+      }
+      return user;
     },
     settingsService(session, permission) {
       const authorize: InferenceOverrideAuthorizer = async (request) => {

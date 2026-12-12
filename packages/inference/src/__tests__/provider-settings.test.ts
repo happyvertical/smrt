@@ -31,6 +31,7 @@ import {
   createUserInferenceResolver,
   type UserInferenceResolver,
 } from '../resolver.js';
+import { createInferenceSettingsHost } from '../settings/host.js';
 
 const AMK = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const A = '11111111-1111-4111-8111-111111111111';
@@ -112,7 +113,14 @@ for (const type of ['sqlite', 'pglite'] as const)
 
     it('mounts with the runtime master key and no environment key', async () => {
       delete process.env.SMRT_SECRET_MASTER_KEY;
-      const definition = inferenceSettingsRecipeSurface();
+      const host = createInferenceSettingsHost({
+        database: async () => db,
+        masterKeyProvider: async () => AMK,
+        overrides: () => ({ db }),
+      });
+      const definition = inferenceSettingsRecipeSurface({
+        resolver: host.userResolver(),
+      });
       expect(definition.permissions.map((entry) => entry.slug).sort()).toEqual(
         [
           ...new Set(

@@ -6,7 +6,8 @@ package publishes a `RecipeSurfaceDefinition` (type in
 `smrt-core/operation-surface`); the mount imports none of those packages.
 
 - Publishers: `languageSettingsRecipeSurface({ catalogs })`
-  (`smrt-languages/switching`) and `inferenceSettingsRecipeSurface()`
+  (`smrt-languages/switching`) and
+  `inferenceSettingsRecipeSurface({ resolver, allowedBaseUrls })`
   (`smrt-inference/provider-settings`).
 - Create it in a module `hooks.server.ts` imports: creation registers the
   permission slugs, and the local owner gains them at `runtime.init()`. Call
@@ -19,7 +20,10 @@ package publishes a `RecipeSurfaceDefinition` (type in
   must retain that principal's actor, kind and tenant and hold the required
   credential scope. Hosts build the tools after authentication. Template
   `/mcp` and the app CLI's network discovery still need #6050.
-- `inference.settings` keeps one resolver over the database it saw first and
-  registers it process-wide. Hosts that bind a database per request
-  (`database-rls`, `session.postgresRls`) are not covered: mount that surface
-  yourself.
+- The inference host owns process-wide routing. Install it once with the
+  operator endpoint policy and pass its `userResolver()` to the recipe.
+  The mount uses that resolver for settings operations without registering
+  inference routing. See [inference settings](../../inference/agents/settings.md).
+- A settings page load passes `await mount.allowed(locals)` to the browser.
+  For each recipe panel, derive `host.can(operation)` from its allowed names.
+  The server checks authority again for every operation.

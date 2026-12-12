@@ -55382,12 +55382,19 @@
           "details": {
             "review": "Reviewed the changed source and its ownership on SMRT main 5a40de68a7."
           }
+        },
+        {
+          "method": "Settings integration review repair",
+          "sourceHead": "2f8acf8e156c00403fc675c49545b8e0556a733c",
+          "previousSourceSha256": "5d429f7abf22ad9cc88912a360f6e6c9eb3e5e3232b386a45604a68732299c1f",
+          "sourceSha256": "ff6047270e0a0d77b7c2846d73cc1e5378d96fa5653165a4c1bd92dbc1b77116",
+          "rationale": "The recipe uses the host resolver and the host applies the optional endpoint check during its existing installation. No message source changed."
         }
       ],
       "sourceTags": [
         "reachable-helper-provenance"
       ],
-      "currentSourceSha256": "5d429f7abf22ad9cc88912a360f6e6c9eb3e5e3232b386a45604a68732299c1f"
+      "currentSourceSha256": "ff6047270e0a0d77b7c2846d73cc1e5378d96fa5653165a4c1bd92dbc1b77116"
     },
     {
       "path": "packages/inference/src/settings/key-store.ts",
@@ -160161,12 +160168,19 @@
           "details": {
             "review": "Reviewed the changed source and its ownership on SMRT main 5a40de68a7."
           }
+        },
+        {
+          "method": "Settings integration review repair",
+          "sourceHead": "2f8acf8e156c00403fc675c49545b8e0556a733c",
+          "previousSourceSha256": "7a63363723c8a8fa64377103be1f0a67198337c03d5db8ec4b65a1b020301a6f",
+          "sourceSha256": "3c73c50cc1ce1f3c9e1e5befc4776af64614ba9ff54bc135c4aa98fb6787fa39",
+          "rationale": "The recipe uses the host resolver and the host applies the optional endpoint check during its existing installation. No message source changed."
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "7a63363723c8a8fa64377103be1f0a67198337c03d5db8ec4b65a1b020301a6f"
+      "currentSourceSha256": "3c73c50cc1ce1f3c9e1e5befc4776af64614ba9ff54bc135c4aa98fb6787fa39"
     },
     {
       "path": "packages/inference/src/provider-settings/surface.ts",
@@ -160481,12 +160495,19 @@
           "details": {
             "review": "Reviewed the changed source and its ownership on SMRT main 5a40de68a7."
           }
+        },
+        {
+          "method": "Settings integration review repair",
+          "sourceHead": "2f8acf8e156c00403fc675c49545b8e0556a733c",
+          "previousSourceSha256": "2809f66c9584c9a01cd823301f36c36ac04e5a7bfe2f8ba069923c05a8204e22",
+          "sourceSha256": "e1d9e82e28bb6523e7db802bc50d83e44b7217f07a2cf830eb506926fa8c8906",
+          "rationale": "Recipe panels load and offer operations only from the authenticated host grant. Existing translated labels and protocol identities are retained."
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "2809f66c9584c9a01cd823301f36c36ac04e5a7bfe2f8ba069923c05a8204e22"
+      "currentSourceSha256": "e1d9e82e28bb6523e7db802bc50d83e44b7217f07a2cf830eb506926fa8c8906"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/LanguageSwitchSettings.svelte",
@@ -160501,12 +160522,19 @@
           "details": {
             "review": "Reviewed the changed source and its ownership on SMRT main 5a40de68a7."
           }
+        },
+        {
+          "method": "Settings integration review repair",
+          "sourceHead": "2f8acf8e156c00403fc675c49545b8e0556a733c",
+          "previousSourceSha256": "949a5ddffcae857aec79d0f2d087c7d844bcab6d5fe9e3e5b4710397661099f3",
+          "sourceSha256": "ccdf0ce8729cb05a6b8a7a51e177e817f8abeac1b6b023570aad3ba984a000ba",
+          "rationale": "Recipe panels load and offer operations only from the authenticated host grant. Existing translated labels and protocol identities are retained."
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "949a5ddffcae857aec79d0f2d087c7d844bcab6d5fe9e3e5b4710397661099f3"
+      "currentSourceSha256": "ccdf0ce8729cb05a6b8a7a51e177e817f8abeac1b6b023570aad3ba984a000ba"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/OperationTools.svelte",
@@ -160521,12 +160549,19 @@
           "details": {
             "review": "Reviewed the changed source and its ownership on SMRT main 5a40de68a7."
           }
+        },
+        {
+          "method": "Settings integration review repair",
+          "sourceHead": "2f8acf8e156c00403fc675c49545b8e0556a733c",
+          "previousSourceSha256": "f39f504e6d2c600bc4bb85c196467a09ea90dd8e8866316df5eaf8e11276f4fe",
+          "sourceSha256": "f0a4caab5074142fa382239e2f16eb2166dd3c79946ed9f08a3357165ff8c671",
+          "rationale": "Recipe panels load and offer operations only from the authenticated host grant. Existing translated labels and protocol identities are retained."
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "f39f504e6d2c600bc4bb85c196467a09ea90dd8e8866316df5eaf8e11276f4fe"
+      "currentSourceSha256": "f0a4caab5074142fa382239e2f16eb2166dd3c79946ed9f08a3357165ff8c671"
     },
     {
       "path": "packages/smrt-svelte/src/components/recipe-settings/index.ts",
@@ -160581,12 +160616,19 @@
           "details": {
             "review": "Reviewed the changed source and its ownership on SMRT main 5a40de68a7."
           }
+        },
+        {
+          "method": "Settings integration review repair",
+          "sourceHead": "2f8acf8e156c00403fc675c49545b8e0556a733c",
+          "previousSourceSha256": "80d5f53c9aea480f07d274a46dcb38b3da148b197abfb492a9168199c8b44855",
+          "sourceSha256": "840e0bc4363cb21d8bd1ae8d76024e4e6304a92f99b0b84f71f15587f62cdc61",
+          "rationale": "Recipe panels load and offer operations only from the authenticated host grant. Existing translated labels and protocol identities are retained."
         }
       ],
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "80d5f53c9aea480f07d274a46dcb38b3da148b197abfb492a9168199c8b44855"
+      "currentSourceSha256": "840e0bc4363cb21d8bd1ae8d76024e4e6304a92f99b0b84f71f15587f62cdc61"
     },
     {
       "path": "packages/smrt-svelte/src/components/support/SupportCenter.svelte",

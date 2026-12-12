@@ -262,8 +262,13 @@ keyed collection entry. See [screens.md](screens.md#cookbook-policy-and-vocabula
 
 Settings pages inside `CookbookApp` can render `CookbookSettingsPanels`. Its
 `panelProps` callback supplies each recipe panel's data and transport. Return
-`null` for a panel the caller cannot use. To build the language snapshot, use
-`loadCookbookCatalogs` from `./cookbook/server`.
+`null` for a panel the caller cannot use. For Language and AI provider
+panels, set `host.can` from the page's authenticated operation inventory:
+`can: (operation) => allowed[panel.recipeId]?.includes(operation) === true`,
+where `allowed` is the server load's `await mount.allowed(locals)`. These
+panels only load data and offer controls or WebMCP tools for allowed
+operations. To build the language snapshot, use `loadCookbookCatalogs` from
+`./cookbook/server`.
 
 The existing core producer/consumer web-module emitter now exports
 `recipeSurfaces` and `resolveExport` from `@smrt/web` (producer alias:

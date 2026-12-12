@@ -12,7 +12,7 @@ export interface RecipeSettingsHost<Name extends string> {
     name: Name,
     input?: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>;
-  /** Hides controls the person cannot use. The server decides regardless. */
+  /** Recipe panels only load and offer operations explicitly allowed by the host. */
   can?: (operation: Name) => boolean;
   /** After a write succeeded, from the screen or an agent. */
   onchange?: (operation: Name, result: Record<string, unknown>) => void;
@@ -35,6 +35,8 @@ export interface OperationToolsProps<Name extends string> {
   group: string;
   operations: readonly HostOperationDefinition<Name>[];
   host: RecipeSettingsHost<Name>;
+  /** Optional application visibility policy for discovery and calls. */
+  allowed?: (operation: Name) => boolean;
   /** After a write an agent made. */
   onagentwrite?: () => void;
   /** The confirmation's wording, where "settings" would be wrong. */

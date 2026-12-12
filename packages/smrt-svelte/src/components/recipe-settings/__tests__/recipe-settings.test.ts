@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   INFERENCE_SETTINGS_OPERATIONS,
@@ -69,7 +70,9 @@ describe('recipe settings panels', () => {
 
   it('calls only language operations, each also a WebMCP tool', async () => {
     const call = vi.fn(async () => language);
-    const view = render(LanguageSwitchSettings, { host: { call } });
+    const view = render(LanguageSwitchSettings, {
+      host: { call, can: () => true },
+    });
     await screen.findByText('Your language');
     await vi.waitFor(() =>
       expect([...registry.keys()].sort()).toEqual(
@@ -87,6 +90,35 @@ describe('recipe settings panels', () => {
     expect(call).toHaveBeenNthCalledWith(2, 'setMine', { locale: 'es' });
     view.unmount();
     await vi.waitFor(() => expect(registry.size).toBe(0));
+  });
+
+  it('makes no calls and offers no tools when the host omits permission grants', async () => {
+    const call = vi.fn(async () => language);
+    const languagePanel = render(LanguageSwitchSettings, { host: { call } });
+    const inferencePanel = render(InferenceProviderSettings, {
+      host: { call },
+    });
+    await tick();
+    expect(call).not.toHaveBeenCalled();
+    expect(registry.size).toBe(0);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    languagePanel.unmount();
+    inferencePanel.unmount();
+  });
+
+  it('loads for a reader and hides organisation writes from a language member', async () => {
+    const call = vi.fn(async () => language);
+    const panel = render(LanguageSwitchSettings, {
+      host: { call, can: (name) => name === 'get' },
+    });
+    await screen.findByText('Your language');
+    expect(screen.queryByText('Organisation')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    await vi.waitFor(() =>
+      expect([...registry.keys()]).toEqual(['language_settings_get']),
+    );
+    expect(call).toHaveBeenCalledExactlyOnceWith('get', undefined);
+    panel.unmount();
   });
 
   it('sends a typed key once, shows it nowhere and hides it from the confirmation', async () => {
@@ -126,10 +158,16 @@ describe('recipe settings panels', () => {
     ]);
 
     await vi.waitFor(() =>
-      expect(registry.size).toBe(INFERENCE_SETTINGS_OPERATIONS.length),
+      expect([...registry.keys()].sort()).toEqual(
+        INFERENCE_SETTINGS_OPERATIONS.filter(
+          (operation) => !operation.name.endsWith('Tenant'),
+        )
+          .map((entry) => entry.tool)
+          .sort(),
+      ),
     );
     const write = registry
-      .get('inference_settings_set_tenant')
+      .get('inference_settings_set_mine')
       ?.execute({ provider: 'openai', model: 'm', apiKey: SECRET });
     const denied = expect(write).rejects.toMatchObject({ code: 'forbidden' });
     await screen.findByText('Do not allow');
