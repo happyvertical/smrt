@@ -218,8 +218,8 @@ mints. `svelte` is an optional peer dependency (`^5.57`).
 - Record up to 60 seconds with the microphone or choose a WebM, MP4, Ogg or WAV
   audio file up to 2 MiB. Preview or remove the clip before sending, with or
   without text. For an empty draft, **Add transcript to draft** sends the audio
-  to the relay for transcription. Sending a report or reply with only audio
-  also asks Work to transcribe it and save the resulting text in the support
+  to the relay for transcription. Work may also transcribe any audio
+  attached to a report or reply and save the resulting text in the support
   case or conversation. The note remains attached if transcription is
   unavailable. Custom clients opt into report audio with
   `supportsVoiceReports: true`. They may implement `transcribe` and

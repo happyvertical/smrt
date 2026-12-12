@@ -16,6 +16,7 @@ interface Props {
   busy: boolean;
   active?: boolean;
   disabled?: boolean;
+  canAttach?: boolean;
   canTranscribe: boolean;
   transcribe?: SupportApi['transcribe'];
   ontranscribed: (transcript: string) => void;
@@ -26,6 +27,7 @@ let {
   busy = $bindable(),
   active = true,
   disabled = false,
+  canAttach = true,
   canTranscribe,
   transcribe,
   ontranscribed,
@@ -58,7 +60,7 @@ onMount(() => {
 });
 
 $effect(() => {
-  if (active) return cancelRecording;
+  if (active && canAttach) return cancelRecording;
 });
 
 $effect(() => {
@@ -109,11 +111,11 @@ function pickAudio(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (active && file) useClip(file);
+  if (active && canAttach && file) useClip(file);
 }
 
 async function startRecording() {
-  if (!mediaType || phase !== 'idle' || !active) return;
+  if (!mediaType || phase !== 'idle' || !active || !canAttach) return;
   const recordingAttempt = ++attempt;
   phase = 'requesting';
   busy = true;
@@ -122,7 +124,12 @@ async function startRecording() {
     const microphone = await navigator.mediaDevices.getUserMedia({
       audio: true,
     });
-    if (recordingAttempt !== attempt || !active || document.hidden) {
+    if (
+      recordingAttempt !== attempt ||
+      !active ||
+      !canAttach ||
+      document.hidden
+    ) {
       for (const track of microphone.getTracks()) track.stop();
       if (recordingAttempt === attempt) cancelRecording();
       return;
@@ -146,7 +153,7 @@ async function startRecording() {
       releaseMicrophone();
       phase = 'idle';
       busy = false;
-      if (active && !document.hidden) {
+      if (active && canAttach && !document.hidden) {
         useClip(new Blob(chunks, { type: capture.mimeType }));
       }
     };
@@ -203,10 +210,10 @@ async function transcribeClip() {
       <button type="button" onclick={stopRecording}>{t(M['product_kit.voice.stop'])}</button>
     {:else if phase === 'requesting'}
       <button type="button" onclick={cancelRecording}>{t(M['product_kit.voice.cancel'])}</button>
-    {:else if mediaType && !voiceNote}
+    {:else if canAttach && mediaType && !voiceNote}
       <button type="button" onclick={startRecording} disabled={busy}>{t(M['product_kit.voice.record'])}</button>
     {/if}
-    {#if !voiceNote && phase === 'idle'}
+    {#if canAttach && !voiceNote && phase === 'idle'}
       <label class="smrt-voice-note__file">
         <span>{t(M['product_kit.voice.choose'])}</span>
         <input type="file" accept={SUPPORT_AUDIO_TYPES.join(',')} onchange={pickAudio} />
@@ -216,7 +223,7 @@ async function transcribeClip() {
       <button type="button" onclick={() => { voiceNote = null; alert = null; }}>
         {t(M['product_kit.voice.remove'])}
       </button>
-      {#if transcribe && canTranscribe}
+      {#if canAttach && transcribe && canTranscribe}
         <button type="button" onclick={transcribeClip} disabled={transcribing}>
           {t(transcribing ? M['product_kit.voice.transcribing'] : M['product_kit.voice.transcribe'])}
         </button>

@@ -17,9 +17,10 @@ import type {
 import { untrack } from 'svelte';
 import {
   createSupportApi,
+  newSupportId,
   SUPPORT_CATEGORY_VALUES,
+  type SubmitSupportInput,
   type SupportApi,
-  type SupportMedia,
 } from './api.js';
 import { blobToBase64, gatherDiagnostics } from './diagnostics.js';
 import VoiceNoteInput from './VoiceNoteInput.svelte';
@@ -80,9 +81,16 @@ let diagnostics = $state<Record<string, unknown>>({});
 let sending = $state(false);
 let alertKey = $state<SupportAlertKey | null>(null);
 let sent = $state<SupportSubmitResponse | null>(null);
-const sendingVoiceOnly = $derived(
-  supportsVoiceReports && !!voiceNote && !description.trim(),
-);
+const voiceUnavailable = $derived(!!voiceNote && !supportsVoiceReports);
+let pendingReport:
+  | {
+      client: SupportApi;
+      withDiagnostics: boolean;
+      screenshot: File | null;
+      clip: Blob | null;
+      payload: SubmitSupportInput;
+    }
+  | undefined;
 
 function refreshDiagnostics() {
   diagnostics = gatherDiagnostics({ extra: diagnosticsExtra?.() });
@@ -117,11 +125,10 @@ function pickScreenshot(event: Event) {
 
 async function submit(event: SubmitEvent) {
   event.preventDefault();
-  if (sending || recording || !active) return;
+  if (sending || recording || !active || voiceUnavailable) return;
   const text = description.trim();
   const submissionClient = client;
-  const clip =
-    submissionClient.supportsVoiceReports === true ? voiceNote : null;
+  const clip = voiceNote;
   if (!text && !clip) {
     alertKey = supportsVoiceReports
       ? ShellM['product_kit.voice.report_required']
@@ -131,23 +138,52 @@ async function submit(event: SubmitEvent) {
   sending = true;
   alertKey = null;
   try {
-    let media: SupportMedia | undefined;
-    if (screenshot) {
-      media = {
-        mimeType: screenshot.type,
-        base64: await blobToBase64(screenshot),
+    const image = screenshot;
+    const reportCategory = category;
+    const withDiagnostics = includeDiagnostics;
+    if (
+      pendingReport?.client !== submissionClient ||
+      pendingReport.payload.category !== reportCategory ||
+      pendingReport.payload.description !== text ||
+      pendingReport.withDiagnostics !== withDiagnostics ||
+      pendingReport.screenshot !== image ||
+      pendingReport.clip !== clip
+    ) {
+      // Snapshot host-provided fields and capture browser diagnostics once per intent.
+      const submittedClientInfo = clientInfo && { ...clientInfo };
+      const captured = withDiagnostics
+        ? (JSON.parse(
+            JSON.stringify(gatherDiagnostics({ extra: diagnosticsExtra?.() })),
+          ) as Record<string, unknown>)
+        : undefined;
+      if (captured) diagnostics = captured;
+      const [media, audio] = await Promise.all([
+        image
+          ? blobToBase64(image).then((base64) => ({
+              mimeType: image.type,
+              base64,
+            }))
+          : undefined,
+        clip ? voiceMedia(clip) : undefined,
+      ]);
+      pendingReport = {
+        client: submissionClient,
+        withDiagnostics,
+        screenshot: image,
+        clip,
+        payload: {
+          submissionId: newSupportId('sub'),
+          category: reportCategory,
+          description: text,
+          ...(submittedClientInfo ? { clientInfo: submittedClientInfo } : {}),
+          ...(captured ? { diagnostics: captured } : {}),
+          ...(media ? { screenshot: media } : {}),
+          ...(audio ? { voiceNote: audio } : {}),
+        },
       };
     }
-    const audio = clip ? await voiceMedia(clip) : undefined;
-    refreshDiagnostics();
-    const result = await submissionClient.submit({
-      category,
-      description: text,
-      ...(clientInfo ? { clientInfo } : {}),
-      ...(includeDiagnostics ? { diagnostics } : {}),
-      ...(media ? { screenshot: media } : {}),
-      ...(audio ? { voiceNote: audio } : {}),
-    });
+    const result = await submissionClient.submit(pendingReport.payload);
+    pendingReport = undefined;
     sent = result;
     voiceNote = null;
     onsubmitted?.(result);
@@ -209,11 +245,12 @@ const translatedheading = $derived(
           <input type="file" aria-label={shellT(ShellM['product_kit.report_problem.screenshot_optional'])} accept={ACCEPTED_IMAGES.join(',')} onchange={pickScreenshot} />
         </span>
       </label>
-      {#if supportsVoiceReports}
+      {#if supportsVoiceReports || voiceNote}
         <VoiceNoteInput
           bind:voiceNote
           bind:busy={recording}
           {active}
+          canAttach={supportsVoiceReports}
           disabled={sending}
           canTranscribe={!description.trim()}
           transcribe={client.transcribe?.bind(client)}
@@ -235,11 +272,13 @@ const translatedheading = $derived(
         </details>
       {/if}
       {#if alertKey}<p role="alert">{shellT(alertKey)}</p>{/if}
-      {#if sendingVoiceOnly}
-        <p id={voiceDisclosureId}>{shellT(ShellM['product_kit.voice.report_transcription_disclosure'])}</p>
+      {#if voiceNote}
+        <p id={voiceDisclosureId}>
+          {shellT(voiceUnavailable ? ShellM['product_kit.voice.capability_lost'] : ShellM['product_kit.voice.report_transcription_disclosure'])}
+        </p>
       {/if}
-      <button type="submit" disabled={!active || sending || recording}
-        aria-describedby={sendingVoiceOnly ? voiceDisclosureId : undefined}>
+      <button type="submit" disabled={!active || sending || recording || voiceUnavailable}
+        aria-describedby={voiceNote ? voiceDisclosureId : undefined}>
         {sending ? shellT(ShellM["product_kit.report_problem.sending"]) : shellT(ShellM["product_kit.report_problem.send_report"])}
       </button>
     </form>

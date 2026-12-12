@@ -117,7 +117,10 @@ function createFakeWork(transcriptionFailure?: number) {
 }
 
 /** The browser's fetch, routed straight into the real kit handler. */
-function createApp(transcriptionFailure?: number) {
+function createApp(
+  transcriptionFailure?: number,
+  loseAcknowledgement?: (request: Request) => boolean,
+) {
   const work = createFakeWork(transcriptionFailure);
   const handler = createSupportHandler({ env, fetch: work.fetchFn });
   const browser: Array<{ url: string; headers: Headers; body: string }> = [];
@@ -132,6 +135,9 @@ function createApp(transcriptionFailure?: number) {
       body: init?.body ? String(init.body) : '',
     });
     const response = await handler(request);
+    if (response?.ok && loseAcknowledgement?.(request)) {
+      throw new Error('Lost acknowledgement after persistence');
+    }
     return response ?? new Response('not found', { status: 404 });
   };
   const api = createSupportApi({
@@ -217,7 +223,9 @@ describe('support Svelte client against the real kit handlers', () => {
     );
     const description = screen.getByLabelText('What happened?');
     await userEvent.type(description, 'Use my own words.');
-    expect(sendReport).not.toHaveAttribute('aria-describedby');
+    expect(sendReport).toHaveAccessibleDescription(
+      /transcrib.*text.*support case/i,
+    );
     await userEvent.clear(description);
     expect(sendReport).toHaveAccessibleDescription(
       /transcrib.*text.*support case/i,
@@ -244,6 +252,12 @@ describe('support Svelte client against the real kit handlers', () => {
     expect(sendReply).toHaveAccessibleDescription(
       /transcrib.*text.*conversation/i,
     );
+    const reply = screen.getByLabelText('Reply');
+    await userEvent.type(reply, 'My own reply text.');
+    expect(sendReply).toHaveAccessibleDescription(
+      /transcrib.*text.*conversation/i,
+    );
+    await userEvent.clear(reply);
     store.snapshot = snapshot('es');
     await tick();
     expect(sendReply).toHaveAccessibleDescription(
@@ -371,33 +385,212 @@ describe('support Svelte client against the real kit handlers', () => {
     ).toHaveLength(1);
   });
 
-  it('keeps an injected legacy client text-only and leaves its text submit contract intact', async () => {
+  it.each([
+    'report',
+    'requests',
+  ] as const)('preserves audio and blocks a %s send when switching to a legacy client', async (view) => {
     const { api } = createApp();
     const legacy = {
       status: api.status,
       list: api.list,
       get: api.get,
-      reply: api.reply,
+      reply: vi.fn(api.reply),
       submit: vi.fn(api.submit),
     };
-    const rendered = renderSupport(api, 'report');
+    const isReport = view === 'report';
+    if (!isReport) {
+      await api.submit({ category: 'bug', description: 'Case for a reply.' });
+    }
+    const rendered = renderSupport(api, view);
+    if (!isReport) {
+      await flush();
+      await userEvent.click(
+        screen.getByRole('button', { name: /Case for a reply/ }),
+      );
+      await flush();
+    }
     await userEvent.upload(audioPicker(), audioFile());
+    await userEvent.type(
+      screen.getByLabelText(isReport ? 'What happened?' : 'Reply'),
+      'A text draft.',
+    );
     await rendered.rerender({ api: legacy });
+    await flush();
     expect(screen.queryByLabelText('Choose audio file')).toBeNull();
-    const send = screen.getByRole('button', { name: 'Send report' });
-    await userEvent.click(send);
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Tell us what happened.',
+    const send = () =>
+      screen.getByRole('button', {
+        name: isReport ? 'Send report' : 'Send reply',
+      });
+    expect(send()).toBeDisabled();
+    expect(send()).toHaveAccessibleDescription(
+      /remove the voice note to send/i,
+    );
+    const form = send().closest('form');
+    if (!form) throw new Error('Expected a support form');
+    form.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
     );
     expect(legacy.submit).not.toHaveBeenCalled();
-    await userEvent.type(
-      screen.getByLabelText('What happened?'),
-      'A text-only report.',
+    expect(legacy.reply).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove voice note' }),
     );
-    await userEvent.click(send);
+    expect(send()).toBeEnabled();
+    await userEvent.click(send());
     await flush();
-    expect(legacy.submit).toHaveBeenCalledTimes(1);
-    expect(legacy.submit.mock.calls[0]?.[0]).not.toHaveProperty('voiceNote');
+    if (isReport) {
+      expect(legacy.submit).toHaveBeenCalledTimes(1);
+      expect(legacy.submit.mock.calls[0]?.[0]).not.toHaveProperty('voiceNote');
+    } else {
+      expect(legacy.reply).toHaveBeenCalledTimes(1);
+      expect(legacy.reply.mock.calls[0]?.[1]).toBe('A text draft.');
+    }
+  });
+
+  it('replays the whole report after a lost acknowledgement and gives changed or later reports fresh IDs', async () => {
+    let loseReport = true;
+    let diagnosticsCaptures = 0;
+    const { api, browser } = createApp(undefined, (request) => {
+      if (
+        !loseReport ||
+        request.method !== 'POST' ||
+        !request.url.endsWith('/requests')
+      )
+        return false;
+      loseReport = false;
+      return true;
+    });
+    render(LocalizedSupport, {
+      props: {
+        api,
+        view: 'report',
+        store: createI18nContext(snapshot('en')),
+        diagnosticsExtra: () => ({ hostCapture: ++diagnosticsCaptures }),
+      },
+    });
+    const description = 'There is a persistent bug.';
+    const fill = async (text: string) => {
+      const field = screen.getByLabelText('What happened?');
+      await userEvent.clear(field);
+      await userEvent.type(field, text);
+    };
+    const send = async () => {
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Send report' }),
+      );
+      await flush();
+    };
+    const posts = () =>
+      browser.filter(({ url, body }) => url.endsWith('/requests') && body);
+    await fill(description);
+    await send();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await send();
+    const [, first, replay] = posts(); // The first request mints the guest session after a 401.
+    expect(first?.body).toBeTruthy();
+    expect(replay?.body).toBe(first?.body);
+    expect(JSON.parse(first?.body ?? '{}').diagnostics.capturedAt).toBeTruthy();
+    expect((await api.list()).submissions).toHaveLength(1);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Report another problem' }),
+    );
+    await fill(description);
+    loseReport = true;
+    await send();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const repeated = JSON.parse(posts().at(-1)?.body ?? '{}');
+    expect(repeated.submissionId).not.toBe(
+      JSON.parse(first?.body ?? '{}').submissionId,
+    );
+    await fill('An edited report is a different intent.');
+    await send();
+    const changed = JSON.parse(posts().at(-1)?.body ?? '{}');
+    expect(changed.submissionId).not.toBe(repeated.submissionId);
+    expect(changed.description).toBe('An edited report is a different intent.');
+    expect((await api.list()).submissions).toHaveLength(3);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Report another problem' }),
+    );
+    await fill(description);
+    const attach = (lastByte: number) =>
+      userEvent.upload(
+        screen.getByLabelText('Screenshot (optional)'),
+        new File(
+          [new Uint8Array([0x89, 0x50, 0x4e, 0x47, lastByte])],
+          'image.png',
+          { type: 'image/png' },
+        ),
+      );
+    await attach(1);
+    loseReport = true;
+    await send();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const beforeMediaChange = JSON.parse(posts().at(-1)?.body ?? '{}');
+    await attach(2);
+    await send();
+    const afterMediaChange = JSON.parse(posts().at(-1)?.body ?? '{}');
+    expect(afterMediaChange.submissionId).not.toBe(
+      beforeMediaChange.submissionId,
+    );
+    expect(afterMediaChange.description).toBe(beforeMediaChange.description);
+    expect(afterMediaChange.screenshot.base64).not.toBe(
+      beforeMediaChange.screenshot.base64,
+    );
+  });
+
+  it('replays a lost reply once and sends the same words again after success as a new reply', async () => {
+    let loseReply = true;
+    const { api, browser } = createApp(undefined, (request) => {
+      if (
+        !loseReply ||
+        request.method !== 'POST' ||
+        !request.url.endsWith('/messages')
+      )
+        return false;
+      loseReply = false;
+      return true;
+    });
+    const item = await api.submit({
+      category: 'bug',
+      description: 'Case for reply replay.',
+    });
+    renderSupport(api, 'requests');
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Case for reply replay/ }),
+    );
+    await flush();
+    const replyText = 'The issue remains.';
+    const send = () => screen.getByRole('button', { name: 'Send reply' });
+    const posts = () =>
+      browser.filter(({ url, body }) => url.endsWith('/messages') && body);
+    await userEvent.type(screen.getByLabelText('Reply'), replyText);
+    const form = send().closest('form');
+    if (!form) throw new Error('Expected reply form');
+    form.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    form.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await flush();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(posts()).toHaveLength(1);
+    await userEvent.click(send());
+    await flush();
+    expect(posts()).toHaveLength(2);
+    expect(posts()[1]?.body).toBe(posts()[0]?.body);
+    expect((await api.get(item.submissionId)).timeline).toHaveLength(2);
+    await userEvent.type(screen.getByLabelText('Reply'), replyText);
+    await userEvent.click(send());
+    await flush();
+    expect(posts()).toHaveLength(3);
+    expect(JSON.parse(posts()[2]?.body ?? '{}').messageId).not.toBe(
+      JSON.parse(posts()[0]?.body ?? '{}').messageId,
+    );
+    expect((await api.get(item.submissionId)).timeline).toHaveLength(3);
   });
 
   it('stops the recorder at 60 seconds and releases the mic when leaving the report', async () => {

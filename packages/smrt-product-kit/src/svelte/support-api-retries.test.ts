@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryTokenStore, createSupportApi } from './api.js';
 
 const guestHeader = 'x-support-guest-token';
 const voiceNote = { mimeType: 'audio/webm', base64: 'QUJD' };
 const report = { category: 'bug' as const, description: '', voiceNote };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('browser support API identity', () => {
   it('shares guest renewal across a report and history opened before it returns', async () => {
@@ -63,13 +67,61 @@ describe('browser support API identity', () => {
     expect(minted).toBe(1);
     expect(store.get()).toBe('replacement-1');
   });
+
+  it('shares renewal across independently created default clients for a route', async () => {
+    const basePath = '/standalone/support';
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, token: string) => storage.set(key, token),
+      removeItem: (key: string) => storage.delete(key),
+    });
+    const delayedStarted = Promise.withResolvers<void>();
+    const delayed = Promise.withResolvers<void>();
+    const authenticated: string[] = [];
+    let minted = 0;
+    let expiredToken: string | undefined;
+    const fetchFn: typeof fetch = async (input, init) => {
+      if (String(input).endsWith('/guest-session')) {
+        return Response.json({ guestToken: `replacement-${++minted}` });
+      }
+      const token = new Headers(init?.headers).get(guestHeader);
+      if (!token || token === expiredToken) {
+        if (init?.method === 'POST') {
+          delayedStarted.resolve();
+          await delayed.promise;
+        }
+        return Response.json({}, { status: 401 });
+      }
+      authenticated.push(token);
+      return Response.json({ ok: true });
+    };
+    const reportClient = createSupportApi({ basePath, fetch: fetchFn });
+    await reportClient.list();
+    expiredToken = 'replacement-1';
+    const historyClient = createSupportApi({ basePath, fetch: fetchFn });
+    const post = reportClient.submit(report);
+    await delayedStarted.promise;
+    await historyClient.list();
+    delayed.resolve();
+    await post;
+    expect(minted).toBe(2);
+    expect(authenticated).toEqual([
+      'replacement-1',
+      'replacement-2',
+      'replacement-2',
+    ]);
+    expect(localStorage.getItem(`support-guest-token:${basePath}`)).toBe(
+      'replacement-2',
+    );
+  });
 });
 
 describe('browser support API send retries', () => {
   it.each([
     'submissionId',
     'messageId',
-  ] as const)('reuses %s after a lost acknowledgement and releases it after success', async (field) => {
+  ] as const)('honors a caller-supplied %s on an explicit retry', async (field) => {
     const committed = new Set<string>();
     const attempts: string[] = [];
     const fetchFn: typeof fetch = async (_input, init) => {
@@ -83,12 +135,13 @@ describe('browser support API send retries', () => {
       return Response.json({ ok: true });
     };
     const api = createSupportApi({ fetch: fetchFn, allowGuest: false });
-    const send = () =>
+    const send = (id?: string) =>
       field === 'submissionId'
-        ? api.submit(report)
-        : api.replyWithVoice?.('first-case', '', voiceNote);
-    await expect(send()).rejects.toThrow('Connection lost after commit');
-    await send();
+        ? api.submit({ ...report, submissionId: id })
+        : api.replyWithVoice?.('first-case', '', voiceNote, id);
+    const retryId = 'draft-write-id';
+    await expect(send(retryId)).rejects.toThrow('Connection lost after commit');
+    await send(retryId);
     expect(attempts[1]).toBe(attempts[0]);
     expect(committed.size).toBe(1);
     await send();
@@ -96,19 +149,21 @@ describe('browser support API send retries', () => {
     expect(committed.size).toBe(2);
   });
 
-  it('starts a new submission ID when the draft changes, and honors a caller-owned ID', async () => {
+  it('uses distinct IDs when two identical replies are sent independently', async () => {
+    const release = Promise.withResolvers<void>();
     const attempts: string[] = [];
     const fetchFn: typeof fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body)) as { submissionId: string };
-      attempts.push(body.submissionId);
-      if (attempts.length === 1) throw new TypeError('Connection lost');
+      const body = JSON.parse(String(init?.body)) as { messageId: string };
+      attempts.push(body.messageId);
+      await release.promise;
       return Response.json({ ok: true });
     };
     const api = createSupportApi({ fetch: fetchFn, allowGuest: false });
-    await expect(api.submit(report)).rejects.toThrow('Connection lost');
-    await api.submit({ ...report, description: 'Edited draft' });
+    const first = api.reply('first-case', 'The same text');
+    const second = api.reply('first-case', 'The same text');
+    release.resolve();
+    await Promise.all([first, second]);
+    expect(attempts).toHaveLength(2);
     expect(attempts[1]).not.toBe(attempts[0]);
-    await api.submit({ ...report, submissionId: 'caller-submission' });
-    expect(attempts[2]).toBe('caller-submission');
   });
 });

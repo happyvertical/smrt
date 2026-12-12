@@ -260,6 +260,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Cancel microphone request',
     },
     {
+      key: 'product_kit.voice.capability_lost',
+      locale: 'en',
+      template:
+        'Audio attachments are unavailable with the current support connection. Remove the voice note to send.',
+    },
+    {
       key: 'product_kit.voice.choose',
       locale: 'en',
       template: 'Choose audio file',
@@ -293,7 +299,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'product_kit.voice.reply_transcription_disclosure',
       locale: 'en',
       template:
-        'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in this support conversation.',
+        'Work may transcribe attached audio and save the text in this support conversation.',
     },
     {
       key: 'product_kit.voice.report_required',
@@ -304,7 +310,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'product_kit.voice.report_transcription_disclosure',
       locale: 'en',
       template:
-        'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in your support case.',
+        'Work may transcribe attached audio and save the text in your support case.',
     },
     {
       key: 'product_kit.voice.size_limit',

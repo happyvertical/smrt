@@ -15,7 +15,12 @@ import type {
   SupportSubmissionView,
   SupportUserSubmissionSummary,
 } from '@happyvertical/smrt-support-contract';
-import { createSupportApi, type SupportApi } from './api.js';
+import {
+  createSupportApi,
+  newSupportId,
+  type SupportApi,
+  type SupportMedia,
+} from './api.js';
 import VoiceNoteInput from './VoiceNoteInput.svelte';
 import { voiceMedia } from './voice-media.js';
 
@@ -67,9 +72,18 @@ let voiceNote = $state<Blob | null>(null);
 let recording = $state(false);
 let openAttempt = 0;
 let sending = $state(false);
-const sendingVoiceOnly = $derived(
-  !!client.replyWithVoice && !!voiceNote && !replyText.trim(),
-);
+const supportsVoiceReplies = $derived(!!client.replyWithVoice);
+const voiceUnavailable = $derived(!!voiceNote && !supportsVoiceReplies);
+let pendingReply:
+  | {
+      client: SupportApi;
+      submissionId: string;
+      text: string;
+      clip: Blob | null;
+      audio?: SupportMedia;
+      messageId: string;
+    }
+  | undefined;
 
 async function load() {
   loading = true;
@@ -90,6 +104,7 @@ async function open(submissionId: string) {
   if (sending) return;
   const attempt = ++openAttempt;
   const previous = openId;
+  pendingReply = undefined;
   replyText = '';
   voiceNote = null;
   detail = null;
@@ -117,22 +132,47 @@ async function sendReply(event: SubmitEvent) {
   const submissionId = openId;
   const submissionClient = client;
   const sendVoice = submissionClient.replyWithVoice;
-  const clip = sendVoice ? voiceNote : null;
-  if (!active || !submissionId || sending || recording || (!text && !clip))
+  const clip = voiceNote;
+  if (
+    !active ||
+    !submissionId ||
+    sending ||
+    recording ||
+    voiceUnavailable ||
+    (!text && !clip)
+  )
     return;
   sending = true;
   alertKey = null;
   try {
-    if (clip && sendVoice) {
+    if (
+      pendingReply?.client !== submissionClient ||
+      pendingReply.submissionId !== submissionId ||
+      pendingReply.text !== text ||
+      pendingReply.clip !== clip
+    ) {
+      pendingReply = {
+        client: submissionClient,
+        submissionId,
+        text,
+        clip,
+        audio: clip ? await voiceMedia(clip) : undefined,
+        messageId: newSupportId('msg'),
+      };
+    }
+    const { audio, messageId } = pendingReply;
+    if (audio && sendVoice) {
       await sendVoice.call(
         submissionClient,
         submissionId,
         text,
-        await voiceMedia(clip),
+        audio,
+        messageId,
       );
     } else {
-      await submissionClient.reply(submissionId, text);
+      await submissionClient.reply(submissionId, text, messageId);
     }
+    pendingReply = undefined;
     replyText = '';
     voiceNote = null;
     detail = await client.get(submissionId);
@@ -216,22 +256,25 @@ const translatedheading = $derived(
                     maxlength="8000"
                   ></textarea>
                 </label>
-                {#if client.replyWithVoice}
+                {#if supportsVoiceReplies || voiceNote}
                   <VoiceNoteInput
                     bind:voiceNote
                     bind:busy={recording}
                     {active}
+                    canAttach={supportsVoiceReplies}
                     disabled={sending}
                     canTranscribe={!replyText.trim()}
                     transcribe={client.transcribe?.bind(client)}
                     ontranscribed={(text) => (replyText = text)}
                   />
                 {/if}
-                {#if sendingVoiceOnly}
-                  <p id={voiceDisclosureId}>{shellT(ShellM['product_kit.voice.reply_transcription_disclosure'])}</p>
+                {#if voiceNote}
+                  <p id={voiceDisclosureId}>
+                    {shellT(voiceUnavailable ? ShellM['product_kit.voice.capability_lost'] : ShellM['product_kit.voice.reply_transcription_disclosure'])}
+                  </p>
                 {/if}
-                <button type="submit" disabled={!active || sending || recording || (!replyText.trim() && !(client.replyWithVoice && voiceNote))}
-                  aria-describedby={sendingVoiceOnly ? voiceDisclosureId : undefined}>
+                <button type="submit" disabled={!active || sending || recording || voiceUnavailable || (!replyText.trim() && !voiceNote)}
+                  aria-describedby={voiceNote ? voiceDisclosureId : undefined}>
                   {sending ? shellT(ShellM["product_kit.my_requests.sending"]) : shellT(ShellM["product_kit.my_requests.send_reply"])}
                 </button>
               </form>

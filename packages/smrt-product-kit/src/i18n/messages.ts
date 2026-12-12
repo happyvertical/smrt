@@ -76,8 +76,10 @@ export const M = defineMessages({
   'product_kit.voice.report_required':
     'Describe what happened or attach a voice note.',
   'product_kit.voice.report_transcription_disclosure':
-    'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in your support case.',
+    'Work may transcribe attached audio and save the text in your support case.',
   'product_kit.voice.reply_transcription_disclosure':
-    'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in this support conversation.',
+    'Work may transcribe attached audio and save the text in this support conversation.',
+  'product_kit.voice.capability_lost':
+    'Audio attachments are unavailable with the current support connection. Remove the voice note to send.',
   'product_kit.voice.attached': 'Voice note attached',
 });

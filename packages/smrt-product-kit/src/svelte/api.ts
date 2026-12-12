@@ -33,6 +33,8 @@ export const SUPPORT_CATEGORY_LABELS: Record<SupportCategory, string> = {
 
 export const DEFAULT_SUPPORT_API_PATH = '/api/support';
 const GUEST_HEADER = 'x-support-guest-token';
+const browserTokenStores = new Map<string, TokenStore>();
+const guestRenewals = new WeakMap<TokenStore, Promise<void>>();
 
 export interface SupportMedia {
   mimeType: string;
@@ -121,28 +123,41 @@ export function createMemoryTokenStore(): TokenStore {
 }
 
 function createDefaultTokenStore(basePath: string): TokenStore {
+  if (typeof window === 'undefined') return createMemoryTokenStore();
+
+  const existing = browserTokenStores.get(basePath);
+  if (existing) return existing;
+
   const key = `support-guest-token:${basePath}`;
   const memory = createMemoryTokenStore();
-  return {
+  let storageWritable = true;
+  const store: TokenStore = {
     get() {
-      const cached = memory.get();
-      if (cached) return cached;
       try {
-        return globalThis.localStorage?.getItem(key) ?? null;
+        if (storageWritable && globalThis.localStorage) {
+          return globalThis.localStorage.getItem(key);
+        }
       } catch {
-        return null;
+        // Storage can be blocked by the browser.
       }
+      return memory.get();
     },
     set(value) {
       memory.set(value);
       try {
-        if (value) globalThis.localStorage?.setItem(key, value);
-        else globalThis.localStorage?.removeItem(key);
+        const storage = globalThis.localStorage;
+        if (storage) {
+          if (value) storage.setItem(key, value);
+          else storage.removeItem(key);
+          storageWritable = true;
+        }
       } catch {
-        // Storage may be blocked; the in-memory copy still works.
+        storageWritable = false;
       }
     },
   };
+  browserTokenStores.set(basePath, store);
+  return store;
 }
 
 export function newSupportId(prefix: string): string {
@@ -150,14 +165,6 @@ export function newSupportId(prefix: string): string {
     globalThis.crypto?.randomUUID?.() ??
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return `${prefix}-${uuid}`;
-}
-
-type WriteId = 'submissionId' | 'messageId';
-
-interface PendingWrite {
-  key: string;
-  id: string;
-  inFlight?: Promise<unknown>;
 }
 
 export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
@@ -169,8 +176,6 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     (options.fetch ?? globalThis.fetch)(input, init);
   const store = options.tokenStore ?? createDefaultTokenStore(base);
   const allowGuest = options.allowGuest ?? true;
-  const pendingWrites: Partial<Record<WriteId, PendingWrite>> = {};
-  let guestRenewal: Promise<void> | undefined;
 
   async function send(
     method: string,
@@ -219,10 +224,14 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
   async function renewGuest(rejectedToken: string | null): Promise<void> {
     const current = store.get();
     if (current && current !== rejectedToken) return;
-    guestRenewal ??= startGuest(rejectedToken).finally(() => {
-      guestRenewal = undefined;
-    });
-    await guestRenewal;
+    let renewal = guestRenewals.get(store);
+    if (!renewal) {
+      renewal = startGuest(rejectedToken).finally(() => {
+        guestRenewals.delete(store);
+      });
+      guestRenewals.set(store, renewal);
+    }
+    await renewal;
   }
 
   async function call<T>(
@@ -240,42 +249,6 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     return (await res.json()) as T;
   }
 
-  function write<T>(
-    path: string,
-    body: object,
-    field: WriteId,
-    id?: string,
-  ): Promise<T> {
-    if (id !== undefined) return call('POST', path, { ...body, [field]: id });
-
-    const key = JSON.stringify([path, body]);
-    const previous = pendingWrites[field];
-    const pending: PendingWrite =
-      previous?.key === key
-        ? previous
-        : { key, id: newSupportId(field === 'submissionId' ? 'sub' : 'msg') };
-    if (pending.inFlight) return pending.inFlight as Promise<T>;
-    pendingWrites[field] = pending;
-
-    function clear() {
-      if (pendingWrites[field] === pending) delete pendingWrites[field];
-    }
-    const result = call<T>('POST', path, { ...body, [field]: pending.id }).then(
-      (value) => {
-        clear();
-        return value;
-      },
-      (error: unknown) => {
-        // Keep the ID when a committed response may have been lost.
-        if (error instanceof SupportClientError && error.status < 500) clear();
-        pending.inFlight = undefined;
-        throw error;
-      },
-    );
-    pending.inFlight = result;
-    return result;
-  }
-
   return {
     supportsVoiceReports: true,
     async status() {
@@ -284,7 +257,10 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
       return (await res.json()) as { enabled: boolean };
     },
     submit(input) {
-      return write('/requests', input, 'submissionId', input.submissionId);
+      return call('POST', '/requests', {
+        ...input,
+        submissionId: input.submissionId ?? newSupportId('sub'),
+      });
     },
     transcribe(voiceNote) {
       return call('POST', '/transcribe', voiceNote);
@@ -296,19 +272,17 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
       return call('GET', `/requests/${encodeURIComponent(submissionId)}`);
     },
     reply(submissionId, body, messageId) {
-      return write(
+      return call(
+        'POST',
         `/requests/${encodeURIComponent(submissionId)}/messages`,
-        { body },
-        'messageId',
-        messageId,
+        { body, messageId: messageId ?? newSupportId('msg') },
       );
     },
     replyWithVoice(submissionId, body, voiceNote, messageId) {
-      return write(
+      return call(
+        'POST',
         `/requests/${encodeURIComponent(submissionId)}/messages`,
-        { body, voiceNote },
-        'messageId',
-        messageId,
+        { body, voiceNote, messageId: messageId ?? newSupportId('msg') },
       );
     },
   };
