@@ -12,6 +12,28 @@ const keyOf = () =>
   `${theme.state.preset}/${theme.state.colorScheme}/${theme.state.palettePicked ? theme.state.palette : ''}`;
 let known = untrack(keyOf);
 
+// Saves go one at a time and the latest choice wins: a slow save can never
+// land after a newer one (teal then Default must not leave teal saved).
+let inFlight = false;
+let latest: string | null = null;
+async function flush() {
+  if (inFlight) return;
+  inFlight = true;
+  try {
+    while (latest !== null) {
+      const body = latest;
+      latest = null;
+      await fetch('/api/shell/appearance', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body,
+      }).catch(() => {});
+    }
+  } finally {
+    inFlight = false;
+  }
+}
+
 $effect(() => {
   const preset = theme.state.preset;
   const colorScheme = theme.state.colorScheme;
@@ -19,15 +41,12 @@ $effect(() => {
   const key = keyOf();
   if (key === known) return;
   known = key;
-  void fetch('/api/shell/appearance', {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      theme: preset,
-      colorScheme,
-      // null clears a pick the owner has put back to the default colour.
-      palette: palette ?? null,
-    }),
-  }).catch(() => {});
+  latest = JSON.stringify({
+    theme: preset,
+    colorScheme,
+    // null clears a pick the owner has put back to the default colour.
+    palette: palette ?? null,
+  });
+  void flush();
 });
 </script>

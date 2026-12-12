@@ -20,11 +20,15 @@ export async function addTemplate(
     throw new Error(
       'Other changes are waiting. Review or discard them first, then add the template.',
     );
-  await api('/api/shell/templates', {
-    method: 'POST',
-    body: { id },
-    target: null,
-  });
+  const added = await api<{ result?: { cardId?: string } }>(
+    '/api/shell/templates',
+    {
+      method: 'POST',
+      body: { id },
+      target: null,
+    },
+  );
+  const cardId = added.data?.result?.cardId;
   let waiting = (await changesApi.get()).data;
   for (let i = 0; i < 40 && waiting.count > 0; i++) {
     if (waiting.checkState !== 'stale' && waiting.checkState !== 'checking')
@@ -33,7 +37,15 @@ export async function addTemplate(
     waiting = (await changesApi.get()).data;
   }
   if (waiting.count === 0) return;
-  if (waiting.count !== 1)
+  // The one waiting change must be the card this call added: another tab may
+  // have removed it and queued something else in the meantime.
+  const active = (waiting.cards ?? []).filter((c) => c.status === 'active');
+  if (
+    waiting.count !== 1 ||
+    !cardId ||
+    active.length !== 1 ||
+    active[0]?.id !== cardId
+  )
     throw new Error(
       'Other changes are waiting. Review or discard them first, then add the template.',
     );

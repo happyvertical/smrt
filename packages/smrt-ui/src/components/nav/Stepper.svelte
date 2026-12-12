@@ -7,7 +7,11 @@
  * done with a check. Each step is a real button, so Tab / Enter / Space work,
  * and `onselect` moves between steps (omit it for a read-only indicator).
  */
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
 import type { Step } from './types.js';
+
+const { t } = useI18n();
 
 export interface Props {
   /** The steps, in order. */
@@ -18,9 +22,11 @@ export interface Props {
   completed?: string[];
   /** Called with the step's `id` when a step is chosen. */
   onselect?: (id: string) => void;
-  /** Announced after the name of a `skipped` step (say it in the page's language). */
+  /** Announced after the name of a `done` step. Defaults to the localised "done". */
+  doneLabel?: string;
+  /** Announced after the name of a `skipped` step. Defaults to the localised "skipped". */
   skippedLabel?: string;
-  /** Announced after the name of a `failed` step. */
+  /** Announced after the name of a `failed` step. Defaults to the localised "failed". */
   failedLabel?: string;
   /**
    * `vertical` is a read-only status list (no buttons unless `onselect` is
@@ -37,10 +43,19 @@ const {
   completed,
   onselect,
   label,
-  skippedLabel = 'skipped',
-  failedLabel = 'failed',
+  doneLabel: providedDoneLabel,
+  skippedLabel: providedSkippedLabel,
+  failedLabel: providedFailedLabel,
   orientation = 'horizontal',
 }: Props = $props();
+
+const doneLabel = $derived(providedDoneLabel ?? t('ui.stepper.done_label'));
+const skippedLabel = $derived(
+  providedSkippedLabel ?? t('ui.stepper.skipped_label'),
+);
+const failedLabel = $derived(
+  providedFailedLabel ?? t('ui.stepper.failed_label'),
+);
 
 const currentIndex = $derived(steps.findIndex((step) => step.id === current));
 const isDone = (id: string, index: number) =>
@@ -68,7 +83,7 @@ const isDone = (id: string, index: number) =>
         >
           <span class="smrt-stepper__mark" aria-hidden="true">{failed ? '!' : done ? '✓' : index + 1}</span>
           <span class="smrt-stepper__body">
-            <span class="smrt-stepper__label">{step.label}{#if done}<span class="smrt-stepper__sr">, done</span>{/if}{#if failed}<span class="smrt-stepper__sr">, {failedLabel}</span>{/if}</span>
+            <span class="smrt-stepper__label">{step.label}{#if done}<span class="smrt-stepper__sr">, {doneLabel}</span>{/if}{#if failed}<span class="smrt-stepper__sr">, {failedLabel}</span>{/if}</span>
             {#if step.detail}<span class="smrt-stepper__detail">{step.detail}</span>{/if}
             {#if step.progress !== undefined && isCurrent && !failed}
               {#if step.progress === null}
@@ -101,7 +116,7 @@ const isDone = (id: string, index: number) =>
         >
           <span class="smrt-stepper__mark" aria-hidden="true">{done ? '✓' : skipped ? '–' : index + 1}</span>
           <span class="smrt-stepper__label">{step.label}</span>
-          {#if done}<span class="smrt-stepper__sr">, done</span>{/if}
+          {#if done}<span class="smrt-stepper__sr">, {doneLabel}</span>{/if}
           {#if skipped}<span class="smrt-stepper__sr">, {skippedLabel}</span>{/if}
         </button>
       </li>
@@ -309,6 +324,9 @@ const isDone = (id: string, index: number) =>
   @keyframes smrt-stepper-pulse {
     50% { box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--smrt-color-primary) 25%, transparent); }
   }
+  .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
+    animation: smrt-stepper-sweep 1.4s ease-in-out infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
     .smrt-stepper__busy .smrt-stepper__mark,
     .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
@@ -353,9 +371,6 @@ const isDone = (id: string, index: number) =>
   }
   .smrt-stepper__step-vertical {
     text-align: start;
-  }
-  .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
-    animation: smrt-stepper-sweep 1.4s ease-in-out infinite;
   }
 }
 </style>

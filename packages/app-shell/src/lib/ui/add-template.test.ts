@@ -2,8 +2,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { addTemplate } from './add-template.ts';
 
 afterEach(() => vi.unstubAllGlobals());
-const waiting = (count: number) => ({
+const waiting = (count: number, id = 'c1') => ({
   count,
+  cards: Array.from({ length: count }, (_, i) => ({
+    id: i === 0 ? id : `x${i}`,
+    status: 'active',
+    revision: 1,
+  })),
   digest: 'd',
   generation: 1,
   checkState: 'ready',
@@ -26,7 +31,12 @@ it('refuses to add a template while other changes wait, so Apply never approves 
 it('adds the template and applies exactly the checked batch when nothing else waits', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })),
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ result: { cardId: 'c1' } }), {
+          status: 200,
+        }),
+    ),
   );
   const states = [waiting(0), waiting(1)];
   const apply = vi.fn(async () => ({}));
@@ -41,9 +51,36 @@ it('adds the template and applies exactly the checked batch when nothing else wa
 it('does not apply when another change lands while the template is checked', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })),
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ result: { cardId: 'c1' } }), {
+          status: 200,
+        }),
+    ),
   );
   const states = [waiting(0), waiting(2)];
+  const apply = vi.fn();
+  const changesApi = {
+    get: async () => ({ data: states.length > 1 ? states.shift() : states[0] }),
+    apply,
+  };
+  await expect(
+    addTemplate('contacts', changesApi as never, async () => {}),
+  ).rejects.toThrow(/Other changes are waiting/);
+  expect(apply).not.toHaveBeenCalled();
+});
+
+it('does not apply when the single waiting change is not the card this call added', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ result: { cardId: 'c1' } }), {
+          status: 200,
+        }),
+    ),
+  );
+  const states = [waiting(0), waiting(1, 'other')];
   const apply = vi.fn();
   const changesApi = {
     get: async () => ({ data: states.length > 1 ? states.shift() : states[0] }),
