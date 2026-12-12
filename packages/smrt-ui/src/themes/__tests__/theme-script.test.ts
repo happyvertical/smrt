@@ -201,6 +201,29 @@ describe('themeScript', () => {
     expect(script).toContain('\\u003c/script>');
   });
 
+  it('stamps an explicit blue app palette for an OS-accent preset pre-paint', () => {
+    mockSystemDark(false);
+    run(themeScript({ preset: 'native', palette: 'blue', persist: false }));
+    expect(document.documentElement.getAttribute('data-palette')).toBe('blue');
+    expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+      false,
+    );
+  });
+
+  it('restores compact density pre-paint and rejects unknown density', () => {
+    mockSystemDark(false);
+    localStorage.setItem('smrt-theme', JSON.stringify({ density: 'compact' }));
+    run(themeScript());
+    expect(document.documentElement.getAttribute('data-density')).toBe(
+      'compact',
+    );
+    localStorage.setItem('smrt-theme', JSON.stringify({ density: 'squashed' }));
+    run(themeScript());
+    expect(document.documentElement.getAttribute('data-density')).not.toBe(
+      'squashed',
+    );
+  });
+
   it('stamps contrast and persisted density pre-paint', () => {
     mockSystemDark(false, ['prefers-contrast: more']);
     localStorage.setItem('smrt-theme', JSON.stringify({ density: 'touch' }));

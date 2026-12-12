@@ -335,6 +335,7 @@ const glassEffects: GlassEffects = {
  */
 export const glassTheme: Theme = {
   id: 'glass',
+  fontStylesheet: null,
   name: 'Glass',
   light: lightColors,
   dark: darkColors,

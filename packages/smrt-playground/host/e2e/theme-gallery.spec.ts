@@ -154,3 +154,21 @@ test('theme gallery ignores an unknown palette and leaves the default untouched'
   );
   expect(attr).toBe(false);
 });
+
+test('theme gallery accepts the native preset', async ({ page }) => {
+  await page.goto('/theme-gallery?theme=native&scheme=dark');
+  await expect(page.locator('[data-testid="theme-gallery"][data-ready="true"]')).toBeVisible();
+  const root = page.locator('[data-smrt-component="ThemeProvider"]');
+  await expect(root).toHaveAttribute('data-theme', 'native');
+  const appearance = await root.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      font: style.getPropertyValue('--smrt-font-family').trim(),
+      blur: style.getPropertyValue('--smrt-glass-blur').trim(),
+      radius: style.getPropertyValue('--smrt-control-radius').trim(),
+    };
+  });
+  expect(appearance.font).toMatch(/^system-ui/);
+  expect(appearance.blur).toBe('0px');
+  expect(appearance.radius).toBe('0.375rem');
+});

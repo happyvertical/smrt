@@ -40,6 +40,7 @@ const PRESETS = [
   'studio',
   'smrt',
   'happyvertical',
+  'native',
 ] as const;
 type Preset = (typeof PRESETS)[number];
 

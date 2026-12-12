@@ -66,6 +66,8 @@ export interface CreateThemeOptions {
   fixedPalette?: boolean;
   /** Render palette containers as translucent tints at this alpha per scheme (glass-style) */
   paletteContainerAlpha?: Theme['paletteContainerAlpha'];
+  /** Optional web-font stylesheet; null declares none, absent preserves host policy. */
+  fontStylesheet?: string | null;
   /** Font family */
   fontFamily?: string;
   /** Base theme to extend (copies all tokens as starting point) */
@@ -436,6 +438,7 @@ export function createTheme(options: CreateThemeOptions): Theme {
       schemeDuration: options.schemeDuration,
       fontFeatureSettings: options.fontFeatureSettings,
       fixedPalette: options.fixedPalette,
+      fontStylesheet: options.fontStylesheet,
       paletteContainerAlpha: options.paletteContainerAlpha,
     }),
     fontFamily:

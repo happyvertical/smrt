@@ -268,3 +268,15 @@ export const darkInsetHighlight = (alpha: number): string =>
 export function colorTokenName(key: string, prefix = '--smrt'): string {
   return `${prefix}-color-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
 }
+
+/** Desktop density overrides; comfortable and touch keep their existing geometry. */
+export const compactDensityScale: Readonly<Record<string, string>> = {
+  'control-height': '2rem',
+  'control-height-small': '1.75rem',
+  'control-padding-scale': '0.5',
+  'table-cell-padding-block': '0.375rem',
+  'table-row-min-height': '2rem',
+  'shell-header-size': '2.75rem',
+  'shell-rail-size': '3.25rem',
+  'shell-sidebar-size': '14rem',
+};

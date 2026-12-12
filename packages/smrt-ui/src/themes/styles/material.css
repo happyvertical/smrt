@@ -1,3 +1,4 @@
+@layer smrt.reset, smrt.structure, smrt.theme;
 /**
  * Material Theme CSS
  *
@@ -351,6 +352,12 @@
   --smrt-control-height-small: 2.25rem;
   --smrt-control-weight: 500;
   --smrt-control-border: 1px solid transparent;
+  --smrt-control-padding-scale: 1;
+  --smrt-table-cell-padding-block: var(--smrt-spacing-3);
+  --smrt-table-row-min-height: 0px;
+  --smrt-shell-header-size: 3.5rem;
+  --smrt-shell-rail-size: 4.25rem;
+  --smrt-shell-sidebar-size: 16rem;
   --smrt-focus-ring-color: var(--smrt-color-primary);
   --smrt-focus-ring-width: 2px;
   --smrt-focus-ring-offset: 2px;
@@ -658,6 +665,12 @@
   --smrt-control-height-small: 2.25rem;
   --smrt-control-weight: 500;
   --smrt-control-border: 1px solid transparent;
+  --smrt-control-padding-scale: 1;
+  --smrt-table-cell-padding-block: var(--smrt-spacing-3);
+  --smrt-table-row-min-height: 0px;
+  --smrt-shell-header-size: 3.5rem;
+  --smrt-shell-rail-size: 4.25rem;
+  --smrt-shell-sidebar-size: 16rem;
   --smrt-focus-ring-color: var(--smrt-color-primary);
   --smrt-focus-ring-width: 2px;
   --smrt-focus-ring-offset: 2px;
@@ -828,3 +841,33 @@
   --smrt-typography-label-small-font-family: var(--smrt-font-family);
   --smrt-typography-label-small-font: 500 0.6875rem/1.4 var(--smrt-font-family);
 }
+
+/* generated-system-accent:start */
+:root {
+  --smrt-os-accent: initial;
+  --smrt-os-accent-text: initial;
+}
+
+:where([data-theme="material"][data-color-scheme="light"]) {
+  --smrt-system-accent: #1d4ed8;
+  --smrt-system-accent-text: #ffffff;
+}
+
+:where([data-theme="material"][data-color-scheme="dark"]) {
+  --smrt-system-accent: #78afff;
+  --smrt-system-accent-text: #0b1a33;
+}
+/* generated-system-accent:end */
+
+/* generated-compact-density:start */
+[data-theme="material"][data-density="compact"] {
+  --smrt-control-height: 2rem;
+  --smrt-control-height-small: 1.75rem;
+  --smrt-control-padding-scale: 0.5;
+  --smrt-table-cell-padding-block: 0.375rem;
+  --smrt-table-row-min-height: 2rem;
+  --smrt-shell-header-size: 2.75rem;
+  --smrt-shell-rail-size: 3.25rem;
+  --smrt-shell-sidebar-size: 14rem;
+}
+/* generated-compact-density:end */

@@ -9,7 +9,7 @@
  */
 
 import { hexToRgb } from '../utils/theme/color.js';
-import { noInsetHighlight, noShadow } from './shared.js';
+import { compactDensityScale, noInsetHighlight, noShadow } from './shared.js';
 import type {
   ColorPalette,
   ControlTokens,
@@ -21,6 +21,7 @@ import type {
   StateLayers,
   SurfaceLadder,
   Theme,
+  ThemeDensity,
 } from './types.js';
 
 export const defaultStateLayers: StateLayers = {
@@ -287,6 +288,14 @@ export function generateBaselineVariables(
     [`${prefix}-control-height-small`]: controls.heightSmall,
     [`${prefix}-control-weight`]: controls.weight,
     [`${prefix}-control-border`]: controls.border,
+    [`${prefix}-control-padding-scale`]: '1',
+    // Neutral table and shell geometry; components may consume these defaults
+    // without knowing which density/preset selected them.
+    [`${prefix}-table-cell-padding-block`]: `var(${prefix}-spacing-3)`,
+    [`${prefix}-table-row-min-height`]: '0px',
+    [`${prefix}-shell-header-size`]: '3.5rem',
+    [`${prefix}-shell-rail-size`]: '4.25rem',
+    [`${prefix}-shell-sidebar-size`]: '16rem',
     // Focus ring
     [`${prefix}-focus-ring-color`]: focus.color,
     [`${prefix}-focus-ring-width`]: focus.width,
@@ -315,4 +324,22 @@ export function generateBaselineVariables(
     [`${prefix}-font-feature-settings`]:
       theme.fontFeatureSettings ?? defaultFontFeatureSettings,
   };
+}
+
+/**
+ * Resolve density overrides without changing a preset's comfortable geometry.
+ * Consumers apply these after the preset variables; touch target minima remain
+ * the provider's responsibility and are intentionally unchanged.
+ */
+export function generateDensityVariables(
+  density: ThemeDensity,
+  prefix = '--smrt',
+): Record<string, string> {
+  if (density !== 'compact') return {};
+  return Object.fromEntries(
+    Object.entries(compactDensityScale).map(([key, value]) => [
+      `${prefix}-${key}`,
+      value,
+    ]),
+  );
 }

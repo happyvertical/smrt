@@ -125,7 +125,7 @@ describe('cookbook v1', () => {
     const base = { version: 1, recipes: [], policies: [] };
     const values = {
       borderRadius: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
-      density: ['comfortable', 'touch'],
+      density: ['comfortable', 'compact', 'touch'],
       contrast: ['auto', 'standard', 'more'],
     };
     for (const [key, allowed] of Object.entries(values)) {

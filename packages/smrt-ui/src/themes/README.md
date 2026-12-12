@@ -1,10 +1,10 @@
 # SMRT Svelte Themes
 
-A comprehensive, multi-theme system for SMRT Svelte with support for Material Design, Apple Glass, Google AI Studio, the SMRT instrument-panel aesthetic, and the HappyVertical brand identity. All themes include both light and dark modes.
+A comprehensive, multi-theme system for SMRT Svelte with support for Material Design, Apple Glass, Google AI Studio, the SMRT instrument-panel aesthetic, the HappyVertical brand identity, and a native desktop preset. All themes include both light and dark modes.
 
 ## Features
 
-- **5 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), SMRT (dark-first blue instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent)
+- **6 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), SMRT (dark-first blue instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent), Native (system fonts and neutral desktop geometry)
 - **Light & Dark Modes**: Automatic system detection with manual override
 - **Runtime Theme Switching**: Change themes without page reload
 - **CSS Custom Properties**: Full theming via CSS variables
@@ -301,6 +301,7 @@ import '@happyvertical/smrt-ui/themes/styles/glass.css';
 import '@happyvertical/smrt-ui/themes/styles/studio.css';
 import '@happyvertical/smrt-ui/themes/styles/smrt.css';
 import '@happyvertical/smrt-ui/themes/styles/happyvertical.css';
+import '@happyvertical/smrt-ui/themes/styles/native.css';
 import '@happyvertical/smrt-ui/themes/styles/palettes.css'; // only if you offer palettes
 ```
 
@@ -308,14 +309,14 @@ import '@happyvertical/smrt-ui/themes/styles/palettes.css'; // only if you offer
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `preset` | `'material' \| 'glass' \| 'studio' \| 'smrt' \| 'happyvertical'` | `'material'` | Theme preset |
+| `preset` | `'material' \| 'glass' \| 'studio' \| 'smrt' \| 'happyvertical' \| 'native'` | `'material'` | Theme preset |
 | `colorScheme` | `'light' \| 'dark' \| 'system'` | `'system'` | Color scheme preference. Nested inside another provider, `system` follows the parent's resolved scheme instead of the OS |
 | `primaryColor` | `string` | - | Override primary accent color. Above the app default `palette`, below the user's palette pick ([Palettes](#palettes)) |
 | `palette` | `PaletteId` | `'blue'` | The app's default colour palette; applies until the user picks one ([Palettes](#palettes)). Unknown ids fall back to `blue`; `happyvertical` ignores it |
 | `borderRadius` | `'none' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'md'` | Border radius scale |
 | `overrides` | `Record<string, string>` | `{}` | Custom CSS variable overrides |
 | `persist` | `boolean` | `true` | Persist to localStorage |
-| `density` | `'comfortable' \| 'touch'` | - | Default control target size (`--smrt-control-target-min`); persisted |
+| `density` | `'comfortable' \| 'compact' \| 'touch'` | - | Default control target size (`--smrt-control-target-min`); persisted |
 | `contrast` | `'auto' \| 'standard' \| 'more'` | `'auto'` | `auto` follows `prefers-contrast: more`; persisted when explicit |
 | `storageKey` | `string` | `'smrt-theme'` | localStorage key |
 
@@ -946,7 +947,7 @@ should consume these, not tertiary.
 
 #### Shared role colours
 
-`smrt`, `material`, `studio` and `glass` take the foundational role colours from
+`smrt`, `material`, `studio`, `glass` and `native` take the foundational role colours from
 one module, `role-colors.ts` (`roleColors.light` / `roleColors.dark`): the
 primary, secondary, tertiary, info, error, warning and success families (each
 with on-colour, container and on-container) plus `inversePrimary`. Surfaces,
@@ -1165,3 +1166,58 @@ Contributions are welcome! Please read the [Contributing Guide](../../CONTRIBUTI
 ## License
 
 MIT
+
+## Native desktop preset
+
+The `native` preset uses system UI and monospace fonts, shared role colours,
+small radii, hairline boundaries and restrained shadows without blur. It is
+available in the preset registry, gallery and cookbook `set_theme` command;
+light/dark scheme and palettes remain independent choices.
+
+Each preset exposes `fontStylesheet`: a filename beneath `themes/styles`,
+or `null` when it needs no web fonts. Native, Glass, Studio and Material need
+none; SMRT uses `fonts.css`, HappyVertical `happyvertical-fonts.css`.
+Hosts should load only the resolved preset's stylesheet (including stored user
+preferences). An absent option on a custom preset preserves the host's policy.
+
+Native enables the neutral `systemAccent` preset option. Its primary pair resolves
+`--smrt-os-accent` / `--smrt-os-accent-text` first, then `AccentColor` /
+`AccentColorText` when supported, then the concrete shared blue pair. Only this
+OS-dependent delivery pair is exempt from static contrast measurement; the preset's
+concrete fallback pair and every other role still pass the normal contrast tests.
+Applications supplying native OS accents must supply a readable foreground too.
+
+The generator writes CSS-only `--smrt-system-accent[-text]` fallback aliases for
+every preset. An explicit app palette (including blue), a product accent, and a
+user palette pick retain their existing precedence above the native preset.
+
+## Compact desktop density
+
+`density="compact"` is opt-in for every preset. It sets control heights to
+2rem / 1.75rem, a 0.5 control padding scale, table cell block padding to 0.375rem, a 2rem row minimum,
+and shell header / rail / sidebar defaults to 2.75rem / 3.25rem / 14rem.
+Comfortable and touch retain their existing geometry and target sizing.
+The generator defines table/shell geometry tokens for every preset; components
+consume those neutral hooks without preset-specific branches. Virtual tables
+must also keep their numerical row-height estimate aligned with the row minimum.
+
+Static delivery selects the generated rule using `data-density="compact"`.
+Inline consumers pass `density` to `generateThemeVariables`, or apply
+`generateDensityVariables` after the preset variables. Cookbook documents and
+`set_theme` accept compact independently of preset, scheme and palette.
+
+Control consumers multiply their existing vertical padding by
+`--smrt-control-padding-scale` (1 by default, 0.5 for compact), preserving each
+control's size variants and comfortable/touch padding. This lets the smaller
+minimum heights take effect without clipping text.
+
+Custom presets can declare the same option through
+`createTheme({ ..., fontStylesheet: null })`; leaving it absent preserves the
+host's existing custom-theme loading policy.
+
+Native's strong control hairline uses the outline role, measured at 3:1 or
+better against its control fill; quiet panel/divider hairlines remain subdued.
+
+The generated styles declare `--smrt-os-accent[-text]: initial` only on
+`:root`. Their guaranteed-invalid initial values activate the fallback chain;
+the bridge's inline HTML values override them and inherit into local providers.

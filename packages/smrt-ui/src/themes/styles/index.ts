@@ -7,10 +7,10 @@
  * @example
  * ```ts
  * // Import specific theme
- * import '@smrt/svelte/themes/styles/material.css';
+ * import '@happyvertical/smrt-ui/themes/styles/native.css';
  *
  * // Or import all themes (for multi-theme apps)
- * import '@smrt/svelte/themes/styles/all.css';
+ * import '@happyvertical/smrt-ui/themes/styles/all.css';
  * ```
  */
 
@@ -25,6 +25,7 @@ export const themeStyles = {
   studio: './studio.css',
   smrt: './smrt.css',
   happyvertical: './happyvertical.css',
+  native: './native.css',
   /** Shipped colour palettes (violet, teal, green, orange, rose, and an explicit blue pick). */
   palettes: './palettes.css',
   /** @font-face declarations for the SMRT theme (Space Grotesk / Inter / JetBrains Mono). */

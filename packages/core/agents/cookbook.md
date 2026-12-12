@@ -29,7 +29,7 @@ brand colour. A host that knows the key applies it; unknown keys are retained
 in the portable document. Older `theme.custom.fontFamily` values still read.
 
 `theme.borderRadius` (`none|sm|md|lg|xl|full`), `theme.density`
-(`comfortable|touch`) and `theme.contrast` (`auto|standard|more`) are optional
+(`comfortable|compact|touch`) and `theme.contrast` (`auto|standard|more`) are optional
 and mirror the `ThemeProvider` props of the same names. Absent means the
 preset's own value (`contrast` absent is `auto`, which follows the OS). They are
 additive: a document without them validates and reads unchanged, so there is no

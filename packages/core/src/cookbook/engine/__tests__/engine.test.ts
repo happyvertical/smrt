@@ -298,6 +298,40 @@ describe('commands', () => {
     expect(restored.cookbook().theme?.fontFamily).toBeUndefined();
   });
 
+  it('offers native through set_theme and retains it in the snapshot', () => {
+    const tool = buildCommandTools(catalog).find((t) => t.name === 'set_theme');
+    expect(JSON.stringify(tool)).toContain('"native"');
+    const e = engine();
+    const result = ok(
+      e.run({ name: 'set_theme', input: { preset: 'native' } }),
+    );
+    expect(result.snapshot.theme?.preset).toBe('native');
+    expect(
+      e.run({ name: 'set_theme', input: { preset: 'unknown-native' } }).ok,
+    ).toBe(false);
+  });
+
+  it('round-trips compact density through command schema and cookbook validation', () => {
+    const tool = buildCommandTools(catalog).find((t) => t.name === 'set_theme');
+    expect(JSON.stringify(tool)).toContain('"compact"');
+    const e = engine();
+    const result = ok(
+      e.run({
+        name: 'set_theme',
+        input: { preset: 'native', density: 'compact' },
+      }),
+    );
+    expect(result.snapshot.theme).toMatchObject({
+      preset: 'native',
+      density: 'compact',
+    });
+    expect(validateCookbook(e.cookbook()).ok).toBe(true);
+    expect(
+      createCookbookEngine({ catalog, cookbook: e.cookbook() }).cookbook().theme
+        ?.density,
+    ).toBe('compact');
+  });
+
   it('round-trips radius, density and contrast through set_theme', () => {
     const e = engine();
     const input = {
@@ -389,7 +423,7 @@ describe('commands', () => {
     const e = engine();
     for (const input of [
       { borderRadius: 'huge' },
-      { density: 'compact' },
+      { density: 'squashed' },
       { contrast: 'high' },
     ]) {
       const result = e.run({ name: 'set_theme', input });
@@ -1137,7 +1171,7 @@ describe('JSON Schemas', () => {
       ['set_theme', { preset: 'neon' }],
       ['set_theme', { borderRadius: 'xl', density: 'touch', contrast: 'more' }],
       ['set_theme', { borderRadius: 'huge' }],
-      ['set_theme', { density: 'compact' }],
+      ['set_theme', { density: 'squashed' }],
       ['set_theme', { contrast: 'high' }],
       ['set_policy', { model: 'a', field: 'b', visibility: null }],
       ['set_policy', { model: 'a', field: 'b', visibility: 'x' }],
@@ -1323,7 +1357,9 @@ describe('schema portability', () => {
     expect(props.borderRadius).toMatchObject({
       enum: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
     });
-    expect(props.density).toMatchObject({ enum: ['comfortable', 'touch'] });
+    expect(props.density).toMatchObject({
+      enum: ['comfortable', 'compact', 'touch'],
+    });
     expect(props.contrast).toMatchObject({
       enum: ['auto', 'standard', 'more'],
     });

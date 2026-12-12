@@ -69,7 +69,7 @@ function groupThemes(source: readonly Theme[]): ThemeGroup[] {
   for (const theme of source) {
     if (theme.fixedPalette) continue;
     const alpha = theme.paletteContainerAlpha;
-    const key = alpha ? `${alpha.light}/${alpha.dark}` : 'solid';
+    const key = `${alpha ? `${alpha.light}/${alpha.dark}` : 'solid'}/${!!theme.systemAccent}`;
     groups.set(key, [...(groups.get(key) ?? []), theme]);
   }
   return [...groups.values()].map((members) => ({
@@ -93,8 +93,8 @@ function declarations(
 /**
  * The CSS for one palette across the built-in themes that take palettes (or
  * the `source` themes given). Blue, the default, gets only the user-pick
- * rules: with no pick it is the preset's own colours, and an explicit blue pick
- * must still beat a product accent.
+ * rules except on OS-accent presets, where an explicit app-default blue must
+ * replace the system accent too. A blue user pick still beats a product accent.
  */
 export function generatePaletteCSS(
   palette: Palette,
@@ -113,7 +113,9 @@ export function generatePaletteCSS(
       );
       const base = `[${paletteAttribute}="${id}"][data-color-scheme="${scheme}"]`;
       const selectors = [
-        ...(isDefault ? [] : [`:is(html, div)${base}${group.where}`]),
+        ...(!isDefault || group.themes[0].systemAccent
+          ? [`:is(html, div)${base}${group.where}`]
+          : []),
         `:is(html, div)[${palettePickedAttribute}]${base}${group.where}`,
       ];
       blocks.push(
@@ -151,7 +153,7 @@ export function generatePalettesStylesheet(
  * Palette CSS (generated; do not edit)
  *
  * Role-colour rules for the shipped palettes (${ids}) on the
- * smrt, material, studio and glass presets, selected by the \`data-palette\`
+ * smrt, material, studio, native and glass presets, selected by the \`data-palette\`
  * attribute ThemeProvider (or themeScript) stamps. happyvertical ignores
  * palettes. With no palette selected nothing here applies, so the preset
  * stylesheets render exactly as before.
