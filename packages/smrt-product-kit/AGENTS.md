@@ -13,7 +13,7 @@ bindings provide, and a feature whose variables are unset is disabled.
   `(Request) => Promise<Response | null>` handler for `/api/support/*` that
   proxies to Work's signed intake API through `@happyvertical/smrt-support-contract`.
   Also exports a requester Attention source bound to the product's authenticated
-  session for that request.
+  session and the Work registration's configured product tenant.
 - `./support/testing`: in-memory Work client for tests. Not for production.
 - `./errors`: server error reporting (`initServerErrorReporting`,
   `createHandleServerError`, redaction). `./errors/browser`: browser setup

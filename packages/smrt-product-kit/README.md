@@ -81,7 +81,10 @@ import {
   resolveSupportConfig,
 } from '@happyvertical/smrt-product-kit/support';
 
-const config = resolveSupportConfig();
+const supportConfig = resolveSupportConfig();
+// Read the registration's stable owning tenant from server configuration.
+const attentionTenantId = getConfiguredProductSupportTenantId();
+const config = supportConfig && { ...supportConfig, attentionTenantId };
 
 export const support = createSupportHandler({
   config: config ?? null,
@@ -92,7 +95,12 @@ export const support = createSupportHandler({
 export async function loadSupportAttention(request: Request) {
   // The host verifies the session and its active tenant membership here.
   const session = await resolveProductSession(request);
-  if (!session || session.supportCaller.isAnonymous || !config) return [];
+  if (
+    !session ||
+    session.supportCaller.isAnonymous ||
+    !config ||
+    session.activeTenantId !== config.attentionTenantId
+  ) return [];
 
   const scope = {
     tenantId: session.activeTenantId,
@@ -109,13 +117,19 @@ export async function loadSupportAttention(request: Request) {
 }
 ```
 
-Build both `scope` and `supportCaller` from trusted session data. Use the same
-stable external user ID as `createSupportHandler` and namespace it by tenant
-if the product treats the same person in two tenants as distinct support
-identities. Create the source for each request. Agents, guests and mismatched
-scopes cannot use it to read cases. Mount `MyRequests` at the site-local URL
-you configure as `myRequestsHref`. The projection contains the case number and subject, plus
-Attention's item identity and routing fields.
+Build `scope` and `supportCaller` from the same verified product session used by
+`createSupportHandler`. Set `config.attentionTenantId` from the registration's
+stable server-side configuration. Work lists cases by product registration and
+external user ID. Projects that share a single My Requests registration across
+tenants can expose this source in its bound tenant. For tenant-specific queues,
+configure each tenant with its own Work product registration and use that same
+registration for the tenant's My Requests route. A tenant switch with a different
+active tenant makes no signed read through the original registration.
+
+Create the source for each request and mount `MyRequests` at the site-local URL
+`myRequestsHref`. The projection includes case number, subject, and Attention's
+identity and routing fields. The source reports an unavailable list if Work
+continues past 20 pages, so callers can retry without showing partial results.
 
 ## Errors (`/errors`, `/errors/browser`)
 

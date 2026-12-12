@@ -17,7 +17,8 @@ export interface SupportRequesterAttentionOptions {
   scope: AttentionScope;
   /** The same authenticated product identity used by the My Requests route. */
   caller: SupportCallerIdentity;
-  config: SupportConfig;
+  /** Bind this signed Work registration to its configured product tenant. */
+  config: SupportConfig & { readonly attentionTenantId: string };
   /** A fixed, site-local My Requests destination configured by the host. */
   myRequestsHref: string;
   fetch?: typeof fetch;
@@ -27,6 +28,9 @@ export interface SupportRequesterAttentionData {
   caseNumber: string;
 }
 
+const MAX_REQUEST_PAGES = 20;
+const LEADING_SEPARATOR = /^\/(?:\/|%(?:25)*(?:2f|5c))/i;
+
 function isNonBlank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
@@ -34,14 +38,14 @@ function isNonBlank(value: unknown): value is string {
 function isLocalHref(href: string): boolean {
   if (
     !href.startsWith('/') ||
-    href.startsWith('//') ||
+    LEADING_SEPARATOR.test(href) ||
     /[\\\p{Cc}]/u.test(href)
   ) {
     return false;
   }
   // Also reject leading separators after URL dot-segment normalization.
   const path = new URL(href, 'https://support.invalid').pathname;
-  return !/^\/(?:\/|%(?:25)*(?:2f|5c))/i.test(path);
+  return !LEADING_SEPARATOR.test(path);
 }
 
 /** Bind a source to a single authenticated product request. */
@@ -65,6 +69,9 @@ export function createSupportRequesterAttentionSource({
     externalUserId.startsWith('guest:')
   ) {
     throw new Error('Authenticated product support identity required');
+  }
+  if (config?.attentionTenantId !== tenantId) {
+    throw new Error('Support registration is not bound to the active tenant');
   }
   if (typeof myRequestsHref !== 'string' || !isLocalHref(myRequestsHref)) {
     throw new Error('My Requests requires a site-local URL');
@@ -95,8 +102,7 @@ export function createSupportRequesterAttentionSource({
       const query = new URLSearchParams({
         limit: String(SUPPORT_LIMITS.pageSizeMax),
       });
-      let cursor: string | null;
-      do {
+      for (let pageNumber = 0; pageNumber < MAX_REQUEST_PAGES; pageNumber++) {
         const page = await listSupportRequests(client, identity, query);
         if (page?.ok !== true || !Array.isArray(page.submissions)) {
           throw new Error('Invalid support requests page');
@@ -123,20 +129,19 @@ export function createSupportRequesterAttentionSource({
             data: { caseNumber: row.caseNumber },
           });
         }
-        cursor = page.nextCursor;
-        if (cursor !== null) {
-          if (
-            !isNonBlank(cursor) ||
-            cursor !== cursor.trim() ||
-            seenCursors.has(cursor)
-          ) {
-            throw new Error('Invalid support requests cursor');
-          }
-          seenCursors.add(cursor);
-          query.set('cursor', cursor);
+        const cursor = page.nextCursor;
+        if (cursor === null) return items;
+        if (
+          !isNonBlank(cursor) ||
+          cursor !== cursor.trim() ||
+          seenCursors.has(cursor)
+        ) {
+          throw new Error('Invalid support requests cursor');
         }
-      } while (cursor !== null);
-      return items;
+        seenCursors.add(cursor);
+        query.set('cursor', cursor);
+      }
+      throw new Error('Support requests page limit exceeded');
     },
   };
 }

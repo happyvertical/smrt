@@ -482,6 +482,7 @@ describe('requester support Attention', () => {
       baseUrl: env.WORK_SUPPORT_URL,
       productKey: env.WORK_SUPPORT_PRODUCT_KEY,
       secret: env.WORK_SUPPORT_SECRET,
+      attentionTenantId: scope.tenantId,
     },
     myRequestsHref,
     fetch,
@@ -658,6 +659,7 @@ describe('requester support Attention', () => {
     '/\\other.test',
     '/%2fother.test',
     '/%255cother.test',
+    '/%2froute/../help',
     '/a/..//other.test',
     '/a\t/b',
   ])('rejects unsafe My Requests href %j without a Work read', (href) => {
@@ -699,6 +701,25 @@ describe('requester support Attention', () => {
     };
   }
 
+  it('does not relabel a registration-wide identity after the same person changes tenants', async () => {
+    const { work, source } = pagedSource([{ body: page([waiting], null) }]);
+    const switchedScope = { ...scope, tenantId: 'product-tenant-2' };
+    expect(() =>
+      createSupportRequesterAttentionSource({
+        ...options(work.fetchFn),
+        scope: switchedScope,
+      }),
+    ).toThrow('Support registration is not bound to the active tenant');
+    expect(await source.list(switchedScope)).toEqual([]);
+    expect(work.calls).toEqual([]);
+
+    expect(await source.list(scope)).toMatchObject([
+      { id: waiting.submissionId, tenantId: scope.tenantId },
+    ]);
+    expect(work.calls).toHaveLength(1);
+    expect(work.calls[0]?.signed).toBe(true);
+  });
+
   it('follows and signs opaque cursors, excludes unknown states and projects only declared fields', async () => {
     const cursor = 'two+/&= pages';
     const { work, source } = pagedSource([
@@ -723,6 +744,25 @@ describe('requester support Attention', () => {
       ).searchParams.get('cursor'),
     ).toBe(cursor);
     expect(work.calls.every(({ signed }) => signed)).toBe(true);
+  });
+
+  it('fails closed after the twentieth page when Work continues with unique cursors', async () => {
+    const infinite = Array.from({ length: 20 }, (_, index) => ({
+      body: page(index === 0 ? [waiting] : [], `cursor-${index + 1}`),
+    }));
+    const { work, source } = pagedSource(infinite);
+    await expect(source.list(scope)).rejects.toThrow(
+      'Support requests page limit exceeded',
+    );
+    expect(work.calls).toHaveLength(20);
+    expect(work.calls.every(({ signed }) => signed)).toBe(true);
+
+    const finite = [...infinite.slice(0, 19), { body: page([], null) }];
+    const final = pagedSource(finite);
+    await expect(final.source.list(scope)).resolves.toMatchObject([
+      { id: waiting.submissionId, tenantId: scope.tenantId },
+    ]);
+    expect(final.work.calls).toHaveLength(20);
   });
 
   it.each([
