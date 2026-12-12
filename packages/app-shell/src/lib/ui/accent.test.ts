@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   accentCss,
@@ -138,5 +139,28 @@ describe('product accent', () => {
 
   it('is empty without config', () => {
     expect(accentCss({})).toBe('');
+  });
+});
+
+describe('default action colour', () => {
+  const css = readFileSync(
+    new URL('./ui.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const declared = [
+    ...css.matchAll(/([^{}]+)\{[^{}]*--smrt-app-shell-action:\s*([^;}]+)/g),
+  ].map(([, selector, value]) => ({
+    selector: selector.trim().replace(/\s+/g, ' '),
+    value: value.trim(),
+  }));
+
+  it('is the theme primary in both schemes, never a fixed shade', () => {
+    expect(declared).toEqual([
+      {
+        selector: ':root, [data-color-scheme]',
+        value: 'var(--smrt-color-primary)',
+      },
+    ]);
+    expect(css).not.toMatch(/--smrt-app-shell-action:\s*#/);
   });
 });

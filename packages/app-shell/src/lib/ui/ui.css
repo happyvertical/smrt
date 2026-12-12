@@ -405,22 +405,12 @@
   }
 }
 
-/* Button-only action shade for the changes waiting controls: white on the
-   theme orange (#e35d12) is about 3.6:1, this is 5:1. The global primary token
-   is unchanged; dark keeps the theme's own primary. */
+/* The fill of the action buttons: the theme's own primary, in both schemes.
+   A product accent overrides it (accent.ts) unless the user picked a palette.
+   Declared on each scheme element too, so the var() resolves against that
+   element's primary and not the root's. */
 :root,
-[data-color-scheme='light'] {
-  --smrt-app-shell-action: #c2470a;
-}
-[data-color-scheme='dark'] {
-  --smrt-app-shell-action: var(--smrt-color-primary);
-}
-
-/* A user's palette pick follows the palette's own primary, not the orange
-   button shade. The attribute is on the root; the provider element carries
-   data-color-scheme and would otherwise redeclare the shade for its subtree. */
-:root[data-palette-picked],
-:root[data-palette-picked] [data-color-scheme] {
+[data-color-scheme] {
   --smrt-app-shell-action: var(--smrt-color-primary);
 }
 
