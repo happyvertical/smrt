@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Card } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 
@@ -128,18 +129,22 @@ async function showAll(key: string) {
     </section>
   {/each}
   {#if current.plan?.reports?.length}
-    <section class="smrt-app-shell__card" data-smrt-part="panel"><h2>{shellT(ShellM["app_shell.import_review.reports"])}</h2><ul>{#each current.plan.reports as report (report.key)}<li>{report.label}</li>{/each}</ul></section>
+    <Card as="section" padding="sm" data-smrt-part="panel">
+      <h2>{shellT(ShellM["app_shell.import_review.reports"])}</h2><ul>{#each current.plan.reports as report (report.key)}<li>{report.label}</li>{/each}</ul>
+    </Card>
   {/if}
   {#if current.untranslatedFormulas?.length}
-    <section class="smrt-app-shell__card" data-smrt-part="panel"><h2>{shellT(ShellM["app_shell.import_review.formulas_not_translated"])}</h2>
+    <Card as="section" padding="sm" data-smrt-part="panel">
+      <h2>{shellT(ShellM["app_shell.import_review.formulas_not_translated"])}</h2>
       <p>{shellT(ShellM["app_shell.import_review.these_fields_keep_the_workbooks_saved_results_they_will_not_recalculate_whe"])}</p>
       <ul>{#each current.untranslatedFormulas as entry (`${entry.table}:${entry.field}`)}<li>{entry.sheet} · {fieldLabel(current.plan, entry.table, entry.field)}{shellT(ShellM["app_shell.import_review.column"])} {columnName(entry.column)} · {shellT(ShellM[entry.count===1?'app_shell.import.formulas_one':'app_shell.import.formulas_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(entry.count)})}
         <ul>{#each entry.examples as example (example.cell)}<li>{example.cell}: {example.formula}</li>{/each}</ul>
       </li>{/each}</ul>
-    </section>
+    </Card>
   {/if}
   {#if current.findings?.length}
-    <section class="smrt-app-shell__card" data-smrt-part="panel"><h2>{shellT(ShellM["app_shell.import_review.findings"])}</h2>
+    <Card as="section" padding="sm" data-smrt-part="panel">
+      <h2>{shellT(ShellM["app_shell.import_review.findings"])}</h2>
       <p>{shellT(ShellM["app_shell.import_review.up_to_20_examples_are_shown_for_each_check_table_and_field_each_example_inc"])}</p>
       <ul>{#each current.findings as finding, index (index)}
         <li>{findingLabel(finding)} · {fieldLabel(current.plan, finding.table)}{finding.field ? `, ${fieldLabel(current.plan, finding.table, finding.field)}` : ''}
@@ -147,6 +152,16 @@ async function showAll(key: string) {
           {#if finding.expected !== undefined} {shellT(ShellM["app_shell.import_review.expected"])} {finding.expected ?? shellT(ShellM['app_shell.import.blank'])}{/if}{#if finding.actual !== undefined} {shellT(ShellM["app_shell.import_review.found"])} {finding.actual ?? shellT(ShellM['app_shell.import.blank'])}{/if}
         </li>
       {/each}</ul>
-    </section>
+    </Card>
   {/if}
 </div>
+
+<style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .smrt-app-shell__page > :global([data-smrt-part='panel'] + [data-smrt-component='Card']) {
+    margin-block-start: var(--smrt-spacing-3);
+  }
+}
+</style>

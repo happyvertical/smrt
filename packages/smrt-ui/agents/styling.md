@@ -309,6 +309,11 @@ The Styleless Mode entry has one toggle for the production stylesheet. The
 Styleless Shell entry in smrt-svelte covers shell regions and a Disclosure inside
 a Card slot. There is no experimental reset or component allow-list.
 
+Set Card's `as` prop to `section`, `article`, `li`, or `a` when the surface
+needs native semantics. Root attributes such as `aria-labelledby`, link
+attributes, and custom classes are forwarded to that element. For a linked
+Card, place any interactive controls outside the link.
+
 Verification: the jsdom contract test
 (`src/themes/__tests__/unstyled-css.test.ts`) asserts the declared rule and its
 targets. Computed-value reversal is asserted in Chromium by

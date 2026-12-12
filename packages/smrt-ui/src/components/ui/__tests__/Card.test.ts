@@ -7,7 +7,7 @@
  * of content/header/footer snippets, variant + padding classes, the hoverable
  * flag, attribute pass-through (`...rest`), and a11y.
  */
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-support/a11y';
@@ -95,6 +95,46 @@ describe('Card', () => {
     const card = container.querySelector('.smrt-card__root');
     expect(card).toHaveAttribute('data-testid', 'profile-card');
     expect(card).toHaveAttribute('aria-label', 'Profile');
+  });
+
+  it('keeps the accessible name of a native section or article', async () => {
+    const title = 'Card heading';
+    const children = createRawSnippet(() => ({
+      render: () => `<h2 id="card-title">${title}</h2>`,
+    }));
+    const { rerender } = render(Card, {
+      props: { as: 'section', 'aria-labelledby': 'card-title', children },
+    });
+
+    const section = screen.getByRole('region', { name: title });
+    expect(section.tagName).toBe('SECTION');
+    expect(within(section).getByRole('heading', { name: title })).toBeVisible();
+
+    await rerender({ as: 'article' });
+    expect(screen.getByRole('article', { name: title }).tagName).toBe(
+      'ARTICLE',
+    );
+  });
+
+  it('keeps an anchor as the focusable card root and forwards link attributes', () => {
+    render(Card, {
+      props: {
+        as: 'a',
+        href: '/orders',
+        target: '_blank',
+        rel: 'noopener',
+        class: 'inventory-link',
+        children: textSnippet('12 Orders'),
+      },
+    });
+
+    const link = screen.getByRole('link', { name: '12 Orders' });
+    expect(link).toHaveAttribute('href', '/orders');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+    expect(link).toHaveClass('inventory-link', 'smrt-card__root');
+    link.focus();
+    expect(link).toHaveFocus();
   });
 
   it('is axe-clean for a content-only card', async () => {

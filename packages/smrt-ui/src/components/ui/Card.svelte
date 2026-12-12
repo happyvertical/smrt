@@ -1,9 +1,16 @@
 <script lang="ts">
 import type { Snippet } from 'svelte';
-import type { HTMLAttributes } from 'svelte/elements';
+import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 import type { CardPadding, CardVariant } from '../../types-generic';
 
-interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'class'> {
+type Root =
+  | (Omit<HTMLAttributes<HTMLDivElement>, 'children'> & { as?: 'div' })
+  | (Omit<HTMLAttributes<HTMLElement>, 'children'> & {
+      as: 'article' | 'section' | 'li';
+    })
+  | (Omit<HTMLAnchorAttributes, 'children'> & { as: 'a' });
+
+type Props = Root & {
   /** Visual variant affecting borders and shadows. */
   variant?: CardVariant;
   /** Interior padding size for the card content. */
@@ -16,9 +23,11 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'class'> {
   header?: Snippet;
   /** Optional footer content displayed at the bottom. */
   footer?: Snippet;
-}
+};
 
 const {
+  as,
+  class: className,
   variant = 'default',
   padding = 'md',
   hoverable = false,
@@ -29,8 +38,9 @@ const {
 }: Props = $props();
 </script>
 
-<div
-  class="smrt-card__root smrt-card__{variant} smrt-card__padding-{padding}"
+<svelte:element
+  this={as ?? 'div'}
+  class={['smrt-card__root', `smrt-card__${variant}`, `smrt-card__padding-${padding}`, className]}
   class:smrt-card__hoverable={hoverable}
   {...rest} data-smrt-component="Card"
 >
@@ -49,7 +59,7 @@ const {
       {@render footer()}
     </div>
   {/if}
-</div>
+</svelte:element>
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

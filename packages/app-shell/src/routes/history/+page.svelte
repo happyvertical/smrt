@@ -20,7 +20,7 @@ const { authorName, fullTime, timeAgo } = $derived(
   createLocalizedFormat(shellT, shellI18n.locale),
 );
 
-import { Button } from '@happyvertical/smrt-ui';
+import { Button, Card } from '@happyvertical/smrt-ui';
 import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 import {
   ApiError,
@@ -165,7 +165,7 @@ async function undo() {
       {#each entries as entry (entry.group.id)}
         {@const group = entry.group}
         <li>
-          <article class="smrt-app-shell__card" aria-current={entry.current ? 'true' : undefined}>
+          <Card as="article" padding="sm" class="smrt-app-shell-history__entry" aria-current={entry.current ? 'true' : undefined}>
             <div class="smrt-app-shell-history__row">
               <h2>{titleOf(entry)}</h2>
               <div class="smrt-app-shell-history__badges" data-smrt-part="badges">
@@ -211,7 +211,7 @@ async function undo() {
                 {shellT(ShellM["app_shell.page.undo_this_change_label"])}
               </Button>
             {/if}
-          </article>
+          </Card>
         </li>
       {/each}
     </ol>
@@ -260,7 +260,7 @@ async function undo() {
     margin: var(--smrt-spacing-sm, 0.5rem) 0 0;
     padding-inline-start: var(--smrt-spacing-lg, 1.25rem);
   }
-  .smrt-app-shell__card p {
+  .smrt-app-shell__list :global(.smrt-app-shell-history__entry p) {
     margin: var(--smrt-spacing-sm, 0.5rem) 0;
   }
   .smrt-app-shell-history__sr-only {

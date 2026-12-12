@@ -141,7 +141,6 @@
   .smrt-app-shell__tile {
     display: block;
     height: 100%;
-    padding: var(--smrt-spacing-lg, 1rem);
   }
   .smrt-app-shell__tile strong {
     display: block;
@@ -337,14 +336,11 @@
     text-align: end;
   }
   .smrt-app-shell__tile {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface-container-low, transparent);
     color: inherit;
     text-decoration: none;
   }
   .smrt-app-shell__tile:hover {
-    background: var(--smrt-color-surface-container-high, rgb(128 128 128 / 0.15));
+    --smrt-card-background: var(--smrt-surface-raised);
   }
   .smrt-app-shell__tile strong {
     font-size: 1.75rem;

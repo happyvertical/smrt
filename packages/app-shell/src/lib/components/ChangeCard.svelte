@@ -14,7 +14,7 @@ const {
   quickEditCalls,
 } = $derived(createLocalizedChanges(shellT, shellI18n.locale));
 
-import { Button } from '@happyvertical/smrt-ui';
+import { Button, Card } from '@happyvertical/smrt-ui';
 import type { Snippet } from 'svelte';
 import {
   type CardKind,
@@ -114,9 +114,10 @@ const problems = $derived([
 const dependency = $derived(dependencyActions(card));
 </script>
 
-<article
-  class="smrt-change-card__root"
-  class:smrt-change-card__blocked={problems.length > 0}
+<Card
+  as="article"
+  padding="sm"
+  class={['smrt-change-card__root', { 'smrt-change-card__blocked': problems.length > 0 }]}
   aria-labelledby="{uid}-title"
   data-testid="change-card"
   data-card-id={card.id}
@@ -192,15 +193,12 @@ const dependency = $derived(dependencyActions(card));
 
   {#if message}<Alert variant="error">{localizeStoredMessage(message,shellT)}</Alert>{/if}
   {#if more}{@render more(card)}{/if}
-</article>
+</Card>
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-change-card__root {
-    padding: 0.875rem 1rem;
-  }
   .smrt-change-card__top {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -213,7 +211,7 @@ const dependency = $derived(dependencyActions(card));
     inline-size: 2.25rem;
     block-size: 2.25rem;
   }
-  .smrt-change-card__root h3 {
+  h3 {
     margin: 0;
   }
   .smrt-change-card__chips,
@@ -256,7 +254,7 @@ const dependency = $derived(dependencyActions(card));
   .smrt-change-card__row {
     justify-content: flex-end;
   }
-  .smrt-change-card__root {
+  :global(.smrt-change-card__root > [data-smrt-part='body']) {
     container-type: inline-size;
   }
   @container (max-width: 26rem) {
@@ -271,13 +269,8 @@ const dependency = $derived(dependencyActions(card));
 }
 
 @layer smrt.theme {
-  .smrt-change-card__root {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface-container-low, var(--smrt-color-surface));
-  }
-  .smrt-change-card__blocked {
-    border-color: var(--smrt-color-error);
+  :global(.smrt-change-card__blocked) {
+    --smrt-card-border: 1px solid var(--smrt-color-error);
   }
   .smrt-change-card__kind {
     border-radius: var(--smrt-radius-md, 0.5rem);
@@ -304,10 +297,10 @@ const dependency = $derived(dependencyActions(card));
     color: inherit;
   }
   /* Button-only shade (5:1 with white); the global primary token is unchanged. */
-  .smrt-change-card__root :global(.smrt-button__primary) {
+  :global(.smrt-change-card__root .smrt-button__primary) {
     --smrt-color-primary: var(--smrt-app-shell-action, var(--smrt-color-primary));
   }
-  .smrt-change-card__root h3 {
+  h3 {
     font-size: 1rem;
     line-height: 1.35;
   }

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Button } from '@happyvertical/smrt-ui';
+import { Button, Card } from '@happyvertical/smrt-ui';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../i18n/messages.js';
@@ -33,7 +33,7 @@ const hello = $derived(greeting(data.session.user));
 <div class="smrt-app-shell__page" data-smrt-component="AppShellHome">
   {#if !data.session.authenticated}
     <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</h1></header>
-    <div class="smrt-app-shell__card" data-smrt-part="panel">
+    <Card padding="sm" data-smrt-part="panel">
       <p><strong>{shellT(ShellM["app_shell.page.you_are_signed_out"])}</strong></p>
       {#if data.hosted}
         {#if data.signInFailed}
@@ -62,7 +62,7 @@ const hello = $derived(greeting(data.session.user));
           {#each setupParts as part, i}{#if i > 0}{@render setupLink()}{/if}{part}{/each}
         </p>
       {/if}
-    </div>
+    </Card>
   {:else if !description}
     <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</h1></header>
     <Alert variant="warning" role="status" class="smrt-app-shell__notice">
@@ -105,13 +105,13 @@ const hello = $derived(greeting(data.session.user));
         {#each models as [name, model] (name)}
           {@const c = data.counts[name]}
           <li>
-            <a class="smrt-app-shell__tile" href={modelHref(name)} data-smrt-part="link">
+            <Card as="a" padding="sm" class="smrt-app-shell__tile" href={modelHref(name)} data-smrt-part="link">
               <strong>{c ? `${c.count}${c.capped ? '+' : ''}` : '–'}</strong>
               <span>{model.label || name}</span>
               <span class="smrt-app-shell__muted" data-smrt-part="description">
                 {shellT(ShellM[c?.count===1?'app_shell.home.records_one':'app_shell.home.records_other'])}
               </span>
-            </a>
+            </Card>
           </li>
         {/each}
       </ul>
@@ -131,7 +131,7 @@ const hello = $derived(greeting(data.session.user));
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .smrt-app-shell__tile span {
+  .smrt-app-shell__tiles :global(.smrt-app-shell__tile span) {
     display: block;
   }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Card } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../../i18n/messages.js';
 import { localizeStoredMessage } from '../../../i18n/stored.js';
@@ -245,7 +246,7 @@ async function removeOrigin(origin: string) {
   {#if rows.length === 0}
     <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.your_app_has_nothing_to_share_yet"])}</p>
   {:else}
-    <div class="smrt-app-shell__card" data-smrt-part="panel">
+    <Card padding="sm" data-smrt-part="panel">
       <table class="smrt-app-shell__table">
         <thead>
           <tr>
@@ -276,9 +277,9 @@ async function removeOrigin(origin: string) {
           {/each}
         </tbody>
       </table>
-    </div>
+    </Card>
 
-    <section class="smrt-app-shell__card" data-smrt-part="guest-panel" aria-labelledby="public-access-heading">
+    <Card as="section" padding="sm" data-smrt-part="guest-panel" aria-labelledby="public-access-heading">
       <h2 id="public-access-heading">{shellT(ShellM["app_shell.page.public_guest_access"])}</h2>
       <p class="smrt-app-shell__sub">
         {shellT(ShellM["app_shell.page.visitors_without_an_account_can_never_edit_or_delete_records_public_submiss"])}
@@ -345,10 +346,10 @@ async function removeOrigin(origin: string) {
           {/each}
         </tbody>
       </table>
-    </section>
+    </Card>
   {/if}
 
-  <section class="smrt-app-shell__card" data-smrt-part="origins-panel" aria-labelledby="allowed-origins-heading">
+  <Card as="section" padding="sm" data-smrt-part="origins-panel" aria-labelledby="allowed-origins-heading">
     <h2 id="allowed-origins-heading">{shellT(ShellM["app_shell.page.allowed_crosssite_origins"])}</h2>
     <p class="smrt-app-shell__sub">
       {shellT(ShellM["app_shell.page.exact_website_origins_such_as"])} <code>{shellT(ShellM["app_shell.access.origin_example"])}</code>{shellT(ShellM["app_shell.page.allowed_to_read_public_records_or_submit_public_forms_without_a_session_coo"])}
@@ -382,7 +383,17 @@ async function removeOrigin(origin: string) {
         {/each}
       </ul>
     {/if}
-  </section>
+  </Card>
 
   <p role="status" aria-live="polite">{localizeStoredMessage(message,shellT)}</p>
 </div>
+
+<style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .smrt-app-shell__page > :global([data-smrt-component='Card'] + [data-smrt-component='Card']) {
+    margin-block-start: var(--smrt-spacing-3);
+  }
+}
+</style>

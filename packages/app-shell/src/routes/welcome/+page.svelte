@@ -17,7 +17,7 @@ const { completeFresh, OnboardingError, skipOnboarding } = $derived(
   createLocalizedOnboardingClient(shellT, shellI18n.locale),
 );
 
-import { Button, Stepper } from '@happyvertical/smrt-ui';
+import { Button, Card, Stepper } from '@happyvertical/smrt-ui';
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
 import { type ComponentProps, onMount, tick } from 'svelte';
@@ -252,12 +252,13 @@ async function skip() {
   </header>
 
   {#if step === 1}
-    <section class="smrt-app-shell__card" aria-labelledby="look-intro">
+    <Card as="section" padding="sm" aria-labelledby="look-intro">
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
       <AppearancePicker />
-    </section>
+    </Card>
   {:else if step === 2}
-    <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
+    <Card as="section" padding="sm" aria-labelledby={keyForm && data?.inference ? undefined : 'connect-intro'}
+      aria-label={keyForm && data?.inference ? shellT(ShellM["app_shell.welcome.use_key_title"]) : undefined}>
       {#if keyForm && data?.inference}
         <ApiKeyForm
           defaults={data.inference.defaults}
@@ -297,7 +298,7 @@ async function skip() {
           }}
         />
       {/if}
-    </section>
+    </Card>
   {:else if startView === 'import'}
     <section
       class="smrt-app-shell__card smrt-app-shell-welcome__drop"
@@ -328,12 +329,12 @@ async function skip() {
     </section>
       <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
   {:else if startView === 'template'}
-    <section class="smrt-app-shell__card" aria-labelledby="template-intro">
+    <Card as="section" padding="sm" aria-labelledby="template-intro">
       <p id="template-intro">{shellT(ShellM["app_shell.welcome.template_intro"])}</p>
       <TemplatePicker templates={data?.templates ?? []} bind:selected={templateSelected} {busy} onadd={applyTemplate} />
-    </section>
+    </Card>
   {:else}
-    <section class="smrt-app-shell__card" aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
+    <Card as="section" padding="sm" aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
       <div class="smrt-app-shell-welcome__options">
         {#if !hosted}
           <button type="button" class="smrt-app-shell-welcome__option" onclick={() => choose('import')} disabled={busy}>
@@ -356,7 +357,7 @@ async function skip() {
           <Button type="button" variant="secondary" onclick={() => go(2)}>{shellT(ShellM["app_shell.welcome.go_connect"])}</Button>
         </p>
       {/if}
-    </section>
+    </Card>
   {/if}
 
   <div class="smrt-app-shell-welcome__footer">

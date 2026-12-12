@@ -59,13 +59,19 @@ const calls = () =>
 describe('changes waiting view', () => {
   it('lists one card per change in order, with plain words and a count', async () => {
     await render();
-    const titles = [...container.querySelectorAll('article h3')].map(
-      (h) => h.textContent,
+    const cards = [...container.querySelectorAll('article')];
+    const titles = cards.map(
+      (article) => article.querySelector('h3')?.textContent,
     );
     expect(titles).toEqual([
       'Add field Fulfillment to Orders',
       'New report Orders by fulfillment',
     ]);
+    for (const article of cards) {
+      const heading = article.querySelector('h3');
+      expect(heading?.id).toBeTruthy();
+      expect(article.getAttribute('aria-labelledby')).toBe(heading?.id);
+    }
     expect(container.querySelector('h1')?.textContent).toMatch(
       /^Changes waiting\s*2$/,
     );

@@ -4,6 +4,7 @@ import {
   AttentionItemCard,
   AttentionQueue,
 } from '@happyvertical/smrt-attention/svelte';
+import { Card } from '@happyvertical/smrt-ui';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
@@ -39,7 +40,7 @@ const attention = $derived(data.attention);
   {:else}
     <AttentionQueue items={attention.items} label={shellT(ShellM['app_shell.attention.title'])}>
       {#snippet item(entry)}
-        <div class="smrt-app-shell__card" data-smrt-part="panel">
+        <Card padding="sm" data-smrt-part="panel">
           <AttentionItemCard item={entry}>
             <p class="smrt-app-shell__sub">
               {entry.data.kind === 'approval'
@@ -47,7 +48,7 @@ const attention = $derived(data.attention);
                 : shellT(ShellM['app_shell.attention.kind_change'])}
             </p>
           </AttentionItemCard>
-        </div>
+        </Card>
       {/snippet}
       {#snippet empty()}
         <p class="smrt-app-shell__empty" data-smrt-part="empty">{shellT(ShellM['app_shell.attention.empty'])}</p>
