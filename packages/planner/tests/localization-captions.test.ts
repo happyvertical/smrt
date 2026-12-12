@@ -48,7 +48,7 @@ const en = createI18nContext({ locale: 'en', messages: {} });
 const all = catalog.packages.flatMap((p) => p.models);
 
 describe('qualified Planner caption projection', () => {
-  it('presents the OAuth consent description with the server-session bearer in Spanish', () => {
+  it('presents the private OAuth consent description in English and Spanish', () => {
     const id = '@happyvertical/smrt-users:UsersOAuthAuthorization';
     const model = getModelByQualifiedName(id)?.model;
     if (!model) throw new Error(`Missing catalog model ${id}`);
@@ -56,10 +56,15 @@ describe('qualified Planner caption projection', () => {
       'users.models.UsersOAuthAuthorization.description',
     );
     expect(presentModelDescription(model)).toBe(
-      'A consent decision bound to a server-side session; never exposes its bearer.',
+      'OAuth consent tied to a server session or a durable tenant grant. Session credentials stay private.',
     );
+    expect(
+      captionEnglishMessages[
+        'users.models.UsersOAuthAuthorization.description'
+      ],
+    ).toBe(model.description);
     expect(presentModelDescription(model, es)).toBe(
-      'Esta decisión de consentimiento, vinculada a una sesión del servidor, nunca expone la credencial de portador de esa sesión.',
+      'Consentimiento OAuth vinculado a una sesión del servidor o a una autorización duradera para una organización. Las credenciales de sesión se mantienen privadas.',
     );
     expect(model.exposed).toBe(false);
     expect(hasScreen(model)).toBe(false);

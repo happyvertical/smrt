@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   createAuthorizationServer,
   type OAuthAuthorizationCodeGrant,
+  type OAuthAuthorizationRequest,
   type OAuthRefreshGrant,
 } from '@happyvertical/auth/server';
 import { getRetentionTasks } from '@happyvertical/smrt-core';
@@ -23,6 +24,7 @@ import {
   vi,
 } from 'vitest';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
+import { UsersOAuthAuthorizationCollection } from '../collections/OAuthAuthorizationCollection.js';
 import { PermissionCollection } from '../collections/PermissionCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { RolePermissionCollection } from '../collections/RolePermissionCollection.js';
@@ -34,7 +36,10 @@ import {
   registerUserRetentionTasks,
   unregisterUserRetentionTasks,
 } from '../retention.js';
-import { SmrtOAuthAuthorizationService } from '../services/OAuthAuthorizationService.js';
+import {
+  SmrtOAuthAuthorizationService,
+  type SmrtOAuthDurableConsentPolicy,
+} from '../services/OAuthAuthorizationService.js';
 import { SmrtOAuthAuthorizationStorage } from '../services/OAuthAuthorizationStorage.js';
 import {
   OAUTH_REFRESH_REPLAY_RETENTION_MS,
@@ -607,6 +612,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       requested?: string;
       refuseUnheldScopes?: boolean;
       serverScopes?: string[];
+      durableConsent?: (clientId: string) => SmrtOAuthDurableConsentPolicy;
     } = {},
   ) {
     const scopePermissions = narrowing.scopePermissions ?? {
@@ -654,10 +660,12 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       { authMethod: 'magic-link' },
     );
     const foreignSession = await sessions.createSession(foreign.id as string);
+    const clientId = randomUUID();
     const authorization = await SmrtOAuthAuthorizationService.create({
       ...options,
       scopePermissions,
       refuseUnheldScopes: narrowing.refuseUnheldScopes,
+      durableConsent: narrowing.durableConsent?.(clientId),
     });
     const keys = await generateKeyPair('ES256');
     const server = createAuthorizationServer({
@@ -673,14 +681,15 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       scopes: scopeNames,
       resources: [resource],
     });
-    const clientId = randomUUID();
-    await storage.registerClient({
-      id: clientId,
-      redirectUris: [redirectUri],
-      allowedScopes: scopeNames,
-      tokenEndpointAuthMethod: 'none',
-      createdAt: new Date(),
-    });
+    const register = (id: string) =>
+      storage.registerClient({
+        id,
+        redirectUris: [redirectUri],
+        allowedScopes: scopeNames,
+        tokenEndpointAuthMethod: 'none',
+        createdAt: new Date(),
+      });
+    await register(clientId);
     const verifier = 'a'.repeat(43);
     const params = new URLSearchParams({
       client_id: clientId,
@@ -692,21 +701,24 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       resource,
     });
     const request = await server.parseAuthorizationRequest(params);
-    const issue = async () => {
-      const approved = await authorization.approve(server, request, sessionId);
-      return server.token(
+    const exchange = (
+      approved: { redirectUri: string },
+      exchangeClient = clientId,
+    ) =>
+      server.token(
         new URLSearchParams({
           grant_type: 'authorization_code',
           code: new URL(approved.redirectUri).searchParams.get(
             'code',
           ) as string,
-          client_id: clientId,
+          client_id: exchangeClient,
           redirect_uri: redirectUri,
           code_verifier: verifier,
           resource,
         }),
       );
-    };
+    const issue = async () =>
+      exchange(await authorization.approve(server, request, sessionId));
     return {
       clientId,
       user,
@@ -722,9 +734,512 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       server,
       params,
       request,
+      exchange,
       issue,
+      register,
     };
   }
+
+  describe('explicit durable tenant consent', () => {
+    async function durableFixture(initiallyAllowed = true) {
+      let epoch = 'generation-1';
+      let allowed = initiallyAllowed;
+      let available = true;
+      let duringCheck: (() => Promise<void>) | undefined;
+      const options = { db: isolated.baseDb };
+      const f = await fixture({
+        scopePermissions: { read: ['catalog.read'], other: ['catalog.read'] },
+        durableConsent: (clientId) => ({
+          get allowedGrants() {
+            return allowed ? [{ clientId, resource, scopes: ['read'] }] : [];
+          },
+          lifetimeSeconds: 600,
+          resolveAuthorityVersion: async (binding) => {
+            if (!available) throw new Error('Generation is unavailable');
+            if (duringCheck) {
+              const callback = duringCheck;
+              duringCheck = undefined;
+              await callback();
+            }
+            return binding.subject === f.user.id &&
+              binding.tenantId === f.tenant.id &&
+              binding.membershipId === f.membership.id
+              ? epoch
+              : null;
+          },
+        }),
+      });
+      const otherTenant = await (await TenantCollection.create(options)).create(
+        {
+          name: 'Second company',
+        },
+      );
+      await otherTenant.save();
+      const otherMembership = await (
+        await MembershipCollection.create(options)
+      ).create({
+        userId: f.user.id,
+        tenantId: otherTenant.id,
+        roleId: f.role.id,
+      });
+      await otherMembership.save();
+      const approve = (
+        request: OAuthAuthorizationRequest = f.request,
+        sessionId = f.sessionId,
+      ) => f.authorization.approveDurable(f.server, request, sessionId);
+      const verified = async (accessToken: string) =>
+        f.server.verifyAccessToken(accessToken, resource);
+      const refreshToken = (value: string, scope?: string) =>
+        f.server.token(
+          new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: value,
+            client_id: f.clientId,
+            resource,
+            ...(scope === undefined ? {} : { scope }),
+          }),
+        );
+      return {
+        ...f,
+        otherTenant,
+        approve,
+        verified,
+        refreshToken,
+        issueDurable: async () => f.exchange(await approve()),
+        setAllowed: (value: boolean) => {
+          allowed = value;
+        },
+        setAvailable: (value: boolean) => {
+          available = value;
+        },
+        setEpoch: (value: string) => {
+          epoch = value;
+        },
+        onNextAuthorityCheck: (callback: () => Promise<void>) => {
+          duringCheck = callback;
+        },
+      };
+    }
+
+    it('reserves a configured client for durable approval and invalidates its earlier session grants', async () => {
+      const f = await durableFixture(false);
+      const tokens = await f.issue();
+      const payload = await f.verified(tokens.access_token);
+      const outstanding = await f.authorization.approve(
+        f.server,
+        f.request,
+        f.sessionId,
+      );
+      expect(
+        await f.authorization.validateAccessTokenClaims(payload),
+      ).not.toBeNull();
+
+      f.setAllowed(true);
+      await expect(
+        f.authorization.consentScopes(f.request, f.sessionId),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      await expect(
+        f.authorization.approve(f.server, f.request, f.sessionId),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      await expect(
+        f.authorization.approve(
+          f.server,
+          { ...f.request, resource: undefined },
+          f.sessionId,
+        ),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      expect(
+        await f.authorization.validateAccessTokenClaims(payload),
+      ).toBeNull();
+      await expect(f.exchange(outstanding)).rejects.toMatchObject({
+        error: 'invalid_grant',
+      });
+      await expect(
+        f.refreshToken(tokens.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(
+          await f.verified((await f.issueDurable()).access_token),
+        ),
+      ).not.toBeNull();
+    });
+
+    it('survives a switch and ordinary logout, and lets the same subject revoke independently', async () => {
+      const f = await durableFixture();
+      const ordinaryClient = randomUUID();
+      await f.register(ordinaryClient);
+      const ordinaryParams = new URLSearchParams(f.params);
+      ordinaryParams.set('client_id', ordinaryClient);
+      const ordinary = await f.server.parseAuthorizationRequest(ordinaryParams);
+      const approved = await f.authorization.approve(
+        f.server,
+        ordinary,
+        f.sessionId,
+      );
+      const legacy = await f.verified(
+        (await f.exchange(approved, ordinaryClient)).access_token,
+      );
+      expect(
+        await f.authorization.validateAccessTokenClaims(legacy),
+      ).not.toBeNull();
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(legacy),
+      ).toBeNull();
+      const tokens = await f.issueDurable();
+      const payload = await f.verified(tokens.access_token);
+      expect(
+        await f.authorization.validateAccessTokenClaims(payload),
+      ).toBeNull();
+      const grant =
+        await f.authorization.validateDurableAccessTokenClaims(payload);
+      if (!grant) throw new Error('Expected a durable grant');
+      const rows = await UsersOAuthAuthorizationCollection.create({
+        db: isolated.baseDb,
+      });
+      const row = await rows.get(grant.grantId);
+      if (!row) throw new Error('Expected persisted durable consent');
+      expect(row.toJSON()).toMatchObject({
+        durableMembershipId: f.membership.id,
+        durableAuthorityVersion: 'generation-1',
+        durableExpiresAt: expect.anything(),
+        durableScopePermissions: JSON.stringify({ read: ['catalog.read'] }),
+      });
+      const publicGrant = row.toPublicJSON();
+      for (const field of [
+        'durableMembershipId',
+        'durableAuthorityVersion',
+        'durableExpiresAt',
+        'durableScopePermissions',
+      ]) {
+        expect(publicGrant).not.toHaveProperty(field);
+      }
+      expect(grant).toEqual({
+        grantId: expect.any(String),
+        subject: f.user.id,
+        tenantId: f.tenant.id,
+        clientId: f.clientId,
+        resource,
+        scopes: ['read'],
+        permissions: ['catalog.read'],
+        expiresAt: expect.any(Date),
+      });
+      const switched = await f.sessions.switchTenant(
+        f.sessionId,
+        f.otherTenant.id as string,
+      );
+      expect(switched.rotated).toBe(true);
+      if (!switched.sessionId) throw new Error('Expected a rotated session');
+      expect(
+        await f.authorization.validateAccessTokenClaims(legacy),
+      ).toBeNull();
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toEqual(grant);
+      expect(
+        await f.authorization.revokeGrant(f.foreignSession, grant.grantId),
+      ).toBe(false);
+
+      const rotated = await f.refreshToken(tokens.refresh_token as string);
+      const rotatedPayload = await f.verified(rotated.access_token);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(rotatedPayload),
+      ).toEqual(grant);
+      expect(await f.sessions.destroySession(switched.sessionId)).toBe(true);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(rotatedPayload),
+      ).toEqual(grant);
+      const signedInElsewhere = await f.sessions.createSession(
+        f.user.id as string,
+        f.otherTenant.id as string,
+      );
+      expect(
+        await f.authorization.listGrants(signedInElsewhere),
+      ).toContainEqual(
+        expect.objectContaining({
+          id: grant.grantId,
+          durableExpiresAt: expect.any(Date),
+        }),
+      );
+      expect(
+        await f.authorization.revokeGrant(signedInElsewhere, grant.grantId),
+      ).toBe(true);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(rotatedPayload),
+      ).toBeNull();
+      await expect(
+        f.refreshToken(rotated.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+    });
+
+    it('rejects unsafe consent sessions, wrong bindings, and a missing or unavailable policy', async () => {
+      const f = await durableFixture();
+      await expect(
+        f.authorization.approveDurable(f.server, f.request, f.foreignSession),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      for (const options of [
+        { authMethod: 'terminal' },
+        { authMethod: 'mobile' },
+        { authMethod: 'pin', parentSessionId: f.sessionId },
+        {
+          authMethod: 'magic-link',
+          data: { permissionCeiling: ['catalog.read'] },
+        },
+        {},
+      ]) {
+        const sessionId = await f.sessions.createSession(
+          f.user.id as string,
+          f.tenant.id as string,
+          options,
+        );
+        await expect(f.approve(f.request, sessionId)).rejects.toMatchObject({
+          error: 'access_denied',
+        });
+      }
+      for (const changes of [
+        { clientId: randomUUID() },
+        { resource: 'https://service.example/other' },
+        { resource: undefined },
+        { scopes: ['read', 'other'] },
+        { scopes: [] },
+      ]) {
+        await expect(
+          f.approve({ ...f.request, ...changes }),
+        ).rejects.toMatchObject({ error: 'access_denied' });
+      }
+
+      const child = await (
+        await TenantCollection.create({ db: isolated.baseDb })
+      ).create({
+        name: 'Inherited workspace',
+        parentTenantId: f.tenant.id,
+      });
+      await child.save();
+      f.role.inheritsToDescendants = true;
+      await f.role.save();
+      const inherited = await f.sessions.createSession(
+        f.user.id as string,
+        child.id as string,
+        {
+          authMethod: 'magic-link',
+        },
+      );
+      expect(
+        (await f.sessions.loadSessionContext(inherited))?.tenantAuthorization
+          ?.membershipId,
+      ).toBe(f.membership.id);
+      await expect(f.approve(f.request, inherited)).rejects.toMatchObject({
+        error: 'access_denied',
+      });
+
+      const payload = await f.verified((await f.issueDurable()).access_token);
+      for (const changes of [
+        { sub: f.foreign.id },
+        { tenant_id: f.otherTenant.id },
+        { client_id: randomUUID() },
+        { aud: 'https://service.example/other' },
+        { scope: 'other' },
+        { scope: '' },
+      ]) {
+        expect(
+          await f.authorization.validateDurableAccessTokenClaims({
+            ...payload,
+            ...changes,
+          }),
+        ).toBeNull();
+      }
+      const disabled = await SmrtOAuthAuthorizationService.create({
+        db: isolated.baseDb,
+        scopePermissions: { read: ['catalog.read'] },
+      });
+      await expect(
+        disabled.approveDurable(f.server, f.request, f.sessionId),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      expect(
+        await disabled.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      f.setAllowed(false);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      f.setAllowed(true);
+      f.setAvailable(false);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      f.setAvailable(true);
+      f.setEpoch('  ');
+      await expect(f.approve()).rejects.toMatchObject({
+        error: 'access_denied',
+      });
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+    });
+
+    it('requires live permissions, the exact active membership, and continuous authority', async () => {
+      const f = await durableFixture();
+      const tokens = await f.issueDurable();
+      const payload = await f.verified(tokens.access_token);
+      const db = isolated.baseDb;
+      const options = { db };
+      const roles = await RolePermissionCollection.create(options);
+      const write = await (await PermissionCollection.create(options)).create({
+        slug: 'catalog.write',
+        name: 'Write catalog',
+      });
+      await write.save();
+      await roles.addPermission(f.role.id as string, write.id as string);
+      const expanded = await SmrtOAuthAuthorizationService.create({
+        db,
+        scopePermissions: { read: ['catalog.read', 'catalog.write'] },
+        durableConsent: {
+          allowedGrants: [{ clientId: f.clientId, resource, scopes: ['read'] }],
+          lifetimeSeconds: 600,
+          resolveAuthorityVersion: () => 'generation-1',
+        },
+      });
+      expect(
+        await expanded.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      await roles.removePermission(
+        f.role.id as string,
+        f.permission.id as string,
+      );
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      await roles.addPermission(f.role.id as string, f.permission.id as string);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).not.toBeNull();
+
+      f.tenant.status = TenantStatus.INACTIVE;
+      await f.tenant.save();
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      f.tenant.status = TenantStatus.ACTIVE;
+      await f.tenant.save();
+      f.user.status = UserStatus.SUSPENDED;
+      await f.user.save();
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      f.user.status = UserStatus.ACTIVE;
+      await f.user.save();
+
+      const outstanding = await f.approve();
+      f.membership.status = MembershipStatus.SUSPENDED;
+      await f.membership.save();
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      await expect(f.exchange(outstanding)).rejects.toMatchObject({
+        error: 'invalid_grant',
+      });
+      f.membership.status = MembershipStatus.ACTIVE;
+      f.setEpoch('generation-2');
+      await f.membership.save();
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      await expect(
+        f.refreshToken(tokens.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+
+      const nextPayload = await f.verified(
+        (await f.issueDurable()).access_token,
+      );
+      await db.query(
+        'UPDATE memberships SET id = ? WHERE id = ?',
+        randomUUID(),
+        f.membership.id,
+      );
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(nextPayload),
+      ).toBeNull();
+    });
+
+    it('rechecks the interactive session before issuing a durable approval', async () => {
+      const f = await durableFixture();
+      f.onNextAuthorityCheck(async () => {
+        await f.sessions.destroySession(f.sessionId);
+      });
+      await expect(f.approve()).rejects.toMatchObject({
+        error: 'access_denied',
+      });
+      expect(
+        (
+          await isolated.baseDb.query(
+            'SELECT id FROM users_oauth_authorizations WHERE subject = ?',
+            f.user.id,
+          )
+        ).rows,
+      ).toEqual([]);
+    });
+
+    it('denies after absolute expiry, refresh replay, and a revoke racing live authorization', async () => {
+      const f = await durableFixture();
+      const original = await f.issueDurable();
+      const rotated = await f.refreshToken(original.refresh_token as string);
+      const payload = await f.verified(rotated.access_token);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).not.toBeNull();
+      await expect(
+        f.refreshToken(original.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+      await expect(
+        f.refreshToken(rotated.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+
+      const revokeTokens = await f.issueDurable();
+      const revokePayload = await f.verified(revokeTokens.access_token);
+      await f.server.revoke(
+        new URLSearchParams({
+          token: revokeTokens.refresh_token as string,
+          token_type_hint: 'refresh_token',
+          client_id: f.clientId,
+        }),
+      );
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(revokePayload),
+      ).toBeNull();
+
+      const expiring = await f.issueDurable();
+      const expiringPayload = await f.verified(expiring.access_token);
+      const access =
+        await f.authorization.validateDurableAccessTokenClaims(expiringPayload);
+      if (!access) throw new Error('Expected a durable grant');
+      await isolated.baseDb.query(
+        'UPDATE users_oauth_authorizations SET durable_expires_at = ? WHERE id = ?',
+        new Date(Date.now() - 1000).toISOString(),
+        access.grantId,
+      );
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(expiringPayload),
+      ).toBeNull();
+      await expect(
+        f.refreshToken(expiring.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+
+      const racingPayload = await f.verified(
+        (await f.issueDurable()).access_token,
+      );
+      const racing =
+        await f.authorization.validateDurableAccessTokenClaims(racingPayload);
+      if (!racing) throw new Error('Expected a durable grant');
+      f.onNextAuthorityCheck(async () => {
+        await f.authorization.revokeGrant(f.sessionId, racing.grantId);
+      });
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(racingPayload),
+      ).toBeNull();
+    });
+  });
 
   it('binds grants to live session/tenant/permissions and confines listing/revoke to the subject', async () => {
     const f = await fixture();
