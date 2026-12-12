@@ -160,7 +160,7 @@ export const load: LayoutServerLoad = async (event) => {
   // The product's accent colour (config), as CSS the layout puts in <head>.
   const accentCss = productAccentCss();
   // The look: the owner's saved choice over the product's default theme
-  // (`SMRT_APP_SHELL_THEME`), rendered on the server so nothing flashes.
+  // (`SMRT_APP_SHELL_THEME` and its palette/scheme defaults), rendered before paint.
   const viewer = principalFromLocals(event.locals);
   const saved = viewer
     ? await asSettingsOwner(viewer, () => assistantSettings().read()).catch(

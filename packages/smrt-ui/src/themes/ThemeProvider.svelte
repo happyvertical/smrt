@@ -1,7 +1,7 @@
 <script lang="ts">
 import { DEV } from 'esm-env';
 import type { Snippet } from 'svelte';
-import { onMount, tick, untrack } from 'svelte';
+import { getContext, onMount, tick, untrack } from 'svelte';
 import { SMRT_CASCADE_LAYERS_CSS } from '../styles/layers.js';
 import {
   setThemeContext,
@@ -140,12 +140,22 @@ let config = $state<ThemeConfig>(
 // registers its own context. Fixed at creation: a provider does not move
 // between root and nested.
 const parentContext: ThemeContext | null = tryGetThemeContext();
+// Hosts that run themeScript in <head> opt in during SSR as well as hydration.
+// Until mount, the document owns the persisted/system scheme and palette;
+// redeclaring guessed wrapper tokens here would cover the correct first paint.
+const prepaintDocument = getContext<boolean>('smrt-theme-prepaint') === true;
 
 let systemPrefersDark = $state(false);
 let systemContrastMore = $state(false);
 let systemForcedColors = $state(false);
 let isChangingScheme = $state(false);
 let mounted = $state(false);
+const writesDocument = untrack(
+  () => (scope ?? (parentContext ? 'local' : 'document')) === 'document',
+);
+const awaitingPrepaint = $derived(
+  prepaintDocument && writesDocument && !mounted,
+);
 
 /** Control radius per `borderRadius` choice: [control, small]. `md` is the preset default. */
 const CONTROL_RADIUS: Record<
@@ -183,7 +193,9 @@ const followsParent = $derived(
 // host's stored preference, and the parent loads it only after this provider
 // mounts), so a follower renders no scheme-keyed values of its own and
 // inherits the host's through the cascade instead of painting a guess.
-const inheritingUntilMount = $derived(followsParent && !mounted);
+const inheritingUntilMount = $derived(
+  (followsParent && !mounted) || awaitingPrepaint,
+);
 
 const resolvedScheme = $derived<'light' | 'dark'>(
   config.colorScheme !== 'system'
@@ -252,6 +264,7 @@ const useInlineVariables = $derived(inlineVariables ?? !isBuiltInPreset);
 // Convert to style string — full variable set only on the runtime path;
 // otherwise just the explicit accent/overrides so they layer over static CSS.
 const styleString = $derived.by(() => {
+  if (awaitingPrepaint) return '';
   const declarations: string[] = [];
 
   if (useInlineVariables && !inheritingUntilMount) {
@@ -475,9 +488,6 @@ const context: ThemeContext = {
 // Resolved before this provider registers itself: a parent context means this
 // provider is nested, so it themes its own subtree only unless told otherwise.
 // Fixed at creation: a provider does not move between root and nested.
-const writesDocument = untrack(
-  () => (scope ?? (parentContext ? 'local' : 'document')) === 'document',
-);
 
 setThemeContext(context);
 
@@ -747,14 +757,14 @@ $effect(() => {
   class:smrt-theme-provider__no-paint={!paintSurface}
   class:smrt-theme-provider__glass={config.preset === 'glass'}
   style={styleString || undefined}
-  data-theme={config.preset}
+  data-theme={awaitingPrepaint ? undefined : config.preset}
   data-color-scheme={inheritingUntilMount ? undefined : resolvedScheme}
-  data-palette={paletteStamp}
-  data-palette-picked={pickActs ? '' : undefined}
+  data-palette={awaitingPrepaint ? undefined : paletteStamp}
+  data-palette-picked={!awaitingPrepaint && pickActs ? '' : undefined}
   data-palette-hydrated={mounted ? '' : undefined}
-  data-contrast={resolvedContrast}
-  data-forced-colors={resolvedContrast === 'forced' ? '' : undefined}
-  data-density={config.density}
+  data-contrast={awaitingPrepaint ? undefined : resolvedContrast}
+  data-forced-colors={!awaitingPrepaint && resolvedContrast === 'forced' ? '' : undefined}
+  data-density={awaitingPrepaint ? undefined : config.density}
   data-smrt-theme-changing={isChangingScheme ? '' : undefined}
   data-smrt-component="ThemeProvider"
 >

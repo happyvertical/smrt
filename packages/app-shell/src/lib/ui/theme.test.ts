@@ -49,6 +49,28 @@ describe('resolveAppearance', () => {
       saved: true,
     });
   });
+  it('keeps a configured default palette distinct from the saved pick', () => {
+    const env = {
+      SMRT_APP_SHELL_THEME: 'native',
+      SMRT_APP_SHELL_THEME_SCHEME: 'dark',
+      SMRT_APP_SHELL_THEME_PALETTE: 'blue',
+    };
+    expect(resolveAppearance(null, env)).toEqual({
+      preset: 'native',
+      colorScheme: 'dark',
+      palette: null,
+      defaultPalette: 'blue',
+      saved: false,
+    });
+    expect(
+      resolveAppearance({ colorScheme: 'system', palette: 'rose' }, env),
+    ).toMatchObject({
+      colorScheme: 'system',
+      palette: 'rose',
+      defaultPalette: 'blue',
+      saved: true,
+    });
+  });
   it('a saved palette id is kept, anything else is dropped', () => {
     expect(resolveAppearance({ palette: 'rose' }, {})).toMatchObject({
       palette: 'rose',
@@ -80,9 +102,9 @@ describe('appearanceScript', () => {
       saved: true,
     });
     expect(saved).toContain('var f=true');
-    expect(saved).toContain("c.preset='studio'");
+    expect(saved).toContain('c.preset="studio"');
     expect(saved).toContain("c.colorScheme='light'");
-    expect(saved).toContain("c.palette='violet'");
+    expect(saved).toContain('c.palette="violet"');
     expect(
       appearanceScript({
         preset: 'material',

@@ -4,7 +4,7 @@ import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
 import { ToastViewport, toaster } from '@happyvertical/smrt-ui';
 import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { themeScript } from '@happyvertical/smrt-ui/themes';
-import { onMount, untrack } from 'svelte';
+import { onMount, setContext, untrack } from 'svelte';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { M as ShellM } from '../i18n/messages.js';
@@ -33,10 +33,13 @@ import { appearanceScript } from '#lib/ui/theme.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
+// Match themeScript below: let the provider inherit its prepaint document
+// tokens until mount, including when this page was rendered on the server.
+setContext('smrt-theme-prepaint', true);
 // The element is assembled from pieces: a literal closing script tag inside a
 // component's script block would end it.
 const lookScript = $derived(
-  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, ...(data.appearance.palette ? { palette: data.appearance.palette } : {}) })}</${'script'}>`,
+  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, palette: data.appearance.defaultPalette })}</${'script'}>`,
 );
 const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
 const shellT = localeStore.t;
@@ -216,6 +219,7 @@ onMount(() => {
   i18n={data.i18n}
   preset={data.appearance.preset}
   colorScheme={data.appearance.colorScheme}
+  palette={data.appearance.defaultPalette}
   storageKey={shellStorageKey(data.session.user?.id)}
   title={data.description?.name ?? data.productName ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}
