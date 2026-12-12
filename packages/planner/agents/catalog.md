@@ -18,6 +18,9 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   filter selects the planner's tests whenever one changes; `tests/catalog-sources.test.ts`
   fails when that list and the workspace disagree. The catalog's `registry` is the release
   registry, never the checkout path, so a build is byte-identical anywhere.
+- After building Planner, run `node scripts/generate-planner-compressed-catalogs.mjs`
+  from the repository root to refresh the compressed iframe payload from Planner's
+  public `./i18n/catalogs` export. Pass `--check` to verify the tracked payload.
 - `src/lib/features/`: the Features tab's catalogue of every recipe as a feature. `catalogue.ts` is
   pure: `buildFeatureCards` (one card per recipe, in a browse group = its `group`, else its
   package), what a feature gets (menu entries then `surfaces`), providers with secret NAMES only,
