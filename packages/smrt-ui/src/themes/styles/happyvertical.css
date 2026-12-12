@@ -252,7 +252,7 @@
   --smrt-z-index-loading: 1700;
   --smrt-ground-image: none;
   --smrt-ground-content-fill: var(--smrt-surface-ground);
-  --smrt-window-ground-fill: transparent;
+  --smrt-window-ground-fill: var(--smrt-surface-ground);
   --smrt-fallback-ground-fill: initial;
   --smrt-panel-opaque-fill: rgb(244 246 245);
   --smrt-floating-opaque-fill: rgb(234 238 236);
@@ -565,7 +565,7 @@
   --smrt-z-index-loading: 1700;
   --smrt-ground-image: none;
   --smrt-ground-content-fill: var(--smrt-surface-ground);
-  --smrt-window-ground-fill: transparent;
+  --smrt-window-ground-fill: var(--smrt-surface-ground);
   --smrt-fallback-ground-fill: initial;
   --smrt-panel-opaque-fill: rgb(28 34 38);
   --smrt-floating-opaque-fill: rgb(33 41 48);

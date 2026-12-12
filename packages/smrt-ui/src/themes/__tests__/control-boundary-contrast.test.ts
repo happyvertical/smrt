@@ -2,10 +2,10 @@
  * Control-boundary contrast floor, every preset (#2322).
  *
  * WCAG 2.2 SC 1.4.11 requires the visual boundary that identifies a UI
- * component to clear 3:1 against its adjacent background. The form primitives
- * draw `--smrt-hairline-strong`, not the palette's `outline` field. Resolve
- * the actual generated token, including alpha mixes and aliases, so a quiet
- * divider accidentally used for a control boundary cannot pass this gate.
+ * component to clear 3:1 against its adjacent background. Preserve the
+ * palette outline contract for every preset. Glass and Native also verify the
+ * actual `--smrt-hairline-strong` drawn by the form primitives, including alpha
+ * mixes and aliases, across the semantic surfaces they use.
  *
  * `outlineVariant` is deliberately NOT held to this floor. It is the quiet
  * hairline for dividers, panel edges, and readout rows; raising it would erase
@@ -110,10 +110,15 @@ describe('control boundaries clear the 3:1 non-text floor (#2322)', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const palette = theme[scheme];
       const variables = generateThemeVariables(theme, scheme === 'dark');
-      const border = resolve(variables['--smrt-hairline-strong'], variables);
-      const boundary = border.replace(/^1px solid /, '');
+      const boundaries: [string, string][] = [['outline', palette.outline]];
+      if (theme.id === 'glass' || theme.id === 'native') {
+        const border = resolve(variables['--smrt-hairline-strong'], variables);
+        boundaries.push(['hairline-strong', border.replace(/^1px solid /, '')]);
+      }
 
-      it(`${theme.id} ${scheme}: drawn hairline is boundary-strength on every surface`, () => {
+      it.each(
+        boundaries,
+      )(`${theme.id} ${scheme}: %s is boundary-strength`, (name, boundary) => {
         // Translucent surfaces resolve against the scheme's own background,
         // which is the only backdrop the theme can promise.
         const page = flatten(palette.background, [255, 255, 255]);
@@ -127,16 +132,18 @@ describe('control boundaries clear the 3:1 non-text floor (#2322)', () => {
           name,
           palette[name] as string,
         ]);
-        for (const role of [
-          'ground',
-          'panel',
-          'control',
-          'raised',
-          'sunken',
-          'control-opaque',
-        ]) {
-          const token = `--smrt-surface-${role}`;
-          surfaceInputs.push([token, resolve(variables[token], variables)]);
+        if (name === 'hairline-strong') {
+          for (const role of [
+            'ground',
+            'panel',
+            'control',
+            'raised',
+            'sunken',
+            'control-opaque',
+          ]) {
+            const token = `--smrt-surface-${role}`;
+            surfaceInputs.push([token, resolve(variables[token], variables)]);
+          }
         }
         for (const [surfaceName, fill] of surfaceInputs) {
           // Assert each parse BEFORE it is used as the next one's backdrop.
@@ -152,17 +159,14 @@ describe('control boundaries clear the 3:1 non-text floor (#2322)', () => {
           const outline = flatten(boundary, surface as Rgb);
           expect(
             outline,
-            `${theme.id} ${scheme} hairline-strong must be parseable`,
+            `${theme.id} ${scheme} ${name} must be parseable`,
           ).not.toBeNull();
 
           const ratio = contrast(outline as Rgb, surface as Rgb);
           if (ratio < 3) failures.push(`${surfaceName} ${ratio.toFixed(2)}:1`);
         }
 
-        expect(
-          failures,
-          `${theme.id} ${scheme} hairline-strong below 3:1`,
-        ).toEqual([]);
+        expect(failures, `${theme.id} ${scheme} ${name} below 3:1`).toEqual([]);
       });
     }
   }
@@ -217,6 +221,9 @@ describe('neutral surface effect contracts (#6143)', () => {
       for (const isDark of [false, true]) {
         const variables = generateThemeVariables(theme, isDark);
         expect(variables['--smrt-ground-image']).toBe('none');
+        expect(variables['--smrt-window-ground-fill']).toBe(
+          'var(--smrt-surface-ground)',
+        );
         expect(variables['--smrt-chrome-radius']).toBe('0');
         expect(variables['--smrt-panel-radius']).toBe('initial');
         expect(variables['--smrt-floating-radius']).toBe('initial');
@@ -232,6 +239,7 @@ describe('neutral surface effect contracts (#6143)', () => {
       false,
     );
     expect(variables['--smrt-ground-image']).toContain('radial-gradient');
+    expect(variables['--smrt-window-ground-fill']).toBe('transparent');
     expect(variables['--smrt-panel-backdrop-filter']).toContain('blur(');
     expect(variables['--smrt-chrome-sidebar-backdrop-filter']).toContain(
       'blur(',

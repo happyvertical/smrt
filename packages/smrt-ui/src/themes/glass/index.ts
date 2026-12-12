@@ -370,8 +370,9 @@ export const glassTheme: Theme = {
     },
   },
   hairlines: {
-    light: hairlineMix(10, 26, noInsetHighlight),
-    dark: hairlineMix(12, 28, darkInsetHighlight(0.1)),
+    // Glass draws this boundary on translucent wells and opaque fallbacks.
+    light: hairlineMix(10, 56, noInsetHighlight),
+    dark: hairlineMix(12, 56, darkInsetHighlight(0.1)),
   },
   // Slightly stronger than Material: translucent fills need a firmer response.
   states: {

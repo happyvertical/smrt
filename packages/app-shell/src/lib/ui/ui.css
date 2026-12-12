@@ -82,7 +82,7 @@
       var(--smrt-control-height, 2.5rem),
       var(--smrt-control-target-min, 0px)
     );
-    padding: 0.4rem 0.6rem;
+    padding: calc(0.4rem * var(--smrt-control-padding-scale)) 0.6rem;
   }
   textarea.smrt-app-shell__input {
     min-height: 7rem;
@@ -115,7 +115,7 @@
   }
   .smrt-app-shell__table th,
   .smrt-app-shell__table td {
-    padding: 0.6rem 0.75rem;
+    padding: var(--smrt-table-cell-padding-block) var(--smrt-spacing-3);
     /* The page allows breaks anywhere (long tokens in cards); a table cell
        breaks only between words, and the wrapper scrolls when it cannot fit. */
     overflow-wrap: normal;
@@ -268,11 +268,14 @@
   .smrt-app-shell__link {
     color: var(--smrt-color-primary);
   }
-  .smrt-app-shell__card {
+  .smrt-app-shell__card,
+  .smrt-app-shell__tablewrap {
     border: var(--smrt-card-border, var(--smrt-hairline));
-    border-radius: var(--smrt-radius-medium);
-    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
-    background: var(--smrt-card-background, var(--smrt-surface-panel));
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
+    box-shadow: var(--smrt-card-shadow, var(--smrt-panel-rim, var(--smrt-inset-highlight)));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-surface-panel))));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
   }
   .smrt-app-shell__muted {
     color: var(--smrt-color-on-surface-variant, inherit);
@@ -324,14 +327,11 @@
     color: var(--smrt-color-on-surface-variant, inherit);
     font-size: var(--smrt-typography-body-small-size);
   }
-  .smrt-app-shell__tablewrap {
-    background: var(--smrt-card-background, var(--smrt-surface-panel));
-    border: var(--smrt-card-border, var(--smrt-hairline));
-    border-radius: var(--smrt-radius-medium);
-    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
-  }
   .smrt-app-shell__table {
     border-collapse: collapse;
+  }
+  .smrt-app-shell__table tbody tr {
+    height: var(--smrt-table-row-min-height);
   }
   .smrt-app-shell__table th,
   .smrt-app-shell__table td {
@@ -395,8 +395,10 @@
   }
   .smrt-app-shell__dialog {
     border: var(--smrt-hairline-strong);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface, Canvas);
+    border-radius: var(--smrt-floating-radius, var(--smrt-radius-lg));
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-panel));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-floating-backdrop-filter));
     color: var(--smrt-color-on-surface, CanvasText);
   }
   .smrt-app-shell__dialog::backdrop {
@@ -427,14 +429,6 @@
    resolved shade. Product accents may override it through accent.ts. */
 :root,
 [data-theme][data-color-scheme] {
-  --smrt-app-shell-action: var(--smrt-color-primary);
-}
-
-/* A user's palette pick follows the palette's own primary, not the orange
-   button shade. The attribute is on the root; the provider element carries
-   data-color-scheme and would otherwise redeclare the shade for its subtree. */
-:root[data-palette-picked],
-:root[data-palette-picked] [data-color-scheme] {
   --smrt-app-shell-action: var(--smrt-color-primary);
 }
 

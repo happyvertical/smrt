@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const PRESETS = ['material', 'glass', 'studio', 'smrt', 'happyvertical'];
+const PRESETS = ['material', 'glass', 'studio', 'smrt', 'happyvertical', 'native'];
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 375, height: 812 };
 
@@ -13,6 +13,23 @@ const PHONE = { width: 375, height: 812 };
  * Update: `pnpm --filter smrt-playground-host test:e2e:update-snapshots`.
  */
 const compareBaselines = process.platform === 'darwin';
+
+test('native window ground opens only for Glass and respects transparency preferences', async ({ page }) => {
+  for (const preset of ['glass', 'native']) {
+    await page.goto(`/theme-gallery?theme=${preset}&scheme=dark`);
+    await expect(page.locator('[data-testid="theme-gallery"][data-ready="true"]')).toBeVisible();
+    const shell = page.locator('[data-smrt-component="AdminShell"]');
+    await page.evaluate(() => document.documentElement.setAttribute('data-window-material', 'vibrancy'));
+    const transparent = 'rgba(0, 0, 0, 0)';
+    if (preset === 'glass') {
+      await expect(shell).toHaveCSS('background-color', transparent);
+    } else {
+      await expect(shell).not.toHaveCSS('background-color', transparent);
+    }
+    await page.evaluate(() => document.documentElement.setAttribute('data-os-reduced-transparency', ''));
+    await expect(shell).not.toHaveCSS('background-color', transparent);
+  }
+});
 
 /** Optional directory for readable `<preset>-<scheme>-<width>.png` copies. */
 const shotsDir = process.env.THEME_GALLERY_SHOTS_DIR?.trim();
@@ -107,7 +124,7 @@ const PALETTE_PRIMARY = {
   rose: { light: '#be123c', dark: '#ff8fa3' },
 } as const;
 
-for (const preset of ['material', 'glass', 'studio', 'smrt']) {
+for (const preset of ['material', 'glass', 'studio', 'smrt', 'native']) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`theme gallery palette tokens ${preset}-${scheme}`, async ({ page }) => {
       for (const [palette, primary] of Object.entries(PALETTE_PRIMARY)) {

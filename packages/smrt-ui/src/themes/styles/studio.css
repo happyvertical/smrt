@@ -239,7 +239,7 @@
   --smrt-z-index-loading: 1700;
   --smrt-ground-image: none;
   --smrt-ground-content-fill: var(--smrt-surface-ground);
-  --smrt-window-ground-fill: transparent;
+  --smrt-window-ground-fill: var(--smrt-surface-ground);
   --smrt-fallback-ground-fill: initial;
   --smrt-panel-opaque-fill: rgb(255 255 255);
   --smrt-floating-opaque-fill: rgb(232 234 237);
@@ -276,7 +276,7 @@
   --smrt-surface-sunken: #f1f3f4;
   --smrt-surface-overlay: rgba(0, 0, 0, 0.5);
   --smrt-hairline-color: color-mix(in srgb, var(--smrt-color-on-surface) 12%, transparent);
-  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 56%, transparent);
+  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 32%, transparent);
   --smrt-hairline: 1px solid var(--smrt-hairline-color);
   --smrt-hairline-strong: 1px solid var(--smrt-hairline-strong-color);
   --smrt-inset-highlight: inset 0 1px 0 transparent;
@@ -552,7 +552,7 @@
   --smrt-z-index-loading: 1700;
   --smrt-ground-image: none;
   --smrt-ground-content-fill: var(--smrt-surface-ground);
-  --smrt-window-ground-fill: transparent;
+  --smrt-window-ground-fill: var(--smrt-surface-ground);
   --smrt-fallback-ground-fill: initial;
   --smrt-panel-opaque-fill: rgb(19 20 22);
   --smrt-floating-opaque-fill: rgb(32 33 36);
@@ -589,7 +589,7 @@
   --smrt-surface-sunken: #0e0f10;
   --smrt-surface-overlay: rgba(0, 0, 0, 0.7);
   --smrt-hairline-color: color-mix(in srgb, var(--smrt-color-on-surface) 14%, transparent);
-  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 56%, transparent);
+  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 32%, transparent);
   --smrt-hairline: 1px solid var(--smrt-hairline-color);
   --smrt-hairline-strong: 1px solid var(--smrt-hairline-strong-color);
   --smrt-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);

@@ -1984,11 +1984,11 @@ import { resolveShellPanelLabel } from "./settings.js";
     --smrt-admin-shell-right-track: 0rem;
     --smrt-admin-shell-top-track: 0rem;
     --smrt-admin-shell-bottom-track: 0rem;
-    --smrt-admin-shell-left-collapsed: 4.25rem;
-    --smrt-admin-shell-right-collapsed: 4.25rem;
-    --smrt-admin-shell-left-expanded: 16rem;
+    --smrt-admin-shell-left-collapsed: var(--smrt-shell-rail-size);
+    --smrt-admin-shell-right-collapsed: var(--smrt-shell-rail-size);
+    --smrt-admin-shell-left-expanded: var(--smrt-shell-sidebar-size);
     --smrt-admin-shell-right-expanded: 20rem;
-    --smrt-admin-shell-header-size: 3.5rem;
+    --smrt-admin-shell-header-size: var(--smrt-shell-header-size);
     --smrt-admin-shell-header-track: 0rem;
     --smrt-admin-shell-phone-top-size: 3.5rem;
     --smrt-admin-shell-phone-bar-size: calc(3.5rem + env(safe-area-inset-bottom));
@@ -2900,7 +2900,9 @@ import { resolveShellPanelLabel } from "./settings.js";
   .smrt-admin-shell__main {
     background: var(--smrt-ground-content-fill);
   }
-  :global(html[data-window-material]) .smrt-admin-shell,
+  :global(html[data-window-material]) .smrt-admin-shell {
+    background: var(--smrt-fallback-panel-fill, var(--smrt-admin-shell-background, var(--smrt-window-ground-fill)));
+  }
   :global(html[data-window-material]) .smrt-admin-shell__main {
     background: var(--smrt-window-ground-fill);
   }

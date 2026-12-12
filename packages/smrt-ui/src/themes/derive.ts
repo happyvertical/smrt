@@ -207,7 +207,9 @@ export function generateBaselineVariables(
     [`${prefix}-ground-content-fill`]: frosted
       ? `var(${prefix}-fallback-ground-fill, transparent)`
       : `var(${prefix}-surface-ground)`,
-    [`${prefix}-window-ground-fill`]: 'transparent',
+    [`${prefix}-window-ground-fill`]: frosted
+      ? 'transparent'
+      : `var(${prefix}-surface-ground)`,
     [`${prefix}-fallback-ground-fill`]: frosted
       ? `var(${prefix}-surface-ground)`
       : 'initial',
