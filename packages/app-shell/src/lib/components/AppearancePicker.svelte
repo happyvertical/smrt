@@ -10,13 +10,10 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   getPaletteOptions,
   getThemeContext,
+  getThemeOptions,
   resolvePalette,
 } from '@happyvertical/smrt-ui/themes';
-import {
-  type ColorScheme,
-  THEME_PRESETS,
-  type ThemePreset,
-} from '#lib/ui/theme.js';
+import type { ColorScheme } from '#lib/ui/theme.js';
 import { M as ShellM } from '../../i18n/messages.js';
 
 interface Props {
@@ -26,13 +23,7 @@ interface Props {
 const { onpick }: Props = $props();
 const { t } = useI18n();
 const theme = getThemeContext();
-const NAMES: Record<ThemePreset, string> = {
-  smrt: 'Smrt',
-  material: 'Material',
-  studio: 'Studio',
-  glass: 'Glass',
-  happyvertical: 'HappyVertical',
-};
+const presets = getThemeOptions();
 const schemeOptions = $derived([
   {
     value: 'light',
@@ -51,8 +42,7 @@ const schemeOptions = $derived([
   },
 ]);
 const palettes = getPaletteOptions();
-// happyvertical keeps its own fixed colours, so the colour row is off for it.
-const paletteFixed = $derived(theme.state.preset === 'happyvertical');
+const paletteFixed = $derived(theme.state.theme.fixedPalette ?? false);
 const paletteSelected = $derived(
   theme.state.palettePicked ? theme.state.palette : null,
 );
@@ -81,7 +71,7 @@ const resolved = $derived(theme.state.resolvedScheme);
   <fieldset class="smrt-app-shell-appearance__group">
     <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.theme'])}</legend>
     <div class="smrt-app-shell-appearance__tiles">
-      {#each THEME_PRESETS as name (name)}
+      {#each presets as { value: name, label } (name)}
         <label class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
           <input
             class="smrt-app-shell__sr-only"
@@ -105,7 +95,7 @@ const resolved = $derived(theme.state.resolvedScheme);
               <span class="smrt-app-shell-appearance__button"></span>
             </span>
           </span>
-          <span class="smrt-app-shell-appearance__name">{NAMES[name]}</span>
+          <span class="smrt-app-shell-appearance__name">{label}</span>
         </label>
       {/each}
     </div>
@@ -115,13 +105,13 @@ const resolved = $derived(theme.state.resolvedScheme);
     <legend class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
     <div class="smrt-app-shell-appearance__swatches">
       {#each palettes as option (option.value)}
-        <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && (paletteSelected ?? theme.state.palette) === option.value} style:--smrt-app-shell-swatch={swatch(option.value)}>
+        <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && paletteSelected === option.value} style:--smrt-app-shell-swatch={swatch(option.value)}>
           <input
             class="smrt-app-shell__sr-only"
             type="radio"
             name="theme-palette"
             value={option.value}
-            checked={!paletteFixed && theme.state.palette === option.value}
+            checked={!paletteFixed && paletteSelected === option.value}
             onchange={() => {
               theme.setPalette(option.value);
               onpick?.();

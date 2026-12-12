@@ -19,6 +19,19 @@ const child = () =>
   createRawSnippet(() => ({ render: () => '<span>child</span>' }));
 
 const STORAGE = 'smrt-theme';
+
+it.each([
+  undefined,
+  'blue',
+] as const)('stamps the Native provider only for an explicitly inherited blue palette (%s)', async (hostPalette) => {
+  const { container } = render(Fixture, {
+    props: { hostPalette, innerPreset: 'native' },
+  });
+  await tick();
+  const [, native] = wrappers(container);
+  expect(native.getAttribute('data-palette')).toBe(hostPalette ?? null);
+  expect(native.hasAttribute('data-palette-picked')).toBe(false);
+});
 const HTML_ATTRS = [
   'data-theme',
   'data-color-scheme',

@@ -218,13 +218,19 @@ const isDark = $derived(resolvedScheme === 'dark');
 const paletteState = $derived.by(() => {
   const parent = parentContext?.state;
   if (config.palettePick !== undefined) {
-    return { id: config.palettePick, picked: true };
+    return { id: config.palettePick, picked: true, provided: false };
   }
-  if (parent?.palettePicked) return { id: parent.palette, picked: true };
-  if (config.palette !== undefined) {
-    return { id: resolvePalette(config.palette).id, picked: false };
+  if (parent?.palettePicked) {
+    return { id: parent.palette, picked: true, provided: false };
   }
-  return { id: parent?.palette ?? defaultPaletteId, picked: false };
+  if (isValidPalette(config.palette)) {
+    return { id: config.palette, picked: false, provided: true };
+  }
+  return {
+    id: parent?.palette ?? defaultPaletteId,
+    picked: false,
+    provided: parent?.paletteProvided ?? false,
+  };
 });
 const paletteDefinition = $derived<Palette>(resolvePalette(paletteState.id));
 const palettePicked = $derived(paletteState.picked);
@@ -234,9 +240,12 @@ const palettePicked = $derived(paletteState.picked);
 // providers that use another preset).
 const paletteActs = $derived(!currentTheme.fixedPalette);
 const pickActs = $derived(palettePicked && paletteActs);
-// `blue` unpicked is the preset's own colours: stamp nothing, change nothing.
+// Blue is implicit except when an app explicitly chooses it over an OS accent.
 const paletteStamp = $derived(
-  paletteActs && (palettePicked || paletteDefinition.id !== defaultPaletteId)
+  paletteActs &&
+    (palettePicked ||
+      paletteDefinition.id !== defaultPaletteId ||
+      (currentTheme.systemAccent && paletteState.provided))
     ? paletteDefinition.id
     : undefined,
 );
@@ -271,6 +280,7 @@ const styleString = $derived.by(() => {
     for (const [key, value] of Object.entries(
       generateThemeVariables(currentTheme, isDark, {
         palette: paletteStamp ? paletteDefinition : undefined,
+        density: config.density,
       }),
     )) {
       declarations.push(`${key}: ${value}`);
@@ -338,6 +348,7 @@ const themeState = $derived<ThemeStateType>({
   palette: paletteDefinition.id,
   paletteDefinition,
   palettePicked,
+  paletteProvided: paletteState.provided,
 });
 
 // Context methods
@@ -459,6 +470,7 @@ function loadPersistedConfig(): void {
       }
       if (
         persisted.density === 'comfortable' ||
+        persisted.density === 'compact' ||
         persisted.density === 'touch'
       ) {
         config.density = persisted.density;

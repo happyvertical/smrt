@@ -483,6 +483,8 @@ export interface ThemeState {
    * a parent provider's pick). A product accent yields to it.
    */
   palettePicked: boolean;
+  /** Whether the effective default palette came from the app or a parent. */
+  paletteProvided?: boolean;
 }
 
 /**

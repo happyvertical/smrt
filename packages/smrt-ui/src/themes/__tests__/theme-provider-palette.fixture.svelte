@@ -2,6 +2,7 @@
 import type { getThemeContext } from '../context.svelte.js';
 import type { PaletteId } from '../palettes.js';
 import ThemeProvider from '../ThemeProvider.svelte';
+import type { ThemePreset } from '../types.js';
 import Handle from './theme-provider-follow-parent-handle.fixture.svelte';
 
 type Context = ReturnType<typeof getThemeContext>;
@@ -20,11 +21,11 @@ let {
   onhost,
   oninner,
 }: {
-  hostPreset?: 'smrt' | 'material' | 'glass' | 'happyvertical';
+  hostPreset?: ThemePreset;
   hostPalette?: PaletteId;
   hostPrimary?: string;
   hostInline?: boolean;
-  innerPreset?: 'smrt' | 'material' | 'glass' | 'happyvertical';
+  innerPreset?: ThemePreset;
   innerPalette?: PaletteId;
   innerPrimary?: string;
   inner?: boolean;
