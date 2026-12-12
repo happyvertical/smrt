@@ -6,6 +6,7 @@ import {
   realisticBusinessWorkbook,
 } from '../../../test-support/import-workbook.ts';
 import ImportReview from '../../lib/components/ImportReview.svelte';
+import { IMPORT_MAX_BYTES } from '../../lib/import-limits.ts';
 import type { ImportState } from '../../lib/ui/import.ts';
 import Settings from '../settings/import/+page.svelte';
 import Page from './+page.svelte';
@@ -197,10 +198,8 @@ it('a stale digest on Apply says to review again, in plain words', async () => {
   );
 });
 it('holds a new import while other changes wait, in plain words with a link', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(JSON.stringify({ import: null }))),
-  );
+  const send = vi.fn();
+  vi.stubGlobal('fetch', send);
   const { changes } = await import('../../test/changes-fixtures.ts');
   component = mount(Page, {
     target: document.body,
@@ -218,6 +217,11 @@ it('holds a new import while other changes wait, in plain words with a link', as
   expect(
     document.querySelector<HTMLInputElement>('input[type="file"]')!.disabled,
   ).toBe(true);
+  const picker = document.querySelector('[data-smrt-component="FilePicker"]')!;
+  const workbook = new File(['x'], 'Plan.xlsx');
+  dropWorkbook(picker, workbook);
+  dropWorkbook(document.querySelector('a[href="/settings/import"]')!, workbook);
+  expect(send).not.toHaveBeenCalled();
 });
 it('shows saved budget-stop progress with Resume and Cancel, and preserves the server refusal', async () => {
   const current = {
@@ -257,7 +261,22 @@ it('shows saved budget-stop progress with Resume and Cancel, and preserves the s
   );
   expect(document.body.textContent).toContain('Cancel import');
 });
-it('provides an accessible file picker/drop zone and refuses non-workbooks before upload', async () => {
+const XLSX_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function chooseWorkbook(input: HTMLInputElement, file: File) {
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function dropWorkbook(target: Element, file: File) {
+  const event = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+  target.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+}
+
+it('provides an accessible picker and refuses invalid type and size before upload', async () => {
   const send = vi.fn();
   vi.stubGlobal('fetch', send);
   component = mount(Page, {
@@ -266,18 +285,108 @@ it('provides an accessible file picker/drop zone and refuses non-workbooks befor
   });
   await tick();
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-  Object.defineProperty(input, 'files', {
-    value: [new File(['x'], 'notes.txt')],
-  });
-  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(input.getAttribute('aria-label')).toBe('Choose a workbook');
+  expect(input.accept).toBe(`.xlsx,${XLSX_TYPE}`);
+  input.focus();
+  expect(document.activeElement).toBe(input);
+  const settings = document.querySelector('a[href="/settings/import"]')!;
+  chooseWorkbook(input, new File(['x'], 'notes.txt'));
   await tick();
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-    '.xlsx',
+    'Choose an Excel workbook saved as .xlsx.',
+  );
+  const oversized = new File([], 'over.xlsx');
+  Object.defineProperty(oversized, 'size', { value: IMPORT_MAX_BYTES + 1 });
+  dropWorkbook(settings.closest('p')!, oversized);
+  await tick();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'This workbook is larger than 25 MB. Save a smaller workbook and try again.',
+  );
+  dropWorkbook(settings, new File(['x'], 'notes.txt'));
+  await tick();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'Choose an Excel workbook saved as .xlsx.',
   );
   expect(send).not.toHaveBeenCalled();
-  expect(
-    document.querySelector('[aria-label="Workbook drop zone"]'),
-  ).toBeTruthy();
+});
+
+it('uploads once per choice and lets the same workbook be selected again after failure', async () => {
+  const made = new File(['x'], 'Budget.XLSX');
+  let respond!: (response: Response) => void;
+  const send = vi.fn(
+    () =>
+      new Promise<Response>((resolve) => {
+        respond = resolve;
+      }),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current: null } as never, params: {}, form: null },
+  });
+  await tick();
+  const picker = document.querySelector('[data-smrt-component="FilePicker"]')!;
+  const input = picker.querySelector<HTMLInputElement>('input')!;
+  const reset = vi.spyOn(input, 'value', 'set');
+  chooseWorkbook(input, made);
+  await tick();
+  expect(reset).toHaveBeenCalledWith('');
+  expect(input.disabled).toBe(true);
+  expect(document.querySelector('[role="status"]')?.textContent).toContain(
+    'Reading the workbook',
+  );
+  dropWorkbook(picker, made);
+  expect(send).toHaveBeenCalledExactlyOnceWith('/api/shell/import', {
+    method: 'POST',
+    headers: { 'content-type': XLSX_TYPE, 'x-file-name': 'Budget.XLSX' },
+    body: made,
+  });
+  respond(
+    new Response(JSON.stringify({ error: 'Try again.' }), { status: 500 }),
+  );
+  await vi.waitFor(() => expect(input.disabled).toBe(false));
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'Try again.',
+  );
+  chooseWorkbook(input, made);
+  expect(send).toHaveBeenCalledTimes(2);
+  respond(
+    new Response(JSON.stringify({ error: 'Try again.' }), { status: 500 }),
+  );
+  await vi.waitFor(() => expect(input.disabled).toBe(false));
+});
+
+it.each([
+  ['the picker label', '[data-smrt-component="FilePicker"]'],
+  ['the named section', '[aria-label="Workbook drop zone"]'],
+  ['the size note', '[aria-label="Workbook drop zone"] p'],
+  ['the settings link', 'a[href="/settings/import"]'],
+])('uploads a workbook dropped on %s immediately', async (_, selector) => {
+  const send = vi.fn(
+    async () => new Response(JSON.stringify({ import: null })),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current: null } as never, params: {}, form: null },
+  });
+  await tick();
+  const target = document.querySelector(selector)!;
+  const file = new File(['x'], 'Plan.xlsx');
+  const dragover = new Event('dragover', { bubbles: true, cancelable: true });
+  target.dispatchEvent(dragover);
+  await tick();
+  expect(dragover.defaultPrevented).toBe(true);
+  expect(document.body.textContent).toContain('Drop your workbook here');
+  dropWorkbook(target, file);
+  expect(send).toHaveBeenCalledExactlyOnceWith('/api/shell/import', {
+    method: 'POST',
+    headers: { 'content-type': XLSX_TYPE, 'x-file-name': 'Plan.xlsx' },
+    body: file,
+  });
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send).toHaveBeenLastCalledWith('/api/shell/import');
+  expect(document.body.textContent).not.toContain('Drop your workbook here');
 });
 it('saves a number setting through the owner route and shows its outcome', async () => {
   const send = vi.fn(

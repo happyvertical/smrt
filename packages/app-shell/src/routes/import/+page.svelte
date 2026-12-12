@@ -14,6 +14,7 @@ const { importStages, importNote } = $derived(
 );
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
+import { FilePicker } from '@happyvertical/smrt-ui/forms';
 import { onMount, untrack } from 'svelte';
 import ImportProgress from '#lib/components/ImportProgress.svelte';
 import ImportReview from '#lib/components/ImportReview.svelte';
@@ -31,7 +32,7 @@ const currentNote = $derived(current ? importNote(current) : undefined);
 let error = $state('');
 let busy = $state(false);
 let reading = $state(false);
-let dragging = $state(false);
+let draggingOutsidePicker = $state(false);
 const active = $derived(
   current &&
     ['running', 'stopped'].includes(current.state) &&
@@ -110,8 +111,18 @@ onMount(() => {
     clearTimeout(timer);
   };
 });
+function handleZoneDragOver(event: DragEvent) {
+  draggingOutsidePicker = !event.defaultPrevented && !busy && waiting === 0;
+  event.preventDefault();
+}
+function handleZoneDrop(event: DragEvent) {
+  draggingOutsidePicker = false;
+  if (event.defaultPrevented) return;
+  event.preventDefault();
+  void upload(event.dataTransfer?.files[0]);
+}
 async function upload(file: File | undefined) {
-  if (!file || busy) return;
+  if (!file || busy || waiting > 0) return;
   error = '';
   if (!file.name.toLowerCase().endsWith('.xlsx')) {
     error = ShellM['app_shell.page.choose_an_excel_workbook_saved_as_xlsx'];
@@ -212,11 +223,26 @@ async function action(name: string) {
         <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
       {:else if current.status === 'failed' && current.findings?.length}<p>{shellT(ShellM["app_shell.page.correct_the_workbook_using_the_findings_below_then_choose_the_corrected_fil"])}</p>{/if}
     {/if}
-    <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label={shellT(ShellM["app_shell.page.workbook_drop_zone"])}
-      ondragover={(event) => { event.preventDefault(); dragging = true; }} ondragleave={() => { dragging = false; }}
-      ondrop={(event) => { event.preventDefault(); dragging = false; void upload(event.dataTransfer?.files[0]); }}>
-      <p>{dragging ? shellT(ShellM["app_shell.page.drop_your_workbook_here"]) : shellT(ShellM["app_shell.page.drop_an_xlsx_workbook_here_or_choose_a_file"])}</p>
-      <label>{shellT(ShellM["app_shell.page.choose_a_workbook"])} <input aria-label={shellT(ShellM["app_shell.page.choose_a_workbook"])} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy || waiting > 0} onchange={(event) => { void upload(event.currentTarget.files?.[0]); }} /></label>
+    <section
+      data-smrt-part="panel"
+      aria-label={shellT(ShellM["app_shell.page.workbook_drop_zone"])}
+      ondragover={handleZoneDragOver}
+      ondragleave={() => { draggingOutsidePicker = false; }}
+      ondrop={handleZoneDrop}
+    >
+      <FilePicker
+        label={shellT(ShellM["app_shell.page.choose_a_workbook"])}
+        aria-label={shellT(ShellM["app_shell.page.choose_a_workbook"])}
+        description={draggingOutsidePicker && !busy && waiting === 0
+          ? shellT(ShellM["app_shell.page.drop_your_workbook_here"])
+          : shellT(ShellM["app_shell.page.drop_an_xlsx_workbook_here_or_choose_a_file"])}
+        dragDescription={shellT(ShellM["app_shell.page.drop_your_workbook_here"])}
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        dropzone
+        resetOnSelect
+        disabled={busy || waiting > 0}
+        onchangefiles={([file]) => { void upload(file); }}
+      />
       <p>{shellT(ShellM["app_shell.page.up_to_25_mb_change_the_cell_limit_in"])} <a href="/settings/import">{shellT(ShellM["app_shell.page.import_settings"])}</a>.</p>
     </section>
   {/if}

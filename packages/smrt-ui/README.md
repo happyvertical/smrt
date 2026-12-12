@@ -44,7 +44,7 @@ pnpm add @happyvertical/smrt-ui
 | Layout and navigation | `Container`, `PageLayout`, `Grid`, `Stack`, `DescriptionList`, `ActionGroup`, `Header`, `Footer`, `PageHeader`, `EmptyState`, `Tabs`, `FilterChips` |
 | Calendar | `CalendarView` (deprecated: `Calendar`, `DayView`) |
 
-### Alert announcements
+### Component options
 
 `Alert` from `/feedback` defaults to an assertive `alert` for warnings and
 errors, and a polite `status` for info and success. Set `role="status"` for a
@@ -62,6 +62,10 @@ control needs its own state or content. The snippet takes precedence over
 For a focusable `Tooltip` trigger, use the `trigger` snippet and pass its
 description ID to the control's `aria-describedby`. Give the control its own
 accessible name, such as visible text or an `aria-label` on an icon button.
+
+For a `FilePicker` that uploads immediately, set `resetOnSelect` so the
+selection goes to `onchangefiles` without staying in the picker. Users can
+select the same file again after a failed request.
 
 ### Phone surfaces
 

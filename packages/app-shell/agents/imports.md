@@ -12,6 +12,10 @@ an explicit ceiling. The separate provisional cell ceiling defaults to the
 spreadsheet package's 250,000; `/settings/import` saves an integer in
 1,000..2,000,000 through smrt-preferences. JSON route limits do not apply to bytes.
 
+`/import` and Welcome's Import data step use the shared `FilePicker`. Choosing
+or dropping one valid workbook submits it immediately. The picker clears its
+native selection so the same workbook can be chosen again after an error.
+
 - `src/lib/server/import-workflow.ts` defines `app-shell.import` and the
   registered `best` prompt `app-shell.import.plan`. The step is Plan and load;
   `import-assistant.ts` binds the owner's `assistant` preference (`api`,
@@ -113,8 +117,9 @@ refusal, hidden provenance, and 10,000-row load/publish rehearsal.
 `src/lib/server/import-workflow.test.ts` covers scripted tracked calls, repeat,
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
 owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
-covers picker/refusals, progress/controls, label-only proof review and settings.
-Welcome's DOM test covers completing onboarding directly into `/import`.
+covers picker selection, drop, validation and reselection, progress/controls,
+label-only proof review and settings. Welcome's DOM test covers completing
+onboarding directly into `/import` for a chosen or dropped workbook.
 All run under package `test` on Node 26/in-process SQLite or Svelte 5/jsdom.
 New capability: no bug-fix base comparison; browser visual QA belongs to integration.
 

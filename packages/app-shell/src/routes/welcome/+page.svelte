@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Icon } from '@happyvertical/smrt-ui/display';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { FilePicker } from '@happyvertical/smrt-ui/forms';
 import {
   formatLocalizedNumber,
   useI18n as useShellI18n,
@@ -71,8 +72,6 @@ let startView = $state<'options' | 'import' | 'template'>('options');
 let aiConnected = $state<boolean | null>(null);
 let needAi = $state(false);
 let templateSelected = $state<string | null>(null);
-let dragging = $state(false);
-let fileInput: HTMLInputElement | undefined = $state();
 let busy = $state(false);
 let error = $state('');
 let heading: HTMLHeadingElement | undefined = $state();
@@ -301,31 +300,17 @@ async function skip() {
       {/if}
     </Card>
   {:else if startView === 'import'}
-    <section
-      class="smrt-app-shell__card smrt-app-shell-welcome__drop"
-      class:smrt-app-shell-welcome__drop-over={dragging}
-      aria-label={shellT(ShellM["app_shell.welcome.drop_zone_label"])}
-      ondragover={(event) => { event.preventDefault(); dragging = true; }}
-      ondragleave={() => { dragging = false; }}
-      ondrop={(event) => { event.preventDefault(); dragging = false; void importFile(event.dataTransfer?.files[0]); }}
-    >
-      <p class="smrt-app-shell-welcome__drop-text">
-        {dragging ? shellT(ShellM["app_shell.welcome.drop_to_import"]) : shellT(ShellM["app_shell.welcome.drop_a_spreadsheet"])}
-      </p>
-      <Button type="button" variant="secondary" onclick={() => fileInput?.click()} disabled={busy}>{shellT(ShellM["app_shell.welcome.choose_file"])}</Button>
-      <input
-        bind:this={fileInput}
-        class="smrt-app-shell__sr-only"
-        type="file"
-        tabindex="-1"
-        aria-hidden="true"
+    <section aria-label={shellT(ShellM["app_shell.welcome.drop_zone_label"])}>
+      <FilePicker
+        label={shellT(ShellM["app_shell.welcome.choose_file"])}
+        aria-label={shellT(ShellM["app_shell.welcome.choose_file"])}
+        description={shellT(ShellM["app_shell.welcome.drop_a_spreadsheet"])}
+        dragDescription={shellT(ShellM["app_shell.welcome.drop_to_import"])}
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        dropzone
+        resetOnSelect
         disabled={busy}
-        onchange={(event) => {
-          const input = event.currentTarget;
-          void importFile(input.files?.[0]);
-          input.value = '';
-        }}
+        onchangefiles={([file]) => { void importFile(file); }}
       />
     </section>
       <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.welcome.import_later"])}</p>
@@ -410,23 +395,6 @@ async function skip() {
   /* Back sits bottom-left, Skip / Continue bottom-right, on one row. */
   .smrt-app-shell-welcome__footer :global(.smrt-app-shell-welcome__back) {
     margin-inline-end: auto;
-  }
-  .smrt-app-shell-welcome__drop {
-    display: grid;
-    justify-items: center;
-    gap: var(--smrt-spacing-md, 0.75rem);
-    padding-block: var(--smrt-spacing-8, 2.5rem);
-    border: 0.125rem dashed var(--smrt-color-outline-variant);
-    text-align: center;
-  }
-  .smrt-app-shell-welcome__drop-over {
-    border-color: var(--smrt-color-primary);
-    background: var(--smrt-color-primary-container);
-    color: var(--smrt-color-on-primary-container);
-  }
-  .smrt-app-shell-welcome__drop-text {
-    margin: 0;
-    font-size: 1.125rem;
   }
   .smrt-app-shell-welcome__options {
     display: grid;

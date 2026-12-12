@@ -18,8 +18,12 @@ export interface Props
   label?: string;
   /** Description text shown in the drop area. */
   description?: string;
+  /** Description text shown over the drop area during a drag. */
+  dragDescription?: string;
   /** Whether to enable drag-and-drop file handling. */
   dropzone?: boolean;
+  /** Emit files without retaining them so the same file can be selected again. */
+  resetOnSelect?: boolean;
   /** CSS class to apply to the file picker. */
   class?: string;
   /** Interaction options or false to disable all. */
@@ -31,7 +35,9 @@ let {
   files = $bindable([]),
   label: providedLabel,
   description: providedDescription,
+  dragDescription,
   dropzone = false,
+  resetOnSelect = false,
   id,
   name,
   accept,
@@ -60,17 +66,26 @@ const controlId = $derived(
 );
 let dragging = $state(false);
 function setFiles(next: FileList | File[], syncInput = true) {
-  files = Array.from(next).slice(0, multiple ? undefined : 1);
-  if (syncInput && inputEl && typeof DataTransfer !== 'undefined') {
-    const transfer = new DataTransfer();
-    for (const file of files) transfer.items.add(file);
-    inputEl.files = transfer.files;
+  const selected = Array.from(next).slice(0, multiple ? undefined : 1);
+  if (!resetOnSelect) {
+    files = selected;
+    if (syncInput && inputEl && typeof DataTransfer !== 'undefined') {
+      const transfer = new DataTransfer();
+      for (const file of selected) transfer.items.add(file);
+      inputEl.files = transfer.files;
+    }
   }
-  onchangefiles?.(files);
+  onchangefiles?.(resetOnSelect ? selected : files);
 }
 function handleChange(event: Event & { currentTarget: HTMLInputElement }) {
+  if (disabled) return;
   setFiles(event.currentTarget.files ?? [], false);
   onchange?.(event);
+  if (resetOnSelect) event.currentTarget.value = '';
+}
+function handleDragOver(event: DragEvent) {
+  event.preventDefault();
+  dragging = !disabled;
 }
 function handleDrop(event: DragEvent) {
   event.preventDefault();
@@ -118,14 +133,23 @@ useControlRegistration(() => {
   };
 });
 </script>
-<label bind:this={rootEl} for={resolvedId} class="smrt-file-picker__root {className}" class:smrt-file-picker__dropzone={dropzone} class:smrt-file-picker__dragging={dragging} class:smrt-file-picker__disabled={disabled}
+<label bind:this={rootEl} for={resolvedId} class="smrt-file-picker__root {className}" class:smrt-file-picker__dropzone={dropzone} class:smrt-file-picker__dragging={dragging && !disabled} class:smrt-file-picker__disabled={disabled}
   data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={interaction === false ? undefined : interaction?.subject?.type}
   data-smrt-subject-id={interaction === false ? undefined : interaction?.subject?.id}
-  ondragenter={(event) => { event.preventDefault(); dragging = true; }}
-  ondragover={(event) => event.preventDefault()} ondragleave={() => dragging = false} ondrop={handleDrop} data-smrt-component="FilePicker">
+  ondragenter={handleDragOver} ondragover={handleDragOver}
+  ondragleave={() => dragging = false} ondrop={handleDrop} data-smrt-component="FilePicker">
   <input bind:this={inputEl} id={resolvedId} type="file" {name} {accept} {multiple} {disabled} {required} onchange={handleChange} {...rest} />
-  <span class="smrt-file-picker__label" data-smrt-part="label">{label}</span><span class="smrt-file-picker__description" data-smrt-part="description">{files.length ? t(new Intl.PluralRules(i18n.locale).select(files.length) === 'one' ? 'ui.file_picker.selected_one' : 'ui.file_picker.selected_other', {count:new Intl.NumberFormat(i18n.locale).format(files.length)}) : description}</span>
+  <span class="smrt-file-picker__label" data-smrt-part="label">{label}</span>
+  <span class="smrt-file-picker__description" data-smrt-part="description">
+    {#if dragging && !disabled && dragDescription}
+      {dragDescription}
+    {:else if !resetOnSelect && files.length}
+      {t(new Intl.PluralRules(i18n.locale).select(files.length) === 'one' ? 'ui.file_picker.selected_one' : 'ui.file_picker.selected_other', {count:new Intl.NumberFormat(i18n.locale).format(files.length)})}
+    {:else}
+      {description}
+    {/if}
+  </span>
 </label>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
@@ -138,6 +162,7 @@ useControlRegistration(() => {
     cursor: pointer;
   }
   .smrt-file-picker__root.smrt-file-picker__dropzone {
+    box-sizing: border-box;
     width: 100%;
     min-height: 8rem;
     align-items: center;
@@ -168,6 +193,7 @@ useControlRegistration(() => {
   .smrt-file-picker__root.smrt-file-picker__dragging {
     border-color: var(--smrt-color-primary);
     background: var(--smrt-color-primary-container);
+    color: var(--smrt-color-on-primary-container);
   }
   .smrt-file-picker__root.smrt-file-picker__disabled {
     opacity: .5;
@@ -182,6 +208,9 @@ useControlRegistration(() => {
   .smrt-file-picker__description {
     font: var(--smrt-typography-body-small-font);
     color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-file-picker__dragging .smrt-file-picker__description {
+    color: inherit;
   }
   .smrt-file-picker__root[data-smrt-highlighted='true'] {
     outline: 3px solid var(--smrt-color-tertiary);

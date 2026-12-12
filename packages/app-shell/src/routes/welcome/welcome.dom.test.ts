@@ -96,7 +96,7 @@ const click = async (label: RegExp | string) => {
 };
 const dropOn = async (file: File) => {
   const zone = document.querySelector(
-    'section[aria-label="Spreadsheet drop zone"]',
+    'section[aria-label="Spreadsheet drop zone"] [data-smrt-component="FilePicker"]',
   );
   const event = new Event('drop', { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
@@ -161,6 +161,9 @@ it('dropping a workbook completes onboarding, posts the file to the importer and
       headers: { 'content-type': XLSX_TYPE, 'x-file-name': 'plan.xlsx' },
     }),
   );
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(1);
   expect(navigation.goto).toHaveBeenCalledWith('/import');
 });
 
@@ -169,6 +172,9 @@ it('choosing a file with the picker starts the import too', async () => {
   await mountStep3(send);
   await click(/^Import data/);
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(input.getAttribute('aria-label')).toBe('Choose file');
+  input.focus();
+  expect(document.activeElement).toBe(input);
   expect(input.accept).toContain('.xlsx');
   const file = new File(['x'], 'Budget.XLSX');
   Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -178,6 +184,9 @@ it('choosing a file with the picker starts the import too', async () => {
     '/api/shell/import',
     expect.objectContaining({ body: file }),
   );
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(1);
   expect(navigation.goto).toHaveBeenCalledWith('/import');
 });
 
