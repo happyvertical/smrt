@@ -28,6 +28,8 @@ export interface Props {
   heading?: string;
   /** Show the visible heading above this section. */
   showHeading?: boolean;
+  /** Set false when hidden to release the microphone while preserving the draft. */
+  active?: boolean;
   /** Explicit display time zone; defaults to UTC. */
   timeZone?: string;
 }
@@ -46,6 +48,7 @@ let {
   fetch: fetchImpl,
   heading,
   showHeading = true,
+  active = true,
   timeZone = 'UTC',
 }: Props = $props();
 
@@ -53,6 +56,7 @@ const client: SupportApi = $derived(
   api ?? createSupportApi({ basePath, fetch: fetchImpl }),
 );
 
+const voiceDisclosureId = $props.id();
 let requests = $state<SupportUserSubmissionSummary[]>([]);
 let loading = $state(true);
 let alertKey = $state<SupportAlertKey | null>(null);
@@ -63,6 +67,9 @@ let voiceNote = $state<Blob | null>(null);
 let recording = $state(false);
 let openAttempt = 0;
 let sending = $state(false);
+const sendingVoiceOnly = $derived(
+  !!client.replyWithVoice && !!voiceNote && !replyText.trim(),
+);
 
 async function load() {
   loading = true;
@@ -108,19 +115,23 @@ async function sendReply(event: SubmitEvent) {
   event.preventDefault();
   const text = replyText.trim();
   const submissionId = openId;
-  if (!submissionId || sending || recording || (!text && !voiceNote)) return;
-  if (voiceNote && !client.replyWithVoice) return;
+  const submissionClient = client;
+  const sendVoice = submissionClient.replyWithVoice;
+  const clip = sendVoice ? voiceNote : null;
+  if (!active || !submissionId || sending || recording || (!text && !clip))
+    return;
   sending = true;
   alertKey = null;
   try {
-    if (voiceNote && client.replyWithVoice) {
-      await client.replyWithVoice(
+    if (clip && sendVoice) {
+      await sendVoice.call(
+        submissionClient,
         submissionId,
         text,
-        await voiceMedia(voiceNote),
+        await voiceMedia(clip),
       );
     } else {
-      await client.reply(submissionId, text);
+      await submissionClient.reply(submissionId, text);
     }
     replyText = '';
     voiceNote = null;
@@ -209,13 +220,18 @@ const translatedheading = $derived(
                   <VoiceNoteInput
                     bind:voiceNote
                     bind:busy={recording}
+                    {active}
                     disabled={sending}
                     canTranscribe={!replyText.trim()}
                     transcribe={client.transcribe?.bind(client)}
                     ontranscribed={(text) => (replyText = text)}
                   />
                 {/if}
-                <button type="submit" disabled={sending || recording || (!replyText.trim() && !voiceNote)}>
+                {#if sendingVoiceOnly}
+                  <p id={voiceDisclosureId}>{shellT(ShellM['product_kit.voice.reply_transcription_disclosure'])}</p>
+                {/if}
+                <button type="submit" disabled={!active || sending || recording || (!replyText.trim() && !(client.replyWithVoice && voiceNote))}
+                  aria-describedby={sendingVoiceOnly ? voiceDisclosureId : undefined}>
                   {sending ? shellT(ShellM["product_kit.my_requests.sending"]) : shellT(ShellM["product_kit.my_requests.send_reply"])}
                 </button>
               </form>

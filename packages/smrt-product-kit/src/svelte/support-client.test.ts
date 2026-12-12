@@ -201,7 +201,8 @@ describe('support Svelte client against the real kit handlers', () => {
 
   it('sends a voice-only report and a voice reply through the signed relay', async () => {
     const { api, work, browser } = createApp();
-    renderSupport(api, 'panel');
+    const store = createI18nContext(snapshot('en'));
+    render(LocalizedSupport, { props: { api, store, view: 'panel' } });
     expect(
       screen.getAllByRole('option').map((option) => option.textContent),
     ).toEqual(['Bug', 'Suggestion']);
@@ -210,7 +211,25 @@ describe('support Svelte client against the real kit handlers', () => {
     ).toBeNull();
     await userEvent.upload(audioPicker(), audioFile());
     expect(browser).toHaveLength(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    const sendReport = screen.getByRole('button', { name: 'Send report' });
+    expect(sendReport).toHaveAccessibleDescription(
+      /transcrib.*text.*support case/i,
+    );
+    const description = screen.getByLabelText('What happened?');
+    await userEvent.type(description, 'Use my own words.');
+    expect(sendReport).not.toHaveAttribute('aria-describedby');
+    await userEvent.clear(description);
+    expect(sendReport).toHaveAccessibleDescription(
+      /transcrib.*text.*support case/i,
+    );
+    store.snapshot = snapshot('es');
+    await tick();
+    expect(sendReport).toHaveAccessibleDescription(
+      /transcrib.*texto.*solicitud/i,
+    );
+    store.snapshot = snapshot('en');
+    await tick();
+    await userEvent.click(sendReport);
     await flush();
     expect(screen.getByRole('status').textContent).toContain('Thanks');
     await userEvent.click(screen.getByRole('button', { name: 'My requests' }));
@@ -221,7 +240,18 @@ describe('support Svelte client against the real kit handlers', () => {
     await flush();
     expect(screen.getByText('Voice note attached')).toBeTruthy();
     await userEvent.upload(audioPicker(), audioFile(12));
-    await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    const sendReply = screen.getByRole('button', { name: 'Send reply' });
+    expect(sendReply).toHaveAccessibleDescription(
+      /transcrib.*text.*conversation/i,
+    );
+    store.snapshot = snapshot('es');
+    await tick();
+    expect(sendReply).toHaveAccessibleDescription(
+      /transcrib.*texto.*conversación/i,
+    );
+    store.snapshot = snapshot('en');
+    await tick();
+    await userEvent.click(sendReply);
     await flush();
     const {
       submissions: [item],
@@ -229,6 +259,10 @@ describe('support Svelte client against the real kit handlers', () => {
     expect(item).toBeDefined();
     if (!item) throw new Error('Expected a support case');
     const { timeline } = await api.get(item.submissionId);
+    expect(timeline.map(({ body }) => body)).toEqual([
+      'Transcribed voice note.',
+      'Transcribed voice note.',
+    ]);
     expect(timeline.map((entry) => entry.attachments?.[0]?.bytes)).toEqual([
       7, 12,
     ]);
@@ -337,6 +371,35 @@ describe('support Svelte client against the real kit handlers', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps an injected legacy client text-only and leaves its text submit contract intact', async () => {
+    const { api } = createApp();
+    const legacy = {
+      status: api.status,
+      list: api.list,
+      get: api.get,
+      reply: api.reply,
+      submit: vi.fn(api.submit),
+    };
+    const rendered = renderSupport(api, 'report');
+    await userEvent.upload(audioPicker(), audioFile());
+    await rendered.rerender({ api: legacy });
+    expect(screen.queryByLabelText('Choose audio file')).toBeNull();
+    const send = screen.getByRole('button', { name: 'Send report' });
+    await userEvent.click(send);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tell us what happened.',
+    );
+    expect(legacy.submit).not.toHaveBeenCalled();
+    await userEvent.type(
+      screen.getByLabelText('What happened?'),
+      'A text-only report.',
+    );
+    await userEvent.click(send);
+    await flush();
+    expect(legacy.submit).toHaveBeenCalledTimes(1);
+    expect(legacy.submit.mock.calls[0]?.[0]).not.toHaveProperty('voiceNote');
+  });
+
   it('stops the recorder at 60 seconds and releases the mic when leaving the report', async () => {
     const { api } = createApp();
     const stopTrack = vi.fn();
@@ -404,6 +467,86 @@ describe('support Svelte client against the real kit handlers', () => {
       vi.unstubAllGlobals();
       if (mediaDevices)
         Object.defineProperty(navigator, 'mediaDevices', mediaDevices);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it.each([
+    'report',
+    'requests',
+  ] as const)('releases live and late microphone tracks when a mounted panel closes in %s', async (view) => {
+    const { api } = createApp();
+    if (view === 'requests') {
+      await api.submit({
+        category: 'bug',
+        description: 'The reply recording test case.',
+      });
+    }
+    const stopTrack = vi.fn();
+    const stopLateTrack = vi.fn();
+    const late = Promise.withResolvers<{
+      getTracks: () => { stop: () => void }[];
+    }>();
+    const getUserMedia = vi
+      .fn()
+      .mockResolvedValueOnce({ getTracks: () => [{ stop: stopTrack }] })
+      .mockReturnValueOnce(late.promise);
+    const startRecorder = vi.fn();
+    class Recorder {
+      static isTypeSupported = () => true;
+      state = 'inactive';
+      start() {
+        this.state = 'recording';
+        startRecorder();
+      }
+      stop() {
+        this.state = 'inactive';
+      }
+    }
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    vi.stubGlobal('MediaRecorder', Recorder);
+    try {
+      const rendered = renderSupport(api, 'panel');
+      if (view === 'requests') {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'My requests' }),
+        );
+        await flush();
+        await userEvent.click(
+          screen.getByRole('button', { name: /reply recording test case/i }),
+        );
+        await flush();
+      }
+      const record = () => screen.getByRole('button', { name: /^record/i });
+      await userEvent.click(record());
+      expect(startRecorder).toHaveBeenCalledTimes(1);
+      await rendered.rerender({ open: false });
+      expect(stopTrack).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: /^record/i })).toBeNull();
+      await rendered.rerender({ open: true });
+      await userEvent.click(record());
+      expect(
+        screen.getByRole('button', { name: 'Cancel microphone request' }),
+      ).toBeTruthy();
+      await rendered.rerender({ open: false });
+      await rendered.rerender({ open: true });
+      late.resolve({ getTracks: () => [{ stop: stopLateTrack }] });
+      await flush();
+      expect(stopLateTrack).toHaveBeenCalledTimes(1);
+      expect(startRecorder).toHaveBeenCalledTimes(1);
+      expect(record()).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Remove voice note' }),
+      ).toBeNull();
+    } finally {
+      hidden.mockRestore();
+      vi.unstubAllGlobals();
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices);
       else Reflect.deleteProperty(navigator, 'mediaDevices');
     }
   });

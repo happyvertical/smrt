@@ -86,6 +86,8 @@ export class SupportClientError extends Error {
 }
 
 export interface SupportApi {
+  /** Opt in only when `submit` persists its `voiceNote` attachment. */
+  supportsVoiceReports?: boolean;
   status(): Promise<{ enabled: boolean }>;
   submit(
     input: SubmitSupportInput,
@@ -150,6 +152,14 @@ export function newSupportId(prefix: string): string {
   return `${prefix}-${uuid}`;
 }
 
+type WriteId = 'submissionId' | 'messageId';
+
+interface PendingWrite {
+  key: string;
+  id: string;
+  inFlight?: Promise<unknown>;
+}
+
 export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
   const base = (options.basePath ?? DEFAULT_SUPPORT_API_PATH).replace(
     /\/+$/,
@@ -159,15 +169,17 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     (options.fetch ?? globalThis.fetch)(input, init);
   const store = options.tokenStore ?? createDefaultTokenStore(base);
   const allowGuest = options.allowGuest ?? true;
+  const pendingWrites: Partial<Record<WriteId, PendingWrite>> = {};
+  let guestRenewal: Promise<void> | undefined;
 
   async function send(
     method: string,
     path: string,
     body?: unknown,
+    token = store.get(),
   ): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    const token = store.get();
     if (token) headers[GUEST_HEADER] = token;
     return doFetch(`${base}${path}`, {
       method,
@@ -190,8 +202,8 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     return new SupportClientError(res.status, code, message);
   }
 
-  async function startGuest(): Promise<void> {
-    const res = await send('POST', '/guest-session', {});
+  async function startGuest(rejectedToken: string | null): Promise<void> {
+    const res = await send('POST', '/guest-session', {}, rejectedToken);
     if (!res.ok) throw await toError(res);
     const session = (await res.json()) as { guestToken?: unknown };
     if (typeof session.guestToken !== 'string') {
@@ -201,7 +213,16 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         'Could not start a support session',
       );
     }
-    store.set(session.guestToken);
+    if (store.get() === rejectedToken) store.set(session.guestToken);
+  }
+
+  async function renewGuest(rejectedToken: string | null): Promise<void> {
+    const current = store.get();
+    if (current && current !== rejectedToken) return;
+    guestRenewal ??= startGuest(rejectedToken).finally(() => {
+      guestRenewal = undefined;
+    });
+    await guestRenewal;
   }
 
   async function call<T>(
@@ -209,26 +230,61 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     path: string,
     body?: unknown,
   ): Promise<T> {
-    let res = await send(method, path, body);
+    const token = store.get();
+    let res = await send(method, path, body, token);
     if (res.status === 401 && allowGuest) {
-      await startGuest();
+      await renewGuest(token);
       res = await send(method, path, body);
     }
     if (!res.ok) throw await toError(res);
     return (await res.json()) as T;
   }
 
+  function write<T>(
+    path: string,
+    body: object,
+    field: WriteId,
+    id?: string,
+  ): Promise<T> {
+    if (id !== undefined) return call('POST', path, { ...body, [field]: id });
+
+    const key = JSON.stringify([path, body]);
+    const previous = pendingWrites[field];
+    const pending: PendingWrite =
+      previous?.key === key
+        ? previous
+        : { key, id: newSupportId(field === 'submissionId' ? 'sub' : 'msg') };
+    if (pending.inFlight) return pending.inFlight as Promise<T>;
+    pendingWrites[field] = pending;
+
+    function clear() {
+      if (pendingWrites[field] === pending) delete pendingWrites[field];
+    }
+    const result = call<T>('POST', path, { ...body, [field]: pending.id }).then(
+      (value) => {
+        clear();
+        return value;
+      },
+      (error: unknown) => {
+        // Keep the ID when a committed response may have been lost.
+        if (error instanceof SupportClientError && error.status < 500) clear();
+        pending.inFlight = undefined;
+        throw error;
+      },
+    );
+    pending.inFlight = result;
+    return result;
+  }
+
   return {
+    supportsVoiceReports: true,
     async status() {
       const res = await send('GET', '/status');
       if (!res.ok) throw await toError(res);
       return (await res.json()) as { enabled: boolean };
     },
     submit(input) {
-      return call('POST', '/requests', {
-        ...input,
-        submissionId: input.submissionId ?? newSupportId('sub'),
-      });
+      return write('/requests', input, 'submissionId', input.submissionId);
     },
     transcribe(voiceNote) {
       return call('POST', '/transcribe', voiceNote);
@@ -240,17 +296,19 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
       return call('GET', `/requests/${encodeURIComponent(submissionId)}`);
     },
     reply(submissionId, body, messageId) {
-      return call(
-        'POST',
+      return write(
         `/requests/${encodeURIComponent(submissionId)}/messages`,
-        { body, messageId: messageId ?? newSupportId('msg') },
+        { body },
+        'messageId',
+        messageId,
       );
     },
     replyWithVoice(submissionId, body, voiceNote, messageId) {
-      return call(
-        'POST',
+      return write(
         `/requests/${encodeURIComponent(submissionId)}/messages`,
-        { body, voiceNote, messageId: messageId ?? newSupportId('msg') },
+        { body, voiceNote },
+        'messageId',
+        messageId,
       );
     },
   };

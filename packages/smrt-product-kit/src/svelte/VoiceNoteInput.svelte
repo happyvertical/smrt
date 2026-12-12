@@ -109,7 +109,7 @@ function pickAudio(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (file) useClip(file);
+  if (active && file) useClip(file);
 }
 
 async function startRecording() {
@@ -146,7 +146,9 @@ async function startRecording() {
       releaseMicrophone();
       phase = 'idle';
       busy = false;
-      useClip(new Blob(chunks, { type: capture.mimeType }));
+      if (active && !document.hidden) {
+        useClip(new Blob(chunks, { type: capture.mimeType }));
+      }
     };
     capture.start();
     phase = 'recording';
@@ -167,24 +169,34 @@ function stopRecording() {
 
 async function transcribeClip() {
   const clip = voiceNote;
-  if (!clip || !transcribe || transcribing) return;
+  if (!active || !clip || !transcribe || transcribing) return;
+  const transcriptionAttempt = attempt;
   transcribing = true;
   alert = null;
   try {
-    const { transcript } = await transcribe(await voiceMedia(clip));
+    const media = await voiceMedia(clip);
+    if (!active || attempt !== transcriptionAttempt || voiceNote !== clip)
+      return;
+    const { transcript } = await transcribe(media);
     const text = transcript.trim();
     if (!text) throw new Error('Empty transcript');
-    if (active && voiceNote === clip && canTranscribe)
+    if (
+      active &&
+      attempt === transcriptionAttempt &&
+      voiceNote === clip &&
+      canTranscribe
+    )
       ontranscribed(text.slice(0, 8000));
   } catch {
-    if (voiceNote === clip) alert = M['product_kit.voice.transcription_error'];
+    if (active && attempt === transcriptionAttempt && voiceNote === clip)
+      alert = M['product_kit.voice.transcription_error'];
   } finally {
     transcribing = false;
   }
 }
 </script>
 
-<fieldset disabled={disabled}>
+<fieldset disabled={!active || disabled}>
   <legend>{t(M['product_kit.voice.label'])}</legend>
   <div class="smrt-voice-note__actions">
     {#if phase === 'recording'}

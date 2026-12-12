@@ -84,5 +84,9 @@ export const spanishMessages = {
     'Elige un archivo de audio de entre 1 byte y 2 MiB.',
   'product_kit.voice.report_required':
     'Describe lo ocurrido o adjunta una nota de voz.',
+  'product_kit.voice.report_transcription_disclosure':
+    'Si solo envías una nota de voz, Work intentará transcribirla. Si la transcripción se completa, Work guardará el texto en tu solicitud de soporte.',
+  'product_kit.voice.reply_transcription_disclosure':
+    'Si solo envías una nota de voz, Work intentará transcribirla. Si la transcripción se completa, Work guardará el texto en esta conversación de soporte.',
   'product_kit.voice.attached': 'Nota de voz adjunta',
 };

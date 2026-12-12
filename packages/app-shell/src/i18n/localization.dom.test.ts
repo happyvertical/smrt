@@ -38,7 +38,7 @@ it('updates mounted labels, a11y names, category options and empty states when s
     ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await tick();
   expect(target.querySelector('[role="alert"]')?.textContent).toBe(
-    'Describe lo ocurrido o adjunta una nota de voz.',
+    'Cuéntanos qué ha ocurrido.',
   );
   store.snapshot = { locale: 'ar', messages: messages('es') };
   await tick();
@@ -47,7 +47,7 @@ it('updates mounted labels, a11y names, category options and empty states when s
   await tick();
   expect(target.querySelector('h2')?.textContent).toBe('Report a problem');
   expect(target.querySelector('[role="alert"]')?.textContent).toBe(
-    'Describe what happened or attach a voice note.',
+    'Tell us what happened.',
   );
   await unmount(instance);
   target.remove();

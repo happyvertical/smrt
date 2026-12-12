@@ -218,9 +218,12 @@ mints. `svelte` is an optional peer dependency (`^5.57`).
 - Record up to 60 seconds with the microphone or choose a WebM, MP4, Ogg or WAV
   audio file up to 2 MiB. Preview or remove the clip before sending, with or
   without text. For an empty draft, **Add transcript to draft** sends the audio
-  to the relay for transcription. The note remains attached if transcription
-  is unavailable. Hosts using a custom `SupportApi` may implement `transcribe`
-  and `replyWithVoice` to enable those actions.
+  to the relay for transcription. Sending a report or reply with only audio
+  also asks Work to transcribe it and save the resulting text in the support
+  case or conversation. The note remains attached if transcription is
+  unavailable. Custom clients opt into report audio with
+  `supportsVoiceReports: true`. They may implement `transcribe` and
+  `replyWithVoice` to enable draft transcription and audio replies.
 
 ### Drop-in support panel
 
@@ -228,7 +231,10 @@ Mount `SupportPanel` on a Help page or inside your product's own dialog. It
 packages the Report a problem and My requests views with the BoxBones black,
 crisp-white and crimson palette. It preserves an unsent report when someone
 opens their history, stops active recording and refreshes history when selected.
-The report categories default to Bug and Suggestion.
+The report categories default to Bug and Suggestion. If a host dialog keeps
+its contents mounted, pass its visibility as `<SupportPanel open={dialogOpen} />`
+so closing it releases the microphone and discards pending capture. For
+standalone views, pass the same visibility as `active`.
 
 ```svelte
 <script lang="ts">

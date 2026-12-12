@@ -290,9 +290,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Remove voice note',
     },
     {
+      key: 'product_kit.voice.reply_transcription_disclosure',
+      locale: 'en',
+      template:
+        'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in this support conversation.',
+    },
+    {
       key: 'product_kit.voice.report_required',
       locale: 'en',
       template: 'Describe what happened or attach a voice note.',
+    },
+    {
+      key: 'product_kit.voice.report_transcription_disclosure',
+      locale: 'en',
+      template:
+        'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in your support case.',
     },
     {
       key: 'product_kit.voice.size_limit',

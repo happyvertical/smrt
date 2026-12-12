@@ -75,5 +75,9 @@ export const M = defineMessages({
     'Choose an audio file between 1 byte and 2 MiB.',
   'product_kit.voice.report_required':
     'Describe what happened or attach a voice note.',
+  'product_kit.voice.report_transcription_disclosure':
+    'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in your support case.',
+  'product_kit.voice.reply_transcription_disclosure':
+    'Sending only a voice note asks Work to transcribe it. If transcription succeeds, Work saves the text in this support conversation.',
   'product_kit.voice.attached': 'Voice note attached',
 });

@@ -68,6 +68,8 @@ const client: SupportApi = $derived(
   api ?? createSupportApi({ basePath, fetch: fetchImpl }),
 );
 
+const voiceDisclosureId = $props.id();
+const supportsVoiceReports = $derived(client.supportsVoiceReports === true);
 let category = $state<SupportCategory>(untrack(() => defaultCategory));
 let description = $state('');
 let includeDiagnostics = $state(true);
@@ -78,6 +80,9 @@ let diagnostics = $state<Record<string, unknown>>({});
 let sending = $state(false);
 let alertKey = $state<SupportAlertKey | null>(null);
 let sent = $state<SupportSubmitResponse | null>(null);
+const sendingVoiceOnly = $derived(
+  supportsVoiceReports && !!voiceNote && !description.trim(),
+);
 
 function refreshDiagnostics() {
   diagnostics = gatherDiagnostics({ extra: diagnosticsExtra?.() });
@@ -114,8 +119,13 @@ async function submit(event: SubmitEvent) {
   event.preventDefault();
   if (sending || recording || !active) return;
   const text = description.trim();
-  if (!text && !voiceNote) {
-    alertKey = ShellM['product_kit.voice.report_required'];
+  const submissionClient = client;
+  const clip =
+    submissionClient.supportsVoiceReports === true ? voiceNote : null;
+  if (!text && !clip) {
+    alertKey = supportsVoiceReports
+      ? ShellM['product_kit.voice.report_required']
+      : ShellM['product_kit.report_problem.tell_us_what_happened'];
     return;
   }
   sending = true;
@@ -128,9 +138,9 @@ async function submit(event: SubmitEvent) {
         base64: await blobToBase64(screenshot),
       };
     }
-    const audio = voiceNote ? await voiceMedia(voiceNote) : undefined;
+    const audio = clip ? await voiceMedia(clip) : undefined;
     refreshDiagnostics();
-    const result = await client.submit({
+    const result = await submissionClient.submit({
       category,
       description: text,
       ...(clientInfo ? { clientInfo } : {}),
@@ -199,15 +209,17 @@ const translatedheading = $derived(
           <input type="file" aria-label={shellT(ShellM['product_kit.report_problem.screenshot_optional'])} accept={ACCEPTED_IMAGES.join(',')} onchange={pickScreenshot} />
         </span>
       </label>
-      <VoiceNoteInput
-        bind:voiceNote
-        bind:busy={recording}
-        {active}
-        disabled={sending}
-        canTranscribe={!description.trim()}
-        transcribe={client.transcribe?.bind(client)}
-        ontranscribed={(text) => (description = text)}
-      />
+      {#if supportsVoiceReports}
+        <VoiceNoteInput
+          bind:voiceNote
+          bind:busy={recording}
+          {active}
+          disabled={sending}
+          canTranscribe={!description.trim()}
+          transcribe={client.transcribe?.bind(client)}
+          ontranscribed={(text) => (description = text)}
+        />
+      {/if}
       <label class="smrt-support-report__check">
         <input type="checkbox" bind:checked={includeDiagnostics} />
         {shellT(ShellM["product_kit.report_problem.include_diagnostics"])}
@@ -223,7 +235,11 @@ const translatedheading = $derived(
         </details>
       {/if}
       {#if alertKey}<p role="alert">{shellT(alertKey)}</p>{/if}
-      <button type="submit" disabled={sending || recording}>
+      {#if sendingVoiceOnly}
+        <p id={voiceDisclosureId}>{shellT(ShellM['product_kit.voice.report_transcription_disclosure'])}</p>
+      {/if}
+      <button type="submit" disabled={!active || sending || recording}
+        aria-describedby={sendingVoiceOnly ? voiceDisclosureId : undefined}>
         {sending ? shellT(ShellM["product_kit.report_problem.sending"]) : shellT(ShellM["product_kit.report_problem.send_report"])}
       </button>
     </form>

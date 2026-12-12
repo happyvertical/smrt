@@ -12,6 +12,8 @@ export interface Props {
   api?: SupportApi;
   basePath?: string;
   heading?: string;
+  /** Pass the host dialog visibility when its contents stay mounted. */
+  open?: boolean;
   report?: Pick<
     ReportProblemProps,
     | 'categories'
@@ -27,7 +29,7 @@ const panelCategories = [
   'bug',
   'feature_request',
 ] as const satisfies readonly SupportCategory[];
-let { api, basePath, heading, report, timeZone }: Props = $props();
+let { api, basePath, heading, open = true, report, timeZone }: Props = $props();
 const supportApi = $derived(api ?? createSupportApi({ basePath }));
 const { t } = useI18n();
 const title = $derived(heading ?? t(M['product_kit.my_requests.support']));
@@ -38,7 +40,7 @@ const requestsTitle = $derived(t(M['product_kit.my_requests.my_requests']));
 let view = $state<'report' | 'requests'>('report');
 </script>
 
-<section aria-label={title} class="smrt-support-panel__root" data-smrt-component="SupportPanel">
+<section hidden={!open} aria-label={title} class="smrt-support-panel__root" data-smrt-component="SupportPanel">
   <header>
     <h2>{title}</h2>
     <div class="smrt-support-panel__switch" role="group" aria-label={title}>
@@ -51,10 +53,10 @@ let view = $state<'report' | 'requests'>('report');
     </div>
   </header>
   <div hidden={view !== 'report'}>
-    <ReportProblem categories={panelCategories} {...report} api={supportApi} active={view === 'report'} showHeading={false} />
+    <ReportProblem categories={panelCategories} {...report} api={supportApi} active={open && view === 'report'} showHeading={false} />
   </div>
   {#if view === 'requests'}
-    <MyRequests api={supportApi} {timeZone} showHeading={false} />
+    <MyRequests api={supportApi} {timeZone} active={open} showHeading={false} />
   {/if}
 </section>
 
@@ -67,6 +69,9 @@ let view = $state<'report' | 'requests'>('report');
     gap: 1.25rem;
     max-inline-size: 42rem;
     padding: clamp(1rem, 3vw, 2rem);
+  }
+  .smrt-support-panel__root[hidden] {
+    display: none;
   }
   header, .smrt-support-panel__switch {
     display: flex;
