@@ -452,9 +452,9 @@ function localizedLevel(level: string | undefined): string {
   /* The panel and its sections use plain <button>s: give them the theme's
      control shape. smrt-ui components inside keep their own. */
   .smrt-inference-settings-panel__root :global(button:not([data-smrt-component])) {
-    min-block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-control-target-min, 0px));
+    min-block-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
     padding: var(--smrt-spacing-2, 0.5rem) var(--smrt-spacing-4, 1rem);
-    border: 1px solid var(--smrt-color-outline);
+    border: var(--smrt-hairline-strong);
     border-radius: var(--smrt-control-radius, 0.5rem);
     background: var(--smrt-color-surface);
     color: var(--smrt-color-on-surface);
@@ -471,8 +471,8 @@ function localizedLevel(level: string | undefined): string {
     filter: brightness(1.1);
   }
   .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):focus-visible) {
-    outline: 2px solid var(--smrt-color-primary);
-    outline-offset: 2px;
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):disabled) {
     opacity: var(--smrt-state-disabled, 0.55);
@@ -487,7 +487,7 @@ function localizedLevel(level: string | undefined): string {
     background: transparent;
   }
   .smrt-inference-settings-panel__tabs button[aria-selected='true'] {
-    border-block-end: 2px solid var(--smrt-color-primary);
+    border-block-end: var(--smrt-focus-ring-width) solid var(--smrt-color-primary);
     font-weight: 600;
   }
   .smrt-inference-settings-panel__flash {
