@@ -119,6 +119,7 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/records/<Model>` | the record's fields | 201 the record |
 | `GET /PUT /api/shell/records/<Model>/<id>` | PUT: changed fields | the record |
 | `DELETE /api/shell/records/<Model>/<id>` | | live: **202** `PendingApproval`, nothing is deleted until approved; draft: **200** `{ deleted: id }` |
+| `GET /m/<Model>` | | Generated model list using the shared `DataTable`. It loads up to 500 records and shows their count, sortable visible fields, record links, and actions allowed by the caller's grants. |
 | `GET /m/<Model>?where=<field>:<id>` and `/m/<Model>/new?with=<field>:<id>` | | Pages: the table filtered to the records linked to one record, and a new-record form with that link field set (saving returns to the linked record). Only a visible link field and a plain id are honored |
 | `/api/app/<route>` (any method; copy in the `x-shell-target` header) | as the app's REST | the app's generated REST (`/api/app/chores` is the app's `/api/chores`); `DELETE` answers **202** `PendingApproval`; only the app's own collection routes are served (`sync/apply`, `_changes`, `_events` and unknown collections are 404) |
 | `GET /reports`, `GET /reports/<name>` | | Saved report list and live result in the owner's saved copy; sidebar group appears when reports exist |

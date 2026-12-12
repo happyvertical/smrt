@@ -1,4 +1,12 @@
 <script lang="ts">
+import {
+  createDataTableController,
+  DataTable,
+  type DataTableColumn,
+  type DataTableCommand,
+  type DataTableSortRule,
+  type DataTableViewState,
+} from '@happyvertical/smrt-ui/data';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -36,21 +44,54 @@ let { model, description, rows, references = {} }: Props = $props();
 
 const info = $derived(description.models[model]);
 const columns = $derived(selectColumns(info));
-let sortField = $state<string | null>(null);
-let descending = $state(false);
-let sortedModel = $state<string | null>(null);
+const recordColumnId = '$record';
+const actionsColumnId = '$actions';
+const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
+  const fields: DataTableColumn<RecordRow>[] = columns.map((column) => ({
+    id: column.name,
+    label: column.label,
+    sortable: true,
+  }));
+  if (!fields.length) {
+    fields.push({ id: recordColumnId, label: singularLabel(info.label) });
+  }
+  if (canUpdate || canDelete) {
+    fields.push({
+      id: actionsColumnId,
+      label: shellT(ShellM['app_shell.record_list.actions']),
+      role: 'action',
+    });
+  }
+  return fields;
+});
+const initialTableState = createDataTableController().getState();
+let sort = $state<DataTableSortRule>();
+let sortedModel = $state<string>();
 $effect.pre(() => {
   if (sortedModel !== model) {
     sortedModel = model;
-    sortField = null;
-    descending = false;
+    sort = undefined;
   }
 });
+const sortedColumn = $derived(
+  columns.find((column) => column.name === sort?.columnId),
+);
+const tableState = $derived({
+  ...initialTableState,
+  sorting: sort && sortedColumn ? [sort] : [],
+});
+const descending = $derived(sort?.direction === 'desc');
+const tableCaption = $derived(
+  `${info.label}, ${
+    sortedColumn
+      ? `${sortedColumn.label}, ${descending ? shellT(ShellM['app_shell.table.descending']) : shellT(ShellM['app_shell.table.ascending'])}`
+      : shellT(ShellM['app_shell.record_list.newest_first'])
+  }`,
+);
 const sorted = $derived.by(() => {
   const ordered = orderRows(info, rows);
-  if (!sortField || !info.fields[sortField]) return ordered;
-  const field = sortField;
-  const def = info.fields[field];
+  if (!sortedColumn) return ordered;
+  const { name: field, def } = sortedColumn;
   return ordered.sort((a, b) => {
     const x = a[field],
       y = b[field];
@@ -75,11 +116,10 @@ const sorted = $derived.by(() => {
     return descending ? -compared : compared;
   });
 });
-function sort(name: string) {
-  if (sortField === name) descending = !descending;
-  else {
-    sortField = name;
-    descending = false;
+function changeTableState(next: DataTableViewState, command: DataTableCommand) {
+  if (command.type === 'toggleSorting') {
+    // A Shift activation can propose multiple rules. Use the activated column.
+    sort = next.sorting.find((rule) => rule.columnId === command.columnId);
   }
 }
 const lookup = $derived(indexReferences(references));
@@ -88,6 +128,10 @@ const base = $derived(modelHref(model));
 const canCreate = $derived(can(description, model, 'create'));
 const canUpdate = $derived(can(description, model, 'update'));
 const canDelete = $derived(can(description, model, 'delete'));
+
+function recordHref(row: RecordRow) {
+  return `${base}/${encodeURIComponent(row.id)}`;
+}
 
 let target: RecordRow | null = $state(null);
 let deleting = $state(false);
@@ -118,6 +162,34 @@ async function confirmDelete() {
 }
 </script>
 
+{#snippet recordLink(row: RecordRow, text?: string)}
+  <a class="smrt-app-shell__link" href={recordHref(row)} data-smrt-part="link">
+    {text || recordLabel(info, row)}
+  </a>
+{/snippet}
+
+{#snippet rowActions(row: RecordRow)}
+  <div class="smrt-record-list__actions" data-smrt-part="actions">
+    {#if canUpdate}
+      <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={recordHref(row)} data-smrt-part="trigger">
+        {shellT(ShellM['app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
+      </a>
+    {/if}
+    {#if canDelete}
+      <button
+        type="button"
+        class="smrt-app-shell__btn smrt-app-shell__btn-small smrt-app-shell__btn-danger"
+        onclick={() => {
+          deleteError = '';
+          target = row;
+        }} data-smrt-part="trigger"
+      >
+        {shellT(ShellM['app_shell.record_list.delete'])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
+      </button>
+    {/if}
+  </div>
+{/snippet}
+
 {#if pending}
   <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status" data-smrt-part="status">
     {shellT(ShellM["app_shell.record_list.waiting_for_your_approval"])} {pending.summary}{shellT(ShellM["app_shell.record_list.nothing_is_deleted_yet"])}
@@ -134,56 +206,33 @@ async function confirmDelete() {
     {/if}
   </div>
 {:else}
-  <div class="smrt-app-shell__tablewrap" data-smrt-part="body">
-    <table class="smrt-app-shell__table" data-smrt-part="table">
-      <caption class="smrt-record-list__sr-only" data-smrt-part="label">{info.label}, {sortField ? `${columns.find((column) => column.name === sortField)?.label ?? sortField}, ${descending ? shellT(ShellM['app_shell.table.descending']) : shellT(ShellM['app_shell.table.ascending'])}` : shellT(ShellM["app_shell.record_list.newest_first"])}</caption>
-      <thead>
-        <tr>
-          {#each columns as col (col.name)}<th scope="col" aria-sort={sortField === col.name ? descending ? 'descending' : 'ascending' : 'none'}><button class="smrt-app-shell__btn smrt-app-shell__btn-small" data-smrt-part="trigger" onclick={() => sort(col.name)}>{col.label}</button></th>{/each}
-          <th scope="col" class="smrt-record-list__sr-only" data-smrt-part="label">{shellT(ShellM["app_shell.record_list.actions"])}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each sorted as row (row.id)}
-          <tr>
-            {#each columns as col, c (col.name)}
-              <td>
-                {#if c === 0}
-                  <a class="smrt-app-shell__link" href="{base}/{encodeURIComponent(row.id)}" data-smrt-part="link">
-                    {cellText(col.def, row[col.name], description.models, lookup) ||
-                      recordLabel(info, row)}
-                  </a>
-                {:else}
-                  {cellText(col.def, row[col.name], description.models, lookup)}
-                {/if}
-              </td>
-            {/each}
-            {#if columns.length === 0}
-              <td><a class="smrt-app-shell__link" href="{base}/{encodeURIComponent(row.id)}" data-smrt-part="link">{recordLabel(info, row)}</a></td>
-            {/if}
-            <td class="smrt-app-shell__row-actions" data-smrt-part="actions">
-              {#if canUpdate}
-              <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href="{base}/{encodeURIComponent(row.id)}" data-smrt-part="trigger">
-                {shellT(ShellM["app_shell.record_list.edit"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
-              </a>
-              {/if}
-              {#if canDelete}
-              <button
-                type="button"
-                class="smrt-app-shell__btn smrt-app-shell__btn-small smrt-app-shell__btn-danger"
-                onclick={() => {
-                  deleteError = '';
-                  target = row;
-                }} data-smrt-part="trigger"
-              >
-                {shellT(ShellM["app_shell.record_list.delete"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
-              </button>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  <div class="smrt-record-list__table">
+    <DataTable
+      data={sorted}
+      columns={tableColumns}
+      rowKey="id"
+      caption={tableCaption}
+      sortable
+      manualSorting
+      sortClearable={false}
+      state={tableState}
+      onStateChange={changeTableState}
+    >
+      {#snippet cell({ column, row })}
+        {#if column.id === actionsColumnId}
+          {@render rowActions(row)}
+        {:else if column.id === recordColumnId}
+          {@render recordLink(row)}
+        {:else}
+          {@const text = cellText(info.fields[column.id], row[column.id], description.models, lookup)}
+          {#if column.id === columns[0]?.name}
+            {@render recordLink(row, text)}
+          {:else}
+            {text}
+          {/if}
+        {/if}
+      {/snippet}
+    </DataTable>
   </div>
 {/if}
 
@@ -219,13 +268,24 @@ async function confirmDelete() {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-record-list__table {
+    margin-block-start: var(--smrt-spacing-lg, 1rem);
+  }
+  .smrt-record-list__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--smrt-spacing-xs, 0.25rem);
+  }
   .smrt-record-list__methods {
     margin-block-start: var(--smrt-spacing-xl, 1.5rem);
   }
-  .smrt-record-list__sr-only {
+  .smrt-record-list__sr-only,
+  .smrt-record-list__table :global(caption[data-smrt-part='caption']) {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;

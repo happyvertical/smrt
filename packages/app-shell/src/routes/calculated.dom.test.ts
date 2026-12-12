@@ -115,8 +115,10 @@ it('sorts calculated columns numerically and displays formatted values', async (
     },
   });
   await tick();
-  [...container.querySelectorAll<HTMLButtonElement>('th button')]
-    .find((b) => b.textContent === 'Total')
+  container
+    .querySelector<HTMLButtonElement>(
+      'th button[aria-label="Sort Total ascending"]',
+    )
     ?.click();
   await tick();
   expect(container.querySelector('tbody tr')?.textContent).toContain('Second');
@@ -197,9 +199,9 @@ it('sorts dates chronologically and money numerically in both directions, with n
       cell.textContent?.trim(),
     );
   for (const label of ['When', 'Price']) {
-    const button = [
-      ...container.querySelectorAll<HTMLButtonElement>('th button'),
-    ].find((b) => b.textContent === label);
+    const button = container.querySelector<HTMLButtonElement>(
+      `th button[aria-label="Sort ${label} ascending"]`,
+    );
     button?.click();
     await tick();
     expect(names()).toEqual(['Empty', 'Earlier', 'Later']);
@@ -231,8 +233,10 @@ it('resets sorting when navigating to another model with different fields', asyn
   });
   try {
     await tick();
-    [...container.querySelectorAll<HTMLButtonElement>('th button')]
-      .find((b) => b.textContent === 'Name')
+    container
+      .querySelector<HTMLButtonElement>(
+        'th button[aria-label="Sort Name ascending"]',
+      )
       ?.click();
     await tick();
     list.$set({
