@@ -196,6 +196,13 @@ engine preflight and migration guards remain in place.
 
 ## Related records on the record page (#5064)
 
+A fixed reference in the read-only details links to its target profile when
+the viewer can read the exact target (#6207). The loader uses the live host
+and caller of the record GET for each visible fixed reference and returns
+only the link label and local path. This works beyond the edit selector's
+first 500 options. A missing, inaccessible or unsupported target keeps the
+existing text display.
+
 Reuse check: the intent index was read; `smrt-dev-mcp review` was unavailable
 (server down). Reused `cellText`, `indexReferences`, `orderByCreated`,
 `loadRecords`, `hostFor` and the shell records route. The route gained an

@@ -44,6 +44,8 @@ interface Props {
   record?: RecordRow | null;
   /** Records of the models this one refers to, by model name. */
   references?: Record<string, RecordRow[]>;
+  /** Exact readable record profiles, keyed by the source field. */
+  referenceLinks?: Record<string, { href: string; label: string }>;
   /** Values a new record starts with (link fields set from a related tab). */
   prefill?: Record<string, string>;
   /** Where to go after a new record is saved; default its table. */
@@ -55,6 +57,7 @@ let {
   description,
   record = null,
   references = {},
+  referenceLinks = {},
   prefill = {},
   returnTo = null,
 }: Props = $props();
@@ -198,9 +201,16 @@ function askDelete() {
     <dl class="smrt-record-form__grid">
       {#each specs as spec (spec.name)}
         {@const field = info.fields[spec.name]}
+        {@const link = Object.hasOwn(referenceLinks, spec.name) ? referenceLinks[spec.name] : undefined}
         <div class="smrt-record-form__item">
           <dt class="smrt-app-shell__muted">{spec.label}</dt>
-          <dd>{shown(field, record[spec.name])}</dd>
+          <dd>
+            {#if link}
+              <a class="smrt-app-shell__link" href={link.href}>{link.label}</a>
+            {:else}
+              {shown(field, record[spec.name])}
+            {/if}
+          </dd>
         </div>
       {/each}
     </dl>
