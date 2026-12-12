@@ -71474,6 +71474,14 @@
           "previousSourceSha256": "7c2a3dc6d25bff6ee4fcd67eddcbc7ecdb8a5f265a7736ff0c120a098d421f43",
           "sourceSha256": "baaaf74fb9fb3509f64241694e099812de004bcb0d2d6b1f03030dd84ee56875",
           "rationale": "The compression producer carries the full canonical Planner inventory with the new Projects locale pairs."
+        },
+        {
+          "method": "Deterministic catalog regeneration from public package outputs",
+          "producer": "node scripts/generate-planner-compressed-catalogs.mjs",
+          "check": "node scripts/check-planner-catalog-codec.mjs",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "previousSourceSha256": "ea3ca8cce57258e238cde751fdf11aaf94e9d21b475f55253d9ce9cae9ed502f",
+          "sourceSha256": "d1f7e392e79e3218b8f5bc12a31c90c2b3c5688efb4b8e0a81faa510a16f1438"
         }
       ],
       "sourceTags": [
@@ -71482,7 +71490,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "ea3ca8cce57258e238cde751fdf11aaf94e9d21b475f55253d9ce9cae9ed502f"
+      "currentSourceSha256": "d1f7e392e79e3218b8f5bc12a31c90c2b3c5688efb4b8e0a81faa510a16f1438"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -71602,6 +71610,14 @@
           "previousSourceSha256": "c6109bd23ec05bd6db96d97a825bccf09b515780d654caa3f90101c8c7bb5847",
           "sourceSha256": "4543b8f7f31693a07808dc484a7775a79879c5cc3d8e863c7911322cce73b04c",
           "rationale": "The stock producer binds the changed Projects leaf and the built Planner selection source."
+        },
+        {
+          "method": "Deterministic catalog regeneration from public package outputs",
+          "producer": "node scripts/generate-planner-stock-catalog.mjs",
+          "check": "node scripts/generate-planner-stock-catalog.mjs --check",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "previousSourceSha256": "8d57521eafeb23d7b99e34b290e8488a9d7914a2cf42245a4234e979464199ea",
+          "sourceSha256": "af7f65f633b68b1e6fb8889a91f989503f8825d2b0f9fca7c6840d3c0fd0a86d"
         }
       ],
       "sourceTags": [
@@ -71610,7 +71626,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "8d57521eafeb23d7b99e34b290e8488a9d7914a2cf42245a4234e979464199ea"
+      "currentSourceSha256": "af7f65f633b68b1e6fb8889a91f989503f8825d2b0f9fca7c6840d3c0fd0a86d"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -72091,13 +72107,21 @@
             "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
             "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
           ]
+        },
+        {
+          "method": "Deterministic catalog regeneration from public package outputs",
+          "producer": "node scripts/generate-planner-stock-catalog.mjs",
+          "check": "node scripts/generate-planner-stock-catalog.mjs --check",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "previousSourceSha256": "ad10ca0c09987c41a67adcde813de7b403a25496b844ff52cd0ce6e655cb19ca",
+          "sourceSha256": "b51e6c3293928c13ae59021c83c3b6f2cd7af1433e272e6364f6796bbd630283"
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "ad10ca0c09987c41a67adcde813de7b403a25496b844ff52cd0ce6e655cb19ca"
+      "currentSourceSha256": "b51e6c3293928c13ae59021c83c3b6f2cd7af1433e272e6364f6796bbd630283"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ingestion.generated.ts",
@@ -72180,12 +72204,20 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Deterministic catalog regeneration from public package outputs",
+          "producer": "node scripts/generate-planner-stock-catalog.mjs",
+          "check": "node scripts/generate-planner-stock-catalog.mjs --check",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "previousSourceSha256": "3eb93b726fcec6bdcef2ca79986f75c8b9c4eb6d773de57457d86fed23384db6",
+          "sourceSha256": "f7efbba6858733dfb369dc2de4d1be8eae9f20b0be3b8d82d7cea2b9fbcc5a94"
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "3eb93b726fcec6bdcef2ca79986f75c8b9c4eb6d773de57457d86fed23384db6"
+      "currentSourceSha256": "f7efbba6858733dfb369dc2de4d1be8eae9f20b0be3b8d82d7cea2b9fbcc5a94"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ledgers.generated.ts",
@@ -72365,6 +72397,25 @@
         "integration-source-review"
       ],
       "currentSourceSha256": "7805686e528a9c48a6b926c5d15a7ec78f015d191c842eedda17ac3276dc68a2"
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "generated",
+      "rationale": "Complete canonical Product Kit leaf data selected from the public Node catalog by Planner’s production dependency graph. Original package identity and English/Spanish records are retained.",
+      "evidence": [
+        {
+          "method": "Deterministic Planner stock catalog regeneration from the public pure leaf",
+          "producer": "node scripts/generate-planner-stock-catalog.mjs",
+          "check": "node scripts/generate-planner-stock-catalog.mjs --check",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "sourceSha256": "df66be3b847d1ae87686d3a386b32a79747a7ac02cae8b77521c50b3b61009bd"
+        }
+      ],
+      "sourceTags": [
+        "starter-recipe-catalog-regeneration"
+      ],
+      "currentSourceSha256": "df66be3b847d1ae87686d3a386b32a79747a7ac02cae8b77521c50b3b61009bd"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/products.generated.ts",
@@ -72715,12 +72766,20 @@
           "widgetBytes": 5499959,
           "widgetBudget": 5500000,
           "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
+        },
+        {
+          "method": "Deterministic catalog regeneration from public package outputs",
+          "producer": "node scripts/generate-planner-stock-catalog.mjs",
+          "check": "node scripts/generate-planner-stock-catalog.mjs --check",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "previousSourceSha256": "d2af85ce81d001e4af44a69ceada14da2c1bf04f9c7c70865f4cef35a8ec367c",
+          "sourceSha256": "9bbb072fc488e3eeb282176aef4a1712f731146d5a82e65099c011e5334291c8"
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d2af85ce81d001e4af44a69ceada14da2c1bf04f9c7c70865f4cef35a8ec367c"
+      "currentSourceSha256": "9bbb072fc488e3eeb282176aef4a1712f731146d5a82e65099c011e5334291c8"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -72795,12 +72854,22 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Deterministic catalog regeneration from public package outputs",
+          "producer": "node scripts/generate-planner-stock-catalog.mjs",
+          "check": "node scripts/generate-planner-stock-catalog.mjs --check",
+          "sourceHead": "f63d3e05c2900b95cc7905aaa8e4d479bf453e78",
+          "previousSourceSha256": "b38f17b7d3ffa630826331d73140add93076defaa13235d69e470bdddc1825aa",
+          "sourceSha256": "10dfe5c25304bf9789b79b397db5c07b571389d9f79e07ba33b4c8533de35158",
+          "upstreamSource": "68daebe7e9",
+          "rationale": "Current main owns the eight Carousel keys in each locale. Normal whole-catalog regeneration includes those 16 records with no removals."
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "b38f17b7d3ffa630826331d73140add93076defaa13235d69e470bdddc1825aa"
+      "currentSourceSha256": "10dfe5c25304bf9789b79b397db5c07b571389d9f79e07ba33b4c8533de35158"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/users.generated.ts",

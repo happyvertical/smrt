@@ -3,8 +3,8 @@
   "packageCount": 91,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 19517,
-  "spanish": 19517,
+  "english": 19555,
+  "spanish": 19555,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1067,
-      "spanish": 1067
+      "english": 1097,
+      "spanish": 1097
     },
     "approvals": {
       "kind": "interface",
@@ -363,8 +363,8 @@
     },
     "smrt-ui": {
       "kind": "interface",
-      "english": 660,
-      "spanish": 660
+      "english": 668,
+      "spanish": 668
     },
     "smrt-web": {
       "kind": "framework",

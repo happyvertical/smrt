@@ -24580,6 +24580,13 @@
       ]
     },
     {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "starter-recipe-catalog-regeneration"
+      ]
+    },
+    {
       "path": "packages/planner/src/lib/i18n/catalog.stock/products.generated.ts",
       "owner": "integration-new-source-review",
       "sourceTags": [
