@@ -9,6 +9,7 @@ import type {
   SupportReplyResponse,
   SupportSubmissionView,
   SupportSubmitResponse,
+  SupportTranscribeResponse,
   SupportUserSubmissionsResponse,
 } from '@happyvertical/smrt-support-contract';
 
@@ -32,6 +33,8 @@ export const SUPPORT_CATEGORY_LABELS: Record<SupportCategory, string> = {
 
 export const DEFAULT_SUPPORT_API_PATH = '/api/support';
 const GUEST_HEADER = 'x-support-guest-token';
+const browserTokenStores = new Map<string, TokenStore>();
+const guestRenewals = new WeakMap<TokenStore, Promise<void>>();
 
 export interface SupportMedia {
   mimeType: string;
@@ -47,6 +50,7 @@ export interface SubmitSupportInput {
   clientInfo?: { version?: string; platform?: string; build?: string };
   diagnostics?: Record<string, unknown>;
   screenshot?: SupportMedia;
+  voiceNote?: SupportMedia;
 }
 
 export interface TokenStore {
@@ -84,10 +88,16 @@ export class SupportClientError extends Error {
 }
 
 export interface SupportApi {
+  /** Opt in only when `submit` persists its `voiceNote` attachment. */
+  supportsVoiceReports?: boolean;
+  /** Share an opaque token across wrappers only while the route and caller stay the same. */
+  retryScope?: object;
   status(): Promise<{ enabled: boolean }>;
   submit(
     input: SubmitSupportInput,
   ): Promise<SupportSubmitResponse & { transcript?: string }>;
+  /** Draft transcription when the relay exposes `/transcribe`. */
+  transcribe?(voiceNote: SupportMedia): Promise<SupportTranscribeResponse>;
   list(): Promise<SupportUserSubmissionsResponse>;
   get(submissionId: string): Promise<SupportSubmissionView>;
   reply(
@@ -95,6 +105,13 @@ export interface SupportApi {
     body: string,
     messageId?: string,
   ): Promise<SupportReplyResponse>;
+  /** Optional so existing text-only client implementations keep working. */
+  replyWithVoice?(
+    submissionId: string,
+    body: string,
+    voiceNote: SupportMedia,
+    messageId?: string,
+  ): Promise<SupportReplyResponse & { transcript?: string }>;
 }
 
 export function createMemoryTokenStore(): TokenStore {
@@ -108,28 +125,43 @@ export function createMemoryTokenStore(): TokenStore {
 }
 
 function createDefaultTokenStore(basePath: string): TokenStore {
+  if (typeof window === 'undefined') return createMemoryTokenStore();
+
+  const existing = browserTokenStores.get(basePath);
+  if (existing) return existing;
+
   const key = `support-guest-token:${basePath}`;
   const memory = createMemoryTokenStore();
-  return {
+  let storageWritable = true;
+  const store: TokenStore = {
     get() {
-      const cached = memory.get();
-      if (cached) return cached;
       try {
-        return globalThis.localStorage?.getItem(key) ?? null;
+        if (storageWritable && globalThis.localStorage) {
+          const token = globalThis.localStorage.getItem(key);
+          memory.set(token);
+          return token;
+        }
       } catch {
-        return null;
+        // Storage can be blocked by the browser.
       }
+      return memory.get();
     },
     set(value) {
       memory.set(value);
       try {
-        if (value) globalThis.localStorage?.setItem(key, value);
-        else globalThis.localStorage?.removeItem(key);
+        const storage = globalThis.localStorage;
+        if (storage) {
+          if (value) storage.setItem(key, value);
+          else storage.removeItem(key);
+          storageWritable = true;
+        }
       } catch {
-        // Storage may be blocked; the in-memory copy still works.
+        storageWritable = false;
       }
     },
   };
+  browserTokenStores.set(basePath, store);
+  return store;
 }
 
 export function newSupportId(prefix: string): string {
@@ -153,10 +185,10 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     method: string,
     path: string,
     body?: unknown,
+    token = store.get(),
   ): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    const token = store.get();
     if (token) headers[GUEST_HEADER] = token;
     return doFetch(`${base}${path}`, {
       method,
@@ -179,8 +211,8 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     return new SupportClientError(res.status, code, message);
   }
 
-  async function startGuest(): Promise<void> {
-    const res = await send('POST', '/guest-session', {});
+  async function startGuest(rejectedToken: string | null): Promise<void> {
+    const res = await send('POST', '/guest-session', {}, rejectedToken);
     if (!res.ok) throw await toError(res);
     const session = (await res.json()) as { guestToken?: unknown };
     if (typeof session.guestToken !== 'string') {
@@ -190,7 +222,20 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         'Could not start a support session',
       );
     }
-    store.set(session.guestToken);
+    if (store.get() === rejectedToken) store.set(session.guestToken);
+  }
+
+  async function renewGuest(rejectedToken: string | null): Promise<void> {
+    const current = store.get();
+    if (current && current !== rejectedToken) return;
+    let renewal = guestRenewals.get(store);
+    if (!renewal) {
+      renewal = startGuest(rejectedToken).finally(() => {
+        guestRenewals.delete(store);
+      });
+      guestRenewals.set(store, renewal);
+    }
+    await renewal;
   }
 
   async function call<T>(
@@ -198,9 +243,10 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     path: string,
     body?: unknown,
   ): Promise<T> {
-    let res = await send(method, path, body);
+    const token = store.get();
+    let res = await send(method, path, body, token);
     if (res.status === 401 && allowGuest) {
-      await startGuest();
+      await renewGuest(token);
       res = await send(method, path, body);
     }
     if (!res.ok) throw await toError(res);
@@ -208,6 +254,7 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
   }
 
   return {
+    supportsVoiceReports: true,
     async status() {
       const res = await send('GET', '/status');
       if (!res.ok) throw await toError(res);
@@ -218,6 +265,9 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         ...input,
         submissionId: input.submissionId ?? newSupportId('sub'),
       });
+    },
+    transcribe(voiceNote) {
+      return call('POST', '/transcribe', voiceNote);
     },
     list() {
       return call('GET', '/requests');
@@ -230,6 +280,13 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         'POST',
         `/requests/${encodeURIComponent(submissionId)}/messages`,
         { body, messageId: messageId ?? newSupportId('msg') },
+      );
+    },
+    replyWithVoice(submissionId, body, voiceNote, messageId) {
+      return call(
+        'POST',
+        `/requests/${encodeURIComponent(submissionId)}/messages`,
+        { body, voiceNote, messageId: messageId ?? newSupportId('msg') },
       );
     },
   };

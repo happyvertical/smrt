@@ -15,7 +15,14 @@ import type {
   SupportSubmissionView,
   SupportUserSubmissionSummary,
 } from '@happyvertical/smrt-support-contract';
-import { createSupportApi, type SupportApi } from './api.js';
+import {
+  createSupportApi,
+  newSupportId,
+  type SupportApi,
+  type SupportMedia,
+} from './api.js';
+import VoiceNoteInput from './VoiceNoteInput.svelte';
+import { voiceMedia } from './voice-media.js';
 
 export interface Props {
   /** A shared client. Default: one built from `basePath` and `fetch`. */
@@ -24,6 +31,10 @@ export interface Props {
   basePath?: string;
   fetch?: typeof fetch;
   heading?: string;
+  /** Show the visible heading above this section. */
+  showHeading?: boolean;
+  /** Set false when hidden to release the microphone while preserving the draft. */
+  active?: boolean;
   /** Explicit display time zone; defaults to UTC. */
   timeZone?: string;
 }
@@ -41,6 +52,8 @@ let {
   basePath,
   fetch: fetchImpl,
   heading,
+  showHeading = true,
+  active = true,
   timeZone = 'UTC',
 }: Props = $props();
 
@@ -48,13 +61,29 @@ const client: SupportApi = $derived(
   api ?? createSupportApi({ basePath, fetch: fetchImpl }),
 );
 
+const voiceDisclosureId = $props.id();
 let requests = $state<SupportUserSubmissionSummary[]>([]);
 let loading = $state(true);
 let alertKey = $state<SupportAlertKey | null>(null);
 let openId = $state<string | null>(null);
 let detail = $state<SupportSubmissionView | null>(null);
 let replyText = $state('');
+let voiceNote = $state<Blob | null>(null);
+let recording = $state(false);
+let openAttempt = 0;
 let sending = $state(false);
+const supportsVoiceReplies = $derived(!!client.replyWithVoice);
+const voiceUnavailable = $derived(!!voiceNote && !supportsVoiceReplies);
+let pendingReply:
+  | {
+      retryScope: object;
+      submissionId: string;
+      text: string;
+      clip: Blob | null;
+      audio?: SupportMedia;
+      messageId: string;
+    }
+  | undefined;
 
 async function load() {
   loading = true;
@@ -72,17 +101,24 @@ async function load() {
 }
 
 async function open(submissionId: string) {
-  if (openId === submissionId) {
+  if (sending) return;
+  const attempt = ++openAttempt;
+  const previous = openId;
+  pendingReply = undefined;
+  replyText = '';
+  voiceNote = null;
+  detail = null;
+  alertKey = null;
+  if (previous === submissionId) {
     openId = null;
-    detail = null;
     return;
   }
   openId = submissionId;
-  detail = null;
-  alertKey = null;
   try {
-    detail = await client.get(submissionId);
+    const item = await client.get(submissionId);
+    if (attempt === openAttempt) detail = item;
   } catch (caught) {
+    if (attempt !== openAttempt) return;
     alertKey = supportErrorKey(
       caught,
       ShellM['product_kit.my_requests.could_not_open_this_request'],
@@ -93,13 +129,54 @@ async function open(submissionId: string) {
 async function sendReply(event: SubmitEvent) {
   event.preventDefault();
   const text = replyText.trim();
-  if (!openId || !text || sending) return;
+  const submissionId = openId;
+  const submissionClient = client;
+  const retryScope = submissionClient.retryScope ?? submissionClient;
+  const sendVoice = submissionClient.replyWithVoice;
+  const clip = voiceNote;
+  if (
+    !active ||
+    !submissionId ||
+    sending ||
+    recording ||
+    voiceUnavailable ||
+    (!text && !clip)
+  )
+    return;
   sending = true;
   alertKey = null;
   try {
-    await client.reply(openId, text);
+    if (
+      pendingReply?.retryScope !== retryScope ||
+      pendingReply.submissionId !== submissionId ||
+      pendingReply.text !== text ||
+      pendingReply.clip !== clip
+    ) {
+      pendingReply = {
+        retryScope,
+        submissionId,
+        text,
+        clip,
+        audio: clip ? await voiceMedia(clip) : undefined,
+        messageId: newSupportId('msg'),
+      };
+    }
+    const { audio, messageId } = pendingReply;
+    if (audio && sendVoice) {
+      await sendVoice.call(
+        submissionClient,
+        submissionId,
+        text,
+        audio,
+        messageId,
+      );
+    } else {
+      await submissionClient.reply(submissionId, text, messageId);
+    }
+    pendingReply = undefined;
     replyText = '';
-    detail = await client.get(openId);
+    voiceNote = null;
+    detail = await client.get(submissionId);
     await load();
   } catch (caught) {
     alertKey = supportErrorKey(
@@ -126,7 +203,7 @@ const translatedheading = $derived(
   class="smrt-support-requests__root"
   data-smrt-component="MyRequests"
 >
-  <h2>{translatedheading}</h2>
+  {#if showHeading}<h2>{translatedheading}</h2>{/if}
   {#if alertKey}<p role="alert">{shellT(alertKey)}</p>{/if}
   {#if loading}
     <p role="status">{shellT(ShellM["product_kit.my_requests.loading"])}</p>
@@ -139,6 +216,7 @@ const translatedheading = $derived(
           <button
             type="button"
             aria-expanded={openId === item.submissionId}
+            disabled={sending}
             onclick={() => open(item.submissionId)}
           >
             <span>{item.subject}</span>
@@ -158,6 +236,14 @@ const translatedheading = $derived(
                       {entry.direction === 'outbound' ? shellT(ShellM["product_kit.my_requests.support"]) : shellT(ShellM["product_kit.my_requests.you"])}
                     </strong>
                     <p>{entry.body}</p>
+                    {#each entry.attachments ?? [] as attachment (attachment.id)}
+                      {#if attachment.kind === 'audio'}
+                        <p>{shellT(ShellM['product_kit.voice.attached'])}</p>
+                        {#if attachment.transcript && attachment.transcript !== entry.body}
+                          <p>{attachment.transcript}</p>
+                        {/if}
+                      {/if}
+                    {/each}
                     <time datetime={entry.occurredAt}>{formatSupportDate(entry.occurredAt,shellI18n.locale,timeZone,shellT)}</time>
                   </li>
                 {/each}
@@ -171,7 +257,25 @@ const translatedheading = $derived(
                     maxlength="8000"
                   ></textarea>
                 </label>
-                <button type="submit" disabled={sending || !replyText.trim()}>
+                {#if supportsVoiceReplies || voiceNote}
+                  <VoiceNoteInput
+                    bind:voiceNote
+                    bind:busy={recording}
+                    {active}
+                    canAttach={supportsVoiceReplies}
+                    disabled={sending}
+                    canTranscribe={!replyText.trim()}
+                    transcribe={client.transcribe?.bind(client)}
+                    ontranscribed={(text) => (replyText = text)}
+                  />
+                {/if}
+                {#if voiceNote}
+                  <p id={voiceDisclosureId}>
+                    {shellT(voiceUnavailable ? ShellM['product_kit.voice.capability_lost'] : ShellM['product_kit.voice.reply_transcription_disclosure'])}
+                  </p>
+                {/if}
+                <button type="submit" disabled={!active || sending || recording || voiceUnavailable || (!replyText.trim() && !voiceNote)}
+                  aria-describedby={voiceNote ? voiceDisclosureId : undefined}>
                   {sending ? shellT(ShellM["product_kit.my_requests.sending"]) : shellT(ShellM["product_kit.my_requests.send_reply"])}
                 </button>
               </form>
@@ -201,7 +305,15 @@ const translatedheading = $derived(
   }
   form {
     display: grid;
-    gap: 0.5rem;
+    gap: 0.75rem;
+  }
+  label {
+    display: grid;
+    gap: 0.25rem;
+  }
+  textarea {
+    box-sizing: border-box;
+    inline-size: 100%;
   }
 }
 @layer smrt.theme {
