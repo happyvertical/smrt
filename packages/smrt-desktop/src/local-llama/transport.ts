@@ -1,0 +1,163 @@
+import { request } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { LocalTextRequest } from '../local-inference/index.js';
+
+export interface LlamaEndpoint {
+  socketPath: string;
+  apiKey: string;
+  model: string;
+}
+
+type Route = '/health' | '/props' | '/v1/chat/completions';
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+async function jsonRequest(
+  endpoint: LlamaEndpoint,
+  path: Route,
+  signal: AbortSignal,
+  body?: object,
+): Promise<{ status: number; body: unknown }> {
+  const payload = body && JSON.stringify(body);
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        socketPath: endpoint.socketPath,
+        path,
+        method: payload ? 'POST' : 'GET',
+        agent: false,
+        signal,
+        headers: {
+          host: '127.0.0.1',
+          authorization: `Bearer ${endpoint.apiKey}`,
+          ...(payload
+            ? {
+                'content-type': 'application/json',
+                'content-length': Buffer.byteLength(payload),
+              }
+            : {}),
+        },
+      },
+      (res) => {
+        let bytes = 0;
+        const chunks: Buffer[] = [];
+        res.on('error', reject);
+        res.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > 256 * 1024) {
+            req.destroy(
+              new Error('Local inference response exceeds its limit.'),
+            );
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          try {
+            resolve({
+              status: res.statusCode ?? 0,
+              body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+            });
+          } catch {
+            reject(new Error('Invalid local inference response.'));
+          }
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end(payload);
+  });
+}
+
+/** Match the existing local OpenAI chat mapping (system/user, max_tokens,
+ * assistant content, finish_reason) through the private socket transport. */
+export async function chat(
+  endpoint: LlamaEndpoint,
+  input: LocalTextRequest,
+  signal: AbortSignal,
+  allowLength = false,
+): Promise<{ text: string }> {
+  const response = await jsonRequest(endpoint, '/v1/chat/completions', signal, {
+    model: endpoint.model,
+    messages: [
+      { role: 'system', content: input.system },
+      { role: 'user', content: input.prompt },
+    ],
+    max_tokens: input.maxOutputTokens,
+    temperature: 0,
+    stream: false,
+  });
+  const body = record(response.body);
+  const choices = Array.isArray(body.choices) ? body.choices : [];
+  const choice = record(choices[0]);
+  const message = record(choice.message);
+  if (
+    response.status !== 200 ||
+    body.model !== endpoint.model ||
+    choices.length !== 1 ||
+    (choice.finish_reason !== 'stop' &&
+      !(allowLength && choice.finish_reason === 'length')) ||
+    message.role !== 'assistant' ||
+    message.tool_calls != null ||
+    message.function_call != null ||
+    typeof message.content !== 'string' ||
+    !message.content.trim()
+  ) {
+    throw new Error('Local inference returned no complete text.');
+  }
+  return { text: message.content };
+}
+
+export async function proveReadiness(
+  endpoint: LlamaEndpoint,
+  modelPath: string,
+  contextTokens: number,
+  signal: AbortSignal,
+): Promise<void> {
+  for (;;) {
+    const health = await jsonRequest(endpoint, '/health', signal).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') {
+          return null;
+        }
+        throw error;
+      },
+    );
+    if (health?.status === 200 && record(health.body).status === 'ok') break;
+    if (health && health.status !== 503) {
+      throw new Error('Unexpected local inference health response.');
+    }
+    await delay(100, undefined, { signal });
+  }
+  const props = await jsonRequest(endpoint, '/props', signal);
+  const settings = record(props.body);
+  const modalities = record(settings.modalities);
+  if (
+    props.status !== 200 ||
+    settings.model_alias !== endpoint.model ||
+    settings.model_path !== modelPath ||
+    settings.is_sleeping !== false ||
+    settings.total_slots !== 1 ||
+    record(settings.default_generation_settings).n_ctx !== contextTokens ||
+    modalities.vision !== false ||
+    modalities.video !== false ||
+    modalities.audio !== false
+  ) {
+    throw new Error('Local inference loaded unexpected model settings.');
+  }
+  // This smoke probe can end at its token limit. Consumer completions cannot.
+  await chat(
+    endpoint,
+    {
+      system: 'Reply with one short word.',
+      prompt: 'Say ready.',
+      maxOutputTokens: 8,
+    },
+    signal,
+    true,
+  );
+}

@@ -188,6 +188,29 @@ struct TauriLauncher {
     app: AppHandle,
 }
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+fn apple_bridge_executable(app: &AppHandle) -> Option<String> {
+    let enabled = app
+        .config()
+        .plugins
+        .0
+        .get("smrt-desktop")
+        .and_then(|value| value.get("appleFoundationModels"))
+        .and_then(serde_json::Value::as_bool);
+    if enabled != Some(true) {
+        return None;
+    }
+    // Tauri installs externalBin executables alongside the wrapper in
+    // Contents/MacOS. Never resolve through a resource, PATH or app data dir.
+    let path = tauri::utils::platform::current_exe()
+        .ok()?
+        .with_file_name("smrt-apple-foundation-models");
+    if !path.symlink_metadata().ok()?.is_file() {
+        return None;
+    }
+    path.to_str().map(String::from)
+}
+
 struct TauriChild {
     pid: u32,
     child: Option<CommandChild>,
@@ -216,6 +239,12 @@ impl Launcher for TauriLauncher {
             // handle (panic unwinding) kills the group.
             .set_process_group(true)
             .kill_on_drop(true);
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        let command = if let Some(executable) = apple_bridge_executable(&self.app) {
+            command.env("SMRT_DESKTOP_APPLE_BRIDGE", executable)
+        } else {
+            command
+        };
         let (mut events, child) = command.spawn().map_err(to_io)?;
         let latch = ExitLatch::default();
         let tail = OutputTail::default();

@@ -440,6 +440,16 @@ function directoryHasFiles(dir) {
   }
 }
 
+async function verifyModelBankSmoke(manifest, dataDirectory, phase, timeoutMs) {
+  if (!manifest.args.includes('app/model-bank-smoke.mjs')) return;
+  const marker = join(dataDirectory, 'model-bank-smoke-result.json');
+  await waitFor(() => {
+    try { return JSON.parse(readIfExists(marker)).phase === phase; }
+    catch { return false; }
+  }, timeoutMs, `the model bank fixture to report ${phase}`);
+  console.log(`model bank fixture: ${phase}`);
+}
+
 /** Exercise the actual manifest/executable without a display or vendor calls. */
 export async function smokeSidecar(options) {
   const { buildSidecarEnv } = await import('../../dist/index.js');
@@ -481,6 +491,10 @@ export async function smokeSidecar(options) {
         return (await seams.health(`${origin}${manifest.healthRoute}`, 500)) === 200;
       }, options.timeoutMs ?? 120000, 'packaged sidecar health', 20);
       const firstHttpMs = seams.now() - started;
+      await verifyModelBankSmoke(
+        manifest, data, run === 0 ? 'installed' : 'removed-after-restart',
+        options.timeoutMs ?? 120000,
+      );
       let tableCount;
       if (options.databaseFile) {
         const { DatabaseSync } = await import('node:sqlite');
@@ -668,6 +682,7 @@ async function main() {
         throw new Error('the data directory is empty: the app created nothing');
       }
       console.log('data directory created and not empty');
+      await verifyModelBankSmoke(manifest, dataDir, 'installed', options.timeoutMs);
 
       // This script is not the wrapper window, so it has no launch secret: the
       // owner link must refuse it, whatever else about the request is valid.

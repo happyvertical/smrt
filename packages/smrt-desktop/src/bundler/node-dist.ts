@@ -71,12 +71,33 @@ export type FetchLike = (
   init: FetchInit,
 ) => Promise<FetchResponseLike>;
 
-/** `DesktopFs` plus the one directory operation the cache needs. */
+/** A build host may use another transfer implementation on an online miss. */
+export interface NodeArchiveTransferRequest {
+  readonly url: string;
+  readonly redirect: 'error';
+  readonly version: string;
+  readonly distFile: string;
+  readonly sha256: string;
+  readonly maxBytes: number;
+  readonly signal: AbortSignal;
+  /** Private directory for this attempt only. */
+  readonly storageRoot: string;
+  /** Relative file the transfer must write inside storageRoot. */
+  readonly destination: string;
+}
+
+export type NodeArchiveTransfer = (
+  request: NodeArchiveTransferRequest,
+) => Promise<void>;
+
+/** `DesktopFs` plus directory operations for the cache and transfer staging. */
 export interface NodeDistFs extends DesktopFs {
   mkdir(
     path: string,
     options: { recursive: true; mode: number },
   ): Promise<void>;
+  mkdtemp(prefix: string): Promise<string>;
+  removeDirectory(path: string): Promise<void>;
 }
 
 export const nodeDistFs: NodeDistFs = {
@@ -84,6 +105,8 @@ export const nodeDistFs: NodeDistFs = {
   async mkdir(path, options) {
     await fsp.mkdir(path, options);
   },
+  mkdtemp: (prefix) => fsp.mkdtemp(prefix),
+  removeDirectory: (path) => fsp.rm(path, { recursive: true, force: true }),
 };
 
 export interface NodeDistLimits {
@@ -127,6 +150,7 @@ export interface AcquireNodeBinaryOptions {
    */
   readonly verifyBinary?: (binary: Buffer) => void | Promise<void>;
   readonly fetch?: FetchLike;
+  readonly nodeArchiveTransfer?: NodeArchiveTransfer;
   readonly fs?: NodeDistFs;
   /** Test seam; defaults to the committed table. */
   readonly pins?: NodePinTable;
@@ -498,6 +522,68 @@ async function downloadToCache(
   }
 }
 
+async function transferToCache(
+  context: Pick<DownloadContext, 'fs' | 'limits' | 'random'>,
+  transfer: NodeArchiveTransfer,
+  request: Pick<
+    NodeArchiveTransferRequest,
+    'url' | 'version' | 'distFile' | 'sha256'
+  >,
+  cachePath: string,
+): Promise<void> {
+  const { fs, limits, random } = context;
+  let storageRoot: string;
+  try {
+    storageRoot = await fs.mkdtemp(`${cachePath}.transfer-`);
+  } catch {
+    throw new NodeDistError('io_failed');
+  }
+  const destination = 'archive';
+  const signal = AbortSignal.timeout(limits.fetchTimeoutMs);
+  let partial: string | undefined;
+  let cleanupFailed = false;
+  try {
+    try {
+      await transfer({
+        ...request,
+        storageRoot,
+        destination,
+        redirect: 'error',
+        maxBytes: limits.maxDownloadBytes,
+        signal,
+      });
+      signal.throwIfAborted();
+    } catch (error) {
+      if (error instanceof NodeDistError) throw error;
+      throw new NodeDistError('fetch_failed');
+    }
+    const staged = await readWholeFile(
+      fs,
+      join(storageRoot, destination),
+      limits.maxDownloadBytes,
+    );
+    if (staged.kind !== 'ok') throw new NodeDistError('untrusted_file');
+    if (sha256Hex(staged.bytes) !== request.sha256) {
+      throw new NodeDistError('checksum_mismatch');
+    }
+    partial = await createTemp(fs, cachePath, staged.bytes, 0o600, random);
+    try {
+      await fs.rename(partial, cachePath);
+      partial = undefined;
+    } catch {
+      // A Windows reader can hold the cache name. The caller re-verifies it.
+    }
+  } finally {
+    if (partial !== undefined) await unlinkQuietly(fs, partial);
+    try {
+      await fs.removeDirectory(storageRoot);
+    } catch {
+      cleanupFailed = true;
+    }
+  }
+  if (cleanupFailed) throw new NodeDistError('io_failed');
+}
+
 async function* slices(bytes: Buffer): AsyncGenerator<Buffer> {
   // Small slices keep gunzip's output buffering bounded between awaits.
   const SLICE = 16 * 1024;
@@ -600,12 +686,26 @@ export async function acquireNodeBinary(
       } catch {
         throw new NodeDistError('io_failed');
       }
-      await downloadToCache(
-        { fs, fetch: options.fetch ?? defaultFetch, limits, random },
-        url,
-        cachePath,
-        pin,
-      );
+      if (options.nodeArchiveTransfer === undefined) {
+        await downloadToCache(
+          { fs, fetch: options.fetch ?? defaultFetch, limits, random },
+          url,
+          cachePath,
+          pin,
+        );
+      } else {
+        await transferToCache(
+          { fs, limits, random },
+          options.nodeArchiveTransfer,
+          {
+            url,
+            version: options.version,
+            distFile: layout.distFile,
+            sha256: pin,
+          },
+          cachePath,
+        );
+      }
       // Re-read through the same untrusted-cache path as any other use.
       cached = await readWholeFile(fs, cachePath, limits.maxDownloadBytes);
     }

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.78.3",
+  "version": "0.78.4",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -36,6 +36,10 @@
     },
     "./start": {
       "import": "./build/index.js"
+    },
+    "./local-help": {
+      "types": "./dist/lib/server/local-help-provider.d.ts",
+      "import": "./dist/lib/server/local-help-provider.js"
     },
     "./manifest": "./dist/manifest.json",
     "./i18n/catalog": {
@@ -86,6 +90,7 @@
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
+    "@happyvertical/smrt-desktop": "workspace:*",
     "@happyvertical/smrt-features": "workspace:*",
     "@happyvertical/smrt-product-kit": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",

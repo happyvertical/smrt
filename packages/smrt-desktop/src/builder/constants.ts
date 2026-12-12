@@ -18,7 +18,11 @@ export const WRAPPER_FILES: readonly string[] = Object.freeze([
   'Cargo.lock',
   'build.rs',
   'tauri.conf.json',
+  'native/apple-foundation-models.swift',
 ]);
+
+export const APPLE_FOUNDATION_MODELS_BIN =
+  'binaries/smrt-apple-foundation-models';
 
 /** Directories copied (regular files only) from the packaged wrapper. */
 export const WRAPPER_DIRS: readonly string[] = Object.freeze([

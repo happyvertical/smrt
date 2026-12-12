@@ -133,7 +133,8 @@ change on Windows leaves its old directory behind in the roaming profile.
 ### Supervisor-supplied environment
 
 `HOST`, `PORT`, `ORIGIN`, `SMRT_DATA_DIR`,
-`SMRT_DESKTOP_OWNER_LINK_SECRET` and `SMRT_DESKTOP_KEYCHAIN` are exported as
+`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`, and
+`SMRT_DESKTOP_APPLE_BRIDGE` are exported as
 `RESERVED_ENV_KEYS`. The
 supervisor sets `HOST=127.0.0.1`, `PORT` to the selected port,
 `ORIGIN=http://127.0.0.1:<port>`, `SMRT_DATA_DIR` to the absolute resolved data
@@ -323,6 +324,31 @@ for existing callers, with its original `unverified` provenance:
   unverified pin before any work: `node_pin_unverified`, exit 4. Use it for
   every bundle that will be released or signed. Packaging and signing (item 4)
   can also call `assertVerifiedNodePin(report)` on an existing report.
+
+#### Build-only archive transfer
+
+`createBundleSeams({ nodeArchiveTransfer })` lets a build tool provide an
+archive transfer for an online cache miss. The transfer receives a fixed HTTPS
+URL, the committed SHA-256, the 128 MiB ceiling, a deadline, a strict
+no-redirect policy, and an attempt-specific private staging directory. It
+must enforce those transport restrictions and write the archive to the
+requested relative path. The bundler checks the staged bytes independently, places
+the file at the usual cache path atomically, and removes the staging
+directory, including any failed transfer state. It then reads the cache via
+the same bounded, no-follow file descriptor as an offline build and extracts
+from the exact bytes it verified. Cache hits, local archives, and offline
+misses skip the transfer.
+
+The installed CLI uses the built-in transfer. SDK adoption can be qualified
+through CLI I/O injection using a verified local `@happyvertical/files/download`
+pack. To enable it for distributed builds, pin the SDK release that exports the
+entry point and generate exact byte counts for each supported release file at
+pin-update time. Count the whole artifact under the existing size ceiling
+while streaming its SHA-256, and record the size only after the digest matches
+the release pin. Keep the SHA-256 and signature provenance as the authority
+and pass the recorded size, digest, deadline, and redirect policy to
+`downloadVerifiedFile` from the CLI. Keep SDK imports on the build side so the
+desktop package root and bundler can load with Node built-ins alone.
 
 ### Output
 
@@ -769,6 +795,30 @@ and read `measurements` in `bundle-report.json`. Per-OS rows from the CI matrix 
 Normal built apps, runtimeFiles, unsigned macOS packaging and headless smoke:
 [Built-app packaging](agents/built-apps.md).
 
+### Apple Foundation Models
+
+Local desktop products can set `"appleFoundationModels": true` in
+`smrt-desktop.json`. Building the Apple silicon installer with this option
+requires Swift and the macOS 26 or newer SDK. The builder compiles the Swift
+helper alongside the wrapper and Node in `Contents/MacOS`. The macOS release
+signing job signs the helper as nested code. The wrapper still runs on its
+normal minimum OS, and Intel Mac, Windows and Linux installers omit the helper.
+
+The wrapper supplies the helper's absolute installation path to the Node
+sidecar through its reserved `SMRT_DESKTOP_APPLE_BRIDGE` environment key.
+Trusted startup code imports `createAppleFoundationModelsProvider` from
+`@happyvertical/smrt-inference/local-apple` and exposes its named status and
+text operations behind local-owner authorization. The browser receives
+readiness and answer data through the host. The helper accepts a single
+bounded request through private pipes, starts a fresh system model session
+and exits after sending the result. Cancellation and deadlines terminate
+that process.
+
+The `apple-foundation-models` system target requires macOS 26 or later,
+Apple silicon, and an enabled and ready Apple Intelligence installation.
+macOS manages the model download and readiness. The provider reports setup,
+model availability, and Apple refusal separately and stays on device.
+
 ## Building an installer
 
 An app outside this repository builds its own installer from published
@@ -1194,3 +1244,72 @@ with macOS `RENAME_EXCL`, which moves the temporary without replacing anything. 
 fails without replacing it. Direct symlink parent directories are refused.
 Cancellation writes nothing; invalid destinations and native failures display
 retry instructions. Open/preview/Save never approves or sends application data.
+
+## Opt-in local inference and model bank
+
+[Managed llama.cpp](agents/managed-llama.md) documents the optional Qwen4 pack,
+the pinned runtime, current qualification status, and sidecar integration.
+
+The installed Node sidecar owns managed model transfers, verification and
+storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
+The bank keeps its files under `model-bank-v1` in that directory, which belongs
+to the app and persists through installer updates. Run one sidecar for each
+data root, as the wrapper already does. Native execution belongs to a backend
+provider, which checks its own runtime provenance before use. Verifying a
+model pack checks its data files and supplies no executable authority.
+
+Apps declare a trusted `ModelBankCatalog` with `version: 1`. Each managed target
+has a stable ID and one selected source revision. A pack includes a canonical
+HTTPS origin, same-origin pinned source URLs, a license identifier and notice,
+minimum memory, a backend and optional platform and architecture constraints.
+Pin a byte length and SHA-256 for each file. Files use distinct portable
+basenames so an inference backend can find its adjacent shards. Publish a new
+revision when changing a pack or its license. Configure sources and the native
+backend in server code.
+
+Compose the bank with `createModelBank` from
+`@happyvertical/smrt-desktop/model-bank` in a Node entry point. A host that
+declares an SDK version exporting `@happyvertical/files/download` can pass
+`downloadVerifiedFile` as `downloadFile`. To display accurately classified
+integrity failures, pass `isDownloadIntegrityError` and check for
+`VerifiedDownloadError` with its `digest-mismatch` or `size-mismatch` code.
+`checkRuntime` reports whether the host can run the pack's backend. The bank
+also checks platform, installed memory and available disk space.
+
+Use the existing local owner context for any interface that invokes the bank.
+The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines
+named targets, readiness and the bounded text-provider interface. It can also
+describe a system-managed provider without adding model-bank storage or a
+download UI. Managed profiles expose the target ID, label, revision, notice,
+size, readiness and download progress. Local target IDs are independent of
+cloud tiers. The following operations are available to opted-in apps.
+
+- List status with `list()` or `status(targetId)`. Acknowledge the license with
+  `acknowledgeLicense(targetId, revision)` using the revision shown to the owner.
+- Call `install(targetId)` to start or explicitly retry. Poll `status` for
+  progress. Duplicate requests within the sidecar join the current install.
+  `cancel(targetId)` requests cancellation while the transfer is active.
+- After interruption or restart, retry reuses eligible partial transfers and
+  verified shards. The disk check credits complete verified files. An
+  unverified partial transfer can require additional free space before retry.
+  Only a fully verified directory becomes selectable. A digest mismatch or missing shard makes an installed pack unavailable and
+  eligible for repair by retrying.
+- Use `resolveInstalled(targetId, { expected, signal })` only inside the
+  trusted backend. It returns the verified absolute paths in manifest order.
+  Backends with separately compiled pins should supply `expected` to ensure
+  their pins match the bank's configured manifest. Stop a running backend
+  using the pack before calling `remove(targetId)`.
+- Removal retires the target's entire model data directory, including older
+  versions and incomplete transfers. The acknowledgment remains valid for
+  its original revision and exact license and file pins. Retrying a removal
+  also clears files retired by an interrupted removal.
+
+The trust boundary is the installed application and its private data
+directory. The bank checks directory components and file links before use.
+Processes running as the same operating-system user with write access to that
+directory are part of the trusted host. UI calls should forward only named
+target operations and their safe result fields. Keep source URLs,
+credentials, filesystem paths and raw provider failures on the server.
+
+For the fixture-backed installed-wrapper check, see the
+[generic desktop example](examples/generic-app/README.md).

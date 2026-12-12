@@ -20,7 +20,7 @@ import {
   measureBundle,
   type SpawnRequest,
 } from './measure.js';
-import { acquireNodeBinary } from './node-dist.js';
+import { acquireNodeBinary, type NodeArchiveTransfer } from './node-dist.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
 import { createPnpmRunner } from './pnpm-runner.js';
 import type { BundleSeams } from './run.js';
@@ -391,6 +391,7 @@ export interface CreateBundleSeamsOptions {
   readonly keepStaging?: boolean;
   readonly sourceDateEpoch?: number;
   readonly onStage?: BundleSeams['onStage'];
+  readonly nodeArchiveTransfer?: NodeArchiveTransfer;
 }
 
 /** The production seams: real filesystem, pnpm, nodejs.org and processes. */
@@ -414,7 +415,13 @@ export function createBundleSeams(
     toolVersion: readToolVersion(),
     nodeVersion: process.versions.node,
     defaultNodeCacheDir: defaultNodeCacheDir(platform, env, homedir()),
-    acquireNode: (acquire) => acquireNodeBinary(acquire),
+    acquireNode: (acquire) =>
+      acquireNodeBinary({
+        ...acquire,
+        ...(options.nodeArchiveTransfer === undefined
+          ? {}
+          : { nodeArchiveTransfer: options.nodeArchiveTransfer }),
+      }),
     runPnpm: (request) => pnpm.run(request),
     pnpmVersion: (childEnv, cwd) => pnpm.version(childEnv, cwd),
     measure: (input) =>

@@ -106,7 +106,13 @@ function harness(run: () => unknown): Harness {
   const stderr: string[] = [];
   const plan = vi.fn(async (input: unknown) => ({ input }));
   const runFn = vi.fn(
-    async (_plan: unknown, seams: { onStage?: (s: string) => void }) => {
+    async (
+      _plan: unknown,
+      seams: Pick<
+        realBundler.CreateBundleSeamsOptions,
+        'onStage' | 'nodeArchiveTransfer'
+      >,
+    ) => {
       seams.onStage?.('inputs');
       seams.onStage?.('install');
       return run();
@@ -132,6 +138,18 @@ const ok = () => ({
   outDir: '/out',
   warnings: ['installed size is large'],
   stages: [],
+});
+
+it('forwards an injected Node archive transfer to the bundle seams', async () => {
+  const { io, run } = harness(ok);
+  const nodeArchiveTransfer = vi.fn(async () => {});
+  expect(
+    await runDesktopBundle([], { out: '/out' }, { ...io, nodeArchiveTransfer }),
+  ).toBe(0);
+  expect(run).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ nodeArchiveTransfer }),
+  );
 });
 
 describe('desktop bundle option parsing', () => {

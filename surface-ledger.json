@@ -861,6 +861,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./local-help",
+    "issue": 6132,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./start",
+      "@happyvertical/smrt-app-shell#./embed",
+      "@happyvertical/smrt-manual#."
+    ],
+    "reason": "Product startup needs a side-effect-free entry to select its on-device Help provider before importing the shell's start or embed entry, which initialize the server on import. The manual package owns navigation and retrieval."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./manifest",
     "grandfathered": true
   },
@@ -1682,6 +1693,37 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./local-inference",
+    "issue": 6133,
+    "nearest": [
+      "@happyvertical/smrt-desktop#.",
+      "@happyvertical/smrt-inference#."
+    ],
+    "reason": "Share browser-safe local provider and readiness types independently of desktop runtime spawning, disk operations, and system-specific resources."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./local-llama",
+    "issue": 6136,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-inference",
+      "@happyvertical/smrt-desktop#./model-bank",
+      "@happyvertical/smrt-inference#./node"
+    ],
+    "reason": "Launch and monitor the pinned llama.cpp process from an explicit Node-only desktop integration. The bank and public readiness contract are independently consumable."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./model-bank",
+    "issue": 6133,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./bundler",
+      "@happyvertical/smrt-desktop#./local-inference"
+    ],
+    "reason": "Expose opt-in Node-side catalog and verified installation for desktop products. The build bundler and browser-safe contracts must not initialize model storage."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./package.json",
     "grandfathered": true
   },
@@ -2137,6 +2179,16 @@
       "@happyvertical/smrt-ui#./i18n/catalog"
     ],
     "reason": "Expose @happyvertical/smrt-inference's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./local-apple",
+    "issue": 6131,
+    "nearest": [
+      "@happyvertical/smrt-inference#./server",
+      "@happyvertical/smrt-inference#./node"
+    ],
+    "reason": "Expose the opt-in Apple system provider and trusted native bridge without loading this platform-specific path in existing inference entries."
   },
   {
     "kind": "entry-point",
