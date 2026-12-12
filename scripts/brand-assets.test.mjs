@@ -7,6 +7,8 @@ import { svg as svgDocument } from '../brand/source/mark.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
+const decode = (text) =>
+  text.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
 const tokens = JSON.parse(read('brand/tokens.json'));
 
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
@@ -85,7 +87,9 @@ test('share cards are labelled with the words they show', () => {
   const { wordmark, line } = JSON.parse(read('brand/source/outlines.json'));
   for (const scheme of ['light', 'dark']) {
     const svg = read(`brand/share/smrt-og-${scheme}.svg`);
-    assert.ok(svg.includes(`${wordmark.text}: ${line.text}`), scheme);
+    const label = `${wordmark.text}: ${line.text}`;
+    assert.equal(decode(/<title>([^<]*)</.exec(svg)[1]), label, scheme);
+    assert.equal(decode(/aria-label="([^"]*)"/.exec(svg)[1]), label, scheme);
     assert.ok(svg.includes(line.d), scheme);
   }
 });
