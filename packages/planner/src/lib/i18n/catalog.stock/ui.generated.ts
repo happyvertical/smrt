@@ -3915,6 +3915,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.stepper.done_label',
+      locale: 'en',
+      template: 'done',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.stepper.failed_label',
+      locale: 'en',
+      template: 'failed',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.stepper.skipped_label',
+      locale: 'en',
+      template: 'skipped',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.tabs.more_badge_label',
       locale: 'en',
       template: 'has updates',
@@ -7978,6 +7996,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.stale',
       locale: 'es',
       template: 'El campo cambió después de preparar esta propuesta.',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.stepper.done_label',
+      locale: 'es',
+      template: 'hecho',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.stepper.failed_label',
+      locale: 'es',
+      template: 'falló',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.stepper.skipped_label',
+      locale: 'es',
+      template: 'omitido',
       packageName: '@happyvertical/smrt-ui',
     },
     {

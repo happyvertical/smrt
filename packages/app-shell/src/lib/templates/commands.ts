@@ -25,7 +25,23 @@ export function templateCommands(entry: TemplateEntry): Command[] {
           !(f.ref in models),
       ),
     );
-    const batch = ready.length ? ready : [[...pending][0]];
+    // Breaking a cycle defers the reference fields to models not defined yet.
+    // Start with a model whose deferred fields do not include its own
+    // titleField (no command sets titleField later, and a defineModel naming a
+    // field it lacks is rejected), so every step stays valid.
+    const deferred = (name: string) =>
+      Object.entries(models[name].fields).filter(
+        ([, f]) =>
+          f.type === 'reference' &&
+          f.ref &&
+          f.ref !== name &&
+          !defined.has(f.ref),
+      );
+    const startable = [...pending].find(
+      (name) =>
+        !deferred(name).some(([field]) => field === models[name].titleField),
+    );
+    const batch = ready.length ? ready : [startable ?? [...pending][0]];
     for (const name of batch) {
       const md = models[name];
       const fields: Record<string, FieldDef> = {};
@@ -44,7 +60,9 @@ export function templateCommands(entry: TemplateEntry): Command[] {
         type: 'defineModel',
         name,
         ...(md.label ? { label: md.label } : {}),
-        ...(md.titleField ? { titleField: md.titleField } : {}),
+        ...(md.titleField && fields[md.titleField]
+          ? { titleField: md.titleField }
+          : {}),
         fields,
       });
       defined.add(name);

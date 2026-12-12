@@ -44,7 +44,10 @@ export async function addTemplate(
     waiting.count !== 1 ||
     !cardId ||
     active.length !== 1 ||
-    active[0]?.id !== cardId
+    active[0]?.id !== cardId ||
+    // A new card is revision 1; only an edit (a comment or Quick edit) raises
+    // it, never a background check. A revised card goes to review instead.
+    active[0]?.revision !== 1
   )
     throw new Error(
       'Other changes are waiting. Review or discard them first, then add the template.',

@@ -7,6 +7,7 @@
 <script lang="ts">
 import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { createLocalizedOnboardingClient } from '#lib/ui/onboarding-client.js';
 import { createLocalizedSettingsClient } from '#lib/ui/settings-client.js';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -41,6 +42,15 @@ async function save(action: string, payload: unknown): Promise<void> {
   busy = false;
   if (!outcome.ok) {
     error = outcome.error ?? ShellM['app_shell.page.the_change_was_refused'];
+    return;
+  }
+  // The key is saved: now make the API the engine, so the assistant runs on
+  // it even when ChatGPT or a local tool was selected. Never before the save,
+  // and not when the save failed (returned above).
+  try {
+    await createLocalizedOnboardingClient(t, i18n.locale).chooseEngine('api');
+  } catch (cause) {
+    error = cause instanceof Error ? cause.message : String(cause);
     return;
   }
   if (await isReady()) onready();

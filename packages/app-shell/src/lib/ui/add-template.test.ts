@@ -91,3 +91,27 @@ it('does not apply when the single waiting change is not the card this call adde
   ).rejects.toThrow(/Other changes are waiting/);
   expect(apply).not.toHaveBeenCalled();
 });
+
+it('does not apply when the added card was revised after the POST', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ result: { cardId: 'c1' } }), {
+          status: 200,
+        }),
+    ),
+  );
+  const revised = waiting(1);
+  revised.cards[0].revision = 2;
+  const states = [waiting(0), revised];
+  const apply = vi.fn();
+  const changesApi = {
+    get: async () => ({ data: states.length > 1 ? states.shift() : states[0] }),
+    apply,
+  };
+  await expect(
+    addTemplate('contacts', changesApi as never, async () => {}),
+  ).rejects.toThrow(/Other changes are waiting/);
+  expect(apply).not.toHaveBeenCalled();
+});
