@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../../i18n/messages.js';
 
@@ -26,7 +27,7 @@ const problem = $derived(
 <svelte:head><title>{data.report.label ?? data.report.spec.title}</title></svelte:head>
 <div class="smrt-app-shell__page">
   <header class="smrt-app-shell__head"><div><h1>{data.report.label ?? data.report.spec.title}</h1><p class="smrt-app-shell__sub">{data.report.description ?? data.report.spec.description ?? ''}</p></div>
-    <div class="smrt-app-shell__actions"><button class="smrt-app-shell__btn" onclick={() => invalidate(DEPENDS.records)}>{shellT(ShellM["app_shell.page.run_again"])}</button><a class="smrt-app-shell__btn" href={targetPath(`${reportApi(data.name)}/csv`, data.target)} aria-describedby={data.result?.truncated ? 'report-csv-sample' : undefined}>{data.result?.truncated ? shellT(ShellM["app_shell.page.download_the_rows_shown_as_csv"]) : shellT(ShellM["app_shell.page.download_csv"])}</a><a class="smrt-app-shell__btn" href="/reports">{shellT(ShellM["app_shell.page.all_reports"])}</a></div>
+    <div class="smrt-app-shell__actions"><Button variant="secondary" onclick={() => invalidate(DEPENDS.records)}>{shellT(ShellM["app_shell.page.run_again"])}</Button><Button variant="secondary" href={targetPath(`${reportApi(data.name)}/csv`, data.target)} aria-describedby={data.result?.truncated ? 'report-csv-sample' : undefined}>{data.result?.truncated ? shellT(ShellM["app_shell.page.download_the_rows_shown_as_csv"]) : shellT(ShellM["app_shell.page.download_csv"])}</Button><Button variant="secondary" href="/reports">{shellT(ShellM["app_shell.page.all_reports"])}</Button></div>
   </header>
   {#if data.result?.truncated}<p id="report-csv-sample" class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.the_csv_has_only_the_rows_shown_here_not_every_matching_record"])}</p>{/if}
   <p>{reportWords(data.report, data.description?.models ?? {})}</p>

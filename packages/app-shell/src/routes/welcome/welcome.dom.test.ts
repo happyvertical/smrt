@@ -448,9 +448,8 @@ it('step 2 with an AI connected: ← Back bottom-left, primary Continue → bott
   const continueButton = [
     ...document.querySelectorAll('.smrt-app-shell-welcome__footer button'),
   ].at(-1)!;
-  expect(continueButton.classList.contains('smrt-app-shell__btn-primary')).toBe(
-    true,
-  );
+  expect(continueButton.getAttribute('data-smrt-component')).toBe('Button');
+  expect(continueButton.classList.contains('smrt-button__primary')).toBe(true);
   (continueButton as HTMLButtonElement).click();
   await settle();
   expect(

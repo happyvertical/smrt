@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../../i18n/messages.js';
 import { localizeStoredMessage } from '../../../i18n/stored.js';
@@ -41,7 +42,7 @@ async function save(event: SubmitEvent) {
   <form onsubmit={save} class="smrt-app-shell__card" data-smrt-part="panel">
     <label>{shellT(ShellM["app_shell.page.maximum_cells_in_a_workbook"])} <input type="number" min="1000" max="2000000" step="1" required bind:value={maxCells} /></label>
     <p>{shellT(ShellM["app_shell.page.a_cell_is_one_box_in_the_spreadsheet_the_default_is_250000_choose_a_whole_n"])}</p>
-    <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy}>{shellT(ShellM["app_shell.page.save_import_limit"])}</button>
+    <Button type="submit" disabled={busy}>{shellT(ShellM["app_shell.page.save_import_limit"])}</Button>
     {#if message}<p role="status">{localizeStoredMessage(message,shellT)}</p>{/if}
   </form>
 </div>

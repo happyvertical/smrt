@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import {
   createDataTableController,
   DataTable,
@@ -171,21 +172,20 @@ async function confirmDelete() {
 {#snippet rowActions(row: RecordRow)}
   <div class="smrt-record-list__actions" data-smrt-part="actions">
     {#if canUpdate}
-      <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={recordHref(row)} data-smrt-part="trigger">
-        {shellT(ShellM['app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
-      </a>
+      <Button variant="secondary" size="sm" href={recordHref(row)} data-smrt-part="trigger">
+        {shellT(ShellM['app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
+      </Button>
     {/if}
     {#if canDelete}
-      <button
-        type="button"
-        class="smrt-app-shell__btn smrt-app-shell__btn-small smrt-app-shell__btn-danger"
+      <Button
+        type="button" variant="danger" size="sm"
         onclick={() => {
           deleteError = '';
           target = row;
         }} data-smrt-part="trigger"
       >
-        {shellT(ShellM['app_shell.record_list.delete'])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
-      </button>
+        {shellT(ShellM['app_shell.record_list.delete'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
+      </Button>
     {/if}
   </div>
 {/snippet}
@@ -202,7 +202,7 @@ async function confirmDelete() {
     <p><strong>{shellT(ShellM["app_shell.record_list.empty"], { label: info.label })}</strong></p>
     {#if canCreate}
       <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.record_list.add_the_first_one_to_get_started"])}</p>
-      <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</a>
+      <Button href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</Button>
     {/if}
   </div>
 {:else}

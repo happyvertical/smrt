@@ -192,9 +192,8 @@ async function undo() {
             {:else if group.name && group.canUndo && group.name !== CHANGES_WAITING_NAME}
               <Button variant="secondary" disabled={waiting > 0} aria-describedby={waiting > 0 ? 'history-undo-note' : undefined} onclick={() => { selected = group; batchUndo = false; error = ''; confirming = true; }}>{shellT(ShellM["app_shell.page.undo_these_changes_label"])}</Button>
             {:else if !group.name && entry.current && canUndo}
-              <button
-                type="button"
-                class="smrt-app-shell__btn"
+              <Button
+                type="button" variant="secondary"
                 disabled={waiting > 0}
                 aria-describedby={waiting > 0 ? 'history-undo-note' : undefined}
                 onclick={() => {
@@ -205,7 +204,7 @@ async function undo() {
                 }} data-smrt-part="trigger"
               >
                 {shellT(ShellM["app_shell.page.undo_this_change_label"])}
-              </button>
+              </Button>
             {/if}
           </article>
         </li>

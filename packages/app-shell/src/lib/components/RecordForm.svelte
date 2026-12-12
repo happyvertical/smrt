@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -189,7 +190,7 @@ function askDelete() {
 
 {#snippet deleteButton()}
   {#if canDelete}
-    <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-danger" onclick={askDelete}>{shellT(ShellM["app_shell.record_form.delete"])}</button>
+    <Button type="button" variant="danger" onclick={askDelete}>{shellT(ShellM["app_shell.record_form.delete"])}</Button>
   {/if}
 {/snippet}
 
@@ -209,14 +210,14 @@ function askDelete() {
     {/if}
     <div class="smrt-app-shell__actions">
       {#if canUpdate}
-        <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={specs.length === 0} onclick={() => {
+        <Button type="button" disabled={specs.length === 0} onclick={() => {
             saved = false;
             changing = true;
           }}>
           {shellT(ShellM["app_shell.record_form.edit"])}
-        </button>
+        </Button>
       {/if}
-      <a class="smrt-app-shell__btn" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.back_to_list"])}</a>
+      <Button variant="secondary" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.back_to_list"])}</Button>
       {@render deleteButton()}
     </div>
     <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? shellT(ShellM["app_shell.record_form.saved"]) : ''}</p>
@@ -254,14 +255,14 @@ function askDelete() {
   {/if}
 
   <div class="smrt-app-shell__actions">
-    <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={saving || specs.length === 0}>
+    <Button type="submit" disabled={saving || specs.length === 0}>
       {saving ? shellT(ShellM["app_shell.record_form.saving"]) : editing ? shellT(ShellM["app_shell.record_form.save_changes"]) : shellT(ShellM["app_shell.record_form.create"])}
-    </button>
+    </Button>
     {#if editing}
-      <button type="button" class="smrt-app-shell__btn" disabled={saving} onclick={cancelEdit}>{shellT(ShellM["app_shell.record_form.cancel"])}</button>
+      <Button type="button" variant="secondary" disabled={saving} onclick={cancelEdit}>{shellT(ShellM["app_shell.record_form.cancel"])}</Button>
       {@render deleteButton()}
     {:else}
-      <a class="smrt-app-shell__btn" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.cancel"])}</a>
+      <Button variant="secondary" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.cancel"])}</Button>
     {/if}
   </div>
   <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? shellT(ShellM["app_shell.record_form.saved"]) : ''}</p>

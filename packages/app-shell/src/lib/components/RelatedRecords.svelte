@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 
@@ -134,9 +135,9 @@ function onTabKeys(event: KeyboardEvent) {
         </p>
       {/if}
       <div class="smrt-related__actions">
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
+        <Button variant="secondary" size="sm" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
           {shellT(ShellM["app_shell.related_records.add"])} {one}
-        </a>
+        </Button>
         {#if rows.length > 0}
           <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
             {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}

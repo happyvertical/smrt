@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   type Feedback,
@@ -98,9 +99,9 @@ async function run(event: SubmitEvent) {
       disabled={busy}
     />
   {/each}
-  <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-small" disabled={busy} data-smrt-part="trigger">
+  <Button type="submit" variant="secondary" size="sm" disabled={busy} data-smrt-part="trigger">
     {busy ? shellT(ShellM["app_shell.method_runner.running"]) : shellT(ShellM["app_shell.methodrunner.run_a7307d"], { value1: humanize(name).toLowerCase() })}
-  </button>
+  </Button>
   <div aria-live="polite">
     {#if failure}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" data-smrt-part="status">{feedbackText(failure,shellT)}</p>{/if}
     {#if outcome}

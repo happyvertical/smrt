@@ -16,7 +16,7 @@ const { completeFresh, OnboardingError, skipOnboarding } = $derived(
   createLocalizedOnboardingClient(shellT, shellI18n.locale),
 );
 
-import { Stepper } from '@happyvertical/smrt-ui';
+import { Button, Stepper } from '@happyvertical/smrt-ui';
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
 import { type ComponentProps, onMount, tick } from 'svelte';
@@ -309,7 +309,7 @@ async function skip() {
       <p class="smrt-app-shell-welcome__drop-text">
         {dragging ? shellT(ShellM["app_shell.welcome.drop_to_import"]) : shellT(ShellM["app_shell.welcome.drop_a_spreadsheet"])}
       </p>
-      <button type="button" class="smrt-app-shell__btn" onclick={() => fileInput?.click()} disabled={busy}>{shellT(ShellM["app_shell.welcome.choose_file"])}</button>
+      <Button type="button" variant="secondary" onclick={() => fileInput?.click()} disabled={busy}>{shellT(ShellM["app_shell.welcome.choose_file"])}</Button>
       <input
         bind:this={fileInput}
         class="smrt-app-shell__sr-only"
@@ -352,7 +352,7 @@ async function skip() {
       {#if needAi}
         <p class="smrt-app-shell-welcome__need-ai" role="status">
           {shellT(ShellM["app_shell.welcome.need_ai"])}
-          <button type="button" class="smrt-app-shell__btn" onclick={() => go(2)}>{shellT(ShellM["app_shell.welcome.go_connect"])}</button>
+          <Button type="button" variant="secondary" onclick={() => go(2)}>{shellT(ShellM["app_shell.welcome.go_connect"])}</Button>
         </p>
       {/if}
     </section>
@@ -360,18 +360,18 @@ async function skip() {
 
   <div class="smrt-app-shell-welcome__footer">
     {#if step === 2}
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (keyForm ? (keyForm = false) : go(1))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+      <Button type="button" variant="secondary" class="smrt-app-shell-welcome__back" onclick={() => (keyForm ? (keyForm = false) : go(1))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</Button>
     {/if}
     {#if step === 1}
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
+      <Button type="button" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></Button>
     {:else if step === 3}
       {#if startView !== 'options'}
-        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+        <Button type="button" variant="secondary" class="smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</Button>
       {/if}
     {:else if aiConnected === true}
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
+      <Button type="button" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></Button>
     {:else}
-      <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
+      <Button type="button" variant="secondary" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</Button>
     {/if}
   </div>
 
@@ -405,7 +405,7 @@ async function skip() {
     margin-block-start: var(--smrt-spacing-md, 0.75rem);
   }
   /* Back sits bottom-left, Skip / Continue bottom-right, on one row. */
-  .smrt-app-shell-welcome__back {
+  .smrt-app-shell-welcome__footer :global(.smrt-app-shell-welcome__back) {
     margin-inline-end: auto;
   }
   .smrt-app-shell-welcome__drop {

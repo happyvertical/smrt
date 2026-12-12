@@ -4,7 +4,7 @@
   owns `selected` so its footer Back can step from the detail to the list.
 -->
 <script lang="ts">
-import { Icon } from '@happyvertical/smrt-ui';
+import { Button, Icon } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import type {
@@ -61,9 +61,9 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
       {/each}
     </ul>
     <div>
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => onadd(chosen.id)}>
+      <Button type="button" disabled={busy} onclick={() => onadd(chosen.id)}>
         {busy ? t(ShellM['app_shell.templates.adding']) : t(ShellM['app_shell.templates.add'])}
-      </button>
+      </Button>
     </div>
   </div>
 {:else if templates.length === 0}

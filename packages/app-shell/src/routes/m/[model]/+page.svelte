@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { interfaceCount } from '../../../i18n/count.js';
 import { M as ShellM } from '../../../i18n/messages.js';
@@ -53,9 +54,9 @@ const newHref = $derived(
         </p>
       </div>
       {#if can(description, data.model, 'create')}
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={newHref}>
+        <Button href={newHref}>
           {shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
-        </a>
+        </Button>
       {/if}
     </header>
     {#if filter && info}

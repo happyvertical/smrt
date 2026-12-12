@@ -127,7 +127,7 @@ describe('generated record list', () => {
       button.querySelector('[aria-hidden="true"]')?.textContent?.trim();
 
     expect(nameButton.type).toBe('button');
-    expect(nameButton.classList.contains('smrt-app-shell__btn')).toBe(false);
+    expect(nameButton.closest('[data-smrt-component="Button"]')).toBeNull();
     expect(nameButton.dataset.smrtPart).toBe('sort');
     expect(name.getAttribute('aria-sort')).toBe('none');
     expect(score.getAttribute('aria-sort')).toBe('none');
@@ -186,12 +186,10 @@ describe('generated record list', () => {
         ['button', 'Delete'],
       ]) {
         const action = actions?.querySelector(control);
-        expect(action?.textContent?.trim()).toMatch(new RegExp(`^${verb}`));
-        expect(
-          action
-            ?.querySelector('[data-smrt-part="label"]')
-            ?.textContent?.trim(),
-        ).toBe('Grace');
+        expect(action?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+          `${verb} Grace`,
+        );
+        expect(action?.getAttribute('data-smrt-component')).toBe('Button');
       }
     } finally {
       list.$destroy();

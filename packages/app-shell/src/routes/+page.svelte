@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../i18n/messages.js';
 
@@ -41,7 +42,7 @@ const hello = $derived(greeting(data.session.user));
         {/if}
         {#if data.signIn}
           <p>
-            <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={data.signIn} data-smrt-part="trigger">{shellT(ShellM["app_shell.page.sign_in"])}</a>
+            <Button href={data.signIn} data-smrt-part="trigger">{shellT(ShellM["app_shell.page.sign_in"])}</Button>
           </p>
         {:else}
           <p class="smrt-app-shell__muted">
@@ -71,11 +72,11 @@ const hello = $derived(greeting(data.session.user));
         <p class="smrt-app-shell__sub">{hello}</p>
       </div>
       {#if description.pendingApprovals > 0}
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/approvals" data-smrt-part="trigger">
+        <Button href="/approvals" data-smrt-part="trigger">
           {shellT(ShellM[description.pendingApprovals === 1 ? 'app_shell.home.pending_approval_one' : 'app_shell.home.pending_approval_other'], {
             count: new Intl.NumberFormat(shellI18n.locale).format(description.pendingApprovals),
           })}
-        </a>
+        </Button>
       {/if}
     </header>
 
@@ -88,7 +89,7 @@ const hello = $derived(greeting(data.session.user));
     {:else if models.length === 0}
       <div class="smrt-app-shell__empty" data-smrt-part="empty">
         <p><strong>{shellT(ShellM["app_shell.page.your_app_is_empty"])}</strong></p>
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</a>
+        <Button href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</Button>
         <p class="smrt-app-shell__muted" data-smrt-part="description">
           {shellT(ShellM["app_shell.page.ask_the_assistant_to_build_something_for_example_track_my_chores_with_a_due"])}
         </p>

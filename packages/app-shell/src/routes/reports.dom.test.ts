@@ -1,5 +1,5 @@
 import { mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import { description } from '../test/draft-fixtures.ts';
 import { report, result } from '../test/report-fixtures.ts';
 import ReportsPage from './reports/+page.svelte';
@@ -63,7 +63,9 @@ it.each([
     expect(container.textContent).toContain('Showing only the first rows');
     expect(container.textContent?.toLowerCase()).not.toContain('bounded');
     expect(
-      container.querySelector('a[href$="csv?target=draft"]')?.textContent,
+      container
+        .querySelector('a[href$="csv?target=draft"]')
+        ?.textContent?.trim(),
     ).toBe('Download the rows shown as CSV');
     expect(
       container
@@ -90,13 +92,31 @@ it('lists reports and sends structural changes to the explicit draft', async () 
   });
   await tick();
   expect(container.querySelector('a[href="/reports/sales"]')).toBeTruthy();
-  [...container.querySelectorAll('button')]
-    .find((b) => b.textContent === 'Rename')
-    ?.click();
+  const rename = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Rename Sales by customer"]',
+  );
+  assert(rename);
+  rename.click();
   await tick();
-  container
-    .querySelector('form')
-    ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  const cancel = container.querySelector<HTMLButtonElement>(
+    'form button[type="button"]',
+  );
+  assert(cancel);
+  expect(cancel.textContent?.trim()).toBe('Cancel');
+  cancel.click();
+  await tick();
+  expect(container.querySelector('form')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+
+  rename.click();
+  await tick();
+  const submit = container.querySelector<HTMLButtonElement>(
+    'form button[type="submit"]',
+  );
+  assert(submit);
+  expect(submit.textContent?.trim()).toBe('Save label');
+  expect(submit.getAttribute('data-smrt-component')).toBe('Button');
+  submit.click();
   await vi.waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
       '/api/shell/reports/sales?target=draft',
