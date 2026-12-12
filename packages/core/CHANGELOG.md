@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.78.6
+
+### Patch Changes
+
+- ### Features
+  
+  - desktop-first native preset, real glass, window materials and shell clean-up (#6174) (themes)
+  - Tricia first version with setup, themes, templates and import progress (#6176) (app-shell)
+- @happyvertical/smrt-config@0.78.6
+  - @happyvertical/smrt-scanner@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
 ## 0.78.5
 
 ### Patch Changes
