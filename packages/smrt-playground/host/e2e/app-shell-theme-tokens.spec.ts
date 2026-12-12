@@ -13,15 +13,13 @@ const style = (path: string) =>
     ?.replace(/:global\(([^()]*)\)/g, '$1') ?? '';
 
 async function load(page: Page, preset: string, scheme: string, html: string, extra = '') {
-  await page.setContent(`<html data-theme="${preset}" data-color-scheme="${scheme}"><body>${html}</body></html>`);
-  for (const content of [
+  const styles = [
     read(`${ui}themes/styles/${preset}.css`),
     read(`${ui}themes/styles/base.css`),
     read(`${app}lib/ui/ui.css`),
     extra,
-  ]) {
-    await page.addStyleTag({ content });
-  }
+  ].map((content) => `<style>${content}</style>`).join('');
+  await page.setContent(`<html data-theme="${preset}" data-color-scheme="${scheme}"><head>${styles}</head><body>${html}</body></html>`);
 }
 
 const computed = (page: Page, selector: string, properties: string[]) =>

@@ -18,8 +18,10 @@ binary is unavailable.
 `/theme-gallery?theme=<preset>&scheme=light|dark` composes one screen (app shell with nav, account
 menu and a dock tool, a form card, data table with a selected row, tabs, chips, badges, four alerts,
 an open menu, a toast, heading stack and tabular figures) so every preset is reviewed on the same
-content. `e2e/theme-gallery.spec.ts` screenshots five presets x light/dark at 1280 px plus five
+content. `e2e/theme-gallery.spec.ts` screenshots six presets in light and dark at 1280 px plus six
 phone (375 px, dark) variants and compares them (`maxDiffPixelRatio` 0.01).
+The gallery also checks palette tokens and the CSS response to native window material and reduced transparency.
+`e2e/app-shell-theme-tokens.spec.ts` checks the shared shell styling tokens in Chromium.
 
 Add `controls=1` (`/theme-gallery?controls=1`) for a sticky review toolbar of three selects (theme,
 palette, scheme; palette is disabled for `happyvertical`, which ignores palettes); each changes only

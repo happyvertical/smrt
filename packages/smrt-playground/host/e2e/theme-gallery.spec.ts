@@ -149,8 +149,8 @@ for (const preset of ['material', 'glass', 'studio', 'smrt', 'native']) {
         });
         expect(resolved.wrapper, `${palette} wrapper`).toBe(primary[scheme]);
         expect(resolved.html, `${palette} html`).toBe(primary[scheme]);
-        // blue is the default: nothing is stamped for it
-        expect(resolved.attr).toBe(palette === 'blue' ? null : palette);
+        // Native needs an explicit Blue attribute to override its OS accent.
+        expect(resolved.attr).toBe(palette === 'blue' && preset !== 'native' ? null : palette);
         expect(resolved.picked).toBe(false);
       }
     });
