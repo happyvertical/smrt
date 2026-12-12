@@ -151,7 +151,14 @@ describe('theme radius, density and contrast', () => {
     expect(body).toMatch(/<option value="xl"[^>]*selected/);
     expect(body).toMatch(/<option value="touch"[^>]*selected/);
     expect(body).toMatch(/<option value="more"[^>]*selected/);
-    for (const label of ['Comfortable', 'Touch', 'Auto', 'Standard', 'More']) {
+    for (const label of [
+      'Comfortable',
+      'Compact',
+      'Touch',
+      'Auto',
+      'Standard',
+      'More',
+    ]) {
       expect(body, label).toContain(`>${label}</option>`);
     }
   });

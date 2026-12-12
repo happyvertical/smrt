@@ -75,7 +75,8 @@ Generated record lists let you sort any data column by selecting its heading;
 select it again to reverse the order. Sorting changes only the current view.
 The left sidebar starts open, with inference controls above the user menu in
 its footer. The Theme tab offers palette previews, large appearance choices,
-a brand colour wheel and font selection. **Advanced Styles** opens a dedicated
+a brand colour wheel, font selection and a Compact density for desktop layouts.
+**Advanced Styles** opens a dedicated
 CSS editor with syntax highlighting. CSS applies to the Planner as it changes
 and travels with the cookbook when saved, exported or imported.
 

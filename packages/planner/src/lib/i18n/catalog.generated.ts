@@ -4639,6 +4639,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'static demo',
     },
     {
+      key: 'planner.theme.density.compact',
+      locale: 'en',
+      template: 'Compact',
+    },
+    {
       key: 'planner.theme.palette_named',
       locale: 'en',
       template: '{palette} palette',
