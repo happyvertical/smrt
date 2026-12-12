@@ -70,8 +70,8 @@ type Handler = ReturnType<typeof guarded>;
 /**
  * The local model servers the welcome step offers, in display order. The
  * address is the server's own default; the probe in smrt-core decides which
- * of them answer. `provider` is the inference provider/preset id a connection
- * is saved under, `baseUrl` is saved only where the preset's own differs.
+ * of them answer. The id is the inference provider/preset a connection
+ * is saved under.
  */
 export const LOCAL_MODEL_SERVERS = [
   { id: 'ollama', label: 'Ollama', address: 'localhost:11434' },
@@ -280,7 +280,6 @@ export function mountOnboardingRoutes(
         throw new HttpError(409, 'Not found. Start it, then tap it again.');
       // The preference store checks the principal's rights: the one desktop
       // owner holds them, as in Settings > Inference.
-      const baseUrl = 'baseUrl' in server ? server.baseUrl : undefined;
       const outcome = await runAs(
         {
           ...owner,
@@ -297,7 +296,6 @@ export function mountOnboardingRoutes(
             {
               mode: 'local',
               provider: server.id,
-              ...(baseUrl ? { baseUrl } : {}),
               model,
             },
           );
@@ -314,7 +312,7 @@ export function mountOnboardingRoutes(
                   // The placeholder a keyless local server takes.
                   apiKey: 'smrt-local',
                 }
-              : { preset: server.id, model, ...(baseUrl ? { baseUrl } : {}) },
+              : { preset: server.id, model },
           );
           await resolver.setMode('user', 'local');
           return saved;
