@@ -33,13 +33,23 @@ export type SpawnLike = (
     stdio: 'ignore';
     windowsVerbatimArguments?: boolean;
   },
-) => { unref(): void; once(event: 'error', listener: () => void): unknown };
+) => {
+  unref(): void;
+  once(event: 'error', listener: () => void): unknown;
+  /** Adapters without an exit status cannot confirm a successful launch. */
+  on?(
+    event: 'exit',
+    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
+  ): unknown;
+};
+
+const BROWSER_OPEN_TIMEOUT_MS = 3000;
 
 /**
  * Open OpenAI's sign-in page in the system browser from the app process (the
  * desktop wrapper has no browser of its own to hand a link to). Refuses any
  * address that is not https on OpenAI's host, before anything is spawned.
- * Resolves `false` when the opener could not start.
+ * Acknowledges a launch only when the opener exits cleanly before its deadline.
  */
 export async function openSystemBrowser(
   url: string,
@@ -57,20 +67,35 @@ export async function openSystemBrowser(
       ),
     );
   const { command, args, verbatim } = browserCommand(url, deps.platform);
-  const run = deps.spawn ?? (spawn as unknown as SpawnLike);
+  const run = deps.spawn ?? spawn;
   return new Promise<boolean>((resolve) => {
+    let timeout: NodeJS.Timeout | undefined;
+    function finish(opened: boolean) {
+      clearTimeout(timeout);
+      resolve(opened);
+    }
+
     try {
       const child = run(command, args, {
         detached: true,
         stdio: 'ignore',
         ...(verbatim ? { windowsVerbatimArguments: true } : {}),
       });
-      child.once('error', () => resolve(false));
+      // Some openers run the browser directly. Keep the child detached even
+      // after the deadline so a slow launch can still complete.
+      timeout = setTimeout(() => finish(false), BROWSER_OPEN_TIMEOUT_MS);
+      // Keep handling errors even if the deadline already expired.
+      child.once('error', () => finish(false));
       child.unref();
-      // `open` and friends return at once; an error arrives on the next tick.
-      setTimeout(() => resolve(true), 50);
+      if (child.on) {
+        child.on('exit', (code, signal) =>
+          finish(code === 0 && signal === null),
+        );
+      } else {
+        finish(false);
+      }
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
 }
