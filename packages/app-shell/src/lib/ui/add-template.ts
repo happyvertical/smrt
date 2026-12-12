@@ -14,6 +14,12 @@ export async function addTemplate(
   wait: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<void> {
+  // Apply approves the whole batch, so only ever apply a batch that is just
+  // this template: other changes waiting are reviewed on their own page.
+  if ((await changesApi.get()).data.count > 0)
+    throw new Error(
+      'Other changes are waiting. Review or discard them first, then add the template.',
+    );
   await api('/api/shell/templates', {
     method: 'POST',
     body: { id },

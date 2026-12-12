@@ -110,6 +110,11 @@ export function appearanceScript(appearance: Appearance): string {
   const palette = isPaletteId(appearance.palette) ? appearance.palette : null;
   // A saved palette pick is written as the browser's own pick, so the theme
   // script stamps data-palette and data-palette-picked before first paint.
-  const pick = palette ? `if(f)c.palette='${palette}';` : '';
+  // A saved Default (no pick) removes a stale pick this browser remembers.
+  const pick = palette
+    ? `if(f)c.palette='${palette}';`
+    : appearance.saved
+      ? 'delete c.palette;'
+      : '';
   return `(function(){try{var k='smrt-theme',c=JSON.parse(localStorage.getItem(k)||'null');if(!c||typeof c!=='object')c={};var f=${appearance.saved ? 'true' : 'false'};if(f||typeof c.preset!=='string')c.preset='${preset}';if(f||typeof c.colorScheme!=='string')c.colorScheme='${scheme}';${pick}localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();`;
 }

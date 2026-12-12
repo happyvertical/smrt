@@ -34,23 +34,25 @@ const settle = async () => {
 };
 
 it('lists the catalog, shows what a template creates, and adds it as a checked, applied change', async () => {
-  const send = vi.fn(
-    async (url: string) =>
-      new Response(
-        JSON.stringify(
-          url === '/api/shell/changes'
-            ? {
-                count: 1,
-                digest: 'd',
-                generation: 2,
-                checkState: 'ok',
-                canApply: true,
-                blockers: [],
-              }
-            : { id: 'x', status: 'applied' },
-        ),
+  // Nothing waits until the template is added.
+  let added = false;
+  const send = vi.fn(async (url: string) => {
+    if (url === '/api/shell/templates') added = true;
+    return new Response(
+      JSON.stringify(
+        url === '/api/shell/changes'
+          ? {
+              count: added ? 1 : 0,
+              digest: 'd',
+              generation: 2,
+              checkState: 'ok',
+              canApply: true,
+              blockers: [],
+            }
+          : { id: 'x', status: 'applied' },
       ),
-  );
+    );
+  });
   vi.stubGlobal('fetch', send);
   component = mount(Page, {
     target: document.body,
