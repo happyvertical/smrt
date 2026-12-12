@@ -76,3 +76,7 @@ Which model answers is the tier binding's choice, not a setting here.
 `onchange`, `agentTools`, `confirmToolWrite`) and draws nothing without one.
 While mounted it registers its operations as WebMCP tools calling the same
 `host.call`; writes wait for the person, with secrets redacted.
+
+`./support` exports `SupportCenter` (#6019): the Help page over
+`@happyvertical/smrt-product-kit/support/surface`, signed-in people only. It
+draws nothing and registers no tool unless the server reports support enabled.

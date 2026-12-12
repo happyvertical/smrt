@@ -34,6 +34,7 @@ export type {
   CookbookLayoutItem,
   CookbookLayoutPanel,
   CookbookLayoutSection,
+  CookbookLink,
   CookbookModelField,
   CookbookModels,
   CookbookOverviewOverride,

@@ -8199,5 +8199,32 @@
       "@happyvertical/smrt-svelte#./cookbook/surfaces"
     ],
     "reason": "The settings entry holds application settings sections. Recipe panels pull inference and language operation lists, which hosts that do not use the recipes should not load."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/operations",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The support entry is the server handler and imports Node signing code. The operation list must load in a browser."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/surface",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The support handler answers guests and request tokens. The surface takes identity only from a signed-in host context and adds MCP and CLI adapters, so mixing them would blur that boundary."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./support",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "Recipe panels load inference and language lists. The support page loads the product kit, which hosts without support should not."
   }
 ]

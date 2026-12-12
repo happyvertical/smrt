@@ -1,0 +1,35 @@
+/** Component props in plain TypeScript, so any compiler can read them. */
+import type {
+  SupportCategory,
+  SupportSubmitResponse,
+} from '@happyvertical/smrt-support-contract';
+import type { SupportApi } from './api.js';
+
+export interface MyRequestsProps {
+  /** A shared client. Default: one built from `basePath` and `fetch`. */
+  api?: SupportApi;
+  /** Where the kit mounted its routes. Default `/api/support`. */
+  basePath?: string;
+  fetch?: typeof fetch;
+  heading?: string;
+  /** Explicit display time zone; defaults to UTC. */
+  timeZone?: string;
+}
+
+export interface ReportProblemProps {
+  /** A shared client. Default: one built from `basePath` and `fetch`. */
+  api?: SupportApi;
+  /** Where the kit mounted its routes. Default `/api/support`. */
+  basePath?: string;
+  fetch?: typeof fetch;
+  /** Categories offered. Default: every contract category. */
+  categories?: readonly SupportCategory[];
+  defaultCategory?: SupportCategory;
+  heading?: string;
+  /** Sent as the report's version, platform and build. */
+  clientInfo?: { version?: string; platform?: string; build?: string };
+  /** Product-specific fields added to the auto-gathered diagnostics. */
+  diagnosticsExtra?: () => Record<string, unknown>;
+  /** Called after Work accepted the report. */
+  onsubmitted?: (result: SupportSubmitResponse) => void;
+}

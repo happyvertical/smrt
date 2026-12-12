@@ -349,6 +349,57 @@ function checkLayout(value: unknown, diagnostics: CookbookDiagnostic[]) {
   }
 }
 
+const LINK_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const LINK_ICON = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+
+/** An http(s) URL without credentials, or a path inside the app. */
+function isLinkHref(href: unknown): boolean {
+  if (typeof href !== 'string' || href.length > 2048) return false;
+  // Whitespace, control characters and backslashes change how a URL is read.
+  if (/[\s\\\p{Cc}]/u.test(href)) return false;
+  if (href.startsWith('/')) return !href.startsWith('//');
+  if (!/^https?:\/\//i.test(href)) return false;
+  try {
+    const url = new URL(href);
+    return !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function checkLinks(value: unknown, diagnostics: CookbookDiagnostic[]) {
+  if (!Array.isArray(value) || value.length > 50)
+    return error(
+      diagnostics,
+      'invalid_type',
+      'links',
+      'links must be a list of at most 50 links',
+    );
+  const seen = new Set<string>();
+  for (const [i, link] of value.entries()) {
+    const ok =
+      isObject(link) &&
+      typeof link.id === 'string' &&
+      LINK_ID.test(link.id) &&
+      !seen.has(link.id) &&
+      typeof link.label === 'string' &&
+      link.label.trim() !== '' &&
+      isLinkHref(link.href) &&
+      (link.icon === undefined ||
+        (typeof link.icon === 'string' && LINK_ICON.test(link.icon)));
+    if (!ok) {
+      error(
+        diagnostics,
+        'invalid_value',
+        `links[${i}]`,
+        `links[${i}] needs a unique slug id, a label and an http(s) or in-app href`,
+      );
+      continue;
+    }
+    seen.add((link as { id: string }).id);
+  }
+}
+
 function checkTheme(value: unknown, diagnostics: CookbookDiagnostic[]) {
   if (!isObject(value))
     return error(
@@ -790,6 +841,7 @@ export function validateCookbook(
   }
   if (input.layout !== undefined) checkLayout(input.layout, diagnostics);
   if (input.theme !== undefined) checkTheme(input.theme, diagnostics);
+  if (input.links !== undefined) checkLinks(input.links, diagnostics);
 
   if (isObject(input.theme) && typeof input.theme.preset === 'string') {
     const presets = options.themePresets

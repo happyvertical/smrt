@@ -91,6 +91,29 @@ and retains overrides through import, export, recovery and item renames.
 - Keep the JSON Schema and `validate.ts` in step; the test validates the same
   fixtures against both.
 
+## External links (#6017)
+
+`links?: [{ id, label, href, icon? }]` (version 1, additive; at most 50) adds a
+"Links" group to the navigation, for example to a classic app. `id` is a unique
+slug. `href` is an `http(s)` URL without credentials or an in-app path starting
+with one `/`; protocol-relative URLs, other schemes, spaces, backslashes and
+control characters are rejected. Only a cookbook declares links, not a recipe.
+
+## In-app support entry (#6019)
+
+Support has no models, so it is a cookbook entry added by the host, not a
+recipe. Three steps, each inert while `WORK_SUPPORT_*` is unset:
+
+1. Server: `createSupportSurface({ permit, identify })` from
+   `@happyvertical/smrt-product-kit/support/surface`; mount `rest` under
+   `/api/support`, and its `mcpTools` and `toolScopes` on the MCP server.
+2. Navigation: append `supportCookbookLinks(support.enabled)` to
+   `data.cookbook.links` after `loadCookbookApp`.
+3. Page: `/help` renders `SupportCenter` from
+   `@happyvertical/smrt-svelte/support` (report, list, view, reply).
+
+Wiring and identity rules: [smrt-product-kit](../../smrt-product-kit/AGENTS.md).
+
 ## Applying a cookbook
 
 `smrt cookbook validate <file|url>` and `smrt cookbook apply <file|url> [dir]`

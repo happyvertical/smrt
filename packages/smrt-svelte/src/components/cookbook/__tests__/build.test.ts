@@ -48,6 +48,22 @@ function visibleNav(shell: ReturnType<typeof buildCookbookShell>) {
 }
 
 describe('workspace catalog', () => {
+  it('adds the configured support link without creating a section page', () => {
+    const cookbook = fixture('bakery');
+    const before = buildCookbookShell({ cookbook, catalog });
+    const after = buildCookbookShell({
+      cookbook: {
+        ...cookbook,
+        links: [{ id: 'support-help', label: 'Help', href: '/help' }],
+      },
+      catalog,
+    });
+    expect(after.navGroups.at(-1)).toMatchObject({
+      items: [{ id: 'link:support-help', href: '/help', label: 'Help' }],
+    });
+    expect(after.sections).toEqual(before.sections);
+  });
+
   it('carries the recipes and models of the real packages', () => {
     const ids = catalog.recipes.map((r) => r.id);
     for (const id of ['commerce.sales', 'inventory.stock', 'products.simple']) {

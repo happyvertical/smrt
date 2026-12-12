@@ -37,4 +37,6 @@ export interface OperationToolsProps<Name extends string> {
   host: RecipeSettingsHost<Name>;
   /** After a write an agent made. */
   onagentwrite?: () => void;
+  /** The confirmation's wording, where "settings" would be wrong. */
+  confirmText?: { title: string; message: string };
 }
