@@ -174,6 +174,7 @@ export function createLocalizedImport(
       {
         integer: shellTranslate('app_shell.import.whole_number_24c327'),
         boolean: shellTranslate('app_shell.import.yes_or_no_82b005'),
+        choice: shellTranslate('app_shell.vocabulary.choices'),
         text: shellTranslate('app_shell.import.type_text'),
         decimal: shellTranslate('app_shell.import.type_decimal'),
         number: shellTranslate('app_shell.import.type_decimal'),
