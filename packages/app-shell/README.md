@@ -555,7 +555,7 @@ A product sets its default preset with `SMRT_APP_SHELL_THEME` (`smrt`,
 `material`, `studio`, `glass`, `native` or `happyvertical`). It can also set
 `SMRT_APP_SHELL_THEME_PALETTE` and `SMRT_APP_SHELL_THEME_SCHEME`. Desktop
 bundles derive these variables from `theme` in `smrt-desktop.json`. Unset
-values default to the SMRT preset, the preset's colours and the computer's
+values default to the s-m-r-t preset, the preset's colours and the computer's
 colour scheme. The layout resolves the owner's saved choice on the server
 and applies it in an inline script before first paint.
 
