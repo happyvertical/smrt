@@ -96,8 +96,8 @@ export const spanishMessages = {
   'app_shell.welcome.open_import': 'Abrir importación',
   'app_shell.welcome.import_later':
     'Puedes importar hojas de cálculo en cualquier momento, desde Importar libro en el menú.',
-  'app_shell.assistant_panel.kickoff_message':
-    'Empiezo con una app en blanco. Pregúntame qué quiero crear.',
+  'app_shell.assistant_panel.setup.label': 'Configuración de la app',
+  'app_shell.assistant_panel.setup.question': '¿Qué te gustaría crear?',
   'app_shell.welcome.option_import_title': 'Importar datos',
   'app_shell.welcome.option_import_line':
     'Trae una hoja de cálculo que ya tengas.',

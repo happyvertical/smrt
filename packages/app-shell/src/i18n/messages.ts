@@ -96,8 +96,8 @@ export const M = defineMessages({
   'app_shell.welcome.open_import': 'Open import',
   'app_shell.welcome.import_later':
     'You can import spreadsheets any time later, from Import workbook in the menu.',
-  'app_shell.assistant_panel.kickoff_message':
-    "I'm starting with a blank app. Ask me what I want to build.",
+  'app_shell.assistant_panel.setup.label': 'App setup',
+  'app_shell.assistant_panel.setup.question': 'What would you like to build?',
   'app_shell.welcome.option_import_title': 'Import data',
   'app_shell.welcome.option_import_line':
     'Bring in a spreadsheet you already have.',

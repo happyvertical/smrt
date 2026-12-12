@@ -611,11 +611,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'It could not be applied.',
     },
     {
-      key: 'app_shell.assistant_panel.kickoff_message',
-      locale: 'en',
-      template: "I'm starting with a blank app. Ask me what I want to build.",
-    },
-    {
       key: 'app_shell.assistant_panel.message_the_assistant',
       locale: 'en',
       template: 'Message the assistant',
@@ -659,6 +654,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.assistant_panel.send',
       locale: 'en',
       template: 'Send',
+    },
+    {
+      key: 'app_shell.assistant_panel.setup.label',
+      locale: 'en',
+      template: 'App setup',
+    },
+    {
+      key: 'app_shell.assistant_panel.setup.question',
+      locale: 'en',
+      template: 'What would you like to build?',
     },
     {
       key: 'app_shell.assistant_panel.show_less',

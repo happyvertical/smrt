@@ -84,10 +84,18 @@ beforeEach(() => {
     vi.fn(async (input: unknown) => {
       const url = String(input);
       if (url.includes('/turn'))
-        return new Response(
-          'event: turn\ndata: {"type":"text","delta":"What would you like to build?"}\n\n',
-          { headers: { 'content-type': 'text/event-stream' } },
-        );
+        return Response.json({
+          thread: { id: 'setup', title: 'App setup', updatedAt: '' },
+          messages: [
+            {
+              id: '1',
+              seq: 1,
+              role: 'assistant',
+              source: 'blank-setup',
+              content: 'What would you like to build?',
+            },
+          ],
+        });
       const body = url.includes('/status')
         ? { configured: true, engine: 'api', engineLabel: 'a test model' }
         : url.includes('/threads')
