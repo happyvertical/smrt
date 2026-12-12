@@ -73,7 +73,7 @@ runtime ownership columns refuse the mutation atomically. System/admin context n
 replaces the resource's actual owner. `getOrUpsert` audits its existing-record
 update path too.
 The public serialization projection omits sensitive fields and fields requiring
-read permission, including nested SMRT objects and STI metadata. Core revision
+read permission, including nested smrt objects and STI metadata. Core revision
 timestamps are omitted from the diff. Missing values appear as `null`.
 
 The mutation and entry share one database transaction. Missing audit setup or a

@@ -4,7 +4,7 @@ title: AI runs, calls and trajectories
 
 # AI runs, calls and trajectories
 
-This page defines the words SMRT uses for AI work, shows how each kind of work
+This page defines the words smrt uses for AI work, shows how each kind of work
 is recorded, and states the rules for budgets, resuming and retention. It is
 written for someone who has not seen the code. The [inference
 guide](./inference.md) covers which model answers a call; this page covers
@@ -22,9 +22,9 @@ a fusion inside a step, through a budget stop and a resume, row by row.
 
 | Term | Definition |
 |---|---|
-| **Host** | The application or service that uses SMRT and drives AI work: it defines the steps and checks of a workflow, starts runs, stops them and resumes them. |
+| **Host** | The application or service that uses smrt and drives AI work: it defines the steps and checks of a workflow, starts runs, stops them and resumes them. |
 | **Prompt** | A registered prompt template, identified by its **prompt key**. Its version is its `templateHash`. |
-| **Call** | One model call: one request sent to one provider and its response. It has exactly one **call id** and at most one row in `_smrt_ai_usage`. A transport retry inside the provider client is not a second call; anything SMRT itself sends again is. |
+| **Call** | One model call: one request sent to one provider and its response. It has exactly one **call id** and at most one row in `_smrt_ai_usage`. A transport retry inside the provider client is not a second call; anything smrt itself sends again is. |
 | **Entry call** | The call a caller asked for, such as one `do()`. Usually it is one call. When its tier is bound to an alias chain or a fusion it becomes several calls, which share the entry call's id (`entry_call_id`). |
 | **Tier** | The quality a prompt asks for: `cheap`, `good`, `great`, `best` or `auto`. The app binds each tier to a model, an alias chain or a fusion. |
 | **Latency** | Whether a caller waits for the answer: `interactive` or `background`. |

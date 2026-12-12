@@ -1,15 +1,28 @@
 /**
- * Custom CSS for s-m-r-t framework documentation
+ * Custom CSS for the smrt documentation site.
+ *
+ * Colours are the charcoal-gold brand palette (brand/tokens.json). The extra
+ * primary shades are steps of the accent, which Infima needs for hover states.
  */
 
 :root {
-  --ifm-color-primary: #1e40af;
-  --ifm-color-primary-dark: #1e3a8a;
-  --ifm-color-primary-darker: #1e3a8a;
-  --ifm-color-primary-darkest: #172554;
-  --ifm-color-primary-light: #2563eb;
-  --ifm-color-primary-lighter: #3b82f6;
-  --ifm-color-primary-lightest: #60a5fa;
+  --ifm-color-primary: #8a5300;
+  --ifm-color-primary-dark: #7c4b00;
+  --ifm-color-primary-darker: #754700;
+  --ifm-color-primary-darkest: #503000;
+  --ifm-color-primary-light: #985b00;
+  --ifm-color-primary-lighter: #9f5f00;
+  --ifm-color-primary-lightest: #eadbc0;
+  --smrt-docs-on-primary: #fcf6ea;
+
+  --ifm-background-color: #f5ecdc;
+  --ifm-background-surface-color: #fcf6ea;
+  --ifm-navbar-background-color: #fcf6ea;
+  --ifm-footer-background-color: #171311;
+  --ifm-font-color-base: #4a3b30;
+  --ifm-heading-color: #241812;
+  --ifm-navbar-link-color: #241812;
+  --ifm-menu-color: #4a3b30;
 
   --ifm-code-font-size: 95%;
   --ifm-font-family-base:
@@ -20,24 +33,32 @@
   --ifm-navbar-height: 60px;
   --ifm-navbar-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 
-  --ifm-toc-border-color: #e5e7eb;
+  --ifm-toc-border-color: #d3c3a8;
   --ifm-heading-font-weight: 600;
 
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
 }
 
-[data-theme="dark"] {
-  --ifm-color-primary: #3b82f6;
-  --ifm-color-primary-dark: #2563eb;
-  --ifm-color-primary-darker: #1d4ed8;
-  --ifm-color-primary-darkest: #1e40af;
-  --ifm-color-primary-light: #60a5fa;
-  --ifm-color-primary-lighter: #93bbfc;
-  --ifm-color-primary-lightest: #dbeafe;
+/* `html` matters: the production minifier can move :root after this block. */
+html[data-theme="dark"] {
+  --ifm-color-primary: #f2a817;
+  --ifm-color-primary-dark: #e39a0d;
+  --ifm-color-primary-darker: #d6910c;
+  --ifm-color-primary-darkest: #b0770a;
+  --ifm-color-primary-light: #f4b235;
+  --ifm-color-primary-lighter: #f5b744;
+  --ifm-color-primary-lightest: #f8cf7a;
+  --smrt-docs-on-primary: #171311;
 
-  --ifm-background-color: #0f172a;
-  --ifm-navbar-background-color: #0f172a;
-  --ifm-toc-border-color: #334155;
+  --ifm-background-color: #171311;
+  --ifm-background-surface-color: #211b18;
+  --ifm-navbar-background-color: #211b18;
+  --ifm-footer-background-color: #211b18;
+  --ifm-font-color-base: #d2c6ba;
+  --ifm-heading-color: #fbf3ea;
+  --ifm-navbar-link-color: #fbf3ea;
+  --ifm-menu-color: #d2c6ba;
+  --ifm-toc-border-color: #40352e;
 
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
@@ -49,7 +70,7 @@
     var(--ifm-color-primary) 0%,
     var(--ifm-color-primary-darker) 100%
   );
-  color: white;
+  color: var(--smrt-docs-on-primary);
   padding: 4rem 0;
 }
 
@@ -123,7 +144,7 @@ pre code {
   padding: 0.5rem 1rem;
   margin: 0.25rem;
   background: var(--ifm-color-primary-lightest);
-  color: var(--ifm-color-primary-darkest);
+  color: #503000;
   border-radius: 9999px;
   text-decoration: none;
   transition: all 0.2s;
@@ -131,7 +152,7 @@ pre code {
 
 .nav-pill:hover {
   background: var(--ifm-color-primary-light);
-  color: white;
+  color: var(--smrt-docs-on-primary);
 }
 
 /* Callout Boxes */
@@ -174,7 +195,7 @@ pre code {
 
 .agent-demo__button {
   background: var(--ifm-color-primary);
-  color: white;
+  color: var(--smrt-docs-on-primary);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: 6px;

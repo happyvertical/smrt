@@ -4,7 +4,7 @@ title: Compose deployment contract
 
 # Compose deployment contract
 
-An SMRT application declares how it is deployed in its own repository, in the
+A smrt application declares how it is deployed in its own repository, in the
 Compose file it already uses to run locally. The declaration is a small set of
 `x-happyvertical` extension fields. Compose ignores keys that start with `x-`,
 so one file does three jobs:

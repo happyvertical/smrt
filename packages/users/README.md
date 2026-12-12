@@ -80,7 +80,7 @@ delegate its verified result to an authorized server action. Build it with
 
 Auth components display safe, registered `users.auth.*` messages when an
 adapter rejects; callback diagnostics are never rendered. Configure these
-messages through the s-m-r-t UI i18n context. Existing error and success feedback
+messages through the smrt UI i18n context. Existing error and success feedback
 updates when the locale changes, preserving form drafts without repeating the
 auth action. Default English messages are registered by the auth module.
 
@@ -190,7 +190,7 @@ await resolver.hasPermission(user.id, tenant.id, 'articles.create');
 
 ### Manifest-derived permission catalog
 
-s-m-r-t objects now contribute permissions automatically based on their public
+smrt objects now contribute permissions automatically based on their public
 surface area.
 
 ```typescript
@@ -310,7 +310,7 @@ Guest callers (#5196) are configured beside them under `permissions.guest`
 guests. See [agents/permissions.md](agents/permissions.md#guest-callers-5196).
 
 Custom permissions merge with manifest-derived permissions by slug. If the same
-slug is registered with conflicting metadata, s-m-r-t throws so the mismatch is
+slug is registered with conflicting metadata, smrt throws so the mismatch is
 visible early.
 
 ### Runtime permission registration
@@ -344,7 +344,7 @@ try {
 
 ### Postgres RLS enforcement
 
-For Postgres, s-m-r-t can generate and apply row-level security policies directly
+For Postgres, smrt can generate and apply row-level security policies directly
 from the permission catalog.
 
 ```typescript
@@ -475,7 +475,7 @@ the downstream chain runs exactly once.
 
 ### OIDC login with Kanidm or Dex
 
-Kanidm and Dex both work through the generic s-m-r-t OIDC flow. Configure one or
+Kanidm and Dex both work through the generic smrt OIDC flow. Configure one or
 more providers under `packages.users.auth.oidc.providers`, then add login and
 callback route handlers.
 
@@ -573,8 +573,8 @@ JWKS-signed ID token, falling back to the OIDC UserInfo endpoint when the ID
 token omits required profile claims like `email`. Temporary transaction cookies
 are HMAC-signed with the provider `clientSecret` when present; public clients
 can pass `transactionCookieSecret` to the route helpers. On success it creates
-or reuses a s-m-r-t `Profile`, links an `OidcIdentity`, creates or reuses a `User`,
-records `lastLoginAt`, and sets the standard s-m-r-t session cookie.
+or reuses a smrt `Profile`, links an `OidcIdentity`, creates or reuses a `User`,
+records `lastLoginAt`, and sets the standard smrt session cookie.
 
 RFC 9207 authorization-response issuer validation uses exact string comparison
 against the discovered issuer before an authorization code or provider error is
@@ -642,7 +642,7 @@ global `Person` for a verified email; resolver reuse is rejected unless
 `null` still rejects login, a supplied Profile must be the already-linked
 Profile and cannot rebind it, and stable-link owner/canonical-Person checks
 still apply. The resolver receives a separate frozen claims snapshot; retry
-locks, identity lookups, and persistence retain s-m-r-t's immutable internal
+locks, identity lookups, and persistence retain smrt's immutable internal
 snapshot.
 
 An invitation or approval workflow that pre-provisions both the canonical
@@ -681,7 +681,7 @@ The authorizer runs after protocol validation and inside the provisioning
 transaction. It receives frozen normalized claims, the transaction-bound `db`,
 and a `UserCollection` bound to that same transaction. Return both selected
 objects only after application authorization; `undefined` uses the fail-closed
-default and `null` rejects. s-m-r-t reloads and verifies the selected IDs rather
+default and `null` rejects. smrt reloads and verifies the selected IDs rather
 than trusting the returned objects: `email_verified` must be exactly `true`,
 the Profile must be the unique canonical global `Person` for the claim email,
 exactly one User must own it, and that User must have the same normalized email.
@@ -692,7 +692,7 @@ writes must use only the supplied handles and be idempotent. Supplying both
 the same Profile.
 
 When userinfo supplies a missing email, its `email_verified` value travels with
-that email as one source-bound pair. s-m-r-t never borrows a verification flag
+that email as one source-bound pair. smrt never borrows a verification flag
 from the ID token for a userinfo address, or from userinfo for an ID-token
 address.
 
@@ -718,9 +718,9 @@ email claims on independent database handles. SQLite and DuckDB also acquire a
 database-URL transaction lock because one adapter cannot safely overlap
 unrelated root transactions; PostgreSQL deadlock and serialization failures use
 a bounded transaction retry. Owner-authorized binding uses the same contract:
-pass the DuckDB root handle and let s-m-r-t serialize the callback transaction.
+pass the DuckDB root handle and let smrt serialize the callback transaction.
 New OIDC Profiles use non-semantic unique slugs,
-so equal IdP display names cannot overwrite one another through s-m-r-t's
+so equal IdP display names cannot overwrite one another through smrt's
 natural-key upsert.
 Existing installations must run `smrt db:status`, `smrt db:migrate`, then
 `smrt db:status` before deploying this users version; legacy identities reserve
@@ -827,7 +827,7 @@ provisioning and binds identities itself:
   lock linking uses; another OIDC identity of the same Profile counts, and the
   app's callback answers for everything else (it must not count OIDC identities).
 
-With `postgresRls: true`, s-m-r-t opens a request-scoped Postgres transaction,
+With `postgresRls: true`, smrt opens a request-scoped Postgres transaction,
 loads the session, resolves permissions, and sets session variables used by the
 generated RLS helpers:
 
@@ -1875,7 +1875,7 @@ rejects foreign-tenant profiles. Members returned from enrollment and status cha
 are rebound to the caller's database so subsequent saves do not reuse a completed
 transaction's connection. Saves still require the appropriate tenant context.
 
-Apply the generated s-m-r-t manifest migration before using the register; its six
+Apply the generated smrt manifest migration before using the register; its six
 new tables require no auth-membership or subscription backfill. `userId` links
 to the local `User`; `profileId` uses the cross-package reference
 `@happyvertical/smrt-profiles:Profile`. Financial evidence is an opaque

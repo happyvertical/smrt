@@ -1,6 +1,6 @@
 # 0.27 UUID Tenant Migration
 
-SMRT 0.27 promotes primary `id` columns and `@foreignKey()` /
+smrt 0.27 promotes primary `id` columns and `@foreignKey()` /
 `@crossPackageRef()` columns to the framework `UUID` type. On PostgreSQL this
 renders as native `uuid`; on SQLite it still renders as `TEXT`.
 
@@ -47,7 +47,7 @@ It deliberately skips dirty columns instead of coercing slug-shaped data.
 Because the hyphenated and bare-hex forms — and, for the shape probe, upper
 and lower case — are accepted as the same value, TEXT→uuid is many-to-one.
 That is only a hazard for a column covered by a unique/PK index — single-key
-or composite (e.g. SMRT's own generated `UNIQUE (tenant_id, slug, context)`
+or composite (e.g. smrt's own generated `UNIQUE (tenant_id, slug, context)`
 on tenant-scoped tables, or a link table's `UNIQUE (source_id, target_id)`
 where both sides are themselves declared UUID and converting in the same
 run). A covered column that holds two distinct TEXT rows normalizing to the
@@ -254,7 +254,7 @@ runtime), not a tenant foreign key.
 
 Procedure for an existing PostgreSQL deployment:
 
-1. Upgrade every SMRT process first. The new code works against TEXT and uuid
+1. Upgrade every smrt process first. The new code works against TEXT and uuid
    columns alike; an older process can reinstall a drain helper that cannot
    return a uuid tenant id. The same holds for a fresh PostgreSQL install: do
    not point processes from an older release at it.
@@ -264,7 +264,7 @@ Procedure for an existing PostgreSQL deployment:
 3. Rehearse on a restored copy. `ALTER COLUMN … TYPE uuid` rewrites the table
    and holds an exclusive lock for the duration — size the window and the
    statement timeout for `_smrt_changes`, the largest system table.
-4. In the window, with writers drained and no SMRT process starting (the run
+4. In the window, with writers drained and no smrt process starting (the run
    holds the bootstrap advisory lock and exclusive table locks until it
    commits), confirm `_smrt_changes_pending` is empty, run the audited
    timestamp migration first if `_smrt_changes.created_at` is still

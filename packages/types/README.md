@@ -1,6 +1,6 @@
 # @happyvertical/smrt-types
 
-Shared TypeScript type definitions for the s-m-r-t framework. Prevents circular dependencies by centralizing types that multiple packages need.
+Shared TypeScript type definitions for the smrt framework. Prevents circular dependencies by centralizing types that multiple packages need.
 
 ## Installation
 

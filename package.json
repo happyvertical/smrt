@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt",
-  "description": "smrt framework for building vertical AI agents",
+  "description": "smrt: agentic application framework for TypeScript",
   "author": "Will Griffin <willgriffin@gmail.com>",
   "type": "module",
   "version": "0.78.4",

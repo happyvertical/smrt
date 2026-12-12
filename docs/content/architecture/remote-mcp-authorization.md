@@ -3,13 +3,13 @@
 See the [MCP Apps integration standard](mcp-apps-integration.md) for portable embedded UI, optional OpenAI extensions, ownership and staged release gates.
 
 This is the deployment contract for Anytown, Ergot, and other applications that
-put a SMRT MCP HTTP surface on the public internet. SMRT currently supplies the
+put a smrt MCP HTTP surface on the public internet. smrt currently supplies the
 application-scoped `/api/mcp` stateless Streamable HTTP endpoint and a local
 stdio bridge. The REST-shaped `/api/mcp/tools` and `/api/mcp/call` adapters are
 deprecated compatibility routes for one release.
 
 `@happyvertical/smrt-app-mcp` validates tokens and trusts the principal your
-application supplies; it is not itself an authorization server. SMRT supports
+application supplies; it is not itself an authorization server. smrt supports
 two issuer paths, and a deployment picks one:
 
 - **The application is its own issuer.** `@happyvertical/smrt-users` runs an
@@ -127,7 +127,7 @@ For the application MCP route:
 5. Do not expose the generated stdio server remotely; stdio obtains credentials
    from its environment and has no per-request OAuth principal.
 
-The app CLI and its stdio MCP bridge use SMRT's first-party terminal device flow,
+The app CLI and its stdio MCP bridge use smrt's first-party terminal device flow,
 not the MCP authorization-code flow. The terminal start response emits an
 issuer, and stored bearer tokens are keyed by that exact issuer and sent only to
 the server saved with the login. `@happyvertical/smrt-agents` ships no MCP client

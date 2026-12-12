@@ -1,7 +1,7 @@
 {
   "name": "smrt",
   "interface": {
-    "displayName": "SMRT"
+    "displayName": "smrt"
   },
   "plugins": [
     {

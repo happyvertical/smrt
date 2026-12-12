@@ -1,18 +1,18 @@
 # @happyvertical/smrt-template-site-static-json
 
 A standalone SvelteKit static frontend for community news. The generated reader
-uses JSON files in `data/`, shared s-m-r-t UI components, and site settings from
+uses JSON files in `data/`, shared smrt UI components, and site settings from
 `smrt.config.js`. It serves Home, About, and Contact pages; it does not require a
-running s-m-r-t server or an ingestion SDK.
+running smrt server or an ingestion SDK.
 
 ## Prerequisites
 
 - Node.js 26 or newer
 - pnpm 11.25.0 (the generated project's pinned package manager)
-- The s-m-r-t CLI with the `site-static-json` template
+- The smrt CLI with the `site-static-json` template
 
 The scaffolder injects dependencies from `template.config.js`: Svelte 5,
-SvelteKit 3, Vite 8, TypeScript 6, the static adapter, and the required s-m-r-t
+SvelteKit 3, Vite 8, TypeScript 6, the static adapter, and the required smrt
 packages. Keep the generated `pnpm-workspace.yaml`; it explicitly approves the
 supported lifecycle scripts for esbuild, onnxruntime-node, protobufjs and
 tesseract.js.
@@ -128,5 +128,5 @@ contain the required UI catalog and formatting exports.
 
 ## Related
 
-- [s-m-r-t Framework](https://github.com/happyvertical/smrt)
+- [smrt Framework](https://github.com/happyvertical/smrt)
 - [SvelteKit](https://kit.svelte.dev/)

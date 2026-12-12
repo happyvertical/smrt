@@ -8,7 +8,7 @@ The root, `/models` and `/dto` entry points are browser-safe. Import
 MCP access to the persistence models is disabled; hosts expose authorized DTO
 methods through their authenticated application transport.
 
-Before starting a service, deploy the package manifest through the public s-m-r-t
+Before starting a service, deploy the package manifest through the public smrt
 migration APIs or `smrt db:migrate`. `assertReady()` only checks existing tables.
 SQLite and PostgreSQL are supported; other engines fail construction. Index
 additions ship the same way: `intake_items_received_idx` (newest-first inbox

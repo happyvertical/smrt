@@ -1,6 +1,6 @@
 # @happyvertical/smrt-education
 
-Preview education catalog models and authorized catalog reads for s-m-r-t.
+Preview education catalog models and authorized catalog reads for smrt.
 The package represents courses, ordered sections, lessons, and lesson-owned files.
 It supplies catalog structure and authorized learner planning/progress workflows.
 Applications authenticate actors and decide guardian permissions.

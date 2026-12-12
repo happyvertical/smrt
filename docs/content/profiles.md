@@ -9,11 +9,11 @@ sidebar_position: 9
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Profile management system with relationships, metadata, and reciprocal associations for SMRT framework.
+Profile management system with relationships, metadata, and reciprocal associations for smrt framework.
 
 ## Overview
 
-The `@happyvertical/smrt-profiles` package provides a comprehensive profile management system built on the SMRT framework. It enables you to manage profiles of any type (people, organizations, robots) with flexible metadata, complex relationships, and time-based relationship tracking. The system supports reciprocal relationships, custom validation, and hierarchical profile types.
+The `@happyvertical/smrt-profiles` package provides a comprehensive profile management system built on the smrt framework. It enables you to manage profiles of any type (people, organizations, robots) with flexible metadata, complex relationships, and time-based relationship tracking. The system supports reciprocal relationships, custom validation, and hierarchical profile types.
 
 Key capabilities include:
 - **Flexible Profile Types**: Define custom profile types with unique characteristics
@@ -517,7 +517,7 @@ import type {
 
 ## Auto-Generated Features
 
-As a SMRT package, `@happyvertical/smrt-profiles` automatically generates:
+As a smrt package, `@happyvertical/smrt-profiles` automatically generates:
 
 ### REST API Endpoints
 - `GET /api/profiles` - List profiles
@@ -560,4 +560,4 @@ For the full exported API, read the package sources: [`packages/profiles/README.
 
 ## License
 
-This package is part of the SMRT Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

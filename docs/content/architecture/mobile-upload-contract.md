@@ -11,7 +11,7 @@ The `/api/mobile` surface has two write paths:
    inside HTTP 200.
 2. **Media/evidence uploads** are hand-written, app-owned multipart routes.
    This document is their contract. Domain ingestion (what a capture *is*,
-   validation rules, storage) deliberately stays app-side — SMRT ships the
+   validation rules, storage) deliberately stays app-side — smrt ships the
    auth guard, the dedup-key convention, and the client.
 
 ## Wire shape

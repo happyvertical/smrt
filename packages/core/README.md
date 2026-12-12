@@ -1,6 +1,6 @@
 # @happyvertical/smrt-core
 
-ORM, code generation, AI integration, and the DispatchBus. Everything else in the s-m-r-t framework builds on this.
+ORM, code generation, AI integration, and the DispatchBus. Everything else in the smrt framework builds on this.
 
 Use `smrt-core` when you are defining domain objects, querying collections,
 generating interfaces, or extending the framework runtime. If you want a full
@@ -25,7 +25,7 @@ pnpm add @happyvertical/smrt-core
 pnpm add -D @happyvertical/smrt-cli @happyvertical/smrt-vitest
 ```
 
-Requires Node.js 26.0.0 or newer. s-m-r-t projects use the Vite plugin to generate
+Requires Node.js 26.0.0 or newer. smrt projects use the Vite plugin to generate
 manifests and the CLI to apply schema migrations before runtime.
 
 ## Usage
@@ -195,10 +195,10 @@ cache whole-plan results, or change database pool defaults.
 ### Generate metadata and migrate
 
 The Vite integrations support Vite 5–8. Install Vite in the consuming build
-project. s-m-r-t's plugin declarations use a structural contract independent of
+project. smrt's plugin declarations use a structural contract independent of
 Vite's bundler types; build-time Vite loading resolves from the project root.
 Core keeps Vite development-only, so server consumers need no build tool and
-different Vite peer contexts cannot duplicate the s-m-r-t runtime registry.
+different Vite peer contexts cannot duplicate the smrt runtime registry.
 `node scripts/verify-packed-vite-peer.mjs` verifies the packed consumer contract.
 
 Configure Vite 8's Oxc decorator transform and point `smrtPlugin()` at the
@@ -345,7 +345,7 @@ source/package scans, watch rescans, and manifest writes. Omit
 
 `smrtConsumer()` resolves each consumed package's manifest through that
 package's own `package.json#exports` map first — the `./manifest.json` entry
-(or its `./manifest` alias), which every s-m-r-t model package is required
+(or its `./manifest` alias), which every smrt model package is required
 to publish — and only then falls back to the conventional
 `dist/manifest/static-manifest.js`, `dist/manifest.json`, and `manifest.json`
 paths. A package whose build emits elsewhere (for example a triple-purpose
@@ -574,7 +574,7 @@ class Resume extends SmrtObject {}
 const latest = await resumes.list({ cache: false });
 ```
 
-Because s-m-r-t owns every mutation path (`save()`, `delete()`,
+Because smrt owns every mutation path (`save()`, `delete()`,
 `collection.create()`, `getOrUpsert()`, junction attach/detach), any write
 automatically invalidates the affected table's cached entries in-process —
 including STI siblings sharing the table. Cached values are raw rows:
@@ -602,7 +602,7 @@ broadcast only from processes that have already performed such a read —
 typical for homogeneous replicas running the same routes, but a
 write-only process never learns about a call-site opt-in.
 
-Writes that bypass s-m-r-t (raw SQL, external processes without
+Writes that bypass smrt (raw SQL, external processes without
 `crossProcess`) are only bounded by the TTL — pick one that matches how
 stale the data may be.
 
@@ -650,7 +650,7 @@ file has run.
 | `@happyvertical/smrt-core` | Objects, collections, decorators, registry, configuration |
 | `@happyvertical/smrt-core/vite-plugin` | Manifest, route, client, and knowledge generation |
 | `@happyvertical/smrt-core/vite` | One-call preset: decorators, consumer, and producer plugins |
-| `@happyvertical/smrt-core/consumer-plugin` | Consume manifests from installed s-m-r-t packages |
+| `@happyvertical/smrt-core/consumer-plugin` | Consume manifests from installed smrt packages |
 | `@happyvertical/smrt-core/generators` | REST, OpenAPI, CLI, and MCP generator APIs |
 | `@happyvertical/smrt-core/manifest` | Runtime manifest loading and inspection |
 | `@happyvertical/smrt-core/testing` | Database and registry test helpers |
@@ -790,7 +790,7 @@ instead of matching messages.
 
 | Export | Description |
 |--------|------------|
-| `config` | Global s-m-r-t configuration function |
+| `config` | Global smrt configuration function |
 | `resolveDatabase` | Resolves DB config to a DatabaseInterface |
 | `smrtPlugin` | Vite plugin for auto-service generation |
 | `generateSvelteKitRoutes` | SvelteKit route generator |

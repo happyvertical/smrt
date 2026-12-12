@@ -1,6 +1,6 @@
-# SMRT desktop wrapper (Tauri 2 supervisor)
+# smrt desktop wrapper (Tauri 2 supervisor)
 
-Reusable Tauri 2 wrapper that supervises one stock Node 26 sidecar, an SMRT
+Reusable Tauri 2 wrapper that supervises one stock Node 26 sidecar, a smrt
 `adapter-node` app, and shows it in a window. This is the Rust supervisor slice
 of epic #4663 (issue #4784). It is a Cargo crate, not an npm package: the
 parent package's `files` whitelist (`CLAUDE.md`, `dist`, `AGENTS.md`,
@@ -147,7 +147,7 @@ is passed only in the sidecar child's environment as
 `SMRT_DESKTOP_OWNER_LINK_SECRET` (a reserved name a manifest cannot set) and in
 that URL; its `Debug` output is redacted and it is never logged. The route
 compares it in constant time and answers `403` without it, so another process
-or OS user on the machine cannot fetch the owner link. A generic s-m-r-t app declares `/api/_runtime/owner-link`, which
+or OS user on the machine cannot fetch the owner link. A generic smrt app declares `/api/_runtime/owner-link`, which
 app-runtime serves (`createOwnerLinkHandler`). The secret already proves the
 local person, so an app that opts in with `autoClaim` (the shell and the generic
 app do) shows no form: with a valid secret the route creates the local owner on

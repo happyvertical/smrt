@@ -1,6 +1,6 @@
 # @happyvertical/smrt-mcp-openai
 
-Optional navigation, settings, context, messages and mentions for s-m-r-t MCP Apps. Ordinary s-m-r-t apps do not
+Optional navigation, settings, context, messages and mentions for smrt MCP Apps. Ordinary smrt apps do not
 import this package. The `./client` entry is browser-only and depends on the
 portable `@happyvertical/smrt-mcp-apps` bridge; the root entry composes existing
 app-MCP workflows without creating another server or authorization policy.

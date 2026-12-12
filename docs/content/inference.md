@@ -4,7 +4,7 @@ title: Inference tiers, bindings and usage
 
 # Inference tiers, bindings and usage
 
-Every s-m-r-t object can call a model: `is()`, `do()`, `describe()`,
+Every smrt object can call a model: `is()`, `do()`, `describe()`,
 `evaluate()`, prompts and agents. This guide is for the app author who
 decides which model answers those calls, who else may change that, what
 happens when a model fails, and how to see how each model does. Each section
@@ -16,7 +16,7 @@ want a second model, a fallback, user or tenant choice, or hosted inference.
 
 ## Vocabulary
 
-These words mean one thing everywhere in the s-m-r-t docs.
+These words mean one thing everywhere in the smrt docs.
 
 | Term | Meaning |
 | --- | --- |
@@ -159,7 +159,7 @@ zero-token row with the full trail and throws `InferenceExhaustedError`
 ## 4. Fusions
 
 A fusion runs several calls as one: two models review independently and a
-third weighs them, or one drafts and another answers. SMRT ships the
+third weighs them, or one drafts and another answers. smrt ships the
 interpreter and three modes; you define every fusion. Callers do not change:
 they ask for a tier, and the tier is bound to the fusion.
 
@@ -342,7 +342,7 @@ key on your gateway (Bifrost or LiteLLM), stored as their binding with
   by `SMRT_INFERENCE_HOSTED_*`; with no provider set, hosted is off (local
   installs). Needs `@happyvertical/ai` 0.111.7 or later.
 - **Key lifecycle.** A plan change updates each key's gateway budget. A
-  downgrade or revoke stops SMRT using the key first, then deletes it on
+  downgrade or revoke stops smrt using the key first, then deletes it on
   the gateway. A delete that fails is recorded as owed, and the next revoke
   or reconcile retries it. The tenant's gateway project is looked up before
   one is created, so a crash during provisioning never makes a second one.

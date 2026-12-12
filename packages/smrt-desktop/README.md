@@ -1,6 +1,6 @@
 # @happyvertical/smrt-desktop
 
-The versioned sidecar manifest and the runtime bundler for s-m-r-t desktop
+The versioned sidecar manifest and the runtime bundler for smrt desktop
 apps. The bundler (`smrt desktop bundle`) writes the sidecar manifest; the Tauri
 wrapper (`wrapper/`) reads it before launching the packaged executable. The
 root and bundler use only Node built-ins; the optional `./launcher` entry needs
@@ -21,7 +21,7 @@ GitHub Releases of `happyvertical/tricia`.
 ## Generic example app
 
 [`examples/generic-app`](examples/generic-app/README.md) is the first app
-packaged with this package: a generic s-m-r-t app built from the repository's own
+packaged with this package: a generic smrt app built from the repository's own
 SvelteKit template with a placeholder identity (`Generic SMRT App`,
 `invalid.example.generic-smrt-app`), used to prove the desktop path end to end
 (first-run schema, the owner link, unsigned launch on each OS).
@@ -82,7 +82,7 @@ const sidecar = parseSidecarManifest(
 - `ownerClaimRoute` (optional) is the path on the supervisor-selected origin
   the wrapper opens its window on (origin plus this path, never an absolute
   URL). It follows exactly the `healthRoute` grammar and loopback rules. A
-  s-m-r-t app declares app-runtime's `/api/_runtime/owner-link`
+  smrt app declares app-runtime's `/api/_runtime/owner-link`
   (`createOwnerLinkHandler`), only for a request that carries the per-launch
   `?launch=<secret>` the wrapper adds (403 otherwise). With `autoClaim` (the
   generic app and the shell opt in) it creates the local owner on the first
@@ -229,7 +229,7 @@ root and the token store). `issueToken` is a test seam, not for production use.
 ## Runtime bundler
 
 `smrt desktop bundle` (the Node-only `@happyvertical/smrt-desktop/bundler`
-entry, `runBundle(plan, seams)`) turns a built s-m-r-t app into the runtime half of
+entry, `runBundle(plan, seams)`) turns a built smrt app into the runtime half of
 a desktop bundle: a pinned Node binary for the Tauri `externalBin`, the
 adapter-node build, a pruned production `node_modules`, the MCP bridge, the
 two contract manifests above and a provenance report. It does not run the app
@@ -561,7 +561,7 @@ runtime imports. The catalog:
 | `ai-providers` = `ai-anthropic` + `ai-openai` + `ai-google` | `@anthropic-ai/sdk`, `openai`, `@google/genai` |
 | `ocr`, `pdf` | `@happyvertical/ocr`, `tesseract.js*`, `onnxruntime-*`; `@happyvertical/pdf`, `pdfjs-dist` |
 
-`@oxc-project/runtime` is deliberately **not** in the toolchain: compiled s-m-r-t
+`@oxc-project/runtime` is deliberately **not** in the toolchain: compiled smrt
 models import its decorator helpers at run time. A product may add features
 under `features.custom`.
 

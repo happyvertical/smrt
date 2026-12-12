@@ -1,6 +1,6 @@
 # @happyvertical/smrt-projects
 
-Provider-agnostic project management models for the s-m-r-t framework. Manages repositories, issues, pull requests, and project boards with sync support for external providers (GitHub, GitLab, etc.).
+Provider-agnostic project management models for the smrt framework. Manages repositories, issues, pull requests, and project boards with sync support for external providers (GitHub, GitLab, etc.).
 
 ## Installation
 

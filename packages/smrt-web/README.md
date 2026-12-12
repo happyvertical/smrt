@@ -1,9 +1,9 @@
 # @happyvertical/smrt-web
 
-Framework-agnostic browser data runtime for generated s-m-r-t REST collections. It
+Framework-agnostic browser data runtime for generated smrt REST collections. It
 turns manifest-generated collection definitions into cached, reactive,
 optimistic client collections while keeping the underlying data engine behind a
-s-m-r-t-owned public contract.
+smrt-owned public contract.
 
 Use it for browser-side collection state, shared request deduplication, offline
 writes, persisted read caches, and live invalidation. Svelte bindings live in
@@ -29,7 +29,7 @@ pnpm add @happyvertical/smrt-web
 
 ## Quick start
 
-s-m-r-t's Vite plugin emits collection definitions through the
+smrt's Vite plugin emits collection definitions through the
 `@happyvertical/smrt-virt-web` virtual module:
 
 ```ts

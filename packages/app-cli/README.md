@@ -1,10 +1,10 @@
 # @happyvertical/smrt-app-cli
 
-Reusable, application-branded CLI support for s-m-r-t apps. It combines resource
+Reusable, application-branded CLI support for smrt apps. It combines resource
 discovery, generated command invocation, device-code authentication, local
 configuration, and an MCP stdio bridge without coupling the CLI to one app.
 
-Use this package when a deployed s-m-r-t application should expose a branded
+Use this package when a deployed smrt application should expose a branded
 `<app> <resource> <command>` CLI. Use
 [`@happyvertical/smrt-cli`](../cli/README.md) for framework development,
 schema, and code-generation commands.
@@ -199,7 +199,7 @@ status` then calls that route and prints `authenticated: true`,
 capabilities, expiry). If the route also rejects the token, the original
 session error is reported unchanged.
 
-For a local-profile s-m-r-t app, mint a credential with
+For a local-profile smrt app, mint a credential with
 `smrt app token --scopes <scope>` in the app checkout. The token is printed
 once. Then give the bridge the loopback server and that token through the
 app's environment prefix. This Claude Desktop entry is an example:

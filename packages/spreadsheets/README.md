@@ -10,7 +10,7 @@ prove nothing was lost or changed.
 
 It does not decide what the plan is (a person or a model does that) and it does
 not know where the data goes (your target does). Nothing here is tied to a
-product, a database or an s-m-r-t model layer.
+product, a database or a smrt model layer.
 
 ## Installation
 

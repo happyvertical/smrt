@@ -1,7 +1,7 @@
 ---
 type: Playbook
 title: "Knowledge maintenance and evidence policy"
-description: "How the s-m-r-t knowledge bundle is generated, checked and refreshed, and how evidence labels and exports are governed."
+description: "How the smrt knowledge bundle is generated, checked and refreshed, and how evidence labels and exports are governed."
 tags:
   - knowledge
   - maintenance

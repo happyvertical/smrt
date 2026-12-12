@@ -1,10 +1,10 @@
 # Tricia (desktop product)
 
-The desktop MVP product: the s-m-r-t app shell
+The desktop MVP product: the smrt app shell
 ([`packages/app-shell`](../../../app-shell/README.md), the in-shell assistant
 included) packaged with `smrt-desktop` the same way as the
 [generic example app](../generic-app/README.md). Tricia builds and runs a
-person's own s-m-r-t app from definitions, for one person: the owner.
+person's own smrt app from definitions, for one person: the owner.
 
 | | |
 | --- | --- |
