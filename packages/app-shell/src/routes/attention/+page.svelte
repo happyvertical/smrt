@@ -75,13 +75,13 @@ const attention = $derived(data.attention);
 
 @layer smrt.theme {
   :global([data-smrt-component='AttentionItemCard'] h3) {
-    font-size: 1rem;
+    font-size: var(--smrt-typography-title-medium-size);
   }
   .smrt-attention-page__count {
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-app-shell-action, var(--smrt-color-primary));
     color: var(--smrt-color-on-primary);
-    font-size: 0.875rem;
+    font-size: var(--smrt-typography-body-medium-size);
     vertical-align: middle;
   }
 }

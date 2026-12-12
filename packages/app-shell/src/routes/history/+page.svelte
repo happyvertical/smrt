@@ -271,7 +271,7 @@ async function undo() {
 
 @layer smrt.theme {
   h2 {
-    font-size: 1.0625rem;
+    font-size: var(--smrt-typography-body-large-size);
   }
 }
 </style>

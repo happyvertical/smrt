@@ -329,7 +329,7 @@ function askDelete() {
 
 @layer smrt.theme {
   .smrt-record-form__item dt {
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
 }
 </style>

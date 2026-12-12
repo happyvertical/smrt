@@ -320,7 +320,7 @@ onMount(() => {
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-color-inverse-surface);
     color: var(--smrt-color-inverse-on-surface);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
 }
 </style>

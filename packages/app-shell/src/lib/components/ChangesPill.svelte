@@ -86,11 +86,11 @@ const plan = $derived(helpers.planPill(changes));
     border-color: var(--smrt-color-on-primary-container);
   }
   .smrt-changes-pill__root:focus-visible {
-    outline: 2px solid var(--smrt-color-primary);
-    outline-offset: 2px;
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-changes-pill__n {
-    /* Button-only shade (5:1 with white); the global primary token is unchanged. */
+    /* Keep the action fill paired with the theme or product on-primary text. */
     background: var(--smrt-app-shell-action, var(--smrt-color-primary));
     color: var(--smrt-color-on-primary);
   }
@@ -105,14 +105,14 @@ const plan = $derived(helpers.planPill(changes));
   .smrt-changes-pill__root {
     border: 1px solid transparent;
     border-radius: var(--smrt-radius-full);
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
     text-decoration: none;
   }
   .smrt-changes-pill__n {
     border-radius: var(--smrt-radius-full);
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-bold);
   }
   .smrt-changes-pill__spin {
     border: 2px solid currentColor;
