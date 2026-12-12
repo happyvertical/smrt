@@ -72,7 +72,7 @@ export const modelEnglishMessages = {
     'Users OAuth Access Token Revocation',
   'users.models.UsersOAuthAuthorization.label': 'Users OAuth Authorization',
   'users.models.UsersOAuthAuthorization.description':
-    'A consent decision bound to a server-side session; never exposes its bearer.',
+    'OAuth consent tied to a server session or a durable tenant grant. Session credentials stay private.',
   'users.models.UsersOAuthAuthorizationCode.label':
     'Users OAuth Authorization Code',
   'users.models.UsersOAuthClient.label': 'Users OAuth Client',

@@ -157,7 +157,7 @@ export class UsersOAuthAccessTokenRevocation extends SmrtObject {
   @field({ type: 'datetime', indexed: true }) expiresAt = new Date();
 }
 
-/** A private consent decision bound to a server-side session or durable authority. */
+/** OAuth consent tied to a server session or a durable tenant grant. Session credentials stay private. */
 @smrt({
   tableName: 'users_oauth_authorizations',
   sensitive: true,
