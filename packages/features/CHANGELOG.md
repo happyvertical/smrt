@@ -1,5 +1,13 @@
 # @happyvertical/smrt-features
 
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-ui@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes

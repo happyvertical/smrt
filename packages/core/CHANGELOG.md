@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.78.5
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - preserve launch-smoke failures through cleanup (#6170) (desktop)
+  
+  ### Other Changes
+  
+  - docs: record measured Qwen4 qualification (#6148) (desktop)
+- @happyvertical/smrt-config@0.78.5
+  - @happyvertical/smrt-scanner@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes

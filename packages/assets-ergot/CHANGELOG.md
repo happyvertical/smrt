@@ -1,5 +1,11 @@
 # @happyvertical/smrt-assets-ergot
 
+## 0.78.5
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes

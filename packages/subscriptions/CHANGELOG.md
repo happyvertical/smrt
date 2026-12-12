@@ -1,5 +1,15 @@
 # @happyvertical/smrt-subscriptions
 
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-tenancy@0.78.5
+  - @happyvertical/smrt-users@0.78.5
+  - @happyvertical/smrt-ui@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes
