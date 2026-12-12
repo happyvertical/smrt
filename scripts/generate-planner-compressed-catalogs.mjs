@@ -3,12 +3,11 @@
 import { formatCatalogSource } from './catalog-source-format.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compressCatalogs } from './catalog-compression.mjs';
 import { workspaceRoot } from './message-catalogs.mjs';
-import { plannerSnapshotOwners } from './planner-stock-catalog.mjs';
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export async function generateCompressedCatalogs({ check = false, ownLeaf } = {}) {
@@ -16,18 +15,13 @@ export async function generateCompressedCatalogs({ check = false, ownLeaf } = {}
   const manifest = read(path.join(packageRoot, 'package.json'));
   const target = manifest.exports['./i18n/catalogs'];
   const entry = path.join(packageRoot, target.import ?? target.default);
-  const packages = new Map(readdirSync(path.join(workspaceRoot,'packages')).flatMap(directory => {
-    try { const pkg=read(path.join(workspaceRoot,'packages',directory,'package.json')); return [[pkg.name,{directory,pkg}]]; } catch { return []; }
-  }));
-  const catalogs = [];
-  for (const name of [...plannerSnapshotOwners(workspaceRoot).map(owner=>owner.packageName),manifest.name].sort()) {
-    if (name === manifest.name && ownLeaf) {
-      const own=read(ownLeaf); assert.equal(own.packageName,manifest.name,'Preparatory leaf must retain Planner ownership'); catalogs.push(own); continue;
-    }
-    const owner=packages.get(name); assert.ok(owner,`Missing public owner ${name}`);
-    const exported=owner.pkg.exports['./i18n/catalog']; const leaf=typeof exported==='string'?exported:exported.import??exported.default;
-    const {messageCatalog}=await import(pathToFileURL(path.resolve(workspaceRoot,'packages',owner.directory,leaf)).href);
-    catalogs.push(messageCatalog);
+  const { packageCatalogs } = await import(pathToFileURL(entry).href);
+  let catalogs = packageCatalogs;
+  if (ownLeaf) {
+    const own = read(ownLeaf);
+    assert.equal(own.packageName, manifest.name, 'Preparatory leaf must retain Planner ownership');
+    assert.ok(packageCatalogs.some(catalog => catalog.packageName === manifest.name), 'Public inventory is missing the Planner leaf');
+    catalogs = packageCatalogs.map(catalog => catalog.packageName === manifest.name ? own : catalog);
   }
   const compressed = compressCatalogs(catalogs);
   const provenance = { publicExport: '@happyvertical/smrt-planner/i18n/catalogs', publicFile: path.relative(workspaceRoot, entry), publicFileSha256: hash(readFileSync(entry)), canonicalSha256: compressed.canonicalSha256, owners: catalogs.map(catalog => ({ packageName: catalog.packageName, messages: catalog.messages.length, payloadSha256: hash(JSON.stringify(catalog)) })), ...(ownLeaf ? { preparatoryOwnLeafSha256: hash(readFileSync(ownLeaf)) } : {}) };
