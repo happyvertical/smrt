@@ -334,7 +334,7 @@ async function skip() {
       <TemplatePicker templates={data?.templates ?? []} bind:selected={templateSelected} {busy} onadd={applyTemplate} />
     </section>
   {:else}
-    <section class="smrt-app-shell__card" aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
+    <section aria-label={shellT(ShellM["app_shell.welcome.options_label"])}>
       <div class="smrt-app-shell-welcome__options">
         {#if !hosted}
           <button type="button" class="smrt-app-shell-welcome__option" onclick={() => choose('import')} disabled={busy}>

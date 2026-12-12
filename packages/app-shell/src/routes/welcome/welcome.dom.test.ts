@@ -111,10 +111,13 @@ const dropOn = async (file: File) => {
   await settle();
 };
 
-it('step 3 shows exactly three option cards and no Skip, Start or Start fresh button', async () => {
+it('step 3 shows three choices without an outer card and no Skip, Start or Start fresh button', async () => {
   await mountStep3(stub());
+  const choices = document.querySelector('section[aria-label="Ways to start"]');
+  expect(choices?.closest('.smrt-app-shell__card')).toBeNull();
   const cards = [
-    ...document.querySelectorAll('.smrt-app-shell-welcome__option'),
+    ...(choices?.querySelectorAll('button.smrt-app-shell-welcome__option') ??
+      []),
   ];
   expect(cards.map((c) => c.querySelector('strong')?.textContent)).toEqual([
     'Import data',
