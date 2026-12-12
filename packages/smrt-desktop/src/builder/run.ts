@@ -798,6 +798,9 @@ export async function runBuild(
     const endpoint =
       kind.bundles === 'deb' ? undefined : config.updaterEndpoint;
     const wrapperConfig = {
+      ...(config.theme === undefined
+        ? {}
+        : { windowMaterial: config.theme.windowMaterial }),
       ...(config.cloudOrigin === undefined
         ? {}
         : { cloudOrigin: config.cloudOrigin }),

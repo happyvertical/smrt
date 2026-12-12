@@ -398,15 +398,22 @@ and the attention count; `accentDark` is an optional dark-mode variant (it needs
 `accent`). The bundler sets `SMRT_APP_SHELL_ACCENT` and
 `SMRT_APP_SHELL_ACCENT_DARK` for the sidecar; the shell keeps its neutral
 backgrounds, surfaces, text and borders and ignores a colour that cannot meet
-text contrast in its mode. `theme` is the product's default look: one of the
-shell's theme presets (`smrt`, `material`, `studio`, `glass`, `happyvertical`;
-default `smrt`). The bundler sets `SMRT_APP_SHELL_THEME` for the sidecar; the
-owner's own choice (welcome step, Settings > Appearance) replaces it, and the
-light/dark scheme keeps following the computer. `manual` is an app-relative directory of Markdown
-chapters (one `.md` file per chapter) that is the product's Help; list its files
-in `runtimeFiles` so they ship. The bundler sets `SMRT_APP_SHELL_MANUAL_DIR`
-relative to the sidecar's working directory. A product with no `manual` has no
-Help.
+text contrast in its mode. `theme` configures the product defaults, for example
+`"theme": { "preset": "native", "palette": "blue", "scheme": "system", "windowMaterial": "auto" }`.
+Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
+palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
+`system`, `light`, `dark`. Owner appearance preferences take precedence.
+The bundler writes `SMRT_APP_SHELL_THEME_PRESET`, `SMRT_APP_SHELL_THEME_PALETTE`,
+`SMRT_APP_SHELL_THEME_SCHEME`, and `SMRT_DESKTOP_WINDOW_MATERIAL` into the
+sidecar manifest. The legacy `"theme": "glass"` shorthand still parses.
+`windowMaterial` defaults to `none`; options are `none`, `auto`, `vibrancy`,
+`mica`, `acrylic`. The native wrapper receives the same preference in its
+build overlay. See the wrapper README for platform and distribution limits.
+
+`manual` is an app-relative directory of Markdown chapters (one `.md` file per
+chapter) that is the product's Help; list its files in `runtimeFiles` so they
+ship. The bundler sets `SMRT_APP_SHELL_MANUAL_DIR` relative to the sidecar's
+working directory. A product with no `manual` has no Help.
 
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
