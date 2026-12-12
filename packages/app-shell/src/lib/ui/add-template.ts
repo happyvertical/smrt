@@ -28,7 +28,40 @@ export async function addTemplate(
       target: null,
     },
   );
-  const cardId = added.data?.result?.cardId;
+  await applyTemplateCard(added.data?.result?.cardId, changesApi, wait);
+}
+
+/** The server finds the same operation after a reload or lost response. */
+export async function addWelcomeTemplate(
+  id: string,
+  changesApi: ChangesApi,
+  attempt?: string,
+): Promise<string> {
+  const { data } = await api<{
+    result: {
+      status: 'applied' | 'change_waiting';
+      attempt: string;
+      cardId?: string;
+    };
+  }>('/api/shell/templates', {
+    method: 'POST',
+    body: { id, surface: 'welcome', attempt },
+    target: null,
+  });
+  if (data.result.status === 'change_waiting')
+    await applyTemplateCard(
+      data.result.cardId,
+      changesApi,
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    );
+  return data.result.attempt;
+}
+
+async function applyTemplateCard(
+  cardId: string | undefined,
+  changesApi: ChangesApi,
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
   let waiting = (await changesApi.get()).data;
   for (let i = 0; i < 40 && waiting.count > 0; i++) {
     if (waiting.checkState !== 'stale' && waiting.checkState !== 'checking')

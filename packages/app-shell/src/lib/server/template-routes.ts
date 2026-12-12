@@ -2,12 +2,17 @@
 // `POST /api/shell/templates` { id } -> adds the template as ONE change waiting
 // (202-free `{ status: 'change_waiting', ... }`); the caller then lets the
 // usual check finish and Apply it. Owner only, same-origin for writes. The
-// request names a catalog id, never a definition.
+// request names a catalog id, never a definition. Welcome passes
+// surface: 'welcome' to stage or resume its own exclusive template card.
 
 import type { TemplateCatalog } from '../templates/catalog.ts';
 import { templateCommands } from '../templates/commands.ts';
+import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
+import type { AssistantConfigOptions } from './assistant/config.ts';
 import { addCommandsCard } from './builder.ts';
+import { prepareWelcomeTemplate } from './changes.ts';
 import { guarded, HttpError, json, ownerOf, readJson } from './http.ts';
+import { isOnboardingReady } from './onboarding.ts';
 import { runAs } from './owner.ts';
 import { scopeFor, withScope } from './target.ts';
 import { shellTemplates } from './templates.ts';
@@ -20,6 +25,7 @@ export interface TemplateRoutes {
 
 export function mountTemplateRoutes(
   catalog: () => TemplateCatalog = shellTemplates,
+  config?: AssistantConfigOptions,
 ): TemplateRoutes {
   return {
     list: guarded(async (event) => {
@@ -33,6 +39,23 @@ export function mountTemplateRoutes(
         typeof body.id === 'string' ? catalog().get(body.id) : undefined;
       if (!entry) throw new HttpError(404, 'unknown template');
       try {
+        if (body.surface === 'welcome') {
+          const attempt = body.attempt;
+          if (attempt !== undefined && !isWelcomeTemplateAttempt(attempt))
+            throw new HttpError(400, 'invalid template attempt');
+          const ready = await isOnboardingReady(owner, config);
+          const result = await runAs(owner, () =>
+            prepareWelcomeTemplate(
+              entry.id,
+              {
+                commands: templateCommands(entry),
+                summary: `Add ${entry.name}`,
+              },
+              { ready, priorAttempt: attempt },
+            ),
+          );
+          return json({ action: 'addTemplate', result });
+        }
         const result = await runAs(owner, () =>
           withScope(scopeFor('live'), () =>
             addCommandsCard(

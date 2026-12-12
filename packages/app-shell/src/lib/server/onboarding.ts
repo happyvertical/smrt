@@ -14,7 +14,7 @@ import { discoverLocalInferenceModels } from '@happyvertical/smrt-core/byo-infer
 //   POST /api/shell/onboarding/chatgpt    { action: 'start' | 'sign-out' |
 //                                         'model', model? }
 //        start -> { result: 'login_started', opened, authorizationUrl? }
-//   POST /api/shell/onboarding/complete   { start: 'fresh' }
+//   POST /api/shell/onboarding/complete   { start: 'fresh' | 'blank' | 'template', attempt? }
 //   POST /api/shell/onboarding/skip       -> { onboarding: 'skipped' }
 //
 // Sign in with ChatGPT (a preview for open source apps) opens OpenAI's own page:
@@ -42,6 +42,7 @@ import {
 import {
   CHATGPT_MODEL_PATTERN,
   isAssistantEngine,
+  isWelcomeTemplateAttempt,
 } from './agent-cli/settings.ts';
 import { AGENT_TOOL_INFO, isAgentTool } from './agent-cli/tools.ts';
 import {
@@ -53,6 +54,7 @@ import {
   cliEngineStatus,
   cliTool,
 } from './assistant/engine.ts';
+import { finishOnboarding } from './changes.ts';
 import { chatgptConnection, openSystemBrowser } from './chatgpt.ts';
 import { isDesktopWrapper } from './desktop.ts';
 import { requireLocalProfile, shellProfile } from './host.ts';
@@ -122,6 +124,17 @@ async function ready(
   if (tool) return cliEngineStatus(tool, await cliStatus(tool)).configured;
   if (engine === 'chatgpt') return (await chatgptEngineStatus()).configured;
   return (await assistantStatus(owner, config)).configured;
+}
+
+export async function isOnboardingReady(
+  owner: Parameters<typeof assistantStatus>[0],
+  config?: AssistantConfigOptions,
+): Promise<boolean> {
+  const settings = await asSettingsOwner(owner, () =>
+    assistantSettings().read(),
+  );
+  const engine = (await shellProfile()) === 'cloud' ? 'api' : settings.engine;
+  return ready(engine, owner, config);
 }
 
 export function mountOnboardingRoutes(
@@ -423,25 +436,27 @@ export function mountOnboardingRoutes(
     complete: guarded(async (event) => {
       const owner = await ownerOf(event);
       const body = await readJson(event.request);
-      if (body.start !== 'fresh') throw new HttpError(400, 'unknown start');
-      const settings = await asSettingsOwner(owner, () =>
-        assistantSettings().read(),
-      );
-      const engine =
-        (await shellProfile()) === 'cloud' ? 'api' : settings.engine;
-      if (!(await ready(engine, owner, options.config)))
-        throw new HttpError(409, 'Connect your AI first.');
-      await asSettingsOwner(owner, () =>
-        assistantSettings().write({ onboarding: 'fresh' }),
-      );
+      if (body.start === 'template') {
+        if (!isWelcomeTemplateAttempt(body.attempt))
+          throw new HttpError(400, 'invalid template attempt');
+        const attempt = body.attempt;
+        // This exact attempt passed the AI gate before staging. A provider
+        // outage now cannot erase the already published start.
+        await runAs(owner, () => finishOnboarding('fresh', { attempt }));
+      } else {
+        if (body.start !== 'fresh' && body.start !== 'blank')
+          throw new HttpError(400, 'unknown start');
+        if (!(await isOnboardingReady(owner, options.config)))
+          throw new HttpError(409, 'Connect your AI first.');
+        const start = body.start === 'blank' ? body.start : undefined;
+        await runAs(owner, () => finishOnboarding('fresh', start));
+      }
       return json({ onboarding: 'fresh' });
     }),
 
     skip: guarded(async (event) => {
       const owner = await ownerOf(event);
-      await asSettingsOwner(owner, () =>
-        assistantSettings().write({ onboarding: 'skipped' }),
-      );
+      await runAs(owner, () => finishOnboarding('skipped'));
       return json({ onboarding: 'skipped' });
     }),
   };

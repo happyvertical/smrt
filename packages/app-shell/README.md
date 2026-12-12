@@ -356,21 +356,28 @@ Product names appear as plain text, no logos.
 
 ## Onboarding
 
-`/welcome` (owner only; an owner with an empty app who has not finished or
-skipped it is sent there once): **1. Connect your AI** (Use Claude Code,
-Sign in with ChatGPT, plus Advanced: the full inference setup at
-`/settings/inference`, which links back; Codex is an advanced option under
-Settings > Assistant, not on this page) and **2. How do you want to start?** (Fresh: an empty app with the
-assistant dock open; From a spreadsheet). Skippable. Finished
-or skipped is stored as `onboarding` in the `assistant` preference
-(`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses;
-not a member of the `inference` payload, which the settings panel replaces whole,
-and not a tier target of core's inference model). **Settings > Assistant**
-(`/settings/assistant`) switches engine and re-opens the steps. JSON routes
-(owner only, same-origin writes): `GET /api/shell/onboarding[?fresh=1]`,
-`POST /api/shell/onboarding/{connect,engine,complete,skip}`, and
-`GET`/`POST /api/shell/onboarding/chatgpt` (start, sign-out, model;
-`lib/server/onboarding.ts`).
+`/welcome` is owner-only. Desktop owners with an empty app go there until they
+finish or skip it. Choose a look, connect AI, then start from blank, a template,
+or an Excel workbook. Hosted owners can open Welcome explicitly. They use the
+hosted API connection and can start from blank or a template.
+
+A template starts one waiting card. Welcome compares the checked card and
+generation before using the ordinary owner Apply route. When other changes
+already wait, adding a template leaves those changes and onboarding intact.
+Back returns to the Start choices. After a template is queued, the wizard can
+reopen that choice from the saved attempt. It finishes only after the server
+verifies the corresponding publish. A retry after Apply or a failed completion
+write recognizes that same publish and leaves later waiting changes in place.
+
+The outcome is stored as `onboarding` in the `assistant` preference
+(`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses).
+Settings > Assistant switches the engine and reopens Welcome. JSON routes are
+owner-only with same-origin writes. `GET /api/shell/onboarding[?fresh=1]`
+reports state, `POST /api/shell/onboarding/{connect,engine,complete,skip}`
+accepts choices, and `GET`/`POST /api/shell/onboarding/chatgpt` manages sign-in
+and the model. Welcome uses `POST /api/shell/templates` with the catalog id and
+`surface: 'welcome'`. It completes with `start: 'template'` and the
+server-issued attempt after Apply.
 
 ## Changes waiting (the shell)
 

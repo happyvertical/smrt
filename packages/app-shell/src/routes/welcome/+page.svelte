@@ -12,21 +12,25 @@ const shellT = shellI18n.t;
 const { changesApi } = $derived(
   createLocalizedChanges(shellT, shellI18n.locale),
 );
-const { completeFresh, OnboardingError, skipOnboarding } = $derived(
-  createLocalizedOnboardingClient(shellT, shellI18n.locale),
-);
+const {
+  completeFresh,
+  completeBlank,
+  completeTemplate,
+  OnboardingError,
+  skipOnboarding,
+} = $derived(createLocalizedOnboardingClient(shellT, shellI18n.locale));
 
 import { Progress, Stepper } from '@happyvertical/smrt-ui';
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
-import { type ComponentProps, onMount, tick } from 'svelte';
+import { type ComponentProps, onMount, tick, untrack } from 'svelte';
 import ApiKeyForm from '#lib/components/ApiKeyForm.svelte';
 import AppearancePicker from '#lib/components/AppearancePicker.svelte';
 import ConnectAi from '#lib/components/ConnectAi.svelte';
 import TemplatePicker from '#lib/components/TemplatePicker.svelte';
 import type { TemplateSummary } from '#lib/templates/catalog.js';
 import type { AccentSwatch } from '#lib/ui/accent.js';
-import { addTemplate } from '#lib/ui/add-template.js';
+import { addWelcomeTemplate } from '#lib/ui/add-template.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import {
   ASSISTANT_OPEN_EVENT,
@@ -45,6 +49,7 @@ const {
     hosted?: boolean;
     accent?: AccentSwatch | null;
     templates?: TemplateSummary[];
+    pendingTemplate?: string | null;
     inference?: {
       defaults: ComponentProps<typeof ApiKeyForm>['defaults'];
       providers: ComponentProps<typeof ApiKeyForm>['providers'];
@@ -56,8 +61,14 @@ const hosted = $derived(data?.hosted === true || hostedSeen);
 
 // 1. choose a look, 2. connect your AI, 3. how to start.
 const requestedStep = page.url.searchParams.get('step');
+const pendingTemplate = untrack(() => data?.pendingTemplate ?? null);
+const initialTemplate = untrack(() =>
+  data?.templates?.some(({ id }) => id === pendingTemplate)
+    ? pendingTemplate
+    : null,
+);
 let step = $state<1 | 2 | 3>(
-  requestedStep === '3' ? 3 : requestedStep === '2' ? 2 : 1,
+  requestedStep === '2' ? 2 : requestedStep === '3' || pendingTemplate ? 3 : 1,
 );
 const totalSteps = 3;
 // Step 2 shows the API key form in place of the choices.
@@ -66,11 +77,14 @@ let keyForm = $state(false);
 // The engine connected when this step opened (undefined until the first report).
 let seenConnection: string | null | undefined;
 // Step 3: the three ways to start, and the sub-view one of them opens.
-let startView = $state<'options' | 'import' | 'template'>('options');
+let startView = $state<'options' | 'import' | 'template'>(
+  initialTemplate ? 'template' : 'options',
+);
 // Whether an AI is connected (null until known): every way of starting needs it.
 let aiConnected = $state<boolean | null>(null);
 let needAi = $state(false);
-let templateSelected = $state<string | null>(null);
+let templateSelected = $state<string | null>(initialTemplate);
+let appliedTemplate: { id: string; attempt: string } | undefined;
 let dragging = $state(false);
 let fileInput: HTMLInputElement | undefined = $state();
 let workbookStart = $state<{ name: string; navigationFailed?: boolean }>();
@@ -120,13 +134,28 @@ function choose(view: 'import' | 'template' | 'blank') {
 
 // A template from the catalog: added as one change waiting, checked, then
 // applied (the same reviewable, undoable path as any change), and the app opens.
+function backToStart() {
+  if (startView === 'template' && templateSelected && !error) {
+    templateSelected = null;
+  } else {
+    startView = 'options';
+    templateSelected = null;
+  }
+  error = '';
+}
+
 async function applyTemplate(id: string) {
   if (busy) return;
   busy = true;
   error = '';
   try {
-    await completeFresh();
-    await addTemplate(id, changesApi);
+    const attempt = await addWelcomeTemplate(
+      id,
+      changesApi,
+      appliedTemplate?.id === id ? appliedTemplate.attempt : undefined,
+    );
+    appliedTemplate = { id, attempt };
+    await completeTemplate(attempt);
     await invalidateAll();
     await goto('/');
     window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
@@ -144,7 +173,8 @@ async function finish(kickoff = false) {
   busy = true;
   error = '';
   try {
-    await completeFresh();
+    if (kickoff) await completeBlank();
+    else await completeFresh();
     // Land in the shell with the assistant open and ready to use.
     await invalidateAll();
     await goto('/');
@@ -393,7 +423,7 @@ async function skip() {
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>
     {:else if step === 3}
       {#if startView !== 'options'}
-        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy || !!workbookStart}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
+        <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={backToStart} disabled={busy || !!workbookStart}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
       {/if}
     {:else if aiConnected === true}
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></button>

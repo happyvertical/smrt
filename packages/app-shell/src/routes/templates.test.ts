@@ -1,33 +1,60 @@
 // The template catalog routes: owner only, the request names an id, and adding
 // one waits as a change that Apply then makes live (and History can undo).
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { disableTenancy, enableTenancy } from '@happyvertical/smrt-tenancy';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { ChangeBatch } from '../lib/objects/ChangeBatch.ts';
+import * as assistantPreferences from '../lib/server/agent-cli/service.ts';
+import {
+  type AssistantConfigOptions,
+  resolveAssistantOptions,
+} from '../lib/server/assistant/config.ts';
+import {
+  changesState,
+  discardChanges,
+  editChangeCard,
+  flushChecks,
+  undoOwnBatch,
+} from '../lib/server/changes.ts';
 import { getHost } from '../lib/server/host.ts';
+import { mountOnboardingRoutes } from '../lib/server/onboarding.ts';
 import { mountTemplateRoutes } from '../lib/server/template-routes.ts';
 import { buildCatalog } from '../lib/server/templates.ts';
 import {
   applyWaiting,
   openShell,
+  runAs,
   type ShellHarness,
 } from '../lib/server/test-support.ts';
+import { load as loadLayout } from './+layout.server.ts';
+import { POST as applyRoute } from './api/shell/changes/apply/+server.ts';
 
 const routes = mountTemplateRoutes(() => buildCatalog({}));
 let h: ShellHarness;
-beforeAll(async () => {
-  h = await openShell();
-});
-afterAll(async () => {
-  await h.close();
-});
 
 const ORIGIN = 'http://localhost:5173';
 type Who = { id: string; tenantId: string } | null;
-async function call(who: Who, method: 'GET' | 'POST', body?: unknown) {
-  const url = new URL('/api/shell/templates', ORIGIN);
-  const event = {
+function request(
+  who: Who,
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+  origin = ORIGIN,
+) {
+  const url = new URL(path, ORIGIN);
+  return {
     request: new Request(url, {
       method,
       headers: {
-        origin: ORIGIN,
+        origin,
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -38,7 +65,12 @@ async function call(who: Who, method: 'GET' | 'POST', body?: unknown) {
       ? { user: { id: who.id }, tenantId: who.tenantId, permissions: [] }
       : { user: null, tenantId: null, permissions: [] },
   } as never;
-  const res = await (method === 'GET' ? routes.list : routes.add)(event);
+}
+
+async function call(who: Who, method: 'GET' | 'POST', body?: unknown) {
+  const res = await (method === 'GET' ? routes.list : routes.add)(
+    request(who, method, '/api/shell/templates', body),
+  );
   return {
     status: res.status,
     body: (await res.json()) as Record<string, any>,
@@ -46,6 +78,12 @@ async function call(who: Who, method: 'GET' | 'POST', body?: unknown) {
 }
 
 describe('templates routes', () => {
+  beforeAll(async () => {
+    h = await openShell();
+  });
+  afterAll(async () => {
+    await h.close();
+  });
   it('owner only', async () => {
     expect((await call(null, 'GET')).status).toBe(401);
     expect((await call(h.member, 'GET')).status).toBe(403);
@@ -82,5 +120,356 @@ describe('templates routes', () => {
     expect(Object.keys((await getHost()).describe().models)).toContain(
       'Contact',
     );
+  });
+});
+
+const configured: AssistantConfigOptions = {
+  env: {},
+  tier: 'good',
+  resolver: {
+    resolve: () => ({
+      tierResolved: 'good',
+      via: 'resolver',
+      target: {
+        source: 'byo',
+        provider: 'openai',
+        model: 'fixture',
+        apiKey: 'fixture',
+        baseUrl: 'https://api.openai.com/v1',
+      },
+    }),
+  },
+};
+const welcomeRoutes = mountTemplateRoutes(() => buildCatalog({}), configured);
+const onboardingRoutes = mountOnboardingRoutes({ config: configured });
+
+describe.each([
+  'local',
+  'cloud',
+] as const)('Welcome template (%s profile, SQLite)', (profile) => {
+  let shell: ShellHarness;
+  beforeEach(async () => {
+    if (profile === 'cloud') enableTenancy();
+    shell = await openShell({ profile: async () => profile });
+    await resolveAssistantOptions(shell.owner, configured);
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await shell.close();
+    if (profile === 'cloud') disableTenancy();
+  });
+
+  const select = (id: string, attempt?: string) =>
+    welcomeRoutes.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id,
+        surface: 'welcome',
+        attempt,
+      }),
+    );
+  const complete = (body: unknown) =>
+    onboardingRoutes.complete(
+      request(shell.owner, 'POST', '/api/shell/onboarding/complete', body),
+    );
+  const preferences = () =>
+    assistantPreferences.asSettingsOwner(shell.owner, () =>
+      assistantPreferences.assistantSettings().read(),
+    );
+  const state = () => runAs(shell.owner, changesState);
+  const home = () =>
+    loadLayout({
+      ...(request(shell.owner, 'GET', '/') as object),
+      depends: () => {},
+      cookies: { get: () => undefined },
+      fetch: async (path: string) => {
+        if (path.startsWith('/api/shell/describe')) {
+          const description = await runAs(shell.owner, async () =>
+            (await getHost()).describe(),
+          );
+          return Response.json(description);
+        }
+        if (path === '/api/shell/changes') return Response.json(await state());
+        return Response.json({ items: [], count: 0 });
+      },
+    } as never);
+
+  const apply = async () => {
+    await state();
+    await flushChecks();
+    const { digest, generation } = await state();
+    return applyRoute(
+      request(shell.owner, 'POST', '/api/shell/changes/apply', {
+        expect: digest,
+        generation,
+      }),
+    );
+  };
+  const queueUnrelated = async () => {
+    const response = await welcomeRoutes.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id: 'appointments',
+      }),
+    );
+    expect(response.status, await response.text()).toBe(200);
+    await flushChecks();
+    return state();
+  };
+  const discard = () => runAs(shell.owner, () => discardChanges());
+
+  it('refuses before mutation, preserves existing waiting work, then lets the owner retry', async () => {
+    const pending = await queueUnrelated();
+    const response = await select('contacts');
+    expect(response.status, await response.text()).toBe(409);
+    expect(await preferences()).toMatchObject({
+      onboarding: null,
+      onboardingTemplate: null,
+    });
+    expect(await state()).toMatchObject({
+      batchId: pending.batchId,
+      generation: pending.generation,
+      digest: pending.digest,
+      liveVersion: pending.liveVersion,
+      cards: pending.cards,
+    });
+    await discard();
+    const retry = await select('contacts');
+    const body = await retry.json();
+    expect(retry.status, JSON.stringify(body)).toBe(200);
+    const { result } = body;
+    expect((await apply()).status).toBe(200);
+    expect(
+      (await complete({ start: 'template', attempt: result.attempt })).status,
+    ).toBe(200);
+    expect(await preferences()).toMatchObject({
+      onboarding: 'fresh',
+      onboardingTemplate: null,
+    });
+  });
+
+  it('lets the owner start blank after refusal while preserving the waiting work', async () => {
+    const pending = await queueUnrelated();
+    expect((await select('contacts')).status).toBe(409);
+    expect((await complete({ start: 'blank' })).status).toBe(200);
+    expect(await preferences()).toMatchObject({
+      onboarding: 'fresh',
+      onboardingStart: 'blank',
+    });
+    expect(await state()).toMatchObject({
+      cards: pending.cards,
+      liveVersion: pending.liveVersion,
+    });
+  });
+
+  it('reuses a queued card after losing the response and reconciles publish after completion write fails', async () => {
+    const [lost, resumed] = await Promise.all([
+      select('contacts'),
+      select('contacts'),
+    ]);
+    const body = await resumed.json();
+    expect(resumed.status, JSON.stringify(body)).toBe(200);
+    const receipt = body.result;
+    expect((await lost.json()).result).toEqual(receipt);
+    expect(new Set((await state()).cards.map(({ id }) => id))).toEqual(
+      new Set([receipt.cardId]),
+    );
+    expect(await preferences()).toMatchObject({
+      onboarding: null,
+      onboardingTemplate: receipt.attempt,
+    });
+
+    const premature = await complete({
+      start: 'template',
+      attempt: receipt.attempt,
+    });
+    expect(premature.status, await premature.text()).toBe(409);
+    await flushChecks();
+    const { digest, generation } = await state();
+    const applyChecked = () =>
+      applyRoute(
+        request(shell.owner, 'POST', '/api/shell/changes/apply', {
+          expect: digest,
+          generation,
+        }),
+      );
+    const publishRaces = await Promise.all([applyChecked(), applyChecked()]);
+    expect(publishRaces.filter(({ status }) => status === 200)).toHaveLength(1);
+    expect(
+      publishRaces.every(({ status }) => [200, 404, 409].includes(status)),
+    ).toBe(true);
+    const afterPublish = await state();
+    expect(afterPublish.liveVersion).toBe(1);
+
+    const real = assistantPreferences.assistantSettings;
+    const failingWrite = vi
+      .spyOn(assistantPreferences, 'assistantSettings')
+      .mockImplementationOnce(() => ({
+        ...real(),
+        write: async () => {
+          throw new Error('fixture completion write failure');
+        },
+      }));
+    const failed = await complete({
+      start: 'template',
+      attempt: receipt.attempt,
+    });
+    expect(failed.status, await failed.text()).toBe(500);
+    failingWrite.mockRestore();
+    await expect(home()).rejects.toMatchObject({
+      status: 303,
+      location: '/welcome',
+    });
+    expect(await preferences()).toMatchObject({
+      onboarding: null,
+      onboardingTemplate: receipt.attempt,
+    });
+
+    const pending = await queueUnrelated();
+    const [first, second] = await Promise.all([
+      select('contacts'),
+      select('contacts'),
+    ]);
+    for (const response of [first, second]) {
+      const { result } = await response.json();
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      expect(result).toEqual({ status: 'applied', attempt: receipt.attempt });
+    }
+    const finished = await Promise.all([
+      complete({ start: 'template', attempt: receipt.attempt }),
+      complete({ start: 'template', attempt: receipt.attempt }),
+    ]);
+    expect(finished.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await preferences()).toMatchObject({
+      onboarding: 'fresh',
+      onboardingTemplate: null,
+    });
+    expect(await state()).toMatchObject({
+      cards: pending.cards,
+      liveVersion: afterPublish.liveVersion,
+      lastApplied: afterPublish.lastApplied,
+    });
+    expect((await select('contacts')).status).toBe(409);
+    expect(await home()).toMatchObject({ onboardingComplete: true });
+    expect((await select('contacts', receipt.attempt)).status).toBe(200);
+    expect((await complete({ start: 'blank' })).status).toBe(200);
+    expect(
+      (await complete({ start: 'template', attempt: receipt.attempt })).status,
+    ).toBe(409);
+  });
+
+  it('recovers from a failed batch write after the card and after the live publish', async () => {
+    const saveBatch = ChangeBatch.prototype.save;
+    let failOn: 'queue' | 'publish' = 'queue';
+    const failingSave = vi
+      .spyOn(ChangeBatch.prototype, 'save')
+      .mockImplementation(async function (this: ChangeBatch, ...args) {
+        if (
+          (failOn === 'queue' &&
+            this.status === 'open' &&
+            Number(this.generation) === 1) ||
+          (failOn === 'publish' && this.status === 'applied')
+        )
+          throw new Error('fixture batch write failure');
+        return saveBatch.apply(this, args);
+      });
+    expect((await select('contacts')).status).toBe(500);
+    expect(await preferences()).toMatchObject({ onboarding: null });
+    failOn = 'publish';
+    const resumed = await select('contacts');
+    const body = await resumed.json();
+    expect(resumed.status, JSON.stringify(body)).toBe(200);
+    expect((await state()).cards.map(({ id }) => id)).toEqual([
+      body.result.cardId,
+    ]);
+
+    const refused = await apply();
+    expect(refused.ok).toBe(false);
+    failingSave.mockRestore();
+    const recovered = await select('contacts');
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).result).toEqual({
+      status: 'applied',
+      attempt: body.result.attempt,
+    });
+    expect((await state()).liveVersion).toBe(1);
+    expect(
+      (await complete({ start: 'template', attempt: body.result.attempt }))
+        .status,
+    ).toBe(200);
+  });
+
+  it('refuses to resume a revised template card through Welcome', async () => {
+    const staged = await select('contacts');
+    expect(staged.status).toBe(200);
+    const { result } = await staged.json();
+    const revised = await runAs(shell.owner, () =>
+      editChangeCard(result.cardId, { label: 'People' }),
+    );
+    expect(revised.cards[0]?.revision).toBe(2);
+    expect((await select('contacts')).status).toBe(409);
+    expect((await state()).liveVersion).toBe(revised.liveVersion);
+    expect(await preferences()).toMatchObject({ onboarding: null });
+  });
+
+  it('requires an exact current Welcome receipt, refuses forged, manual and undone receipts', async () => {
+    const wrong = 'appointments:11111111-1111-4111-8111-111111111111';
+    expect((await complete({ start: 'template', attempt: 'bad' })).status).toBe(
+      400,
+    );
+    expect((await complete({ start: 'template', attempt: wrong })).status).toBe(
+      409,
+    );
+    await queueUnrelated();
+    expect((await apply()).status).toBe(200);
+    expect((await select('appointments', wrong)).status).toBe(409);
+    const staged = await select('contacts');
+    const { result } = await staged.json();
+    expect(staged.status, JSON.stringify(result)).toBe(200);
+    expect((await apply()).status).toBe(200);
+    const { lastApplied } = await state();
+    expect(lastApplied).not.toBeNull();
+    if (!lastApplied) throw new Error('missing applied batch');
+    await runAs(shell.owner, () =>
+      undoOwnBatch(lastApplied.batchId, lastApplied.undoDigest),
+    );
+    expect(
+      (await complete({ start: 'template', attempt: result.attempt })).status,
+    ).toBe(409);
+    expect(await preferences()).toMatchObject({ onboarding: null });
+  });
+
+  it('enforces owner, origin and AI readiness before preparing any template', async () => {
+    const body = { id: 'contacts', surface: 'welcome' };
+    for (const [who, code] of [
+      [null, 401],
+      [shell.member, 403],
+      [shell.stranger, 403],
+    ] as const) {
+      const response = await welcomeRoutes.add(
+        request(who, 'POST', '/api/shell/templates', body),
+      );
+      expect(response.status).toBe(code);
+    }
+    const cross = await welcomeRoutes.add(
+      request(
+        shell.owner,
+        'POST',
+        '/api/shell/templates',
+        body,
+        'https://cross.example',
+      ),
+    );
+    expect(cross.status).toBe(403);
+    const unconfigured = mountTemplateRoutes(() => buildCatalog({}), {
+      env: {},
+    });
+    const denied = await unconfigured.add(
+      request(shell.owner, 'POST', '/api/shell/templates', body),
+    );
+    expect(denied.status).toBe(409);
+    expect(await preferences()).toMatchObject({
+      onboarding: null,
+      onboardingTemplate: null,
+    });
+    expect((await state()).count).toBe(0);
   });
 });

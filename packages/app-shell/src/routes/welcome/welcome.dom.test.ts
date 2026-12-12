@@ -61,7 +61,11 @@ const stub = (configured = true) => {
     if (url.startsWith('/api/shell/templates'))
       return new Response(
         JSON.stringify({
-          result: { status: 'change_waiting', cardId: 'c1' },
+          result: {
+            status: 'change_waiting',
+            cardId: 'c1',
+            attempt: 'contacts:attempt',
+          },
         }),
       );
     if (url === '/api/shell/import')
@@ -78,8 +82,12 @@ const stub = (configured = true) => {
     );
   });
 };
-const mountStep3 = async (send: ReturnType<typeof vi.fn>, data = {}) => {
-  page.url = new URL('http://localhost/welcome?step=3');
+const mountStep3 = async (
+  send: ReturnType<typeof vi.fn>,
+  data = {},
+  search = '?step=3',
+) => {
+  page.url = new URL(`http://localhost/welcome${search}`);
   vi.stubGlobal('fetch', send);
   component = mount(Page, {
     target: document.body,
@@ -334,12 +342,74 @@ it('Choose a template lists the catalog; a detail view says what it creates; Add
   await settle(20);
   expect(send).toHaveBeenCalledWith(
     '/api/shell/templates',
-    expect.objectContaining({ body: JSON.stringify({ id: 'contacts' }) }),
+    expect.objectContaining({
+      body: JSON.stringify({ id: 'contacts', surface: 'welcome' }),
+    }),
   );
   expect(send).toHaveBeenCalledWith(
     '/api/shell/changes/apply',
     expect.objectContaining({ method: 'POST' }),
   );
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/onboarding/complete?target=live',
+    expect.objectContaining({
+      body: JSON.stringify({ start: 'template', attempt: 'contacts:attempt' }),
+    }),
+  );
+  const requests = send.mock.calls.map(([url]) => url);
+  expect(requests.indexOf('/api/shell/changes/apply')).toBeLessThan(
+    requests.indexOf('/api/shell/onboarding/complete?target=live'),
+  );
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('refusing a template leaves onboarding open so the owner can choose a blank start', async () => {
+  const base = stub();
+  const send = vi.fn(async (url: string) => {
+    if (url === '/api/shell/templates' || url === '/api/shell/changes')
+      return new Response(
+        JSON.stringify({ count: 1, error: 'Other changes are waiting.' }),
+        { status: url.endsWith('templates') ? 409 : 200 },
+      );
+    return base(url);
+  });
+  await mountStep3(send);
+  await click(/^Choose a template/);
+  await click(/^Contacts/);
+  await click('Add to my app');
+  expect(document.body.textContent).toContain('Other changes are waiting.');
+  expect(
+    send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
+  ).toBe(false);
+  expect(navigation.goto).not.toHaveBeenCalled();
+
+  await click(/Back$/);
+  await click(/^Start blank/);
+  expect(
+    send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
+  ).toBe(true);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('reopens the exact pending template after a reload and finishes without applying twice', async () => {
+  const base = stub();
+  const send = vi.fn(async (url: string) => {
+    if (url === '/api/shell/templates')
+      return Response.json({
+        result: { status: 'applied', attempt: 'contacts:attempt' },
+      });
+    return base(url);
+  });
+  await mountStep3(send, { pendingTemplate: 'contacts' }, '');
+  expect(document.body.textContent).toContain('What this creates');
+  expect(document.body.textContent).toContain('Name, Email');
+  await click('Add to my app');
+  expect(
+    send.mock.calls.some(([url]) => url === '/api/shell/changes/apply'),
+  ).toBe(false);
+  expect(
+    send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
+  ).toBe(true);
   expect(navigation.goto).toHaveBeenCalledWith('/');
 });
 
@@ -366,7 +436,7 @@ it('Start blank finishes into the app, opens the assistant and asks it to open t
   await click(/^Start blank/);
   expect(send).toHaveBeenCalledWith(
     '/api/shell/onboarding/complete?target=live',
-    expect.objectContaining({ body: JSON.stringify({ start: 'fresh' }) }),
+    expect.objectContaining({ body: JSON.stringify({ start: 'blank' }) }),
   );
   expect(send).not.toHaveBeenCalledWith('/api/shell/import', expect.anything());
   expect(navigation.goto).toHaveBeenCalledWith('/');
