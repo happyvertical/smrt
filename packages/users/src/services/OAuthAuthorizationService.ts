@@ -11,9 +11,20 @@ import type { JWTPayload } from 'jose';
 import { UsersOAuthAuthorizationCollection } from '../collections/OAuthAuthorizationCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import type { UsersOAuthAuthorization } from '../models/OAuthAuthorization.js';
+import {
+  DurableOAuthConsent,
+  type SmrtOAuthDurableAccess,
+  type SmrtOAuthDurableConsentPolicy,
+} from './DurableOAuthConsent.js';
 import { SMRT_OAUTH_GRANT_CLAIM } from './OAuthAuthorizationStorage.js';
 import { withOAuthTransaction } from './oauth-transaction.js';
 import { type SessionContext, SessionService } from './SessionService.js';
+
+export type {
+  SmrtOAuthDurableAccess,
+  SmrtOAuthDurableAuthority,
+  SmrtOAuthDurableConsentPolicy,
+} from './DurableOAuthConsent.js';
 
 /** Every scope needs an explicit permission mapping; empty mappings allow any live session. */
 export interface SmrtOAuthAuthorizationServiceOptions extends SmrtClassOptions {
@@ -25,6 +36,7 @@ export interface SmrtOAuthAuthorizationServiceOptions extends SmrtClassOptions {
    * refused with `access_denied`.
    */
   refuseUnheldScopes?: boolean;
+  durableConsent?: SmrtOAuthDurableConsentPolicy;
 }
 /** What consent would grant for a request: the requested scopes the user holds. */
 export interface SmrtOAuthConsentScopes {
@@ -40,14 +52,16 @@ export interface SmrtOAuthGrantSummary {
   resource: string | null;
   createdAt: Date | null;
   revokedAt: Date | null;
+  durableExpiresAt?: Date;
 }
 
-/** Durable consent follows the existing session, including its ceiling and parent. */
+/** Live authorization for session-bound consent and opt-in durable tenant consent. */
 export class SmrtOAuthAuthorizationService {
   private constructor(
     private readonly options: SmrtOAuthAuthorizationServiceOptions,
     private readonly sessions: SessionService,
     private readonly grants: UsersOAuthAuthorizationCollection,
+    private readonly durable: DurableOAuthConsent | null,
   ) {}
   static async create(
     options: SmrtOAuthAuthorizationServiceOptions,
@@ -62,6 +76,9 @@ export class SmrtOAuthAuthorizationService {
       await UsersOAuthAuthorizationCollection.create({
         db: sessions.getDatabase(),
       }),
+      options.durableConsent
+        ? await DurableOAuthConsent.create({ db: sessions.getDatabase() })
+        : null,
     );
   }
   /** Suitable for createAuthorizationServer({ identity: service.identity }). */
@@ -156,21 +173,112 @@ export class SmrtOAuthAuthorizationService {
       revokedAt: null,
       _insertOnly: true,
     });
+    return this.issueApproval(server, { ...request, scopes }, row);
+  }
+
+  /**
+   * Trusted host entry point after explicit informed durable consent.
+   * The generic SvelteKit consent handler continues to call approve().
+   */
+  async approveDurable(
+    server: OAuthAuthorizationServer,
+    request: OAuthAuthorizationRequest,
+    sessionId: string,
+  ) {
+    const denied = () =>
+      new OAuthServerError('access_denied', 'Authorization denied.', 403);
+    const { clientId, resource, scopes } = request;
+    const policy = this.options.durableConsent;
+    const lifetime = resource
+      ? DurableOAuthConsent.allowedLifetime(policy, clientId, resource, scopes)
+      : null;
+    if (!this.durable || !policy || !resource || !lifetime) throw denied();
+
+    const live = await this.durable.approve(policy, sessionId);
+    if (!live) throw denied();
+    const { binding } = live;
+
+    const currentLifetime = DurableOAuthConsent.allowedLifetime(
+      this.options.durableConsent,
+      clientId,
+      resource,
+      scopes,
+    );
+    if (this.options.durableConsent !== policy || !currentLifetime)
+      throw denied();
+    const permissions = this.mappedPermissions(scopes, live.permissions);
+    if (!permissions) throw denied();
+
+    const row = await this.grants.create({
+      subject: binding.subject,
+      sessionId: '',
+      clientId,
+      tenantId: binding.tenantId,
+      scopes: JSON.stringify(scopes),
+      permissionCeiling: JSON.stringify([
+        ...new Set(permissions.flatMap(([, slugs]) => slugs)),
+      ]),
+      resource,
+      durableMembershipId: binding.membershipId,
+      durableAuthorityVersion: live.version,
+      durableExpiresAt: new Date(
+        Date.now() + Math.min(lifetime, currentLifetime) * 1000,
+      ),
+      durableScopePermissions: JSON.stringify(Object.fromEntries(permissions)),
+      _insertOnly: true,
+    });
+    return this.issueApproval(server, request, row);
+  }
+
+  private mappedPermissions(
+    scopes: readonly string[],
+    live: ReadonlySet<string>,
+    grant?: UsersOAuthAuthorization,
+  ): [string, readonly string[]][] | null {
+    const mapped: [string, readonly string[]][] = [];
+    const ceiling = new Set(grant?.getPermissionCeiling());
+    for (const scope of scopes) {
+      if (!Object.hasOwn(this.options.scopePermissions, scope)) return null;
+      const permissions = this.options.scopePermissions[scope];
+      if (
+        !Array.isArray(permissions) ||
+        !permissions.every((permission) => live.has(permission))
+      )
+        return null;
+      if (grant) {
+        const snapshot = grant.getDurableScopePermissions(scope);
+        if (
+          !snapshot ||
+          permissions.some(
+            (permission) =>
+              !snapshot.includes(permission) || !ceiling.has(permission),
+          )
+        )
+          return null;
+      }
+      mapped.push([scope, permissions]);
+    }
+    return mapped;
+  }
+
+  private async issueApproval(
+    server: OAuthAuthorizationServer,
+    request: OAuthAuthorizationRequest,
+    row: UsersOAuthAuthorization,
+  ) {
     await row.save();
     try {
-      return await server.approve(
-        { ...request, scopes },
-        {
-          subject: context.user.id as string,
-          ...(context.tenantId ? { tenantId: context.tenantId } : {}),
-          claims: { [SMRT_OAUTH_GRANT_CLAIM]: row.id as string },
-        },
-      );
+      return await server.approve(request, {
+        subject: row.subject,
+        ...(row.tenantId ? { tenantId: row.tenantId } : {}),
+        claims: { [SMRT_OAUTH_GRANT_CLAIM]: row.id as string },
+      });
     } catch (error) {
-      await this.revokeOwned(context.user.id as string, row.id as string);
+      await this.revokeOwned(row.subject, row.id as string);
       throw error;
     }
   }
+
   private async resolve(
     grantId: unknown,
     subject: unknown,
@@ -189,6 +297,7 @@ export class SmrtOAuthAuthorizationService {
     if (
       !grant ||
       grant.revokedAt ||
+      grant.hasDurableAuthority() ||
       grant.subject !== subject ||
       grant.clientId !== clientId ||
       (grant.tenantId ?? undefined) !== (tenantId ?? undefined) ||
@@ -220,6 +329,97 @@ export class SmrtOAuthAuthorizationService {
     );
     return { ...context, permissions, permissionCeiling: permissions };
   }
+  private async resolveDurable(
+    grantId: unknown,
+    subject: unknown,
+    tenantId: unknown,
+    clientId: unknown,
+    scopes: readonly string[],
+    resource: unknown,
+  ): Promise<SmrtOAuthDurableAccess | null> {
+    const policy = this.options.durableConsent;
+    if (
+      !this.durable ||
+      !policy ||
+      typeof grantId !== 'string' ||
+      typeof subject !== 'string' ||
+      typeof tenantId !== 'string' ||
+      !tenantId ||
+      typeof clientId !== 'string' ||
+      typeof resource !== 'string' ||
+      scopes.length === 0
+    )
+      return null;
+
+    const grant = await this.grants.get(grantId);
+    if (
+      !grant ||
+      grant.revokedAt ||
+      grant.subject !== subject ||
+      grant.tenantId !== tenantId ||
+      grant.clientId !== clientId ||
+      grant.resource !== resource ||
+      !grant.durableMembershipId ||
+      !grant.durableAuthorityVersion ||
+      !this.durableExpiry(grant)
+    )
+      return null;
+    const grantedScopes = grant.getScopes();
+    if (scopes.some((scope) => !grantedScopes.includes(scope))) return null;
+
+    const live = await this.durable.authorization(
+      policy,
+      { subject, tenantId, membershipId: grant.durableMembershipId },
+      grant.durableAuthorityVersion,
+    );
+    if (!live) return null;
+
+    // A revoke during the live authority reads must invalidate this decision.
+    const current = await this.grants.get(grantId);
+    if (
+      !current ||
+      current.revokedAt ||
+      current.subject !== subject ||
+      current.tenantId !== tenantId ||
+      current.clientId !== clientId ||
+      current.resource !== resource ||
+      current.durableAuthorityVersion !== live.version ||
+      current.durableMembershipId !== grant.durableMembershipId ||
+      this.options.durableConsent !== policy
+    )
+      return null;
+    const expiresAt = this.durableExpiry(current);
+    const mapped = this.mappedPermissions(scopes, live.permissions, current);
+    if (!expiresAt || !mapped) return null;
+
+    return {
+      grantId,
+      subject,
+      tenantId,
+      clientId,
+      resource,
+      scopes: [...scopes],
+      permissions: [...new Set(mapped.flatMap(([, slugs]) => slugs))],
+      expiresAt,
+    };
+  }
+
+  private durableExpiry(grant: UsersOAuthAuthorization): Date | null {
+    if (
+      !grant.resource ||
+      !grant.durableExpiresAt ||
+      !(grant.durableExpiresAt.getTime() > Date.now()) ||
+      !DurableOAuthConsent.allowedLifetime(
+        this.options.durableConsent,
+        grant.clientId,
+        grant.resource,
+        grant.getScopes(),
+      )
+    )
+      return null;
+    return grant.durableExpiresAt;
+  }
+
   private async revalidateConsent(
     context: OAuthConsentContext,
     grant: {
@@ -238,11 +438,21 @@ export class SmrtOAuthAuthorizationService {
       grant.scopes,
       grant.resource,
     );
-    return live &&
-      context.subject === grant.subject &&
-      context.tenantId === grant.tenantId
-      ? context
-      : null;
+    if (
+      context.subject !== grant.subject ||
+      context.tenantId !== grant.tenantId
+    )
+      return null;
+    if (live) return context;
+    const durable = await this.resolveDurable(
+      context.claims?.[SMRT_OAUTH_GRANT_CLAIM],
+      grant.subject,
+      grant.tenantId,
+      grant.clientId,
+      grant.scopes,
+      grant.resource,
+    );
+    return durable ? context : null;
   }
   /** Call after SDK signature/audience/revocation verification, never on decoded-only JWTs. */
   async validateAccessTokenClaims(
@@ -258,6 +468,21 @@ export class SmrtOAuthAuthorizationService {
       payload.aud,
     );
   }
+  /** Call only with claims from SDK signature/audience/revocation verification. */
+  async validateDurableAccessTokenClaims(
+    payload: JWTPayload,
+  ): Promise<SmrtOAuthDurableAccess | null> {
+    if (typeof payload.scope !== 'string') return null;
+    return this.resolveDurable(
+      payload[SMRT_OAUTH_GRANT_CLAIM],
+      payload.sub,
+      payload.tenant_id,
+      payload.client_id,
+      payload.scope.split(' ').filter(Boolean),
+      payload.aud,
+    );
+  }
+
   /** Lists only the current authenticated user's consent decisions. */
   async listGrants(sessionId: string): Promise<SmrtOAuthGrantSummary[]> {
     const context = await this.liveSession(sessionId);
@@ -327,6 +552,9 @@ export class SmrtOAuthAuthorizationService {
       resource: grant.resource,
       createdAt: grant.created_at ?? null,
       revokedAt: grant.revokedAt,
+      ...(grant.durableExpiresAt
+        ? { durableExpiresAt: grant.durableExpiresAt }
+        : {}),
     };
   }
 }

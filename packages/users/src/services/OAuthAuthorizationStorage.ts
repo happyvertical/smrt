@@ -137,12 +137,17 @@ export class SmrtOAuthAuthorizationStorage
     db: DatabaseInterface,
     id: string | null,
     now: Date,
+    requireUnexpired = true,
   ): Promise<boolean> {
     if (!id) return true;
+    const expiry = requireUnexpired
+      ? ' AND (durable_expires_at IS NULL OR durable_expires_at > ?)'
+      : '';
     const result = await db.query(
-      'UPDATE users_oauth_authorizations SET updated_at = ? WHERE id = ? AND revoked_at IS NULL',
+      `UPDATE users_oauth_authorizations SET updated_at = ? WHERE id = ? AND revoked_at IS NULL${expiry}`,
       now.toISOString(),
       id,
+      ...(requireUnexpired ? [now.toISOString()] : []),
     );
     return result.rowCount === 1;
   }
@@ -425,7 +430,7 @@ export class SmrtOAuthAuthorizationStorage
       ).get(input.id);
       if (!row || row.tokenHash !== input.tokenHash) return;
       await withOAuthTransaction(this.db, async (db) => {
-        await this.lockAuthorization(db, row.authorizationId, input.now);
+        await this.lockAuthorization(db, row.authorizationId, input.now, false);
         const families = await UsersOAuthRefreshFamilyCollection.create({ db });
         await families.lock(row.familyId, input.now);
         await families.revoke(row.familyId, input.now);
