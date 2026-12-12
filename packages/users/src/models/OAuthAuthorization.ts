@@ -174,15 +174,14 @@ export class UsersOAuthAuthorization extends SmrtObject {
   permissionCeiling = '[]';
   @field({ nullable: true }) resource: string | null = null;
   @field({ type: 'datetime', nullable: true }) revokedAt: Date | null = null;
-  @field({ type: 'text', nullable: true }) durableMembershipId: string | null =
-    null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  durableMembershipId: string | null = null;
   @field({ type: 'text', nullable: true, sensitive: true })
   durableAuthorityVersion: string | null = null;
-  @field({ type: 'datetime', nullable: true }) durableExpiresAt: Date | null =
-    null;
-  @field({ type: 'text', nullable: true }) durableScopePermissions:
-    | string
-    | null = null;
+  @field({ type: 'datetime', nullable: true, sensitive: true })
+  durableExpiresAt: Date | null = null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  durableScopePermissions: string | null = null;
 
   hasDurableAuthority(): boolean {
     return (

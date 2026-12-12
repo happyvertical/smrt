@@ -24,6 +24,7 @@ import {
   vi,
 } from 'vitest';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
+import { UsersOAuthAuthorizationCollection } from '../collections/OAuthAuthorizationCollection.js';
 import { PermissionCollection } from '../collections/PermissionCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { RolePermissionCollection } from '../collections/RolePermissionCollection.js';
@@ -892,6 +893,26 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       const grant =
         await f.authorization.validateDurableAccessTokenClaims(payload);
       if (!grant) throw new Error('Expected a durable grant');
+      const rows = await UsersOAuthAuthorizationCollection.create({
+        db: isolated.baseDb,
+      });
+      const row = await rows.get(grant.grantId);
+      if (!row) throw new Error('Expected persisted durable consent');
+      expect(row.toJSON()).toMatchObject({
+        durableMembershipId: f.membership.id,
+        durableAuthorityVersion: 'generation-1',
+        durableExpiresAt: expect.anything(),
+        durableScopePermissions: JSON.stringify({ read: ['catalog.read'] }),
+      });
+      const publicGrant = row.toPublicJSON();
+      for (const field of [
+        'durableMembershipId',
+        'durableAuthorityVersion',
+        'durableExpiresAt',
+        'durableScopePermissions',
+      ]) {
+        expect(publicGrant).not.toHaveProperty(field);
+      }
       expect(grant).toEqual({
         grantId: expect.any(String),
         subject: f.user.id,

@@ -38999,6 +38999,33 @@
       ],
       "baseSourceSha256": "27a4bdeda634bc48fd640a4565f78eed3fcf47f6b86f3057cf4ea1e203bcbf7f",
       "owner": "media"
+    },
+    {
+      "path": "packages/users/src/services/DurableOAuthConsent.ts",
+      "package": "users",
+      "sourceTags": [
+        "oauth-durable-tenant-consent"
+      ],
+      "owner": "users",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/users/src/services/OAuthAuthorizationService.ts",
+      "package": "users",
+      "sourceTags": [
+        "oauth-durable-tenant-consent"
+      ],
+      "owner": "users",
+      "baseSourceSha256": "6a87bbe28a9763b0c63ecb0c7ac7c5c6bf7cba9cba385d9f72e4959f68157490"
+    },
+    {
+      "path": "packages/users/src/services/OAuthAuthorizationStorage.ts",
+      "package": "users",
+      "sourceTags": [
+        "oauth-durable-tenant-consent"
+      ],
+      "owner": "users",
+      "baseSourceSha256": "00753be03313675aa1633d991e1e205e70a8f4d61b974def6a95931718cba8fe"
     }
   ]
 }
