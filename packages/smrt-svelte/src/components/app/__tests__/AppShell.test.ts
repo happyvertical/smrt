@@ -4,13 +4,9 @@ import AppShell from '../AppShell.svelte';
 import AppShellDockHarness from './app-shell-dock-harness.svelte';
 import AppShellWebMcpHarness from './app-shell-webmcp-harness.svelte';
 
-const fonts = vi.hoisted(() => ({ smrt: vi.fn(), happyvertical: vi.fn() }));
+const fonts = vi.hoisted(() => ({ smrt: vi.fn() }));
 vi.mock('@happyvertical/smrt-ui/themes/styles/fonts.css', () => {
   fonts.smrt();
-  return {};
-});
-vi.mock('@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css', () => {
-  fonts.happyvertical();
   return {};
 });
 
@@ -47,13 +43,14 @@ function render(props: Record<string, unknown>) {
 
 describe('AppShell', () => {
   it('loads the font stylesheet for the restored preset after mount', async () => {
+    const loadThemeFontStylesheet = vi.fn(async () => undefined);
     localStorage.setItem('smrt-theme', JSON.stringify({ preset: 'native' }));
     try {
-      await render({ preset: 'smrt' });
+      await render({ preset: 'smrt', loadThemeFontStylesheet });
       await vi.dynamicImportSettled();
       expect(container.querySelector('[data-theme="native"]')).not.toBeNull();
       expect(fonts.smrt).not.toHaveBeenCalled();
-      expect(fonts.happyvertical).not.toHaveBeenCalled();
+      expect(loadThemeFontStylesheet).not.toHaveBeenCalled();
       unmount(component as never);
       component = undefined;
 
@@ -61,9 +58,11 @@ describe('AppShell', () => {
         'smrt-theme',
         JSON.stringify({ preset: 'happyvertical' }),
       );
-      await render({ preset: 'smrt' });
+      await render({ preset: 'smrt', loadThemeFontStylesheet });
       await vi.dynamicImportSettled();
-      expect(fonts.happyvertical).toHaveBeenCalledOnce();
+      expect(loadThemeFontStylesheet).toHaveBeenCalledExactlyOnceWith(
+        'happyvertical-fonts.css',
+      );
       expect(fonts.smrt).not.toHaveBeenCalled();
     } finally {
       localStorage.removeItem('smrt-theme');

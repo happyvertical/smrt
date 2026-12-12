@@ -239,6 +239,8 @@ interface Props {
    * It applies until the user picks one; the user's persisted pick wins.
    */
   palette?: PaletteId;
+  /** Optional host asset loader for the resolved preset's additional font stylesheet. */
+  loadThemeFontStylesheet?: (name: string) => Promise<unknown> | undefined;
   /** Corner radius scale passed to the ThemeProvider; the user's persisted choice wins. */
   borderRadius?: ThemeConfig['borderRadius'];
   /** Control target density passed to the ThemeProvider; the user's persisted choice wins. */
@@ -402,6 +404,7 @@ let {
   preset = 'smrt',
   colorScheme = 'system',
   palette,
+  loadThemeFontStylesheet,
   borderRadius,
   density,
   contrast,
@@ -1272,7 +1275,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
     {contrast}
     persist={true}
   >
-    <ThemeFonts />
+    <ThemeFonts load={loadThemeFontStylesheet} />
     {#if !chrome}
       {@render children()}
     {:else}

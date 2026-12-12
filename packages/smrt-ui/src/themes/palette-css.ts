@@ -58,6 +58,7 @@ interface ThemeGroup {
   themes: Theme[];
   /** `:where(...)` list of the group's `[data-theme]` selectors */
   where: string;
+  systemAccentWhere?: string;
 }
 
 /**
@@ -69,13 +70,21 @@ function groupThemes(source: readonly Theme[]): ThemeGroup[] {
   for (const theme of source) {
     if (theme.fixedPalette) continue;
     const alpha = theme.paletteContainerAlpha;
-    const key = `${alpha ? `${alpha.light}/${alpha.dark}` : 'solid'}/${!!theme.systemAccent}`;
+    const key = alpha ? `${alpha.light}/${alpha.dark}` : 'solid';
     groups.set(key, [...(groups.get(key) ?? []), theme]);
   }
-  return [...groups.values()].map((members) => ({
-    themes: members,
-    where: `:where(${members.map((t) => `[data-theme="${t.id}"]`).join(', ')})`,
-  }));
+  const selector = (members: readonly Theme[]) =>
+    `:where(${members.map((theme) => `[data-theme="${theme.id}"]`).join(', ')})`;
+  return [...groups.values()].map((members) => {
+    const systemAccent = members.filter((theme) => theme.systemAccent);
+    return {
+      themes: members,
+      where: selector(members),
+      systemAccentWhere: systemAccent.length
+        ? selector(systemAccent)
+        : undefined,
+    };
+  });
 }
 
 function declarations(
@@ -112,10 +121,9 @@ export function generatePaletteCSS(
         isDark,
       );
       const base = `[${paletteAttribute}="${id}"][data-color-scheme="${scheme}"]`;
+      const appWhere = isDefault ? group.systemAccentWhere : group.where;
       const selectors = [
-        ...(!isDefault || group.themes[0].systemAccent
-          ? [`:is(html, div)${base}${group.where}`]
-          : []),
+        ...(appWhere ? [`:is(html, div)${base}${appWhere}`] : []),
         `:is(html, div)[${palettePickedAttribute}]${base}${group.where}`,
       ];
       blocks.push(

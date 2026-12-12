@@ -220,6 +220,9 @@ onMount(() => {
   preset={data.appearance.preset}
   colorScheme={data.appearance.colorScheme}
   palette={data.appearance.defaultPalette}
+  loadThemeFontStylesheet={(name) => name === 'happyvertical-fonts.css'
+    ? import('@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css')
+    : undefined}
   storageKey={shellStorageKey(data.session.user?.id)}
   title={data.description?.name ?? data.productName ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}

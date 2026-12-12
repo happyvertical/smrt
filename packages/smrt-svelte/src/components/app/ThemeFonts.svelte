@@ -3,6 +3,8 @@ import { getThemeContext } from '@happyvertical/smrt-ui/themes';
 import { onMount, tick } from 'svelte';
 
 const theme = getThemeContext();
+let { load }: { load?: (name: string) => Promise<unknown> | undefined } =
+  $props();
 let ready = $state(false);
 
 onMount(() => {
@@ -20,10 +22,10 @@ $effect(() => {
     void import('@happyvertical/smrt-ui/themes/styles/fonts.css').catch(
       () => {},
     );
-  } else if (stylesheet === 'happyvertical-fonts.css') {
-    void import(
-      '@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css'
-    ).catch(() => {});
+  } else if (stylesheet !== null) {
+    // Hosted apps bind their own optional assets. The Planner widget already
+    // embeds its fonts and has no stylesheet resources to fetch on demand.
+    void load?.(stylesheet)?.catch(() => {});
   }
 });
 </script>
