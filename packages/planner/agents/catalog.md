@@ -18,6 +18,13 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   filter selects the planner's tests whenever one changes; `tests/catalog-sources.test.ts`
   fails when that list and the workspace disagree. The catalog's `registry` is the release
   registry, never the checkout path, so a build is byte-identical anywhere.
+- The committed Planner stock message snapshot tracks the selected package and
+  provider owners and the exact public message payloads. Package version and
+  model metadata changes alone do not invalidate stock selection provenance.
+  From the repository root, run
+  `pnpm turbo run build --filter=@happyvertical/smrt-planner...` before
+  `node scripts/generate-planner-stock-catalog.mjs` to refresh it. Verify the
+  result with the same generator's `--check` flag.
 - `src/lib/features/`: the Features tab's catalogue of every recipe as a feature. `catalogue.ts` is
   pure: `buildFeatureCards` (one card per recipe, in a browse group = its `group`, else its
   package), what a feature gets (menu entries then `surfaces`), providers with secret NAMES only,
