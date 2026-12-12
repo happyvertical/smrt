@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
   appearanceScript,
@@ -114,14 +115,34 @@ describe('appearanceScript', () => {
       }),
     ).toContain('var f=false');
   });
-  it('a saved Default removes a stale palette pick this browser remembers', () => {
-    const base = { preset: 'material', colorScheme: 'light' } as const;
-    expect(appearanceScript({ ...base, palette: null, saved: true })).toContain(
-      'delete c.palette;',
+  it.each([
+    true,
+    false,
+  ])('keeps or clears the cached palette according to saved own appearance (%s)', (saved) => {
+    const remembered = {
+      preset: 'glass',
+      colorScheme: 'dark',
+      palette: 'teal',
+    };
+    const localStorage = {
+      getItem: () => JSON.stringify(remembered),
+      setItem: vi.fn(),
+    };
+    runInNewContext(
+      appearanceScript({
+        preset: 'material',
+        colorScheme: 'light',
+        palette: null,
+        saved,
+      }),
+      { localStorage },
     );
-    expect(
-      appearanceScript({ ...base, palette: null, saved: false }),
-    ).not.toContain('delete c.palette');
+    expect(localStorage.setItem).toHaveBeenCalledExactlyOnceWith(
+      'smrt-theme',
+      JSON.stringify(
+        saved ? { preset: 'material', colorScheme: 'light' } : remembered,
+      ),
+    );
   });
   it('never emits anything but validated names', () => {
     const script = appearanceScript({
