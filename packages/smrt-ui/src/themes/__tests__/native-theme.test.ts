@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getContrastRatio } from '../../utils/theme/color.js';
+import { getContrastRatio, hexToRgb } from '../../utils/theme/color.js';
 import { createTheme } from '../create-theme.js';
 import {
   generateCompactDensityCSS,
@@ -160,8 +160,8 @@ describe('native desktop preset', () => {
       );
       expect(
         getContrastRatio(
-          nativeTheme[scheme].outline,
-          vars['--smrt-surface-control'],
+          hexToRgb(nativeTheme[scheme].outline),
+          hexToRgb(vars['--smrt-surface-control']),
         ),
       ).toBeGreaterThanOrEqual(3);
       expect(vars['--smrt-glass-blur']).toBe('0px');

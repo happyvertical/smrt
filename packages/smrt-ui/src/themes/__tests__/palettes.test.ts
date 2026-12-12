@@ -266,7 +266,7 @@ describe('static palette stylesheet', () => {
     const css = generatePaletteCSS(palettes.violet);
     expect(css).toContain(':where([data-theme="glass"])');
     expect(css).toMatch(
-      /:where\(\[data-theme="material"\], \[data-theme="studio"\], \[data-theme="smrt"\]\)/,
+      /:where\(\[data-theme="material"\], \[data-theme="studio"\], \[data-theme="smrt"\], \[data-theme="native"\]\)/,
     );
     expect(css).toContain('rgba(109, 63, 212, 0.15)');
   });
