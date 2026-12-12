@@ -85,6 +85,7 @@ describe('renderAgentsBlock', () => {
     expect(BLOCK).toContain('@happyvertical/smrt-cli@1.2.3');
     expect(BLOCK).toContain('`.agents/smrt-framework.md`');
     expect(BLOCK).toContain('`.agents/smrt-knowledge/intents/index.md`');
+    expect(BLOCK).toContain('Application design standard');
     expect(BLOCK).toContain('happyvertical/smrt');
     expect(BLOCK).toContain('framework first, no glue');
     expect(BLOCK).toContain('`smrt docs:agents`');
@@ -107,6 +108,45 @@ describe('renderAgentsBlock', () => {
     });
     expect(text).toContain('.agents/k/intents/index.md');
     expect(text).not.toContain('\\');
+  });
+
+  it('includes the section pointer when smrt-svelte is installed, omits it for core-only installs, and provides a canonical URL in versionless templates', () => {
+    const withSvelte = renderAgentsBlock({
+      version: '1.2.3',
+      versionPackage: '@happyvertical/smrt-cli',
+      frameworkPath: '.agents/smrt-framework.md',
+      intentIndexPath: '.agents/smrt-knowledge/intents/index.md',
+      designStandardInFramework: true,
+    });
+    expect(withSvelte).toContain(
+      'the "Application design standard" section of the framework reference.',
+    );
+    expect(withSvelte.split('\n').length).toBeLessThanOrEqual(
+      AGENTS_BLOCK_MAX_LINES,
+    );
+
+    const coreOnly = renderAgentsBlock({
+      version: '1.2.3',
+      versionPackage: '@happyvertical/smrt-cli',
+      frameworkPath: '.agents/smrt-framework.md',
+      intentIndexPath: '.agents/smrt-knowledge/intents/index.md',
+      designStandardInFramework: false,
+    });
+    expect(coreOnly).not.toContain('Application design standard');
+    expect(coreOnly.split('\n').length).toBeLessThanOrEqual(
+      AGENTS_BLOCK_MAX_LINES,
+    );
+
+    const templateDefault = renderAgentsBlock({
+      frameworkPath: '.agents/smrt-framework.md',
+      intentIndexPath: '.agents/smrt-knowledge/intents/index.md',
+    });
+    expect(templateDefault).toContain(
+      'https://github.com/happyvertical/smrt/blob/main/agents/design-standard.md',
+    );
+    expect(templateDefault.split('\n').length).toBeLessThanOrEqual(
+      AGENTS_BLOCK_MAX_LINES,
+    );
   });
 });
 

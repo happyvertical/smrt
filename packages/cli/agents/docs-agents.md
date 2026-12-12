@@ -59,9 +59,11 @@ every run, so it matches the installed version: the H1 is dropped, headings go
 down one level, and a relative module link becomes the package and file name.
 When smrt-core is installed but predates the file, the section is a short
 pointer to the rules on GitHub; with no smrt-core there is no section
-(`renderDataShapeSection`). The managed block points to this section, so the
-rules are reachable from `AGENTS.md` with no command to remember. Tests:
-`docs-claude.test.ts` (section), `scaffold-agent-docs.test.ts` (templates).
+(`renderDataShapeSection`). `renderDesignStandardSection` follows the identical
+contract for `@happyvertical/smrt-svelte`'s `agents/design-standard.md` under
+`## Application design standard` (#6000). The managed block points to both
+sections, so they are reachable from `AGENTS.md` with no command to remember.
+Tests: `docs-claude.test.ts` (sections), `scaffold-agent-docs.test.ts` (templates).
 
 ## Managed AGENTS.md block (#4878)
 

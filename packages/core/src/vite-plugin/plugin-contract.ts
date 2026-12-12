@@ -35,6 +35,11 @@ export interface SmrtUserConfig {
   plugins?: readonly unknown[];
   oxc?: false | { decorator?: SmrtDecoratorConfig };
   worker?: { plugins?: () => SmrtInputPluginOption[] };
+  server?: {
+    watch?: null | {
+      ignored?: unknown;
+    };
+  };
 }
 
 /** Config changes authored by SMRT's hooks. Every supported result is typed. */
@@ -43,6 +48,37 @@ export interface SmrtConfigResult {
   resolve?: { dedupe: string[] };
   ssr?: { external?: string[]; noExternal?: string[] };
   build?: { rollupOptions?: { external?: RegExp[] } };
+  server?: { watch?: { ignored?: string[] } };
+}
+
+/** Watcher exclusion glob for generated `.smrt/` artifacts (#6000, FN-03). */
+export const SMRT_VITE_WATCH_IGNORE = '**/.smrt/**';
+
+/**
+ * Returns a Vite config patch adding `.smrt` watcher exclusion to
+ * `server.watch.ignored` unless watching is disabled (`watch: null`) or the
+ * `SMRT_VITE_WATCH_IGNORE` glob is already present. Prevents Vite 8 dev servers
+ * from entering infinite restart loops when SMRT writes `.smrt/manifest.json`,
+ * `.smrt/register.js`, or `.smrt/build-schema.js`.
+ */
+export function smrtWatchIgnoreConfig(
+  user?: SmrtUserConfig,
+): Pick<SmrtConfigResult, 'server'> | undefined {
+  if (user?.server?.watch === null) return undefined;
+  const current = user?.server?.watch?.ignored;
+  const list = Array.isArray(current)
+    ? current
+    : current !== undefined
+      ? [current]
+      : [];
+  if (list.includes(SMRT_VITE_WATCH_IGNORE)) return undefined;
+  return {
+    server: {
+      watch: {
+        ignored: [SMRT_VITE_WATCH_IGNORE],
+      },
+    },
+  };
 }
 
 /** The opaque api/transform of another plugin is inspected before use. */

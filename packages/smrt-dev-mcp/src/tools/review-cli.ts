@@ -74,6 +74,9 @@ export function renderReviewSummary(result: ReviewResult): string {
   const duplicates = result.findings.filter(
     (finding) => finding.area === 'duplicate-detection',
   );
+  const designFindings = result.findings.filter(
+    (finding) => finding.area === 'design-standard',
+  );
   const lines = ['## smrt knowledge review', ''];
   const detection = result.duplicateDetection;
   if (!detection?.indexPath) {
@@ -81,9 +84,7 @@ export function renderReviewSummary(result: ReviewResult): string {
       'Intent index not found; duplicate detection did not run.',
       ...(detection?.notes ?? []).map((note) => `- ${escapeCell(note)}`),
     );
-    return `${lines.join('\n')}\n`;
-  }
-  if (duplicates.length === 0) {
+  } else if (duplicates.length === 0) {
     lines.push('No hand-rolled equivalents of smrt packages found.');
   } else {
     lines.push(
@@ -97,7 +98,22 @@ export function renderReviewSummary(result: ReviewResult): string {
       ),
     );
   }
-  const notes = detection.notes;
+  if (designFindings.length > 0) {
+    lines.push(
+      '',
+      '### Application design standard',
+      '',
+      `${designFindings.length} design-standard finding(s).`,
+      '',
+      '| Location | Rule | Finding | Recommendation |',
+      '| --- | --- | --- | --- |',
+      ...designFindings.map(
+        (finding) =>
+          `| \`${escapeCell(finding.file ?? '')}\` | \`${escapeCell(finding.code)}\` | ${escapeCell(finding.title)} | ${escapeCell(finding.recommendation)} |`,
+      ),
+    );
+  }
+  const notes = detection?.indexPath ? detection.notes : [];
   if (notes.length > 0) {
     lines.push('', 'Notes:', ...notes.map((note) => `- ${escapeCell(note)}`));
   }
@@ -126,7 +142,9 @@ export async function runReviewCli(
     return 2;
   }
   const hasFindings = result.findings.some(
-    (finding) => finding.area === 'duplicate-detection',
+    (finding) =>
+      finding.area === 'duplicate-detection' ||
+      finding.area === 'design-standard',
   );
   return args.failOnFindings && hasFindings ? 1 : 0;
 }

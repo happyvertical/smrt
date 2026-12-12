@@ -12,4 +12,9 @@ export default defineConfig({
     sveltekit({ adapter: adapter(), preprocess: vitePreprocess() }),
     smrt({ expose: ['@happyvertical/smrt-reports:RuntimeReport'] }),
   ],
+  server: {
+    watch: {
+      ignored: ['**/.smrt/**'],
+    },
+  },
 });

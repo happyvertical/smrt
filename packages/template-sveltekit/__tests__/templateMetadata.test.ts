@@ -112,6 +112,7 @@ describe('SvelteKit 3 scaffold contract', () => {
       expect(existsSync(join(root, 'svelte.config.js'))).toBe(false);
       const vite = readFileSync(join(root, 'vite.config.ts'), 'utf8');
       expect(vite).toContain('sveltekit({ adapter: adapter(), preprocess: vitePreprocess() })');
+      expect(vite).toContain("'**/.smrt/**'");
     }
   });
 

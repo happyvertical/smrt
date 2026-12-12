@@ -46,6 +46,8 @@ describe('application shell', () => {
   });
 
   it('wires the account menu, sign-out, phone tab bar and chrome-free setup', () => {
+    expect(layout).toContain('header={false}');
+    expect(layout).toContain('accountMenu={{ compact: true, theme: true }}');
     expect(layout).toContain('user={data.session.user}');
     expect(layout).toContain('onSignOut={signOut}');
     expect(layout).toContain("import { signOut } from '#lib/sign-out.js'");

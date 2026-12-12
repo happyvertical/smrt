@@ -24,14 +24,19 @@ import type {
 } from '@happyvertical/smrt-types';
 import { mergeRetiredTables } from '../migrations/retired-tables.js';
 import { tryComputeManifestSchemaFingerprint } from '../migrations/schema-fingerprint.js';
-import type {
-  SmrtDevModule,
-  SmrtDevServer,
-  SmrtResolvedConfig,
-  SmrtVitePlugin,
+import {
+  type SmrtDevModule,
+  type SmrtDevServer,
+  type SmrtResolvedConfig,
+  type SmrtVitePlugin,
+  smrtWatchIgnoreConfig,
 } from './plugin-contract.js';
 
-export type { SmrtVitePlugin } from './plugin-contract.js';
+export {
+  SMRT_VITE_WATCH_IGNORE,
+  type SmrtVitePlugin,
+  smrtWatchIgnoreConfig,
+} from './plugin-contract.js';
 
 import {
   publishArtifactFiles,
@@ -1317,11 +1322,12 @@ export function smrtPlugin(
     config: {
       order: 'pre',
       async handler(userConfig, env) {
-        if (!svelteKit.enabled) return;
+        const watchPatch = smrtWatchIgnoreConfig(userConfig);
+        if (!svelteKit.enabled) return watchPatch;
 
         projectRoot =
           configuredProjectRoot ??
-          resolve(process.cwd(), userConfig.root ?? '.');
+          resolve(process.cwd(), userConfig?.root ?? '.');
         routeLifecycleConfig = env ?? userConfig;
         routeExpectedOwners = await expectedSvelteKitRouteOwners(
           userConfig,
@@ -1335,6 +1341,7 @@ export function smrtPlugin(
           configHookManifest,
         );
         generatedRoutesDuringConfig = true;
+        return watchPatch;
       },
     },
 
