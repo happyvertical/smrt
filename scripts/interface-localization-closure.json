@@ -71386,6 +71386,27 @@
           "previousSourceSha256": "7c2a3dc6d25bff6ee4fcd67eddcbc7ecdb8a5f265a7736ff0c120a098d421f43",
           "sourceSha256": "baaaf74fb9fb3509f64241694e099812de004bcb0d2d6b1f03030dd84ee56875",
           "rationale": "The compression producer carries the full canonical Planner inventory with the new Projects locale pairs."
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "3eaf0b8dbfaa78872feae578a6377ce04598a9796bb3091745dc6729bbcd5119",
+          "currentSourceSha256": "1c64f20499c18705ddb8fe3497a6d1367973b2a3c52bee5311b538e9daf0c12f",
+          "rationale": "The compression producer carries the complete bilingual inventory, including the updated Users OAuth consent description.",
+          "checks": [
+            "test: Planner localization captions and Users OAuth field privacy"
+          ]
+        },
+        {
+          "method": "Canonical Planner catalog regeneration after issuer rebase",
+          "branchBase": "cee2910e154e231c632de57e85950ec1c6a79f34",
+          "previousSourceSha256": "00ea02487fee1472c915eefa99feb5b1ee75ebdb67c800740ca9b2515abc2b40",
+          "currentSourceSha256": "f4dab9439e766175390a5bdd56c8242147062fc6cf1a2ef15cd622dcec772832",
+          "rationale": "The canonical producer preserves the two new Planner theme captions and updates the existing Users OAuth consent description in English and Spanish.",
+          "checks": [
+            "node scripts/generate-planner-compressed-catalogs.mjs --check",
+            "node scripts/check-planner-catalog-codec.mjs"
+          ]
         }
       ],
       "sourceTags": [
@@ -71394,7 +71415,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "ea3ca8cce57258e238cde751fdf11aaf94e9d21b475f55253d9ce9cae9ed502f"
+      "currentSourceSha256": "f4dab9439e766175390a5bdd56c8242147062fc6cf1a2ef15cd622dcec772832"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -71520,6 +71541,26 @@
           "previousSourceSha256": "c6109bd23ec05bd6db96d97a825bccf09b515780d654caa3f90101c8c7bb5847",
           "sourceSha256": "4543b8f7f31693a07808dc484a7775a79879c5cc3d8e863c7911322cce73b04c",
           "rationale": "The stock producer binds the changed Projects leaf and the built Planner selection source."
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "99c78f5444e1f0ae7365e40624dd786586018d2102f1dc0bfc0710ca08c0a37a",
+          "currentSourceSha256": "88a7044ef3684a312f0a9acd584a138afe7fa322ab280bf2e34ac6c206daad38",
+          "rationale": "The stock catalog generator binds the actual Planner selection and updated Users producer source and payload hashes.",
+          "checks": [
+            "test: Planner localization captions and Users OAuth field privacy"
+          ]
+        },
+        {
+          "method": "Canonical Planner stock composition for durable OAuth consent",
+          "plannerProvenanceHead": "4385f3a5ad1ffb091ec80247cffe9096456ef705",
+          "previousSourceSha256": "7625f18deabf8438c3f9e8c1beba1570151de126339ec1604a90a52faa78503d",
+          "currentSourceSha256": "b40a39fd407eb9b0f438636519ed7be41beac0e098162fe8be3639c3fe3eb1fe",
+          "rationale": "The normalized selected and required provider owner receipt is unchanged. The Users owner fingerprints follow the English and Spanish OAuth consent captions.",
+          "checks": [
+            "node scripts/generate-planner-stock-catalog.mjs --check"
+          ]
         }
       ],
       "sourceTags": [
@@ -71528,7 +71569,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "7625f18deabf8438c3f9e8c1beba1570151de126339ec1604a90a52faa78503d"
+      "currentSourceSha256": "b40a39fd407eb9b0f438636519ed7be41beac0e098162fe8be3639c3fe3eb1fe"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -72733,12 +72774,22 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "b3964473a1376a5e213731cd92b2f0952f4ca398500a3907201b8ae6f482e618",
+          "currentSourceSha256": "f9a7f295c7586d730fc98247b98a795ad2065c62a8ce8b4c8304f8a8c4f2623b",
+          "rationale": "The stock catalog generator copies both updated OAuth consent descriptions from the built public Users catalog.",
+          "checks": [
+            "test: Planner localization captions and Users OAuth field privacy"
+          ]
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "b3964473a1376a5e213731cd92b2f0952f4ca398500a3907201b8ae6f482e618"
+      "currentSourceSha256": "f9a7f295c7586d730fc98247b98a795ad2065c62a8ce8b4c8304f8a8c4f2623b"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/video.generated.ts",
@@ -152959,12 +153010,22 @@
             "receiptSha256": "39946546bd8df229602c529a2da72aca9b9d89e6e03eaf083d244b965a147013",
             "verified": "The exact actual scanner and Planner recipe projection use the corrected Spanish help about a bearer credential belonging to the server-side session. Scope is presentation only; the OAuth model, server authorization and its credential values remain unchanged."
           }
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "00389fba39a035b9d46f1c5790f9cefc7072a53d5150525af16e3256c9f69898",
+          "currentSourceSha256": "7f7358c6238bc4216676f166b977d49ad7a06f8c9cc1160d072c5ab325b4418d",
+          "rationale": "The owner-authored Spanish description covers both OAuth consent modes and the privacy of session credentials. The Planner caption test checks the exact rendered text.",
+          "checks": [
+            "test: Planner localization captions and Users OAuth field privacy"
+          ]
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "00389fba39a035b9d46f1c5790f9cefc7072a53d5150525af16e3256c9f69898"
+      "currentSourceSha256": "7f7358c6238bc4216676f166b977d49ad7a06f8c9cc1160d072c5ab325b4418d"
     },
     {
       "path": "packages/users/src/i18n/model-context-catalog.es.ts",
@@ -153019,12 +153080,22 @@
             "scripts/generate-message-catalogs.mjs --check",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "52aa6d9faa72b2d245b0a001fbfb2cc52c8b833f2feedcf3631ab5a3d1d9e24d",
+          "currentSourceSha256": "852bed7dba723f2aa869a77507076b7fa26d19e8c7f2e28c8acb053f57c73600",
+          "rationale": "The owner-authored English description covers both OAuth consent modes and agrees exactly with the Users model description.",
+          "checks": [
+            "test: Planner localization captions and Users OAuth field privacy"
+          ]
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "52aa6d9faa72b2d245b0a001fbfb2cc52c8b833f2feedcf3631ab5a3d1d9e24d"
+      "currentSourceSha256": "852bed7dba723f2aa869a77507076b7fa26d19e8c7f2e28c8acb053f57c73600"
     },
     {
       "path": "packages/users/src/i18n/model-plural-catalog.es.ts",
@@ -153233,12 +153304,22 @@
             },
             "anchors": []
           }
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "81c60a4db7e0e70c96241f4bb11619d51d4cebc5200d0d9e66f488c7bf7c047b",
+          "currentSourceSha256": "bc16d33f51174fd229f38a362027bbff5e33e579ced22c78a46526f766455bad",
+          "rationale": "Package entry point exports TypeScript names for durable OAuth policy and scoped access. It supplies no captions or visible copy.",
+          "checks": [
+            "test: users OAuth SQLite/PostgreSQL"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "6f9356e0106dd5213c4a317176db80b5f71f355625feccf56aad6622e3bb9e77"
+      "currentSourceSha256": "bc16d33f51174fd229f38a362027bbff5e33e579ced22c78a46526f766455bad"
     },
     {
       "path": "packages/users/src/member-register/models.ts",
@@ -153860,12 +153941,22 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+          "currentSourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
+          "rationale": "The consent model adds private durable fields that persist server-side and are removed from public JSON. The catalog description for session-bound and durable consent has an exact owning English and Spanish pair.",
+          "checks": [
+            "test: Planner localization captions and Users OAuth field privacy"
+          ]
         }
       ],
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb"
+      "currentSourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c"
     },
     {
       "path": "packages/users/src/models/PasskeyChallenge.ts",
@@ -154714,12 +154805,22 @@
             },
             "anchors": []
           }
+        },
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "94a828813560d43780f6fd52c898cf3b74deb09909f2cd7008fba1a7adf53a98",
+          "currentSourceSha256": "06b39f424cbd34e3bf130469f6c559441e69c981417b85400593859be2011ca0",
+          "rationale": "Service entry point exports TypeScript names for durable OAuth policy and scoped access. It supplies no captions or visible copy.",
+          "checks": [
+            "test: users OAuth SQLite/PostgreSQL"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "716d514adc7a9ed0f9c87cd71db63eb6af13ef34b1e434b233dfb8f7b38c3b19"
+      "currentSourceSha256": "06b39f424cbd34e3bf130469f6c559441e69c981417b85400593859be2011ca0"
     },
     {
       "path": "packages/users/src/svelte/auth.ts",
@@ -159748,6 +159849,72 @@
         "metadata-candidate"
       ],
       "currentSourceSha256": "13acc3a6fedbfeca01127ef7f821b39809c3d2583de972987b7ae1e8351a1b1f"
+    },
+    {
+      "path": "packages/users/src/services/DurableOAuthConsent.ts",
+      "owner": "users",
+      "classification": "protocol",
+      "rationale": "Server-only authority policy and live direct membership verification. Permission names and the version marker are authorization data. Approval screens are owned by the host.",
+      "evidence": [
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": null,
+          "currentSourceSha256": "d2a01daa3e3102549cc8dfdce95d56b3b2ae5a2fc0ed9af2636b13029987ae9d",
+          "rationale": "Server-only authority policy and live direct membership verification. Permission names and the version marker are authorization data. Approval screens are owned by the host.",
+          "checks": [
+            "test: users OAuth SQLite/PostgreSQL"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "oauth-durable-tenant-consent"
+      ],
+      "currentSourceSha256": "d2a01daa3e3102549cc8dfdce95d56b3b2ae5a2fc0ed9af2636b13029987ae9d"
+    },
+    {
+      "path": "packages/users/src/services/OAuthAuthorizationService.ts",
+      "owner": "users",
+      "classification": "protocol",
+      "rationale": "Server-side OAuth consent, codes, refresh and live token validation. Fixed refusal strings belong to OAuth protocol errors. The dedicated durable consent UI belongs to the host.",
+      "evidence": [
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "6a87bbe28a9763b0c63ecb0c7ac7c5c6bf7cba9cba385d9f72e4959f68157490",
+          "currentSourceSha256": "ae951a74ff7e26d48e6fcc2e17146d0b2f441ba112bf0fe9439e09a90cd52ef3",
+          "rationale": "Server-side OAuth consent, codes, refresh and live token validation. Fixed refusal strings belong to OAuth protocol errors. The dedicated durable consent UI belongs to the host.",
+          "checks": [
+            "test: users OAuth SQLite/PostgreSQL"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "oauth-durable-tenant-consent"
+      ],
+      "currentSourceSha256": "ae951a74ff7e26d48e6fcc2e17146d0b2f441ba112bf0fe9439e09a90cd52ef3"
+    },
+    {
+      "path": "packages/users/src/services/OAuthAuthorizationStorage.ts",
+      "owner": "users",
+      "classification": "protocol",
+      "rationale": "Transactional OAuth storage and expiry locking. SQL statements, grant states and internal errors belong to the server persistence contract.",
+      "evidence": [
+        {
+          "method": "Bounded OAuth consent source and producer delta",
+          "branchBase": "aa859bba67",
+          "previousSourceSha256": "00753be03313675aa1633d991e1e205e70a8f4d61b974def6a95931718cba8fe",
+          "currentSourceSha256": "777f7bf3a43b3f7cd3eb4593dd70a7517e9cb0bec224a458f7686f6422908865",
+          "rationale": "Transactional OAuth storage and expiry locking. SQL statements, grant states and internal errors belong to the server persistence contract.",
+          "checks": [
+            "test: users OAuth SQLite/PostgreSQL"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "oauth-durable-tenant-consent"
+      ],
+      "currentSourceSha256": "777f7bf3a43b3f7cd3eb4593dd70a7517e9cb0bec224a458f7686f6422908865"
     }
   ]
 }
