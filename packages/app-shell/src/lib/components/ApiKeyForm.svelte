@@ -70,7 +70,7 @@ async function discover(): Promise<void> {
 }
 </script>
 
-<div class="smrt-app-shell-apikey">
+<div class="smrt-app-shell-apikey__root">
   <InferenceDefaultView
     compact
     {defaults}

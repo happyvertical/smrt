@@ -446,18 +446,20 @@ async function testConnection(): Promise<void> {
   .smrt-inference-default-view__result {
     margin: 0;
   }
+  .smrt-inference-default-view__more {
+    align-self: flex-start;
+    padding: 0;
+    cursor: pointer;
+  }
 }
 
 @layer smrt.theme {
   .smrt-inference-default-view__more {
-    align-self: flex-start;
-    padding: 0;
     border: 0;
     background: none;
     color: var(--smrt-color-primary);
     font: inherit;
     font-size: 0.875rem;
-    cursor: pointer;
     text-decoration: underline;
   }
   .smrt-inference-default-view__more:focus-visible {

@@ -1,5 +1,6 @@
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { TemplateSummary } from '#lib/templates/catalog.js';
 import { page } from '../../test/app-state.ts';
 import Page from './+page.svelte';
 import WelcomeHarness from './WelcomeHarness.svelte';
@@ -17,7 +18,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-const TEMPLATES = [
+const TEMPLATES: TemplateSummary[] = [
   {
     id: 'contacts',
     name: 'Contacts',

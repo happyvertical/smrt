@@ -181,7 +181,7 @@ async function action(name: string) {
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
   {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(error,shellT)}</p>{/if}
   {#if reading}<p role="status">{shellT(ShellM["app_shell.page.reading_the_workbook"])}</p>{/if}
-  {#if active || review}
+  {#if current && (active || review)}
     <ImportProgress {current}>
       {#snippet actions()}
         {#if review}

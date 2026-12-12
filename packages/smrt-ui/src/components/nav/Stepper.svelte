@@ -148,7 +148,6 @@ const isDone = (id: string, index: number) =>
     inline-size: 100%;
     padding: 0;
     cursor: pointer;
-    text-align: center;
   }
   .smrt-stepper__step:disabled {
     cursor: not-allowed;
@@ -182,7 +181,6 @@ const isDone = (id: string, index: number) =>
     flex-direction: row;
     align-items: flex-start;
     gap: var(--smrt-spacing-3);
-    text-align: start;
     cursor: default;
   }
   .smrt-stepper__mark {
@@ -208,7 +206,6 @@ const isDone = (id: string, index: number) =>
   }
   .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
     inline-size: 40%;
-    animation: smrt-stepper-sweep 1.4s ease-in-out infinite;
   }
   @keyframes smrt-stepper-sweep {
     from { transform: translateX(-100%); }
@@ -222,6 +219,11 @@ const isDone = (id: string, index: number) =>
       block-size: 1px;
       overflow: hidden;
       clip-path: inset(50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
+      inline-size: 100%;
     }
   }
 }
@@ -238,6 +240,7 @@ const isDone = (id: string, index: number) =>
     color: var(--smrt-color-on-surface-variant);
     background: transparent;
     border: 0;
+    text-align: center;
   }
   .smrt-stepper__mark {
     border: 0.125rem solid var(--smrt-color-outline);
@@ -312,7 +315,6 @@ const isDone = (id: string, index: number) =>
       animation: none;
     }
     .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
-      inline-size: 100%;
       opacity: 0.5;
     }
   }
@@ -348,6 +350,12 @@ const isDone = (id: string, index: number) =>
     .smrt-stepper__item + .smrt-stepper__item::before {
       background: CanvasText;
     }
+  }
+  .smrt-stepper__step-vertical {
+    text-align: start;
+  }
+  .smrt-stepper__bar-indeterminate .smrt-stepper__fill {
+    animation: smrt-stepper-sweep 1.4s ease-in-out infinite;
   }
 }
 </style>

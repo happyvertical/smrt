@@ -48,7 +48,7 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
 {#if chosen}
   <div class="smrt-app-shell-templates__detail">
     <div class="smrt-app-shell-templates__head">
-      <span class="smrt-app-shell-templates__icon"><Icon path={PATHS[chosen.icon]} size={28} aria-hidden="true" /></span>
+      <span class="smrt-app-shell-templates__icon"><Icon path={PATHS[chosen.icon]} size={28} /></span>
       <div>
         <h2>{chosen.name}</h2>
         <p class="smrt-app-shell__muted">{chosen.description}</p>
@@ -72,7 +72,7 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
   <div class="smrt-app-shell-templates__list">
     {#each templates as entry (entry.id)}
       <button type="button" class="smrt-app-shell-templates__item" onclick={() => (selected = entry.id)} disabled={busy}>
-        <span class="smrt-app-shell-templates__icon"><Icon path={PATHS[entry.icon]} size={24} aria-hidden="true" /></span>
+        <span class="smrt-app-shell-templates__icon"><Icon path={PATHS[entry.icon]} size={24} /></span>
         <span class="smrt-app-shell-templates__text">
           <strong>{entry.name}</strong>
           <span>{entry.description}</span>
@@ -94,7 +94,6 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
     align-items: center;
     gap: var(--smrt-spacing-4, 1rem);
     padding: var(--smrt-spacing-4, 1rem);
-    text-align: start;
     cursor: pointer;
   }
   .smrt-app-shell-templates__text {
@@ -137,6 +136,7 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
     background: var(--smrt-color-surface);
     color: var(--smrt-color-on-surface);
     font: inherit;
+    text-align: start;
   }
   .smrt-app-shell-templates__item > .smrt-app-shell-templates__text > span {
     color: var(--smrt-color-on-surface-variant);

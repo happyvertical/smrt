@@ -282,14 +282,6 @@ useControlRegistration(() => {
     min-inline-size: 2.75rem;
     padding: 0;
   }
-  .smrt-segmented-control__icon-only label:first-child {
-    border-start-start-radius: var(--smrt-radius-full);
-    border-end-start-radius: var(--smrt-radius-full);
-  }
-  .smrt-segmented-control__icon-only label:last-child {
-    border-start-end-radius: var(--smrt-radius-full);
-    border-end-end-radius: var(--smrt-radius-full);
-  }
   /* Tooltip with the option's name, on hover and keyboard focus. */
   .smrt-segmented-control__icon-only label[data-tooltip]::after {
     content: attr(data-tooltip);
@@ -403,6 +395,14 @@ useControlRegistration(() => {
       background: Canvas;
       color: GrayText;
     }
+  }
+  .smrt-segmented-control__icon-only label:first-child {
+    border-start-start-radius: var(--smrt-radius-full);
+    border-end-start-radius: var(--smrt-radius-full);
+  }
+  .smrt-segmented-control__icon-only label:last-child {
+    border-start-end-radius: var(--smrt-radius-full);
+    border-end-end-radius: var(--smrt-radius-full);
   }
 }
 

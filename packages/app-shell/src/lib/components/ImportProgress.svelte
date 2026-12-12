@@ -173,6 +173,8 @@ const title = $derived(
   {#if actions}<div class="smrt-app-shell__import-actions">{@render actions()}</div>{/if}
 </section>
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
   .smrt-app-shell__import-progress {
     display: flex;
     flex-direction: column;
@@ -181,18 +183,33 @@ const title = $derived(
   }
   .smrt-app-shell__import-title {
     margin: 0;
-    font: var(--smrt-typography-title-large-font);
     overflow-wrap: anywhere;
   }
   .smrt-app-shell__import-bar {
     block-size: 0.5rem;
     overflow: hidden;
-    border-radius: var(--smrt-radius-full);
-    background: var(--smrt-color-surface-container-highest);
   }
   .smrt-app-shell__import-fill {
     display: block;
     block-size: 100%;
+  }
+  .smrt-app-shell__import-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-2);
+  }
+}
+
+@layer smrt.theme {
+  .smrt-app-shell__import-title {
+    font: var(--smrt-typography-title-large-font);
+  }
+  .smrt-app-shell__import-bar {
+    border-radius: var(--smrt-radius-full);
+    background: var(--smrt-color-surface-container-highest);
+  }
+  .smrt-app-shell__import-fill {
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-color-primary);
     transition: inline-size 400ms ease;
@@ -203,10 +220,6 @@ const title = $derived(
   [data-state='ready'] .smrt-app-shell__import-title {
     color: var(--smrt-color-primary);
   }
-  .smrt-app-shell__import-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--smrt-spacing-2);
-  }
+}
+
 </style>

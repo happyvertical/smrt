@@ -81,7 +81,7 @@ const colorScheme = $derived(theme.state.colorScheme);
 const resolved = $derived(theme.state.resolvedScheme);
 </script>
 
-<div class="smrt-app-shell-appearance" data-smrt-component="AppearancePicker">
+<div class="smrt-app-shell-appearance__root" data-smrt-component="AppearancePicker">
   <div class="smrt-app-shell-appearance__scheme-row">
     <SegmentedControl
       iconOnly
@@ -176,7 +176,7 @@ const resolved = $derived(theme.state.resolvedScheme);
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-app-shell-appearance {
+  .smrt-app-shell-appearance__root {
     display: grid;
     gap: var(--smrt-spacing-4);
   }
@@ -241,8 +241,11 @@ const resolved = $derived(theme.state.resolvedScheme);
     inline-size: 2.5rem;
     block-size: 0.875rem;
   }
-  .smrt-app-shell-appearance__name {
-    text-align: center;
+  .smrt-app-shell-appearance__legend {
+    padding: 0;
+  }
+  fieldset:disabled .smrt-app-shell-appearance__swatch {
+    cursor: not-allowed;
   }
 }
 
@@ -251,7 +254,6 @@ const resolved = $derived(theme.state.resolvedScheme);
     border: 0;
   }
   .smrt-app-shell-appearance__legend {
-    padding: 0;
     color: var(--smrt-color-on-surface-variant);
   }
   .smrt-app-shell-appearance__dot {
@@ -271,7 +273,6 @@ const resolved = $derived(theme.state.resolvedScheme);
   }
   fieldset:disabled .smrt-app-shell-appearance__swatch {
     opacity: 0.38;
-    cursor: not-allowed;
   }
   .smrt-app-shell-appearance__tile {
     border: thin solid var(--smrt-color-outline-variant);
@@ -307,6 +308,9 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__button {
     border-radius: var(--smrt-radius-sm);
     background: var(--smrt-color-primary);
+  }
+  .smrt-app-shell-appearance__name {
+    text-align: center;
   }
 }
 </style>

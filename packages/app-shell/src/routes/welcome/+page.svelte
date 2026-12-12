@@ -415,17 +415,9 @@ async function skip() {
     justify-items: center;
     gap: var(--smrt-spacing-md, 0.75rem);
     padding-block: var(--smrt-spacing-8, 2.5rem);
-    border: 0.125rem dashed var(--smrt-color-outline-variant);
-    text-align: center;
-  }
-  .smrt-app-shell-welcome__drop-over {
-    border-color: var(--smrt-color-primary);
-    background: var(--smrt-color-primary-container);
-    color: var(--smrt-color-on-primary-container);
   }
   .smrt-app-shell-welcome__drop-text {
     margin: 0;
-    font-size: 1.125rem;
   }
   .smrt-app-shell-welcome__options {
     display: grid;
@@ -435,23 +427,7 @@ async function skip() {
     display: grid;
     gap: var(--smrt-spacing-1, 0.25rem);
     padding: var(--smrt-spacing-4, 1rem);
-    border: 0.0625rem solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-md);
-    background: var(--smrt-color-surface);
-    color: var(--smrt-color-on-surface);
-    font: inherit;
-    text-align: start;
     cursor: pointer;
-  }
-  .smrt-app-shell-welcome__option > span {
-    color: var(--smrt-color-on-surface-variant);
-  }
-  .smrt-app-shell-welcome__option:hover:not(:disabled) {
-    border-color: var(--smrt-color-primary);
-  }
-  .smrt-app-shell-welcome__option:focus-visible {
-    outline: medium solid var(--smrt-color-primary);
-    outline-offset: 0.125rem;
   }
   .smrt-app-shell-welcome__option:disabled {
     opacity: 0.6;
@@ -463,12 +439,6 @@ async function skip() {
     align-items: center;
     gap: var(--smrt-spacing-3, 0.75rem);
     margin: var(--smrt-spacing-3, 0.75rem) 0 0;
-    color: var(--smrt-color-on-surface);
-  }
-  .smrt-app-shell-welcome__note {
-    margin: 0;
-    margin-inline-end: auto;
-    align-self: center;
   }
   .smrt-app-shell-welcome__arrow {
     display: inline-block;
@@ -501,6 +471,39 @@ async function skip() {
   }
   h1:focus {
     outline: none;
+  }
+  .smrt-app-shell-welcome__drop {
+    border: 0.125rem dashed var(--smrt-color-outline-variant);
+    text-align: center;
+  }
+  .smrt-app-shell-welcome__drop-over {
+    border-color: var(--smrt-color-primary);
+    background: var(--smrt-color-primary-container);
+    color: var(--smrt-color-on-primary-container);
+  }
+  .smrt-app-shell-welcome__drop-text {
+    font-size: 1.125rem;
+  }
+  .smrt-app-shell-welcome__option {
+    border: 0.0625rem solid var(--smrt-color-outline-variant);
+    border-radius: var(--smrt-radius-md);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+    font: inherit;
+    text-align: start;
+  }
+  .smrt-app-shell-welcome__option > span {
+    color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-app-shell-welcome__option:hover:not(:disabled) {
+    border-color: var(--smrt-color-primary);
+  }
+  .smrt-app-shell-welcome__option:focus-visible {
+    outline: medium solid var(--smrt-color-primary);
+    outline-offset: 0.125rem;
+  }
+  .smrt-app-shell-welcome__need-ai {
+    color: var(--smrt-color-on-surface);
   }
 }
 </style>

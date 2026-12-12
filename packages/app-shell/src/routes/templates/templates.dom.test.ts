@@ -1,6 +1,7 @@
 // New from template: the same catalog picker, reachable later from the menu.
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { TemplateSummary } from '#lib/templates/catalog.js';
 import Page from './+page.svelte';
 
 const navigation = vi.hoisted(() => ({
@@ -16,7 +17,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-const templates = [
+const templates: TemplateSummary[] = [
   {
     id: 'stock-suppliers',
     name: 'Stock and suppliers',
