@@ -2,8 +2,10 @@ import type { LibraryCookbook } from '../library/types.ts';
 import type { Recipe } from '../recipes/types.ts';
 import type { AppSettings } from '../settings/app-settings.ts';
 import {
+  DENSITIES,
   describeTheme,
   THEME_PALETTES,
+  THEME_PRESETS,
   type ThemeSetting,
 } from '../theme/theme.ts';
 import type { Match } from './match.ts';
@@ -195,7 +197,7 @@ export function buildSystemPrompt(
   }
   if (themeInfo) {
     out.push(
-      `"theme": only if they ask for a look: {"preset": material|glass|studio|smrt|happyvertical} or {"primary": "#rrggbb"}, optional "palette": ${THEME_PALETTES.join('|')}, "colorScheme": light|dark, "borderRadius": none|sm|md|lg|xl|full, "density": comfortable|touch, "contrast": auto|standard|more; else omit.`,
+      `"theme": only if they ask for a look: {"preset": ${THEME_PRESETS.join('|')}} or {"primary": "#rrggbb"}, optional "palette": ${THEME_PALETTES.join('|')}, "colorScheme": light|dark, "borderRadius": none|sm|md|lg|xl|full, "density": ${DENSITIES.join('|')}, "contrast": auto|standard|more; else omit.`,
     );
   }
   if (menu.length) {

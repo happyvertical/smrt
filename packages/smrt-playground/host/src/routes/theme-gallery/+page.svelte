@@ -40,6 +40,7 @@ const PRESETS = [
   'studio',
   'smrt',
   'happyvertical',
+  'native',
 ] as const;
 type Preset = (typeof PRESETS)[number];
 
@@ -66,6 +67,8 @@ const scheme = $derived<'light' | 'dark'>(
 // ?controls=1 shows the review toolbar. Off by default so the visual baselines
 // render exactly as before; the toolbar's links keep the param.
 const controls = $derived(page.url.searchParams.get('controls') === '1');
+const virtualCards = $derived(page.url.searchParams.get('virtual-cards'));
+const cardWindow = { rowHeight: 48, viewportHeight: 48, overscan: 0 };
 const paletteOptions = getPaletteOptions().filter((o) =>
   (availablePalettes as readonly string[]).includes(o.value),
 );
@@ -278,6 +281,9 @@ onMount(() => {
       bind:selected
       hoverable
       caption="Quarterly accounts"
+      phoneLayout={virtualCards ? 'cards' : undefined}
+      virtualization={virtualCards ? cardWindow : undefined}
+      density={virtualCards === 'compact' || virtualCards === 'comfortable' ? virtualCards : undefined}
     />
 
     <div class="alerts">

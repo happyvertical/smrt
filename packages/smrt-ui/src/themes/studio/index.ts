@@ -285,6 +285,7 @@ const darkElevation: ElevationScale = {
  */
 export const studioTheme: Theme = {
   id: 'studio',
+  fontStylesheet: null,
   name: 'Studio',
   light: lightColors,
   dark: darkColors,

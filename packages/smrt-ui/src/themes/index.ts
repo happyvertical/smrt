@@ -52,6 +52,7 @@ export {
   generateThemeVariables,
   variablesToStyleString,
 } from './css-generator.js';
+export { generateDensityVariables } from './derive.js';
 // Palette delivery: attributes, CSS and variables from one generator
 export {
   generatePaletteCSS,
@@ -82,6 +83,7 @@ export {
   isValidPalette,
   isValidPreset,
   materialTheme,
+  nativeTheme,
   type Palette,
   type PaletteId,
   palettes,
@@ -125,6 +127,7 @@ export type {
   ResolvedScheme,
   SpacingScale,
   Theme,
+  ThemeAppearance,
   ThemeConfig,
   ThemeContext,
   ThemeDensity,

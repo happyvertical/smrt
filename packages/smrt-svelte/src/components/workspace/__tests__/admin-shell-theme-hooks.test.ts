@@ -28,7 +28,20 @@ describe('AdminShell theme hooks', () => {
         '.smrt-admin-shell',
       ),
     ).toMatch(
-      /background:\s*var\(--smrt-admin-shell-background,\s*var\(--smrt-surface-ground\)\)/,
+      /background:\s*var\(--smrt-fallback-panel-fill,\s*var\(--smrt-admin-shell-background,\s*var\(--smrt-ground-image\) center \/ cover no-repeat var\(--smrt-surface-ground\)\)\)/,
+    );
+  });
+
+  it('reads default desktop geometry from the theme', () => {
+    const structure = ruleBody(shell, '.smrt-admin-shell');
+    expect(structure).toContain(
+      '--smrt-admin-shell-header-size: var(--smrt-shell-header-size)',
+    );
+    expect(structure).toContain(
+      '--smrt-admin-shell-left-collapsed: var(--smrt-shell-rail-size)',
+    );
+    expect(structure).toContain(
+      '--smrt-admin-shell-left-expanded: var(--smrt-shell-sidebar-size)',
     );
   });
 

@@ -229,10 +229,11 @@ function handleKeydown(e: KeyboardEvent) {
 @layer smrt.theme {
   .smrt-loading-overlay__backdrop {
     background: var(--smrt-color-scrim, rgba(0, 0, 0, 0.5));
-    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-loading-scrim-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-loading-scrim-backdrop-filter));
   }
   .smrt-loading-overlay__content {
-    background: var(--smrt-color-surface-container-high, white);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-high, white));
     border-radius: var(--smrt-radius-xl);
     text-align: center;
     box-shadow: var(--smrt-elevation-5, 0 25px 50px -12px rgba(0, 0, 0, 0.25));
@@ -258,7 +259,7 @@ function handleKeydown(e: KeyboardEvent) {
     color: var(--smrt-color-on-surface);
   }
   .smrt-loading-overlay__track {
-    background: var(--smrt-color-surface-container-highest);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-highest));
     border-radius: var(--smrt-radius-sm);
   }
   .smrt-loading-overlay__indicator {
@@ -296,7 +297,7 @@ function handleKeydown(e: KeyboardEvent) {
     transition: all var(--smrt-duration-short2, 150ms) var(--smrt-easing-standard, ease);
   }
   .smrt-loading-overlay__dismiss:hover {
-    background: var(--smrt-color-surface-container-highest);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-highest));
     border-color: var(--smrt-hairline-strong-color);
   }
   .smrt-loading-overlay__dismiss:focus-visible {

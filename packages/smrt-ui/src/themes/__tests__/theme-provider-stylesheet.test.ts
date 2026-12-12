@@ -81,10 +81,13 @@ describe('ThemeProvider missing preset stylesheet', () => {
         light: { primary: '#336699' },
       }),
     );
-    render(ThemeProvider, {
+    const custom = render(ThemeProvider, {
       props: { children, preset: 'stylesheet-test-custom', persist: false },
     });
     await tick();
+    expect(custom.container.firstElementChild?.getAttribute('style')).toContain(
+      '--smrt-panel-opaque-fill: rgb(255 255 255)',
+    );
     expect(console.warn).not.toHaveBeenCalled();
     expect(computed).not.toHaveBeenCalled();
   });

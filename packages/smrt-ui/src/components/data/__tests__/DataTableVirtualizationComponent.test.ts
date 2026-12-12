@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-support/a11y';
 import DataTable from '../DataTable.svelte';
@@ -68,6 +68,48 @@ describe('DataTable virtualization seam', () => {
     expect(
       container.querySelectorAll('[data-smrt-part="spacer"]'),
     ).toHaveLength(2);
+  });
+
+  it('renders natural-height phone cards and resumes windowing above the breakpoint', async () => {
+    const query = new EventTarget();
+    const matchMedia = vi.fn(() => Object.assign(query, { matches: true }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      const { container } = render(DataTable, {
+        props: {
+          data: rows,
+          columns,
+          rowKey: 'id',
+          virtualization,
+          phoneLayout: 'cards',
+        },
+      });
+      await tick();
+      expect(matchMedia).toHaveBeenCalledWith('(max-width: 48rem)');
+      const firstRow = screen.getByText('Record 00000').closest('tr');
+      expect(firstRow?.style.height).toBe('');
+      expect(screen.getByText('Record 00099')).toBeInTheDocument();
+      expect(container.querySelector('[data-smrt-part="spacer"]')).toBeNull();
+
+      query.dispatchEvent(
+        Object.assign(new Event('change'), { matches: false }),
+      );
+      await tick();
+      expect(firstRow?.style.height).toBe('20px');
+      expect(screen.queryByText('Record 00099')).not.toBeInTheDocument();
+      expect(
+        container.querySelector('[data-smrt-part="spacer"]'),
+      ).not.toBeNull();
+
+      query.dispatchEvent(
+        Object.assign(new Event('change'), { matches: true }),
+      );
+      await tick();
+      expect(firstRow?.style.height).toBe('');
+      expect(screen.getByText('Record 00099')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('keeps manual pages and selected stable IDs independent of the rendered window', async () => {

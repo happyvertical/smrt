@@ -388,6 +388,7 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
             return;
         };
         if let Ok(url) = target.parse() {
+            crate::appearance::set_origin(&handle, &url);
             let _ = window.navigate(url);
         }
         // Only the first ready state raises the window; later restarts must
@@ -566,6 +567,13 @@ fn build_local_window(
     app: &tauri::App,
     main_config: &tauri::utils::config::WindowConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let preference = crate::appearance::Preference::from_config(app.config())?;
+    let material = crate::appearance::available(preference);
+    let mut main_config = main_config.clone();
+    main_config.transparent = material != crate::appearance::Material::None;
+    main_config.window_effects = None;
+    // Keep the OS-owned titlebar, caption buttons and resize affordances.
+    main_config.decorations = true;
     app.manage(crate::document_ui::Documents::default());
     let documents_enabled = app
         .config()
@@ -587,7 +595,8 @@ fn build_local_window(
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, main_config)?;
+    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+        .on_page_load(|window, _| crate::appearance::schedule_refresh(window.app_handle()));
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -663,11 +672,18 @@ fn setup(
         .clone()
         .unwrap_or_else(|| app.package_info().name.clone());
     let cloud_mode = cloud.is_some();
+    crate::appearance::install(app, cloud_mode)?;
     if let Some((origin, profile_id)) = cloud {
         let log_line = origin.log_line();
+        if let tauri::WebviewUrl::External(url) = origin.window_url() {
+            crate::appearance::set_origin(&handle, &url);
+        }
+        main_config.transparent = false;
+        main_config.window_effects = None;
         main_config.label = CLOUD_WINDOW.into();
         main_config.url = origin.window_url();
         tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+            .on_page_load(|window, _| crate::appearance::schedule_refresh(window.app_handle()))
             // A named store keeps cloud cookies across launches without
             // sharing the default profile used by the loopback window.
             .incognito(false)
@@ -681,6 +697,7 @@ fn setup(
     } else {
         build_local_window(app, &main_config)?;
     }
+    crate::appearance::start(&handle);
     let ui = build_tray(&handle, cloud_mode)?;
     let wrapper = handle.state::<Wrapper>();
     *locked(&wrapper.tray) = Some(ui);
@@ -852,6 +869,12 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .setup(move |app| setup(app, cloud))
         .on_window_event(|window, event| {
+            if matches!(
+                event,
+                WindowEvent::ThemeChanged(_) | WindowEvent::Focused(true)
+            ) {
+                crate::appearance::schedule_refresh(window.app_handle());
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let handle = window.app_handle();
                 let quitting = handle
@@ -894,7 +917,10 @@ pub fn run() {
         } if handle.get_webview_window(CLOUD_WINDOW).is_some() => {
             show_product_window(handle);
         }
-        RunEvent::Exit => stop_supervisor(handle),
+        RunEvent::Exit => {
+            crate::appearance::stop();
+            stop_supervisor(handle);
+        }
         _ => {}
     });
 }

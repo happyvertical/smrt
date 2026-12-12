@@ -2,7 +2,7 @@
  * Palette CSS (generated; do not edit)
  *
  * Role-colour rules for the shipped palettes (blue, violet, teal, green, orange, rose) on the
- * smrt, material, studio and glass presets, selected by the `data-palette`
+ * smrt, material, studio, native and glass presets, selected by the `data-palette`
  * attribute ThemeProvider (or themeScript) stamps. happyvertical ignores
  * palettes. With no palette selected nothing here applies, so the preset
  * stylesheets render exactly as before.
@@ -16,7 +16,8 @@
  * @usage import '@happyvertical/smrt-ui/themes/styles/palettes.css';
  */
 
-:is(html, div)[data-palette-picked][data-palette="blue"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="blue"][data-color-scheme="light"]:where([data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="blue"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #1d4ed8;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #dbe7ff;
@@ -48,7 +49,7 @@
   --smrt-color-inverse-primary: #78afff;
 }
 
-html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #1d4ed8 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #dbe7ff !important;
@@ -80,7 +81,8 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #78afff !important;
 }
 
-:is(html, div)[data-palette-picked][data-palette="blue"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="blue"][data-color-scheme="dark"]:where([data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="blue"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #78afff;
   --smrt-color-on-primary: #0b1a33;
   --smrt-color-primary-container: #14233d;
@@ -112,7 +114,7 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #1d4ed8;
 }
 
-html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #78afff !important;
   --smrt-color-on-primary: #0b1a33 !important;
   --smrt-color-primary-container: #14233d !important;
@@ -272,8 +274,8 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #1d4ed8 !important;
 }
 
-:is(html, div)[data-palette="violet"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="violet"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="violet"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="violet"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #6d3fd4;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #e6dbff;
@@ -305,7 +307,7 @@ html[data-palette-picked][data-palette="blue"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #b9a2ff;
 }
 
-html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #6d3fd4 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #e6dbff !important;
@@ -337,8 +339,8 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #b9a2ff !important;
 }
 
-:is(html, div)[data-palette="violet"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="violet"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="violet"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="violet"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #b9a2ff;
   --smrt-color-on-primary: #150b32;
   --smrt-color-primary-container: #1e143e;
@@ -370,7 +372,7 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #6d3fd4;
 }
 
-html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #b9a2ff !important;
   --smrt-color-on-primary: #150b32 !important;
   --smrt-color-primary-container: #1e143e !important;
@@ -532,8 +534,8 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #6d3fd4 !important;
 }
 
-:is(html, div)[data-palette="teal"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="teal"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="teal"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="teal"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #0e6c65;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #dbfffc;
@@ -565,7 +567,7 @@ html[data-palette-picked][data-palette="violet"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #4fd1c5;
 }
 
-html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #0e6c65 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #dbfffc !important;
@@ -597,8 +599,8 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #4fd1c5 !important;
 }
 
-:is(html, div)[data-palette="teal"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="teal"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="teal"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="teal"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #4fd1c5;
   --smrt-color-on-primary: #0b322f;
   --smrt-color-primary-container: #143e3a;
@@ -630,7 +632,7 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #0e6c65;
 }
 
-html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #4fd1c5 !important;
   --smrt-color-on-primary: #0b322f !important;
   --smrt-color-primary-container: #143e3a !important;
@@ -792,8 +794,8 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #0e6c65 !important;
 }
 
-:is(html, div)[data-palette="green"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="green"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="green"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="green"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #126e35;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #dbffe9;
@@ -825,7 +827,7 @@ html[data-palette-picked][data-palette="teal"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #6fd08c;
 }
 
-html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #126e35 !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #dbffe9 !important;
@@ -857,8 +859,8 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #6fd08c !important;
 }
 
-:is(html, div)[data-palette="green"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="green"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="green"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="green"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #6fd08c;
   --smrt-color-on-primary: #0b3217;
   --smrt-color-primary-container: #143e20;
@@ -890,7 +892,7 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #126e35;
 }
 
-html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #6fd08c !important;
   --smrt-color-on-primary: #0b3217 !important;
   --smrt-color-primary-container: #143e20 !important;
@@ -1052,8 +1054,8 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #126e35 !important;
 }
 
-:is(html, div)[data-palette="orange"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="orange"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="orange"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="orange"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #ab390b;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #ffe6db;
@@ -1085,7 +1087,7 @@ html[data-palette-picked][data-palette="green"] .smrt-theme-provider__root:not([
   --smrt-color-inverse-primary: #ff9a5c;
 }
 
-html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #ab390b !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #ffe6db !important;
@@ -1117,8 +1119,8 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ff9a5c !important;
 }
 
-:is(html, div)[data-palette="orange"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="orange"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="orange"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="orange"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #ff9a5c;
   --smrt-color-on-primary: #321a0b;
   --smrt-color-primary-container: #3e2414;
@@ -1150,7 +1152,7 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ab390b;
 }
 
-html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #ff9a5c !important;
   --smrt-color-on-primary: #321a0b !important;
   --smrt-color-primary-container: #3e2414 !important;
@@ -1312,8 +1314,8 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ab390b !important;
 }
 
-:is(html, div)[data-palette="rose"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="rose"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="rose"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="rose"][data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #be123c;
   --smrt-color-on-primary: #ffffff;
   --smrt-color-primary-container: #ffdbe4;
@@ -1345,7 +1347,7 @@ html[data-palette-picked][data-palette="orange"] .smrt-theme-provider__root:not(
   --smrt-color-inverse-primary: #ff8fa3;
 }
 
-html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="light"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #be123c !important;
   --smrt-color-on-primary: #ffffff !important;
   --smrt-color-primary-container: #ffdbe4 !important;
@@ -1377,8 +1379,8 @@ html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #ff8fa3 !important;
 }
 
-:is(html, div)[data-palette="rose"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]),
-:is(html, div)[data-palette-picked][data-palette="rose"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+:is(html, div)[data-palette="rose"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]),
+:is(html, div)[data-palette-picked][data-palette="rose"][data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #ff8fa3;
   --smrt-color-on-primary: #320b12;
   --smrt-color-primary-container: #3e141b;
@@ -1410,7 +1412,7 @@ html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([d
   --smrt-color-inverse-primary: #be123c;
 }
 
-html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"]) {
+html[data-palette-picked][data-palette="rose"] .smrt-theme-provider__root:not([data-palette-picked]):not([data-palette-hydrated])[data-color-scheme="dark"]:where([data-theme="material"], [data-theme="studio"], [data-theme="smrt"], [data-theme="native"]) {
   --smrt-color-primary: #ff8fa3 !important;
   --smrt-color-on-primary: #320b12 !important;
   --smrt-color-primary-container: #3e141b !important;

@@ -168,7 +168,10 @@ describe('runBuild', () => {
   });
 
   it('compiles and bundles the opt-in Apple bridge only for Apple silicon', async () => {
-    const config = { appleFoundationModels: true };
+    const config = {
+      appleFoundationModels: true,
+      theme: { preset: 'glass', windowMaterial: 'auto' },
+    };
     const fixture = createFixture({ config });
     const { overlay } = await configuredBuild(fixture);
     expect(overlay).toMatchObject({
@@ -178,7 +181,9 @@ describe('runBuild', () => {
           'binaries/smrt-apple-foundation-models',
         ],
       },
-      plugins: { 'smrt-desktop': { appleFoundationModels: true } },
+      plugins: {
+        'smrt-desktop': { appleFoundationModels: true, windowMaterial: 'auto' },
+      },
     });
     expect(
       fixture.calls.find(({ command }) => command === 'xcrun')?.args,
@@ -521,6 +526,30 @@ it('propagates the public private document policy to the native wrapper', async 
   };
   await runBuild(plan(), seams);
   expect(policy).toEqual({ routes: ['/documents/:id/pdf'] });
+});
+
+it('propagates window material to the native build overlay', async () => {
+  const fixture = createFixture({
+    config: { theme: { preset: 'glass', windowMaterial: 'auto' } },
+  });
+  const originalRun = fixture.seams.run;
+  let material: unknown;
+  await runBuild(plan(), {
+    ...fixture.seams,
+    run: async (request) => {
+      if (request.command === 'tauri') {
+        const overlay = [...fixture.fs.files.entries()].find(([path]) =>
+          path.endsWith('tauri.build.json'),
+        );
+        if (overlay)
+          material = JSON.parse(new TextDecoder().decode(overlay[1])).plugins[
+            'smrt-desktop'
+          ].windowMaterial;
+      }
+      return originalRun(request);
+    },
+  });
+  expect(material).toBe('auto');
 });
 
 it('refuses private document policy on an unsupported native platform', async () => {

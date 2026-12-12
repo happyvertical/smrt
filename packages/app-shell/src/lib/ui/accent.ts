@@ -155,8 +155,10 @@ const declarations = (t: AccentTokens) =>
     '--smrt-color-on-primary-container:var(--smrt-color-on-surface)',
   ].join(';');
 
+// TenantNav selected rows consume the secondary pair; keep this override
+// scoped to navigation so other secondary containers retain the preset.
 const selected =
-  '--smrt-color-primary-container:var(--smrt-app-shell-accent-container);--smrt-color-on-primary-container:var(--smrt-app-shell-on-accent-container)';
+  '--smrt-color-secondary-container:var(--smrt-app-shell-accent-container);--smrt-color-on-secondary-container:var(--smrt-app-shell-on-accent-container)';
 
 /**
  * The CSS for the host's accent, or '' when none is set or usable. Only
@@ -185,8 +187,8 @@ export function accentCss(env: HostEnv = readEnv()): string {
     // steps aside for it, so the palette's colours apply untouched.
     const themed = `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked])`;
     rules.push(
-      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]):not([data-palette-picked]){${declarations(tokens)}}`,
-      `:root[data-color-scheme='${scheme}']:not([data-palette-picked]) .smrt-tenant-nav{${selected}}`,
+      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]):not([data-forced-colors]):not([data-palette-picked]){${declarations(tokens)}}`,
+      `:root[data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked]) .smrt-tenant-nav{${selected}}`,
     );
   }
   return rules.join('\n');

@@ -68,7 +68,7 @@ let { data }: PageProps = $props();
   .smrt-app-shell-help__root :global(nav a[aria-current='page']) {
     background: var(--smrt-app-shell-accent-container);
     color: var(--smrt-app-shell-on-accent-container);
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
 }
 </style>

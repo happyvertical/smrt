@@ -551,19 +551,23 @@ no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
 
 ## Product theme and the owner's look
 
-A product sets its default theme preset with `SMRT_APP_SHELL_THEME` (`smrt`,
-`material`, `studio`, `glass` or `happyvertical`; smrt-desktop sets it from
-`theme` in `smrt-desktop.json`). Unset is `smrt`; an unknown name is `smrt` with
-a warning on stderr. The colour scheme keeps following the computer. The server
-renders the look into the first HTML (`data-theme` on every themed element, plus
-an inline script before first paint), so nothing flashes.
+A product sets its default preset with `SMRT_APP_SHELL_THEME` (`smrt`,
+`material`, `studio`, `glass`, `native` or `happyvertical`). It can also set
+`SMRT_APP_SHELL_THEME_PALETTE` and `SMRT_APP_SHELL_THEME_SCHEME`. Desktop
+bundles derive these variables from `theme` in `smrt-desktop.json`. Unset
+values default to the s-m-r-t preset, the preset's colours and the computer's
+colour scheme. The layout resolves the owner's saved choice on the server
+and applies it in an inline script before first paint.
 
 The first welcome step ("Choose a look") and Settings > Appearance let the
-owner pick a preset (five preview tiles) and Light / Dark / Match my computer.
-The choice applies to the whole page at once and is saved per owner on the
-server (`GET`/`PUT /api/shell/appearance`); it replaces the product default and
-what the browser remembered. Implementation: `src/lib/ui/theme.ts`,
-`src/lib/server/appearance.ts`, `AppearancePicker.svelte`.
+owner choose a preset, a palette and Light / Dark / Match my computer. Default
+clears the palette pick and restores the product or preset colours, including
+Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
+`GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
+relaunch on a different port, the owner preference takes priority over the
+product default and the browser cache, even if browser storage is unavailable.
+Appearance saves are sent one at a time so a rapid return to Default survives
+reopening the app.
 
 ### Ask Help on desktop
 
@@ -613,11 +617,11 @@ failure leaves the chapters browsable. The general assistant retains
 
 ## Product accent
 
-A product sets one accent colour: `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and
-an optional `SMRT_APP_SHELL_ACCENT_DARK` (smrt-desktop sets them from `accent`
-and `accentDark`). It is a restrained accent, not a theme: primary buttons,
-links, focus rings, the selected nav item and the attention count. Backgrounds,
-surfaces, text and borders stay on the shell's neutral palette. The layout adds
+A product can set `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and an optional
+`SMRT_APP_SHELL_ACCENT_DARK`. Desktop bundles set these from `accent` and
+`accentDark`. The accent applies to primary buttons, links, focus rings, the
+selected nav item and the attention count until the owner picks a palette.
+With no product accent, these controls use the active theme. The layout adds
 CSS for the primary colour (buttons, links, focus rings, the attention count) and the selected navigation item's faint fill, for light and dark modes; every other container token (chat bubbles, chips, pills, labels) is pinned to the neutral palette. A colour that cannot
 reach WCAG AA text contrast (4.5:1) on the shell's surfaces in its mode is not
 used: light mode then keeps the shell default, dark mode uses a lighter shade of

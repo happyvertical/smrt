@@ -126,7 +126,7 @@ function enhanceForm(form: HTMLFormElement) {
     gap: var(--smrt-spacing-3);
   }
   .smrt-owner-setup__brand img {
-    block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-control-target-min, 0rem));
+    block-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
     inline-size: auto;
   }
   h1 {

@@ -218,4 +218,5 @@ export const roleColorPresets = [
   'material',
   'studio',
   'glass',
+  'native',
 ] as const;

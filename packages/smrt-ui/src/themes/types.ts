@@ -13,7 +13,8 @@ export type ThemePreset =
   | 'glass'
   | 'studio'
   | 'smrt'
-  | 'happyvertical';
+  | 'happyvertical'
+  | 'native';
 
 /** Color scheme mode */
 export type ColorScheme = 'light' | 'dark' | 'system';
@@ -22,7 +23,7 @@ export type ColorScheme = 'light' | 'dark' | 'system';
 export type ResolvedScheme = 'light' | 'dark';
 
 /** Control target density */
-export type ThemeDensity = 'comfortable' | 'touch';
+export type ThemeDensity = 'comfortable' | 'compact' | 'touch';
 
 /** Contrast preference accepted by ThemeProvider (`auto` follows the OS) */
 export type ContrastPreference = 'auto' | 'standard' | 'more';
@@ -381,11 +382,22 @@ export interface Theme {
    */
   fixedPalette?: boolean;
   /**
+   * Resolve the primary pair from the OS in CSS, retaining concrete palette
+   * colours for all numeric derivation. Explicit palettes/accents override it.
+   */
+  systemAccent?: boolean;
+  /**
    * Alpha, per scheme, at which this theme renders palette containers as a
    * translucent tint of the role hue instead of a solid fill (glass). Absent =
    * the palette's solid containers.
    */
   paletteContainerAlpha?: PerScheme<number>;
+  /**
+   * Optional web-font stylesheet under themes/styles, or null for system fonts.
+   * Hosts load this for the resolved preset, including persisted selections.
+   * Absent keeps the host's existing font-loading policy for custom themes.
+   */
+  fontStylesheet?: string | null;
   /** Primary font family */
   fontFamily: string;
   /**
@@ -395,6 +407,14 @@ export interface Theme {
    * JS generator and the static preset CSS emit the same value.
    */
   fontFamilyMono?: string;
+}
+
+/** Saved appearance supplied by a host before paint and at provider mount. */
+export interface ThemeAppearance {
+  preset: ThemePreset;
+  colorScheme: ColorScheme;
+  /** Null means the user has returned to the product or system default. */
+  palettePick: PaletteId | null;
 }
 
 /**
@@ -471,6 +491,8 @@ export interface ThemeState {
    * a parent provider's pick). A product accent yields to it.
    */
   palettePicked: boolean;
+  /** Whether the effective default palette came from the app or a parent. */
+  paletteProvided?: boolean;
 }
 
 /**

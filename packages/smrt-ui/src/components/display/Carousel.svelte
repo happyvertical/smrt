@@ -361,7 +361,7 @@ function handlePointerCancel(event: PointerEvent): void {
     align-items: center;
     justify-content: center;
     min-width: var(--smrt-control-target-min);
-    min-height: max(var(--smrt-control-height-small, 2rem), var(--smrt-control-target-min, 0rem));
+    min-height: max(var(--smrt-control-height-small), var(--smrt-control-target-min));
     padding: 0 var(--smrt-spacing-3);
     cursor: pointer;
     touch-action: manipulation;

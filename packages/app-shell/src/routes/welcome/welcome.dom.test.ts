@@ -396,6 +396,7 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
     ),
   ];
   expect(radios().map((r) => r.value)).toEqual([
+    '',
     'blue',
     'violet',
     'teal',
@@ -413,7 +414,23 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
       /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
     );
   expect(button()?.textContent?.trim()).toBe('Continue →');
-  expect(radios().find((r) => r.checked)?.value).toBe('blue');
+  expect(radios().find((r) => r.checked)?.value).toBe('');
+  document
+    .querySelector<HTMLInputElement>(
+      'input[name="theme-preset"][value="native"]',
+    )
+    ?.click();
+  await tick();
+  expect(document.documentElement.getAttribute('data-theme')).toBe('native');
+  expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
+  radios()
+    .find((r) => r.value === 'blue')
+    ?.click();
+  await tick();
+  expect(document.documentElement.getAttribute('data-palette')).toBe('blue');
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    true,
+  );
   radios()
     .find((r) => r.value === 'rose')
     ?.click();
@@ -423,6 +440,14 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
   expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
     true,
   );
+  radios()[0].click();
+  await tick();
+  expect(radios().find((r) => r.checked)?.value).toBe('');
+  expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    false,
+  );
+  expect(button()?.textContent?.trim()).toBe('Continue →');
   document
     .querySelector<HTMLInputElement>('input[value="happyvertical"]')
     ?.click();

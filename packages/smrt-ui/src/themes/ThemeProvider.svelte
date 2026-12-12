@@ -1,7 +1,7 @@
 <script lang="ts">
 import { DEV } from 'esm-env';
 import type { Snippet } from 'svelte';
-import { onMount, tick, untrack } from 'svelte';
+import { getContext, onMount, tick, untrack } from 'svelte';
 import { SMRT_CASCADE_LAYERS_CSS } from '../styles/layers.js';
 import {
   setThemeContext,
@@ -25,6 +25,7 @@ import type {
   ContrastPreference,
   ResolvedContrast,
   Theme,
+  ThemeAppearance,
   ThemeConfig,
   ThemePreset,
   ThemeState as ThemeStateType,
@@ -56,6 +57,8 @@ interface Props {
    * fall back to `blue`; `happyvertical` ignores palettes.
    */
   palette?: PaletteId;
+  /** Host-saved appearance for the first render, ahead of the browser cache. */
+  initialAppearance?: ThemeAppearance;
   /** Border radius preference */
   borderRadius?: ThemeConfig['borderRadius'];
   /** Custom CSS variable overrides */
@@ -101,6 +104,7 @@ let {
   colorScheme = defaultThemeConfig.colorScheme,
   primaryColor,
   palette,
+  initialAppearance,
   borderRadius = defaultThemeConfig.borderRadius,
   overrides = {},
   paintSurface = true,
@@ -118,15 +122,18 @@ let {
 // reflects the requested preset. The prop-sync $effect below only runs on the
 // client, so seeding from defaults made SSR / first paint / JS-disabled emit
 // the default preset regardless of the `preset` prop.
+const savedAppearance = untrack(() => initialAppearance);
 let config = $state<ThemeConfig>(
   // untrack: intentionally capture the props' initial values here; the
   // "Sync props to state" $effect below keeps config reactive to later changes.
   untrack(() => ({
-    preset,
-    colorScheme,
+    preset: savedAppearance?.preset ?? preset,
+    colorScheme: savedAppearance?.colorScheme ?? colorScheme,
     primaryColor,
     palette,
-    palettePick: undefined,
+    palettePick: isValidPalette(savedAppearance?.palettePick)
+      ? savedAppearance.palettePick
+      : undefined,
     borderRadius,
     density,
     contrast,
@@ -140,12 +147,22 @@ let config = $state<ThemeConfig>(
 // registers its own context. Fixed at creation: a provider does not move
 // between root and nested.
 const parentContext: ThemeContext | null = tryGetThemeContext();
+// Hosts that run themeScript in <head> opt in during SSR as well as hydration.
+// Until mount, the document owns the persisted/system scheme and palette;
+// redeclaring guessed wrapper tokens here would cover the correct first paint.
+const prepaintDocument = getContext<boolean>('smrt-theme-prepaint') === true;
 
 let systemPrefersDark = $state(false);
 let systemContrastMore = $state(false);
 let systemForcedColors = $state(false);
 let isChangingScheme = $state(false);
 let mounted = $state(false);
+const writesDocument = untrack(
+  () => (scope ?? (parentContext ? 'local' : 'document')) === 'document',
+);
+const awaitingPrepaint = $derived(
+  prepaintDocument && writesDocument && !mounted,
+);
 
 /** Control radius per `borderRadius` choice: [control, small]. `md` is the preset default. */
 const CONTROL_RADIUS: Record<
@@ -183,7 +200,9 @@ const followsParent = $derived(
 // host's stored preference, and the parent loads it only after this provider
 // mounts), so a follower renders no scheme-keyed values of its own and
 // inherits the host's through the cascade instead of painting a guess.
-const inheritingUntilMount = $derived(followsParent && !mounted);
+const inheritingUntilMount = $derived(
+  (followsParent && !mounted) || awaitingPrepaint,
+);
 
 const resolvedScheme = $derived<'light' | 'dark'>(
   config.colorScheme !== 'system'
@@ -206,13 +225,23 @@ const isDark = $derived(resolvedScheme === 'dark');
 const paletteState = $derived.by(() => {
   const parent = parentContext?.state;
   if (config.palettePick !== undefined) {
-    return { id: config.palettePick, picked: true };
+    return { id: config.palettePick, picked: true, provided: false };
   }
-  if (parent?.palettePicked) return { id: parent.palette, picked: true };
+  if (parent?.palettePicked) {
+    return { id: parent.palette, picked: true, provided: false };
+  }
   if (config.palette !== undefined) {
-    return { id: resolvePalette(config.palette).id, picked: false };
+    return {
+      id: resolvePalette(config.palette).id,
+      picked: false,
+      provided: isValidPalette(config.palette),
+    };
   }
-  return { id: parent?.palette ?? defaultPaletteId, picked: false };
+  return {
+    id: parent?.palette ?? defaultPaletteId,
+    picked: false,
+    provided: parent?.paletteProvided ?? false,
+  };
 });
 const paletteDefinition = $derived<Palette>(resolvePalette(paletteState.id));
 const palettePicked = $derived(paletteState.picked);
@@ -222,9 +251,12 @@ const palettePicked = $derived(paletteState.picked);
 // providers that use another preset).
 const paletteActs = $derived(!currentTheme.fixedPalette);
 const pickActs = $derived(palettePicked && paletteActs);
-// `blue` unpicked is the preset's own colours: stamp nothing, change nothing.
+// Blue is implicit except when an app explicitly chooses it over an OS accent.
 const paletteStamp = $derived(
-  paletteActs && (palettePicked || paletteDefinition.id !== defaultPaletteId)
+  paletteActs &&
+    (palettePicked ||
+      paletteDefinition.id !== defaultPaletteId ||
+      (currentTheme.systemAccent && paletteState.provided))
     ? paletteDefinition.id
     : undefined,
 );
@@ -252,12 +284,14 @@ const useInlineVariables = $derived(inlineVariables ?? !isBuiltInPreset);
 // Convert to style string — full variable set only on the runtime path;
 // otherwise just the explicit accent/overrides so they layer over static CSS.
 const styleString = $derived.by(() => {
+  if (awaitingPrepaint) return '';
   const declarations: string[] = [];
 
   if (useInlineVariables && !inheritingUntilMount) {
     for (const [key, value] of Object.entries(
       generateThemeVariables(currentTheme, isDark, {
         palette: paletteStamp ? paletteDefinition : undefined,
+        density: config.density,
       }),
     )) {
       declarations.push(`${key}: ${value}`);
@@ -325,6 +359,7 @@ const themeState = $derived<ThemeStateType>({
   palette: paletteDefinition.id,
   paletteDefinition,
   palettePicked,
+  paletteProvided: paletteState.provided,
 });
 
 // Context methods
@@ -383,7 +418,7 @@ function persistedPalettePick(): string | undefined {
 }
 
 function persistConfig(): void {
-  if (!config.persist || typeof localStorage === 'undefined') return;
+  if (!config.persist) return;
 
   try {
     const data = JSON.stringify({
@@ -405,7 +440,7 @@ function persistConfig(): void {
 }
 
 function loadPersistedConfig(): void {
-  if (!config.persist || typeof localStorage === 'undefined') return;
+  if (!config.persist) return;
 
   try {
     const stored = localStorage.getItem(config.storageKey!);
@@ -414,19 +449,25 @@ function loadPersistedConfig(): void {
       if (!data || typeof data !== 'object') return;
       const persisted = data as Record<string, unknown>;
       if (
+        !savedAppearance &&
         typeof persisted.preset === 'string' &&
         isValidPreset(persisted.preset)
       ) {
         config.preset = persisted.preset;
       }
       // An unknown stored id is not a pick: the app default / blue applies.
-      if (!sharesParentStore() && isValidPalette(persisted.palette)) {
+      if (
+        !savedAppearance &&
+        !sharesParentStore() &&
+        isValidPalette(persisted.palette)
+      ) {
         config.palettePick = persisted.palette;
       }
       // A nested provider asked for `system` follows its parent, so a stored
       // scheme (written by an earlier build, or by a person's explicit pick in
       // a nested control) must not beat the host's choice.
       if (
+        !savedAppearance &&
         !(parentContext && colorScheme === 'system') &&
         (persisted.colorScheme === 'light' ||
           persisted.colorScheme === 'dark' ||
@@ -446,6 +487,7 @@ function loadPersistedConfig(): void {
       }
       if (
         persisted.density === 'comfortable' ||
+        persisted.density === 'compact' ||
         persisted.density === 'touch'
       ) {
         config.density = persisted.density;
@@ -475,9 +517,6 @@ const context: ThemeContext = {
 // Resolved before this provider registers itself: a parent context means this
 // provider is nested, so it themes its own subtree only unless told otherwise.
 // Fixed at creation: a provider does not move between root and nested.
-const writesDocument = untrack(
-  () => (scope ?? (parentContext ? 'local' : 'document')) === 'document',
-);
 
 setThemeContext(context);
 
@@ -509,6 +548,7 @@ onMount(() => {
 
     // Load persisted preferences
     loadPersistedConfig();
+    if (savedAppearance) persistConfig();
 
     mounted = true;
 
@@ -747,14 +787,14 @@ $effect(() => {
   class:smrt-theme-provider__no-paint={!paintSurface}
   class:smrt-theme-provider__glass={config.preset === 'glass'}
   style={styleString || undefined}
-  data-theme={config.preset}
+  data-theme={awaitingPrepaint ? undefined : config.preset}
   data-color-scheme={inheritingUntilMount ? undefined : resolvedScheme}
-  data-palette={paletteStamp}
-  data-palette-picked={pickActs ? '' : undefined}
+  data-palette={awaitingPrepaint ? undefined : paletteStamp}
+  data-palette-picked={!awaitingPrepaint && pickActs ? '' : undefined}
   data-palette-hydrated={mounted ? '' : undefined}
-  data-contrast={resolvedContrast}
-  data-forced-colors={resolvedContrast === 'forced' ? '' : undefined}
-  data-density={config.density}
+  data-contrast={awaitingPrepaint ? undefined : resolvedContrast}
+  data-forced-colors={!awaitingPrepaint && resolvedContrast === 'forced' ? '' : undefined}
+  data-density={awaitingPrepaint ? undefined : config.density}
   data-smrt-theme-changing={isChangingScheme ? '' : undefined}
   data-smrt-component="ThemeProvider"
 >

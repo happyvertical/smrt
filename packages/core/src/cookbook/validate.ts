@@ -90,7 +90,7 @@ const SURFACES = new Set(['api', 'mcp', 'cli']);
 const SCHEMES = new Set(['light', 'dark', 'system']);
 const THEME_ENUMS = {
   borderRadius: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
-  density: ['comfortable', 'touch'],
+  density: ['comfortable', 'compact', 'touch'],
   contrast: ['auto', 'standard', 'more'],
 } as const;
 const SHELL_SLOT_VALUES = [

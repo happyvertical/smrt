@@ -34,9 +34,9 @@ import { roleColorKeys, roleColors } from '../role-colors.js';
 import { colorTokenName } from '../shared.js';
 import type { Theme } from '../types.js';
 
-const PALETTED = (['smrt', 'material', 'studio', 'glass'] as const).map(
-  (id) => themes[id],
-);
+const PALETTED = (
+  ['smrt', 'material', 'studio', 'glass', 'native'] as const
+).map((id) => themes[id]);
 const SCHEMES = [
   ['light', false],
   ['dark', true],
@@ -96,13 +96,23 @@ describe('shipped palettes', () => {
 });
 
 describe('default is a no-op', () => {
-  it('rendering blue through the palette path reproduces every theme variable', () => {
+  it('blue reproduces the preset variables, replacing only an OS-dependent primary pair', () => {
     for (const theme of PALETTED) {
       for (const [, isDark] of SCHEMES) {
-        expect(
-          generateThemeVariables(theme, isDark, { palette: palettes.blue }),
-          `${theme.id} ${isDark ? 'dark' : 'light'}`,
-        ).toEqual(generateThemeVariables(theme, isDark));
+        const base = generateThemeVariables(theme, isDark);
+        const blue = generateThemeVariables(theme, isDark, {
+          palette: palettes.blue,
+        });
+        if (theme.systemAccent) {
+          // An explicit blue app palette replaces only the OS-dependent pair;
+          // all other preset variables must still be identical.
+          const colors = isDark ? theme.dark : theme.light;
+          expect(blue['--smrt-color-primary']).toBe(colors.primary);
+          expect(blue['--smrt-color-on-primary']).toBe(colors.onPrimary);
+          base['--smrt-color-primary'] = blue['--smrt-color-primary'];
+          base['--smrt-color-on-primary'] = blue['--smrt-color-on-primary'];
+        }
+        expect(blue, `${theme.id} ${isDark ? 'dark' : 'light'}`).toEqual(base);
       }
     }
   });
@@ -203,9 +213,15 @@ describe('no baked hues', () => {
   it('hand-authored static CSS carries no role hue literal', () => {
     const literals =
       /#(1d4ed8|78afff|dbe7ff|14233d|b7d3ff|0b2a6b|0b1a33|6b4eff|b9a8ff)\b|rgba?\(\s*(29,\s*78,\s*216|120,\s*175,\s*255)/i;
-    for (const preset of ['smrt', 'material', 'studio', 'glass']) {
+    for (const preset of ['smrt', 'material', 'studio', 'glass', 'native']) {
       const css = read(`${preset}.css`);
-      const handAuthored = css.slice(css.indexOf('@layer smrt.theme {'));
+      const authored = css.replace(
+        /\/\* generated-system-accent:start \*\/[\s\S]*?\/\* generated-system-accent:end \*\//g,
+        '',
+      );
+      const handAuthored = authored.slice(
+        authored.indexOf('@layer smrt.theme {'),
+      );
       expect(handAuthored, `${preset}.css`).not.toMatch(literals);
     }
     expect(read('base.css')).not.toMatch(literals);
@@ -219,7 +235,7 @@ describe('static palette stylesheet', () => {
     );
   });
 
-  it('emits a rule per palette, scheme and preset group (blue only for a pick)', () => {
+  it('emits a rule per palette, scheme and preset group', () => {
     const css = read('palettes.css');
     for (const palette of shippedPalettes) {
       for (const scheme of ['light', 'dark']) {
@@ -228,9 +244,12 @@ describe('static palette stylesheet', () => {
         );
       }
     }
-    // blue has no unpicked rule: with no pick it is the preset's own colours.
+    // Blue is normally a no-op; native's explicit app default replaces OS accent.
+    expect(css).toContain(
+      ':is(html, div)[data-palette="blue"][data-color-scheme="light"]:where([data-theme="native"])',
+    );
     expect(css).not.toContain(
-      ':is(html, div)[data-palette="blue"][data-color-scheme="light"]:where',
+      ':is(html, div)[data-palette="blue"][data-color-scheme="light"]:where([data-theme="material"]',
     );
     expect(css).toContain(
       ':is(html, div)[data-palette="violet"][data-color-scheme="light"]:where',
@@ -238,7 +257,7 @@ describe('static palette stylesheet', () => {
   });
 
   it('preset stylesheets are untouched by palettes', () => {
-    for (const preset of ['smrt', 'material', 'studio', 'glass']) {
+    for (const preset of ['smrt', 'material', 'studio', 'glass', 'native']) {
       expect(read(`${preset}.css`)).not.toContain('data-palette');
     }
   });
@@ -247,7 +266,7 @@ describe('static palette stylesheet', () => {
     const css = generatePaletteCSS(palettes.violet);
     expect(css).toContain(':where([data-theme="glass"])');
     expect(css).toMatch(
-      /:where\(\[data-theme="material"\], \[data-theme="studio"\], \[data-theme="smrt"\]\)/,
+      /:where\(\[data-theme="material"\], \[data-theme="studio"\], \[data-theme="smrt"\], \[data-theme="native"\]\)/,
     );
     expect(css).toContain('rgba(109, 63, 212, 0.15)');
   });

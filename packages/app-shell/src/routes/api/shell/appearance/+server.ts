@@ -1,9 +1,8 @@
 /**
  * The owner's look. Owner only.
  *
- * `GET` -> { preset, colorScheme, saved }. `PUT` { theme?, colorScheme? } with a
- * built-in theme preset (smrt, material, studio, glass, happyvertical) and/or
- * light / dark / system -> the saved look.
+ * `GET` returns the resolved preset, scheme, saved palette and product palette.
+ * `PUT` saves a registered theme, scheme or palette for the owner.
  */
 import { appearanceRoutes } from '#lib/server/appearance.js';
 import type { RequestHandler } from './$types';

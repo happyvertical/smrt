@@ -452,6 +452,7 @@ export const M = defineMessages({
   'planner.copy.bright_all_the_time_445aba': 'Bright all the time',
   'planner.copy.build_bdd254': 'Build',
   'planner.copy.comfortable_459a23': 'Comfortable',
+  'planner.theme.density.compact': 'Compact',
   'planner.copy.command_copied_35e1ed': 'Command copied.',
   'planner.copy.copied_8d525e': 'Copied',
   'planner.copy.copying_is_not_available_here_the_text_is_selected_pres_30bd23':

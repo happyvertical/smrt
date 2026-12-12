@@ -74,6 +74,8 @@ describe('product accent', () => {
         '--smrt-app-shell-action',
         '--smrt-app-shell-accent-container',
         '--smrt-app-shell-on-accent-container',
+        '--smrt-color-secondary-container',
+        '--smrt-color-on-secondary-container',
         '--smrt-color-primary-container',
         '--smrt-color-on-primary-container',
       ]),
@@ -112,10 +114,17 @@ describe('product accent', () => {
     // the accent fill is applied to the navigation alone
     const scoped = rules.filter((r) => r.includes('.smrt-tenant-nav{'));
     expect(scoped).toHaveLength(2);
-    for (const rule of scoped)
+    for (const rule of scoped) {
       expect(rule).toContain(
-        '--smrt-color-primary-container:var(--smrt-app-shell-accent-container)',
+        '--smrt-color-secondary-container:var(--smrt-app-shell-accent-container)',
       );
+      expect(rule).toContain(
+        '--smrt-color-on-secondary-container:var(--smrt-app-shell-on-accent-container)',
+      );
+    }
+    for (const rule of rules.filter((r) => !r.includes('.smrt-tenant-nav{'))) {
+      expect(rule).not.toMatch(/--smrt-color-(?:on-)?secondary-container:/);
+    }
   });
 
   it("yields to a user's palette pick: no accent rule matches once data-palette-picked is set", () => {

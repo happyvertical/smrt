@@ -109,7 +109,7 @@ const badge = $derived(
 
 @layer smrt.theme {
   .smrt-approval-card__warn {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
 }
 </style>

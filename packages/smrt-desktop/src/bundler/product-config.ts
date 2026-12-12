@@ -205,6 +205,14 @@ export interface PrivateDocumentsPolicy {
   readonly routes: readonly string[];
 }
 
+/** Native window preference; unsupported platforms always remain opaque. */
+export interface ProductTheme {
+  readonly preset?: string;
+  readonly palette?: string;
+  readonly scheme?: 'system' | 'light' | 'dark';
+  readonly windowMaterial: 'none' | 'auto' | 'vibrancy' | 'mica' | 'acrylic';
+}
+
 export interface ProductConfig {
   /** Bundle the Apple Foundation Models helper for the macOS arm64 target. */
   readonly appleFoundationModels?: boolean;
@@ -241,14 +249,8 @@ export interface ProductConfig {
    */
   readonly accent?: string;
   readonly accentDark?: string;
-  /**
-   * The product's default look: one of the app shell's built-in theme presets
-   * (`smrt`, `material`, `studio`, `glass`, `happyvertical`). An owner's own
-   * choice (the welcome step, Settings > Appearance) replaces it; the colour
-   * scheme keeps following the computer. Handed to the shell as
-   * `SMRT_APP_SHELL_THEME`.
-   */
-  readonly theme?: string;
+  /** Default appearance; legacy preset strings remain accepted as shorthand. */
+  readonly theme?: ProductTheme;
   /**
    * The product's Help: a portable app-relative directory of Markdown chapters.
    * Its files must be listed in `runtimeFiles` so they ship in the bundle.
@@ -609,6 +611,34 @@ function parseAcknowledged(value: unknown): AcknowledgedImport[] {
   });
 }
 
+function parseTheme(value: unknown): ProductTheme | undefined {
+  if (value === undefined) return undefined;
+  // Retain the original preset-only product configuration.
+  const theme = typeof value === 'string' ? { preset: value } : value;
+  if (
+    !isRecord(theme) ||
+    !hasClosedKeys(theme, [], ['preset', 'palette', 'scheme', 'windowMaterial'])
+  )
+    bad('theme');
+  const allowed: Record<string, readonly string[]> = {
+    preset: ['smrt', 'material', 'studio', 'glass', 'happyvertical', 'native'],
+    palette: ['blue', 'violet', 'teal', 'green', 'orange', 'rose'],
+    scheme: ['system', 'light', 'dark'],
+    windowMaterial: ['none', 'auto', 'vibrancy', 'mica', 'acrylic'],
+  };
+  for (const [key, values] of Object.entries(allowed)) {
+    if (
+      theme[key] !== undefined &&
+      (typeof theme[key] !== 'string' || !values.includes(theme[key]))
+    )
+      bad(`theme.${key}`);
+  }
+  return {
+    ...theme,
+    windowMaterial: theme.windowMaterial ?? 'none',
+  } as ProductTheme;
+}
+
 function parseCloudOrigin(value: unknown): string {
   if (typeof value !== 'string') bad('cloudOrigin');
   const url = URL.parse(value);
@@ -738,10 +768,7 @@ export function parseProductConfig(text: string): ProductConfig {
   }
 
   const hexColor = /^#[0-9a-fA-F]{6}$/;
-  // The app shell's theme presets (`@happyvertical/smrt-ui` ThemePreset).
-  const themes = ['smrt', 'material', 'studio', 'glass', 'happyvertical'];
-  if (record.theme !== undefined && !themes.includes(String(record.theme)))
-    bad('theme');
+  const theme = parseTheme(record.theme);
   if (record.accent !== undefined && !hexColor.test(String(record.accent)))
     bad('accent');
   if (record.accentDark !== undefined) {
@@ -816,7 +843,7 @@ export function parseProductConfig(text: string): ProductConfig {
     ...(record.accentDark === undefined
       ? {}
       : { accentDark: record.accentDark as string }),
-    ...(record.theme === undefined ? {} : { theme: record.theme as string }),
+    ...(theme === undefined ? {} : { theme }),
     ...(record.manual === undefined ? {} : { manual: record.manual as string }),
     ...(record.icons === undefined
       ? {}

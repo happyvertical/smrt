@@ -148,9 +148,9 @@ describe('primary clears the 4.5:1 text floor (#4567)', () => {
  * palettes are not restricted at runtime. No palette is allow-listed.
  */
 describe('every shipped palette clears the 4.5:1 text floor (#6137)', () => {
-  const PALETTED = (['smrt', 'material', 'studio', 'glass'] as const).map(
-    (id) => themes[id],
-  );
+  const PALETTED = (
+    ['smrt', 'material', 'studio', 'glass', 'native'] as const
+  ).map((id) => themes[id]);
   for (const palette of shippedPalettes) {
     for (const scheme of ['light', 'dark'] as const) {
       it(`${palette.id} ${scheme}: primary reads on every surface of smrt, material, studio and glass`, () => {

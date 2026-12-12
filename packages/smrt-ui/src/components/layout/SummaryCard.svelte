@@ -149,23 +149,25 @@ const valueColorClass = $derived.by(() => {
 
 @layer smrt.theme {
   .smrt-summary-card__root {
-    background-color: var(--smrt-color-surface-container-low);
-    border-radius: var(--smrt-radius-lg);
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    background-color: var(--smrt-fallback-panel-fill, var(--smrt-panel-fill, var(--smrt-color-surface-container-low)));
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-lg));
     text-decoration: none;
     color: var(--smrt-color-on-surface);
     transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
-    box-shadow: var(--smrt-elevation-1);
+    box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0)), var(--smrt-elevation-1);
   }
   .smrt-summary-card__clickable:hover {
-    background-color: var(--smrt-color-surface-container-high);
-    box-shadow: var(--smrt-elevation-2);
+    background-color: var(--smrt-fallback-panel-fill, var(--smrt-color-surface-container-high));
+    box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0)), var(--smrt-elevation-2);
   }
   .smrt-summary-card__root.smrt-summary-card__highlight {
-    background-color: var(--smrt-color-secondary-container);
+    background-color: var(--smrt-fallback-panel-fill, var(--smrt-color-secondary-container));
     color: var(--smrt-color-on-secondary-container);
   }
   .smrt-summary-card__icon {
-    background-color: var(--smrt-color-surface-container-high);
+    background-color: var(--smrt-fallback-panel-fill, var(--smrt-color-surface-container-high));
     border-radius: var(--smrt-radius-lg);
     color: var(--smrt-color-primary);
   }

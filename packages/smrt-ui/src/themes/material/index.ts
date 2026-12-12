@@ -284,6 +284,7 @@ const darkElevation: ElevationScale = {
  */
 export const materialTheme: Theme = {
   id: 'material',
+  fontStylesheet: null,
   name: 'Material',
   light: lightColors,
   dark: darkColors,

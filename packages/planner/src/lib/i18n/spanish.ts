@@ -467,6 +467,7 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.bright_all_the_time_445aba': 'Claro en todo momento',
   'planner.copy.build_bdd254': 'Crear',
   'planner.copy.comfortable_459a23': 'Cómoda',
+  'planner.theme.density.compact': 'Compacta',
   'planner.copy.command_copied_35e1ed': 'Comando copiado.',
   'planner.copy.copied_8d525e': 'Copiado',
   'planner.copy.copying_is_not_available_here_the_text_is_selected_pres_30bd23':

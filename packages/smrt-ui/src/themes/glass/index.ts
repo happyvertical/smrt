@@ -325,7 +325,7 @@ const glassEffects: GlassEffects = {
     dark: {
       surface: 'color-mix(in srgb, #1d1d26 72%, transparent)',
       surfaceStrong: 'color-mix(in srgb, #1d1d26 88%, transparent)',
-      border: 'color-mix(in srgb, #ffffff 10%, transparent)',
+      border: 'var(--smrt-hairline-color)',
     },
   },
 };
@@ -335,6 +335,7 @@ const glassEffects: GlassEffects = {
  */
 export const glassTheme: Theme = {
   id: 'glass',
+  fontStylesheet: null,
   name: 'Glass',
   light: lightColors,
   dark: darkColors,
@@ -369,8 +370,9 @@ export const glassTheme: Theme = {
     },
   },
   hairlines: {
-    light: hairlineMix(10, 26, noInsetHighlight),
-    dark: hairlineMix(12, 28, darkInsetHighlight(0.1)),
+    // Glass draws this boundary on translucent wells and opaque fallbacks.
+    light: hairlineMix(10, 56, noInsetHighlight),
+    dark: hairlineMix(12, 56, darkInsetHighlight(0.1)),
   },
   // Slightly stronger than Material: translucent fills need a firmer response.
   states: {

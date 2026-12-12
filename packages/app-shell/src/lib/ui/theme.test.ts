@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  appearanceScript,
-  productTheme,
-  resolveAppearance,
-  THEME_PRESETS,
-} from './theme.js';
+import { productTheme, resolveAppearance, THEME_PRESETS } from './theme.js';
 
 describe('productTheme (SMRT_APP_SHELL_THEME)', () => {
   it('defaults to smrt when unset or blank', () => {
@@ -49,6 +44,28 @@ describe('resolveAppearance', () => {
       saved: true,
     });
   });
+  it('keeps a configured default palette distinct from the saved pick', () => {
+    const env = {
+      SMRT_APP_SHELL_THEME: 'native',
+      SMRT_APP_SHELL_THEME_SCHEME: 'dark',
+      SMRT_APP_SHELL_THEME_PALETTE: 'blue',
+    };
+    expect(resolveAppearance(null, env)).toEqual({
+      preset: 'native',
+      colorScheme: 'dark',
+      palette: null,
+      defaultPalette: 'blue',
+      saved: false,
+    });
+    expect(
+      resolveAppearance({ colorScheme: 'system', palette: 'rose' }, env),
+    ).toMatchObject({
+      colorScheme: 'system',
+      palette: 'rose',
+      defaultPalette: 'blue',
+      saved: true,
+    });
+  });
   it('a saved palette id is kept, anything else is dropped', () => {
     expect(resolveAppearance({ palette: 'rose' }, {})).toMatchObject({
       palette: 'rose',
@@ -68,47 +85,5 @@ describe('resolveAppearance', () => {
       palette: null,
       saved: false,
     });
-  });
-});
-
-describe('appearanceScript', () => {
-  it('forces the saved look, else only fills what the browser lacks', () => {
-    const saved = appearanceScript({
-      preset: 'studio',
-      colorScheme: 'light',
-      palette: 'violet',
-      saved: true,
-    });
-    expect(saved).toContain('var f=true');
-    expect(saved).toContain("c.preset='studio'");
-    expect(saved).toContain("c.colorScheme='light'");
-    expect(saved).toContain("c.palette='violet'");
-    expect(
-      appearanceScript({
-        preset: 'material',
-        colorScheme: 'system',
-        palette: null,
-        saved: false,
-      }),
-    ).toContain('var f=false');
-  });
-  it('a saved Default removes a stale palette pick this browser remembers', () => {
-    const base = { preset: 'material', colorScheme: 'light' } as const;
-    expect(appearanceScript({ ...base, palette: null, saved: true })).toContain(
-      'delete c.palette;',
-    );
-    expect(
-      appearanceScript({ ...base, palette: null, saved: false }),
-    ).not.toContain('delete c.palette');
-  });
-  it('never emits anything but validated names', () => {
-    const script = appearanceScript({
-      preset: "x';alert(1);'" as never,
-      colorScheme: '</script>' as never,
-      palette: "x';alert(2);'",
-      saved: false,
-    });
-    expect(script).not.toContain('alert');
-    expect(script).not.toContain('</script>');
   });
 });

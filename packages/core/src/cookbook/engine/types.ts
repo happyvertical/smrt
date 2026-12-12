@@ -134,7 +134,7 @@ export interface CommandInputs {
     colorScheme?: 'light' | 'dark' | 'system';
     fontFamily?: string | null;
     borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-    density?: 'comfortable' | 'touch';
+    density?: 'comfortable' | 'compact' | 'touch';
     contrast?: 'auto' | 'standard' | 'more';
   };
   reset_theme: Record<string, never>;

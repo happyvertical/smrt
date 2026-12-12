@@ -39,9 +39,10 @@ test('serves Spanish first HTML, hydrates it, switches and persists on reload', 
   await expect(ownerPage.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue('en');
   const cookie = (await ownerPage.context().cookies()).find((item) => item.name === 'smrt-locale');
   expect(cookie).toMatchObject({ value: 'en', path: '/', httpOnly: true, sameSite: 'Lax' });
+  // The resolved SMRT preset loads its font stylesheet after hydration.
+  await expect.poll(() => fontResponses.get('inter-latin.woff2')).toContain(200);
+  await expect.poll(() => fontResponses.get('space-grotesk-latin.woff2')).toContain(200);
   expect(hydrationErrors, networkFailures.join('; ')).toEqual([]);
-  expect(fontResponses.get('inter-latin.woff2')).toContain(200);
-  expect(fontResponses.get('space-grotesk-latin.woff2')).toContain(200);
   expect([...fontResponses.values()].flat().every((status) => status === 200 || status === 304)).toBe(true);
   // Invoke the page's actual root tool through the deterministic browser host.
   await ownerPage.goto('/?lang=en');

@@ -83,10 +83,46 @@ describe('parseProductConfig', () => {
   });
 
   it('accepts a built-in theme preset as the product default and refuses any other name', () => {
-    expect(parse({ theme: 'material' }).theme).toBe('material');
+    expect(parse({ theme: 'material' }).theme).toEqual({
+      preset: 'material',
+      windowMaterial: 'none',
+    });
     expect(parse(null).theme).toBeUndefined();
     for (const bad of ['neon', 'Material', '', 3, null])
       expect(() => parse({ theme: bad })).toThrow();
+  });
+
+  it('validates structured appearance and defaults to an opaque window', () => {
+    expect(parse({ theme: {} }).theme).toEqual({ windowMaterial: 'none' });
+    for (const windowMaterial of [
+      'none',
+      'auto',
+      'vibrancy',
+      'mica',
+      'acrylic',
+    ]) {
+      const theme = {
+        preset: 'native',
+        palette: 'teal',
+        scheme: 'dark',
+        windowMaterial,
+      };
+      expect(parse({ theme }).theme).toEqual(theme);
+      expect(Object.isFrozen(parse({ theme }).theme)).toBe(true);
+    }
+    for (const theme of [
+      [],
+      null,
+      1,
+      { unknown: true },
+      { preset: 'nope' },
+      { palette: 'nope' },
+      { scheme: 'auto' },
+      { windowMaterial: 'blur' },
+      { preset: 3 },
+    ]) {
+      expect(() => parse({ theme })).toThrow();
+    }
   });
 
   it('refuses a malformed accent, a dark accent alone, and a manual that does not ship', () => {

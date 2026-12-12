@@ -228,7 +228,7 @@ export function getElement(): HTMLInputElement | null {
     box-sizing: border-box;
     display: block;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: calc(0.5rem * var(--smrt-control-padding-scale)) 0.75rem;
   }
   .smrt-input__root:disabled {
     cursor: not-allowed;
