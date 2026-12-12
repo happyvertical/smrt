@@ -1,3 +1,8 @@
+import {
+  displayRecordLabel,
+  humanizeRecordField,
+  recordFieldLabel,
+} from '../../shared/record-search.ts';
 import { inputToMinor, minorToInput } from './money.ts';
 import type { FieldDef, ModelInfo, RecordRow } from './types.ts';
 export type InputKind =
@@ -36,13 +41,6 @@ export function createLocalizedFields(
   shellTranslate: InterfaceTranslator = englishTranslate,
   locale = 'en',
 ) {
-  function humanize(name: string): string {
-    const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-  }
-  function fieldLabel(name: string, def: FieldDef): string {
-    return def.label?.trim() || humanize(name);
-  }
   function inputKind(def: FieldDef): InputKind {
     switch (def.type) {
       case 'boolean':
@@ -64,7 +62,7 @@ export function createLocalizedFields(
   function fieldSpec(name: string, def: FieldDef): FieldSpec {
     return {
       name,
-      label: fieldLabel(name, def),
+      label: recordFieldLabel(name, def),
       kind: inputKind(def),
       required: !!def.required,
       choices: def.choices ?? [],
@@ -248,31 +246,11 @@ export function createLocalizedFields(
   function stripFieldPrefix(message: string, model: string): string {
     return message.replace(new RegExp(`^${model}\\.[A-Za-z0-9]+:?\\s*`), '');
   }
-  function nameLike(name: string, def: FieldDef): boolean {
-    return /(^|\s)(name|title)$/i.test(fieldLabel(name, def));
-  }
   function recordLabel(
     model: Pick<ModelInfo, 'fields'> | undefined,
     record: RecordRow,
   ): string {
-    if (model) {
-      const texts = Object.entries(model.fields).filter(
-        ([, def]) => def.type === 'text' && !def.hidden,
-      );
-      const value = (name: string) => {
-        const v = record[name];
-        return typeof v === 'string' && v.trim() ? v.trim() : null;
-      };
-      for (const pick of [
-        ([name, def]: [string, FieldDef]) => nameLike(name, def),
-        () => true,
-      ])
-        for (const entry of texts.filter(pick)) {
-          const v = value(entry[0]);
-          if (v) return v;
-        }
-    }
-    return record.id.length > 8 ? `${record.id.slice(0, 8)}…` : record.id;
+    return displayRecordLabel(model?.fields ?? {}, record);
   }
   const NATURAL = new Intl.Collator(locale, {
     numeric: true,
@@ -302,8 +280,8 @@ export function createLocalizedFields(
     return `${className.toLowerCase()}_${method}`;
   }
   return {
-    humanize,
-    fieldLabel,
+    humanize: humanizeRecordField,
+    fieldLabel: recordFieldLabel,
     inputKind,
     fieldSpec,
     formFields,

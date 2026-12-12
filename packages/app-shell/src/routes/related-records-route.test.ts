@@ -2,6 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { App } from '../lib/objects/App.ts';
+import { getHost } from '../lib/server/host.ts';
 import { runAs } from '../lib/server/owner.ts';
 import {
   applyWaiting,
@@ -9,13 +10,20 @@ import {
   type ShellHarness,
 } from '../lib/server/test-support.ts';
 import { FILTER_SCAN_LIMIT } from '../lib/ui/related.ts';
+import { hostOwner } from '../test/engine-principal.ts';
 import * as recordsRoute from './api/shell/records/[model]/+server.ts';
+import { load as loadModelPage } from './m/[model]/+page.server.ts';
 
 let h: ShellHarness;
 beforeAll(async () => {
   h = await openShell();
   await runAs(h.owner, async () => {
     await App.defineModel('Client', { name: { type: 'text' } });
+    await App.defineModel('Dispatch', {
+      title: { type: 'text' },
+      number: { type: 'integer' },
+      client: { type: 'reference', ref: 'Client' },
+    });
     await App.defineModel('Visit', {
       client: { type: 'reference', ref: 'Client' },
     });
@@ -156,4 +164,69 @@ describe('records filtered by a link field', () => {
     expect(hot).toMatchObject({ total: FILTER_SCAN_LIMIT, truncated: true });
     expect(hot.records).toHaveLength(5);
   }, 120_000);
+});
+
+it('loads a URL-backed search in the real shell, without the capped browse fetch', async () => {
+  await runAs(h.owner, async () => {
+    const host = await getHost();
+    const owner = hostOwner(host);
+    const ada = await host.create(owner, 'Client', { name: 'Ada' });
+    const bodhi = await host.create(owner, 'Client', { name: 'Bodhi' });
+    for (let number = 1; number <= 26; number++)
+      await host.create(owner, 'Dispatch', {
+        title: 'Work %_job',
+        number,
+        client: ada.id,
+      });
+    await host.create(owner, 'Dispatch', {
+      title: 'Work %_job',
+      number: 100,
+      client: bodhi.id,
+    });
+
+    const params = new URLSearchParams({
+      where: `client:${ada.id}`,
+      searchField: 'title',
+      q: '%_JOB',
+      sort: 'number:desc',
+      page: '2',
+    });
+    const load = (query: URLSearchParams) => {
+      const url = new URL(`/m/Dispatch?${query}`, ORIGIN);
+      return loadModelPage({
+        request: new Request(url),
+        params: { model: 'Dispatch' },
+        url,
+        locals: {
+          user: { id: h.owner.id },
+          tenantId: h.owner.tenantId,
+          permissions: [],
+        },
+        parent: async () => ({
+          description: { ...host.describe(), mode: 'live' },
+          i18n: { locale: 'en' },
+        }),
+        depends: () => {},
+        fetch: () => {
+          throw new Error('search used the capped records route');
+        },
+      } as never);
+    };
+    expect(await load(params)).toMatchObject({
+      rows: [{ title: 'Work %_job', number: 1, client: ada.id }],
+      search: {
+        total: 26,
+        page: 2,
+        sort: { field: 'number', direction: 'desc' },
+      },
+      filter: { field: 'client', id: ada.id },
+      searchError: null,
+    });
+    params.set('searchField', 'constructor');
+    expect(await load(params)).toMatchObject({
+      rows: [],
+      search: null,
+      searchError: 'invalid',
+    });
+  });
 });

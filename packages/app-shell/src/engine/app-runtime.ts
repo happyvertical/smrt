@@ -14,6 +14,7 @@ import {
   ObjectRegistry,
   planRuntimeModelDDL,
   registerRuntimeModel,
+  type SmrtObject,
   withCallerOwnedDatabaseTransaction,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
@@ -22,6 +23,11 @@ import { MCPGenerator } from '@happyvertical/smrt-core/generators/mcp';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
+import type {
+  RecordSearchInput,
+  RecordSearchResult,
+  SearchRecord,
+} from '../shared/record-search.ts';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
 
 const DEFAULT_GUEST_MAX_STRING_LENGTH = 4_000;
@@ -110,6 +116,7 @@ import {
   holds,
   OWNER_SLUG,
 } from './principal.ts';
+import { searchModelRecords } from './record-search.ts';
 import { compileReport, type ReportOptions, runAppReport } from './reports.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
 import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
@@ -1385,9 +1392,12 @@ export class AppRuntime {
     return { ...builtInFields(model, md), ...visible(md.fields) };
   }
 
-  private async collection(model: string, db: Handle = this.db) {
+  private async collection<T extends SmrtObject = SmrtObject>(
+    model: string,
+    db: Handle = this.db,
+  ) {
     this.modelDef(model);
-    return ObjectRegistry.getCollection(this.qualified(model), { db });
+    return ObjectRegistry.getCollection<T>(this.qualified(model), { db });
   }
 
   private plain(model: string, obj: any): Row {
@@ -1469,6 +1479,34 @@ export class AppRuntime {
       .listByIds(ids)
       .catch((e: unknown) => this.unsafeRead(model, e, this.db));
     return rows.map((row) => this.plain(model, row));
+  }
+
+  searchRecords(
+    model: string,
+    input: RecordSearchInput,
+  ): Promise<RecordSearchResult> {
+    return searchModelRecords(
+      {
+        def: this.def,
+        project: async (name, select, where, limit) => {
+          const collection = await this.collection<SmrtObject & Row>(name);
+          const rows = await collection.list({
+            select,
+            where,
+            limit,
+            orderBy: 'id ASC',
+            cache: false,
+          });
+          return rows as SearchRecord[];
+        },
+        tenantId: this.database.kind === 'sqlite' ? null : this.tenantId,
+        principal: currentOpPrincipal(),
+        hydrate: async (name, ids) =>
+          (await this.listByIds(name, ids)) as SearchRecord[],
+      },
+      model,
+      input,
+    );
   }
 
   async list(model: string, limit = 200, db: Handle = this.db): Promise<Row[]> {

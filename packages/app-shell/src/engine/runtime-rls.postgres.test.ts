@@ -20,7 +20,9 @@ import { hostOwner } from '../test/engine-principal.ts';
 import type { DatabaseConfig, PGliteClient } from './db/index.ts';
 import { appRoles, provisionAppRoles } from './db/roles.ts';
 import { AppHost, type Command, MemoryVersionStore } from './index.ts';
+import { slugFor } from './permissions.ts';
 import { asEngine, sqlstate } from './pg-test-support.ts';
+import { enginePrincipal } from './principal.ts';
 
 const serverUrl = process.env.SMRT_TEST_POSTGRES_URL;
 const backends = ['pglite', ...(serverUrl ? ['postgres'] : [])] as const;
@@ -52,7 +54,12 @@ describe.each(backends)('run-time model row-level security (%s)', (backend) => {
       ? { kind: 'postgres', schema, connection: { url: serverUrl, max: 2 } }
       : { kind: 'pglite', schema, client: pglite as PGliteClient };
   const stores = new Map<string, MemoryVersionStore>();
-  const open = async (schema: string, tenantId: string, dir?: string) => {
+  const open = async (
+    schema: string,
+    tenantId: string,
+    dir?: string,
+    roleBound = false,
+  ) => {
     const d = dir ?? mkdtempSync(join(tmpdir(), 'engine-rls-'));
     if (!dir) dirs.push(d);
     // A reopened app keeps its version history.
@@ -61,7 +68,9 @@ describe.each(backends)('run-time model row-level security (%s)', (backend) => {
     const host = await AppHost.open(d, {
       allowUnfencedStore: true,
       store,
-      database: config(schema),
+      database: roleBound
+        ? ({ ...config(schema), roles: appRoles(schema) } as DatabaseConfig)
+        : config(schema),
       tenantId,
     });
     hosts.push(host);
@@ -310,6 +319,85 @@ describe.each(backends)('run-time model row-level security (%s)', (backend) => {
       (await admin.query(`SELECT count(*)::int AS n FROM "${schema}".u_chores`))
         .rows[0].n,
     ).toBe(0);
+  });
+
+  it('counts and hydrates search hits only through the runtime actor policies', async () => {
+    const schema = await newSchema('search');
+    const { host, dir } = await open(schema, TENANT_A);
+    await run(host, {
+      type: 'defineModel',
+      name: 'Contact',
+      fields: { name: { type: 'text' } },
+    });
+    await run(host, {
+      type: 'defineModel',
+      name: 'Note',
+      fields: {
+        title: { type: 'text' },
+        contact: { type: 'reference', ref: 'Contact' },
+      },
+    });
+    const contact = await host.create(hostOwner(host), 'Contact', {
+      name: 'Private label',
+    });
+    const visible = await host.create(hostOwner(host), 'Note', {
+      title: 'Visible match',
+      contact: contact.id,
+    });
+    await host.create(hostOwner(host), 'Note', {
+      title: 'Hidden match',
+      contact: contact.id,
+    });
+    const other = await host.create(hostOwner(host), 'Note', {
+      title: 'Other tenant match',
+    });
+    await host.close();
+    hosts.splice(hosts.indexOf(host), 1);
+    await rows(`UPDATE "${schema}".u_notes SET tenant_id = $1 WHERE id = $2`, [
+      TENANT_B,
+      other.id,
+    ]);
+    await provision(schema);
+    await admin.query(`CREATE POLICY search_actor ON "${schema}".u_notes AS RESTRICTIVE FOR SELECT USING (
+      current_setting('smrt.user_id', true) = 'full-reader' OR title <> 'Hidden match'
+    )`);
+    await admin.query(`CREATE POLICY search_target ON "${schema}".u_contacts AS RESTRICTIVE FOR SELECT USING (
+      current_setting('smrt.user_id', true) = 'full-reader'
+    )`);
+
+    const app = (await open(schema, TENANT_A, dir, true)).host;
+    const reader = (userId: string) =>
+      enginePrincipal({
+        kind: 'user',
+        tenantId: TENANT_A,
+        userId,
+        permissions: ['Note', 'Contact'].map((model) =>
+          slugFor(app.def, model, 'list'),
+        ),
+      });
+    const query = {
+      field: 'title',
+      query: 'match',
+      page: 1,
+      sort: { field: 'contact', direction: 'asc' as const },
+    };
+    const restricted = await app.searchRecords(
+      reader('limited-reader'),
+      'Note',
+      query,
+    );
+    expect(restricted.total).toBe(1);
+    expect(restricted.rows.map((row) => row.id)).toEqual([visible.id]);
+    expect(restricted.references.Contact).toEqual([]);
+    const allowed = await app.searchRecords(
+      reader('full-reader'),
+      'Note',
+      query,
+    );
+    expect(allowed.total).toBe(2);
+    expect(allowed.references.Contact).toEqual([
+      { id: contact.id, name: 'Private label' },
+    ]);
   });
 
   it('the same table name in two app schemas gets its own policies, with names that differ', async () => {

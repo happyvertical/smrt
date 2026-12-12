@@ -119,6 +119,7 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/records/<Model>` | the record's fields | 201 the record |
 | `GET /PUT /api/shell/records/<Model>/<id>` | PUT: changed fields | the record |
 | `DELETE /api/shell/records/<Model>/<id>` | | live: **202** `PendingApproval`, nothing is deleted until approved; draft: **200** `{ deleted: id }` |
+| `GET /m/<Model>?searchField=<field>&q=<value>&page=<n>&sort=<field>:<direction>` | | Search readable records of an app-owned model, using a visible own text, choice, or integer field. Page and sort are optional. The list shows the exact total and up to 25 results per page. An existing `where` link filter also applies. |
 | `GET /m/<Model>?where=<field>:<id>` and `/m/<Model>/new?with=<field>:<id>` | | Pages: the table filtered to the records linked to one record, and a new-record form with that link field set (saving returns to the linked record). Only a visible link field and a plain id are honored |
 | `/api/app/<route>` (any method; copy in the `x-shell-target` header) | as the app's REST | the app's generated REST (`/api/app/chores` is the app's `/api/chores`); `DELETE` answers **202** `PendingApproval`; only the app's own collection routes are served (`sync/apply`, `_changes`, `_events` and unknown collections are 404) |
 | `GET /reports`, `GET /reports/<name>` | | Saved report list and live result in the owner's saved copy; sidebar group appears when reports exist |
@@ -127,6 +128,21 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/reports/<name>` | `{ action: 'rename', label }` (display label) or `{ action: 'rename', to }` (definition key) or `{ action: 'remove' }` | Existing builder result or pending approval; live structure is frozen during a draft |
 | `GET /api/events` | | server-sent events |
 | `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
+
+Record search accepts a literal substring for text, matched after NFC normalization
+and lowercasing. Accents remain significant, and `%` and `_` are ordinary
+characters. Choices match the selected value exactly. Integer queries match a
+signed JavaScript-safe whole number. Queries may contain up to 400 characters.
+Sort applies to the full result, with the model's main date and creation time
+as tie-breakers, followed by record ID. Reference columns sort by labels the
+caller can read and use the ID when there is no readable target. When search
+exceeds its runtime or ranking limits, the page shows an error and leaves the
+search available to retry.
+
+The model page keeps its capped browse list and uses the shared DataTable for
+explicit searches. When updating the browse table under #6168, preserve the
+search table's manual paging and sorting, exact matching count, and stable
+record IDs.
 
 `PendingApproval = { status: 'pending_approval', approvalId, summary, preview }`.
 `ApprovalView = { id, status, summary, preview, action, requestedBy, decidedBy, decidedAt, result, createdAt }`

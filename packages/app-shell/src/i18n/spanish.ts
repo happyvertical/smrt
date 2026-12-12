@@ -1,5 +1,18 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.record_search.field': 'Campo de búsqueda',
+  'app_shell.record_search.query': 'Valor de búsqueda',
+  'app_shell.record_search.choose': 'Elige un valor',
+  'app_shell.record_search.submit': 'Buscar en todos los registros',
+  'app_shell.record_search.clear': 'Borrar búsqueda',
+  'app_shell.record_search.browse_limit':
+    'La lista muestra hasta 500 registros. La búsqueda abarca todos los registros que puedes leer.',
+  'app_shell.record_search.no_matches':
+    'Ningún registro coincide con esta búsqueda.',
+  'app_shell.record_search.invalid':
+    'Elige un campo que admita búsquedas e introduce un valor válido.',
+  'app_shell.record_search.failed':
+    'No se pudo completar la búsqueda. Prueba con una búsqueda más específica o inténtalo de nuevo.',
   'app_shell.report.failure.filter_comparison':
     'Un filtro de ese informe usaba una comparación que la aplicación no admite. No se ejecutó el informe.',
   'app_shell.report.failure.filter':

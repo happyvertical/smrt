@@ -2,6 +2,7 @@ import {
   englishTranslate,
   type InterfaceTranslator,
 } from '../../i18n/translate.js';
+import { recordDateField } from '../../shared/record-search.ts';
 // Which columns a list shows, and how a cell reads.
 import { fieldLabel, recordLabel } from './fields.ts';
 import { formatMoney } from './money.ts';
@@ -47,15 +48,7 @@ export function orderByCreated<T extends { createdAt?: string | null }>(
 export function mainDateField(
   model: Pick<ModelInfo, 'fields'> | undefined,
 ): string | null {
-  const dates = Object.entries(model?.fields ?? {}).filter(
-    ([, d]) => d.type === 'date' && !d.hidden,
-  );
-  const own = dates.find(([name, d]) =>
-    /^(date|day|when|start|starts?_?at|on)$/i.test(
-      (d.label ?? name).replace(/[\s_-]/g, ''),
-    ),
-  );
-  return (own ?? dates[0])?.[0] ?? null;
+  return model ? recordDateField(model.fields) : null;
 }
 
 /**

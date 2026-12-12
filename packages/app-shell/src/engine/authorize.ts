@@ -160,6 +160,7 @@ export function authorizeOp(
   switch (op) {
     case 'list':
     case 'listByIds':
+    case 'searchRecords':
     case 'readStoredRows':
       need(def, p, args[0], 'list');
       break;
