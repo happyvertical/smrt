@@ -9,6 +9,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  isPackageEntryManifest,
+  packageEntryManifestPath,
+  parsePackageSpec,
+} from './package-entry.js';
 import { manifestExportCandidates } from './package-manifest-exports.js';
 
 /** Resolve installed package metadata through the actual host/workspace links. */
@@ -64,6 +69,8 @@ export interface InstalledPackageManifest<TManifest> {
   packageDir: string;
   /** `version` from the installed package.json. */
   version?: string;
+  /** Path of the loaded manifest, when one was found. */
+  manifestPath?: string;
   /** The first JSON candidate with an `objects` map, or null when none is readable. */
   manifest: TManifest | null;
 }
@@ -79,7 +86,11 @@ export function readInstalledPackageManifest<
   packageName: string,
   projectRoot: string,
 ): InstalledPackageManifest<TManifest> | null {
-  const packageJsonPath = findInstalledPackageJson(packageName, projectRoot);
+  const spec = parsePackageSpec(packageName);
+  const packageJsonPath = findInstalledPackageJson(
+    spec.packageName,
+    projectRoot,
+  );
   if (!packageJsonPath) return null;
   const packageDir = path.dirname(packageJsonPath);
   let packageJson: { version?: unknown; exports?: unknown } | null = null;
@@ -90,7 +101,16 @@ export function readInstalledPackageManifest<
   }
   const version =
     typeof packageJson?.version === 'string' ? packageJson.version : undefined;
-  for (const file of packageManifestCandidates(packageDir, packageJson)) {
+  // A package entry has exactly its own manifest, never the whole package's.
+  const entryPath = spec.entry
+    ? packageEntryManifestPath(packageDir, packageJson, spec.entry)
+    : undefined;
+  const candidates = spec.entry
+    ? entryPath
+      ? [entryPath]
+      : []
+    : packageManifestCandidates(packageDir, packageJson);
+  for (const file of candidates) {
     if (!file.endsWith('.json') || !fs.existsSync(file)) continue;
     try {
       const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as TManifest;
@@ -98,9 +118,10 @@ export function readInstalledPackageManifest<
         parsed &&
         typeof parsed === 'object' &&
         parsed.objects &&
-        typeof parsed.objects === 'object'
+        typeof parsed.objects === 'object' &&
+        (!spec.entry || isPackageEntryManifest(parsed, spec.packageName))
       ) {
-        return { packageDir, version, manifest: parsed };
+        return { packageDir, version, manifestPath: file, manifest: parsed };
       }
     } catch {
       // Keep probing; the consumer plugin reports an unreadable manifest.

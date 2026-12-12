@@ -5,12 +5,15 @@
 
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import {
+  assertSessionTtl,
   DEFAULT_SESSION_TTL,
   generateSessionId,
   resolveSessionExpiry,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
   Session,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import { ServicePrincipalError } from '../models/User.js';
 import {
@@ -32,8 +35,8 @@ export interface CreateSessionOptions {
   userId: string;
   /** Optional tenant ID for multi-tenant context */
   tenantId?: string;
-  /** Session TTL in seconds (default: 7 days) */
-  ttl?: number;
+  /** Session TTL in seconds, or `'never'` (default: 7 days) */
+  ttl?: SessionTtl;
   /** User agent string */
   userAgent?: string;
   /** Client IP address */
@@ -124,18 +127,38 @@ export class SessionCollection extends SmrtCollection<Session> {
     const binding = options[DEVICE_ENROLLMENT_MINT];
     if (binding !== undefined && !isDeviceEnrollmentBinding(binding))
       throw new Error('Invalid device enrollment scope.');
-    const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+    const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+    assertSessionTtl(ttl);
+    const never = ttl === SESSION_NEVER_EXPIRES;
+    // The marker follows `ttl` alone, never caller data.
+    const {
+      [SESSION_DATA_KEYS.neverExpires]: _marker,
+      ...data
+    }: Record<string, unknown> = options.data ?? {};
+    if (never) {
+      if (
+        binding ||
+        options.parentSessionId ||
+        data[SESSION_DATA_KEYS.idleSeconds] !== undefined ||
+        data[SESSION_DATA_KEYS.absoluteExpiresAt] !== undefined
+      ) {
+        throw new Error(
+          'A device enrollment, layered, idle-limited or capped session cannot be non-expiring',
+        );
+      }
+      data[SESSION_DATA_KEYS.neverExpires] = true;
+    }
     const session = await this.create({
       id: generateSessionId(),
       userId: options.userId,
       tenantId: options.tenantId ?? null,
       status: SessionStatus.ACTIVE,
       // One write, already bounded by any absolute cap in `data`.
-      expiresAt: resolveSessionExpiry(ttl, options.data),
+      expiresAt: resolveSessionExpiry(ttl, data),
       userAgent: options.userAgent ?? '',
       ipAddress: options.ipAddress ?? '',
       lastAccessedAt: new Date(),
-      data: options.data ?? {},
+      data,
       authMethod: options.authMethod ?? null,
       deviceEnrollmentBinding: binding ? JSON.stringify(binding) : null,
       parentSessionId: options.parentSessionId ?? null,
@@ -316,7 +339,7 @@ export class SessionCollection extends SmrtCollection<Session> {
   async touch(
     sessionId: string,
     extendTtl: boolean = false,
-    ttl: number = DEFAULT_SESSION_TTL,
+    ttl: SessionTtl = DEFAULT_SESSION_TTL,
   ): Promise<boolean> {
     const session = await this.findValidSession(sessionId);
     if (!session) return false;
@@ -372,6 +395,37 @@ export class SessionCollection extends SmrtCollection<Session> {
     for (const sessionId of sessionIds) {
       if (sessionId === options.exceptSessionId) continue;
       if (await this.revokeWithRetry(sessionId)) count++;
+    }
+    return count;
+  }
+
+  /**
+   * Revoke everything `userId` holds in `tenantId`: sessions bound to it,
+   * sessions layered on a session bound to it, and whatever is layered on any
+   * of those. Non-expiring sessions included. Other tenants' sessions and
+   * tenantless first-class sessions are untouched. `Membership` calls this on
+   * every write that ends access (#6044).
+   */
+  async revokeUserTenantSessions(
+    userId: string,
+    tenantId: string,
+  ): Promise<number> {
+    // Unbounded raw read, as for every other revocation sweep.
+    const result = await this.db.query(
+      `SELECT s.id AS id FROM ${this.tableName} s
+         LEFT JOIN ${this.tableName} p ON p.id = s.parent_session_id
+        WHERE s.user_id = ? AND s.status = ?
+          AND (s.tenant_id = ? OR p.tenant_id = ?)`,
+      userId,
+      SessionStatus.ACTIVE,
+      tenantId,
+      tenantId,
+    );
+    let count = 0;
+    for (const row of result.rows ?? []) {
+      const sessionId = String(row.id);
+      if (await this.revokeWithRetry(sessionId)) count++;
+      count += await this.revokeChildren(sessionId);
     }
     return count;
   }
@@ -624,7 +678,8 @@ export class SessionCollection extends SmrtCollection<Session> {
       key === SESSION_DATA_KEYS.reauthenticatedAt ||
       key === SESSION_DATA_KEYS.oidcStepUpIntent ||
       key === SESSION_DATA_KEYS.oidcLinkIntent ||
-      key === SESSION_DATA_KEYS.passkeyCredentialId
+      key === SESSION_DATA_KEYS.passkeyCredentialId ||
+      key === SESSION_DATA_KEYS.neverExpires
     ) {
       return false;
     }

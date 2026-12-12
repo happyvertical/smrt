@@ -2208,14 +2208,12 @@ describe('F1: tenant context requires verified membership authorization', () => 
       "UPDATE memberships SET status = 'inactive' WHERE id = ?",
       owner.membershipId,
     );
-    // A fresh session service still accepts the session itself.
+    // A plain session service refuses it too, as a refusal and not as absent.
     const { SessionService } = await import('@happyvertical/smrt-users');
     const service = new SessionService({ db: owner.local.db });
     await service.initialize();
-    const context = await service.loadSessionContext(owner.sid);
-    expect(context?.user).toBeTruthy();
-    expect(context?.tenantId).toBe(owner.ownerTenantId);
-    expect(context?.membership ?? null).toBeNull();
+    expect(await service.loadSessionContext(owner.sid)).toBeNull();
+    expect(await service.isSessionTenantRefused(owner.sid)).toBe(true);
     const after = await runHandle(
       owner.runtime.handle,
       testEvent('http://127.0.0.1/', { sid: owner.sid }),
@@ -3056,6 +3054,48 @@ describe('desktop owner link auto sign-in', () => {
 });
 
 describe('app-scoped session cookies', () => {
+  it('optionally renews the scoped browser cookie after resolving a mounted route', async () => {
+    const { runtime } = await localRuntime('cookie-renewal', {
+      session: { ttl: 300, renewOnUse: true },
+    });
+    await runtime.init();
+    const claim = testEvent(SETUP_URL, {
+      form: {
+        token: await bootstrapToken(runtime),
+        name: 'Owner',
+        email: 'owner@example.com',
+      },
+    });
+    await runAction(createOwnerSetupPage(runtime), claim);
+    const cookie = claim.setCookies[0];
+    const event = testEvent('http://proxy.example.com/', {
+      cookies: { [cookie.name]: cookie.value },
+    });
+    const serialize = vi.fn(
+      (name: string, value: string, options: Record<string, unknown>) =>
+        `${name}=${value}; Max-Age=${options.maxAge}${options.secure === false ? '' : '; Secure'}`,
+    );
+    const response = await runtime.handle({
+      event: {
+        ...event,
+        cookies: { ...event.cookies, serialize },
+      } as unknown as Parameters<Handle>[0]['event'],
+      resolve: async () => new Response('ok'),
+    });
+    expect(response.headers.getSetCookie()).toContain(
+      `${cookie.name}=${cookie.value}; Max-Age=300; Secure`,
+    );
+    expect(serialize).toHaveBeenCalledWith(
+      cookie.name,
+      cookie.value,
+      expect.objectContaining({
+        maxAge: 300,
+        httpOnly: true,
+      }),
+    );
+    expect(serialize.mock.calls[0]?.[2]).not.toHaveProperty('secure');
+  });
+
   it('isolates two installations on one browser host and migrates only a verified legacy session', async () => {
     const apps = [];
     for (const label of ['cookie-first', 'cookie-second']) {

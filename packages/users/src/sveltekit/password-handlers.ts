@@ -53,6 +53,7 @@
 import '../__smrt-register__.js';
 
 import { createLogger } from '@happyvertical/logger';
+import { MAX_SESSION_COOKIE_MAX_AGE } from '../models/Session.js';
 import { LoginRateLimitError } from '../services/LoginAttemptLimiter.js';
 import {
   PasswordCredentialError,
@@ -324,9 +325,12 @@ export function createPasswordCredentialHandlers(
           httpOnly: true,
           secure: cookieSecure ?? event.url.protocol === 'https:',
           sameSite: cookieSameSite,
-          maxAge: Math.max(
-            1,
-            Math.floor((Date.parse(result.expiresAt) - Date.now()) / 1000),
+          maxAge: Math.min(
+            MAX_SESSION_COOKIE_MAX_AGE,
+            Math.max(
+              1,
+              Math.floor((Date.parse(result.expiresAt) - Date.now()) / 1000),
+            ),
           ),
         });
         return json(

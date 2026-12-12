@@ -5326,6 +5326,14 @@
       "rationale": "Concrete runtime/HTTP/API/streaming/worker or package resolution boundary; canonical request/response ids and statuses retain identity. Resolved delta adds no stock caption under audited consumer trace. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "19fa8e957eb426b9580dff7f466e533028b15ea81cb415d07947ac1cd96fc7e6",
+          "details": {
+            "review": "The existing tenant refusal code and diagnostic are reused when restored session membership ends. No display caption changes."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -5534,7 +5542,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c2c7ae05098264feb24480bd0fe77f151acd162cd871b70f03960032f9c90393"
+      "currentSourceSha256": "19fa8e957eb426b9580dff7f466e533028b15ea81cb415d07947ac1cd96fc7e6"
     },
     {
       "path": "packages/app-runtime/src/i18n/catalogs.ts",
@@ -5679,6 +5687,22 @@
       "classification": "protocol",
       "rationale": "Concrete runtime/HTTP/API/streaming/worker or package resolution boundary; canonical request/response ids and statuses retain identity. Resolved delta adds no stock caption under audited consumer trace. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
       "evidence": [
+        {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "769ca9f0570471a9bbfdee5607bef08cb6a4929786d09a831f2341e4da7a5c82",
+          "details": {
+            "review": "The existing rejected-session protocol now distinguishes refused tenant sessions from absent sessions. No display caption changes."
+          }
+        },
+        {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "9bea9b1ba37f84f60240cf11c37d567decd49d7247366549730386b34ccb1bcc",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
         {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
@@ -5848,7 +5872,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "56c8928f8af8d45dd4565e4c2e6588995e3eb5d7e8d1fd383c1a1ccde6d1dd42"
+      "currentSourceSha256": "769ca9f0570471a9bbfdee5607bef08cb6a4929786d09a831f2341e4da7a5c82"
     },
     {
       "path": "packages/app-runtime/src/windows-custody.ts",
@@ -80845,11 +80869,61 @@
       "currentSourceSha256": "4c4cbd25d957f2efa1a85b2a7233b5b5f7f936d14dc89ea26b77efca2542a072"
     },
     {
+      "path": "packages/projects/src/collections/ProjectQuestionEffects.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "39ec41ef13772a26479d558d3ff6f91960cfddf7600e1e3b77f04ba0dfe915c1",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "39ec41ef13772a26479d558d3ff6f91960cfddf7600e1e3b77f04ba0dfe915c1"
+    },
+    {
+      "path": "packages/projects/src/collections/ProjectWaitingItems.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "d8f666982cfb17f8aa9142ab63f1e42f67f3fe4fd16c498b242c4ad98f7c4efc",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "d8f666982cfb17f8aa9142ab63f1e42f67f3fe4fd16c498b242c4ad98f7c4efc"
+    },
+    {
       "path": "packages/projects/src/i18n/catalog.es.ts",
       "owner": "media",
       "classification": "translated",
       "rationale": "Authored exact Spanish templates for every exported English key, with named placeholders preserved. Catalog parity tests and actual published Node imports compare source and built data exactly. This exact source is byte-equivalent to reviewed terminal endpoint 81cd445e71f052494ed0283396d139e85911dfd5; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "4be6e34fc8753504b922eab20b0a29b187a016b327b4c9f135939a1eb37f0c49",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "media",
@@ -80901,7 +80975,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "182b16bd15d668baf1843f795ca19dd2ca1686c66b453dcb8f38ce9a4b551759"
+      "currentSourceSha256": "4be6e34fc8753504b922eab20b0a29b187a016b327b4c9f135939a1eb37f0c49"
     },
     {
       "path": "packages/projects/src/i18n/catalog.generated.ts",
@@ -80909,6 +80983,14 @@
       "classification": "generated",
       "rationale": "Deterministic canonical scripts/generate-message-catalogs.mjs English AST inventory; never hand edited. Source/build equality and generator --check validate the emitted public inventory.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "ddb34a6fb05472914d8acf80580459c1f2e935b8901a42db192e543b304f4ed9",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "media",
@@ -80952,7 +81034,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "16e6c7facd386cc59e741385509e48ee0cb7a26e29f14e5ad830016181ca4290"
+      "currentSourceSha256": "ddb34a6fb05472914d8acf80580459c1f2e935b8901a42db192e543b304f4ed9"
     },
     {
       "path": "packages/projects/src/i18n/catalog.ts",
@@ -81035,6 +81117,14 @@
       "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "204775aac96a7b20d9d094470431acdf9bbad54c517ddd8bb6c6a5d2b353d396",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
+        {
           "method": "Pure catalog table/production graph proof",
           "checks": [
             "scripts/check-message-catalog-node.mjs",
@@ -81054,7 +81144,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "c136725a2e07ce7e0c421a6813715f1857642f6910e638ea0279dd44bb9e462c"
+      "currentSourceSha256": "204775aac96a7b20d9d094470431acdf9bbad54c517ddd8bb6c6a5d2b353d396"
     },
     {
       "path": "packages/projects/src/i18n/enum-messages.ts",
@@ -81062,6 +81152,14 @@
       "classification": "translated",
       "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "14d0e5c226bf95bd65037f9215eb1fd3f9f8f5e91f2f14e6fd1ef8cf095b7bbe",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
         {
           "method": "Pure catalog table/production graph proof",
           "checks": [
@@ -81082,7 +81180,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "6ecd8d0a49e629403c1362171370db6c053de15cc205441a6ff8e1310a8c31c4"
+      "currentSourceSha256": "14d0e5c226bf95bd65037f9215eb1fd3f9f8f5e91f2f14e6fd1ef8cf095b7bbe"
     },
     {
       "path": "packages/projects/src/i18n/field-catalog.es.ts",
@@ -81090,6 +81188,14 @@
       "classification": "translated",
       "rationale": "Pure authored code-owned generated field label/help inventory for the authoritative concrete model addresses. Exact Spanish and English namespaces/placeholder parity are verified without importing models; actual published arrays and built manifest descriptors match field-closure.json.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "0e92ff03d9bd3f8165244b3569c29d9e245bf3c2ef581ba3491082622a35d01b",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "media",
@@ -81144,7 +81250,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "2c9c6a6ec874c2fe63e4a9ef7b61916c3dc4bfb5d756e1700084753fc87c0bcb"
+      "currentSourceSha256": "0e92ff03d9bd3f8165244b3569c29d9e245bf3c2ef581ba3491082622a35d01b"
     },
     {
       "path": "packages/projects/src/i18n/field-messages.ts",
@@ -81152,6 +81258,14 @@
       "classification": "translated",
       "rationale": "Pure authored code-owned generated field label/help inventory for the authoritative concrete model addresses. Exact Spanish and English namespaces/placeholder parity are verified without importing models; actual published arrays and built manifest descriptors match field-closure.json.",
       "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "9ce8f92fb391c71837456ea0b057f70a615402e3b90d75583a9a1b596988e452",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "media",
@@ -81195,7 +81309,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "417388bd3c729943f9d52a6f04f8d4d688bfe7cfb99aed489f825eec0c951653"
+      "currentSourceSha256": "9ce8f92fb391c71837456ea0b057f70a615402e3b90d75583a9a1b596988e452"
     },
     {
       "path": "packages/projects/src/i18n/inherited-field-catalog.es.ts",
@@ -81505,6 +81619,14 @@
       "rationale": "Authored package English inventory of the owning metadata/recipe/route/adjustment presentation keys, paired with exact Spanish. IDs, code, filters, schema defaults and record content are not cataloged as chrome.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "f1c34fe15f91ff377693bc61417d076c1d2cd9c5147584fb440f49354931fab7",
+          "details": {
+            "review": "Generated or catalog source: not read line by line. check:message-catalogs, check:application-catalogs, planner stock and codec, field, enum and equal-template gates passed on this source."
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "media",
           "preparedHead": null,
@@ -81539,7 +81661,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "b031edae88038e735558563fbb01670db68bd683d15433ec106baa8d6492d37f"
+      "currentSourceSha256": "f1c34fe15f91ff377693bc61417d076c1d2cd9c5147584fb440f49354931fab7"
     },
     {
       "path": "packages/projects/src/i18n/screen-field-catalog.es.ts",
@@ -82133,6 +82255,15 @@
       "rationale": "Extended authoritative model packet: 11 concrete field labels and 0 declared help occurrences for ProjectQuestion are exported in pure owning fieldEnglishMessages/fieldSpanishMessages with exact npm/class/field identity. No labels were annotated and no inherited property was redeclared. Model source, schema/defaults/enum values and stored body/name/record content remain byte-identical to baseline (model-source-regression.json); actual built manifest addresses/help are checked by node-smoke-final.log. This supersedes the initial code-owned-field exclusion; custom host schema and policy text still retain priority. For a structured question, getOptions() appends the reserved other choice. The stock ProjectInterview and ProjectQuestionsAndDecisions controls render that one choice through projects.governance.other and submit the canonical other ID. Authored labels retain their original submitted values.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f1da41286.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "media",
           "preparedHead": null,
@@ -82209,7 +82340,28 @@
         "metadata-candidate",
         "visible-model-fields"
       ],
-      "currentSourceSha256": "f2738b3068eedd07376b78204d2e4fbef639a3c1eb91f4e7f0cabb9390204269"
+      "currentSourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725"
+    },
+    {
+      "path": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "c60635bb3e0725f4e847cf8a7d91fc0661138ee9290266c0da8c08eb856e58e2",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "c60635bb3e0725f4e847cf8a7d91fc0661138ee9290266c0da8c08eb856e58e2"
     },
     {
       "path": "packages/projects/src/models/ProjectRepository.ts",
@@ -82293,6 +82445,30 @@
         "current-added-interface-or-metadata"
       ],
       "currentSourceSha256": "871b40d317debc38cfb9a05a1ca0def86501ea3dcac556762118f127f8377771"
+    },
+    {
+      "path": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "24f8a178c077f1bc89ce32447b1611a55414d472381a01d6420b23824c1d774f",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Invalid waiting urgency.",
+              "Spend must be whole minor units."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "24f8a178c077f1bc89ce32447b1611a55414d472381a01d6420b23824c1d774f"
     },
     {
       "path": "packages/projects/src/models/PullRequest.ts",
@@ -82474,6 +82650,15 @@
       "rationale": "Governance interfaces, parsing and serialization carry authored prompt/option/context/owner data plus wire status/kind enums. Components localize finite status/reference-kind chrome and preserve actual labels/options/refs.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "4edde88fd037337cf50d3d30ee9df422fbd74d2c28bd2116a363c7de34ebb9e4",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f1da41286.",
+            "literals": []
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "media",
           "preparedHead": null,
@@ -82504,7 +82689,306 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "8e7a30ba972d3bdafd2e500b7fe44cfd76abebbdf9e9feeb57044b0599781a43"
+      "currentSourceSha256": "4edde88fd037337cf50d3d30ee9df422fbd74d2c28bd2116a363c7de34ebb9e4"
+    },
+    {
+      "path": "packages/projects/src/questions.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "edc75d6f73e135a8679df9b17491fc2b3de229350fd14c899bb268f656dbc137",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "edc75d6f73e135a8679df9b17491fc2b3de229350fd14c899bb268f656dbc137"
+    },
+    {
+      "path": "packages/projects/src/questions/cli.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "bfe35f13894756d8be69df9c5bacca09a19f6058e974c12d90dc63a39d739cdb",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Unknown project-questions command.",
+              "Unknown or unsupported option.",
+              " was given twice."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "bfe35f13894756d8be69df9c5bacca09a19f6058e974c12d90dc63a39d739cdb"
+    },
+    {
+      "path": "packages/projects/src/questions/media.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "92cf6ce56eb89ab443ff336596e59f73b16149f3440276942cc407e5e3b59fda",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "A media reference needs an asset id.",
+              "This host does not support media on questions.",
+              "Referenced media asset was not found.",
+              "Only images and 3D models can be attached."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "92cf6ce56eb89ab443ff336596e59f73b16149f3440276942cc407e5e3b59fda"
+    },
+    {
+      "path": "packages/projects/src/questions/operations.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "40cb8d45c57b1ed9386df2dfed765fe12b1d5dcb1e695e76fafbae1a394af2f3",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Ask a question about a record, optionally putting it on the waiting list.",
+              "Read one question with its waiting record and effect state.",
+              "List questions across records, most urgent then oldest first.",
+              "Count pending questions and waiting items.",
+              "Answer a question. Choosing an authored option may perform what it stands for.",
+              "Run a failed or unfinished answer effect again.",
+              "Dismiss a question without answering it. A note is required.",
+              "Return an answered, dismissed or deferred question to open.",
+              "Assign a question to an owner, or clear the owner with null.",
+              "Read the lifecycle history of a question.",
+              " must be ",
+              " is not an allowed value",
+              " has an invalid character",
+              " is too short",
+              " is too long",
+              " is below the minimum",
+              " is above the maximum",
+              " has too many items",
+              " is required",
+              " has a field that is not accepted"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "40cb8d45c57b1ed9386df2dfed765fe12b1d5dcb1e695e76fafbae1a394af2f3"
+    },
+    {
+      "path": "packages/projects/src/questions/register.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "c9b3318eabb1e4de252724307edbe0a8d848e5fb634c9dffa7fc46561af1ba6e",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "c9b3318eabb1e4de252724307edbe0a8d848e5fb634c9dffa7fc46561af1ba6e"
+    },
+    {
+      "path": "packages/projects/src/questions/service.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "f36a6fde6ff2dbb4eed2e644f9eb6d02dd44031324247036b9f692e1c55dd1e9",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Project question not found.",
+              "Invalid project governance visibility.",
+              "Project question prompt is required.",
+              "Request key was already used for a different question.",
+              "SELECT q.id AS id ",
+              " ORDER BY CASE w.urgency ",
+              " END, q.created_at, q.id LIMIT ",
+              "SELECT COUNT(*) AS total ",
+              "id in",
+              "SELECT COUNT(*) AS questions, COUNT(w.question_id) AS waiting ",
+              "Project question answer must match an option id.",
+              "\"Other\" needs the answer in your own words.",
+              "The media on this option has changed. Reload before answering.",
+              "Project question effect could not be run or recorded",
+              "This host has no answer effect to run.",
+              "There is no effect to retry.",
+              "The effect is already running or no longer applies.",
+              "A note is required.",
+              "status in",
+              "The answer is still being applied. Try again shortly.",
+              "Applying the answer was interrupted. Retry the effect first.",
+              "No authorization is configured for project questions.",
+              "Tenant id is required.",
+              "A valid actor is required.",
+              "q.visibility IN (",
+              "q.status IN ('open', 'deferred')",
+              "LEFT JOIN",
+              "\" w ON w.question_id = q.id AND w.tenant_id = ? WHERE ",
+              "Question id is required.",
+              "Project question options must be a list.",
+              "answerRevision DESC",
+              "Project question effects require transactions.",
+              "questionId in",
+              "metaId in",
+              "action in",
+              "answerRevision ASC",
+              "\" SET attempts = attempts WHERE tenant_id = ? AND question_id = ?",
+              "A target needs a qualified type and an id.",
+              "Request key must be text of at most 200 characters."
+            ]
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "cefb63ea6fd84d8e7b1f2bb7e48c08b43d7c15e906df9f58df7f5f50d89dc8b0",
+          "details": {
+            "review": "Read the diff since the previous receipt: review fixes to behaviour only (any new string is a server log message). No interface copy added or changed."
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "cefb63ea6fd84d8e7b1f2bb7e48c08b43d7c15e906df9f58df7f5f50d89dc8b0"
+    },
+    {
+      "path": "packages/projects/src/questions/surface.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Implementer source review",
+          "issue": 6017,
+          "sourceSha256": "cb609fb1b1b00af61c6123fd7072fce710e8283e7347a693f3346a7912ac7ce7",
+          "details": {
+            "review": "Reconciled the saved question source with the live package. Retained presentation strings use declared catalogs. Protocol inputs, validation and host count identifiers keep their documented machine values."
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "9e5ee7698b89a0f916142fcbf69920f1155dd157931630cee0960cf894b17d2f",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Project question operation failed",
+              "The operation failed.",
+              "Sign in to continue.",
+              "A field was supplied more than once.",
+              "Send input in the request body.",
+              "The request body must be application/json.",
+              "The request is too large.",
+              "The request body is not valid JSON.",
+              "The request body must be an object.",
+              "Not found.",
+              "You do not have permission to do this."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "cb609fb1b1b00af61c6123fd7072fce710e8283e7347a693f3346a7912ac7ce7"
+    },
+    {
+      "path": "packages/projects/src/questions/types.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "4c5197ab98ea9efd1eda4568d4cbb17236e7b74427afac58d8727d2ba73161ca",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "4c5197ab98ea9efd1eda4568d4cbb17236e7b74427afac58d8727d2ba73161ca"
+    },
+    {
+      "path": "packages/projects/src/questions/waiting-details.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "49dc0ed20dcdb369fef49c860022f7576a0da5c80d1adc0bb8c71d3a6e890e05",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              " must be text.",
+              " is required.",
+              " must be at most ",
+              "link must be an in-app path or an https URL.",
+              "spend must be an object.",
+              "spend.amountMinor must be a whole number of minor units (cents).",
+              "spend.currency must be a three-letter currency code.",
+              "spend.recurring must say whether the spend repeats.",
+              "Expected the details of the waiting item.",
+              "urgency must be one of: ",
+              "brief must be at most "
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "49dc0ed20dcdb369fef49c860022f7576a0da5c80d1adc0bb8c71d3a6e890e05"
     },
     {
       "path": "packages/projects/src/recipes.ts",
@@ -82512,6 +82996,35 @@
       "classification": "translated",
       "rationale": "Static recipe label/summary, group/section, nav label/description/noun and authored field label/help have explicit catalog keys. Source fallbacks, class/model identifiers, filters, defaults and Markdown help paths are preserved; enabling contract56da0c2392 retains/localizes only presentation fields.",
       "evidence": [
+        {
+          "method": "Implementer source review",
+          "issue": 6017,
+          "sourceSha256": "4fd2695e3b9253fa5b7c76333c56fd9aa522c8544365b5f9b39ea144bc3db9ad",
+          "details": {
+            "review": "Reconciled the saved question source with the live package. Retained presentation strings use declared catalogs. Protocol inputs, validation and host count identifiers keep their documented machine values."
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "e0eaf5b19fa36664db01b4116eb818f0be2760e62eedb3bc3a8c84764a29d8b7",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f1da41286.",
+            "literals": [
+              "Questions",
+              "Ask and answer questions, and see what is waiting on you.",
+              "waiting on me",
+              "Inbox",
+              "Questions and decisions waiting for an answer.",
+              "Every question and its answer.",
+              "Open questions",
+              "Waiting",
+              "Decisions that come with a recommendation.",
+              "Waiting on you",
+              "Questions for you"
+            ]
+          }
+        },
         {
           "method": "Owning semantic source review",
           "owner": "media",
@@ -82580,7 +83093,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "0c8817a75edaaf96e496b3a92738197974332eed32903cd8a1cf0bfe97513a8f"
+      "currentSourceSha256": "4fd2695e3b9253fa5b7c76333c56fd9aa522c8544365b5f9b39ea144bc3db9ad"
     },
     {
       "path": "packages/projects/src/services/assistance-request-service.ts",
@@ -83479,6 +83992,609 @@
       "currentSourceSha256": "7fee17dd73f96dc38f47cdf54e96e2c923bc4434a19fd2cbe2b0c2355d0a6183"
     },
     {
+      "path": "packages/projects/src/svelte/questions/actions.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "e3946efada20d4d915c87b7006b1d804c0ef4b3cbc078114da9c1e69e1ca935c",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "e3946efada20d4d915c87b7006b1d804c0ef4b3cbc078114da9c1e69e1ca935c"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/badges.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Implementer source review",
+          "issue": 6017,
+          "sourceSha256": "314f33efbd105931978952261a697a9eb92f2e21fe2e34a981b75f9882c37533",
+          "details": {
+            "review": "Reconciled the saved question source with the live package. Retained presentation strings use declared catalogs. Protocol inputs, validation and host count identifiers keep their documented machine values."
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "887cda0a1d04a18fd156baa8b146515eb0bf7ce6d76765ba3891b97c0e02971b",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "314f33efbd105931978952261a697a9eb92f2e21fe2e34a981b75f9882c37533"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/changes.svelte.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "c74a2e59d43fac1b4ca6879c310c894f5ec870432cd89a455103b1d4fc0cb8f7",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "c74a2e59d43fac1b4ca6879c310c894f5ec870432cd89a455103b1d4fc0cb8f7"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/client.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Implementer source review",
+          "issue": 6017,
+          "sourceSha256": "4851dbd98bba421fd4df7521c4ef629fb5a877ddd186cda000be62e8b10c8a7d",
+          "details": {
+            "review": "Reconciled the saved question source with the live package. Retained presentation strings use declared catalogs. Protocol inputs, validation and host count identifiers keep their documented machine values."
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "224f4417d402484254731f567df87af0a17fc82dba431c55143cb07886f066d9",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              " is required",
+              "The request failed."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "4851dbd98bba421fd4df7521c4ef629fb5a877ddd186cda000be62e8b10c8a7d"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/glb-parser.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "23f5fb6f95b01fb5c12eb7df7f78e0d79a7f30d5b82ac9eef0aa89d10582b712",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Unsupported 3D model format.",
+              "The model has no buffers.",
+              "Only self-contained models can be previewed.",
+              "The model is truncated.",
+              "The model has no geometry.",
+              "The model has an invalid accessor.",
+              "The model has unsupported positions.",
+              "The model is too large to preview.",
+              "The model has an invalid index.",
+              "The model has no triangles."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "23f5fb6f95b01fb5c12eb7df7f78e0d79a7f30d5b82ac9eef0aa89d10582b712"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/host.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "c73b7cdd6633ab84580441d2d5ed5a36491d05dde4844d95a232cd2bfcb3745b",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "c73b7cdd6633ab84580441d2d5ed5a36491d05dde4844d95a232cd2bfcb3745b"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/index.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "590c5601b64b6500604a848be2920c62fdfdfd19212539e53554045940b4d67d",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "590c5601b64b6500604a848be2920c62fdfdfd19212539e53554045940b4d67d"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/presentation.ts",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Maps statuses, urgencies and errors to keys of the questions message catalog; no literal display copy.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "d09a1f264cceb0e0b6d5326a6f9e2b348312f19210a2c7f95ee80336c58ee6a4",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "d09a1f264cceb0e0b6d5326a6f9e2b348312f19210a2c7f95ee80336c58ee6a4"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionCard.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "9763d51cdd8223ca36ba8d118e901716fca135f863385549edd7199a42a81b90",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "9763d51cdd8223ca36ba8d118e901716fca135f863385549edd7199a42a81b90"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionList.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "0d2c4b4112fd98eaaaec10da646d4ce36a2164bcbe5f571cba4bd089225eced5",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        },
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "32dc38199c87bae75f800e79d13e0c7e18520271f3392ede3b669c71aa7a6f2b",
+          "details": {
+            "review": "Read the diff since the previous receipt: review fixes to behaviour only (any new string is a server log message). No interface copy added or changed."
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "32dc38199c87bae75f800e79d13e0c7e18520271f3392ede3b669c71aa7a6f2b"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionMediaPreview.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "166b718e38bc7083c0b63036355a61750b8c857b95648167efeff333b1c2b7a7",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "166b718e38bc7083c0b63036355a61750b8c857b95648167efeff333b1c2b7a7"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionModelPreview.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored. Thrown renderer errors are discarded by onfail and a translated fallback is shown.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "3a42656db3962db2e88f863616770c1c9e5a259109b024c59ab60c6ab0d2df12",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "#version 300 es in vec3 aPos; in vec3 aNormal; uniform mat4 uMvp; uniform mat3 uNormalMat; out vec3 vNormal; void main() { vNormal",
+              "#version 300 es precision mediump float; in vec3 vNormal; out vec4 outColor; void main() { float key = max(dot(normalize(vNormal),",
+              "WebGL2 is not available.",
+              "The model could not be loaded.",
+              "The model is too large to preview.",
+              "The renderer failed."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "3a42656db3962db2e88f863616770c1c9e5a259109b024c59ab60c6ab0d2df12"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionReviewModal.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "2cbc94c1db0a88854743bc1c38d23962dcde7ec941635daf533bbefaeda45b1d",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "2cbc94c1db0a88854743bc1c38d23962dcde7ec941635daf533bbefaeda45b1d"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionStepper.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "e64b6ee63e7239d840f923f81d39d7e344eda7c9f1bd0c5c9af4f59116b4c04d",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "e64b6ee63e7239d840f923f81d39d7e344eda7c9f1bd0c5c9af4f59116b4c04d"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionTools.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "b546fefde38d9aceadaa428fb4ad964ea03d83c44cacde4b4ed50a25dbba09f6",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "b546fefde38d9aceadaa428fb4ad964ea03d83c44cacde4b4ed50a25dbba09f6"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectWaitingList.svelte",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "Visible copy comes from the questions message catalog; record text, option labels and ids are host data shown as stored.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "d12ff615778ee531a1c8b109ae45dfcebacff88789757a675cea412a39fe432a",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "TEXT isPendingQuestion(item)).length"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "d12ff615778ee531a1c8b109ae45dfcebacff88789757a675cea412a39fe432a"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/review-session.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "7cff4f433cdbac9cdd21aa7f2faeba23adcb46b73a205f8e91cda7bc5e6547c7",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "7cff4f433cdbac9cdd21aa7f2faeba23adcb46b73a205f8e91cda7bc5e6547c7"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/safe-url.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "62263804fef2e44d02c97c587df4fe5d549930cb430903e2e861dc834f5422c2",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "62263804fef2e44d02c97c587df4fe5d549930cb430903e2e861dc834f5422c2"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/strings.ts",
+      "owner": "projects-6017",
+      "classification": "translated",
+      "rationale": "English defaults of the question screens; every key has a Spanish catalog entry, checked by the catalog parity gates.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "3687616bafae5a77671884c070d96d4a86674c4dd606f3459ead0e31f5fdabf2",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Waiting on you",
+              "Nothing is waiting on you",
+              "Decisions raised with a recommendation appear here.",
+              "{count} item waiting",
+              "{count} items waiting",
+              "Review one at a time",
+              "Load more",
+              "Loading questions…",
+              "Try again",
+              "Questions are not set up for this application.",
+              "Show details",
+              "Hide details",
+              "Recommendation",
+              "Recommended",
+              "Open link",
+              "One-time spend",
+              "Recurring spend",
+              "Urgent",
+              "High",
+              "Normal",
+              "Low",
+              "Open",
+              "Answered",
+              "Deferred",
+              "Dismissed",
+              "Superseded",
+              "Asked by {actor}",
+              "an agent",
+              "the system",
+              "Context",
+              "Your choice",
+              "Other",
+              "Answer",
+              "Save answer",
+              "Recorded answer",
+              "Dismiss without answering",
+              "Reason for dismissing",
+              "Dismiss",
+              "Reopen",
+              "Assign to",
+              "No one",
+              "Assign",
+              "History",
+              "No history yet.",
+              "Asked",
+              "Assigned",
+              "Reopened",
+              "Changed",
+              "Answer saved. The follow-up has not finished.",
+              "Answer saved. The follow-up is running.",
+              "Answer saved, but the follow-up failed.",
+              "Run follow-up again",
+              "Sign in to continue.",
+              "You do not have permission to do this.",
+              "This question is no longer available.",
+              "This question changed. The latest version is shown.",
+              "The request was not accepted.",
+              "Something went wrong. Try again.",
+              "Could not reach the server. Check your connection and try again.",
+              "Review questions",
+              "Skip",
+              "Next",
+              "Previous",
+              "Close",
+              "Press S to skip.",
+              "All caught up",
+              "There are no more questions in this pass.",
+              "End of pass",
+              "{count} question was skipped and left unchanged.",
+              "{count} questions were skipped and left unchanged.",
+              "Review skipped questions",
+              "Check for more",
+              "Questions for you",
+              "No questions are waiting.",
+              "View all questions",
+              "Preview unavailable",
+              "Loading preview…",
+              "Image",
+              "Open file",
+              "Interactive 3D preview of {label}. Drag or use the arrow keys to rotate, plus and minus to zoom.",
+              "Reset view",
+              "Questions",
+              "Show",
+              "Needs an answer",
+              "All",
+              "No questions to show",
+              "Allow this agent action?",
+              "An agent in this page wants to make this change as you.",
+              "Allow",
+              "Do not allow"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "3687616bafae5a77671884c070d96d4a86674c4dd606f3459ead0e31f5fdabf2"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tool-owner.svelte.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "4d07bf7a540893a22c534400a236544ee106d9e4e1003435a4f12054bda8e149",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "4d07bf7a540893a22c534400a236544ee106d9e4e1003435a4f12054bda8e149"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tools.ts",
+      "owner": "projects-6017",
+      "classification": "protocol",
+      "rationale": "English diagnostics, agent-facing tool descriptions, parser errors or query text; the question screens present failures by error code through the message catalog or a translated fallback and do not read this text.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "f0933b70280f1078d1d23e3df7a4c82a141d595157dcd444838c538f2c2ab1b2",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": [
+              "Questions are not set up for this application.",
+              "The person did not allow this action."
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "f0933b70280f1078d1d23e3df7a4c82a141d595157dcd444838c538f2c2ab1b2"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/types.ts",
+      "owner": "projects-6017",
+      "classification": "no-copy",
+      "rationale": "No display copy: types, wiring, registration, persistence or state with machine identifiers only.",
+      "evidence": [
+        {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "a78d2ed8b0616b3ff10b3350d8fa10782d2318e5cb141c6ff478a894aa4f3a41",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file.",
+            "literals": []
+          }
+        }
+      ],
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ],
+      "currentSourceSha256": "a78d2ed8b0616b3ff10b3350d8fa10782d2318e5cb141c6ff478a894aa4f3a41"
+    },
+    {
       "path": "packages/projects/src/svelte/ServiceEvidenceList.svelte",
       "owner": "media",
       "classification": "translated",
@@ -84151,6 +85267,17 @@
       "rationale": "Authored complete package-owned UI/dynamic sentence/enum inventory and presentation helpers. Finite enums have explicit unknown fallback; open custom/domain values are preserved, and all exact keys have Spanish with matching variables.",
       "evidence": [
         {
+          "method": "Author source review by the implementing agent (not an independent review)",
+          "issue": 6017,
+          "sourceSha256": "fc3b7e132a13045d92f37ece1cd017b0b15b68106926d8acd10218dd3d5edf07",
+          "details": {
+            "review": "Read the prose-like string literals (TypeScript AST) and Svelte text and attributes of this file that are new since base 3f1da41286.",
+            "literals": [
+              "Dismissed"
+            ]
+          }
+        },
+        {
           "method": "Owning semantic source review",
           "owner": "media",
           "preparedHead": null,
@@ -84193,7 +85320,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "3bf0dfc30752b91a83f78d96df7f5a133a5223b837f673a9377d4ee76e121525"
+      "currentSourceSha256": "fc3b7e132a13045d92f37ece1cd017b0b15b68106926d8acd10218dd3d5edf07"
     },
     {
       "path": "packages/projects/src/svelte/utils.ts",
@@ -153210,6 +154337,14 @@
       "rationale": "Named code generation/import/SQL/auth/tool or host SDK contract; exclude only under the audited consumer trace, not a backend-wide rule. Role identity migration/OIDC claims/provisioning or exported SDK handlers. Canonical role UUIDs, issuer/audience/domain claims and SQL are machine/domain values. Stock cloud callback supplies failureRedirect; SDK fallback401 is not rendered there. Terminal approval SDK has no stock route consumer found in audited packages.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "1477ccd48e9298f6392fc4b1474d214c834a8c865c1fdc8d35709704f96cdbb9",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -153232,7 +154367,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "6f9356e0106dd5213c4a317176db80b5f71f355625feccf56aad6622e3bb9e77"
+      "currentSourceSha256": "1477ccd48e9298f6392fc4b1474d214c834a8c865c1fdc8d35709704f96cdbb9"
     },
     {
       "path": "packages/users/src/member-register/models.ts",
@@ -153750,6 +154885,14 @@
       "rationale": "Canonical model declarations remain source data; 4 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "95528db546c124b39be9e92c32b29b1b6bd009db3bcf4c2c0a8712915ccff745",
+          "details": {
+            "review": "Membership mutation and session revocation share a transaction. Model fields, statuses, and captions remain unchanged."
+          }
+        },
+        {
           "method": "Exact model/field source identity proof",
           "fieldIdentities": [
             "@happyvertical/smrt-users:Membership.lastSelectedAt",
@@ -153769,7 +154912,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "b4ec181e7d916831c12cd789c7df62eec341ec52c179efc60b213dd210f836f5"
+      "currentSourceSha256": "95528db546c124b39be9e92c32b29b1b6bd009db3bcf4c2c0a8712915ccff745"
     },
     {
       "path": "packages/users/src/models/MembershipOverride.ts",
@@ -154091,6 +155234,22 @@
       "rationale": "Canonical model declarations remain source data; 8 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6044,
+          "sourceSha256": "f6dd984e948346cf38e7abc5373315b095bcf4fc15253c0717f539185bcde39b",
+          "details": {
+            "review": "The change guards persistence of session activity after authority changes. Model fields, statuses, and captions remain unchanged."
+          }
+        },
+        {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "6ec99f5b27b62554ce0257353bb2d7be031dcdcde2cad5b85616d45475c3ecae",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Exact model/field source identity proof",
           "fieldIdentities": [
             "@happyvertical/smrt-users:Session.authMethod",
@@ -154114,7 +155273,7 @@
       "sourceTags": [
         "visible-model-fields"
       ],
-      "currentSourceSha256": "7843e631ca0d8f6dfac0f553200250af1a53734a4e0d99131a65210e6e47e63a"
+      "currentSourceSha256": "f6dd984e948346cf38e7abc5373315b095bcf4fc15253c0717f539185bcde39b"
     },
     {
       "path": "packages/users/src/models/Tenant.ts",
@@ -155250,6 +156409,14 @@
       "rationale": "Named code generation/import/SQL/auth/tool or host SDK contract; exclude only under the audited consumer trace, not a backend-wide rule. Role identity migration/OIDC claims/provisioning or exported SDK handlers. Canonical role UUIDs, issuer/audience/domain claims and SQL are machine/domain values. Stock cloud callback supplies failureRedirect; SDK fallback401 is not rendered there. Terminal approval SDK has no stock route consumer found in audited packages.",
       "evidence": [
         {
+          "method": "Implementer source review",
+          "issue": 6027,
+          "sourceSha256": "003528fd1e9c1ef826feaa597a91e00867d997e6a421afc4c882af05e96561c6",
+          "details": {
+            "review": "Session lifetime policy and cookie renewal use machine fields and standard cookie attributes. Configuration validation messages belong to server diagnostics. Existing display labels, field captions and catalog keys are unchanged."
+          }
+        },
+        {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
@@ -155608,7 +156775,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "2b44be5902e1da29fd591c45266e7572fdaec9f194f88ece471a48b4154d3c75"
+      "currentSourceSha256": "003528fd1e9c1ef826feaa597a91e00867d997e6a421afc4c882af05e96561c6"
     },
     {
       "path": "packages/users/src/sveltekit/resource-list-handler.ts",

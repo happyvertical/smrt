@@ -155,22 +155,41 @@ export function manifestExportCandidates(
   )
     return [];
 
-  const entries = exportsMap as Record<string, unknown>;
   const candidates: string[] = [];
 
   for (const subpath of MANIFEST_EXPORT_SUBPATHS) {
-    const targets: string[] = [];
-    collectExportTargets(entries[subpath], targets);
-
-    for (const target of targets) {
-      const resolved = resolve(packageDir, target);
-      if (!isWithin(packageDir, resolved)) continue;
-      if (!resolvesWithinPackage(packageDir, resolved)) continue;
-      if (candidates.includes(resolved)) continue;
-
-      candidates.push(resolved);
+    for (const resolved of manifestExportTargets(packageDir, parsed, subpath)) {
+      if (!candidates.includes(resolved)) candidates.push(resolved);
     }
   }
 
   return candidates;
+}
+
+/** The in-package files one export subpath can resolve to. */
+export function manifestExportTargets(
+  packageDir: string,
+  packageJson: ManifestExportsPackageJson | null | undefined,
+  subpath: string,
+): string[] {
+  const exportsMap = packageJson?.exports;
+  if (
+    !exportsMap ||
+    typeof exportsMap !== 'object' ||
+    Array.isArray(exportsMap)
+  )
+    return [];
+
+  const targets: string[] = [];
+  collectExportTargets(
+    (exportsMap as Record<string, unknown>)[subpath],
+    targets,
+  );
+  return targets
+    .map((target) => resolve(packageDir, target))
+    .filter(
+      (resolved) =>
+        isWithin(packageDir, resolved) &&
+        resolvesWithinPackage(packageDir, resolved),
+    );
 }

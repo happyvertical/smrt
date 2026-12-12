@@ -35,6 +35,11 @@ import type {
   CliAuthRequestStatus,
   UsersCliAuthRequest,
 } from '../models/CliAuthRequest.js';
+import {
+  assertSessionTtlConfig,
+  SESSION_NEVER_EXPIRES,
+  type SessionTtl,
+} from '../models/Session.js';
 import type { User } from '../models/User.js';
 import {
   type DeviceEnrollmentScope,
@@ -79,8 +84,11 @@ export interface TerminalAuthServiceOptions extends SmrtClassOptions {
   userCodePrefix?: string;
   /** TTL of a pending request, in seconds. */
   requestTtlSeconds?: number;
-  /** TTL of the session minted on approval, in seconds. */
-  sessionTtlSeconds?: number;
+  /**
+   * Lifetime of an ordinary terminal session (seconds or explicit 'never').
+   * Default: 30 days. Device enrollments always have a finite lifetime.
+   */
+  sessionTtlSeconds?: SessionTtl;
   /** Polling interval hint returned to clients. */
   pollIntervalSeconds?: number;
   /**
@@ -145,6 +153,7 @@ export type CliAuthTokenResult =
       accessToken: string;
       expiresIn: number;
       tokenType: 'Bearer';
+      neverExpires?: true;
     };
 
 /**
@@ -204,7 +213,7 @@ export class TerminalAuthService {
   private readonly deviceEnrollmentAudience: string | undefined;
   private readonly userCodePrefix: string;
   private readonly requestTtlSeconds: number;
-  private readonly sessionTtlSeconds: number;
+  private readonly sessionTtlSeconds: SessionTtl;
   private readonly pollIntervalSeconds: number;
   private readonly verificationPath: string;
   private readonly deviceEnrollmentVerificationPath: string;
@@ -214,6 +223,7 @@ export class TerminalAuthService {
   private loginLimiter!: LoginAttemptLimiter;
   private requestCollection!: UsersCliAuthRequestCollection;
   private sessionService!: SessionService;
+  private sessionCollection!: SessionCollection;
 
   constructor(options: TerminalAuthServiceOptions) {
     this.options = options;
@@ -231,7 +241,10 @@ export class TerminalAuthService {
     this.requestTtlSeconds =
       options.requestTtlSeconds ?? DEFAULT_CLI_AUTH_REQUEST_TTL_SECONDS;
     this.sessionTtlSeconds =
-      options.sessionTtlSeconds ?? DEFAULT_CLI_SESSION_TTL_SECONDS;
+      options.sessionTtlSeconds === undefined
+        ? DEFAULT_CLI_SESSION_TTL_SECONDS
+        : options.sessionTtlSeconds;
+    assertSessionTtlConfig(this.sessionTtlSeconds, 'sessionTtlSeconds');
     this.pollIntervalSeconds =
       options.pollIntervalSeconds ?? DEFAULT_CLI_AUTH_POLL_INTERVAL_SECONDS;
     this.maxApproveAttempts =
@@ -263,6 +276,7 @@ export class TerminalAuthService {
     this.requestCollection = await UsersCliAuthRequestCollection.create(
       this.options,
     );
+    this.sessionCollection = await SessionCollection.create(this.options);
     this.sessionService = await SessionService.create({
       ...this.options,
       autoExtend: this.options.sessionAutoExtend ?? true,
@@ -549,7 +563,10 @@ export class TerminalAuthService {
           {
             approvedBy: input.user.email ?? userId,
             ipAddress: input.ipAddress,
-            sessionTtlSeconds: this.sessionTtlSeconds,
+            sessionTtlSeconds:
+              enrollment && this.sessionTtlSeconds === SESSION_NEVER_EXPIRES
+                ? DEFAULT_CLI_SESSION_TTL_SECONDS
+                : this.sessionTtlSeconds,
             tenantId,
             userAgent: input.userAgent,
             userCode: input.userCode,
@@ -677,9 +694,21 @@ export class TerminalAuthService {
       const accessToken =
         await this.requestCollection.consumeApprovedSession(deviceCodeHash);
       if (!accessToken) return { status: 'expired' };
+      const session =
+        await this.sessionCollection.findValidSession(accessToken);
+      if (!session) return { status: 'expired' };
+      const neverExpires = session.isNeverExpiring();
+      const expiresIn =
+        !neverExpires && typeof this.sessionTtlSeconds === 'number'
+          ? this.sessionTtlSeconds
+          : Math.max(
+              0,
+              Math.round((session.expiresAt.getTime() - Date.now()) / 1000),
+            );
       return {
         accessToken,
-        expiresIn: this.sessionTtlSeconds,
+        expiresIn,
+        ...(neverExpires ? { neverExpires: true as const } : {}),
         status: 'approved',
         tokenType: 'Bearer',
       };

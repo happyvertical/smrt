@@ -6,7 +6,7 @@
 
 import { isPostgresDatabase, SmrtCollection } from '@happyvertical/smrt-core';
 import { UsersCliAuthRequest } from '../models/CliAuthRequest.js';
-import type { Session } from '../models/Session.js';
+import type { Session, SessionTtl } from '../models/Session.js';
 import {
   DEVICE_ENROLLMENT_AUTH_METHOD,
   DEVICE_ENROLLMENT_MINT,
@@ -28,7 +28,7 @@ import { UserCollection } from './UserCollection.js';
 export interface ApprovePendingCliAuthRequestInput {
   approvedBy: string;
   ipAddress?: string;
-  sessionTtlSeconds: number;
+  sessionTtlSeconds: SessionTtl;
   tenantId: string;
   userAgent?: string;
   userCode: string;

@@ -598,6 +598,12 @@ export {
 } from './learning/index';
 // Static manifest (generated at build time)
 export * from './manifest/index';
+export { readInstalledPackageManifest } from './manifest/installed-package-manifest.js';
+export {
+  groupPackageSpecs,
+  type PackageSpec,
+  parsePackageSpec,
+} from './manifest/package-entry.js';
 export {
   BUILD_MANIFEST_ENV,
   BUILD_SCHEMA_GLOBAL,

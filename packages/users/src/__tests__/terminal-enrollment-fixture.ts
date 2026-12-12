@@ -121,7 +121,7 @@ export async function exerciseDeviceEnrollment(
     })
   ).save();
 
-  const browser = await sessions.createSession(userId, tenantId, {
+  let browser = await sessions.createSession(userId, tenantId, {
     authMethod: 'oidc',
   });
   const otherBrowser = await sessions.createSession(
@@ -411,6 +411,9 @@ export async function exerciseDeviceEnrollment(
 
   membership.status = MembershipStatus.INACTIVE;
   await membership.save();
+  await expect(sessionRows.get(token)).resolves.toMatchObject({
+    status: SessionStatus.REVOKED,
+  });
   await expect(
     sessions.resolveDeviceEnrollment(token, scope),
   ).resolves.toBeNull();
@@ -441,6 +444,11 @@ export async function exerciseDeviceEnrollment(
       membershipId: replacementId,
     }),
   ).resolves.toBeNull();
+
+  await expect(sessions.loadSessionContext(browser)).resolves.toBeNull();
+  browser = await sessions.createSession(userId, tenantId, {
+    authMethod: 'oidc',
+  });
 
   await expect(
     sessions.revokeDeviceEnrollment({ ...secondScope, userId }),
@@ -644,7 +652,7 @@ export async function exerciseDeviceEnrollment(
   await expect(
     sessions.resolveDeviceEnrollment(token, replacementScope),
   ).resolves.toBeNull();
-  await expect(sessions.revokeDeviceEnrollment(scope)).resolves.toBe(true);
+  await expect(sessions.revokeDeviceEnrollment(scope)).resolves.toBe(false);
   await sessionRows.db.query(
     'UPDATE sessions SET expires_at = ? WHERE id = ?',
     new Date(0).toISOString(),

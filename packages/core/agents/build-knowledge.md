@@ -760,3 +760,13 @@ which this helper deliberately leaves literal. Unit tests cover exact casing,
 case/punctuation collisions, future keys, foreign identities and malformed or
 blank/nonstring values. This pure convention changes no database, authority,
 transaction, command schema or canonical enum data.
+
+## Package manifest entries (#6017)
+
+`consumer.packages: ['@scope/pkg/entry']` consumes only the manifest the package
+exports as `./entry/manifest.json`, so schema commands create only its tables.
+The bare package name wins over entries. The consumer plugin, cookbook exposure
+and CLI manifest discovery honour it (`manifest/package-entry.ts`); a listed
+entry with no manifest fails. The generated register does not import that
+package's root. An app or dependency that imports the root still registers
+every model.

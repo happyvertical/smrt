@@ -32,6 +32,9 @@ vi.mock('@happyvertical/smrt-users', async (importOriginal) => {
     await importOriginal<typeof import('@happyvertical/smrt-users')>();
   class RecordingSessionService {
     async initialize(): Promise<void> {}
+    async isSessionTenantRefused(): Promise<boolean> {
+      return false;
+    }
     async loadSessionContext(): Promise<unknown> {
       if (recorded.verdict === 'none') return null;
       // `rejected`: a session in a tenant it has no membership in.

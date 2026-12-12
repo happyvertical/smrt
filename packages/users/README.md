@@ -473,6 +473,38 @@ without `postgresRls` the request continues once with empty locals; with
 including SvelteKit `redirect()` from a later handle — propagate unchanged and
 the downstream chain runs exactly once.
 
+A tenant-bound session loads and renews only while its user has active direct
+or inherited membership there (#6044). An inactive direct membership blocks
+inheritance. A layered session also depends on the original device tenant's
+membership, even after the current tenant is cleared. A refused session cannot
+switch tenants or renew. `isSessionTenantRefused()` distinguishes loss of tenant
+access from other invalid sessions when a host needs to report the difference.
+
+Removing, suspending or moving a direct membership revokes affected sessions in
+the same transaction, including non-expiring sessions and device layers. Restoring
+the membership does not revive revoked sessions. For membership loss through raw
+SQL or a change to inherited access, the session refuses to load while access
+is absent. Sign-out can still revoke it.
+
+### Session lifetimes and renewal
+
+Browser sessions default to seven days. Use a positive number of seconds for
+a longer finite login or explicitly configure `ttl: 'never'` when minting the
+browser session. The equivalent options are `sessionTtl` for OIDC, password,
+and passkey sign-in and `sessionTtlSeconds` for ordinary terminal approval.
+Terminal sessions default to 30 days and renew on authenticated use unless
+`sessionAutoExtend` is disabled. Device enrollments, layered sessions, and
+sessions with an idle or absolute time limit always have a finite lifetime.
+
+Set `renewOnUse: true` on `createSessionHandler` to renew browser sessions and
+reissue their cookies. Applications using `createSmrtSvelteKitRuntime` can set
+`session.renewOnUse`. Supply the same cookie name, domain, path, and security
+attributes as the sign-in flow. With `cookieSecure` unset, HTTPS renewals keep
+`Secure` and HTTP requests use SvelteKit's cookie default. `autoExtend` alone
+continues to update only the stored session. Browser cookies are capped at 400 days, including those
+used for explicit non-expiring sessions. Sign-out and explicit revocation
+still end the stored session.
+
 ### OIDC login with Kanidm or Dex
 
 Kanidm and Dex both work through the generic s-m-r-t OIDC flow. Configure one or
@@ -1711,23 +1743,19 @@ the tenant the context is entered with. A member of publication A authorized at
 the network root still cannot read publication B's rows.
 
 Resolution happens inside `PermissionResolver.resolvePermissions()`, the single
-point `SessionService.loadSessionContext()`,
-`withPrincipalPermissionContext()`, `assertOperationPermission()`, the
+point `withPrincipalPermissionContext()`, `assertOperationPermission()`, the
 generated REST/MCP surfaces, and the published `smrt.permissions` RLS variable
 all flow through — so every consumer sees one answer. Resolution is uncached:
 a membership, role, or policy change takes effect on the next resolution, and
 there is no permission cache to invalidate.
 
 **Known limitation.** The grant carries no membership, so
-`PermissionResolutionResult.membershipId` and
-`loadSessionContext().tenantAuthorization.membershipId` stay `null`. A surface
-that requires a non-empty `membershipId` for a required-tenant session — such as
-`@happyvertical/smrt-app-runtime`'s deployed runtime — therefore still refuses
-an ancestor-read-only principal (it fails closed, with
-`tenant_context_unauthorized`). Consume the grant through
-`withPrincipalPermissionContext()` / `assertOperationPermission()`, which read
-the resolved permission set. Carrying `ancestorReadFromTenantIds` into
-`tenantAuthorization` is tracked in #2947.
+`PermissionResolutionResult.membershipId` stays `null` and a session bound to
+that ancestor does not load (#6044). The deployed runtime reports
+`tenant_context_unauthorized` when the tenant context is required. Consume the
+grant through `withPrincipalPermissionContext()` or
+`assertOperationPermission()`, which read the resolved permission set.
+Session support for ancestor-read grants is tracked in #2947.
 
 Bind a policy to one resolver instead of the global config (tests, embedded
 runtimes) with `PermissionResolver.create(options, { ancestorReadPolicy })`;

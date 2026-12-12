@@ -648,6 +648,7 @@ describe('PasskeyCredentialService', () => {
         // first-class terminal session whose created_at is now...
         const started = await terminal.createRequest('https://example.com');
         const approved = await terminal.approveRequest({
+          withoutApproverSession: true,
           userCode: started.userCode,
           user: { id: personId, email: 'pat@example.com' },
           tenantId,

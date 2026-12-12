@@ -328,6 +328,15 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
       'Vite plugin (build tooling, node:url + scanner); belongs behind `@happyvertical/smrt-core/vite-plugin`',
     names: ['smrtPlugin'],
   },
+  {
+    reason:
+      'Package manifest entry selection for `consumer.packages` in build and CLI tooling; the module reads the installed package with node:fs',
+    names: [
+      'groupPackageSpecs',
+      'readInstalledPackageManifest',
+      'parsePackageSpec',
+    ],
+  },
 ];
 
 const BROWSER_ENTRY_NODE_ONLY: ReadonlyMap<string, string> = new Map(

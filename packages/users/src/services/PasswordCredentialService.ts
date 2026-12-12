@@ -63,9 +63,13 @@ import {
 import { UserCollection } from '../collections/UserCollection.js';
 import type { UsersPasswordCredential } from '../models/PasswordCredential.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
+  SESSION_NEVER_EXPIRES_AT,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import {
   normalizeEmail,
@@ -318,7 +322,7 @@ export interface PasswordRecoveryOptions {
 
 export interface PasswordCredentialServiceOptions extends SmrtClassOptions {
   /** Lifetime of a password session in seconds. Default seven days. */
-  sessionTtl?: number;
+  sessionTtl?: SessionTtl;
   /**
    * Shared {@link LoginAttemptLimiter}. When omitted one is created from
    * `limiter` (or defaults). Supplying the host's instance keeps password,
@@ -446,7 +450,7 @@ function codePointLength(value: string): number {
 
 export class PasswordCredentialService {
   private readonly options: PasswordCredentialServiceOptions;
-  private readonly sessionTtl: number;
+  private readonly sessionTtl: SessionTtl;
   private readonly managePermission: string;
   private readonly policy: {
     minLength: number;
@@ -472,12 +476,14 @@ export class PasswordCredentialService {
   constructor(options: PasswordCredentialServiceOptions) {
     this.options = options;
     ensurePasswordPermissionsRegistered();
-    this.sessionTtl = options.sessionTtl ?? DEFAULT_SESSION_TTL;
-    if (!(Number.isFinite(this.sessionTtl) && this.sessionTtl > 0)) {
-      throw new Error(
-        'PasswordCredentialService sessionTtl must be a positive number.',
-      );
-    }
+    this.sessionTtl =
+      options.sessionTtl === undefined
+        ? DEFAULT_SESSION_TTL
+        : options.sessionTtl;
+    assertSessionTtlConfig(
+      this.sessionTtl,
+      'PasswordCredentialService sessionTtl',
+    );
     this.managePermission =
       options.managePermission ?? DEFAULT_PASSWORD_MANAGE_PERMISSION;
     const configured = options.password ?? {};
@@ -769,7 +775,10 @@ export class PasswordCredentialService {
         userId,
         tenantId,
         authMethod: PASSWORD_LOGIN_KIND,
-        expiresAt: new Date(now + this.sessionTtl * 1000).toISOString(),
+        expiresAt:
+          this.sessionTtl === SESSION_NEVER_EXPIRES
+            ? SESSION_NEVER_EXPIRES_AT
+            : new Date(now + this.sessionTtl * 1000).toISOString(),
         mustChange,
       };
     } catch (error) {

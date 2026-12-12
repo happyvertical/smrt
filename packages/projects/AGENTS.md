@@ -44,6 +44,62 @@ provider compensation remains a separate resolver and snapshot. The
 time-entry Svelte components are re-exported from smrt-timesheets too. See
 `SERVICE_TIME_MIGRATION.md`.
 
+## Questions and waiting (`./questions`, #6017)
+
+`@happyvertical/smrt-projects/questions` registers only `ProjectQuestion`,
+`ProjectDecision`, `ProjectGovernanceEvent`, `ProjectWaitingItem` and
+`ProjectQuestionEffect`. A host that must not migrate the rest lists
+`'@happyvertical/smrt-projects/questions'` in `consumer.packages` and never
+imports the package root. After changing one of these models, rebuild and run
+`node scripts/questions-manifest.mjs --write`, then rebuild.
+
+`ProjectQuestionsService` (ask, get, list, count, answer, retryEffect, dismiss,
+reopen, assign, history) is the only operation layer; REST, MCP, CLI and UI
+adapters call it and map errors with `projectQuestionErrorCode()`.
+
+`PROJECT_QUESTION_OPERATIONS` (`questions/operations.ts`) is the one registry
+for the surfaces; add an operation there. `createProjectQuestionSurface({
+service, permit, around? })` gives `rest()`, `mcpTools()` and `toolScopes()`;
+`runProjectQuestionCommand()` turns CLI words into a tool call. Hosts mount
+them: nothing is registered by default, `permit` must return `true`, tenant and
+actor come only from the host, and the host owns cookie origin checks.
+
+- Fails closed: every call needs the host `authorize` to return `true`; `list`
+  and `count` also accept a scope object, and no per-item check follows.
+- Media is stored only after `resolveAsset` confirms the tenant owns it.
+- `onAnswer` runs once, after commit, for an authored option (never free text or
+  "other"). A replay never runs it. A failed or unfinished effect runs again
+  only through `retryEffect`, so the callback must be idempotent on `effectId`.
+- `reopen` cancels unfinished effects, refuses one a runner still holds (even
+  past its lease; `retryEffect` finishes it) and does not undo a completed one.
+  A late success is still recorded, so `previouslyApplied` stays true.
+- A list scope may narrow by `visibility`; `ask` authorization receives the
+  visibility, waiting flag and spend. An answer request key replays only while
+  the question is still at the revision that answer produced.
+
+Screens (`./svelte/questions`): card, review modal, home stepper and waiting
+list. A host calls `setProjectQuestionsHost({ client, resolveMediaUrl })`, with
+`createProjectQuestionsRestClient({ basePath })` where `rest()` is mounted.
+Imports from the server side are type-only. Every action is a registry
+operation; media loads only from a URL the host resolver returned, and `can`
+only hides controls (the server authorizes).
+
+Recipe `projects.questions` (`src/recipes.ts`) declares Questions and Waiting,
+the `question-stepper` widget and the `ProjectQuestionList` /
+`ProjectWaitingList` route surfaces. Hosts can use
+`createProjectQuestionBadgeSource(() => client)` for navigation counts and can
+call its `refresh()` from the host's `onchange`. The planner catalog excludes
+models closed to generated CRUD.
+
+Every screen mounts `ProjectQuestionTools`: one WebMCP tool per registry
+operation (including `ask`, which has no screen control), registered once per
+page. Writes (`confirmation: 'user'`) wait for the person's confirmation.
+A Provider's `webmcp.effects` narrows them; `webmcp={false}` does not turn them
+off (it covers generated UI tools). Host fields: `agentTools: false` turns tools off; `confirmToolWrite` replaces the
+dialog and is only for a runtime that already asks. `./questions/operations` and
+`./questions/cli` import nothing that registers a model. A screen action added
+without REST, MCP, CLI and WebMCP fails `project-questions-surface.test.ts`.
+
 ## Models
 
 | Model | Key Fields | Notes |
@@ -56,6 +112,8 @@ time-entry Svelte components are re-exported from smrt-timesheets too. See
 | **ProjectQuestion** | polymorphic project target, `prompt`, `answer`, owner, `status`, `revision` | Owner question lifecycle; mutate through `ProjectGovernanceService`. |
 | **ProjectDecision** | polymorphic project target, options, `outcome`, `rationale`, owner, `status`, `revision` | Project choice lifecycle; mutate through `ProjectGovernanceService`. |
 | **ProjectGovernanceEvent** | question/decision target, actor, action, status, revision | Immutable lifecycle history. |
+| **ProjectWaitingItem** | `questionId`, `urgency`, `brief`, `recommendation`, `spendAmountMinor` (minor units) | One per waiting question. |
+| **ProjectQuestionEffect** | `questionId`, `answerRevision`, `status`, `attempts`, claim | Durable state of an answer's host effect. |
 | **Comment** | `issueId` (FK), `body`, `authorLogin` | AI analysis support |
 | **Label** | `repositoryId` (optional FK), `projectId` (optional FK), `name`, `color` | Scope: repository, project, or neither |
 

@@ -26919,6 +26919,20 @@
       "owner": "media"
     },
     {
+      "path": "packages/projects/src/collections/ProjectQuestionEffects.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/collections/ProjectWaitingItems.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
       "path": "packages/projects/src/i18n/catalog.es.ts",
       "owner": "media",
       "sourceTags": [
@@ -27189,6 +27203,13 @@
       "owner": "media"
     },
     {
+      "path": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
       "path": "packages/projects/src/models/ProjectRepository.ts",
       "package": "projects",
       "sourceTags": [
@@ -27205,6 +27226,13 @@
       ],
       "owner": "integration-model-review",
       "baseSourceSha256": null
+    },
+    {
+      "path": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     },
     {
       "path": "packages/projects/src/models/PullRequest.ts",
@@ -27250,6 +27278,69 @@
       ],
       "baseSourceSha256": "8e7a30ba972d3bdafd2e500b7fe44cfd76abebbdf9e9feeb57044b0599781a43",
       "owner": "media"
+    },
+    {
+      "path": "packages/projects/src/questions.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/cli.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/media.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/operations.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/register.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/service.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/surface.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/types.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/waiting-details.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     },
     {
       "path": "packages/projects/src/recipes.ts",
@@ -27374,6 +27465,160 @@
       ],
       "baseSourceSha256": "95f10862d232d3782e2d0ab6d6f9ee0bab9f3ab9a34b163b0d37703cc057be9c",
       "owner": "media"
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/actions.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/badges.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/changes.svelte.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/client.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/glb-parser.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/host.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/index.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/presentation.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionCard.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionList.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionMediaPreview.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionModelPreview.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionReviewModal.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionStepper.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionTools.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectWaitingList.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/review-session.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/safe-url.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/strings.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tool-owner.svelte.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tools.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/types.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     },
     {
       "path": "packages/projects/src/svelte/ServiceEvidenceList.svelte",
