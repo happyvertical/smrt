@@ -5,10 +5,10 @@ description: "Validated local, self-hosted, and cloud runtime composition for s-
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T22:48:57Z"
+  at: "2026-12-07T21:19:36Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:7dcfd9b85e6f3b962e77a4c318ce8ff434681f6822ddc12e581380ce343b8c4d"
+source_revision: "sha256:7c19738c4098860ce819e666dd3697bd284fa01b512f4df20d3f86bc70321292"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/package.json"
@@ -20,21 +20,24 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/README.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/README.md"
   - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/application-permissions.md"
+    title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/application-permissions.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/desktop-signin.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/desktop-signin.md"
-  - id: "agents-4"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/keychain-vault-key-store.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/keychain-vault-key-store.md"
-  - id: "agents-5"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/local-schema.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/local-schema.md"
-  - id: "agents-6"
+  - id: "agents-7"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/owner-approvals.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/owner-approvals.md"
-  - id: "agents-7"
+  - id: "agents-8"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/self-issuer-mcp.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/self-issuer-mcp.md"
-  - id: "agents-8"
+  - id: "agents-9"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/agents/windows-custody.md"
     title: "@happyvertical/smrt-app-runtime packages/app-runtime/agents/windows-custody.md"
 ---
@@ -52,6 +55,7 @@ sources:
 
 - `packages/app-runtime/AGENTS.md`
 - `packages/app-runtime/README.md`
+- `packages/app-runtime/agents/application-permissions.md`
 - `packages/app-runtime/agents/desktop-signin.md`
 - `packages/app-runtime/agents/keychain-vault-key-store.md`
 - `packages/app-runtime/agents/local-schema.md`
@@ -74,12 +78,14 @@ sources:
 ## SDK dependencies
 
 - `@happyvertical/encryption`
+- `@happyvertical/files`
 - `@happyvertical/sql`
 
 ## Exports
 
 - `.`
 - `./device-entitlements`
+- `./i18n/catalogs`
 - `./sveltekit`
 - `./sveltekit-runtime`
 - `./vault-device-key`

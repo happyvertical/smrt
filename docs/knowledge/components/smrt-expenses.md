@@ -5,10 +5,10 @@ description: "Expense records for the SMRT framework - reviewed costs against a 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:31a68b9286b11fff241aeb286186bd89b7aeb21e47f7238289dda30c9334373b"
+source_revision: "sha256:1d4ae7d3a78c6b7cfe90cf1ea6aa8a5d2671bec94041c262b7d61d7de45cb8c8"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/expenses/package.json"
@@ -61,6 +61,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./playground`

@@ -5,10 +5,10 @@ description: "Commerce models for the SMRT framework - contracts, fulfillments, 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:59Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:2d523446d14971894b4edb4658d95b87fe4289fe597e1c25c50f0cbcf47e3c09"
+source_revision: "sha256:421543139eda978ced530577c1e4da59d8547eb0864c1468a94415729419f3fb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/package.json"
@@ -167,6 +167,8 @@ sources:
 
 - `.`
 - `./cost-billing`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./invoices`
 - `./manifest`
 - `./manifest.json`

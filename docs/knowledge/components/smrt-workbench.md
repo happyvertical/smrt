@@ -5,10 +5,10 @@ description: "Shared SMRT package and project workbench"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:e200a7f73682bf9e4cdcde88c9ba2965f4d5cd64babd579691e5aa18f9b91085"
+source_revision: "sha256:1c138999be4db80c4d579fa6585b112b08f35d9f409bce5f53ab7eaebfe7022e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-workbench/package.json"
@@ -41,6 +41,9 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
+- `./i18n/messages`
 - `./runtime`
 - `./svelte`
 - `./vite`

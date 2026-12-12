@@ -5,10 +5,10 @@ description: "Multi-location stock tracking for the SMRT framework — Sku, Inve
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:28c18302458e79d5835af4573950dadb509a86c3b1b05da29a7b4676a03913b3"
+source_revision: "sha256:7a3fbcb10b16b839feb7cb5dd3dac7471b4f934c1d8c34abd63a30566df95a41"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inventory/package.json"
@@ -47,6 +47,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

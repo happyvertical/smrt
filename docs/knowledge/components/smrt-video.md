@@ -5,10 +5,10 @@ description: "Video content management for AI-powered video production in the SM
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:865f423b1f0ae219631164f7a8bb5924f24ee24f8132b4873a75611d60d5ce47"
+source_revision: "sha256:104f8175a3e9552ffb23b564428c3c98009213e042d4a285de949457e99bd240"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/video/package.json"
@@ -39,6 +39,7 @@ sources:
 - [smrt-core](/components/smrt-core.md)
 - [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 - [smrt-voice](/components/smrt-voice.md)
 
@@ -51,6 +52,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 

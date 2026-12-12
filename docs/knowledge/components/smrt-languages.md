@@ -5,10 +5,10 @@ description: "Code-first language strings with config + tenant overrides and AI 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T21:17:44Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:b96c06893e47b251d531646b9d2c2dd9147eccca865cf1800b790bdb21d78aa5"
+source_revision: "sha256:338d6e506c753b80b0d238ba21cf3c5ba4eb29e41713137cd75fcdcb3148c0c3"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/languages/package.json"
@@ -40,6 +40,7 @@ sources:
 - [smrt-jobs](/components/smrt-jobs.md)
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 
 ## SDK dependencies
@@ -52,12 +53,19 @@ sources:
 
 - `.`
 - `./cli`
+- `./fill-catalog`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./jobs`
 - `./manifest`
 - `./manifest.json`
+- `./svelte`
 
 ## Models
 
+- `LanguageMutationRevision` (collection `languagemutationrevisions`, extends `SmrtObject`)
+- `LanguageMutationRevisionCollection` (collection `languagemutationrevisions`, extends `SmrtCollection`)
 - `LanguageOverride` (collection `languageoverrides`, extends `SmrtObject`)
 - `LanguageOverrideCollection` (collection `languageoverrides`, extends `SmrtCollection`)
+- `LanguagePreferences` (collection `languagepreferenceses`, extends `SmrtObject`)
 - `LanguageTranslationTask` (collection `languagetranslationtasks`, extends `SmrtObject`)

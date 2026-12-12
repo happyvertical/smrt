@@ -5,10 +5,10 @@ description: "Tenant-aware learning catalog models and authorized catalog access
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d98238587210c3f8993677c7f54d83d08c1bbed2d67902c2310e97652822f80c"
+source_revision: "sha256:212247c40da00c6c1613f69b14f05f36fcbd47f509f40e672e8c9d347ddab656"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/education/package.json"
@@ -110,6 +110,7 @@ sources:
 - [smrt-ingestion](/components/smrt-ingestion.md)
 - [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-users](/components/smrt-users.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 
@@ -121,6 +122,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./ingestion`
 - `./manifest`
 - `./manifest.json`
