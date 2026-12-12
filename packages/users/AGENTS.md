@@ -66,15 +66,9 @@ are not prerequisites for unrelated user-package work.
   `include` is full CRUD (#3742). Their catalog slugs stay full via
   `USERS_AUTHORITY_CATALOG_MODELS`. Preserve the registry assertions in
   `security-audit-1400.test.ts` and `issue-3742-cli-surface-lockdown.test.ts`.
-- Resource guards take the resource tenant, not the session tenant. Omit a
-  session membership when targeting a different tenant; mismatches fail closed.
-  `loadSessionContext()` refuses a bound tenant without active direct or
-  inherited membership (#6044). Inherited authority can have a null direct
-  membership. Refused sessions cannot renew or switch tenants. Removing,
-  suspending or moving a direct Membership revokes matching sessions.
-- Sessions use secure UUIDs and finite TTLs by default (seven days). A trusted
-  host can explicitly choose `'never'` for a first-class session. Protect the
-  server-set lifetime marker and keep browser renewal within the stored expiry.
+- Authorize in the resource tenant; mismatched memberships fail closed.
+  Tenant-bound sessions require active direct or inherited membership (#6044).
+- Use secure session UUIDs and [documented lifetimes](README.md#session-lifetimes-and-renewal).
   Access marks expired sessions EXPIRED. Magic-link tokens are single use.
 - `Session.authMethod` is server-set at mint time and never read from the
   client; every mint site in this package sets it. A session with
