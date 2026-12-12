@@ -4,6 +4,11 @@ Unified multi-channel messaging with persona routes, encrypted credentials, and
 provider adapters. Outbound delivery supports email, Zulip, and Telegram; SMS is
 a reserved channel ready for a provider adapter.
 
+Server hosts can use `runWithMailAccess` and `runWithMailSendApprovals` for
+request-scoped executors without replacing startup policy. Direct triage has a
+host-only continuation after its native account lane; see the
+[executor contract and composite-work limits](agents/mail-executor-context.md).
+
 ## Installation
 
 ```bash

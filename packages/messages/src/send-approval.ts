@@ -44,7 +44,11 @@ import {
   withoutListBounds,
 } from './access.js';
 import { isAttachmentStorageError } from './attachment-storage.js';
-import { notificationSha256, withTenant } from './host.js';
+import {
+  createHandoffContext,
+  notificationSha256,
+  withTenant,
+} from './host.js';
 import type { Account } from './models/Account.js';
 import type { Message } from './models/Message.js';
 import type {
@@ -156,11 +160,14 @@ export const APPROVE_HELD_SEND_PERMISSION = 'messages.send';
 
 const STATE_KEY = Symbol.for('@happyvertical/smrt-messages:send-approval');
 
-function state(): { config: MailSendApprovalConfig | null } {
+interface MailSendApprovalState {
+  config: MailSendApprovalConfig | null;
+  scoped?: ReturnType<typeof createHandoffContext<MailSendApprovalConfig>>;
+}
+
+function state(): MailSendApprovalState {
   const holder = globalThis as Record<symbol, unknown>;
-  let current = holder[STATE_KEY] as
-    | { config: MailSendApprovalConfig | null }
-    | undefined;
+  let current = holder[STATE_KEY] as MailSendApprovalState | undefined;
   if (!current) {
     current = { config: null };
     holder[STATE_KEY] = current;
@@ -173,6 +180,21 @@ export function configureMailSendApprovals(
   config: MailSendApprovalConfig,
 ): void {
   state().config = { ...config };
+}
+
+/** Select a caller-executor-bound gate only for this async callback context. */
+export function runWithMailSendApprovals<T>(
+  config: MailSendApprovalConfig,
+  operation: () => T,
+): T {
+  const current = state();
+  current.scoped ??= createHandoffContext<MailSendApprovalConfig>();
+  return current.scoped.run({ ...config }, operation);
+}
+
+function effectiveConfig(): MailSendApprovalConfig | null {
+  const current = state();
+  return current.scoped?.getStore() ?? current.config;
 }
 
 /** Remove the configuration (tests). Held agent sends are then refused. */
@@ -266,7 +288,7 @@ export async function effectiveAgentSendPolicy(
   principal: MailPrincipal | null,
 ): Promise<AgentSendPolicy | null> {
   if (!('agentSendPolicy' in account)) return null;
-  const hook = state().config?.resolveAgentSendPolicy;
+  const hook = effectiveConfig()?.resolveAgentSendPolicy;
   if (hook) {
     const ruled = await hook({ account, message, principal });
     if (ruled === 'auto_send' || ruled === 'require_approval') return ruled;
@@ -541,7 +563,7 @@ export async function holdAgentSend(
   // An approving person's release (MailSendApprovalService) is re-checked
   // against the approved binding after the claim, never held again.
   if (approvedBindings.has(message)) return null;
-  const gate = state().config?.gate;
+  const gate = effectiveConfig()?.gate;
   // A persona route is an agent send whoever invoked it.
   const persona = message.personaId ? String(message.personaId) : null;
   if (!persona && isPersonMailPrincipal(principal)) return null;
@@ -677,7 +699,7 @@ export class MailSendApprovalService {
   constructor(private readonly options: SmrtClassOptions) {}
 
   private async context(approvalId: string) {
-    const gate = state().config?.gate;
+    const gate = effectiveConfig()?.gate;
     if (!gate) {
       throw new HeldSendError(
         'not_configured',
