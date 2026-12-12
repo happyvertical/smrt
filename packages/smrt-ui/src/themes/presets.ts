@@ -11,6 +11,28 @@ export { glassTheme } from './glass/index.js';
 export { happyverticalTheme } from './happyvertical/index.js';
 export { materialTheme } from './material/index.js';
 export {
+  getAllPalettes,
+  getPalette,
+  getPaletteName,
+  getPaletteOptions,
+  isValidPalette,
+  resolvePalette,
+} from './palette-registry.js';
+// Palettes: ids, labels and values (single source: ./palettes.ts, Node-safe)
+export type {
+  Palette,
+  PaletteId,
+  RoleColorKey,
+  RoleColors,
+  ShippedPaletteId,
+} from './palettes.js';
+export {
+  availablePalettes,
+  defaultPaletteId,
+  palettes,
+  shippedPalettes,
+} from './palettes.js';
+export {
   availablePresets,
   getAllThemes,
   getTheme,

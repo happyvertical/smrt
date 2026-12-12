@@ -5,14 +5,13 @@
 import type { InferenceSettingsOutcome } from '@happyvertical/smrt-inference/server';
 import { error, fail } from '@sveltejs/kit';
 import { shellProfile } from '#lib/server/host.js';
+import type { NativePresentationEvent } from '#lib/server/http.js';
 import {
-  loadError,
-  type NativePresentationEvent,
-  nativeSnapshot,
-} from '#lib/server/http.js';
-import { asOwner, shellInferenceController } from '#lib/server/inference.js';
+  type asOwner,
+  shellInferenceController,
+} from '#lib/server/inference.js';
 import { hideDeploymentRows } from '#lib/server/inference-hosted-view.js';
-import { PolicyError } from '#lib/server/owner.js';
+import { ownedInference } from '#lib/server/inference-owned.js';
 import type { Actions, PageServerLoad } from './$types';
 
 type Controller = ReturnType<typeof shellInferenceController>;
@@ -24,30 +23,7 @@ function result(outcome: InferenceSettingsOutcome<Record<string, unknown>>) {
   return outcome.ok ? outcome : fail(outcome.status, { error: outcome.error });
 }
 
-/** Run as the owner; a refusal is a 401/403 page error with no detail. */
-async function owned<T>(
-  locals: Locals,
-  run: OwnerRun<T>,
-  event: NativePresentationEvent,
-): Promise<T> {
-  try {
-    return await asOwner(locals, async (owner, session) => {
-      const { messages } = await nativeSnapshot(event);
-      return run(owner, {
-        ...session,
-        translate: (key, variables = {}) =>
-          (messages[key] ?? key).replace(
-            /\{([A-Za-z_][\w]*)\}/g,
-            (token, name) =>
-              Object.hasOwn(variables, name) ? String(variables[name]) : token,
-          ),
-      });
-    });
-  } catch (cause) {
-    if (cause instanceof PolicyError) return loadError(cause, event);
-    throw cause;
-  }
-}
+const owned = ownedInference;
 
 /** The JSON `payload` form field the settings client posts. */
 async function readPayload(request: Request): Promise<unknown> {

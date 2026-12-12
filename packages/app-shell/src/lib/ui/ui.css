@@ -40,7 +40,10 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: var(--smrt-control-target-min, 2.5rem);
+    min-height: max(
+      var(--smrt-control-height, 2.5rem),
+      var(--smrt-control-target-min, 0rem)
+    );
     padding: 0 var(--smrt-spacing-lg, 1rem);
     cursor: pointer;
   }
@@ -48,7 +51,10 @@
     cursor: not-allowed;
   }
   .smrt-app-shell__btn-small {
-    min-height: 2rem;
+    min-height: max(
+      var(--smrt-control-height-small, 2rem),
+      var(--smrt-control-target-min, 0rem)
+    );
     padding: 0 var(--smrt-spacing-md, 0.75rem);
   }
   .smrt-app-shell__card {
@@ -72,7 +78,10 @@
   }
   .smrt-app-shell__input {
     width: 100%;
-    min-height: var(--smrt-control-target-min, 2.5rem);
+    min-height: max(
+      var(--smrt-control-height, 2.5rem),
+      var(--smrt-control-target-min, 0rem)
+    );
     padding: 0.4rem 0.6rem;
   }
   textarea.smrt-app-shell__input {
@@ -83,7 +92,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    min-height: var(--smrt-control-target-min, 2.5rem);
+    min-height: max(
+      var(--smrt-control-height, 2.5rem),
+      var(--smrt-control-target-min, 0rem)
+    );
   }
   .smrt-app-shell__check input {
     width: 1.25rem;
@@ -393,14 +405,12 @@
   }
 }
 
-/* Button-only action shade for the changes waiting controls: white on the
-   theme orange (#e35d12) is about 3.6:1, this is 5:1. The global primary token
-   is unchanged; dark keeps the theme's own primary. */
+/* The fill of the action buttons: the theme's own primary, in both schemes.
+   A product accent overrides it (accent.ts) unless the user picked a palette.
+   Declared on each scheme element too, so the var() resolves against that
+   element's primary and not the root's. */
 :root,
-[data-color-scheme='light'] {
-  --smrt-app-shell-action: #c2470a;
-}
-[data-color-scheme='dark'] {
+[data-color-scheme] {
   --smrt-app-shell-action: var(--smrt-color-primary);
 }
 

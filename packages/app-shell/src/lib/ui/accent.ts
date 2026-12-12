@@ -160,8 +160,12 @@ const selected =
 
 /**
  * The CSS for the host's accent, or '' when none is set or usable. Only
- * validated hex values reach the output. The selectors outrank the preset's
- * own `[data-theme][data-color-scheme]` rules. The primary colour (buttons,
+ * validated hex values reach the output. The tokens are set on every element
+ * the preset's own `[data-theme][data-color-scheme]` rules match (the document
+ * root and the ThemeProvider's element, which redeclares them for everything
+ * inside it), with one more attribute-weight selector so they win whatever the
+ * stylesheet order; forced colours keep the system palette, and so does a
+ * user's palette pick (the product accent is the default, not an override). The primary colour (buttons,
  * links, focus ring, caret) follows the accent; the selected navigation item
  * alone gets the accent's faint fill; every other container stays neutral.
  */
@@ -176,13 +180,35 @@ export function accentCss(env: HostEnv = readEnv()): string {
     ['dark', dark],
   ] as const) {
     if (!tokens) continue;
-    const root = `:root[data-color-scheme='${scheme}']`;
+    // A user's own palette pick (`data-palette-picked`, stamped by the theme
+    // script and the provider) outranks the product accent: every rule here
+    // steps aside for it, so the palette's colours apply untouched.
+    const themed = `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked])`;
     rules.push(
-      `${root}{${declarations(tokens)}}`,
-      `${root} .smrt-tenant-nav{${selected}}`,
+      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]):not([data-palette-picked]){${declarations(tokens)}}`,
+      `:root[data-color-scheme='${scheme}']:not([data-palette-picked]) .smrt-tenant-nav{${selected}}`,
     );
   }
   return rules.join('\n');
+}
+
+/** The accent as the colour row draws it; a mode without one is null. */
+export interface AccentSwatch {
+  light: string | null;
+  dark: string | null;
+}
+
+/**
+ * The product accent's primary colour in each mode (what the buttons use), or
+ * null when no usable accent is set. The colour row shows it as "Default".
+ */
+export function accentSwatch(env: HostEnv = readEnv()): AccentSwatch | null {
+  const { light, dark } = productAccent(
+    env.SMRT_APP_SHELL_ACCENT,
+    env.SMRT_APP_SHELL_ACCENT_DARK,
+  );
+  if (!light && !dark) return null;
+  return { light: light?.primary ?? null, dark: dark?.primary ?? null };
 }
 
 /** The `<style>` element for `css` (from {@link accentCss}), or '' for none. */

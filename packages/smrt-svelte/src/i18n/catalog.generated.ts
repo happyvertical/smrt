@@ -1014,6 +1014,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Installed, not signed in.',
     },
     {
+      key: 'ui.connect_ai.simple_account',
+      locale: 'en',
+      template: 'Existing Account',
+    },
+    {
+      key: 'ui.connect_ai.simple_change',
+      locale: 'en',
+      template: 'Change',
+    },
+    {
+      key: 'ui.connect_ai.simple_chatgpt',
+      locale: 'en',
+      template: 'Continue with ChatGPT',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected',
+      locale: 'en',
+      template: 'Connected',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected_to',
+      locale: 'en',
+      template: 'Connected to {tool}',
+    },
+    {
+      key: 'ui.connect_ai.simple_local',
+      locale: 'en',
+      template: 'Local Models',
+    },
+    {
+      key: 'ui.connect_ai.simple_use_key',
+      locale: 'en',
+      template: 'Use an API key',
+    },
+    {
+      key: 'ui.connect_ai.simple_using',
+      locale: 'en',
+      template: 'Using {server}.',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',

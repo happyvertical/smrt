@@ -92,3 +92,65 @@ for (const { preset, scheme, viewport } of cases) {
     });
   });
 }
+
+/**
+ * `?palette=<id>` selects the app's default palette (#6137). No screenshots:
+ * this asserts the colour tokens the browser resolves, so it holds on every
+ * platform. Absent or unknown is the default palette.
+ */
+const PALETTE_PRIMARY = {
+  blue: { light: '#1d4ed8', dark: '#78afff' },
+  violet: { light: '#6d3fd4', dark: '#b9a2ff' },
+  teal: { light: '#0e6c65', dark: '#4fd1c5' },
+  green: { light: '#126e35', dark: '#6fd08c' },
+  orange: { light: '#ab390b', dark: '#ff9a5c' },
+  rose: { light: '#be123c', dark: '#ff8fa3' },
+} as const;
+
+for (const preset of ['material', 'glass', 'studio', 'smrt']) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`theme gallery palette tokens ${preset}-${scheme}`, async ({ page }) => {
+      for (const [palette, primary] of Object.entries(PALETTE_PRIMARY)) {
+        await page.goto(
+          `/theme-gallery?theme=${preset}&scheme=${scheme}&palette=${palette}`,
+        );
+        await expect(
+          page.locator('[data-testid="theme-gallery"][data-ready="true"]'),
+        ).toBeVisible();
+        const resolved = await page.evaluate(() => {
+          const root = document.querySelector<HTMLElement>(
+            '[data-smrt-component="ThemeProvider"]',
+          );
+          const read = (el: Element) =>
+            getComputedStyle(el).getPropertyValue('--smrt-color-primary').trim();
+          return {
+            wrapper: root ? read(root) : null,
+            html: read(document.documentElement),
+            attr: root?.getAttribute('data-palette') ?? null,
+            picked: root?.hasAttribute('data-palette-picked') ?? null,
+          };
+        });
+        expect(resolved.wrapper, `${palette} wrapper`).toBe(primary[scheme]);
+        expect(resolved.html, `${palette} html`).toBe(primary[scheme]);
+        // blue is the default: nothing is stamped for it
+        expect(resolved.attr).toBe(palette === 'blue' ? null : palette);
+        expect(resolved.picked).toBe(false);
+      }
+    });
+  }
+}
+
+test('theme gallery ignores an unknown palette and leaves the default untouched', async ({
+  page,
+}) => {
+  await page.goto('/theme-gallery?theme=smrt&scheme=light&palette=chartreuse');
+  await expect(
+    page.locator('[data-testid="theme-gallery"][data-ready="true"]'),
+  ).toBeVisible();
+  const attr = await page.evaluate(() =>
+    document
+      .querySelector('[data-smrt-component="ThemeProvider"]')
+      ?.hasAttribute('data-palette'),
+  );
+  expect(attr).toBe(false);
+});

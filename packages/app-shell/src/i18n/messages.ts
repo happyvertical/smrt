@@ -71,6 +71,62 @@ export const M = defineMessages({
     'Showing records from {model} for {reference}.',
   'app_shell.model.read_only':
     'You can view records in {model}. Ask the owner if you need to add a record.',
+  'app_shell.appearance.colour': 'Colour',
+  'app_shell.appearance.colour_default': 'Default',
+  'app_shell.appearance.colour_fixed':
+    'The HappyVertical look keeps its own colours.',
+  'app_shell.appearance.theme': 'Look',
+  'app_shell.appearance.scheme': 'Light or dark',
+  'app_shell.appearance.light': 'Light',
+  'app_shell.appearance.dark': 'Dark',
+  'app_shell.appearance.system': 'Match my computer',
+  'app_shell.appearance.intro':
+    'Pick a look. You can change it any time in Settings.',
+  'app_shell.appearance.title': 'Appearance',
+  'app_shell.page.choose_a_look': 'Choose a look',
+  'app_shell.welcome.continue': 'Continue',
+  'app_shell.welcome.steps': 'Welcome steps',
+  'app_shell.welcome.drop_zone_label': 'Spreadsheet drop zone',
+  'app_shell.welcome.drop_a_spreadsheet':
+    'Drop a spreadsheet here, or choose a file',
+  'app_shell.welcome.drop_to_import': 'Drop to import',
+  'app_shell.welcome.choose_file': 'Choose file',
+  'app_shell.welcome.import_later':
+    'You can import spreadsheets any time later, from Import workbook in the menu.',
+  'app_shell.assistant_panel.kickoff_message':
+    "I'm starting with a blank app. Ask me what I want to build.",
+  'app_shell.welcome.option_import_title': 'Import data',
+  'app_shell.welcome.option_import_line':
+    'Bring in a spreadsheet you already have.',
+  'app_shell.welcome.option_template_title': 'Choose a template',
+  'app_shell.welcome.option_template_line': 'Start from a ready-made app.',
+  'app_shell.welcome.option_blank_title':
+    'Start blank and chat with the assistant',
+  'app_shell.welcome.option_blank_line':
+    'Tell it what you need and it builds it with you.',
+  'app_shell.welcome.need_ai':
+    'Connect an AI first. Every way of starting uses the assistant.',
+  'app_shell.welcome.go_connect': 'Connect an AI',
+  'app_shell.welcome.options_label': 'Ways to start',
+  'app_shell.welcome.template_intro': 'Pick a template to start from.',
+  'app_shell.welcome.template_profiles_title': 'People and contacts',
+  'app_shell.welcome.template_profiles_line':
+    'Keep a list of the people and organizations you work with.',
+  'app_shell.welcome.template_failed':
+    'That template could not be applied. Try again.',
+  'app_shell.welcome.skipped': 'skipped',
+  'app_shell.templates.title': 'New from template',
+  'app_shell.templates.intro':
+    'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
+  'app_shell.templates.creates': 'What this creates',
+  'app_shell.templates.add': 'Add to my app',
+  'app_shell.templates.adding': 'Adding…',
+  'app_shell.templates.empty': 'No templates are available.',
+  'app_shell.menu.new_from_template': 'New from template',
+  'app_shell.welcome.step_start': 'How do you want to start',
+  'app_shell.welcome.step_connect': 'Connect your AI',
+  'app_shell.welcome.step_look': 'Choose a look',
+  'app_shell.welcome.use_key_title': 'Use an API key',
   'app_shell.welcome.progress': 'Step {current} of {total}',
   'app_shell.related_records.empty': 'No {label} yet',
   'app_shell.related_records.empty_for': 'No {label} for {record} yet.',
@@ -203,6 +259,7 @@ export const M = defineMessages({
     'Up to 20 examples are shown for each check, table and field. Each example includes the total count.',
   'app_shell.layout.applied_your_app_is_live': 'Applied. Your app is live',
   'app_shell.layout.assistant': 'Assistant',
+  'app_shell.layout.skip_to_main': 'Skip to main content',
   'app_shell.layout.my_app': 'My app',
   'app_shell.layout.reconnecting_to_your_app': 'Reconnecting to your app…',
   'app_shell.layout.see_history': 'See History',
@@ -363,6 +420,7 @@ export const M = defineMessages({
   'app_shell.page.open_this_app_from_your_desktop_app_to_sign_in_on_a_first_run':
     'Open this app from your desktop app to sign in. On a first run,',
   'app_shell.page.pause_import': 'Pause import',
+  'app_shell.page.pick_one_to_get_started': 'Pick one to get started.',
   'app_shell.page.preparing_the_import': 'Preparing the import',
   'app_shell.page.public_guest_access': 'Public (guest) access',
   'app_shell.page.public_guest_access_runs_only_on_a_hosted_cloud_workspace_with_postgresql_r':
@@ -1242,6 +1300,22 @@ export const M = defineMessages({
   'app_shell.import.findings_other': '{count} findings',
   'app_shell.import.elapsed_one': 'Still working · {count} second elapsed',
   'app_shell.import.elapsed_other': 'Still working · {count} seconds elapsed',
+  'app_shell.import_progress.title_file': 'Importing {name}',
+  'app_shell.import_progress.title': 'Importing your workbook',
+  'app_shell.import_progress.paused': 'Import paused',
+  'app_shell.import_progress.ready': 'Ready to review — passed its checks',
+  'app_shell.import_progress.failed': 'The import could not finish',
+  'app_shell.import_progress.sheets_rows': 'Sheets: {sheets} · Rows: {rows}',
+  'app_shell.import_progress.plan_counts':
+    'Tables: {tables} · Records: {planned}',
+  'app_shell.import_progress.loaded': 'Records loaded: {loaded} of {planned}',
+  'app_shell.import_progress.proved': 'Tables checked: {proved} of {tables}',
+  'app_shell.import_progress.reason_engine': 'Your AI could not be reached.',
+  'app_shell.import_progress.reason_plan':
+    'The assistant could not plan this workbook.',
+  'app_shell.import_progress.reason_workbook':
+    'The workbook needs a correction.',
+  'app_shell.import_progress.reason_other': 'Something went wrong here.',
   'app_shell.import.waiting_one':
     'You have {count} change waiting. Apply or discard it before importing a workbook.',
   'app_shell.import.waiting_other':

@@ -23,7 +23,7 @@ engine.tools / engine.batchTool                      // JSON Schema tool definit
 
 - **Catalog is data** (`EngineCatalog`): `recipes` (manifest `RecipeDefinition`
   fits), `models` (`id, name, packageId, exposed?, fields?`), optional
-  `cookbooks` (a library), `themePresets`, `currencies`, `settingTargets`.
+  `cookbooks` (a library), `themePresets`, `themePalettes`, `currencies`, `settingTargets`.
   Nothing is bundled. Build it from published manifests or `smrt-knowledge.json`.
 - **Commands** (20, `COOKBOOK_COMMANDS_VERSION = 1`): `apply_cookbook` (select),
   `import_cookbook`, `add_cookbook`, `remove_cookbook`, `add_recipes`,
@@ -32,13 +32,16 @@ engine.tools / engine.batchTool                      // JSON Schema tool definit
   the recipes; internal newlines are kept), `rename_section`,
   `rename_item`, `hide`, `show`, `validate`, `export_cookbook`, `undo`. Navigation
   and focus are not commands: they are an adapter concern.
-- **`set_theme`** takes `preset`, `primary` (a brand colour that replaces the
+- **`set_theme`** takes `preset`, `palette` (an id from `themePalettes`, default the shipped
+  six; independent of the preset and a brand colour, so neither clears it; `null` returns to the
+  app default palette; its receipt part is `cookbook.receipts.theme.palette` or
+  `.palette_default`), `primary` (a brand colour that replaces the
   preset, see cookbook.md), `colorScheme`, `fontFamily` (`null` restores the
   preset font), and `borderRadius` (`none|sm|md|lg|xl|full`), `density`
   (`comfortable|touch`), `contrast` (`auto|standard|more`). Each is optional and
   only the fields given change; repeating the same input is an unchanged
   receipt. Values outside the enums are `invalid_input`. `snapshot().theme`
-  reports the three new fields (`null` when unset); `reset_theme` clears them.
+  reports `palette` and the three shape fields (`null` when unset); `reset_theme` clears them.
 - **Errors** are typed (`CommandError`: `code`, `message`, `path?`, `details?`):
   `unknown_command`, `invalid_input`, `not_found`, `confirmation_required`,
   `conflict`, `id_reuse`, `batch_failed`, `failed`.

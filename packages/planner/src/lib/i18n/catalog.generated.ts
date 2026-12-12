@@ -129,6 +129,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Theme: brand colour {color}.',
     },
     {
+      key: 'cookbook.receipts.theme.palette',
+      locale: 'en',
+      template: 'Palette: {name}.',
+    },
+    {
+      key: 'cookbook.receipts.theme.palette_default',
+      locale: 'en',
+      template: 'Palette: default.',
+    },
+    {
       key: 'cookbook.receipts.theme.preset',
       locale: 'en',
       template: 'Theme: {name}.',
@@ -4627,6 +4637,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'planner.shell.static_demo',
       locale: 'en',
       template: 'static demo',
+    },
+    {
+      key: 'planner.theme.palette_named',
+      locale: 'en',
+      template: '{palette} palette',
     },
   ],
 };

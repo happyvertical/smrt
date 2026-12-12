@@ -83,7 +83,7 @@ it('shows source columns, links, choice and money metadata, cached formula proof
 it.each([
   'before upload',
   'while planning',
-])('explains large-workbook timing %s', async (stage) => {
+])('keeps caveat paragraphs off the page %s', async (stage) => {
   const current =
     stage === 'before upload'
       ? null
@@ -97,9 +97,8 @@ it.each([
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
-  expect(document.body.textContent).toContain(
-    'A large workbook can take about a minute to import.',
-  );
+  expect(document.body.textContent).not.toContain('A large workbook can take');
+  expect(document.body.textContent).not.toContain('can each take a while');
 });
 it('offers Review, Apply and Discard after proof', async () => {
   vi.stubGlobal(
@@ -117,7 +116,7 @@ it('offers Review, Apply and Discard after proof', async () => {
   ).toBe('Review');
   expect(document.body.textContent).toContain('Discard import');
   expect(document.body.textContent).not.toContain('Live/Draft');
-  expect(document.body.textContent).toContain('apply it in one step');
+  expect(document.body.textContent).toContain('passed its checks');
   expect(document.body.textContent).not.toContain('still needs your approval');
   // The previous proof sits in the sheet cards: no bullets or section headings.
   expect(document.querySelector('h3')).toBeNull();
@@ -441,16 +440,17 @@ it('polls each reported stage, retains completed stages and shows planning elaps
     };
     await vi.advanceTimersByTimeAsync(1000);
     await tick();
-    expect(document.querySelector('[aria-current="step"]')?.textContent).toBe(
-      label,
-    );
+    expect(
+      document.querySelector('[aria-current="step"] .smrt-stepper__label')
+        ?.textContent,
+    ).toBe(label);
     if (stage === 'planning')
       expect(document.body.textContent).toContain(
         'Still working · 1 second elapsed',
       );
   }
   expect(
-    document.querySelector('[aria-label="Import progress"]')?.textContent,
+    document.querySelector('nav[aria-label="Import progress"]')?.textContent,
   ).toContain('Reading the workbook');
   expect(document.body.textContent).not.toContain('MiB');
 });
@@ -555,4 +555,104 @@ it('names the running import actions Pause import and Cancel import, never a bar
   expect(labels).toContain('Pause import');
   expect(labels).toContain('Cancel import');
   expect(labels).not.toContain('Stop');
+});
+
+const running = (
+  step: string,
+  extra: Partial<ImportState> = {},
+): ImportState => ({
+  ...ready(),
+  state: 'running',
+  status: 'running',
+  step,
+  proof: undefined,
+  plan: undefined,
+  progress: [{ stage: step, at: Date.now() }],
+  ...extra,
+});
+const mountPage = async (current: ImportState) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ import: current }))),
+  );
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+};
+const bar = (label = 'Import progress') =>
+  document.querySelector(`div[role="progressbar"][aria-label="${label}"]`);
+
+it('titles the run with the file name and shows the counts it has, with a determinate bar while loading', async () => {
+  await mountPage(
+    running('loading', {
+      fileName: 'Orders 2026.xlsx',
+      counts: { sheets: 3, rows: 1200, tables: 2, planned: 1000, loaded: 250 },
+    }),
+  );
+  const text = document.body.textContent ?? '';
+  expect(document.querySelector('h2')?.textContent).toBe(
+    'Importing Orders 2026.xlsx',
+  );
+  expect(text).toContain('Sheets: 3 · Rows: 1,200');
+  expect(text).toContain('Tables: 2 · Records: 1,000');
+  expect(text).toContain('Records loaded: 250 of 1,000');
+  expect(text).not.toContain('A large workbook can take');
+  expect(text).not.toContain('second');
+  // Two finished stages and a quarter of the third.
+  const current = document.querySelector('[aria-current="step"]');
+  expect(
+    current
+      ?.querySelector('[role="progressbar"]')
+      ?.getAttribute('aria-valuenow'),
+  ).toBe('25');
+  expect(bar()?.getAttribute('aria-valuenow')).toBe('65');
+});
+it('is indeterminate and counts seconds only where nothing is measurable', async () => {
+  await mountPage(running('planning', { counts: { sheets: 1, rows: 10 } }));
+  const current = document.querySelector('[aria-current="step"]');
+  const stepBar = current?.querySelector('[role="progressbar"]');
+  expect(stepBar).toBeTruthy();
+  expect(stepBar?.hasAttribute('aria-valuenow')).toBe(false);
+  // The overall bar only moves on finished stages.
+  expect(bar()?.getAttribute('aria-valuenow')).toBe('20');
+});
+it('shows the success state with the review action when the import passed its checks', async () => {
+  await mountPage({
+    ...ready(),
+    counts: { tables: 2, planned: 4, loaded: 4, proved: 2 },
+  });
+  expect(document.querySelector('h2')?.textContent).toBe(
+    'Ready to review — passed its checks',
+  );
+  expect(bar()?.getAttribute('aria-valuenow')).toBe('100');
+  expect(document.body.textContent).toContain('Tables checked: 2 of 2');
+  expect(document.querySelector('a[href="/changes"]')?.textContent).toBe(
+    'Review',
+  );
+  expect(document.querySelector('[aria-current="step"]')).toBeNull();
+});
+it('marks the stage that failed with a short reason and offers retry', async () => {
+  await mountPage(
+    running('loading', {
+      state: 'failed',
+      status: 'failed',
+      reason: 'engine',
+      counts: { tables: 2, planned: 10, loaded: 4 },
+      progress: [
+        { stage: 'planning', at: 1 },
+        { stage: 'loading', at: 2 },
+        { stage: 'failed', at: 3 },
+      ],
+    }),
+  );
+  expect(document.querySelector('h2')?.textContent).toBe(
+    'The import could not finish',
+  );
+  const failedStep = document.querySelector('.smrt-stepper__failed');
+  expect(failedStep?.textContent).toContain('Loading your data');
+  expect(failedStep?.textContent).toContain('Your AI could not be reached.');
+  expect(failedStep?.querySelector('[role="progressbar"]')).toBeNull();
+  expect(document.body.textContent).toContain('Try again');
 });

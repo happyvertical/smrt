@@ -1014,6 +1014,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Installed, not signed in.',
     },
     {
+      key: 'ui.connect_ai.simple_account',
+      locale: 'en',
+      template: 'Existing Account',
+    },
+    {
+      key: 'ui.connect_ai.simple_change',
+      locale: 'en',
+      template: 'Change',
+    },
+    {
+      key: 'ui.connect_ai.simple_chatgpt',
+      locale: 'en',
+      template: 'Continue with ChatGPT',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected',
+      locale: 'en',
+      template: 'Connected',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected_to',
+      locale: 'en',
+      template: 'Connected to {tool}',
+    },
+    {
+      key: 'ui.connect_ai.simple_local',
+      locale: 'en',
+      template: 'Local Models',
+    },
+    {
+      key: 'ui.connect_ai.simple_use_key',
+      locale: 'en',
+      template: 'Use an API key',
+    },
+    {
+      key: 'ui.connect_ai.simple_using',
+      locale: 'en',
+      template: 'Using {server}.',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',
@@ -6184,6 +6224,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.signed_out',
       locale: 'es',
       template: 'Instalado, sin sesión iniciada.',
+    },
+    {
+      key: 'ui.connect_ai.simple_account',
+      locale: 'es',
+      template: 'Cuenta existente',
+    },
+    {
+      key: 'ui.connect_ai.simple_change',
+      locale: 'es',
+      template: 'Cambiar',
+    },
+    {
+      key: 'ui.connect_ai.simple_chatgpt',
+      locale: 'es',
+      template: 'Continuar con ChatGPT',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected',
+      locale: 'es',
+      template: 'Conectado',
+    },
+    {
+      key: 'ui.connect_ai.simple_connected_to',
+      locale: 'es',
+      template: 'Conectado a {tool}',
+    },
+    {
+      key: 'ui.connect_ai.simple_local',
+      locale: 'es',
+      template: 'Modelos locales',
+    },
+    {
+      key: 'ui.connect_ai.simple_use_key',
+      locale: 'es',
+      template: 'Usar una clave de API',
+    },
+    {
+      key: 'ui.connect_ai.simple_using',
+      locale: 'es',
+      template: 'Usando {server}.',
     },
     {
       key: 'ui.connect_ai.title',

@@ -18,8 +18,8 @@ const target = () => {
 };
 
 describe('Tricia shared component adapters', () => {
+  // The welcome step is the simple pick-one view (no CLI rows); Settings lists the tools.
   it.each([
-    'welcome',
     'settings',
   ] as const)('keeps a signed-in but unusable CLI unselectable with its preflight reason in %s', async (variant) => {
     vi.stubGlobal(
@@ -125,8 +125,8 @@ describe('Tricia shared component adapters', () => {
     expect(ondecide).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  // The welcome step is the simple pick-one view (no CLI rows); Settings lists the tools.
   it.each([
-    'welcome',
     'settings',
   ] as const)('renders shared ConnectAi with Tricia grouping in %s', async (variant) => {
     const fetcher = vi.fn(

@@ -17,6 +17,7 @@ let {
     name: 'Ada Lovelace',
   } as unknown as User,
   header = true,
+  brand = true,
   accountMenu = true,
   dockToggles = [],
   layoutEditing = false,
@@ -29,6 +30,7 @@ let {
 }: {
   user?: User | null;
   header?: boolean;
+  brand?: boolean;
   accountMenu?: AppShellAccountMenu;
   dockToggles?: DockToggle[];
   layoutEditing?:
@@ -53,6 +55,7 @@ const nav: ShellNavItem[] = [
 </script>
 
 <AppShell
+  {brand}
   {title}
   {homeHref}
   {nav}

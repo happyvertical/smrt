@@ -12,7 +12,10 @@ export interface RangeSliderValue {
 }
 
 export interface SegmentedControlOption extends ControlOption {
+  /** A preset or registered icon name. */
   icon?: string;
+  /** A custom SVG path (24x24) when no named icon fits. */
+  iconPath?: string;
 }
 
 /** What `CameraCapture` and `SignaturePad` hand to `onCapture`. */

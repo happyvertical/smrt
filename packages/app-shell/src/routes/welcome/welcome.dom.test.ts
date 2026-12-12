@@ -1,7 +1,9 @@
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { TemplateSummary } from '#lib/templates/catalog.js';
 import { page } from '../../test/app-state.ts';
 import Page from './+page.svelte';
+import WelcomeHarness from './WelcomeHarness.svelte';
 
 const navigation = vi.hoisted(() => ({
   goto: vi.fn(async () => {}),
@@ -16,33 +18,277 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-it('keeps Fresh selected and completes onboarding before opening a spreadsheet import', async () => {
-  page.url = new URL('http://localhost/welcome?step=2');
-  const send = vi.fn(
-    async () => new Response(JSON.stringify({ onboarding: 'fresh' })),
-  );
+const TEMPLATES: TemplateSummary[] = [
+  {
+    id: 'contacts',
+    name: 'Contacts',
+    description: 'Keep the people and organizations you work with.',
+    icon: 'people',
+    source: 'shipped',
+    models: [{ name: 'Contact', label: 'Contacts', fields: ['Name', 'Email'] }],
+  },
+  {
+    id: 'appointments',
+    name: 'Appointments',
+    description: 'Keep a calendar of who is coming and when.',
+    icon: 'calendar',
+    source: 'shipped',
+    models: [{ name: 'Appointment', label: 'Appointments', fields: ['Day'] }],
+  },
+];
+const XLSX_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// One fetch stub for the whole step: the AI-state read, onboarding, the
+// importer, the template command and the waiting changes.
+const stub = (configured = true) => {
+  let added = false;
+  return vi.fn(async (url: string) => {
+    if (url.startsWith('/api/shell/templates')) added = true;
+    if (url.startsWith('/api/shell/changes') && !url.includes('apply'))
+      return new Response(
+        JSON.stringify({
+          count: added ? 1 : 0,
+          cards: added ? [{ id: 'c1', status: 'active', revision: 1 }] : [],
+          digest: 'd1',
+          generation: 4,
+          checkState: 'ok',
+          canApply: true,
+          blockers: [],
+        }),
+      );
+    if (url.startsWith('/api/shell/changes/apply'))
+      return new Response(JSON.stringify({ id: 'x', status: 'applied' }));
+    if (url.startsWith('/api/shell/templates'))
+      return new Response(
+        JSON.stringify({
+          result: { status: 'change_waiting', cardId: 'c1' },
+        }),
+      );
+    if (url === '/api/shell/import')
+      return new Response(JSON.stringify({ import: {} }));
+    return new Response(
+      JSON.stringify({
+        engine: 'api',
+        apiReady: configured,
+        tools: [],
+        chatgpt: { signedIn: false, signingIn: false },
+        hosted: false,
+        onboarding: 'fresh',
+      }),
+    );
+  });
+};
+const mountStep3 = async (send: ReturnType<typeof vi.fn>, data = {}) => {
+  page.url = new URL('http://localhost/welcome?step=3');
   vi.stubGlobal('fetch', send);
-  component = mount(Page, { target: document.body });
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { templates: TEMPLATES, ...data } },
+  });
+  await settle(40);
+};
+const settle = async (ms = 0) => {
+  await new Promise((resolve) => setTimeout(resolve, ms));
   await tick();
+};
+const button = (label: RegExp | string) =>
+  [...document.querySelectorAll('button')].find((b) =>
+    typeof label === 'string'
+      ? b.textContent?.trim() === label
+      : label.test(b.textContent?.trim() ?? ''),
+  );
+const click = async (label: RegExp | string) => {
+  button(label)?.click();
+  await settle();
+};
+const dropOn = async (file: File) => {
+  const zone = document.querySelector(
+    'section[aria-label="Spreadsheet drop zone"]',
+  );
+  const event = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+  zone?.dispatchEvent(event);
+  await settle();
+};
+
+it('step 3 shows exactly three option cards and no Skip, Start or Start fresh button', async () => {
+  await mountStep3(stub());
+  const cards = [
+    ...document.querySelectorAll('.smrt-app-shell-welcome__option'),
+  ];
+  expect(cards.map((c) => c.querySelector('strong')?.textContent)).toEqual([
+    'Import data',
+    'Choose a template',
+    'Start blank and chat with the assistant',
+  ]);
+  const labels = [...document.querySelectorAll('button')].map((b) =>
+    b.textContent?.trim(),
+  );
+  expect(labels).not.toContain('Skip for now');
+  expect(labels.some((l) => /Start fresh|^Start$/.test(l ?? ''))).toBe(false);
+  expect(document.querySelector('input[type="radio"]')).toBeNull();
   expect(
-    document.querySelector<HTMLInputElement>('input[value="fresh"]')?.checked,
-  ).toBe(true);
-  expect(document.body.textContent).toContain('From a spreadsheet');
-  document
-    .querySelector<HTMLInputElement>('input[value="spreadsheet"]')
-    ?.click();
-  await tick();
-  document
-    .querySelector('form')
-    ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await tick();
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('How do you want to start');
+});
+
+it('Import data opens the drop zone sub-view; Back returns to the options', async () => {
+  await mountStep3(stub());
+  await click(/^Import data/);
+  expect(document.body.textContent).toContain(
+    'Drop a spreadsheet here, or choose a file',
+  );
+  expect(document.body.textContent).toContain(
+    'You can import spreadsheets any time later',
+  );
+  expect(
+    document.querySelectorAll('.smrt-app-shell-welcome__option'),
+  ).toHaveLength(0);
+  await click(/Back$/);
+  expect(
+    document.querySelectorAll('.smrt-app-shell-welcome__option'),
+  ).toHaveLength(3);
+});
+
+it('dropping a workbook completes onboarding, posts the file to the importer and opens /import', async () => {
+  const send = stub();
+  await mountStep3(send);
+  await click(/^Import data/);
+  const file = new File(['x'], 'plan.xlsx', { type: XLSX_TYPE });
+  await dropOn(file);
   expect(send).toHaveBeenCalledWith(
     '/api/shell/onboarding/complete?target=live',
     expect.objectContaining({ body: JSON.stringify({ start: 'fresh' }) }),
   );
-  expect(navigation.invalidateAll).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/import',
+    expect.objectContaining({
+      method: 'POST',
+      body: file,
+      headers: { 'content-type': XLSX_TYPE, 'x-file-name': 'plan.xlsx' },
+    }),
+  );
   expect(navigation.goto).toHaveBeenCalledWith('/import');
+});
+
+it('choosing a file with the picker starts the import too', async () => {
+  const send = stub();
+  await mountStep3(send);
+  await click(/^Import data/);
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(input.accept).toContain('.xlsx');
+  const file = new File(['x'], 'Budget.XLSX');
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/import',
+    expect.objectContaining({ body: file }),
+  );
+  expect(navigation.goto).toHaveBeenCalledWith('/import');
+});
+
+it('another file type gets a friendly inline error and starts nothing', async () => {
+  const send = stub();
+  await mountStep3(send);
+  await click(/^Import data/);
+  send.mockClear();
+  await dropOn(new File(['x'], 'notes.pdf', { type: 'application/pdf' }));
+  expect(send).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'Choose an Excel workbook saved as .xlsx.',
+  );
+  expect(navigation.goto).not.toHaveBeenCalled();
+});
+
+it('Choose a template lists the catalog; a detail view says what it creates; Add applies it as a change and opens the app', async () => {
+  const send = stub();
+  await mountStep3(send);
+  await click(/^Choose a template/);
+  expect(document.body.textContent).toContain('Contacts');
+  expect(document.body.textContent).toContain('Appointments');
+  await click(/^Contacts/);
+  // detail: nothing is added yet
+  expect(document.body.textContent).toContain('What this creates');
+  expect(document.body.textContent).toContain('Name, Email');
+  expect(send).not.toHaveBeenCalledWith(
+    '/api/shell/templates',
+    expect.anything(),
+  );
+  await click('Add to my app');
+  await settle(20);
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/templates',
+    expect.objectContaining({ body: JSON.stringify({ id: 'contacts' }) }),
+  );
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/changes/apply',
+    expect.objectContaining({ method: 'POST' }),
+  );
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('Back steps from a template detail to the list, then to the options', async () => {
+  await mountStep3(stub());
+  await click(/^Choose a template/);
+  await click(/^Appointments/);
+  expect(document.body.textContent).toContain('What this creates');
+  await click(/Back$/);
+  expect(document.body.textContent).toContain('Contacts');
+  expect(document.body.textContent).not.toContain('What this creates');
+  await click(/Back$/);
+  expect(
+    document.querySelectorAll('.smrt-app-shell-welcome__option'),
+  ).toHaveLength(3);
+});
+
+it('Start blank finishes into the app, opens the assistant and asks it to open the conversation', async () => {
+  const send = stub();
+  const opened = vi.fn();
+  window.addEventListener('smrt-app-shell:open-assistant', opened);
+  sessionStorage.removeItem('smrt-app-shell:assistant-kickoff');
+  await mountStep3(send);
+  await click(/^Start blank/);
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/onboarding/complete?target=live',
+    expect.objectContaining({ body: JSON.stringify({ start: 'fresh' }) }),
+  );
+  expect(send).not.toHaveBeenCalledWith('/api/shell/import', expect.anything());
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+  expect(opened).toHaveBeenCalled();
+  expect(sessionStorage.getItem('smrt-app-shell:assistant-kickoff')).toBe('1');
+  window.removeEventListener('smrt-app-shell:open-assistant', opened);
+});
+
+it('with no AI connected each option says so with a way back to step 2, and starts nothing', async () => {
+  const send = stub(false);
+  await mountStep3(send);
+  for (const label of [/^Import data/, /^Choose a template/, /^Start blank/]) {
+    await click(label);
+    expect(document.body.textContent).toContain('Connect an AI first');
+    expect(
+      document.querySelectorAll('.smrt-app-shell-welcome__option'),
+    ).toHaveLength(3);
+  }
+  expect(navigation.goto).not.toHaveBeenCalled();
+  await click('Connect an AI');
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Connect your AI');
+});
+
+it('the stepper marks a skipped Connect your AI as skipped, not done; connected shows done', async () => {
+  await mountStep3(stub(false));
+  const connect = () =>
+    [...document.querySelectorAll('nav button')].find((b) =>
+      /Connect your AI/.test(b.textContent ?? ''),
+    );
+  expect(connect()?.textContent).toContain('skipped');
+  expect(connect()?.textContent).not.toContain('done');
+  document.body.innerHTML = '';
+  await unmount(component!);
+  await mountStep3(stub(true));
+  expect(connect()?.textContent).toContain('done');
 });
 
 const hostedState = {
@@ -55,7 +301,7 @@ const hostedState = {
 };
 
 it('hosted: the connect step offers only the API key (no ChatGPT, no local tool)', async () => {
-  page.url = new URL('http://localhost/welcome');
+  page.url = new URL('http://localhost/welcome?step=2');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify(hostedState))),
@@ -72,14 +318,162 @@ it('hosted: the connect step offers only the API key (no ChatGPT, no local tool)
   expect(document.querySelector('#chatgpt')).toBeNull();
 });
 
-it('hosted: no spreadsheet start (the desktop’s workbook import is refused there)', async () => {
-  page.url = new URL('http://localhost/welcome?step=2');
+it('hosted: no Import data card (the desktop’s workbook import is refused there)', async () => {
+  page.url = new URL('http://localhost/welcome?step=3');
+  vi.stubGlobal('fetch', stub());
   component = mount(Page, {
     target: document.body,
-    props: { data: { hosted: true } },
+    props: { data: { hosted: true, templates: TEMPLATES } },
   });
+  await settle();
+  expect(document.body.textContent).toContain('Choose a template');
+  expect(document.body.textContent).not.toContain('Import data');
+});
+
+it('step 1 is the look picker with a preselected default: Continue from first load, never Skip, and the stepper moves between steps', async () => {
+  page.url = new URL('http://localhost/welcome');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({}))),
+  );
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
   await tick();
-  expect(document.body.textContent).toContain('Fresh');
-  expect(document.body.textContent).not.toContain('From a spreadsheet');
-  expect(document.querySelector('input[value="spreadsheet"]')).toBeNull();
+  const text = () => document.body.textContent ?? '';
+  const headBtn = () =>
+    [...document.querySelectorAll('button')].filter((b) =>
+      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
+    );
+  expect(text()).toContain('Choose a look');
+  expect(text()).not.toMatch(/Step \d of \d/);
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Choose a look');
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue →']);
+  expect(
+    [...document.querySelectorAll('button')].some((b) =>
+      /^(Next|Back)$/.test(b.textContent?.trim() ?? ''),
+    ),
+  ).toBe(false);
+  // a valid default is already selected: scheme and look
+  expect(
+    document.querySelectorAll('input[type="radio"]:checked').length,
+  ).toBeGreaterThanOrEqual(1);
+  document.querySelector<HTMLInputElement>('input[value="glass"]')?.click();
+  await tick();
+  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue →']);
+  headBtn()[0].click();
+  await tick();
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Connect your AI');
+});
+
+it('the colour row picks a palette (Continue stays) and is off for the happyvertical look', async () => {
+  page.url = new URL('http://localhost/welcome');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({}))),
+  );
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
+  await tick();
+  const radios = () => [
+    ...document.querySelectorAll<HTMLInputElement>(
+      'input[name="theme-palette"]',
+    ),
+  ];
+  expect(radios().map((r) => r.value)).toEqual([
+    'blue',
+    'violet',
+    'teal',
+    'green',
+    'orange',
+    'rose',
+  ]);
+  expect(
+    [...document.querySelectorAll('label')].some(
+      (l) => l.textContent?.trim() === 'Violet',
+    ),
+  ).toBe(true);
+  const button = () =>
+    [...document.querySelectorAll('button')].find((b) =>
+      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
+    );
+  expect(button()?.textContent?.trim()).toBe('Continue →');
+  expect(radios().find((r) => r.checked)?.value).toBe('blue');
+  radios()
+    .find((r) => r.value === 'rose')
+    ?.click();
+  await tick();
+  expect(button()?.textContent?.trim()).toBe('Continue →');
+  expect(document.documentElement.getAttribute('data-palette')).toBe('rose');
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    true,
+  );
+  document
+    .querySelector<HTMLInputElement>('input[value="happyvertical"]')
+    ?.click();
+  await tick();
+  expect(radios().every((r) => r.closest('fieldset')?.disabled)).toBe(true);
+  expect(document.body.textContent).toContain('keeps its own colours');
+});
+
+const mountStep2 = async (configured: boolean) => {
+  page.url = new URL('http://localhost/welcome?step=2');
+  vi.stubGlobal('fetch', stub(configured));
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
+  await settle(60);
+};
+const footer = () =>
+  [...document.querySelectorAll('.smrt-app-shell-welcome__footer button')].map(
+    (b) => b.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+
+it('step 2 with an AI connected: ← Back bottom-left, primary Continue → bottom-right, no Skip', async () => {
+  await mountStep2(true);
+  expect(footer()).toEqual(['← Back', 'Continue →']);
+  const continueButton = [
+    ...document.querySelectorAll('.smrt-app-shell-welcome__footer button'),
+  ].at(-1)!;
+  expect(continueButton.classList.contains('smrt-app-shell__btn-primary')).toBe(
+    true,
+  );
+  (continueButton as HTMLButtonElement).click();
+  await settle();
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('How do you want to start');
+});
+
+it('step 2 with nothing connected: ← Back and Skip for now, no Continue', async () => {
+  await mountStep2(false);
+  expect(footer()).toEqual(['← Back', 'Skip for now']);
+});
+
+it('step 2 Back returns to Choose a look', async () => {
+  await mountStep2(false);
+  await click(/Back$/);
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Choose a look');
 });

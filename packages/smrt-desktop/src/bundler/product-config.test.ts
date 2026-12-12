@@ -82,6 +82,13 @@ describe('parseProductConfig', () => {
     expect(parse(null).accent).toBeUndefined();
   });
 
+  it('accepts a built-in theme preset as the product default and refuses any other name', () => {
+    expect(parse({ theme: 'material' }).theme).toBe('material');
+    expect(parse(null).theme).toBeUndefined();
+    for (const bad of ['neon', 'Material', '', 3, null])
+      expect(() => parse({ theme: bad })).toThrow();
+  });
+
   it('refuses a malformed accent, a dark accent alone, and a manual that does not ship', () => {
     for (const bad of [
       { accent: 'teal' },

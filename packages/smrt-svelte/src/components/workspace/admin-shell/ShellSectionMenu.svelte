@@ -272,7 +272,7 @@ function onmove(move: SortableItemMove<SortableItem>): void {
     align-items: center;
     gap: var(--smrt-spacing-3);
     min-inline-size: 0;
-    min-block-size: var(--smrt-control-target-min, 2rem);
+    min-block-size: max(var(--smrt-control-height-small, 2rem), var(--smrt-control-target-min, 0rem));
   }
   /* The whole row follows the link; actions sit above the stretched target. */
   .smrt-section-menu__link::after {

@@ -424,7 +424,11 @@ and the attention count; `accentDark` is an optional dark-mode variant (it needs
 `accent`). The bundler sets `SMRT_APP_SHELL_ACCENT` and
 `SMRT_APP_SHELL_ACCENT_DARK` for the sidecar; the shell keeps its neutral
 backgrounds, surfaces, text and borders and ignores a colour that cannot meet
-text contrast in its mode. `manual` is an app-relative directory of Markdown
+text contrast in its mode. `theme` is the product's default look: one of the
+shell's theme presets (`smrt`, `material`, `studio`, `glass`, `happyvertical`;
+default `smrt`). The bundler sets `SMRT_APP_SHELL_THEME` for the sidecar; the
+owner's own choice (welcome step, Settings > Appearance) replaces it, and the
+light/dark scheme keeps following the computer. `manual` is an app-relative directory of Markdown
 chapters (one `.md` file per chapter) that is the product's Help; list its files
 in `runtimeFiles` so they ship. The bundler sets `SMRT_APP_SHELL_MANUAL_DIR`
 relative to the sidecar's working directory. A product with no `manual` has no

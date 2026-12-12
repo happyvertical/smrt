@@ -2,8 +2,8 @@
  * SMRT Theme
  *
  * Dark-first "engineering instrument panel" theme adapted from the
- * happyvertical.com workbench look: near-black surfaces, an amber signal
- * accent (`#ff7a1a`), hairline outlines, deep low shadows, and a
+ * happyvertical.com workbench look: near-black surfaces, a blue signal
+ * accent (`#78afff` dark, `#1d4ed8` light), hairline outlines, deep low shadows, and a
  * Space Grotesk / Inter / JetBrains Mono type stack.
  *
  * Depth is calm: two-layer shadows (contact + short ambient) and graphite surface
@@ -16,6 +16,7 @@
  */
 
 import { baselineTokens, opaqueGlass } from '../derive.js';
+import { roleColors } from '../role-colors.js';
 import {
   borderRadiusScale,
   darkInsetHighlight,
@@ -41,52 +42,11 @@ const DISPLAY_FONT = '"Space Grotesk", system-ui, -apple-system, sans-serif';
 /**
  * SMRT light color palette.
  *
- * The instrument aesthetic is dark-first; the light scheme keeps the amber
- * signal (darkened to `#e35d12` for contrast on white) over cool paper greys,
- * mirroring happyvertical.com's `[data-theme='light']` workbench.
+ * The instrument aesthetic is dark-first; the light scheme uses the blue
+ * signal (`#1d4ed8`, white text at 6.7:1) over cool paper greys.
  */
 const lightColors: ColorPalette = {
-  // Primary - Signal amber (darkened for light-surface contrast)
-  primary: '#e35d12',
-  onPrimary: '#ffffff',
-  primaryContainer: '#ffe6d4',
-  onPrimaryContainer: '#7a2e00',
-
-  // Secondary - Cool slate
-  secondary: '#5b6470',
-  onSecondary: '#ffffff',
-  secondaryContainer: '#e7eaee',
-  onSecondaryContainer: '#2a2f37',
-
-  // Tertiary - SMRT violet (happyvertical's per-product accent for the framework)
-  tertiary: '#6b4eff',
-  onTertiary: '#ffffff',
-  tertiaryContainer: '#e7e0ff',
-  onTertiaryContainer: '#3a2b8c',
-
-  // Info - Steel blue, distinct from the amber signal and the violet tertiary
-  info: '#2c6a96',
-  onInfo: '#ffffff',
-  infoContainer: '#dcebf5',
-  onInfoContainer: '#0f3149',
-
-  // Error
-  error: '#c0362c',
-  onError: '#ffffff',
-  errorContainer: '#fbe0dd',
-  onErrorContainer: '#6b1109',
-
-  // Warning
-  warning: '#b06a00',
-  onWarning: '#ffffff',
-  warningContainer: '#ffedd0',
-  onWarningContainer: '#6b4200',
-
-  // Success
-  success: '#0f7a5f',
-  onSuccess: '#ffffff',
-  successContainer: '#d7f2e8',
-  onSuccessContainer: '#043a2c',
+  ...roleColors.light,
 
   // Surface - Cool paper greys
   surface: '#ffffff',
@@ -113,10 +73,8 @@ const lightColors: ColorPalette = {
   outline: '#7c7f85',
   outlineVariant: '#dfe3e8',
 
-  // Inverse
   inverseSurface: '#14171c',
   inverseOnSurface: '#f4f6f8',
-  inversePrimary: '#ff7a1a',
 
   // Effects
   shadow: 'rgba(20, 26, 36, 0.28)',
@@ -127,50 +85,10 @@ const lightColors: ColorPalette = {
  * SMRT dark color palette (default).
  *
  * Near-black engineering surfaces (`#0b0c0e` base, `#121417` panels) with the
- * full-strength amber signal `#ff7a1a` and hairline outlines.
+ * blue signal `#78afff` and hairline outlines.
  */
 const darkColors: ColorPalette = {
-  // Primary - Signal amber
-  primary: '#ff7a1a',
-  onPrimary: '#1a0e02',
-  primaryContainer: '#2a1a0c',
-  onPrimaryContainer: '#ffb784',
-
-  // Secondary - Cool slate
-  secondary: '#9aa3af',
-  onSecondary: '#14171c',
-  secondaryContainer: '#23272e',
-  onSecondaryContainer: '#e6e9ee',
-
-  // Tertiary - SMRT violet
-  tertiary: '#b9a8ff',
-  onTertiary: '#241a4d',
-  tertiaryContainer: '#2a2350',
-  onTertiaryContainer: '#ddd4ff',
-
-  // Info - Steel blue, distinct from the amber signal and the violet tertiary
-  info: '#6fa8d6',
-  onInfo: '#08202f',
-  infoContainer: '#162a39',
-  onInfoContainer: '#b5d6ee',
-
-  // Error
-  error: '#ff6b6b',
-  onError: '#2a0a0a',
-  errorContainer: '#3a1414',
-  onErrorContainer: '#ffc4c4',
-
-  // Warning
-  warning: '#ffb020',
-  onWarning: '#1a0e02',
-  warningContainer: '#3a2a0c',
-  onWarningContainer: '#ffd9a3',
-
-  // Success
-  success: '#3fb98f',
-  onSuccess: '#00261c',
-  successContainer: '#103a30',
-  onSuccessContainer: '#7fd9be',
+  ...roleColors.dark,
 
   // Surface - Near-black instrument panels
   surface: '#121417',
@@ -195,10 +113,8 @@ const darkColors: ColorPalette = {
   outline: '#70747b',
   outlineVariant: '#23272e',
 
-  // Inverse
   inverseSurface: '#edeff2',
   inverseOnSurface: '#14171c',
-  inversePrimary: '#b34d00',
 
   // Effects
   shadow: 'rgba(0, 0, 0, 0.8)',

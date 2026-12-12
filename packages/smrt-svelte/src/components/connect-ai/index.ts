@@ -8,4 +8,8 @@ export {
   toolAction,
   visibleTools,
 } from './client.js';
-export type { ConnectAiClient, ConnectAiState } from './types.js';
+export type {
+  ConnectAiClient,
+  ConnectAiLocalServer,
+  ConnectAiState,
+} from './types.js';

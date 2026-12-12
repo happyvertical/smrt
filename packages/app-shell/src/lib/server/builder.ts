@@ -80,6 +80,30 @@ async function recordPreview(
 }
 
 /**
+ * Several commands as ONE change waiting (a template from the catalog): the
+ * same card a workbook import or an assistant change makes, so the usual check,
+ * Apply and History undo all apply. Nothing reaches the live app here.
+ */
+export async function addCommandsCard(
+  commands: Command[],
+  summary: string,
+  owner: Principal,
+  source: CommandSource = 'api',
+) {
+  const waiting = await addChangeCard(
+    { commands, source: source === 'assistant' ? 'assistant' : 'api', summary },
+    owner.id,
+  );
+  return {
+    ...waiting.result,
+    status: 'change_waiting' as const,
+    waiting: true as const,
+    cardId: waiting.cardId,
+    count: waiting.count,
+  };
+}
+
+/**
  * Run a command for the verified owner. Never passes `approved` (see approvals.ts).
  *
  * Every structural command (including loadRecords, extractModel and

@@ -43,7 +43,11 @@ import { onDestroy, onMount, tick, untrack } from 'svelte';
 import ApprovalCard from '#lib/components/ApprovalCard.svelte';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import type { OwnerProfile } from '#lib/ui/format.js';
-import { ASSISTANT_STATUS_EVENT } from '#lib/ui/layout.js';
+import {
+  ASSISTANT_KICKOFF_EVENT,
+  ASSISTANT_STATUS_EVENT,
+  takeAssistantKickoff,
+} from '#lib/ui/layout.js';
 import { createLocalizedReports } from '#lib/ui/reports.js';
 import type { ApprovalView, ChangesState } from '#lib/ui/types.js';
 import { createLocalizedAssistantClient } from './client.js';
@@ -162,8 +166,17 @@ onMount(() => {
  * reload, #5608). Runs once the load succeeds; a failed load tries again at
  * the next open. A chat the owner already started here is never replaced.
  */
-async function reopenLatest() {
-  if (loadedOnce || loading) return;
+let reopening: Promise<void> | null = null;
+function reopenLatest(): Promise<void> {
+  // A second caller (the open effect while the mount's load runs) waits for
+  // the same load, so nothing acts on a thread that has not arrived yet.
+  if (loadedOnce) return Promise.resolve();
+  reopening ??= loadLatest().finally(() => {
+    reopening = null;
+  });
+  return reopening;
+}
+async function loadLatest() {
   loading = true;
   const epoch = chatEpoch;
   try {
@@ -193,10 +206,28 @@ async function reopenLatest() {
 
 onMount(() => void reopenLatest());
 
+// The welcome step "Start blank and chat" asks the assistant to open the
+// conversation: one localized opening message into an empty thread, so the
+// assistant's first reply asks what the owner wants to build. Never into an
+// existing conversation, never while a turn runs or the assistant is unavailable.
+async function kickoff() {
+  if (!open) return;
+  if (dock.running || dock.items.length > 0) return;
+  if (dock.availability === 'unavailable') return;
+  if (!takeAssistantKickoff()) return;
+  await submit(shellT(ShellM['app_shell.assistant_panel.kickoff_message']));
+}
+onMount(() => {
+  const ask = () => void activate(false);
+  window.addEventListener(ASSISTANT_KICKOFF_EVENT, ask);
+  return () => window.removeEventListener(ASSISTANT_KICKOFF_EVENT, ask);
+});
+
 async function activate(focus: boolean) {
   await refreshStatus();
   await reopenLatest();
   await tick();
+  void kickoff();
   if (focus) field?.focus();
   scrollDown();
 }

@@ -83,6 +83,8 @@ export interface EngineCatalog {
   placementItems?: readonly string[];
   /** Theme preset names; default {@link DEFAULT_THEME_PRESETS}. */
   themePresets?: readonly string[];
+  /** Theme palette ids, built-in plus host-registered; default {@link DEFAULT_THEME_PALETTES}. */
+  themePalettes?: readonly string[];
   /** ISO 4217 codes; default any three capital letters. */
   currencies?: readonly string[];
   /** Default {@link COMMERCE_SETTING_TARGETS}. */
@@ -126,6 +128,8 @@ export interface CommandInputs {
   };
   set_theme: {
     preset?: string;
+    /** A palette id; `null` returns to the app's default palette. */
+    palette?: string | null;
     primary?: string;
     colorScheme?: 'light' | 'dark' | 'system';
     fontFamily?: string | null;
@@ -224,6 +228,7 @@ export interface PlanSnapshot {
   theme: {
     text: string;
     preset: string | null;
+    palette: string | null;
     primary: string | null;
     colorScheme: string;
     borderRadius: string | null;

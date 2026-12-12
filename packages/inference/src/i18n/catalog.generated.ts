@@ -50,6 +50,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'API key:',
     },
     {
+      key: 'inference.interface.api_key_label',
+      locale: 'en',
+      template: 'API key',
+    },
+    {
       key: 'inference.interface.app',
       locale: 'en',
       template: 'App',
@@ -139,6 +144,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.default_tier',
       locale: 'en',
       template: 'default tier',
+    },
+    {
+      key: 'inference.interface.default_tier_label',
+      locale: 'en',
+      template: 'Default tier',
     },
     {
       key: 'inference.interface.env_transcripts',
@@ -260,6 +270,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.model',
       locale: 'en',
       template: 'Model',
+    },
+    {
+      key: 'inference.interface.more_options',
+      locale: 'en',
+      template: 'More options',
     },
     {
       key: 'inference.interface.move_down',

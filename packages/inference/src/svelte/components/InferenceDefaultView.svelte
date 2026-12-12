@@ -1,5 +1,7 @@
 <script lang="ts">
+import { Field, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
 import {
   translateInferenceText,
   withInferencePresentation,
@@ -48,6 +50,14 @@ interface InferenceDefaultViewProps {
     request: InferenceConnectionRequest,
   ) => Promise<InferenceTestResultView>;
   onDiscoverModels?: () => void;
+  /** Offer "Hosted by this app" (needs an operator gateway). Default `true`. */
+  hostedModeAvailable?: boolean;
+  /**
+   * The first-run wizard layout: provider, key, a primary Save and a secondary
+   * Test connection, with base URL, model and tier behind "More options".
+   * Always the bring-your-own-key mode; one Save stores the choices and the key.
+   */
+  compact?: boolean;
 }
 
 const {
@@ -59,6 +69,8 @@ const {
   onSaveKey,
   onTestConnection,
   onDiscoverModels,
+  hostedModeAvailable = true,
+  compact = false,
 }: InferenceDefaultViewProps = $props();
 
 const MODE_LABELS: Record<InferenceSettingsMode, string> = {
@@ -80,6 +92,14 @@ let keyError = $state<string | null>(null);
 let testing = $state(false);
 let testResult = $state<InferenceTestResultView | null>(null);
 
+// A desktop host has no gateway to be hosted by: hide the choice unless it is
+// already the saved mode, so the group is never left with nothing selected.
+const modeOptions = $derived(
+  INFERENCE_SETTINGS_MODES.filter(
+    (option) =>
+      option !== 'hosted' || hostedModeAvailable || defaults.mode === 'hosted',
+  ),
+);
 const needsProvider = $derived(mode === 'byo' || mode === 'local');
 const visibleProviders = $derived(
   mode === 'local' ? providers.filter((option) => option.local) : providers,
@@ -137,6 +157,38 @@ async function saveKey(event: SubmitEvent): Promise<void> {
   }
 }
 
+let moreOpen = $state(false);
+let compactKey = $state('');
+
+async function saveCompact(event: SubmitEvent): Promise<void> {
+  event.preventDefault();
+  keyError = null;
+  const key = compactKey;
+  if (!provider || (!key.trim() && !keySet)) return;
+  // Clear first: the typed key must not outlive this call in component state.
+  compactKey = '';
+  if (onSaveDefaults) {
+    const change: InferenceDefaultsChange = {
+      mode: 'byo',
+      defaultTier,
+      provider,
+    };
+    if (baseUrl.trim()) change.baseUrl = baseUrl.trim();
+    if (model.trim()) change.model = model.trim();
+    await (onSaveDefaults(change) as void | Promise<void>);
+  }
+  if (!key.trim() || !onSaveKey) return;
+  const change: InferenceKeyChange = { provider, key };
+  if (selected?.kind === 'preset') change.preset = selected.id;
+  if (baseUrl.trim()) change.baseUrl = baseUrl.trim();
+  try {
+    await onSaveKey(change);
+    keySavedFor = provider;
+  } catch {
+    keyError = M['inference.interface.the_key_was_not_saved'];
+  }
+}
+
 async function testConnection(): Promise<void> {
   if (!onTestConnection) return;
   testing = true;
@@ -158,11 +210,67 @@ async function testConnection(): Promise<void> {
 }
 </script>
 
+{#if compact}
+<div class="smrt-inference-default-view__root" data-testid="inference-default-view" data-smrt-component="InferenceDefaultView" data-variant="compact">
+  <form class="smrt-inference-default-view__form" onsubmit={saveCompact} autocomplete="off" data-testid="inference-choices-form">
+    <Field label={t(M["inference.interface.provider"])}>
+      <Select name="provider" bind:value={provider} disabled={busy}>
+        <option value="">{t(M["inference.interface.choose_a_provider"])}</option>
+        {#each providers as option (option.id)}
+          <option value={option.id}>{option.label}</option>
+        {/each}
+      </Select>
+    </Field>
+    {#if provider && (selected?.requiresApiKey ?? true)}
+      <Field label={keySet ? t(M["inference.interface.replace_key"]) : t(M["inference.interface.api_key_label"])} hint={t(M["inference.interface.the_key_is_stored_on_the_server_and_only_ever_sent_to_this_provider_s_endpoint"])}>
+        <Input name="apiKey" type="password" autocomplete="off" spellcheck={false} bind:value={compactKey} disabled={busy || !onSaveKey} />
+      </Field>
+    {/if}
+    <button type="button" class="smrt-inference-default-view__more" aria-expanded={moreOpen} onclick={() => (moreOpen = !moreOpen)}>
+      {t(M["inference.interface.more_options"])}
+    </button>
+    {#if moreOpen}
+      <div class="smrt-inference-default-view__more-body">
+        <Field label={t(M["inference.interface.base_url"])}>
+          <Input name="baseUrl" type="url" bind:value={baseUrl} placeholder={selected?.baseUrl ?? t(M["inference.interface.provider_default"])} disabled={busy} />
+        </Field>
+        <Field label={t(M["inference.interface.model"])}>
+          <Input name="model" bind:value={model} disabled={busy} />
+        </Field>
+        <Field label={t(M["inference.interface.default_tier_label"])}>
+          <Select name="defaultTier" bind:value={defaultTier} disabled={busy}>
+            {#each INFERENCE_SETTINGS_TIERS as tier (tier)}
+              <option value={tier}>{tierLabel(tier, t)}</option>
+            {/each}
+          </Select>
+        </Field>
+      </div>
+    {/if}
+    <div class="smrt-inference-default-view__actions" data-smrt-part="actions">
+      <Button type="submit" variant="primary" disabled={busy || !provider || (!keySet && !compactKey.trim())}>{t(M["inference.interface.save"])}</Button>
+      {#if onTestConnection}
+        <Button type="button" variant="secondary" onclick={testConnection} disabled={busy || testing || !provider}>
+          {testing ? t(M["inference.interface.testing"]) : t(M["inference.interface.test_connection"])}
+        </Button>
+      {/if}
+    </div>
+    {#if testResult}
+      <p class="smrt-inference-default-view__result" role="status" class:smrt-inference-default-view__result-ok={testResult.reachable} data-testid="inference-test-result">
+        {testResult.reachable ? t(M["inference.interface.connected"]) : testResult.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.test_failed"])}:
+        {translateInferenceText(testResult.detail, t, testResult, "detail")}
+      </p>
+    {/if}
+    {#if keyError}
+      <p class="smrt-inference-default-view__result" role="alert">{t(keyError)}</p>
+    {/if}
+  </form>
+</div>
+{:else}
 <div class="smrt-inference-default-view__root" data-testid="inference-default-view" data-smrt-component="InferenceDefaultView">
   <form class="smrt-inference-default-view__form" data-smrt-part="field" onsubmit={saveChoices} data-testid="inference-choices-form">
     <fieldset class="smrt-inference-default-view__modes" data-smrt-part="list" disabled={busy}>
       <legend>{t(M["inference.interface.inference"])}</legend>
-      {#each INFERENCE_SETTINGS_MODES as option (option)}
+      {#each modeOptions as option (option)}
         <label class="smrt-inference-default-view__radio" data-smrt-part="control">
           <input type="radio" name="mode" value={option} bind:group={mode} />
           {t(MODE_LABELS[option])}
@@ -278,6 +386,7 @@ async function testConnection(): Promise<void> {
     {/key}
   {/if}
 </div>
+{/if}
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
@@ -328,13 +437,35 @@ async function testConnection(): Promise<void> {
   .smrt-inference-default-view__link {
     align-self: flex-start;
   }
+  .smrt-inference-default-view__more-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--smrt-spacing-3, 0.75rem);
+  }
   .smrt-inference-default-view__hint,
   .smrt-inference-default-view__result {
     margin: 0;
   }
+  .smrt-inference-default-view__more {
+    align-self: flex-start;
+    padding: 0;
+    cursor: pointer;
+  }
 }
 
 @layer smrt.theme {
+  .smrt-inference-default-view__more {
+    border: 0;
+    background: none;
+    color: var(--smrt-color-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+  }
+  .smrt-inference-default-view__more:focus-visible {
+    outline: medium solid var(--smrt-color-primary);
+    outline-offset: 0.125rem;
+  }
   .smrt-inference-default-view__modes {
     border: none;
   }

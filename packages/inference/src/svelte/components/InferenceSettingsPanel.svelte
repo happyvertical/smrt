@@ -101,6 +101,13 @@ export interface InferenceSettingsPanelProps {
    */
   appEditable?: boolean;
   /**
+   * Whether "Hosted by this app" is offered. It only works with an operator's
+   * gateway (a cloud deployment); a desktop host sets this `false` so the
+   * choice is not offered there. A saved `hosted` mode stays visible. Default
+   * `true`.
+   */
+  hostedModeAvailable?: boolean;
+  /**
    * The host's transcript route for a Usage-tab row (#4781). Rows with
    * stored transcripts link their count and evaluation labels there; the panel
    * renders no transcript content.
@@ -167,6 +174,7 @@ const {
   historyCostBasisCaption,
   transcripts = null,
   appEditable = false,
+  hostedModeAvailable = true,
   transcriptHref,
   scope = 'app',
   advancedOpen = false,
@@ -282,6 +290,7 @@ function localizedLevel(level: string | undefined): string {
           {onSaveKey}
           {onTestConnection}
           {onDiscoverModels}
+          {hostedModeAvailable}
         />
       {/key}
 
@@ -437,13 +446,52 @@ function localizedLevel(level: string | undefined): string {
   .smrt-inference-settings-panel__hint {
     margin: 0;
   }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component])) {
+    min-block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-control-target-min, 0rem));
+    padding: var(--smrt-spacing-2, 0.5rem) var(--smrt-spacing-4, 1rem);
+    cursor: pointer;
+  }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):disabled) {
+    cursor: not-allowed;
+  }
 }
 
 @layer smrt.theme {
+  /* The panel and its sections use plain <button>s: give them the theme's
+     control shape. smrt-ui components inside keep their own. */
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component])) {
+    border: 1px solid var(--smrt-color-outline);
+    border-radius: var(--smrt-control-radius, 0.5rem);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+    font: inherit;
+    font-weight: var(--smrt-control-weight, 500);
+  }
+  .smrt-inference-settings-panel__root :global(button[type='submit']:not([data-smrt-component])) {
+    border-color: var(--smrt-color-primary);
+    background: var(--smrt-color-primary);
+    color: var(--smrt-color-on-primary);
+  }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):hover:not(:disabled)) {
+    filter: brightness(1.1);
+  }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):focus-visible) {
+    outline: 2px solid var(--smrt-color-primary);
+    outline-offset: 2px;
+  }
+  .smrt-inference-settings-panel__root :global(button:not([data-smrt-component]):disabled) {
+    opacity: var(--smrt-state-disabled, 0.55);
+  }
   .smrt-inference-settings-panel__tabs {
     border-bottom: var(--smrt-hairline);
   }
-  .smrt-inference-settings-panel__tabs [aria-selected='true'] {
+  .smrt-inference-settings-panel__tabs button[role='tab'] {
+    border-color: transparent;
+    border-radius: var(--smrt-control-radius, 0.5rem) var(--smrt-control-radius, 0.5rem) 0 0;
+    background: transparent;
+  }
+  .smrt-inference-settings-panel__tabs button[aria-selected='true'] {
+    border-block-end: 2px solid var(--smrt-color-primary);
     font-weight: 600;
   }
   .smrt-inference-settings-panel__flash {

@@ -242,6 +242,14 @@ export interface ProductConfig {
   readonly accent?: string;
   readonly accentDark?: string;
   /**
+   * The product's default look: one of the app shell's built-in theme presets
+   * (`smrt`, `material`, `studio`, `glass`, `happyvertical`). An owner's own
+   * choice (the welcome step, Settings > Appearance) replaces it; the colour
+   * scheme keeps following the computer. Handed to the shell as
+   * `SMRT_APP_SHELL_THEME`.
+   */
+  readonly theme?: string;
+  /**
    * The product's Help: a portable app-relative directory of Markdown chapters.
    * Its files must be listed in `runtimeFiles` so they ship in the bundle.
    */
@@ -668,6 +676,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'runtimeFiles',
         'accent',
         'accentDark',
+        'theme',
         'manual',
         'icons',
         'updaterPublicKey',
@@ -729,6 +738,10 @@ export function parseProductConfig(text: string): ProductConfig {
   }
 
   const hexColor = /^#[0-9a-fA-F]{6}$/;
+  // The app shell's theme presets (`@happyvertical/smrt-ui` ThemePreset).
+  const themes = ['smrt', 'material', 'studio', 'glass', 'happyvertical'];
+  if (record.theme !== undefined && !themes.includes(String(record.theme)))
+    bad('theme');
   if (record.accent !== undefined && !hexColor.test(String(record.accent)))
     bad('accent');
   if (record.accentDark !== undefined) {
@@ -803,6 +816,7 @@ export function parseProductConfig(text: string): ProductConfig {
     ...(record.accentDark === undefined
       ? {}
       : { accentDark: record.accentDark as string }),
+    ...(record.theme === undefined ? {} : { theme: record.theme as string }),
     ...(record.manual === undefined ? {} : { manual: record.manual as string }),
     ...(record.icons === undefined
       ? {}

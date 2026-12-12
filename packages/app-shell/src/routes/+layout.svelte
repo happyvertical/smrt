@@ -3,12 +3,14 @@ import { AppShell } from '@happyvertical/smrt-svelte/app';
 import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
 import { ToastViewport, toaster } from '@happyvertical/smrt-ui';
 import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
+import { themeScript } from '@happyvertical/smrt-ui/themes';
 import { onMount, untrack } from 'svelte';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { M as ShellM } from '../i18n/messages.js';
 import '#lib/ui/ui.css';
 import AssistantPanel from '#lib/assistant/AssistantPanel.svelte';
+import AppearanceSync from '#lib/components/AppearanceSync.svelte';
 import AttentionLink from '#lib/components/AttentionLink.svelte';
 import ChangesPill from '#lib/components/ChangesPill.svelte';
 import LimitNotices from '#lib/components/LimitNotices.svelte';
@@ -27,9 +29,15 @@ import {
 import { LiveUpdates } from '#lib/ui/live.svelte.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import { createLocalizedSignOut } from '#lib/ui/sign-out.js';
+import { appearanceScript } from '#lib/ui/theme.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
+// The element is assembled from pieces: a literal closing script tag inside a
+// component's script block would end it.
+const lookScript = $derived(
+  `<${'script'}>${appearanceScript(data.appearance)}${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, ...(data.appearance.palette ? { palette: data.appearance.palette } : {}) })}</${'script'}>`,
+);
 const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
 const shellT = localeStore.t;
 const { changesApi } = $derived(
@@ -132,6 +140,13 @@ $effect(() => {
 const onboarding = $derived(
   !data.onboardingComplete || page.url.pathname === '/welcome',
 );
+// The attention and changes links (they lived in the header band) sit with the sidebar.
+// The setup and welcome pages are focused flows: no sidebar, rail, edge toggles
+// or tab bar. Chrome returns as soon as the owner leaves them.
+const focused = $derived(
+  page.route.id?.startsWith('/setup') || page.route.id?.startsWith('/welcome'),
+);
+const showStatusLinks = $derived(isOwner && !plugin && !onboarding);
 const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
 // The chat column's open/closed choice, kept per owner on this device.
 const openKey = $derived(assistantOpenKey(data.session.user?.id));
@@ -184,17 +199,23 @@ onMount(() => {
 </script>
 
 {#snippet headerEnd()}
-  {#if isOwner && !plugin && !onboarding}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
-  {#if isOwner && !plugin && !onboarding}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
+  {#if showStatusLinks}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
+  {#if showStatusLinks}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
 {/snippet}
 
 <svelte:head>
   <!-- The product accent (config): validated hex only, built on the server. -->
   {@html accentStyleTag(data.accentCss)}
+  <!-- The look (the owner's choice over the product's default theme), stamped
+       before first paint: validated preset and scheme names only. -->
+  {@html lookScript}
 </svelte:head>
 
+<a class="smrt-app-shell-layout__skip" href="#smrt-admin-shell-main">{shellT(ShellM["app_shell.layout.skip_to_main"])}</a>
 <AppShell
   i18n={data.i18n}
+  preset={data.appearance.preset}
+  colorScheme={data.appearance.colorScheme}
   storageKey={shellStorageKey(data.session.user?.id)}
   title={data.description?.name ?? data.productName ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}
@@ -209,7 +230,7 @@ onMount(() => {
   config={{ left: { initial: 'collapsed' } }}
   sidebarFooterDivider={false}
   phoneTabBar
-  chrome={!page.route.id?.startsWith('/setup')}
+  chrome={!focused}
   panelEnabled={plan.chat}
   panelLabel={shellT(ShellM["app_shell.layout.assistant"])}
   panelSide="end"
@@ -222,13 +243,16 @@ onMount(() => {
         unavailableLabel: shellT(ShellM["app_shell.layout.voice_mode_is_not_available_yet"]),
       }
     : false}
-  slots={{ 'header.end': headerEnd }}
+  slots={showStatusLinks ? { 'leftSidebar.header': headerEnd } : undefined}
+  header={false}
+  brand={false}
   bind:panelOpen
 >
   {#snippet panel({ open })}
     <AssistantPanel {open} owner={data.session.user} changes={data.changes} definition={data.description ?? undefined} onapply={applyFromChat} />
   {/snippet}
   {#if isOwner && !plugin && !onboarding}<LimitNotices notices={data.limitNotices} />{/if}
+  {#if isOwner}<AppearanceSync />{/if}
   {@render children()}
   <!-- Screen readers hear changes made elsewhere (the assistant, another tab). -->
   <div class="smrt-app-shell-layout__sr-only" aria-live="polite" role="status" data-smrt-part="label">{live.announcement}</div>
@@ -242,6 +266,17 @@ onMount(() => {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-app-shell-layout__skip {
+    position: absolute;
+    inset-block-start: var(--smrt-spacing-2);
+    inset-inline-start: var(--smrt-spacing-2);
+    z-index: var(--smrt-z-index-toast);
+    padding: var(--smrt-spacing-2) var(--smrt-spacing-4);
+    transform: translateY(-300%);
+  }
+  .smrt-app-shell-layout__skip:focus {
+    transform: none;
+  }
   .smrt-app-shell-layout__sr-only {
     position: absolute;
     width: 1px;
@@ -269,6 +304,12 @@ onMount(() => {
 }
 
 @layer smrt.theme {
+  .smrt-app-shell-layout__skip {
+    border-radius: var(--smrt-radius-md);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+    border: thin solid var(--smrt-color-outline);
+  }
   :global(.smrt-admin-shell nav.smrt-tenant-nav a[href] small) {
     color: var(--smrt-color-warning);
   }

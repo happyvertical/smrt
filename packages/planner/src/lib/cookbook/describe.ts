@@ -1,6 +1,8 @@
 import type { ShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import {
+  getPaletteName,
   getThemeName,
+  isValidPalette,
   isValidPreset,
 } from '@happyvertical/smrt-ui/themes/presets';
 import { getModelByQualifiedName } from '../catalog/index.ts';
@@ -134,6 +136,15 @@ export function describeTheme(
         preset: isValidPreset(theme.preset)
           ? getThemeName(theme.preset)
           : theme.preset,
+      }),
+    );
+  }
+  if (theme.palette) {
+    parts.push(
+      t('planner.theme.palette_named', {
+        palette: isValidPalette(theme.palette)
+          ? getPaletteName(theme.palette)
+          : theme.palette,
       }),
     );
   }

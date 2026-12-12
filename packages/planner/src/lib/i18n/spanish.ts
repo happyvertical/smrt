@@ -959,6 +959,7 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.count_shell_items_1e3930': '{count} elementos de la aplicación',
   'planner.copy.brand_colour_color_3f9fe8': 'color de marca {color}',
   'planner.copy.preset_preset_3e735a': 'tema {preset}',
+  'planner.theme.palette_named': 'paleta {palette}',
   'planner.copy.scheme_scheme_c6ede0': 'esquema {scheme}',
   'planner.copy.font_font_ec2f67': 'fuente {font}',
   'planner.copy.radius_corners_401bb1': 'esquinas {radius}',
@@ -1252,6 +1253,8 @@ export const spanishMessages: Record<string, string> = {
     'Los precios no incluyen impuestos.',
   'cookbook.receipts.theme.brand': 'Tema: color de marca {color}.',
   'cookbook.receipts.theme.preset': 'Tema: {name}.',
+  'cookbook.receipts.theme.palette': 'Paleta: {name}.',
+  'cookbook.receipts.theme.palette_default': 'Paleta: predeterminada.',
   'cookbook.receipts.theme.scheme.light': 'Claro.',
   'cookbook.receipts.theme.scheme.dark': 'Oscuro.',
   'cookbook.receipts.settings.taxRounding.line':

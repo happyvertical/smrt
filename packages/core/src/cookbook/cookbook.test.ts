@@ -159,6 +159,29 @@ describe('cookbook v1', () => {
     expect(parsed.ok && parsed.cookbook).toEqual(doc);
   });
 
+  it('accepts theme.palette as a non-empty string and rejects anything else', () => {
+    const doc = (palette: unknown) => ({
+      version: 1,
+      recipes: [],
+      policies: [],
+      theme: { palette },
+    });
+    const parsed = validateCookbook(doc('teal'));
+    expect(parsed.ok && parsed.cookbook.theme).toEqual({ palette: 'teal' });
+    for (const bad of ['', 7, null]) {
+      const result = validateCookbook(doc(bad));
+      expect(result.ok).toBe(false);
+      expect(
+        !result.ok && result.diagnostics.map((issue) => issue.path),
+      ).toContain('theme.palette');
+    }
+    // No palette list means no allowlist: the shape alone decides.
+    expect(validateCookbook(doc('forest'), {}).ok).toBe(true);
+    expect(
+      validateCookbook(doc('forest'), { themePalettes: ['blue'] }).ok,
+    ).toBe(false);
+  });
+
   describe('layout item icons', () => {
     const document = (item: Record<string, unknown>) => ({
       version: 1,
@@ -287,7 +310,7 @@ describe('cookbook v1', () => {
         version: 1,
         recipes: [],
         policies: [],
-        theme: { preset: 'neon' },
+        theme: { preset: 'neon', palette: 'neon' },
         layout: {
           version: 1,
           sectionOrder: ['section:known', 'section:ghost'],
@@ -301,6 +324,7 @@ describe('cookbook v1', () => {
       },
       {
         themePresets: ['smrt'],
+        themePalettes: ['blue'],
         layout: {
           sections: ['section:known'],
           items: ['item:known'],
@@ -312,6 +336,7 @@ describe('cookbook v1', () => {
     if (result.ok) throw new Error('fixture must fail');
     expect(result.diagnostics.map((issue) => issue.code)).toEqual([
       'unknown_theme_preset',
+      'unknown_theme_palette',
       'unknown_layout_id',
       'unknown_layout_id',
       'unknown_layout_id',

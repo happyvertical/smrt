@@ -651,19 +651,37 @@ export function execute<N extends CommandName>(
       break;
     case 'set_theme': {
       const theme = canonical(outcome.state.doc).theme;
-      const parts: ReceiptPresentationPart[] = [
-        theme?.custom
-          ? {
-              key: 'cookbook.receipts.theme.brand',
-              fallback: outcome.summary,
-              variables: { color: theme.custom.primary },
-            }
-          : {
-              key: 'cookbook.receipts.theme.preset',
-              fallback: outcome.summary,
-              variables: { name: theme?.preset ?? DEFAULT_PRESET },
-            },
-      ];
+      const paletteOnly =
+        values.palette !== undefined &&
+        Object.keys(values).every((key) => key === 'palette');
+      const parts: ReceiptPresentationPart[] = paletteOnly
+        ? []
+        : [
+            theme?.custom
+              ? {
+                  key: 'cookbook.receipts.theme.brand',
+                  fallback: outcome.summary,
+                  variables: { color: theme.custom.primary },
+                }
+              : {
+                  key: 'cookbook.receipts.theme.preset',
+                  fallback: outcome.summary,
+                  variables: { name: theme?.preset ?? DEFAULT_PRESET },
+                },
+          ];
+      if (values.palette !== undefined)
+        parts.push(
+          theme?.palette
+            ? {
+                key: 'cookbook.receipts.theme.palette',
+                fallback: `${theme.palette} palette`,
+                variables: { name: theme.palette },
+              }
+            : {
+                key: 'cookbook.receipts.theme.palette_default',
+                fallback: 'default palette',
+              },
+        );
       if (theme?.colorScheme && theme.colorScheme !== 'system')
         parts.push({
           key: `cookbook.receipts.theme.scheme.${theme.colorScheme}`,

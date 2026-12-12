@@ -70,6 +70,62 @@ export const spanishMessages = {
     'Se muestran los registros de {model} para {reference}.',
   'app_shell.model.read_only':
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
+  'app_shell.appearance.colour': 'Color',
+  'app_shell.appearance.colour_default': 'Predeterminado',
+  'app_shell.appearance.colour_fixed':
+    'El aspecto HappyVertical mantiene sus propios colores.',
+  'app_shell.appearance.theme': 'Aspecto',
+  'app_shell.appearance.scheme': 'Claro u oscuro',
+  'app_shell.appearance.light': 'Claro',
+  'app_shell.appearance.dark': 'Oscuro',
+  'app_shell.appearance.system': 'Igual que mi equipo',
+  'app_shell.appearance.intro':
+    'Elige un aspecto. Puedes cambiarlo cuando quieras en Ajustes.',
+  'app_shell.appearance.title': 'Apariencia',
+  'app_shell.page.choose_a_look': 'Elige un aspecto',
+  'app_shell.welcome.continue': 'Continuar',
+  'app_shell.welcome.steps': 'Pasos de bienvenida',
+  'app_shell.welcome.drop_zone_label': 'Zona para soltar hojas de cálculo',
+  'app_shell.welcome.drop_a_spreadsheet':
+    'Suelta una hoja de cálculo aquí o elige un archivo',
+  'app_shell.welcome.drop_to_import': 'Suelta para importar',
+  'app_shell.welcome.choose_file': 'Elegir archivo',
+  'app_shell.welcome.import_later':
+    'Puedes importar hojas de cálculo en cualquier momento, desde Importar libro en el menú.',
+  'app_shell.assistant_panel.kickoff_message':
+    'Empiezo con una app en blanco. Pregúntame qué quiero crear.',
+  'app_shell.welcome.option_import_title': 'Importar datos',
+  'app_shell.welcome.option_import_line':
+    'Trae una hoja de cálculo que ya tengas.',
+  'app_shell.welcome.option_template_title': 'Elegir una plantilla',
+  'app_shell.welcome.option_template_line': 'Empieza con una app ya preparada.',
+  'app_shell.welcome.option_blank_title':
+    'Empezar en blanco y conversar con el asistente',
+  'app_shell.welcome.option_blank_line':
+    'Cuéntale lo que necesitas y lo crea contigo.',
+  'app_shell.welcome.need_ai':
+    'Conecta primero una IA. Todas las formas de empezar usan al asistente.',
+  'app_shell.welcome.go_connect': 'Conectar una IA',
+  'app_shell.welcome.options_label': 'Formas de empezar',
+  'app_shell.welcome.template_intro': 'Elige una plantilla para empezar.',
+  'app_shell.welcome.template_profiles_title': 'Personas y contactos',
+  'app_shell.welcome.template_profiles_line':
+    'Mantén una lista de las personas y organizaciones con las que trabajas.',
+  'app_shell.welcome.template_failed':
+    'No se pudo aplicar esa plantilla. Inténtalo de nuevo.',
+  'app_shell.welcome.skipped': 'omitido',
+  'app_shell.templates.title': 'Nuevo desde una plantilla',
+  'app_shell.templates.intro':
+    'Empieza con un conjunto de listas ya preparado. Después puedes cambiar lo que quieras pidiéndoselo al asistente.',
+  'app_shell.templates.creates': 'Qué crea',
+  'app_shell.templates.add': 'Añadir a mi app',
+  'app_shell.templates.adding': 'Añadiendo…',
+  'app_shell.templates.empty': 'No hay plantillas disponibles.',
+  'app_shell.menu.new_from_template': 'Nuevo desde una plantilla',
+  'app_shell.welcome.step_start': 'Cómo quieres empezar',
+  'app_shell.welcome.step_connect': 'Conecta tu IA',
+  'app_shell.welcome.step_look': 'Elige un aspecto',
+  'app_shell.welcome.use_key_title': 'Usar una clave de API',
   'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'No hay {label} todavía',
   'app_shell.related_records.empty_for':
@@ -283,6 +339,7 @@ export const spanishMessages = {
     'El modo de voz todavía no está disponible',
   'app_shell.layout.voice_mode': 'Modo de voz',
   'app_shell.layout.assistant': 'Asistente',
+  'app_shell.layout.skip_to_main': 'Saltar al contenido principal',
   'app_shell.layout.my_app': 'Mi aplicación',
   'app_shell.layout.see_history': 'Ver historial',
   'app_shell.layout.applied_your_app_is_live':
@@ -432,6 +489,7 @@ export const spanishMessages = {
   'app_shell.page.import_progress': 'Progreso de la importación',
   'app_shell.page.elapsed': 'transcurridos',
   'app_shell.page.still_working': 'Todavía procesando ·',
+  'app_shell.page.pick_one_to_get_started': 'Elige una para empezar.',
   'app_shell.page.preparing_the_import': 'Preparando la importación',
   'app_shell.page.import_paused': 'Importación en pausa',
   'app_shell.page.reading_the_workbook': 'Leyendo el libro',
@@ -1282,6 +1340,25 @@ export const spanishMessages = {
   'app_shell.import.elapsed_one': 'Procesando · {count} segundo transcurrido',
   'app_shell.import.elapsed_other':
     'Procesando · {count} segundos transcurridos',
+  'app_shell.import_progress.title_file': 'Importando {name}',
+  'app_shell.import_progress.title': 'Importando tu libro',
+  'app_shell.import_progress.paused': 'Importación en pausa',
+  'app_shell.import_progress.ready':
+    'Listo para revisar: superó sus comprobaciones',
+  'app_shell.import_progress.failed': 'La importación no pudo terminar',
+  'app_shell.import_progress.sheets_rows': 'Hojas: {sheets} · Filas: {rows}',
+  'app_shell.import_progress.plan_counts':
+    'Tablas: {tables} · Registros: {planned}',
+  'app_shell.import_progress.loaded':
+    'Registros cargados: {loaded} de {planned}',
+  'app_shell.import_progress.proved':
+    'Tablas comprobadas: {proved} de {tables}',
+  'app_shell.import_progress.reason_engine': 'No se pudo conectar con tu IA.',
+  'app_shell.import_progress.reason_plan':
+    'El asistente no pudo planificar este libro.',
+  'app_shell.import_progress.reason_workbook':
+    'El libro necesita una corrección.',
+  'app_shell.import_progress.reason_other': 'Algo salió mal en este paso.',
   'app_shell.import.waiting_one':
     'Tienes {count} cambio pendiente. Aplícalo o descártalo antes de importar un libro.',
   'app_shell.import.waiting_other':
