@@ -177,13 +177,13 @@ function handleClick(event: MouseEvent) {
     pointer-events: none;
   }
   .smrt-button__sm {
-    padding: var(--smrt-spacing-2) var(--smrt-spacing-3);
+    padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) var(--smrt-spacing-3);
   }
   .smrt-button__md {
-    padding: var(--smrt-spacing-3) var(--smrt-spacing-4);
+    padding: calc(var(--smrt-spacing-3) * var(--smrt-control-padding-scale)) var(--smrt-spacing-4);
   }
   .smrt-button__lg {
-    padding: var(--smrt-spacing-4) var(--smrt-spacing-6);
+    padding: calc(var(--smrt-spacing-4) * var(--smrt-control-padding-scale)) var(--smrt-spacing-6);
   }
   .smrt-button__full-width {
     width: 100%;

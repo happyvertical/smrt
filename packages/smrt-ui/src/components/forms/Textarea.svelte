@@ -151,7 +151,7 @@ export function getElement(): HTMLTextAreaElement | null {
     box-sizing: border-box;
     display: block;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: calc(0.5rem * var(--smrt-control-padding-scale)) 0.75rem;
     resize: vertical;
     min-height: 80px;
   }

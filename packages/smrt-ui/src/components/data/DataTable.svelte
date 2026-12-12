@@ -1723,6 +1723,7 @@ $effect(() => {
             }
             class:smrt-data-table__row--interactive={Boolean(onRowClick)}
             data-row-id={dataTableRowIdKey(key)}
+            style:height={virtualizationWindow.enabled && virtualization ? `${virtualization.rowHeight}px` : undefined}
             aria-rowindex={virtualizationWindow.enabled
               ? virtualRowOffset + displayIndex + headerRowCount + 1
               : undefined}
@@ -2067,6 +2068,12 @@ $effect(() => {
   .smrt-data-table__cell {
     padding: var(--smrt-spacing-3, 0.75rem) var(--smrt-spacing-4, 1rem);
   }
+  :where(.smrt-data-table__root:not(.smrt-data-table__virtualized)) .smrt-data-table__row {
+    height: var(--smrt-table-row-min-height);
+  }
+  :where(.smrt-data-table__root:not(.smrt-data-table__virtualized)) .smrt-data-table__cell {
+    padding-block: var(--smrt-table-cell-padding-block);
+  }
   .smrt-data-table__cell--pinned-start,
   .smrt-data-table__cell--pinned-end {
     position: sticky;
@@ -2179,6 +2186,7 @@ $effect(() => {
     }
     .smrt-data-table__container--phone-cards .smrt-data-table__row {
       display: grid;
+      height: auto;
       gap: var(--smrt-spacing-1, 0.35rem);
       padding: var(--smrt-spacing-3, 0.85rem) var(--smrt-spacing-4, 1rem);
     }
