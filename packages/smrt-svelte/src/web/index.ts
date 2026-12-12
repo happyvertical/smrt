@@ -62,6 +62,7 @@ export {
   type UseUpdateAvailableOptions,
   useUpdateAvailable,
 } from './update-available.svelte.js';
+export { useWebMcpTool, type WebMcpToolSpec } from './webmcp.svelte.js';
 export type {
   WebMcpProviderConfig,
   WebMcpUiProviderConfig,

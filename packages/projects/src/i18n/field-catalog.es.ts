@@ -1107,4 +1107,124 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'URL',
   },
+  {
+    key: 'projects.fields.ProjectQuestion.answerMedia.label',
+    locale: 'es',
+    template: 'Archivo de la respuesta',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answer.label',
+    locale: 'es',
+    template: 'Respuesta',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answerRevision.label',
+    locale: 'es',
+    template: 'Revisión de la respuesta',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answeredById.label',
+    locale: 'es',
+    template: 'ID de quien respondió',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answeredByType.label',
+    locale: 'es',
+    template: 'Tipo de quien respondió',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.attempts.label',
+    locale: 'es',
+    template: 'Intentos',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.claimToken.label',
+    locale: 'es',
+    template: 'Token de reserva',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.claimedAt.label',
+    locale: 'es',
+    template: 'Reservado el',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.completedAt.label',
+    locale: 'es',
+    template: 'Completado el',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.lastError.label',
+    locale: 'es',
+    template: 'Último error',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.questionId.label',
+    locale: 'es',
+    template: 'ID de la pregunta',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.selectedOptionId.label',
+    locale: 'es',
+    template: 'ID de la opción elegida',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.status.label',
+    locale: 'es',
+    template: 'Estado',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.brief.label',
+    locale: 'es',
+    template: 'Resumen',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.link.label',
+    locale: 'es',
+    template: 'Enlace',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.questionId.label',
+    locale: 'es',
+    template: 'ID de la pregunta',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.raisedById.label',
+    locale: 'es',
+    template: 'ID de quien lo planteó',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.raisedByType.label',
+    locale: 'es',
+    template: 'Tipo de quien lo planteó',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.recommendation.label',
+    locale: 'es',
+    template: 'Recomendación',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendAmountMinor.label',
+    locale: 'es',
+    template: 'Importe del gasto en unidades menores',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendCadence.label',
+    locale: 'es',
+    template: 'Periodicidad del gasto',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendCurrency.label',
+    locale: 'es',
+    template: 'Moneda del gasto',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendUnblocks.label',
+    locale: 'es',
+    template: 'Qué desbloquea el gasto',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.urgency.label',
+    locale: 'es',
+    template: 'Urgencia',
+  },
 ];

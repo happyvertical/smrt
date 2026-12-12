@@ -3236,8 +3236,53 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#."
+    ],
+    "reason": "The package root registers every smrt-projects model, including tables db:migrate refuses on populated Postgres. A host needs an import that registers only the question tables."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions/cli",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions"
+    ],
+    "reason": "A host CLI needs runProjectQuestionCommand without importing ./questions, which registers the question models and loads the server service."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions/manifest.json",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./manifest.json"
+    ],
+    "reason": "manifest.json describes the whole package and db:migrate migrates all of it. This subset manifest is what consumer.packages selects for a questions-only host."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions/operations",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions"
+    ],
+    "reason": "The operation registry is read by browser code and parity gates; ./questions registers models and imports Node-only code."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./svelte",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./svelte/questions",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./svelte"
+    ],
+    "reason": "The ./svelte barrel registers every smrt-projects component and loads the time-tracking ones. A questions-only host needs the question screens alone, which recipe surfaces name by export."
   },
   {
     "kind": "entry-point",
@@ -7110,6 +7155,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:ProjectQuestionEffect",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectQuestion",
+      "@happyvertical/smrt-projects:ProjectDecision"
+    ],
+    "reason": "Neither holds retryable execution state. The host effect of an answer needs its own claim, attempts and error per answer revision without changing the question revision."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:ProjectRepository",
     "grandfathered": true
   },
@@ -7122,6 +7177,15 @@
     "kind": "model",
     "name": "@happyvertical/smrt-projects:ProjectSpecification",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:ProjectWaitingItem",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectQuestion"
+    ],
+    "reason": "Urgency, recommendation and spend apply only to waiting questions. A side table leaves existing project_questions rows and consumers unchanged apart from answer media."
   },
   {
     "kind": "model",

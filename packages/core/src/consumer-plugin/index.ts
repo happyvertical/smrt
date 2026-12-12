@@ -28,6 +28,12 @@ import {
 import { annotateModelReplacements } from '../manifest/model-replacements';
 import { selectObjectDeclarations } from '../manifest/object-declarations.js';
 import {
+  groupPackageSpecs,
+  isPackageEntryManifest,
+  packageEntryManifestPath,
+  parsePackageSpec,
+} from '../manifest/package-entry.js';
+import {
   canonicalManifestObjects,
   localKnowledgeRecipes,
   mergeManifestRecipes,
@@ -127,6 +133,8 @@ interface ConsumerObjectDefinition {
   extendsTypeArg?: string;
   /** Configured app dependency whose manifest contributed this object. */
   providerPackageName?: string;
+  /** Set when consumed through a package manifest entry, not the package. */
+  manifestEntry?: string;
   [key: string]: unknown;
 }
 
@@ -892,10 +900,9 @@ export function smrtConsumer(
     const external = new Set<string>();
     const selective = new Map<string, SelectiveSsrPackage>();
     const visited = new Set<string>();
-    const pending = providerPackages.map((packageName) => ({
-      packageName,
-      searchFrom: projectRoot,
-    }));
+    const pending = [...groupPackageSpecs(providerPackages).keys()].map(
+      (packageName) => ({ packageName, searchFrom: projectRoot }),
+    );
     while (pending.length > 0) {
       const candidate = pending.pop();
       if (!candidate) continue;
@@ -1635,10 +1642,22 @@ async function aggregateTypeManifests(
   projectRoot: string,
   options: { explicit?: boolean } = {},
 ): Promise<ConsumerManifest> {
+  // `@scope/pkg/entry` consumes only that entry's manifest; everything keyed
+  // by package (dependencies, retirements, providers) uses the package name.
+  const groups = groupPackageSpecs(packages);
+  const packageNames = [...groups.keys()];
+  const selections = [...groups].flatMap<{
+    packageName: string;
+    entry?: string;
+  }>(([packageName, entries]) =>
+    entries.length
+      ? entries.map((entry) => ({ packageName, entry }))
+      : [{ packageName }],
+  );
   const aggregatedManifest: ConsumerManifest = {
     version: '1.0.0',
     timestamp: MANIFEST_TIMESTAMP,
-    smrtDependencies: [...packages],
+    smrtDependencies: [...packageNames],
     objects: {},
   };
 
@@ -1647,7 +1666,8 @@ async function aggregateTypeManifests(
   const recipes = new Map<string, RecipeDefinition>();
   const retiredTables: RetiredTable[] = [];
 
-  for (const packageName of packages) {
+  for (const { packageName, entry } of selections) {
+    const spec = entry ? `${packageName}/${entry}` : packageName;
     let loadedManifest = false;
     try {
       // Load package.json for version and export information
@@ -1659,7 +1679,7 @@ async function aggregateTypeManifests(
         console.warn(
           `[smrt:consumer] Could not read package.json for ${packageName}`,
         );
-        unresolvedPackages.push(packageName);
+        unresolvedPackages.push(spec);
         continue;
       }
       const packageDir = path.dirname(packageJsonPath);
@@ -1671,15 +1691,19 @@ async function aggregateTypeManifests(
         console.warn(
           `[smrt:consumer] Could not read package.json for ${packageName}`,
         );
-        unresolvedPackages.push(packageName);
+        unresolvedPackages.push(spec);
         continue;
       }
 
       // Try the package's declared manifest export first, then convention.
-      const manifestCandidates = packageManifestCandidates(
-        packageDir,
-        packageJson,
-      );
+      const entryPath = entry
+        ? packageEntryManifestPath(packageDir, packageJson, entry)
+        : undefined;
+      const manifestCandidates = entry
+        ? entryPath
+          ? [entryPath]
+          : []
+        : packageManifestCandidates(packageDir, packageJson);
 
       for (const manifestPath of manifestCandidates) {
         if (fs.existsSync(manifestPath)) {
@@ -1710,7 +1734,10 @@ async function aggregateTypeManifests(
             continue;
           }
 
-          if (manifest?.objects) {
+          if (
+            manifest?.objects &&
+            (!entry || isPackageEntryManifest(manifest, packageName))
+          ) {
             console.log(
               `[smrt:consumer] Loaded manifest from ${packageName} (${Object.keys(manifest.objects).length} objects)`,
             );
@@ -1748,7 +1775,9 @@ async function aggregateTypeManifests(
             )) {
               const def = objectDef;
               const importPath =
-                def.importPath || determineImportPath(packageJson);
+                entry && (!def.importPath || def.importPath === packageName)
+                  ? spec
+                  : def.importPath || determineImportPath(packageJson);
               const importPackageName = importPath.startsWith('@')
                 ? importPath.split('/').slice(0, 2).join('/')
                 : importPath.split('/')[0];
@@ -1781,6 +1810,7 @@ async function aggregateTypeManifests(
                 // Add fallback import paths if missing
                 importPath,
                 providerPackageName: packageName,
+                ...(entry ? { manifestEntry: entry } : {}),
                 exportName: def.exportName || def.className || objectName,
                 collectionExportName:
                   def.collectionExportName ||
@@ -1804,7 +1834,7 @@ async function aggregateTypeManifests(
     }
 
     if (!loadedManifest) {
-      unresolvedPackages.push(packageName);
+      unresolvedPackages.push(spec);
     }
   }
 
@@ -1837,7 +1867,7 @@ async function aggregateTypeManifests(
   // description and stamp honour (`honouredRetiredTables`, by
   // `smrtDependencies`), and so all that registration accepts. A carried
   // entry of a package reached only through another package is left out.
-  const consumedPackages = new Set(packages);
+  const consumedPackages = new Set(packageNames);
   const consumedRetired = mergeRetiredTables(
     retiredTables.filter((entry) => consumedPackages.has(entry.packageName)),
   );
@@ -1845,7 +1875,14 @@ async function aggregateTypeManifests(
     aggregatedManifest.retiredTables = consumedRetired;
   aggregatedProviders.set(
     aggregatedManifest,
-    new Set(packages.filter((name) => !unresolvedPackages.includes(name))),
+    new Set(
+      packageNames.filter(
+        (name) =>
+          !unresolvedPackages.some(
+            (spec) => parsePackageSpec(spec).packageName === name,
+          ),
+      ),
+    ),
   );
   return aggregatedManifest;
 }
@@ -2500,7 +2537,15 @@ async function generateRegistrationFile(
   // `.smrt/runtime/register.js`), so a root the provider declares as a Svelte
   // entry is never imported: its object entries already imported above
   // establish the context (#4219).
+  // A package consumed through an entry is never imported by its root, which
+  // would register (and so migrate) every model it has.
+  const entryOnly = new Set(
+    Object.values(manifest.objects).flatMap((def) =>
+      def.manifestEntry && def.packageName ? [def.packageName] : [],
+    ),
+  );
   for (const packageName of manifest.smrtDependencies ?? []) {
+    if (entryOnly.has(packageName)) continue;
     if (!isSameProjectAndProviderImport(packageName, packageName)) continue;
     const contextImport = resolveProviderContextImport(
       packageName,

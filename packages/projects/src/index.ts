@@ -57,10 +57,12 @@ export { ProjectDecisionCollection } from './collections/ProjectDecisions';
 export { ProjectGovernanceEventCollection } from './collections/ProjectGovernanceEvents';
 export { ProjectIntegrationAuditCollection } from './collections/ProjectIntegrationAudits';
 export { ProjectIntegrationCollection } from './collections/ProjectIntegrations';
+export { ProjectQuestionEffectCollection } from './collections/ProjectQuestionEffects.js';
 export { ProjectQuestionCollection } from './collections/ProjectQuestions';
 export { ProjectRepositoryCollection } from './collections/ProjectRepositories';
 export { ProjectSpecificationCollection } from './collections/ProjectSpecifications.js';
 export { ProjectCollection } from './collections/Projects';
+export { ProjectWaitingItemCollection } from './collections/ProjectWaitingItems.js';
 export { PullRequestCollection } from './collections/PullRequests';
 export { RepositoryCollection } from './collections/Repositories';
 export { ManagedProjectClient } from './managed-client';
@@ -112,6 +114,11 @@ export {
   type ProjectQuestionOptions,
 } from './models/ProjectQuestion';
 export {
+  ProjectQuestionEffect,
+  type ProjectQuestionEffectOptions,
+  type ProjectQuestionEffectStatus,
+} from './models/ProjectQuestionEffect.js';
+export {
   ProjectRepository,
   type ProjectRepositoryOptions,
 } from './models/ProjectRepository';
@@ -119,6 +126,10 @@ export {
   ProjectSpecification,
   type ProjectSpecificationOptions,
 } from './models/ProjectSpecification.js';
+export {
+  ProjectWaitingItem,
+  type ProjectWaitingItemOptions,
+} from './models/ProjectWaitingItem.js';
 export { PullRequest, type PullRequestOptions } from './models/PullRequest';
 export { Repository, type RepositoryOptions } from './models/Repository';
 export * from './models/service-evidence.js';
@@ -138,11 +149,26 @@ export type {
   ProjectGovernanceVisibility,
   ProjectQuestionAnswerSelection,
   ProjectQuestionCreateInput,
+  ProjectQuestionMedia,
+  ProjectQuestionMediaKind,
   ProjectQuestionOption,
   ProjectQuestionStatus,
 } from './project-governance-types.js';
 export { PROJECT_QUESTION_OTHER_OPTION_ID } from './project-governance-types.js';
 export { issueIncorporateFeedbackPrompt } from './prompts';
+export {
+  inferProjectQuestionMediaKind,
+  type ProjectQuestionAsset,
+  type ProjectQuestionAssetResolver,
+} from './questions/media.js';
+export {
+  type ProjectQuestionErrorCode,
+  ProjectQuestionNotFoundError,
+  ProjectQuestionsService,
+  projectQuestionErrorCode,
+} from './questions/service.js';
+export type * from './questions/types.js';
+export * from './questions/waiting-details.js';
 export { ProjectTrackerRecipe } from './recipes';
 export {
   type RepositoryClientScope,

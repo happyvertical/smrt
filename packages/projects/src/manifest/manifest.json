@@ -1836,10 +1836,22 @@
       "extendsTypeArg": "ProjectQuestion",
       "exportName": "ProjectQuestionCollection",
       "collectionExportName": "ProjectQuestionCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:ProjectQuestion",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
       "schema": {
         "tableName": "project_questions",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT NOT NULL,\n  \"answer\" TEXT,\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT,\n  \"answer\" TEXT,\n  \"question_options\" TEXT DEFAULT '[]',\n  \"selected_option_id\" TEXT DEFAULT '',\n  \"answer_media\" TEXT DEFAULT '',\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -1894,13 +1906,31 @@
           },
           "prompt": {
             "type": "TEXT",
-            "notNull": true,
+            "notNull": false,
             "unique": false
           },
           "answer": {
             "type": "TEXT",
             "notNull": false,
             "unique": false
+          },
+          "question_options": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "[]"
+          },
+          "selected_option_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "answer_media": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
           },
           "status": {
             "type": "TEXT",
@@ -1986,7 +2016,7 @@
             ]
           }
         ],
-        "version": "2906f527"
+        "version": "179aac77"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -6575,35 +6605,51 @@
       "fields": {
         "metaType": {
           "type": "text",
-          "required": true,
           "_meta": {
-            "required": true
-          }
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "identity"
+          },
+          "required": true
         },
         "metaId": {
           "type": "text",
-          "required": true,
           "_meta": {
-            "required": true
-          }
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "identity"
+          },
+          "required": true
         },
         "role": {
           "type": "text",
-          "required": true,
           "_meta": {
+            "__statedOptions": [
+              "required"
+            ],
             "required": true
-          }
+          },
+          "required": true
         },
         "sortOrder": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
         },
         "tenantId": {
           "type": "text",
-          "required": true,
           "_meta": {
-            "sqlType": "UUID",
             "__tenancy": {
               "isTenantIdField": true,
               "autoFilter": true,
@@ -6613,36 +6659,92 @@
               "mode": "required",
               "field": "tenantId",
               "allowSuperAdminBypass": false
-            }
-          }
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
         },
         "prompt": {
           "type": "text",
-          "required": true,
           "_meta": {
-            "required": true
-          }
+            "__statedOptions": []
+          },
+          "required": false
         },
         "answer": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
+        },
+        "questionOptions": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": "[]"
+          },
+          "required": false,
+          "default": "[]"
+        },
+        "selectedOptionId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "answerMedia": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
         },
         "status": {
           "type": "text",
-          "required": true,
-          "default": "open",
           "_meta": {
+            "__statedOptions": [
+              "required",
+              "default",
+              "enum"
+            ],
             "required": true
           },
+          "required": true,
+          "default": "open",
           "enum": [
             "open",
             "answered",
             "deferred",
+            "dismissed",
             "superseded"
           ]
         },
         "ownerType": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default",
+              "enum"
+            ]
+          },
           "required": false,
           "default": "",
           "enum": [
@@ -6654,10 +6756,19 @@
         },
         "ownerId": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
         "visibility": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default",
+              "enum"
+            ]
+          },
           "required": false,
           "default": "internal",
           "enum": [
@@ -6667,19 +6778,32 @@
         },
         "contextReferences": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
         "revision": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": true,
           "default": 1
         },
         "answeredAt": {
           "type": "datetime",
-          "required": false,
           "_meta": {
-            "nullable": true
-          }
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
         }
       },
       "methods": {
@@ -6688,6 +6812,36 @@
           "async": true,
           "parameters": [],
           "returnType": "Promise<T | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getOptions": {
+          "name": "getOptions",
+          "async": false,
+          "parameters": [],
+          "returnType": "ProjectQuestionOption[]",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "setOptions": {
+          "name": "setOptions",
+          "async": false,
+          "parameters": [
+            {
+              "name": "value",
+              "type": "ProjectQuestionOption[]",
+              "optional": false
+            }
+          ],
+          "returnType": "void",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getAnswerMedia": {
+          "name": "getAnswerMedia",
+          "async": false,
+          "parameters": [],
+          "returnType": "ProjectQuestionMedia | null",
           "isStatic": false,
           "isPublic": true
         },
@@ -6769,11 +6923,6 @@
           "fieldType": "text"
         },
         {
-          "field": "prompt",
-          "rule": "required",
-          "fieldType": "text"
-        },
-        {
           "field": "status",
           "rule": "required",
           "fieldType": "text"
@@ -6786,8 +6935,14 @@
       ],
       "schema": {
         "tableName": "project_questions",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT NOT NULL,\n  \"answer\" TEXT,\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT,\n  \"answer\" TEXT,\n  \"question_options\" TEXT DEFAULT '[]',\n  \"selected_option_id\" TEXT DEFAULT '',\n  \"answer_media\" TEXT DEFAULT '',\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -6842,13 +6997,31 @@
           },
           "prompt": {
             "type": "TEXT",
-            "notNull": true,
+            "notNull": false,
             "unique": false
           },
           "answer": {
             "type": "TEXT",
             "notNull": false,
             "unique": false
+          },
+          "question_options": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "[]"
+          },
+          "selected_option_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "answer_media": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
           },
           "status": {
             "type": "TEXT",
@@ -6934,7 +7107,7 @@
             ]
           }
         ],
-        "version": "2906f527"
+        "version": "179aac77"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -10067,6 +10240,1106 @@
           }
         ],
         "version": "bcc95ebe"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:ProjectWaitingItem": {
+      "name": "projectwaitingitem",
+      "className": "ProjectWaitingItem",
+      "qualifiedName": "@happyvertical/smrt-projects:ProjectWaitingItem",
+      "collection": "projectwaitingitems",
+      "description": "Why one question is waiting on a person: urgency, brief, recommendation and, for a spend, its amount. A side record of ProjectQuestion; a question without one is an ordinary question.",
+      "filePath": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "questionId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true,
+          "related": "ProjectQuestion"
+        },
+        "urgency": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "default",
+              "enum"
+            ],
+            "required": true,
+            "default": "normal"
+          },
+          "required": true,
+          "default": "normal",
+          "enum": [
+            "urgent",
+            "high",
+            "normal",
+            "low"
+          ]
+        },
+        "raisedByType": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "default",
+              "enum"
+            ],
+            "required": true,
+            "default": "agent"
+          },
+          "required": true,
+          "default": "agent",
+          "enum": [
+            "user",
+            "agent",
+            "system"
+          ]
+        },
+        "raisedById": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "integrity"
+          },
+          "required": true
+        },
+        "brief": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "link": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "recommendation": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "spendAmountMinor": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "spendCurrency": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "spendCadence": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "spendUnblocks": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "project_waiting_items",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id",
+          "question_id"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "ProjectWaitingItem",
+      "collectionExportName": "ProjectWaitingItemCollection",
+      "validationRules": [
+        {
+          "field": "questionId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "urgency",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "raisedByType",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "raisedById",
+          "rule": "required",
+          "fieldType": "text"
+        }
+      ],
+      "schema": {
+        "tableName": "project_waiting_items",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_waiting_items\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"question_id\" UUID NOT NULL,\n  \"urgency\" TEXT NOT NULL DEFAULT 'normal',\n  \"raised_by_type\" TEXT NOT NULL DEFAULT 'agent',\n  \"raised_by_id\" TEXT NOT NULL,\n  \"brief\" TEXT DEFAULT '',\n  \"link\" TEXT DEFAULT '',\n  \"recommendation\" TEXT DEFAULT '',\n  \"spend_amount_minor\" INTEGER,\n  \"spend_currency\" TEXT DEFAULT '',\n  \"spend_cadence\" TEXT DEFAULT '',\n  \"spend_unblocks\" TEXT DEFAULT ''\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "question_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "project_questions",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "urgency": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "normal"
+          },
+          "raised_by_type": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "agent"
+          },
+          "raised_by_id": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "brief": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "link": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "recommendation": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "spend_amount_minor": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          },
+          "spend_currency": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "spend_cadence": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "spend_unblocks": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          }
+        },
+        "indexes": [
+          {
+            "name": "project_waiting_items_tenant_id_question_id_idx",
+            "columns": [
+              "tenant_id",
+              "question_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "project_waiting_items_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "project_waiting_items_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "project_waiting_items_question_id_idx",
+            "columns": [
+              "question_id"
+            ]
+          }
+        ],
+        "version": "2ddc0ca8"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:ProjectWaitingItemCollection": {
+      "name": "projectwaitingitemcollection",
+      "className": "ProjectWaitingItemCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:ProjectWaitingItemCollection",
+      "collection": "projectwaitingitems",
+      "filePath": "packages/projects/src/collections/ProjectWaitingItems.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "project_waiting_items",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "ProjectWaitingItem",
+      "exportName": "ProjectWaitingItemCollection",
+      "collectionExportName": "ProjectWaitingItemCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:ProjectWaitingItem",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "project_waiting_items",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_waiting_items\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"question_id\" UUID NOT NULL,\n  \"urgency\" TEXT NOT NULL DEFAULT 'normal',\n  \"raised_by_type\" TEXT NOT NULL DEFAULT 'agent',\n  \"raised_by_id\" TEXT NOT NULL,\n  \"brief\" TEXT DEFAULT '',\n  \"link\" TEXT DEFAULT '',\n  \"recommendation\" TEXT DEFAULT '',\n  \"spend_amount_minor\" INTEGER,\n  \"spend_currency\" TEXT DEFAULT '',\n  \"spend_cadence\" TEXT DEFAULT '',\n  \"spend_unblocks\" TEXT DEFAULT ''\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "question_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "project_questions",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "urgency": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "normal"
+          },
+          "raised_by_type": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "agent"
+          },
+          "raised_by_id": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "brief": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "link": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "recommendation": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "spend_amount_minor": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          },
+          "spend_currency": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "spend_cadence": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "spend_unblocks": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          }
+        },
+        "indexes": [
+          {
+            "name": "project_waiting_items_tenant_id_question_id_idx",
+            "columns": [
+              "tenant_id",
+              "question_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "project_waiting_items_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "project_waiting_items_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "project_waiting_items_question_id_idx",
+            "columns": [
+              "question_id"
+            ]
+          }
+        ],
+        "version": "2ddc0ca8"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:ProjectQuestionEffect": {
+      "name": "projectquestioneffect",
+      "className": "ProjectQuestionEffect",
+      "qualifiedName": "@happyvertical/smrt-projects:ProjectQuestionEffect",
+      "collection": "projectquestioneffects",
+      "description": "Durable state of the host effect one answer asks for. Written in the answering transaction, so a crash cannot lose it; one row per answer.",
+      "filePath": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "questionId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true,
+          "related": "ProjectQuestion"
+        },
+        "answerRevision": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 1
+        },
+        "selectedOptionId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "integrity"
+          },
+          "required": true
+        },
+        "answer": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "answeredByType": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "default",
+              "enum"
+            ],
+            "required": true
+          },
+          "required": true,
+          "default": "user",
+          "enum": [
+            "user",
+            "agent",
+            "system"
+          ]
+        },
+        "answeredById": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "integrity"
+          },
+          "required": true
+        },
+        "status": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "default",
+              "enum"
+            ],
+            "required": true,
+            "default": "pending"
+          },
+          "required": true,
+          "default": "pending",
+          "enum": [
+            "pending",
+            "done",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "attempts": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 0
+        },
+        "lastError": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "claimToken": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": ""
+          },
+          "required": false,
+          "default": ""
+        },
+        "claimedAt": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "completedAt": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "project_question_effects",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id",
+          "question_id",
+          "answer_revision"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "ProjectQuestionEffect",
+      "collectionExportName": "ProjectQuestionEffectCollection",
+      "validationRules": [
+        {
+          "field": "questionId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "answerRevision",
+          "rule": "required",
+          "fieldType": "integer"
+        },
+        {
+          "field": "selectedOptionId",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "answeredByType",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "answeredById",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "status",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "attempts",
+          "rule": "required",
+          "fieldType": "integer"
+        }
+      ],
+      "schema": {
+        "tableName": "project_question_effects",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_question_effects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"question_id\" UUID NOT NULL,\n  \"answer_revision\" INTEGER NOT NULL DEFAULT 1,\n  \"selected_option_id\" TEXT NOT NULL,\n  \"answer\" TEXT DEFAULT '',\n  \"answered_by_type\" TEXT NOT NULL DEFAULT 'user',\n  \"answered_by_id\" TEXT NOT NULL,\n  \"status\" TEXT NOT NULL DEFAULT 'pending',\n  \"attempts\" INTEGER NOT NULL DEFAULT 0,\n  \"last_error\" TEXT DEFAULT '',\n  \"claim_token\" TEXT DEFAULT '',\n  \"claimed_at\" TIMESTAMP,\n  \"completed_at\" TIMESTAMP\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "question_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "project_questions",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "answer_revision": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 1
+          },
+          "selected_option_id": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "answer": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "answered_by_type": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "user"
+          },
+          "answered_by_id": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "status": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "pending"
+          },
+          "attempts": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
+          },
+          "last_error": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "claim_token": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "claimed_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          },
+          "completed_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "project_question_effects_tenant_id_question_id_idx",
+            "columns": [
+              "tenant_id",
+              "question_id",
+              "answer_revision"
+            ],
+            "unique": true
+          },
+          {
+            "name": "project_question_effects_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "project_question_effects_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "project_question_effects_question_id_idx",
+            "columns": [
+              "question_id"
+            ]
+          }
+        ],
+        "version": "c5ff19f7"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:ProjectQuestionEffectCollection": {
+      "name": "projectquestioneffectcollection",
+      "className": "ProjectQuestionEffectCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:ProjectQuestionEffectCollection",
+      "collection": "projectquestioneffects",
+      "filePath": "packages/projects/src/collections/ProjectQuestionEffects.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "project_question_effects",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "ProjectQuestionEffect",
+      "exportName": "ProjectQuestionEffectCollection",
+      "collectionExportName": "ProjectQuestionEffectCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:ProjectQuestionEffect",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "project_question_effects",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_question_effects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"question_id\" UUID NOT NULL,\n  \"answer_revision\" INTEGER NOT NULL DEFAULT 1,\n  \"selected_option_id\" TEXT NOT NULL,\n  \"answer\" TEXT DEFAULT '',\n  \"answered_by_type\" TEXT NOT NULL DEFAULT 'user',\n  \"answered_by_id\" TEXT NOT NULL,\n  \"status\" TEXT NOT NULL DEFAULT 'pending',\n  \"attempts\" INTEGER NOT NULL DEFAULT 0,\n  \"last_error\" TEXT DEFAULT '',\n  \"claim_token\" TEXT DEFAULT '',\n  \"claimed_at\" TIMESTAMP,\n  \"completed_at\" TIMESTAMP\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "question_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "project_questions",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "answer_revision": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 1
+          },
+          "selected_option_id": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "answer": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "answered_by_type": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "user"
+          },
+          "answered_by_id": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "status": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false,
+            "default": "pending"
+          },
+          "attempts": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
+          },
+          "last_error": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "claim_token": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "claimed_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          },
+          "completed_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "project_question_effects_tenant_id_question_id_idx",
+            "columns": [
+              "tenant_id",
+              "question_id",
+              "answer_revision"
+            ],
+            "unique": true
+          },
+          {
+            "name": "project_question_effects_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "project_question_effects_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "project_question_effects_question_id_idx",
+            "columns": [
+              "question_id"
+            ]
+          }
+        ],
+        "version": "c5ff19f7"
       },
       "importPath": "@happyvertical/smrt-projects"
     }

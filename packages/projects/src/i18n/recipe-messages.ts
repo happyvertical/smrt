@@ -14,4 +14,18 @@ export const recipeMessages = defineMessages({
     'Tags to sort your projects and issues your way.',
   'projects.recipe.track_projects_and_the_issues_labels_and_comments_inside_them':
     'Track projects and the issues, labels and comments inside them.',
+  'projects.recipe.inbox': 'Inbox',
+  'projects.recipe.questions': 'Questions',
+  'projects.recipe.waiting': 'Waiting',
+  'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting':
+    'Ask and answer questions, and see what is waiting on you.',
+  'projects.recipe.questions_and_decisions_waiting_for_an_answer':
+    'Questions and decisions waiting for an answer.',
+  'projects.recipe.every_question_and_its_answer':
+    'Every question and its answer.',
+  'projects.recipe.decisions_that_come_with_a_recommendation':
+    'Decisions that come with a recommendation.',
+  'projects.recipe.open_questions': 'Open questions',
+  'projects.recipe.waiting_on_you': 'Waiting on you',
+  'projects.recipe.questions_for_you': 'Questions for you',
 });

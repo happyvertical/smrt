@@ -24,6 +24,7 @@ import type {
   ProjectGovernanceVisibility,
   ProjectQuestionAnswerSelection,
   ProjectQuestionCreateInput,
+  ProjectQuestionMedia,
   ProjectQuestionStatus,
 } from '../project-governance-types.js';
 
@@ -39,6 +40,23 @@ interface GovernanceEventDetails {
   fromOwnerId?: string;
   toOwnerType?: ProjectGovernanceActor['type'] | '';
   toOwnerId?: string;
+}
+
+/** Extra writes that must commit or roll back with the question change. */
+export type ProjectQuestionWriteHook = (
+  db: ProjectQuestionCollection['db'],
+  question: ProjectQuestion,
+) => Promise<void>;
+
+export interface ProjectQuestionAnswerRequest extends ProjectGovernanceScope {
+  questionId: string;
+  /** Required for old clients too; choices do not silently generate an answer. */
+  answer: string;
+  selectedOptionId?: string;
+  idempotencyKey?: string;
+  note?: string;
+  expectedRevision: number;
+  actor: ProjectGovernanceActor;
 }
 
 export class ProjectGovernanceConflictError extends Error {
@@ -89,6 +107,13 @@ export class ProjectGovernanceService {
 
   async createQuestion(
     input: ProjectQuestionCreateInput,
+    extra: {
+      /** Fixed record id, for callers that derive one from a request key. */
+      id?: string;
+      /** The caller has verified every option's media against the tenant. */
+      mediaVerified?: boolean;
+      within?: ProjectQuestionWriteHook;
+    } = {},
   ): Promise<ProjectQuestion> {
     validateScope(input);
     requireManager(input.actor);
@@ -98,13 +123,19 @@ export class ProjectGovernanceService {
       const questions = await ProjectQuestionCollection.create({ db });
       const question = await withTenant({ tenantId: input.tenantId }, () =>
         questions.create({
+          ...(extra.id ? { id: extra.id } : {}),
           visibility: input.visibility ?? 'internal',
           tenantId: input.tenantId,
           metaType: input.projectType,
           metaId: input.projectId,
           prompt,
+          // Unverified media references are never stored.
           questionOptions: serializeQuestionOptions(
-            input.options === undefined ? [] : input.options,
+            input.options === undefined
+              ? []
+              : extra.mediaVerified || !Array.isArray(input.options)
+                ? input.options
+                : input.options.map(({ media: _media, ...option }) => option),
           ),
           ownerType: input.owner?.type ?? '',
           ownerId: input.owner?.id ?? '',
@@ -123,6 +154,7 @@ export class ProjectGovernanceService {
         '',
         'open',
       );
+      await extra.within?.(db, question);
       return question;
     });
   }
@@ -167,17 +199,24 @@ export class ProjectGovernanceService {
   }
 
   async answerQuestion(
-    input: ProjectGovernanceScope & {
-      questionId: string;
-      /** Required for old clients too; choices do not silently generate an answer. */
-      answer: string;
-      selectedOptionId?: string;
-      idempotencyKey?: string;
-      note?: string;
-      expectedRevision: number;
-      actor: ProjectGovernanceActor;
-    },
+    input: ProjectQuestionAnswerRequest,
   ): Promise<ProjectQuestion> {
+    return (await this.answerQuestionWithOutcome(input)).question;
+  }
+
+  /**
+   * Answer and report whether this call changed the record (`replay: false`)
+   * or repeated an earlier idempotency key. `within` runs in the answering
+   * transaction, only for the first application.
+   */
+  async answerQuestionWithOutcome(
+    input: ProjectQuestionAnswerRequest,
+    extra: {
+      /** Tenant-verified media for this answer. */
+      answerMedia?: ProjectQuestionMedia;
+      within?: ProjectQuestionWriteHook;
+    } = {},
+  ): Promise<{ question: ProjectQuestion; replay: boolean }> {
     if (typeof input.answer !== 'string' || !input.answer.trim())
       throw new TypeError(
         'Project question answer is required and must be text.',
@@ -204,7 +243,7 @@ export class ProjectGovernanceService {
       throw new TypeError('Project question note must be text.');
     const answer = input.answer.trim();
     const selectedOptionId = input.selectedOptionId;
-    return this.mutateQuestion(
+    return this.mutateQuestionWithOutcome(
       input,
       'answered',
       'answered',
@@ -221,6 +260,9 @@ export class ProjectGovernanceService {
           );
         question.answer = answer;
         question.selectedOptionId = selectedOptionId ?? '';
+        question.answerMedia = extra.answerMedia
+          ? JSON.stringify(extra.answerMedia)
+          : '';
         question.answeredAt = new Date();
         return {
           value: answer,
@@ -234,13 +276,14 @@ export class ProjectGovernanceService {
             ...(input.idempotencyKey !== undefined
               ? { idempotencyKey: input.idempotencyKey }
               : {}),
+            ...(extra.answerMedia ? { media: extra.answerMedia } : {}),
           },
         };
       },
       true,
       input.idempotencyKey === undefined
         ? undefined
-        : async (db) => {
+        : async (db, current) => {
             const events = await ProjectGovernanceEventCollection.create({
               db,
             });
@@ -262,13 +305,20 @@ export class ProjectGovernanceService {
               snapshot?.expectedRevision !== input.expectedRevision ||
               snapshot.answer !== answer ||
               snapshot.selectedOptionId !== selectedOptionId ||
+              snapshot.media?.assetId !== extra.answerMedia?.assetId ||
               previous.note !== (input.note ?? '')
             )
               throw new ProjectGovernanceConflictError(
                 'Project question idempotency key was already used with different input.',
               );
+            // Reopened or changed since: that answer no longer stands.
+            if (Number(current.revision) !== Number(previous.revision))
+              throw new ProjectGovernanceConflictError(
+                'The question changed after this answer. Reload before answering.',
+              );
             return true;
           },
+      extra.within,
     );
   }
 
@@ -402,6 +452,30 @@ export class ProjectGovernanceService {
     );
   }
 
+  /** Retire an open or deferred question without answering it. */
+  async dismissQuestion(
+    input: ProjectGovernanceScope & {
+      questionId: string;
+      note: string;
+      expectedRevision: number;
+      actor: ProjectGovernanceActor;
+    },
+    extra: { within?: ProjectQuestionWriteHook } = {},
+  ): Promise<ProjectQuestion> {
+    requireManager(input.actor);
+    return (
+      await this.mutateQuestionWithOutcome(
+        input,
+        'dismissed',
+        'dismissed',
+        () => ({ note: requiredNote(input.note) }),
+        false,
+        undefined,
+        extra.within,
+      )
+    ).question;
+  }
+
   async reopenQuestion(
     input: ProjectGovernanceScope & {
       questionId: string;
@@ -409,20 +483,31 @@ export class ProjectGovernanceService {
       expectedRevision: number;
       actor: ProjectGovernanceActor;
     },
+    extra: {
+      /** Also allow an answered question to return to open. */
+      fromAnswered?: boolean;
+      within?: ProjectQuestionWriteHook;
+    } = {},
   ): Promise<ProjectQuestion> {
     requireManager(input.actor);
-    return this.mutateQuestion(
-      input,
-      'open',
-      'reopened',
-      (question) => {
-        question.answer = '';
-        question.selectedOptionId = '';
-        question.answeredAt = null;
-        return { note: input.note ?? '' };
-      },
-      false,
-    );
+    return (
+      await this.mutateQuestionWithOutcome(
+        input,
+        'open',
+        'reopened',
+        (question) => {
+          question.answer = '';
+          question.selectedOptionId = '';
+          question.answerMedia = '';
+          question.answeredAt = null;
+          return { note: input.note ?? '' };
+        },
+        false,
+        undefined,
+        extra.within,
+        extra.fromAnswered,
+      )
+    ).question;
   }
 
   async reopenDecision(
@@ -526,8 +611,32 @@ export class ProjectGovernanceService {
     action: ProjectGovernanceAction,
     apply: (question: ProjectQuestion) => GovernanceEventDetails,
     allowOwner = true,
-    replay?: (db: Database, question: ProjectQuestion) => Promise<boolean>,
   ): Promise<ProjectQuestion> {
+    return (
+      await this.mutateQuestionWithOutcome(
+        input,
+        status,
+        action,
+        apply,
+        allowOwner,
+      )
+    ).question;
+  }
+
+  private async mutateQuestionWithOutcome(
+    input: ProjectGovernanceScope & {
+      questionId: string;
+      expectedRevision: number;
+      actor: ProjectGovernanceActor;
+    },
+    status: ProjectQuestionStatus | undefined,
+    action: ProjectGovernanceAction,
+    apply: (question: ProjectQuestion) => GovernanceEventDetails,
+    allowOwner = true,
+    replay?: (db: Database, question: ProjectQuestion) => Promise<boolean>,
+    within?: ProjectQuestionWriteHook,
+    reopenAnswered = false,
+  ): Promise<{ question: ProjectQuestion; replay: boolean }> {
     validateScope(input);
     if (
       !Number.isSafeInteger(input.expectedRevision) ||
@@ -543,11 +652,13 @@ export class ProjectGovernanceService {
         Boolean(replay),
       );
       authorize(current, input.actor, allowOwner);
-      if (replay && (await replay(db, current))) return current;
+      if (replay && (await replay(db, current)))
+        return { question: current, replay: true };
       if (current.revision !== input.expectedRevision)
         throw new ProjectGovernanceConflictError();
       const from = current.status;
-      validateQuestionTransition(from, status);
+      if (!(reopenAnswered && from === 'answered' && status === 'open'))
+        validateQuestionTransition(from, status);
       const event = apply(current);
       if (status) current.status = status;
       current.revision += 1;
@@ -562,7 +673,8 @@ export class ProjectGovernanceService {
         current.status,
         event,
       );
-      return current;
+      await within?.(db, current);
+      return { question: current, replay: false };
     });
   }
 
@@ -763,9 +875,10 @@ function validateQuestionTransition(
 ): void {
   if (!to) return;
   const allowed: Record<ProjectQuestionStatus, ProjectQuestionStatus[]> = {
-    open: ['answered', 'deferred', 'superseded'],
+    open: ['answered', 'deferred', 'dismissed', 'superseded'],
     answered: ['superseded'],
-    deferred: ['open', 'superseded'],
+    deferred: ['open', 'dismissed', 'superseded'],
+    dismissed: ['open', 'superseded'],
     superseded: [],
   };
   if (!allowed[from].includes(to))

@@ -36,6 +36,11 @@ export {
   type ProjectQuestionOptions,
 } from './ProjectQuestion';
 export {
+  ProjectQuestionEffect,
+  type ProjectQuestionEffectOptions,
+  type ProjectQuestionEffectStatus,
+} from './ProjectQuestionEffect.js';
+export {
   ProjectRepository,
   type ProjectRepositoryOptions,
 } from './ProjectRepository';
@@ -43,6 +48,10 @@ export {
   ProjectSpecification,
   type ProjectSpecificationOptions,
 } from './ProjectSpecification.js';
+export {
+  ProjectWaitingItem,
+  type ProjectWaitingItemOptions,
+} from './ProjectWaitingItem.js';
 export { PullRequest, type PullRequestOptions } from './PullRequest';
 export { Repository, type RepositoryOptions } from './Repository';
 export * from './service-evidence.js';

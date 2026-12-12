@@ -75,6 +75,8 @@ export const enumEnglishMessages = {
     'Reopened',
   'projects.fields.ProjectGovernanceEvent.action.values.superseded.label':
     'Superseded',
+  'projects.fields.ProjectGovernanceEvent.action.values.dismissed.label':
+    'Dismissed',
   'projects.fields.ProjectGovernanceEvent.actorType.values.user.label': 'User',
   'projects.fields.ProjectGovernanceEvent.actorType.values.agent.label':
     'Agent',
@@ -105,6 +107,7 @@ export const enumEnglishMessages = {
   'projects.fields.ProjectQuestion.status.values.deferred.label': 'Deferred',
   'projects.fields.ProjectQuestion.status.values.superseded.label':
     'Superseded',
+  'projects.fields.ProjectQuestion.status.values.dismissed.label': 'Dismissed',
   'projects.fields.ProjectQuestion.ownerType.values.user.label': 'User',
   'projects.fields.ProjectQuestion.ownerType.values.agent.label': 'Agent',
   'projects.fields.ProjectQuestion.ownerType.values.system.label': 'System',
@@ -162,4 +165,24 @@ export const enumEnglishMessages = {
     'Development',
   'projects.fields.AssistanceRequestEvent.resultingClassification.values.both.label':
     'Both',
+  'projects.fields.ProjectQuestionEffect.answeredByType.values.user.label':
+    'User',
+  'projects.fields.ProjectQuestionEffect.answeredByType.values.agent.label':
+    'Agent',
+  'projects.fields.ProjectQuestionEffect.answeredByType.values.system.label':
+    'System',
+  'projects.fields.ProjectQuestionEffect.status.values.pending.label':
+    'Pending',
+  'projects.fields.ProjectQuestionEffect.status.values.done.label': 'Done',
+  'projects.fields.ProjectQuestionEffect.status.values.failed.label': 'Failed',
+  'projects.fields.ProjectQuestionEffect.status.values.cancelled.label':
+    'Cancelled',
+  'projects.fields.ProjectWaitingItem.urgency.values.urgent.label': 'Urgent',
+  'projects.fields.ProjectWaitingItem.urgency.values.high.label': 'High',
+  'projects.fields.ProjectWaitingItem.urgency.values.normal.label': 'Normal',
+  'projects.fields.ProjectWaitingItem.urgency.values.low.label': 'LOW',
+  'projects.fields.ProjectWaitingItem.raisedByType.values.user.label': 'User',
+  'projects.fields.ProjectWaitingItem.raisedByType.values.agent.label': 'Agent',
+  'projects.fields.ProjectWaitingItem.raisedByType.values.system.label':
+    'System',
 } as const;

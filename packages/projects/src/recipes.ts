@@ -12,6 +12,11 @@ import { Comment } from './models/Comment.js';
 import { Issue } from './models/Issue.js';
 import { Label } from './models/Label.js';
 import { Project } from './models/Project.js';
+import { ProjectDecision } from './models/ProjectDecision.js';
+import { ProjectGovernanceEvent } from './models/ProjectGovernanceEvent.js';
+import { ProjectQuestion } from './models/ProjectQuestion.js';
+import { ProjectQuestionEffect } from './models/ProjectQuestionEffect.js';
+import { ProjectWaitingItem } from './models/ProjectWaitingItem.js';
 
 /** Projects: Track projects and the issues, labels and comments inside them. */
 export class ProjectTrackerRecipe extends SmrtRecipe {
@@ -96,4 +101,84 @@ export class ProjectTrackerRecipe extends SmrtRecipe {
     },
     Label: { fields: { repositoryId: { visibility: 'hidden' } } },
   } as const;
+}
+
+/**
+ * Questions: ask, answer and track what is waiting for a person. The models
+ * have no generated API; the host mounts `createProjectQuestionSurface` and
+ * hands the screens a client with `setProjectQuestionsHost`.
+ */
+export class ProjectQuestionsRecipe extends SmrtRecipe {
+  static id = 'projects.questions';
+  static help = './questions.recipe.md';
+  static label = 'Questions';
+  static labelKey = 'projects.recipe.questions';
+  static summary = 'Ask and answer questions, and see what is waiting on you.';
+  static summaryKey =
+    'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting';
+  static synonyms = ['decisions', 'approvals', 'inbox', 'waiting on me'];
+  static runtime = 'server' as const;
+  static section = {
+    id: 'inbox',
+    label: 'Inbox',
+    labelKey: 'projects.recipe.inbox',
+    icon: 'chat',
+    description: 'Questions and decisions waiting for an answer.',
+    descriptionKey:
+      'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+  };
+  static models = [
+    ProjectQuestion,
+    ProjectWaitingItem,
+    ProjectDecision,
+    ProjectGovernanceEvent,
+    ProjectQuestionEffect,
+  ];
+  static nav = [
+    {
+      label: 'Questions',
+      labelKey: 'projects.recipe.questions',
+      model: ProjectQuestion,
+      icon: 'chat',
+      description: 'Every question and its answer.',
+      descriptionKey: 'projects.recipe.every_question_and_its_answer',
+    },
+    {
+      label: 'Waiting',
+      labelKey: 'projects.recipe.waiting',
+      model: ProjectWaitingItem,
+      icon: 'calendar',
+      description: 'Decisions that come with a recommendation.',
+      descriptionKey:
+        'projects.recipe.decisions_that_come_with_a_recommendation',
+    },
+  ];
+  static surfaces = [
+    {
+      kind: 'route',
+      path: '/m/projects/ProjectQuestion/',
+      export:
+        '@happyvertical/smrt-projects/svelte/questions#ProjectQuestionList',
+      label: 'Questions',
+      labelKey: 'projects.recipe.questions',
+    },
+    {
+      kind: 'route',
+      path: '/m/projects/ProjectWaitingItem/',
+      export:
+        '@happyvertical/smrt-projects/svelte/questions#ProjectWaitingList',
+      label: 'Waiting',
+      labelKey: 'projects.recipe.waiting',
+    },
+    {
+      kind: 'widget',
+      type: 'question-stepper',
+      export:
+        '@happyvertical/smrt-projects/svelte/questions#ProjectQuestionStepper',
+      label: 'Questions for you',
+      labelKey: 'projects.recipe.questions_for_you',
+      sectionDefault: true,
+      defaultSpan: 4,
+    },
+  ] as const;
 }
