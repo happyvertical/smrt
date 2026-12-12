@@ -132,6 +132,25 @@ export class SmrtOAuthAuthorizationService {
       ? []
       : held;
   }
+  private isDurableClient(clientId: string): boolean {
+    const allowed = this.options.durableConsent?.allowedGrants;
+    return (
+      Array.isArray(allowed) &&
+      allowed.some((grant) => grant?.clientId === clientId)
+    );
+  }
+
+  private async sessionConsent(
+    request: OAuthAuthorizationRequest,
+    sessionId: string,
+  ) {
+    if (this.isDurableClient(request.clientId))
+      throw new OAuthServerError('access_denied', 'Authorization denied.', 403);
+    const context = await this.liveSession(sessionId);
+    if (this.isDurableClient(request.clientId))
+      throw new OAuthServerError('access_denied', 'Authorization denied.', 403);
+    return context;
+  }
   /**
    * The scopes consent would grant, for the host's consent screen. Throws
    * `access_denied` for a dead session or when nothing can be granted.
@@ -140,7 +159,7 @@ export class SmrtOAuthAuthorizationService {
     request: OAuthAuthorizationRequest,
     sessionId: string,
   ): Promise<SmrtOAuthConsentScopes> {
-    const context = await this.liveSession(sessionId);
+    const context = await this.sessionConsent(request, sessionId);
     if (!context)
       throw new OAuthServerError('access_denied', 'Sign in required.', 401);
     const granted = this.grantable(context, request.scopes);
@@ -158,7 +177,7 @@ export class SmrtOAuthAuthorizationService {
     request: OAuthAuthorizationRequest,
     sessionId: string,
   ) {
-    const context = await this.liveSession(sessionId);
+    const context = await this.sessionConsent(request, sessionId);
     const scopes = context ? this.grantable(context, request.scopes) : [];
     if (!context || scopes.length === 0)
       throw new OAuthServerError('access_denied', 'Authorization denied.', 403);
@@ -290,7 +309,8 @@ export class SmrtOAuthAuthorizationService {
     if (
       typeof grantId !== 'string' ||
       typeof subject !== 'string' ||
-      typeof clientId !== 'string'
+      typeof clientId !== 'string' ||
+      this.isDurableClient(clientId)
     )
       return null;
     const grant = await this.grants.get(grantId);
@@ -320,7 +340,8 @@ export class SmrtOAuthAuthorizationService {
       return null;
     // Authorization mutations racing the session load must not return a stale grant.
     const current = await this.grants.get(grantId);
-    if (!current || current.revokedAt) return null;
+    if (!current || current.revokedAt || this.isDurableClient(clientId))
+      return null;
     const allowed = new Set(
       scopes.flatMap((scope) => this.options.scopePermissions[scope] ?? []),
     );

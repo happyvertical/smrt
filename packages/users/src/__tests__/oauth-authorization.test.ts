@@ -680,13 +680,15 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       scopes: scopeNames,
       resources: [resource],
     });
-    await storage.registerClient({
-      id: clientId,
-      redirectUris: [redirectUri],
-      allowedScopes: scopeNames,
-      tokenEndpointAuthMethod: 'none',
-      createdAt: new Date(),
-    });
+    const register = (id: string) =>
+      storage.registerClient({
+        id,
+        redirectUris: [redirectUri],
+        allowedScopes: scopeNames,
+        tokenEndpointAuthMethod: 'none',
+        createdAt: new Date(),
+      });
+    await register(clientId);
     const verifier = 'a'.repeat(43);
     const params = new URLSearchParams({
       client_id: clientId,
@@ -698,14 +700,17 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       resource,
     });
     const request = await server.parseAuthorizationRequest(params);
-    const exchange = (approved: { redirectUri: string }) =>
+    const exchange = (
+      approved: { redirectUri: string },
+      exchangeClient = clientId,
+    ) =>
       server.token(
         new URLSearchParams({
           grant_type: 'authorization_code',
           code: new URL(approved.redirectUri).searchParams.get(
             'code',
           ) as string,
-          client_id: clientId,
+          client_id: exchangeClient,
           redirect_uri: redirectUri,
           code_verifier: verifier,
           resource,
@@ -730,13 +735,14 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       request,
       exchange,
       issue,
+      register,
     };
   }
 
   describe('explicit durable tenant consent', () => {
-    async function durableFixture() {
+    async function durableFixture(initiallyAllowed = true) {
       let epoch = 'generation-1';
-      let allowed = true;
+      let allowed = initiallyAllowed;
       let available = true;
       let duringCheck: (() => Promise<void>) | undefined;
       const options = { db: isolated.baseDb };
@@ -814,9 +820,67 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       };
     }
 
+    it('reserves a configured client for durable approval and invalidates its earlier session grants', async () => {
+      const f = await durableFixture(false);
+      const tokens = await f.issue();
+      const payload = await f.verified(tokens.access_token);
+      const outstanding = await f.authorization.approve(
+        f.server,
+        f.request,
+        f.sessionId,
+      );
+      expect(
+        await f.authorization.validateAccessTokenClaims(payload),
+      ).not.toBeNull();
+
+      f.setAllowed(true);
+      await expect(
+        f.authorization.consentScopes(f.request, f.sessionId),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      await expect(
+        f.authorization.approve(f.server, f.request, f.sessionId),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      await expect(
+        f.authorization.approve(
+          f.server,
+          { ...f.request, resource: undefined },
+          f.sessionId,
+        ),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      expect(
+        await f.authorization.validateAccessTokenClaims(payload),
+      ).toBeNull();
+      await expect(f.exchange(outstanding)).rejects.toMatchObject({
+        error: 'invalid_grant',
+      });
+      await expect(
+        f.refreshToken(tokens.refresh_token as string),
+      ).rejects.toMatchObject({ error: 'invalid_grant' });
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(
+          await f.verified((await f.issueDurable()).access_token),
+        ),
+      ).not.toBeNull();
+    });
+
     it('survives a switch and ordinary logout, and lets the same subject revoke independently', async () => {
       const f = await durableFixture();
-      const legacy = await f.verified((await f.issue()).access_token);
+      const ordinaryClient = randomUUID();
+      await f.register(ordinaryClient);
+      const ordinaryParams = new URLSearchParams(f.params);
+      ordinaryParams.set('client_id', ordinaryClient);
+      const ordinary = await f.server.parseAuthorizationRequest(ordinaryParams);
+      const approved = await f.authorization.approve(
+        f.server,
+        ordinary,
+        f.sessionId,
+      );
+      const legacy = await f.verified(
+        (await f.exchange(approved, ordinaryClient)).access_token,
+      );
+      expect(
+        await f.authorization.validateAccessTokenClaims(legacy),
+      ).not.toBeNull();
       expect(
         await f.authorization.validateDurableAccessTokenClaims(legacy),
       ).toBeNull();

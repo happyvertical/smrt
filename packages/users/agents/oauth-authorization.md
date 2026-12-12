@@ -61,12 +61,19 @@ handler. The handler must verify browser session ownership and same-origin/CSRF
 protection, parse the OAuth request through the SDK, and require a separate,
 explicit approval for continued access to the named tenant and requested scopes.
 The host must explain the absolute expiry, how to revoke the grant, and that
-switching tenants and ordinary browser logout leave this grant active. The
-generic SvelteKit consent handler continues to issue session-bound grants.
+switching tenants and ordinary browser logout leave this grant active. For the
+consent screen, use the current browser's verified direct tenant membership and
+the exact configured resource and scope set. Submit the explicit durable
+decision to the host handler. The generic SvelteKit handler continues to issue
+session-bound grants for other clients.
 
 Configure `allowedGrants` with entries of `{ clientId, resource, scopes }`.
 Each entry permits one exact pinned client and audience and one exact set of
-scopes. All requested scopes must be currently held. A refresh can narrow
+scopes. A client ID listed in this policy is reserved for durable consent across
+all resources. The standard consent preview, approval, code exchange, refresh,
+and live access check refuse its session-bound grants, including grants issued
+before the client was listed. Use a different client ID for session-bound
+consent. All requested scopes must be currently held. A refresh can narrow
 scopes but cannot add them. Set `lifetimeSeconds` from 1 through 2,592,000
 (30 days). The expiry is fixed at approval, and refresh never extends it.
 Existing consent rows keep their session-bound behavior after migration.
