@@ -406,7 +406,23 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
       /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
     );
   expect(button()?.textContent?.trim()).toBe('Continue →');
-  expect(radios().find((r) => r.checked)?.value).toBe('blue');
+  expect(radios().some((r) => r.checked)).toBe(false);
+  document
+    .querySelector<HTMLInputElement>(
+      'input[name="theme-preset"][value="native"]',
+    )
+    ?.click();
+  await tick();
+  expect(document.documentElement.getAttribute('data-theme')).toBe('native');
+  expect(document.documentElement.hasAttribute('data-palette')).toBe(false);
+  radios()
+    .find((r) => r.value === 'blue')
+    ?.click();
+  await tick();
+  expect(document.documentElement.getAttribute('data-palette')).toBe('blue');
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    true,
+  );
   radios()
     .find((r) => r.value === 'rose')
     ?.click();

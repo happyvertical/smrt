@@ -187,8 +187,8 @@ export function accentCss(env: HostEnv = readEnv()): string {
     // steps aside for it, so the palette's colours apply untouched.
     const themed = `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked])`;
     rules.push(
-      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]):not([data-palette-picked]){${declarations(tokens)}}`,
-      `:root[data-color-scheme='${scheme}']:not([data-palette-picked]) .smrt-tenant-nav{${selected}}`,
+      `${themed},:root[data-color-scheme='${scheme}']:not([data-theme]):not([data-forced-colors]):not([data-palette-picked]){${declarations(tokens)}}`,
+      `:root[data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked]) .smrt-tenant-nav{${selected}}`,
     );
   }
   return rules.join('\n');
