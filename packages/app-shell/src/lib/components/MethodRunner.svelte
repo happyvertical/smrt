@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   type Feedback,
@@ -103,11 +104,13 @@ async function run(event: SubmitEvent) {
     {busy ? shellT(ShellM["app_shell.method_runner.running"]) : shellT(ShellM["app_shell.methodrunner.run_a7307d"], { value1: humanize(name).toLowerCase() })}
   </Button>
   <div aria-live="polite">
-    {#if failure}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" data-smrt-part="status">{feedbackText(failure,shellT)}</p>{/if}
+    {#if failure}<Alert variant="error" class="smrt-app-shell__notice"><span data-smrt-part="status">{feedbackText(failure,shellT)}</span></Alert>{/if}
     {#if outcome}
-      <p class="smrt-app-shell__alert smrt-app-shell__alert-ok" data-smrt-part="status">
-        {outcome.applied ? shellT(ShellM[outcome.applied===1?'app_shell.method.done_one':'app_shell.method.done_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(outcome.applied)}) : shellT(ShellM['app_shell.method_runner.done'])}
-      </p>
+      <Alert variant="success" role={null} class="smrt-app-shell__notice">
+        <span data-smrt-part="status">
+          {outcome.applied ? shellT(ShellM[outcome.applied===1?'app_shell.method.done_one':'app_shell.method.done_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(outcome.applied)}) : shellT(ShellM['app_shell.method_runner.done'])}
+        </span>
+      </Alert>
       {#if outcome.text && outcome.text !== 'null'}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scrolling of long output) -->
         <pre class="smrt-app-shell__code" tabindex="0" data-smrt-part="code">{outcome.text}</pre>

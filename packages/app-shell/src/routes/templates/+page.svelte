@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import TemplatePicker from '#lib/components/TemplatePicker.svelte';
 import { addTemplate } from '#lib/ui/add-template.js';
@@ -50,5 +51,5 @@ async function add(id: string) {
       <Button type="button" variant="secondary" onclick={() => (selected = null)} disabled={busy}><span aria-hidden="true">←</span> {shellT(ShellM['app_shell.page.back'])}</Button>
     </p>
   {/if}
-  <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{error}</p>
+  <Alert variant="error" class="smrt-app-shell__notice" hidden={!error}>{error}</Alert>
 </div>

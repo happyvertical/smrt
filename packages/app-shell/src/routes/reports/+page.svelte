@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   type Feedback,
@@ -57,8 +58,8 @@ async function change(name: string, action: 'rename' | 'remove') {
 <div class="smrt-app-shell__page">
   <header class="smrt-app-shell__head"><h1>{shellT(ShellM["app_shell.page.reports"])}</h1></header>
   <p class="smrt-app-shell__sub">{shellT(ShellM["app_shell.page.ask_the_assistant_to_make_or_change_a_report_run_a_report_here_to_see_the_l"])}</p>
-  {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{feedbackText(problem,shellT)}</p>{/if}
-  {#if waiting}<p class="smrt-app-shell__alert" role="status">{shellT(ShellM["app_shell.page.waiting_for_your_approval"])} <a href="/approvals">{shellT(ShellM["app_shell.page.review_the_change"])}</a>.</p>{/if}
+  {#if problem}<Alert variant="error" class="smrt-app-shell__notice">{feedbackText(problem,shellT)}</Alert>{/if}
+  {#if waiting}<Alert class="smrt-app-shell__notice">{shellT(ShellM["app_shell.page.waiting_for_your_approval"])} <a href="/approvals">{shellT(ShellM["app_shell.page.review_the_change"])}</a>.</Alert>{/if}
   {#if Object.keys(data.description?.reports ?? {}).length === 0}<p class="smrt-app-shell__empty">{shellT(ShellM["app_shell.page.no_reports_yet_ask_the_assistant_for_a_total_or_a_breakdown"])}</p>{/if}
   <ul class="smrt-app-shell__list">
     {#each Object.entries(data.description?.reports ?? {}) as [name, report] (name)}

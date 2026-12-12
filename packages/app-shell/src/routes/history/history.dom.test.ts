@@ -253,6 +253,9 @@ describe('applied changes', () => {
       'Apply or discard your 2 waiting changes first.',
     );
     expect(undo.getAttribute('aria-describedby')).toBe('history-undo-note');
+    expect(
+      note?.closest('[role="alert"], [role="status"], [aria-live]'),
+    ).toBeNull();
     expect(container.querySelector('a[href="/changes"]')).toBeTruthy();
   });
 

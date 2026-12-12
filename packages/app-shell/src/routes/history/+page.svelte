@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -138,16 +139,20 @@ async function undo() {
 
   <p class="smrt-app-shell-history__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(status,shellT)}</p>
   {#if status}
-    <p class="smrt-app-shell__alert smrt-app-shell__alert-ok" data-smrt-part="status">
-      {localizeStoredMessage(status,shellT)}
-      {#if awaitingApproval}<a href="/approvals">{shellT(ShellM["app_shell.page.review_it_on_the_approvals_page"])}</a>.{/if}
-    </p>
+    <Alert variant="success" role={null} class="smrt-app-shell__notice">
+      <span data-smrt-part="status">
+        {localizeStoredMessage(status,shellT)}
+        {#if awaitingApproval}<a href="/approvals">{shellT(ShellM["app_shell.page.review_it_on_the_approvals_page"])}</a>.{/if}
+      </span>
+    </Alert>
   {/if}
 
   {#if waiting > 0}
-    <p class="smrt-app-shell__alert" id="history-undo-note" data-smrt-part="status">
-      {undoBlockedNote(waiting)} <a href="/changes">{shellT(ShellM["app_shell.page.see_the_waiting_changes"])}</a>.
-    </p>
+    <Alert variant="info" role={null} class="smrt-app-shell__notice" id="history-undo-note">
+      <span data-smrt-part="status">
+        {undoBlockedNote(waiting)} <a href="/changes">{shellT(ShellM["app_shell.page.see_the_waiting_changes"])}</a>.
+      </span>
+    </Alert>
   {/if}
 
   {#if data.versions.length === 0}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -227,7 +228,7 @@ async function apply() {
   </header>
 
   <p class="smrt-app-shell-changes__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(notice,shellT)}</p>
-  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
+  {#if error}<Alert variant="error" class="smrt-app-shell__notice">{localizeStoredMessage(error,shellT)}</Alert>{/if}
 
 {#snippet removedList()}
   {#if removed.length}
@@ -320,15 +321,16 @@ async function apply() {
         {#if checking}
           <p class="smrt-changes__check" role="status"><span class="smrt-changes__spin" aria-hidden="true"></span>{shellT(ShellM["app_shell.page.checking"])}</p>
         {:else if changes.held}
-          <p class="smrt-changes__check smrt-changes__check-warn" role="status">{heldDetail(changes)}</p>
+          <Alert variant="warning" role="status">{heldDetail(changes)}</Alert>
         {:else if changes.blockers.length}
-          <div class="smrt-changes__check smrt-changes__check-bad" role="alert">
-            <strong>{shellT(ShellM["app_shell.page.cant_apply_yet"])}</strong>
-            {#each general as b (b.message)}<span>{b.message}</span>{/each}
-            {#if general.length === 0}<span>{shellT(ShellM["app_shell.page.fix_the_changes_marked_above_first"])}</span>{/if}
-          </div>
+          <Alert variant="error" title={shellT(ShellM["app_shell.page.cant_apply_yet"])}>
+            <div class="smrt-changes__blockers">
+              {#each general as b (b.message)}<span>{b.message}</span>{/each}
+              {#if general.length === 0}<span>{shellT(ShellM["app_shell.page.fix_the_changes_marked_above_first"])}</span>{/if}
+            </div>
+          </Alert>
         {:else if changes.canApply}
-          <p class="smrt-changes__check smrt-changes__check-ok" role="status">{shellT(ShellM["app_shell.page.ready"])}</p>
+          <Alert variant="success">{shellT(ShellM["app_shell.page.ready"])}</Alert>
         {/if}
         <div class="smrt-changes__actions">
           <Button fullWidth disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {plural(changes.count, 'change')}</Button>
@@ -411,6 +413,10 @@ async function apply() {
     margin: 0;
     padding: 0.5rem 0.7rem;
   }
+  .smrt-changes__blockers {
+    display: grid;
+    gap: var(--smrt-spacing-1);
+  }
   .smrt-changes__actions {
     display: grid;
     gap: 0.5rem;
@@ -482,21 +488,6 @@ async function apply() {
     border-radius: var(--smrt-radius-md, 0.5rem);
     background: var(--smrt-color-surface-container);
     font-weight: 600;
-  }
-  .smrt-changes__check-ok {
-    background: var(--smrt-color-success-container);
-    color: var(--smrt-color-on-success-container);
-  }
-  .smrt-changes__check-warn {
-    background: var(--smrt-color-warning-container);
-    color: var(--smrt-color-on-warning-container);
-  }
-  .smrt-changes__check-bad {
-    background: var(--smrt-color-error-container);
-    color: var(--smrt-color-on-error-container);
-  }
-  .smrt-changes__check-bad span {
-    font-weight: 400;
   }
   /* Button-only shade: white text on the theme orange is about 3.6:1, this is 5:1.
      The global primary token is unchanged. */

@@ -4,6 +4,7 @@ import {
   AttentionItemCard,
   AttentionQueue,
 } from '@happyvertical/smrt-attention/svelte';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import type { PageProps } from './$types';
@@ -30,9 +31,11 @@ const attention = $derived(data.attention);
     </div>
   </header>
   {#if !attention?.ok}
-    <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">
-      {shellT(ShellM['app_shell.attention.unavailable'])}
-    </p>
+    <Alert variant="warning" class="smrt-app-shell__notice">
+      <span data-smrt-part="status">
+        {shellT(ShellM['app_shell.attention.unavailable'])}
+      </span>
+    </Alert>
   {:else}
     <AttentionQueue items={attention.items} label={shellT(ShellM['app_shell.attention.title'])}>
       {#snippet item(entry)}

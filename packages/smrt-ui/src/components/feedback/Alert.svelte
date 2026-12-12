@@ -7,8 +7,14 @@ const { t } = useI18n();
 import type { Snippet } from 'svelte';
 
 export interface Props {
-  /** Alert type that controls styling and ARIA role. */
+  /** Alert type that controls styling and the default ARIA role. */
   variant?: 'info' | 'success' | 'warning' | 'error';
+  /** Override the default announcement, or use null for a passive notice. */
+  role?: 'alert' | 'status' | null;
+  /** Keep the notice mounted but hidden. */
+  hidden?: boolean;
+  /** Optional root ID for referencing the notice from another control. */
+  id?: string;
   /** Optional heading text displayed above the message. */
   title?: string;
   /** Main message content shown in the alert body. */
@@ -25,6 +31,9 @@ export interface Props {
 
 let {
   variant = 'info',
+  role: roleOverride,
+  hidden,
+  id,
   title,
   children,
   action,
@@ -32,12 +41,13 @@ let {
   ondismiss,
   class: className = '',
 }: Props = $props();
-const role = $derived(
+const defaultRole = $derived(
   variant === 'error' || variant === 'warning' ? 'alert' : 'status',
 );
+const role = $derived(roleOverride === undefined ? defaultRole : roleOverride);
 </script>
 
-<div class="smrt-alert__root smrt-alert__{variant} {className}" {role} data-smrt-component="Alert">
+<div class="smrt-alert__root smrt-alert__{variant} {className}" {role} {hidden} {id} data-smrt-component="Alert">
   <span class="smrt-alert__marker" data-smrt-part="marker" aria-hidden="true"></span>
   <div class="smrt-alert__content" data-smrt-part="body">
     {#if title}<strong data-smrt-part="title">{title}</strong>{/if}
@@ -52,8 +62,10 @@ const role = $derived(
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
-  .smrt-alert__root {
+  .smrt-alert__root:not([hidden]) {
     display: grid;
+  }
+  .smrt-alert__root {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: start;
     gap: var(--smrt-spacing-3);

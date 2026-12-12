@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -179,7 +180,7 @@ async function action(name: string) {
 <svelte:head><title>{shellT(ShellM["app_shell.page.import_a_workbook"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
-  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(error,shellT)}</p>{/if}
+  {#if error}<Alert variant="warning" class="smrt-app-shell__notice"><span data-smrt-part="status">{localizeStoredMessage(error,shellT)}</span></Alert>{/if}
   {#if reading}<p role="status">{shellT(ShellM["app_shell.page.reading_the_workbook"])}</p>{/if}
   {#if active || review}
     <ImportProgress {current}>

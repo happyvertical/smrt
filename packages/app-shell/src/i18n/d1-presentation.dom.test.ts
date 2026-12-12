@@ -111,12 +111,14 @@ it.each([
   ).toHaveLength(1);
 
   respond(Response.json(body, { status: 409 }));
-  const alert = () => target.querySelector('[role="alert"]')?.textContent;
-  await vi.waitFor(() => expect(alert()).toBe(en));
+  const alertMessage = () =>
+    target.querySelector('[role="alert"] [data-smrt-part="message"]')
+      ?.textContent;
+  await vi.waitFor(() => expect(alertMessage()).toBe(en));
   await setLocale('es');
-  expect(alert()).toBe(es);
+  expect(alertMessage()).toBe(es);
   await setLocale('en');
-  expect(alert()).toBe(en);
+  expect(alertMessage()).toBe(en);
   await submit('Retry after release');
   expect(
     request.mock.calls.filter(([url]) => url.includes('/turn')),

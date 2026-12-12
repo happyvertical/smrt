@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import type { OwnerProfile } from '#lib/ui/format.js';
 import { M as ShellM } from '../../i18n/messages.js';
@@ -85,7 +86,7 @@ const badge = $derived(
   {#if pending && description.refusal && ondecide}
     <Button variant="secondary" disabled={busy} aria-label={shellT(ShellM["app_shell.approvalcard.deny_ec3620"], { value1: approvalHeading(approval) })} onclick={() => ondecide?.(false)}>{shellT(ShellM["app_shell.approval_card.deny"])}</Button>
   {/if}
-  {#if failed}<p class="smrt-app-shell__alert smrt-app-shell__alert-error">{failed}</p>{/if}
+  {#if failed}<Alert variant="error" role={null} class="smrt-app-shell__notice">{failed}</Alert>{/if}
   {#if approval.status === 'failed' && approval.action?.kind === 'publish-draft'}
     <Button variant="secondary" href="/changes">{shellT(ShellM["app_shell.approval_card.review_again"])}</Button>
   {/if}

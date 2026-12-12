@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -189,7 +190,7 @@ const dependency = $derived(dependencyActions(card));
     </form>
   {/if}
 
-  {#if message}<p class="smrt-change-card__err" role="alert">{localizeStoredMessage(message,shellT)}</p>{/if}
+  {#if message}<Alert variant="error">{localizeStoredMessage(message,shellT)}</Alert>{/if}
   {#if more}{@render more(card)}{/if}
 </article>
 
@@ -255,9 +256,6 @@ const dependency = $derived(dependencyActions(card));
   .smrt-change-card__row {
     justify-content: flex-end;
   }
-  .smrt-change-card__err {
-    margin: 0.5rem 0 0;
-  }
   .smrt-change-card__root {
     container-type: inline-size;
   }
@@ -304,9 +302,6 @@ const dependency = $derived(dependencyActions(card));
     border-radius: var(--smrt-radius-md, 0.5rem);
     background: var(--smrt-color-surface);
     color: inherit;
-  }
-  .smrt-change-card__err {
-    color: var(--smrt-color-error);
   }
   /* Button-only shade (5:1 with white); the global primary token is unchanged. */
   .smrt-change-card__root :global(.smrt-button__primary) {

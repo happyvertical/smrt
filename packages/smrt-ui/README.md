@@ -44,6 +44,15 @@ pnpm add @happyvertical/smrt-ui
 | Layout and navigation | `Container`, `PageLayout`, `Grid`, `Stack`, `DescriptionList`, `ActionGroup`, `Header`, `Footer`, `PageHeader`, `EmptyState`, `Tabs`, `FilterChips` |
 | Calendar | `CalendarView` (deprecated: `Calendar`, `DayView`) |
 
+### Alert announcements
+
+`Alert` from `/feedback` defaults to an assertive `alert` for warnings and
+errors, and a polite `status` for info and success. Set `role="status"` for a
+polite warning or `role={null}` for a passive notice, such as visible text
+already announced by a separate live region. Use `hidden` to keep the same
+notice mounted while it is empty and `id` to reference its message from
+another control.
+
 ### Phone surfaces
 
 - `PhoneSheet` (`/feedback`) is the phone replacement for drawers and centered

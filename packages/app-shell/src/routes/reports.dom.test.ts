@@ -77,7 +77,7 @@ it.each([
     ).toContain('only the rows shown here');
   }
   if (state === 'error')
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(container.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
       d.problem,
     );
 });

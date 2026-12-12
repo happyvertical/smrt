@@ -247,8 +247,13 @@ it('localizes a held workbook and table counts without replacing workbook labels
   );
   await setLocale();
   expect(
-    target.querySelector('.smrt-changes__check[role="status"]')?.textContent,
-  ).toContain('Aún se está comprobando la importación');
+    [...target.querySelectorAll('aside [role="status"]')].map((status) =>
+      status.textContent?.trim(),
+    ),
+  ).toEqual([
+    expect.stringContaining('Aún se está comprobando la importación'),
+  ]);
+  expect(target.querySelector('aside [role="alert"]')).toBeNull();
   expect(target.textContent).toContain(
     `${label}: tabla nueva con 1 campo y 12.500 registros`,
   );

@@ -107,7 +107,9 @@ for (const mode of ['mcp', 'http', 'empty', 'broken'] as const)
       for (const locale of ['en', 'es', 'en']) {
         store.snapshot = { locale, messages: messages(locale) };
         await tick();
-        expect(target.querySelector('[role="alert"]')?.textContent).toBe(
+        expect(
+          target.querySelector('[role="alert"]')?.textContent?.trim(),
+        ).toBe(
           mode === 'mcp' || mode === 'http'
             ? literal
             : text(locale, 'app_shell.method_runner.the_method_failed'),
@@ -349,7 +351,9 @@ for (const action of ['rename', 'remove'] as const)
       for (const locale of ['en', 'es', 'en']) {
         store.snapshot = { locale, messages: messages(locale) };
         await tick();
-        expect(target.querySelector('[role="alert"]')?.textContent).toBe(
+        expect(
+          target.querySelector('[role="alert"]')?.textContent?.trim(),
+        ).toBe(
           literal ??
             text(locale, 'app_shell.page.could_not_change_this_report'),
         );

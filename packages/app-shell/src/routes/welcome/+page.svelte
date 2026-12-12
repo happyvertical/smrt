@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import {
   formatLocalizedNumber,
   useI18n as useShellI18n,
@@ -375,7 +376,7 @@ async function skip() {
     {/if}
   </div>
 
-  <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{localizeStoredMessage(error,shellT)}</p>
+  <Alert variant="error" class="smrt-app-shell__notice" hidden={!error}>{localizeStoredMessage(error,shellT)}</Alert>
 </main>
 
 <style>

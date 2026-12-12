@@ -66,6 +66,9 @@
   .smrt-app-shell__empty {
     padding: var(--smrt-spacing-2xl, 2rem) var(--smrt-spacing-lg, 1rem);
   }
+  .smrt-app-shell__notice {
+    margin-block-end: var(--smrt-spacing-md);
+  }
   .smrt-app-shell__alert {
     margin: 0 0 var(--smrt-spacing-md, 0.75rem);
     padding: var(--smrt-spacing-md, 0.75rem);
@@ -284,10 +287,6 @@
   .smrt-app-shell__alert-warn {
     background: var(--smrt-color-warning-container);
     color: var(--smrt-color-on-warning-container);
-  }
-  .smrt-app-shell__alert-ok {
-    background: var(--smrt-color-success-container);
-    color: var(--smrt-color-on-success-container);
   }
   .smrt-app-shell__field label,
   .smrt-app-shell__label {

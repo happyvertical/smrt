@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   feedbackText,
@@ -395,11 +396,10 @@ onDestroy(() => controller?.abort());
     tabindex="0"
   >
     {#if dock.availability === 'unavailable'}
-      <div class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status">
-        <strong>{shellT(ShellM["app_shell.assistant_panel.the_assistant_is_off_sentence"])}</strong>
+      <Alert variant="warning" role="status" class="smrt-app-shell__notice" title={shellT(ShellM["app_shell.assistant_panel.the_assistant_is_off_sentence"])}>
         {localizeStoredMessage(dock.unavailableMessage,shellT)}
         <a href={dock.unavailableAction?.href ?? '/settings/inference'}>{localizeStoredMessage(dock.unavailableAction?.label,shellT) || shellT(ShellM["app_shell.assistant_panel.open_inference_settings"])}</a>
-      </div>
+      </Alert>
     {:else if dock.items.length === 0 && dock.availability === 'ready'}
       <p class="smrt-app-shell__muted smrt-assistant-panel__hint">
         {shellT(ShellM["app_shell.assistant_panel.tell_me_what_you_want_to_keep_track_of_or_what_to_change_in_your_app"])}
@@ -492,7 +492,7 @@ onDestroy(() => controller?.abort());
                 <a class="smrt-app-shell__btn" href="/changes">{shellT(ShellM["app_shell.assistant_panel.review"])}</a>
               {/if}
             </div>
-            {#if applyError}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{applyError}</p>{/if}
+            {#if applyError}<Alert variant="error" class="smrt-app-shell__notice">{applyError}</Alert>{/if}
           </div>
         {/if}
       {:else if item.kind === 'approval'}
@@ -511,7 +511,7 @@ onDestroy(() => controller?.abort());
           {/if}
         </div>
       {:else}
-        <p class="smrt-app-shell__alert {item.tone === 'error' ? 'smrt-app-shell__alert-error' : ''}" role={item.tone === 'error' ? 'alert' : 'status'}>{item.feedback ? feedbackText(item.feedback, shellT) : localizeStoredMessage(item.text, shellT)}{#if item.action} <a class="smrt-app-shell__link" href={item.action.href}>{localizeStoredMessage(item.action.label,shellT)}</a>{/if}</p>
+        <Alert variant={item.tone === 'error' ? 'error' : 'info'} class="smrt-app-shell__notice">{item.feedback ? feedbackText(item.feedback, shellT) : localizeStoredMessage(item.text, shellT)}{#if item.action} <a class="smrt-app-shell__link" href={item.action.href}>{localizeStoredMessage(item.action.label,shellT)}</a>{/if}</Alert>
       {/if}
     {/each}
     {#if dock.running && !turns.some((t) => t.kind === 'steps' && t.live)}

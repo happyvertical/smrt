@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../../i18n/messages.js';
 
@@ -31,6 +32,6 @@ const problem = $derived(
   </header>
   {#if data.result?.truncated}<p id="report-csv-sample" class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.the_csv_has_only_the_rows_shown_here_not_every_matching_record"])}</p>{/if}
   <p>{reportWords(data.report, data.description?.models ?? {})}</p>
-  {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{problem}</p><a href="/reports">{shellT(ShellM["app_shell.page.back_to_reports"])}</a>
+  {#if problem}<Alert variant="error" class="smrt-app-shell__notice">{problem}</Alert><a href="/reports">{shellT(ShellM["app_shell.page.back_to_reports"])}</a>
   {:else if data.result}<ReportResult result={data.result} spec={data.report.spec} variant="full" formatCell={reportCell} cellHref={reportCellHref} />{/if}
 </div>

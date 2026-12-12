@@ -8,6 +8,7 @@ import {
   type DataTableSortRule,
   type DataTableViewState,
 } from '@happyvertical/smrt-ui/data';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -191,10 +192,12 @@ async function confirmDelete() {
 {/snippet}
 
 {#if pending}
-  <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status" data-smrt-part="status">
-    {shellT(ShellM["app_shell.record_list.waiting_for_your_approval"])} {pending.summary}{shellT(ShellM["app_shell.record_list.nothing_is_deleted_yet"])}
-    <a class="smrt-app-shell__link" href="/approvals" data-smrt-part="link">{shellT(ShellM["app_shell.record_list.review_it_on_the_approvals_page"])}</a>.
-  </p>
+  <Alert variant="warning" role="status" class="smrt-app-shell__notice">
+    <span data-smrt-part="status">
+      {shellT(ShellM["app_shell.record_list.waiting_for_your_approval"])} {pending.summary}{shellT(ShellM["app_shell.record_list.nothing_is_deleted_yet"])}
+      <a class="smrt-app-shell__link" href="/approvals" data-smrt-part="link">{shellT(ShellM["app_shell.record_list.review_it_on_the_approvals_page"])}</a>.
+    </span>
+  </Alert>
 {/if}
 
 {#if sorted.length === 0}

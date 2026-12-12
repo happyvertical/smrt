@@ -102,6 +102,8 @@ it('shows the server’s reason inline when a template cannot be added', async (
     props: { data: { templates } } as never,
   });
   await settle();
+  const alert = document.querySelector<HTMLElement>('[role="alert"]');
+  expect(alert?.hidden).toBe(true);
   const click = async (label: string) => {
     [...document.querySelectorAll('button')]
       .find((b) => b.textContent?.includes(label))
@@ -111,8 +113,8 @@ it('shows the server’s reason inline when a template cannot be added', async (
   await click('Stock and suppliers');
   await click('Add to my app');
   await settle();
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-    'already has something',
-  );
+  expect(document.querySelector('[role="alert"]')).toBe(alert);
+  expect(alert?.hidden).toBe(false);
+  expect(alert?.textContent).toContain('already has something');
   expect(navigation.goto).not.toHaveBeenCalled();
 });

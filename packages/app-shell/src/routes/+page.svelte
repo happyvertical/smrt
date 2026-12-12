@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../i18n/messages.js';
 
@@ -36,9 +37,11 @@ const hello = $derived(greeting(data.session.user));
       <p><strong>{shellT(ShellM["app_shell.page.you_are_signed_out"])}</strong></p>
       {#if data.hosted}
         {#if data.signInFailed}
-          <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">
-            {shellT(ShellM["app_shell.page.that_signin_did_not_work_try_again"])}
-          </p>
+          <Alert variant="warning" class="smrt-app-shell__notice">
+            <span data-smrt-part="status">
+              {shellT(ShellM["app_shell.page.that_signin_did_not_work_try_again"])}
+            </span>
+          </Alert>
         {/if}
         {#if data.signIn}
           <p>
@@ -62,9 +65,11 @@ const hello = $derived(greeting(data.session.user));
     </div>
   {:else if !description}
     <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</h1></header>
-    <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status" data-smrt-part="status">
-      {shellT(ShellM["app_shell.page.only_the_owner_of_this_app_can_see_its_data"])}
-    </p>
+    <Alert variant="warning" role="status" class="smrt-app-shell__notice">
+      <span data-smrt-part="status">
+        {shellT(ShellM["app_shell.page.only_the_owner_of_this_app_can_see_its_data"])}
+      </span>
+    </Alert>
   {:else}
     <header class="smrt-app-shell__head" data-smrt-part="header">
       <div>
