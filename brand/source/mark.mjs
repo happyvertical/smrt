@@ -48,8 +48,10 @@ export const words = (key, { x, y, size, fill, anchor = 'start' }) => {
   return `<path fill="${fill}" transform="translate(${left.toFixed(2)} ${y}) scale(${size / 1000})" d="${d}"/>`;
 };
 
+const escape = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+
 export const svg = (w, h, body, label = 'smrt') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${label}"><title>${label}</title>${body}</svg>\n`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escape(label)}"><title>${escape(label)}</title>${body}</svg>\n`;
 
 export const LOCKUP = { width: 484, height: 150 };
 

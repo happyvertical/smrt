@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { svg as svgDocument } from '../brand/source/mark.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -87,6 +88,12 @@ test('share cards are labelled with the words they show', () => {
     assert.ok(svg.includes(`${wordmark.text}: ${line.text}`), scheme);
     assert.ok(svg.includes(line.d), scheme);
   }
+});
+
+test('labels are escaped in the SVG', () => {
+  const label = 'a &#38; b &#60;c&#62; &#34;d&#34;';
+  const markup = svgDocument(1, 1, '', 'a & b <c> "d"');
+  assert.ok(markup.includes(`aria-label="${label}"><title>${label}</title>`), markup);
 });
 
 test('docs site images exist and have the sizes they claim', () => {

@@ -40,6 +40,8 @@ test('public README prose uses the smrt brand name', () => {
   for (const [link, expected] of [
     ['[smrt](https://example.com/README.md#s-m-r-t-framework)', false],
     ['[smrt](<../old/SMRT guide.md>)', false],
+    ['[smrt](https://example.com/archive(v1)/SMRT.md)', false],
+    ['[smrt](./archive(v1)/SMRT.md) and SMRT', true],
     ['[smrt]: ./README.md#s-m-r-t-framework', false],
     ['<https://example.com/#SMRT>', false],
     ['[SMRT](https://example.com)', true],
