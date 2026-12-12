@@ -425,22 +425,32 @@ async function waitFor(check, timeoutMs, what, pollMs = 500) {
 }
 
 // Wait for the owned child before releasing files it may still hold.
-export async function stopSmokeWrapper(child, { windows, force = false, run = spawnSync }) {
+export async function stopSmokeWrapper(child, {
+  windows, force = false, run = spawnSync, wait = waitFor,
+}) {
   if (!child?.pid) return;
   const exited = () => child.exitCode !== null || child.signalCode !== null;
   if (exited()) return;
+  let taskkillFailure;
   if (windows) {
-    const result = run('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+    const { error, status, signal } = run('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
       timeout: 10_000,
       windowsHide: true,
     });
-    if (result.error || result.status !== 0) {
-      throw new Error('could not terminate the wrapper process tree');
+    if (error || status !== 0) {
+      taskkillFailure = error?.code ?? status ?? signal ?? 'unknown';
     }
   } else {
     child.kill(force ? 'SIGKILL' : 'SIGTERM');
   }
-  await waitFor(exited, 30_000, 'the wrapper to exit');
+  // A taskkill warning does not establish whether the owned wrapper exited.
+  // The normal quit path audits leftover bundle processes after this wait.
+  try {
+    await wait(exited, 30_000, 'the wrapper to exit');
+  } catch (error) {
+    if (taskkillFailure === undefined) throw error;
+    throw new Error(`could not terminate the wrapper process tree (taskkill: ${taskkillFailure})`, { cause: error });
+  }
 }
 
 function errorMessage(error) {

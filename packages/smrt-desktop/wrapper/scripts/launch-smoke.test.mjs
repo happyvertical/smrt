@@ -513,36 +513,52 @@ test('cleanup-only failure still rejects the smoke', async () => {
   );
 });
 
-test('Windows failure teardown waits for the same owned wrapper killed by taskkill', async () => {
-  const child = {
-    pid: 3781,
-    exitCode: null,
-    signalCode: null,
-    kill: () => assert.fail('do not fall back to terminating only the wrapper'),
-  };
-  const calls = [];
-  await stopSmokeWrapper(child, {
-    windows: true,
-    force: true,
-    run(command, args, options) {
-      calls.push([command, args, options]);
-      queueMicrotask(() => { child.exitCode = 1; });
-      return { status: 0 };
-    },
-  });
-  assert.deepEqual(calls, [
-    ['taskkill', ['/PID', '3781', '/T', '/F'], { timeout: 10_000, windowsHide: true }],
-  ]);
-  assert.equal(child.exitCode, 1);
-  await stopSmokeWrapper(child, { windows: true, run: () => assert.fail('wrapper already exited') });
+test('Windows failure teardown waits for the owned wrapper even when taskkill warns', async () => {
+  for (const status of [0, 128]) {
+    const child = {
+      pid: 3781,
+      exitCode: null,
+      signalCode: null,
+      kill: () => assert.fail('do not fall back to terminating only the wrapper'),
+    };
+    const calls = [];
+    await stopSmokeWrapper(child, {
+      windows: true,
+      force: true,
+      run(command, args, options) {
+        calls.push([command, args, options]);
+        queueMicrotask(() => { child.exitCode = 1; });
+        return { status };
+      },
+    });
+    assert.deepEqual(calls, [
+      ['taskkill', ['/PID', '3781', '/T', '/F'], { timeout: 10_000, windowsHide: true }],
+    ]);
+    assert.equal(child.exitCode, 1);
+    await stopSmokeWrapper(child, { windows: true, run: () => assert.fail('wrapper already exited') });
+  }
 });
 
-test('failed Windows tree teardown is surfaced', async () => {
+test('failed Windows tree teardown is reported after waiting for a live wrapper', async () => {
+  const timeoutError = new Error('timed out waiting for the wrapper to exit');
   const child = { pid: 3781, exitCode: null, signalCode: null };
-  await assert.rejects(stopSmokeWrapper(child, {
-    windows: true,
-    run: () => ({ status: 1 }),
-  }), /could not terminate the wrapper process tree/);
+  for (const [result, detail] of [
+    [{ status: 1 }, '1'],
+    [{ status: null, error: { code: 'ETIMEDOUT' } }, 'ETIMEDOUT'],
+  ]) {
+    await assert.rejects(stopSmokeWrapper(child, {
+      windows: true,
+      run: () => result,
+      async wait(exited, timeout) {
+        assert.equal(exited(), false);
+        assert.equal(timeout, 30_000);
+        throw timeoutError;
+      },
+    }), {
+      message: `could not terminate the wrapper process tree (taskkill: ${detail})`,
+      cause: timeoutError,
+    });
+  }
 });
 
 test('processes of the bundle are found from ps and from the Windows listing', () => {
