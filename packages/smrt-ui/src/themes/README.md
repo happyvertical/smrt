@@ -1,10 +1,10 @@
-# SMRT Svelte Themes
+# smrt Svelte Themes
 
-A comprehensive, multi-theme system for SMRT Svelte with support for Material Design, Apple Glass, Google AI Studio, the SMRT instrument-panel aesthetic, and the HappyVertical brand identity. All themes include both light and dark modes.
+A comprehensive, multi-theme system for smrt Svelte with support for Material Design, Apple Glass, Google AI Studio, the smrt instrument-panel aesthetic, and the HappyVertical brand identity. All themes include both light and dark modes.
 
 ## Features
 
-- **5 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), SMRT (dark-first amber instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent)
+- **5 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), smrt (dark-first amber instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent)
 - **Light & Dark Modes**: Automatic system detection with manual override
 - **Runtime Theme Switching**: Change themes without page reload
 - **CSS Custom Properties**: Full theming via CSS variables
@@ -433,7 +433,7 @@ Apple-inspired glass morphism with backdrop blur effects. The light primary
 is `#0066cc`, not Apple's `#007aff`: `primary` is text on ghost buttons and
 links, and `#007aff` was 3.6:1 on the light background (#4567). Every preset
 is pinned by `__tests__/primary-text-contrast.test.ts`; Glass dark, Studio
-light and SMRT light still sit below AA on some surfaces and are pinned at
+light and smrt light still sit below AA on some surfaces and are pinned at
 their current ratios there (#4575).
 
 - **Colors**: Translucent surfaces, system colors, layered depth
@@ -466,13 +466,13 @@ Google AI Studio-inspired flat design with minimal aesthetics.
 <div class="smrt-flat-subtle">Subtle elevation</div>
 ```
 
-### SMRT
+### smrt
 
 Dark-first "engineering instrument panel" theme adapted from happyvertical.com:
 an amber signal accent (`#ff7a1a`) on near-black surfaces, hairline outlines,
 deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 
-- **Colors**: Near-black engineering surfaces, signal-amber primary, SMRT-violet
+- **Colors**: Near-black engineering surfaces, signal-amber primary, smrt-violet
   tertiary, cool slate neutrals
 - **Elevation**: Deep, soft, low-spread drop shadows with a hairline inset
 - **Typography**: Space Grotesk display (tight, negative tracking) over Inter body
@@ -492,7 +492,7 @@ deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 </ThemeProvider>
 ```
 
-**SMRT Flourish Utility Classes** (opt-in signature motifs):
+**smrt Flourish Utility Classes** (opt-in signature motifs):
 
 ```html
 <section class="smrt-grid-bg">Faint engineering-grid background</section>

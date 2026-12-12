@@ -1,6 +1,6 @@
 # @happyvertical/smrt-ads
 
-Advertising delivery and tracking models for the s-m-r-t framework. Supports priority-based ad group delivery with a tier waterfall, IAB ad formats, weighted A/B variation testing, and immutable event tracking.
+Advertising delivery and tracking models for the smrt framework. Supports priority-based ad group delivery with a tier waterfall, IAB ad formats, weighted A/B variation testing, and immutable event tracking.
 
 ## Installation
 

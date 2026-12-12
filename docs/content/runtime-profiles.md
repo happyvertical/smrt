@@ -4,7 +4,7 @@ title: Application runtime profiles
 
 # Application runtime profiles
 
-An s-m-r-t application declares one infrastructure profile and keeps the same
+A smrt application declares one infrastructure profile and keeps the same
 domain objects, workflows, generated interfaces, and approval policy when it
 moves between a laptop and a deployment.
 
@@ -250,7 +250,7 @@ The web, task-worker, and schedule-worker processes use the same initialization
 contract. Task and schedule processes first import the application's compiled
 object registration, `.smrt/runtime/register.js` (produced by the SvelteKit
 build), then call `createTaskWorker()` or `createScheduleWorker()` and start the
-returned ordinary s-m-r-t runner.
+returned ordinary smrt runner.
 Application code still enqueues through `bg()` or
 `background(...).enqueue()`; profile selection does not alter that API.
 Runtime shutdown drains in-flight readiness/session/worker initialization and
@@ -285,7 +285,7 @@ and operator-owned providers in the managed profile.
 The composition seam does not provision PostgreSQL, TLS, buckets, identity
 providers, secret managers, workers, billing, or a hosted control plane. The
 operator applies application migrations and, when `database-rls` is selected,
-the documented s-m-r-t PostgreSQL policies. The selector validates intent; it
+the documented smrt PostgreSQL policies. The selector validates intent; it
 does not mutate database roles or privileges during web startup.
 
 Hosted inference for `cloud` members (the paid `inference.hosted` key) is

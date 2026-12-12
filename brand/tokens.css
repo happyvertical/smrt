@@ -1,0 +1,50 @@
+/* Generated from tokens.json by generate.mjs. smrt's own brand palette, not the app theme. */
+:root {
+  --smrt-brand-bg: #f5ecdc;
+  --smrt-brand-surface: #fcf6ea;
+  --smrt-brand-text: #4a3b30;
+  --smrt-brand-heading: #241812;
+  --smrt-brand-muted: #6f5f52;
+  --smrt-brand-accent: #8a5300;
+  --smrt-brand-accent-soft: #8a5300;
+  --smrt-brand-line: #d3c3a8;
+  --smrt-brand-card-border: #c7ad84;
+  --smrt-brand-btn-fill: rgba(138, 83, 0, 0.2);
+  --smrt-brand-btn-border: rgba(138, 83, 0, 0.55);
+  --smrt-brand-btn-text: #503000;
+  --smrt-brand-glow: rgba(138, 83, 0, 0.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --smrt-brand-bg: #171311;
+    --smrt-brand-surface: #211b18;
+    --smrt-brand-text: #d2c6ba;
+    --smrt-brand-heading: #fbf3ea;
+    --smrt-brand-muted: #9c8f83;
+    --smrt-brand-accent: #f2a817;
+    --smrt-brand-accent-soft: #f8cf7a;
+    --smrt-brand-line: #40352e;
+    --smrt-brand-card-border: #6a4e1f;
+    --smrt-brand-btn-fill: rgba(242, 168, 23, 0.2);
+    --smrt-brand-btn-border: rgba(242, 168, 23, 0.55);
+    --smrt-brand-btn-text: #f8cf7a;
+    --smrt-brand-glow: rgba(242, 168, 23, 0.09);
+  }
+}
+
+:root[data-theme="dark"] {
+  --smrt-brand-bg: #171311;
+  --smrt-brand-surface: #211b18;
+  --smrt-brand-text: #d2c6ba;
+  --smrt-brand-heading: #fbf3ea;
+  --smrt-brand-muted: #9c8f83;
+  --smrt-brand-accent: #f2a817;
+  --smrt-brand-accent-soft: #f8cf7a;
+  --smrt-brand-line: #40352e;
+  --smrt-brand-card-border: #6a4e1f;
+  --smrt-brand-btn-fill: rgba(242, 168, 23, 0.2);
+  --smrt-brand-btn-border: rgba(242, 168, 23, 0.55);
+  --smrt-brand-btn-text: #f8cf7a;
+  --smrt-brand-glow: rgba(242, 168, 23, 0.09);
+}

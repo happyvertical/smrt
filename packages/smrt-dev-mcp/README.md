@@ -1,6 +1,6 @@
 # @happyvertical/smrt-dev-mcp
 
-Development MCP server for the s-m-r-t framework providing code generation,
+Development MCP server for the smrt framework providing code generation,
 project introspection, deterministic ecosystem knowledge, and portable review
 or architecture prompt bundles.
 
@@ -8,7 +8,7 @@ or architecture prompt bundles.
 ## Project runtime prerequisite
 
 The standalone MCP installation includes static tooling and the scanner, not
-s-m-r-t core, SQL drivers, AI, or filesystem providers. All 21 tools remain listed.
+smrt core, SQL drivers, AI, or filesystem providers. All 21 tools remain listed.
 Code generation, knowledge/context tools, agent skills, and introspection of a
 built manifest work without an installed runtime.
 
@@ -32,8 +32,8 @@ schema/tenant/inheritance detail without writing onto MCP stdout.
 
 ## Installation
 
-New to agent-assisted s-m-r-t development? Start with the end-to-end guide on
-the docs site: [Developing a s-m-r-t app with an agent](https://smrt.happyvertical.com/docs/agent-tooling)
+New to agent-assisted smrt development? Start with the end-to-end guide on
+the docs site: [Developing a smrt app with an agent](https://smrt.happyvertical.com/docs/agent-tooling)
 (source: `docs/content/agent-tooling.md`). It walks through install, the
 calls that matter in order, provenance labels, and the optional live-database
 and HTTP setups this README details.
@@ -210,7 +210,7 @@ Codex, Claude, or any other model provider directly. They return deterministic
 findings plus a reusable prompt bundle that can be sent to the local model plan
 or provider of your choice.
 
-Downstream s-m-r-t packages/apps can publish their own scoped
+Downstream smrt packages/apps can publish their own scoped
 `smrt-knowledge.json` artifact. Discovery prefers local
 `.smrt/smrt-knowledge.json`, then `dist/smrt-knowledge.json`, then source
 manifest artifacts before falling back to raw manifest/doc scanning. The runtime
@@ -266,7 +266,7 @@ The package ships harness-agnostic agent skills under `skills/`, the fixed
 Agent Plugins discovery location.
 
 Downstream agents should fetch the review procedure before starting a formal
-s-m-r-t review:
+smrt review:
 
 ```json
 {
@@ -301,7 +301,7 @@ The server exposes these MCP tools:
 
 ### `generate-smrt-class`
 
-Generate a complete s-m-r-t class with `@smrt()` decorator, fields, and imports.
+Generate a complete smrt class with `@smrt()` decorator, fields, and imports.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -323,7 +323,7 @@ Supported property types: `text`, `integer`, `decimal`, `boolean`, `datetime`, `
 
 ### `harden-smrt-class`
 
-Suggest a hardening for a s-m-r-t class the app uses, as a same-named subclass
+Suggest a hardening for a smrt class the app uses, as a same-named subclass
 that overrides fields. It returns the source. It writes the file only when you
 pass `write: true`, and never overwrites one. It never touches a database: the
 build and `smrt db:migrate` turn the override into a constraint, and migrate
@@ -332,7 +332,7 @@ needs for its own correctness (a required field with a stated reason).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `className` | `string` | Yes | The s-m-r-t class the app uses (PascalCase) |
+| `className` | `string` | Yes | The smrt class the app uses (PascalCase) |
 | `importFrom` | `string` | Yes | Package that exports the class |
 | `overrides` | `object[]` | Yes | Fields to override (`name`, `type?`, `required?`, `maxLength?`, `description?`); `required` defaults to `true` |
 | `directory` | `string` | No | Project directory (default: cwd) |
@@ -341,7 +341,7 @@ needs for its own correctness (a required field with a stated reason).
 
 ### `introspect-project`
 
-Scan a project directory for s-m-r-t objects and return a manifest-equivalent
+Scan a project directory for smrt objects and return a manifest-equivalent
 class/field/relationship report. Discovery prefers `.smrt/manifest.json`, then
 `dist/manifest.json`, then `src/manifest/manifest.json`; when no artifact is
 available it falls back to `@happyvertical/smrt-scanner`.
@@ -392,7 +392,7 @@ the packaged index.
 ### `reflect-knowledge`
 
 Return package coverage, SDK package coverage, relationship-v2 counts, and
-freshness status from the deterministic s-m-r-t + HappyVertical SDK knowledge
+freshness status from the deterministic smrt + HappyVertical SDK knowledge
 index.
 
 | Parameter | Type | Required | Description |
@@ -510,7 +510,7 @@ returns a successful static-only result.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `projectPath` | `string` | No | Project root with the installed s-m-r-t runtime (default: server working directory) |
+| `projectPath` | `string` | No | Project root with the installed smrt runtime (default: server working directory) |
 | `dbUrl` | `string` | No | Optional dev database URL override (read-only diagnostics); prefer `SMRT_DEV_DB_URL` or `cli.database` config |
 | `dbType` | `'sqlite' \| 'postgres' \| 'duckdb'` | No | Optional engine hint for `dbUrl` or the environment connection; inferred from the URL scheme when omitted |
 | `limit` | `number` | No | Row budget for result lists (default 50, capped at 500) |
@@ -524,7 +524,7 @@ read-only.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `projectPath` | `string` | No | Project root with the installed s-m-r-t runtime (default: server working directory) |
+| `projectPath` | `string` | No | Project root with the installed smrt runtime (default: server working directory) |
 | `dbUrl` | `string` | No | Optional dev database URL override (read-only diagnostics); prefer `SMRT_DEV_DB_URL` or `cli.database` config |
 | `dbType` | `'sqlite' \| 'postgres' \| 'duckdb'` | No | Optional engine hint for `dbUrl` or the environment connection; inferred from the URL scheme when omitted |
 | `limit` | `number` | No | Row budget for result lists (default 50, capped at 500) |
@@ -538,7 +538,7 @@ read-only.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `projectPath` | `string` | No | Project root with the installed s-m-r-t runtime (default: server working directory) |
+| `projectPath` | `string` | No | Project root with the installed smrt runtime (default: server working directory) |
 | `dbUrl` | `string` | No | Optional dev database URL override (read-only diagnostics); prefer `SMRT_DEV_DB_URL` or `cli.database` config |
 | `dbType` | `'sqlite' \| 'postgres' \| 'duckdb'` | No | Optional engine hint for `dbUrl` or the environment connection; inferred from the URL scheme when omitted |
 | `limit` | `number` | No | Row budget for result lists (default 50, capped at 500) |
@@ -552,7 +552,7 @@ read. Runtime provenance; read-only.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `projectPath` | `string` | No | Project root with the installed s-m-r-t runtime (default: server working directory) |
+| `projectPath` | `string` | No | Project root with the installed smrt runtime (default: server working directory) |
 | `dbUrl` | `string` | No | Optional dev database URL override (read-only diagnostics); prefer `SMRT_DEV_DB_URL` or `cli.database` config |
 | `dbType` | `'sqlite' \| 'postgres' \| 'duckdb'` | No | Optional engine hint for `dbUrl` or the environment connection; inferred from the URL scheme when omitted |
 | `limit` | `number` | No | Row budget for result lists (default 50, capped at 500) |
@@ -564,7 +564,7 @@ filterable by table and tenant. Runtime provenance; read-only.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `projectPath` | `string` | No | Project root with the installed s-m-r-t runtime (default: server working directory) |
+| `projectPath` | `string` | No | Project root with the installed smrt runtime (default: server working directory) |
 | `dbUrl` | `string` | No | Optional dev database URL override (read-only diagnostics); prefer `SMRT_DEV_DB_URL` or `cli.database` config |
 | `dbType` | `'sqlite' \| 'postgres' \| 'duckdb'` | No | Optional engine hint for `dbUrl` or the environment connection; inferred from the URL scheme when omitted |
 | `since` | `number` | No | Cursor to read after (default 0) |
@@ -581,7 +581,7 @@ static manifest tools. Read-only.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `projectPath` | `string` | No | Project root with the installed s-m-r-t runtime (default: server working directory) |
+| `projectPath` | `string` | No | Project root with the installed smrt runtime (default: server working directory) |
 | `dbUrl` | `string` | No | Optional dev database URL override (read-only diagnostics); prefer `SMRT_DEV_DB_URL` or `cli.database` config |
 | `dbType` | `'sqlite' \| 'postgres' \| 'duckdb'` | No | Optional engine hint for `dbUrl` or the environment connection; inferred from the URL scheme when omitted |
 
@@ -590,7 +590,7 @@ static manifest tools. Read-only.
 Sanitized snapshot of the booted `ObjectRegistry`: objects, packages, tables,
 fields, methods, tenancy, and inheritance, projected through a plain-JSON DTO.
 The boot registers the project's `.smrt/manifest.json` (or `dist/manifest.json`)
-and every installed s-m-r-t package manifest; no project code is imported. Booted
+and every installed smrt package manifest; no project code is imported. Booted
 provenance (`booted (registry)`); read-only.
 
 | Parameter | Type | Required | Description |

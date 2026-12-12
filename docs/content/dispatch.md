@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Asynchronous messaging system for agent-to-agent communication in the SMRT framework.
+Asynchronous messaging system for agent-to-agent communication in the smrt framework.
 
 ## Overview
 

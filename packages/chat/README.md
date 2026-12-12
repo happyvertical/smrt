@@ -1,6 +1,6 @@
 # @happyvertical/smrt-chat
 
-Chat rooms, DMs, threads, and agent conversations for the s-m-r-t framework. Supports public, private, DM, and agent-type rooms with threaded messages, reactions, and agent sessions with tool whitelisting.
+Chat rooms, DMs, threads, and agent conversations for the smrt framework. Supports public, private, DM, and agent-type rooms with threaded messages, reactions, and agent sessions with tool whitelisting.
 
 ## Installation
 
@@ -230,8 +230,8 @@ numeric tax-rate writes.
 ### Voice gateway turns
 
 `smrt-chat` can expose a gateway-facing turn target for browser voice input.
-The browser receives only a short-lived s-m-r-t voice session binding; the
-gateway-to-s-m-r-t service bearer token stays server-side.
+The browser receives only a short-lived smrt voice session binding; the
+gateway-to-smrt service bearer token stays server-side.
 
 ```typescript
 import {
@@ -288,7 +288,7 @@ The gateway sends the transcribed text turn:
 }
 ```
 
-s-m-r-t validates `metadata.voiceSessionId` against its server-side binding, then
+smrt validates `metadata.voiceSessionId` against its server-side binding, then
 checks any supplied tenant/profile/persona/session/thread ids against that
 binding instead of trusting the gateway metadata. A valid turn is persisted as a
 normal user chat message, routed through `runPersonaConversationTurn()`, and the

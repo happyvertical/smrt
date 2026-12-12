@@ -9,18 +9,18 @@ sidebar_position: 6
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Content processing module for SMRT framework - handles documents, web content, and media with AI-powered analysis capabilities.
+Content processing module for smrt framework - handles documents, web content, and media with AI-powered analysis capabilities.
 
 ## Overview
 
-The `@happyvertical/smrt-content` package is a SMRT-specific module that provides comprehensive content processing capabilities. It handles document extraction (PDFs, text files, web content), content management with metadata, AI-powered content analysis, and filesystem synchronization. Built on top of the SMRT framework, it automatically generates REST APIs, AI tools (MCP), and CLI commands for all content operations.
+The `@happyvertical/smrt-content` package is a smrt-specific module that provides comprehensive content processing capabilities. It handles document extraction (PDFs, text files, web content), content management with metadata, AI-powered content analysis, and filesystem synchronization. Built on top of the smrt framework, it automatically generates REST APIs, AI tools (MCP), and CLI commands for all content operations.
 
 The package provides:
 
 - **Document Processing**: Extract text from PDFs (with OCR support), text files, and remote URLs
 - **Content Management**: Structured content objects with metadata, versioning, and reference tracking
 - **Web Content Mirroring**: Download and cache content from remote sources with automatic text extraction
-- **AI Integration**: Built-in content analysis via SMRT's `do()` and `is()` methods
+- **AI Integration**: Built-in content analysis via smrt's `do()` and `is()` methods
 - **Filesystem Export**: Write content as markdown files with YAML frontmatter
 - **Collection Operations**: Batch processing, advanced querying, and content organization
 - **REST API**: Auto-generated CRUD endpoints for all content operations
@@ -34,7 +34,7 @@ The package provides:
 - **Reference Management**: Track relationships between content objects
 - **Metadata Support**: Flexible JSON metadata for schema extension
 - **Markdown Export**: Generate markdown files with YAML frontmatter in organized directory structures
-- **AI-Powered Analysis**: Use inherited SMRT methods for summaries, classification, and transformations
+- **AI-Powered Analysis**: Use inherited smrt methods for summaries, classification, and transformations
 - **Context Isolation**: Namespace content by context for multi-project organization
 - **Batch Operations**: Process multiple content objects with collection methods
 - **Automatic Caching**: Avoid reprocessing documents with built-in cache management
@@ -405,7 +405,7 @@ if (existing) {
 
 ## REST API Server
 
-The package includes auto-generated REST API endpoints via the SMRT framework.
+The package includes auto-generated REST API endpoints via the smrt framework.
 
 ### Starting the Server
 
@@ -635,8 +635,8 @@ const contents = await Contents.create({
 
 ## Dependencies
 
-### Internal SMRT Dependencies
-- **@happyvertical/smrt-core**: Core SMRT framework with ORM and code generation
+### Internal smrt Dependencies
+- **@happyvertical/smrt-core**: Core smrt framework with ORM and code generation
 
 ### External Dependencies
 - **@happyvertical/documents**: Document fetching and processing
@@ -649,4 +649,4 @@ const contents = await Contents.create({
 
 ## License
 
-This package is part of the SMRT Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

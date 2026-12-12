@@ -6,12 +6,12 @@ and releases in lockstep with every other `@happyvertical/smrt-*` package.
 (It used to live in `happyvertical/smrt-planner`, on its own 0.1.x line; that
 repository is archived.)
 
-A static demo of [s-m-r-t](https://github.com/happyvertical/smrt). Add recipes
+A static demo of [smrt](https://github.com/happyvertical/smrt). Add recipes
 (Customers, Sales, Purchases, ...) or whole packages and an app mock-up assembles around them: a
 shell with navigation, a list view and create/edit form per model with sample
 data, and a plain-language Help page per recipe that follows the app's options,
 with a collapsed "Connect other tools" section listing the REST routes, MCP
-tools and CLI commands s-m-r-t generates from each model's decorator.
+tools and CLI commands smrt generates from each model's decorator.
 
 It is a purely static site (SvelteKit + `adapter-static`). Nothing is
 installed or stored on a server; sample data lives in memory and resets on
@@ -68,7 +68,7 @@ page (`/ai/`), so a first click sets inference up instead of showing an empty
 chat. Three icons in the left sidebar footer show **Think** (the language
 model), **Hear** (voice typing) and **Speak** (read replies aloud); each opens
 the same page, where you choose and download them. A first visit with nothing built starts there; "I don't
-need AI, let's just build" skips it for good. Live s-m-r-t objects are tracked in #4.
+need AI, let's just build" skips it for good. Live smrt objects are tracked in #4.
 
 Generated record forms use the Planner's own responsive, open form layout.
 Generated record lists let you sort any data column by selecting its heading;

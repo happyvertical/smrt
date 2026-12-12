@@ -9,11 +9,11 @@ sidebar_position: 7
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Hierarchical event management with participant tracking and SMRT framework support.
+Hierarchical event management with participant tracking and smrt framework support.
 
 ## Overview
 
-The `@happyvertical/smrt-events` package provides a comprehensive event management system with support for hierarchical events, recurring series, and participant tracking. Built on the SMRT framework, it automatically generates REST APIs, CLI commands, and MCP tools for all event operations.
+The `@happyvertical/smrt-events` package provides a comprehensive event management system with support for hierarchical events, recurring series, and participant tracking. Built on the smrt framework, it automatically generates REST APIs, CLI commands, and MCP tools for all event operations.
 
 Events in this system are **infinitely nestable**, enabling complex scenarios like sports games with periods, goals, and assists, or conferences with sessions, panels, and presentations. Events can be standalone or part of a series (e.g., "2024 NBA Finals", "Summer Tour 2024"), with full support for recurring patterns.
 
@@ -32,7 +32,7 @@ The package integrates seamlessly with `@happyvertical/smrt-places` for location
 - **Metadata Support**: Store custom JSON data on all entities
 - **External System Sync**: Track external IDs and source systems
 - **Utility Functions**: Date formatting, conflict detection, duration calculation
-- **Auto-Generated APIs**: REST endpoints, CLI commands, and MCP tools via SMRT framework
+- **Auto-Generated APIs**: REST endpoints, CLI commands, and MCP tools via smrt framework
 - **Type-Safe**: Full TypeScript support with comprehensive type definitions
 
 ## Installation
@@ -443,4 +443,4 @@ For the full exported API, read the package sources: [`packages/events/README.md
 
 ## License
 
-This package is part of the SMRT Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

@@ -1,6 +1,6 @@
 # @happyvertical/smrt-assets-local
 
-Local image processing for the s-m-r-t asset runtime. It extracts normalized image
+Local image processing for the smrt asset runtime. It extracts normalized image
 metadata and generates deterministic WebP variants with Sharp, while asset
 identity, storage, tenancy, and publishing policy remain owned by
 [`@happyvertical/smrt-assets`](../assets/README.md).
@@ -14,7 +14,7 @@ that need practical image handling without a media-asset-management service.
 pnpm add @happyvertical/smrt-assets @happyvertical/smrt-assets-local
 ```
 
-`sharp` is installed by this adapter and is not pulled into core s-m-r-t asset
+`sharp` is installed by this adapter and is not pulled into core smrt asset
 consumers.
 
 ## Quick start

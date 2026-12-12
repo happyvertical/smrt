@@ -9,15 +9,15 @@ sidebar_position: 2
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Shared TypeScript type definitions for the SMRT framework.
+Shared TypeScript type definitions for the smrt framework.
 
 ## Overview
 
-The `@happyvertical/smrt-types` package provides foundational type definitions and interfaces used across the SMRT framework. It prevents circular dependencies by centralizing shared types that multiple packages need to reference, particularly for the Universal Signaling System that enables automatic method tracking and observability.
+The `@happyvertical/smrt-types` package provides foundational type definitions and interfaces used across the smrt framework. It prevents circular dependencies by centralizing shared types that multiple packages need to reference, particularly for the Universal Signaling System that enables automatic method tracking and observability.
 
 ## Features
 
-- **Signal Types**: Core types for the SMRT signaling system
+- **Signal Types**: Core types for the smrt signaling system
 - **Zero Dependencies**: Pure TypeScript definitions with no runtime dependencies
 - **Type Safety**: Comprehensive type definitions for signal lifecycle and adapters
 - **Observability**: Types for automatic method tracking, logging, metrics, and pub/sub
@@ -40,7 +40,7 @@ bun add @happyvertical/smrt-types
 
 ### Signal Types
 
-The package exports types for the Universal Signaling System, which provides automatic observability into SMRT method execution:
+The package exports types for the Universal Signaling System, which provides automatic observability into smrt method execution:
 
 ```typescript
 import type { Signal, SignalType, SignalAdapter } from '@happyvertical/smrt-types';
@@ -227,4 +227,4 @@ For the full exported API, read the package sources: [`packages/types/README.md`
 
 ## License
 
-This package is part of the SMRT framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

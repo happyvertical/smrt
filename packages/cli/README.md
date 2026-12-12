@@ -1,6 +1,6 @@
 # @happyvertical/smrt-cli
 
-Developer CLI for the s-m-r-t framework. Provides introspection, code generation, database management, and auto-generated CRUD commands for s-m-r-t objects.
+Developer CLI for the smrt framework. Provides introspection, code generation, database management, and auto-generated CRUD commands for smrt objects.
 
 ## Installation
 
@@ -20,9 +20,9 @@ The test project uses the repository's test-only TypeScript settings in
 
 | Command | Description |
 |---------|------------|
-| `smrt introspect` | Discover s-m-r-t objects in project and node_modules |
+| `smrt introspect` | Discover smrt objects in project and node_modules |
 | `smrt introspect --verbose` | Include detailed field information |
-| `smrt objects` | List all registered s-m-r-t objects |
+| `smrt objects` | List all registered smrt objects |
 | `smrt schema <object>` | Show detailed schema for an object |
 | `smrt status` | Show system status (database, AI, registry) |
 | `smrt doctor` | Run the umbrella project-health diagnostics (aliases: `check`, `diagnose`) |
@@ -73,8 +73,8 @@ For separate migration-owner, runtime, and monitoring roles, see the
 [PostgreSQL permissions guide](../../docs/content/postgres-permissions.md).
 `doctor --db` includes read-only permission diagnostics when configured.
 
-File-backed SQL/TypeScript migration generation is not supported. s-m-r-t schema
-migrations are manifest-driven; model schema with s-m-r-t objects and apply changes
+File-backed SQL/TypeScript migration generation is not supported. smrt schema
+migrations are manifest-driven; model schema with smrt objects and apply changes
 with `smrt db:migrate`.
 
 Use `--force-migration <exact-id>` for a known checksum, failed, or interrupted
@@ -98,7 +98,7 @@ batch.
 
 ### Audited PostgreSQL timestamp conversion
 
-`timestamp without time zone` values do not carry enough information for s-m-r-t
+`timestamp without time zone` values do not carry enough information for smrt
 to infer their original instant. After auditing every historical writer,
 database default, trigger, and raw SQL path, an operator may confirm that the
 legacy values are UTC wall times and include the exact opt-in:
@@ -176,7 +176,7 @@ layout that means declaring them, not relying on the CLI's own dependencies.
 |---------|------------|
 | `smrt docs:agents` | Generate `.agents/smrt-framework.md` for consumer projects |
 | `smrt docs:claude` | Deprecated compatibility alias for `.claude/smrt-framework.md` |
-| `smrt dev:knowledge-index --format markdown\|json` | Print the deterministic s-m-r-t + SDK knowledge index |
+| `smrt dev:knowledge-index --format markdown\|json` | Print the deterministic smrt + SDK knowledge index |
 | `smrt dev:knowledge-check --format markdown\|json` | Check agent knowledge freshness |
 | `smrt dev:knowledge-diff --format markdown\|json` | Show changed files and affected package experts |
 | `smrt knowledge:review-context --scope project\|local\|package\|sdk\|installed --package <name> --format markdown\|json` | Build a model-ready domain review prompt bundle |
@@ -226,7 +226,7 @@ knowledge index; documentation snapshots use lightweight package discovery.
 | `smrt export` | Export data in various formats |
 | `smrt deploy:check [file]` | Check the Compose file as a deployment declaration (`x-happyvertical` contract). `--image service=ref@sha256:…` (repeatable) or `--deploy` checks a release; `--json` for tooling |
 | `smrt deploy:chart-values [file] --inputs <json>` | Render the declaration and image digests as `smrt-app` chart values on stdout |
-| `smrt init` | Initialize s-m-r-t in an existing SvelteKit project |
+| `smrt init` | Initialize smrt in an existing SvelteKit project |
 | `smrt cookbook validate <file\|url>` | Check a cookbook against cookbook/v1 and the recipe manifests |
 | `smrt cookbook apply <file\|url> [dir]` | Create a project from a cookbook and the smrt-start template, its smrt packages pinned to this CLI's release (`--into`, `--template`, `--dry-run`, `--no-install`) |
 | `smrt kitchen [dir]` | Serve the planner on localhost, chat to a cookbook, **Send to kitchen** applies it into `dir` (`--planner`, `--template`, `--no-open`, `--no-install`) |
@@ -253,7 +253,7 @@ direct dependencies its generated source and default MCP server require:
 `@modelcontextprotocol/server`. It also adds `@happyvertical/smrt-cli` as a
 development dependency so the generated project can run `smrt generate-mcp`.
 Run the project's package-manager install command after initialization. Existing
-versions are preserved; s-m-r-t workspace projects receive `workspace:*` ranges and
+versions are preserved; smrt workspace projects receive `workspace:*` ranges and
 consumer projects receive the CLI's published release line.
 
 The generated `src/lib/server/smrt.ts` exports only `runtime` (`classOptions()`
@@ -299,7 +299,7 @@ runtime, replace that object with `createSmrtSvelteKitRuntime()` from
 
 ### Application operations (`smrt app`)
 
-Operational commands for a generated s-m-r-t application, run from the
+Operational commands for a generated smrt application, run from the
 application root. They replace the template's copied `scripts/*.mjs`, so an
 app's `package.json` scripts are one-liners:
 
@@ -371,7 +371,7 @@ that its target is trusted. The runtime never automatically trusts symlinks.
 
 ### Auto-Generated Object Commands
 
-For each registered s-m-r-t object, the CLI generates:
+For each registered smrt object, the CLI generates:
 
 | Pattern | Description |
 |---------|------------|
@@ -387,7 +387,7 @@ and MCP tools in every input mode (`--from-file`, interactive, flags): fields
 outside `api.writable`, `readonly` fields and server-managed keys (`id`,
 `tenantId`, timestamps) are dropped.
 
-Custom methods on s-m-r-t objects are auto-discovered from manifests. Method parameters become CLI options (camelCase to kebab-case).
+Custom methods on smrt objects are auto-discovered from manifests. Method parameters become CLI options (camelCase to kebab-case).
 
 ## Usage
 
@@ -476,7 +476,7 @@ database through step 2, so an application does not forward
 
 ### Entry Point Discovery
 
-The CLI loads s-m-r-t objects from your project entry point:
+The CLI loads smrt objects from your project entry point:
 1. Explicit `entryPoint` in config
 2. `package.json` exports `['.'].import` or `['.']`
 3. `package.json` `main` field
@@ -484,7 +484,7 @@ The CLI loads s-m-r-t objects from your project entry point:
 
 ### Manifest Discovery
 
-The CLI auto-discovers s-m-r-t manifests from:
+The CLI auto-discovers smrt manifests from:
 - **Project root**: `dist/manifest.json`, `dist/static-manifest.js`, `.smrt/manifest.json`, and other standard locations
 - **Installed packages**: scans `node_modules/@happyvertical/smrt-*` for manifest files
 

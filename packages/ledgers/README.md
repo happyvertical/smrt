@@ -1,6 +1,6 @@
 # @happyvertical/smrt-ledgers
 
-Double-entry accounting ledger for the s-m-r-t framework. Hierarchical chart of accounts, journal lifecycle with immutability after posting, and balance enforcement with epsilon tolerance.
+Double-entry accounting ledger for the smrt framework. Hierarchical chart of accounts, journal lifecycle with immutability after posting, and balance enforcement with epsilon tolerance.
 
 ## Exact ledgers and counterparties
 

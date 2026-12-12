@@ -9,11 +9,11 @@ sidebar_position: 10
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Reusable tagging system with hierarchies, contexts, and multi-language support for SMRT framework.
+Reusable tagging system with hierarchies, contexts, and multi-language support for smrt framework.
 
 ## Overview
 
-The `@happyvertical/smrt-tags` package provides a comprehensive tagging system for organizing and categorizing content in SMRT applications. Built on the SMRT framework, it offers hierarchical tag structures (parent-child relationships), context-based scoping for namespace isolation, multi-language aliases for internationalization, and flexible metadata storage for application-specific customization.
+The `@happyvertical/smrt-tags` package provides a comprehensive tagging system for organizing and categorizing content in smrt applications. Built on the smrt framework, it offers hierarchical tag structures (parent-child relationships), context-based scoping for namespace isolation, multi-language aliases for internationalization, and flexible metadata storage for application-specific customization.
 
 Tags are ideal for:
 - **Content Categorization**: Organize articles, documents, and media
@@ -402,4 +402,4 @@ For the full exported API, read the package sources: [`packages/tags/README.md`]
 
 ## License
 
-This package is part of the SMRT Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

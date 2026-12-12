@@ -1,7 +1,7 @@
 # @happyvertical/smrt-reports
 
-Materialized aggregate reports for s-m-r-t. Define a report as a decorated class,
-compile it to a portable aggregate query, and refresh its normal s-m-r-t table
+Materialized aggregate reports for smrt. Define a report as a decorated class,
+compile it to a portable aggregate query, and refresh its normal smrt table
 manually, on a schedule, after source changes, or when a TTL expires.
 
 Runtime refresh checks that its tables exist (existence only, not columns or
@@ -289,7 +289,7 @@ row must have a non-empty string `id`; use that value, never a display or page
 index, for row identity.
 
 When no collection is injected, reads resolve the registered report collection
-through `ObjectRegistry`, allowing normal s-m-r-t collection interceptors to enforce
+through `ObjectRegistry`, allowing normal smrt collection interceptors to enforce
 tenant filtering. `tenantScoped` and `tenantField` in the descriptor are true
 only when the report is actually registered with tenant metadata; a scope string
 alone is not an authority boundary. An injected collection is application-owned

@@ -2,7 +2,7 @@
 
 Generic reactions and lightweight multi-option polls on arbitrary tenant-owned records. The package root exports models, collections and types without this package’s Node runtime; the Node-owned runtime lives at `/server`. This is not a governance ballot, secret election, quorum or legal audit system.
 
-`Reaction`, `Poll`, `PollVote` and their collections publish s-m-r-t manifests.
+`Reaction`, `Poll`, `PollVote` and their collections publish smrt manifests.
 
 This release is a **SQLite/PostgreSQL milestone**. DuckDB is refused before any connection or mutation, pending [SDK #1452](https://github.com/happyvertical/sdk/issues/1452): independent public DuckDB adapters do not share committed visibility. PGlite, JSON and unknown backends are also refused. Full issue #3837 remains open until the DuckDB guarantee is implemented and verified upstream. Apply the host's normal manifest migrations before using services. The factory always opens an uncached owned adapter (`cache: false`); `cache: true` and arbitrary executor-shaped configurations are rejected. Generated API/CLI/MCP mutations are disabled; the services enforce the authorization and transaction boundary.
 

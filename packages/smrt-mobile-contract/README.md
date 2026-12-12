@@ -1,6 +1,6 @@
 # @happyvertical/smrt-mobile-contract
 
-Codegen for the s-m-r-t mobile foundation: projects a s-m-r-t `manifest.json`
+Codegen for the smrt mobile foundation: projects a smrt `manifest.json`
 through a mobile allowlist into typed Kotlin (`@Serializable` DTOs for the
 KMP module) and Swift (plain structs) — plus the generated framework
 contract files checked into

@@ -1,9 +1,16 @@
-# s-m-r-t framework
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./brand/logo/smrt-lockup-dark.svg">
+  <img src="./brand/logo/smrt-lockup-light.svg" alt="smrt" width="242">
+</picture>
+
+# smrt
+
+**Agentic application framework**
 
 **Define business objects once. Use them through persistence, REST, CLI, MCP,
 agents, web clients, and native apps.**
 
-s-m-r-t is a TypeScript framework for building operational software and vertical
+smrt is a TypeScript framework for building operational software and vertical
 AI agents around the same typed domain model. Decorated classes become
 manifest-described objects with portable persistence, generated interfaces,
 tenant-aware relationships, AI operations, and reusable domain packages.
@@ -289,7 +296,7 @@ Status legend:
 
 ## SDK dependencies
 
-s-m-r-t composes infrastructure from the
+smrt composes infrastructure from the
 [HappyVertical SDK](https://github.com/happyvertical/sdk), including database,
 AI, filesystem, logging, messaging, and provider-neutral service adapters. Use
 the framework packages for domain objects and generated application surfaces;
@@ -329,12 +336,13 @@ The first command links a sibling HappyVertical SDK checkout; the second restore
 - [UI surface conventions](./docs/ui-surfaces.md)
 - [AssistantDock (route-aware assistant surface)](./docs/assistant-dock.md)
 - [Documentation site](./docs/README.md)
+- [Brand: name, logo, colours and copy](./brand/README.md)
 
 The documentation build discovers package READMEs from workspace `package.json` files. `pnpm check:readmes` prevents missing package docs, stale catalog entries, broken local README links, obsolete branding, and unsupported quick-start drift.
 
 ## Related projects
 
-- [HappyVertical SDK](https://github.com/happyvertical/sdk) — infrastructure packages used by s-m-r-t.
+- [HappyVertical SDK](https://github.com/happyvertical/sdk) — infrastructure packages used by smrt.
 - [smrt-start](https://github.com/happyvertical/smrt-start) — the canonical production-shaped application template.
 
 ## License

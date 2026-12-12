@@ -192,7 +192,7 @@ export function createKitchenMcpServer(options: KitchenToolsOptions): {
         content: [
           {
             type: 'text',
-            text: 'Local MCP Apps capability check. Confirm whether the host displays the SMRT Kitchen card.',
+            text: 'Local MCP Apps capability check. Confirm whether the host displays the smrt Kitchen card.',
           },
         ],
       };

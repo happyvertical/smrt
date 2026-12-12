@@ -1,6 +1,6 @@
 # @happyvertical/smrt-analytics
 
-Analytics integration models for the s-m-r-t framework. Manages analytics properties (GA4, Plausible, Matomo), data streams, server-side event tracking with retry support, and AI-powered report generation with scheduling.
+Analytics integration models for the smrt framework. Manages analytics properties (GA4, Plausible, Matomo), data streams, server-side event tracking with retry support, and AI-powered report generation with scheduling.
 
 ## Installation
 

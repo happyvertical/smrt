@@ -61,7 +61,7 @@
   },
   "cli": {
     "kind": "interface",
-    "reason": "Published MCP desktop capability probe contains3human title/status/help templates, now pure en/es catalog +validated per-view hostlocale rendering. Canonical SMRT Kitchen brand, resourceURI, bridge tools/protocol and terminal developer diagnostics remain data/contracts. Publiccatalog imports no executableCLI/bridge entry."
+    "reason": "Published MCP desktop capability probe contains3human title/status/help templates, now pure en/es catalog +validated per-view hostlocale rendering. Canonical smrt Kitchen brand, resourceURI, bridge tools/protocol and terminal developer diagnostics remain data/contracts. Publiccatalog imports no executableCLI/bridge entry."
   },
   "comments": {
     "kind": "interface",

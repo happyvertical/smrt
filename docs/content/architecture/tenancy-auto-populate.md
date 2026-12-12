@@ -6,7 +6,7 @@ The `@smrt({ tenantScoped: true })` decorator automatically populates `tenantId`
 
 ## Quick Start
 
-### 1. Define Your SMRT Class
+### 1. Define Your smrt Class
 
 ```typescript
 import { SmrtObject, smrt } from '@happyvertical/smrt-core';

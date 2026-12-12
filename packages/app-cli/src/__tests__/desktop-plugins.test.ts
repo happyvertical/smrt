@@ -39,7 +39,7 @@ describe('generateDesktopPluginArtifacts', () => {
     expect(read('claude-desktop/smrt-kitchen/manifest.json')).toEqual({
       manifest_version: '0.3',
       ...metadata,
-      display_name: 'SMRT Kitchen',
+      display_name: 'smrt Kitchen',
       compatibility: { platforms: ['darwin'] },
       server: {
         type: 'binary',
@@ -50,7 +50,7 @@ describe('generateDesktopPluginArtifacts', () => {
     const openaiMarket = read('.agents/plugins/marketplace.json');
     expect(openaiMarket).toEqual({
       name: 'smrt-kitchen',
-      interface: { displayName: 'SMRT Kitchen' },
+      interface: { displayName: 'smrt Kitchen' },
       plugins: [
         {
           name: 'smrt-kitchen',
@@ -66,7 +66,7 @@ describe('generateDesktopPluginArtifacts', () => {
       extensions: {
         'com.openai': {
           interface: {
-            displayName: 'SMRT Kitchen',
+            displayName: 'smrt Kitchen',
             developerName: 'HappyVertical',
           },
         },

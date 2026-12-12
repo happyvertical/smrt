@@ -1,7 +1,7 @@
 # @happyvertical/smrt-playbooks
 
 Layered playbook definitions, tenant-aware overrides, and plan resolution for
-s-m-r-t agents.
+smrt agents.
 
 A playbook is a named, described sequence of steps an agent follows. It gives a
 multi-step intent — "check out this cart" — a home that is neither a custom

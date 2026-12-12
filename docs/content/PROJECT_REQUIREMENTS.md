@@ -1,6 +1,6 @@
-# SMRT Project Requirements
+# smrt Project Requirements
 
-Every SMRT project must meet these requirements to work correctly.
+Every smrt project must meet these requirements to work correctly.
 
 ## Required Files
 
@@ -156,7 +156,7 @@ smrt test
 
 The vitest plugin automatically:
 1. Generates a manifest from your `src/**/*.ts` files
-2. Discovers and loads manifests from SMRT peer dependencies
+2. Discovers and loads manifests from smrt peer dependencies
 3. Registers all classes with the ObjectRegistry
 
 ## Plugin Options

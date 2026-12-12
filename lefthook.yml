@@ -170,7 +170,7 @@ pre-push:
         Your code has formatting issues. Run `npm run format` to fix them.
 
     standards:
-      # README catalog, local links, s-m-r-t brand prose, quick start. CI runs
+      # README catalog, local links, smrt brand prose, quick start. CI runs
       # this in Check Monorepo Standards; running it here fails before push.
       run: pnpm check:standards
       fail_text: |

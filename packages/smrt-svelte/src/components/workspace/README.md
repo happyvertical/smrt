@@ -1,6 +1,6 @@
 # workspace/
 
-Canonical AdminShell family for SMRT admin web apps.
+Canonical AdminShell family for smrt admin web apps.
 
 `@happyvertical/smrt-svelte/workspace` now exports the four-edge AdminShell
 contract:
@@ -12,7 +12,7 @@ contract:
 
 The shell owns geometry, keyboard behavior, settings deltas, responsive
 presentation, focus tool registration, activity registry/watch components, and
-optional SMRT-fed content seams. It does not depend on jobs, users, tenancy, or
+optional smrt-fed content seams. It does not depend on jobs, users, tenancy, or
 SvelteKit route APIs; apps pass data, endpoints, and permission-filtered nav in.
 
 The explicit `@happyvertical/smrt-svelte/workspace/legacy` ToolsDock entry keeps
