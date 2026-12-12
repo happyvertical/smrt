@@ -11,6 +11,7 @@
  */
 
 import {
+  CUSTOMIZE_INFERENCE_PERMISSION,
   createInferenceSettingsController,
   createInferenceSettingsHost,
   type InferenceSettingsController,
@@ -39,6 +40,11 @@ const inference = createInferenceSettingsHost({
   database: () => runtime.database(),
   masterKeyProvider: () => runtime.secretMasterKey(),
   overrides: () => runtime.classOptions('InferenceOverride'),
+  // Runtime restores the session and requires installation authority.
+  applicationScope: (session) =>
+    session.sessionId
+      ? runtime.hasApplicationPermission(session.sessionId, CUSTOMIZE_INFERENCE_PERMISSION)
+      : false,
 });
 
 /**

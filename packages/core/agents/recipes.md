@@ -402,3 +402,13 @@ field policy. The helper copies presentation fields and preserves defaults,
 filters and identity. Missing keys keep authored fallback text. Persist the
 original cookbook and user-provided custom labels, never the localized recipe
 projection. The scanner retains the optional keys in manifests and knowledge.
+
+## Operation surfaces for hand-written operations (#6018)
+
+`@happyvertical/smrt-core/operation-surface` (pure, browser-safe) turns one
+list of `HostOperationDefinition`s into REST, MCP, CLI and WebMCP adapters, all
+through one `invoke`. The host supplies identity and `permit`; without a
+`permit` that returns `true` every call is refused. `secretFields` are
+write-only: redacted for audit and confirmation, read from env or stdin by the
+CLI. `validate` runs before the audit hook. Used by `languages.settings` and
+`inference.settings`.

@@ -25,8 +25,11 @@ import {
   assertInferenceHistoryPermission,
   parseInferenceHistoryRequest,
 } from './history.js';
-import type { InferenceSettingsHost } from './host.js';
-import { inferenceSettingsFailure } from './host.js';
+import {
+  type InferenceSettingsHost,
+  type InferenceSettingsSession,
+  inferenceSettingsFailure,
+} from './host.js';
 import {
   type InferenceKeyPayload,
   inferenceKeyIsSet,
@@ -138,14 +141,11 @@ export type InferenceSettingsPageData = Awaited<ReturnType<typeof loadPage>>;
 type Tier = 'cheap' | 'good' | 'great' | 'best';
 
 /** The principal of a settings request. */
-export interface InferenceControllerSession {
+export interface InferenceControllerSession extends InferenceSettingsSession {
   /** Request-local UI translation; omitted for protocol-only consumers. */
   translate?: InferenceTranslate;
   /** Required for audited historical reads. */
   userId?: string;
-  tenantId: string;
-  /** Whether the session holds `permission` (the host's own check). */
-  can(permission: string): boolean;
 }
 
 /** A write's result: `fail()` it in the framework, or show `message`. */

@@ -2142,6 +2142,9 @@ importers:
       '@happyvertical/auth':
         specifier: 'catalog:'
         version: 0.123.0(typescript@6.0.3)
+      '@happyvertical/logger':
+        specifier: ^0.123.0
+        version: 0.123.0(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -4071,6 +4074,9 @@ importers:
       '@happyvertical/smrt-analytics':
         specifier: workspace:*
         version: link:../analytics
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
       '@happyvertical/smrt-support-contract':
         specifier: workspace:*
         version: link:../smrt-support-contract
@@ -4078,9 +4084,6 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
     devDependencies:
-      '@happyvertical/smrt-core':
-        specifier: workspace:*
-        version: link:../core
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
@@ -4153,6 +4156,9 @@ importers:
       '@happyvertical/smrt-mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@happyvertical/smrt-product-kit':
+        specifier: workspace:*
+        version: link:../smrt-product-kit
       '@happyvertical/smrt-types':
         specifier: workspace:*
         version: link:../types

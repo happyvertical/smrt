@@ -90,14 +90,15 @@ Authorization header.
   characters, roles `user` and `assistant` only (never `system`).
 - The client gives up after 60 s. Cancelling a turn aborts the request.
 
-The raw snapshot capacity check now requires fewer than 3,900 JSON characters
-for each tested stock cookbook, up from 3,500, and fewer than 18,500 when every
-recipe is enabled, up from 14,000. The empty-plan limit is still fewer than
-600. These limits allow room for the section and item caption keys used by
-localized navigation and guidance. The measured snapshots are 448 characters
-when empty, 3,303 for Bakery, 3,377 for Mechanic, 3,855 for Welder, 3,120 for
-Yoga studio, and 18,439 with all recipes enabled. The largest tested single
-cookbook and all-recipes case can grow by another 44 and 60 characters,
+The raw snapshot capacity check requires fewer than 600 JSON characters for
+an empty plan, fewer than 3,900 for each tested stock cookbook, and fewer
+than 18,600 with every recipe enabled. These limits allow room for the
+section and item caption keys used by localized navigation and guidance.
+The measured snapshots are 448 characters when empty, 3,303 for Bakery,
+3,377 for Mechanic, 3,855 for Welder, and 3,120 for Yoga studio. Enabling
+every recipe produces 18,536 characters, including the 97 added by the
+language and AI provider settings recipes. The largest tested single
+cookbook and all-recipes case can grow by another 44 and 63 characters,
 respectively, before failing the check.
 
 The HTTP request carries the raw snapshot. Kitchen MCP plan tools also expose

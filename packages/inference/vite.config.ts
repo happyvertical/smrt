@@ -8,6 +8,9 @@ export default createPackageConfig('inference', {
     { name: 'tier-request', source: 'src/tier-request.ts' },
     'node', 'resolver', 'gate', 'models', 'server',
     'local-apple',
+    'provider-settings',
+    // Registration-free: the browser screen and a host's CLI load this.
+    'provider-settings/operations',
     { name: 'agent-cli/test-support', source: 'src/agent-cli/test-support.ts' },
   ],
   svelte: 'svelte',

@@ -604,7 +604,15 @@ describe('snapshot', () => {
         }
       ).ids.items.enum,
     });
-    expect(JSON.stringify(controller.snapshot()).length).toBeLessThan(18500);
+    const snapshot = controller.snapshot();
+    expect(snapshot.recipes).toEqual(
+      expect.arrayContaining([
+        { id: 'inference.settings', label: 'AI provider' },
+        { id: 'languages.settings', label: 'Language' },
+      ]),
+    );
+    // The two settings recipe entries add 97 JSON characters.
+    expect(JSON.stringify(snapshot).length).toBeLessThan(18600);
   });
 });
 

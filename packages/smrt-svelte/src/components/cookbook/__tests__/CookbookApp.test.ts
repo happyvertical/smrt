@@ -46,6 +46,34 @@ afterEach(() => {
 });
 
 describe('CookbookApp', () => {
+  it('mounts the recipe panels whose data the host supplies', async () => {
+    const resolveExport = vi.fn(async () => AssistantFixture);
+    render(Harness, {
+      cookbook: {
+        ...cookbook,
+        recipes: [
+          ...cookbook.recipes,
+          'languages.settings',
+          'inference.settings',
+        ],
+      },
+      catalog: await workspaceCatalog(),
+      sectionId: 'custom:shop',
+      resolveExport,
+      panelProps: ({ recipeId }) =>
+        recipeId === 'languages.settings' ? {} : null,
+    });
+    await screen.findByTestId('assistant-dock');
+    expect(resolveExport).toHaveBeenCalledWith(
+      '@happyvertical/smrt-svelte/recipe-settings',
+      'LanguageSwitchSettings',
+    );
+    expect(resolveExport).not.toHaveBeenCalledWith(
+      '@happyvertical/smrt-svelte/recipe-settings',
+      'InferenceProviderSettings',
+    );
+  });
+
   it('owns the assistant panel and phone opener using the host transport and registry', async () => {
     render(Harness, {
       cookbook,

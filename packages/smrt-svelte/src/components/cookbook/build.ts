@@ -326,6 +326,21 @@ export function buildCookbookShell(
     );
   }
 
+  const links = cookbook.links ?? [];
+  if (links.length > 0) {
+    navGroups.push({
+      id: 'links:external',
+      heading: translateFallback('ui.cookbook.links_label', 'Links'),
+      icon: 'chevronRight',
+      items: links.map((link) => ({
+        id: `link:${link.id}`,
+        href: link.href,
+        label: link.label,
+        icon: link.icon ?? 'chevronRight',
+      })),
+    });
+  }
+
   // Section page overviews: one per suggested section and per custom section
   // of the layout, so a cookbook's `overviews` key names the page it
   // customises and stays valid when the section is renamed.

@@ -5,7 +5,8 @@ import { packageCatalogs as group1 } from '@happyvertical/smrt-core/i18n/catalog
 import { packageCatalogs as group2 } from '@happyvertical/smrt-fields/i18n/catalogs';
 import { packageCatalogs as group3 } from '@happyvertical/smrt-inference/i18n/catalogs';
 import { packageCatalogs as group4 } from '@happyvertical/smrt-languages/i18n/catalogs';
-import { packageCatalogs as group5 } from '@happyvertical/smrt-ui/i18n/catalogs';
+import { packageCatalogs as group5 } from '@happyvertical/smrt-product-kit/i18n/catalogs';
+import { packageCatalogs as group6 } from '@happyvertical/smrt-ui/i18n/catalogs';
 import { messageCatalog } from './catalog.js';
 
 function mergeCatalogInventories(
@@ -52,4 +53,5 @@ export const packageCatalogs = mergeCatalogInventories([
   ...group3,
   ...group4,
   ...group5,
+  ...group6,
 ]);

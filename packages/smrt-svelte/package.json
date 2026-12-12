@@ -32,6 +32,18 @@
       "import": "./dist/components/notifications/index.js",
       "default": "./dist/components/notifications/index.js"
     },
+    "./recipe-settings": {
+      "types": "./dist/components/recipe-settings/index.d.ts",
+      "svelte": "./dist/components/recipe-settings/index.js",
+      "import": "./dist/components/recipe-settings/index.js",
+      "default": "./dist/components/recipe-settings/index.js"
+    },
+    "./support": {
+      "types": "./dist/components/support/index.d.ts",
+      "svelte": "./dist/components/support/index.js",
+      "import": "./dist/components/support/index.js",
+      "default": "./dist/components/support/index.js"
+    },
     "./settings": {
       "types": "./dist/components/settings/index.d.ts",
       "svelte": "./dist/components/settings/index.js",
@@ -281,7 +293,8 @@
     "@tanstack/svelte-db": "^1.0.0-rc.1",
     "esm-env": "^1.2.2",
     "@happyvertical/smrt-chat": "workspace:*",
-    "@happyvertical/smrt-inference": "workspace:*"
+    "@happyvertical/smrt-inference": "workspace:*",
+    "@happyvertical/smrt-product-kit": "workspace:*"
   },
   "peerDependencies": {
     "@happyvertical/speech": ">=0.102.5",

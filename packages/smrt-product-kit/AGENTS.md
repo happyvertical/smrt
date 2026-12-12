@@ -12,6 +12,10 @@ bindings provide, and a feature whose variables are unset is disabled.
 - `./support`: server half of in-app support. A web-standard
   `(Request) => Promise<Response | null>` handler for `/api/support/*` that
   proxies to Work's signed intake API through `@happyvertical/smrt-support-contract`.
+- `./support/surface`: `createSupportSurface`, support for signed-in people only,
+  with REST, MCP and CLI adapters over `./support/operations` (the one
+  browser-safe operation list, also the source of the WebMCP tools in
+  `@happyvertical/smrt-svelte/support`, and `supportCookbookLinks`).
 - `./support/testing`: in-memory Work client for tests. Not for production.
 - `./errors`: server error reporting (`initServerErrorReporting`,
   `createHandleServerError`, redaction). `./errors/browser`: browser setup
@@ -44,6 +48,15 @@ Planned subpaths (desktop) are added as new entries in
 - `source-hygiene.test.ts` fails if a product name appears in source or any
   other `WORK_*` variable is read. Keep it green.
 - Contract changes belong in `@happyvertical/smrt-support-contract`, additively.
+- A cookbook host uses `./support/surface` for signed-in requests, with the
+  same verified actor, tenant and capped permissions in REST and MCP. Add
+  `./i18n/catalog` to the host's application catalog for translated support
+  controls. Guest intake and voice workflows use `./support`.
+- Surface: identity comes only from the trusted context plus the host's
+  `identify`; no input names a person. `permit` must answer `true`. Only user
+  actors; no guests, claim, transcribe or admin routes (use the handler). Every
+  adapter goes through one `invoke`, so a new operation is added to the list,
+  never to one adapter. Voice notes stay handler-only.
 
 ## Errors rules (privacy boundary)
 

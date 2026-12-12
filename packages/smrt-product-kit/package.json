@@ -21,6 +21,14 @@
       "types": "./dist/support.d.ts",
       "import": "./dist/support.js"
     },
+    "./support/operations": {
+      "types": "./dist/support-operations.d.ts",
+      "import": "./dist/support-operations.js"
+    },
+    "./support/surface": {
+      "types": "./dist/support-surface.d.ts",
+      "import": "./dist/support-surface.js"
+    },
     "./support/testing": {
       "types": "./dist/support-testing.d.ts",
       "import": "./dist/support-testing.js"
@@ -71,11 +79,11 @@
   },
   "dependencies": {
     "@happyvertical/smrt-analytics": "workspace:*",
+    "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-support-contract": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*"
   },
   "devDependencies": {
-    "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@sentry/node": "catalog:",
     "@sveltejs/package": "^2.5.8",

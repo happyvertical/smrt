@@ -447,6 +447,19 @@ const shellI18n = untrack(() => createI18nContext(i18n, parentI18n));
 $effect(() => {
   shellI18n.snapshot = i18n;
 });
+// The document element follows the language this shell was given: a static
+// `app.html` cannot, and a language switch happens without a document load.
+$effect(() => {
+  const locale = i18n?.locale;
+  if (!locale) return;
+  const root = document.documentElement;
+  const previous = root.getAttribute('lang');
+  root.setAttribute('lang', locale);
+  return () => {
+    if (previous === null) root.removeAttribute('lang');
+    else root.setAttribute('lang', previous);
+  };
+});
 const t = shellI18n.t;
 // Every movable item, in default order: legacy `slots` snippets, `slotItems`,
 // then dock toggles. Ids are stable (`slot:<slot>`, the host's id,

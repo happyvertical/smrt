@@ -88,7 +88,11 @@ export interface SupportApi {
   submit(
     input: SubmitSupportInput,
   ): Promise<SupportSubmitResponse & { transcript?: string }>;
-  list(): Promise<SupportUserSubmissionsResponse>;
+  list(query?: {
+    limit?: number;
+    cursor?: string;
+    since?: string;
+  }): Promise<SupportUserSubmissionsResponse>;
   get(submissionId: string): Promise<SupportSubmissionView>;
   reply(
     submissionId: string,
@@ -156,7 +160,7 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
   ): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    const token = store.get();
+    const token = allowGuest ? store.get() : null;
     if (token) headers[GUEST_HEADER] = token;
     return doFetch(`${base}${path}`, {
       method,
@@ -219,8 +223,12 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         submissionId: input.submissionId ?? newSupportId('sub'),
       });
     },
-    list() {
-      return call('GET', '/requests');
+    list(query = {}) {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(query))
+        if (value !== undefined) params.set(key, String(value));
+      const search = params.toString();
+      return call('GET', search ? `/requests?${search}` : '/requests');
     },
     get(submissionId) {
       return call('GET', `/requests/${encodeURIComponent(submissionId)}`);

@@ -316,7 +316,10 @@ available, plus `extraSections` the host adds) as a menu linking to
 with `title`) it renders that one page with a back link. `ShellSettingsPanel`
 takes the same `section` prop. Without `basePath` the page stays the one-page
 Appearance + Account + Layout mode. `isShellSettingsSection()` is a ready
-SvelteKit param matcher for the `[section]` route.
+SvelteKit param matcher for the `[section]` route. The `panels` snippet adds
+panels (for example `CookbookSettingsPanels`) to that one-page column;
+`children` still replaces the built-ins. `AppShell` sets `<html lang>` from the
+`i18n` snapshot it is given.
 
 Async sign-out (#3860): `onSignOut?: () => void | Promise<void>` (AppShell,
 `WorkspaceAccountMenu`, `ShellSettingsPage`/`ShellSettingsPanel`) is awaited.

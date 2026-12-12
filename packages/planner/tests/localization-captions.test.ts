@@ -237,8 +237,15 @@ describe('qualified Planner caption projection', () => {
         .name,
     ).toBe('OAuthState');
   });
-  it('projects all43package headings and descriptions by original npm identity', () => {
-    expect(catalog.packages).toHaveLength(43);
+  it('projects stock package headings and descriptions by original npm identity', () => {
+    expect(catalog.packages).toHaveLength(44);
+    expect(catalog.packages).toContainEqual(
+      expect.objectContaining({
+        packageName: '@happyvertical/smrt-languages',
+        labelKey: 'languages.package.label',
+        descriptionKey: 'languages.package.description',
+      }),
+    );
     for (const pkg of catalog.packages) {
       expect(pkg.labelKey).toBe(packageCaptionMessageKey(pkg.packageName));
       expect(pkg.descriptionKey).toBe(

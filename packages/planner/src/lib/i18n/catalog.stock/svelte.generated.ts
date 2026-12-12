@@ -1091,6 +1091,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'More',
     },
     {
+      key: 'ui.cookbook.links_label',
+      locale: 'en',
+      template: 'Links',
+    },
+    {
       key: 'ui.cookbook.menu_entries',
       locale: 'en',
       template: 'Menu entries',
@@ -3828,6 +3833,176 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back',
     },
     {
+      key: 'ui.recipe_settings.agent_allow',
+      locale: 'en',
+      template: 'Allow',
+    },
+    {
+      key: 'ui.recipe_settings.agent_deny',
+      locale: 'en',
+      template: 'Do not allow',
+    },
+    {
+      key: 'ui.recipe_settings.agent_message',
+      locale: 'en',
+      template: 'Check what it will send. Keys are hidden.',
+    },
+    {
+      key: 'ui.recipe_settings.agent_title',
+      locale: 'en',
+      template: 'An assistant wants to change settings',
+    },
+    {
+      key: 'ui.recipe_settings.api_key',
+      locale: 'en',
+      template: 'API key (leave empty to keep the stored one)',
+    },
+    {
+      key: 'ui.recipe_settings.base_url',
+      locale: 'en',
+      template: 'Server address',
+    },
+    {
+      key: 'ui.recipe_settings.conflict',
+      locale: 'en',
+      template: 'This setting cannot be changed here.',
+    },
+    {
+      key: 'ui.recipe_settings.default_language',
+      locale: 'en',
+      template: 'Default language',
+    },
+    {
+      key: 'ui.recipe_settings.failed',
+      locale: 'en',
+      template: 'The request failed.',
+    },
+    {
+      key: 'ui.recipe_settings.follow_default',
+      locale: 'en',
+      template: 'Organisation default ({language})',
+    },
+    {
+      key: 'ui.recipe_settings.forbidden',
+      locale: 'en',
+      template: 'You do not have permission to do this.',
+    },
+    {
+      key: 'ui.recipe_settings.invalid',
+      locale: 'en',
+      template: 'Those values were not accepted.',
+    },
+    {
+      key: 'ui.recipe_settings.key_stored',
+      locale: 'en',
+      template: 'A key is stored.',
+    },
+    {
+      key: 'ui.recipe_settings.language',
+      locale: 'en',
+      template: 'Language',
+    },
+    {
+      key: 'ui.recipe_settings.loading',
+      locale: 'en',
+      template: 'Loading settings…',
+    },
+    {
+      key: 'ui.recipe_settings.managed',
+      locale: 'en',
+      template: 'Managed by the platform.',
+    },
+    {
+      key: 'ui.recipe_settings.model',
+      locale: 'en',
+      template: 'Model',
+    },
+    {
+      key: 'ui.recipe_settings.my_language',
+      locale: 'en',
+      template: 'Your language',
+    },
+    {
+      key: 'ui.recipe_settings.my_provider',
+      locale: 'en',
+      template: 'Your AI provider',
+    },
+    {
+      key: 'ui.recipe_settings.new_api_key',
+      locale: 'en',
+      template: 'API key',
+    },
+    {
+      key: 'ui.recipe_settings.no_key',
+      locale: 'en',
+      template: 'No key is stored.',
+    },
+    {
+      key: 'ui.recipe_settings.not_set',
+      locale: 'en',
+      template: 'No provider is saved here.',
+    },
+    {
+      key: 'ui.recipe_settings.off',
+      locale: 'en',
+      template: 'AI is switched off here.',
+    },
+    {
+      key: 'ui.recipe_settings.offered',
+      locale: 'en',
+      template: 'Languages offered',
+    },
+    {
+      key: 'ui.recipe_settings.organisation',
+      locale: 'en',
+      template: 'Organisation',
+    },
+    {
+      key: 'ui.recipe_settings.provider',
+      locale: 'en',
+      template: 'Provider',
+    },
+    {
+      key: 'ui.recipe_settings.reachable',
+      locale: 'en',
+      template: 'The provider answered.',
+    },
+    {
+      key: 'ui.recipe_settings.remove',
+      locale: 'en',
+      template: 'Remove',
+    },
+    {
+      key: 'ui.recipe_settings.reset',
+      locale: 'en',
+      template: 'Use the application default',
+    },
+    {
+      key: 'ui.recipe_settings.save',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'ui.recipe_settings.test',
+      locale: 'en',
+      template: 'Test connection',
+    },
+    {
+      key: 'ui.recipe_settings.unavailable',
+      locale: 'en',
+      template: 'Settings storage is not available.',
+    },
+    {
+      key: 'ui.recipe_settings.unreachable',
+      locale: 'en',
+      template: 'The provider did not accept the request.',
+    },
+    {
+      key: 'ui.recipe_settings.unusable',
+      locale: 'en',
+      template: 'This server address is no longer allowed.',
+    },
+    {
       key: 'ui.screens.advanced_fields',
       locale: 'en',
       template: 'Advanced fields',
@@ -4829,6 +5004,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.stt_test.status_ready',
       locale: 'en',
       template: 'Ready',
+    },
+    {
+      key: 'ui.support.agent_message',
+      locale: 'en',
+      template: 'Check what it will send.',
+    },
+    {
+      key: 'ui.support.agent_title',
+      locale: 'en',
+      template: 'An assistant wants to contact support',
     },
     {
       key: 'ui.svelte_playground.description',
@@ -6262,6 +6447,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.cookbook.features_label',
       locale: 'es',
       template: 'Más',
+    },
+    {
+      key: 'ui.cookbook.links_label',
+      locale: 'es',
+      template: 'Enlaces',
     },
     {
       key: 'ui.cookbook.menu_entries',
@@ -9020,6 +9210,176 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Atrás',
     },
     {
+      key: 'ui.recipe_settings.agent_allow',
+      locale: 'es',
+      template: 'Permitir',
+    },
+    {
+      key: 'ui.recipe_settings.agent_deny',
+      locale: 'es',
+      template: 'No permitir',
+    },
+    {
+      key: 'ui.recipe_settings.agent_message',
+      locale: 'es',
+      template: 'Revise lo que se enviará. Las claves están ocultas.',
+    },
+    {
+      key: 'ui.recipe_settings.agent_title',
+      locale: 'es',
+      template: 'Un asistente quiere cambiar los ajustes',
+    },
+    {
+      key: 'ui.recipe_settings.api_key',
+      locale: 'es',
+      template: 'Clave de API (deje vacío para conservar la guardada)',
+    },
+    {
+      key: 'ui.recipe_settings.base_url',
+      locale: 'es',
+      template: 'Dirección del servidor',
+    },
+    {
+      key: 'ui.recipe_settings.conflict',
+      locale: 'es',
+      template: 'Este ajuste no se puede cambiar aquí.',
+    },
+    {
+      key: 'ui.recipe_settings.default_language',
+      locale: 'es',
+      template: 'Idioma predeterminado',
+    },
+    {
+      key: 'ui.recipe_settings.failed',
+      locale: 'es',
+      template: 'La solicitud falló.',
+    },
+    {
+      key: 'ui.recipe_settings.follow_default',
+      locale: 'es',
+      template: 'Predeterminado de la organización ({language})',
+    },
+    {
+      key: 'ui.recipe_settings.forbidden',
+      locale: 'es',
+      template: 'No tiene permiso para hacer esto.',
+    },
+    {
+      key: 'ui.recipe_settings.invalid',
+      locale: 'es',
+      template: 'No se aceptaron esos valores.',
+    },
+    {
+      key: 'ui.recipe_settings.key_stored',
+      locale: 'es',
+      template: 'Hay una clave guardada.',
+    },
+    {
+      key: 'ui.recipe_settings.language',
+      locale: 'es',
+      template: 'Idioma',
+    },
+    {
+      key: 'ui.recipe_settings.loading',
+      locale: 'es',
+      template: 'Cargando ajustes…',
+    },
+    {
+      key: 'ui.recipe_settings.managed',
+      locale: 'es',
+      template: 'Administrado por la plataforma.',
+    },
+    {
+      key: 'ui.recipe_settings.model',
+      locale: 'es',
+      template: 'Modelo',
+    },
+    {
+      key: 'ui.recipe_settings.my_language',
+      locale: 'es',
+      template: 'Su idioma',
+    },
+    {
+      key: 'ui.recipe_settings.my_provider',
+      locale: 'es',
+      template: 'Su proveedor de IA',
+    },
+    {
+      key: 'ui.recipe_settings.new_api_key',
+      locale: 'es',
+      template: 'Clave de API',
+    },
+    {
+      key: 'ui.recipe_settings.no_key',
+      locale: 'es',
+      template: 'No hay ninguna clave guardada.',
+    },
+    {
+      key: 'ui.recipe_settings.not_set',
+      locale: 'es',
+      template: 'No hay ningún proveedor guardado aquí.',
+    },
+    {
+      key: 'ui.recipe_settings.off',
+      locale: 'es',
+      template: 'La IA está desactivada aquí.',
+    },
+    {
+      key: 'ui.recipe_settings.offered',
+      locale: 'es',
+      template: 'Idiomas disponibles',
+    },
+    {
+      key: 'ui.recipe_settings.organisation',
+      locale: 'es',
+      template: 'Organización',
+    },
+    {
+      key: 'ui.recipe_settings.provider',
+      locale: 'es',
+      template: 'Proveedor',
+    },
+    {
+      key: 'ui.recipe_settings.reachable',
+      locale: 'es',
+      template: 'El proveedor respondió.',
+    },
+    {
+      key: 'ui.recipe_settings.remove',
+      locale: 'es',
+      template: 'Quitar',
+    },
+    {
+      key: 'ui.recipe_settings.reset',
+      locale: 'es',
+      template: 'Usar el valor predeterminado de la aplicación',
+    },
+    {
+      key: 'ui.recipe_settings.save',
+      locale: 'es',
+      template: 'Guardar',
+    },
+    {
+      key: 'ui.recipe_settings.test',
+      locale: 'es',
+      template: 'Probar conexión',
+    },
+    {
+      key: 'ui.recipe_settings.unavailable',
+      locale: 'es',
+      template: 'El almacenamiento de ajustes no está disponible.',
+    },
+    {
+      key: 'ui.recipe_settings.unreachable',
+      locale: 'es',
+      template: 'El proveedor no aceptó la solicitud.',
+    },
+    {
+      key: 'ui.recipe_settings.unusable',
+      locale: 'es',
+      template: 'Esta dirección de servidor ya no está permitida.',
+    },
+    {
       key: 'ui.screens.advanced_fields',
       locale: 'es',
       template: 'Campos avanzados',
@@ -10028,6 +10388,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.stt_test.status_ready',
       locale: 'es',
       template: 'Listo',
+    },
+    {
+      key: 'ui.support.agent_message',
+      locale: 'es',
+      template: 'Revise lo que enviará.',
+    },
+    {
+      key: 'ui.support.agent_title',
+      locale: 'es',
+      template: 'Un asistente quiere contactar con soporte',
     },
     {
       key: 'ui.svelte_playground.description',

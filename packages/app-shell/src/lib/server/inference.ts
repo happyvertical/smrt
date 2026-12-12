@@ -14,7 +14,6 @@ import {
   type InferenceControllerSession,
   type InferenceSettingsController,
   type InferenceSettingsHost,
-  InferenceSettingsService,
   inferenceKeyOrigin,
 } from '@happyvertical/smrt-inference/server';
 import { createPreferenceStore } from '@happyvertical/smrt-preferences';
@@ -39,37 +38,8 @@ let host: InferenceSettingsHost | undefined;
 
 /** The shell's inference host, built on first use over shell.db. */
 export function shellInference(): InferenceSettingsHost {
-  host ??= tenantOnlyInCloud(createShellInferenceHost());
+  host ??= createShellInferenceHost();
   return host;
-}
-
-/**
- * Hosted, an owner is the owner of ONE tenant, not of the deployment: the
- * shared host lets any session holding the right write app-scope rows
- * (`_smrt_inference_overrides`, which every tenant's resolution layers
- * under its own), so the settings service is rebuilt with an authorizer that
- * admits this tenant's own scope only. Every app-scope write (a tier or
- * default tier at `app`, an alias, a fusion, the transcript setting) is then
- * refused with the host's 403 outcome. The desktop keeps the shared host's
- * rule: its one owner is the deployment.
- */
-function tenantOnlyInCloud(base: InferenceSettingsHost): InferenceSettingsHost {
-  return {
-    ...base,
-    async settingsService(session, permission) {
-      if ((await shellProfile()) !== 'cloud')
-        return base.settingsService(session, permission);
-      return InferenceSettingsService.create(
-        { db: shellDbSync() },
-        {
-          authorize: (request) =>
-            session.can(permission) &&
-            request.scopeType === 'tenant' &&
-            request.scopeId === session.tenantId,
-        },
-      );
-    },
-  };
 }
 
 function createShellInferenceHost(): InferenceSettingsHost {
@@ -79,6 +49,10 @@ function createShellInferenceHost(): InferenceSettingsHost {
     // Read only after `getShellDb()` has resolved (every route and every
     // stored-key read opens it first).
     overrides: () => ({ db: shellDbSync() }),
+    // The desktop's one owner is the deployment. Hosted, an owner is the owner
+    // of ONE tenant, so application-scope rows (which every tenant layers
+    // under its own) are nobody's to write here.
+    applicationScope: async () => (await shellProfile()) !== 'cloud',
     // Sign in with ChatGPT: only the assistant's own `chatgpt` engine asks for
     // the plan (by request name); no tier is ever moved onto it.
     chatgptPlan: {
@@ -184,7 +158,7 @@ function withoutServerProbesInCloud(
 /**
  * The session the controller sees: the owner holds every right here. That is
  * the desktop's one-owner-one-deployment rule; hosted, the right is checked
- * against the SCOPE of each write by {@link shellInference}'s authorizer, so
+ * against the SCOPE of each write by the host's `applicationScope`, so
  * `can: () => true` never reaches an app-scope row.
  */
 export function ownerSession(owner: Principal): InferenceControllerSession {

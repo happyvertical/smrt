@@ -381,6 +381,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
     overrides: () => runtime.classOptions('InferenceOverride'),
+    applicationScope: (session) =>
+      session.sessionId
+        ? runtime.hasApplicationPermission(
+            session.sessionId,
+            'inference.customize',
+          )
+        : false,
   });
   inference.install();
   const inferenceSettings = createInferenceSettingsController({

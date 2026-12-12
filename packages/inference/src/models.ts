@@ -18,3 +18,4 @@ export {
   InferenceOverrideCollection,
   type InferenceOverrideScopeType,
 } from './models/InferenceOverrideCollection.js';
+export { InferenceSettingsRecipe } from './recipes.js';

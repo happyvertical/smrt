@@ -8140,5 +8140,91 @@
     "kind": "model",
     "name": "@happyvertical/smrt-webhooks:WebhookSubscription",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./operation-surface",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-core#./cookbook/tools",
+      "@happyvertical/smrt-app-mcp#./host-operations"
+    ],
+    "reason": "Cookbook tools edit cookbook documents. The MCP host adapter projects a handler into MCP and WebMCP; recipe settings also need shared input validation, permission checks, REST and CLI dispatch."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./switching",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-languages#.",
+      "@happyvertical/smrt-languages#./cli"
+    ],
+    "reason": "The root and CLI serve wording management through its own operation list. A host needs only language switching, per person and tenant default, without that surface."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./switching/operations",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-languages#."
+    ],
+    "reason": "Browser clients and WebMCP need the operation list without importing the server root."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./provider-settings",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-inference#./server",
+      "@happyvertical/smrt-inference#./resolver"
+    ],
+    "reason": "The settings host allows application-scope writes to any holder of inference.customize and accepts tenant-typed endpoints. Multi-tenant hosts need a narrower surface with an endpoint allowlist, built on the same resolver."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./provider-settings/operations",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-inference#./svelte",
+      "@happyvertical/smrt-inference#."
+    ],
+    "reason": "Browser clients and WebMCP need the operation list without importing Node-only code or the full settings panel."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./recipe-settings",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./settings",
+      "@happyvertical/smrt-svelte#./cookbook/surfaces"
+    ],
+    "reason": "The settings entry holds application settings sections. Recipe panels pull inference and language operation lists, which hosts that do not use the recipes should not load."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/operations",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The support entry is the server handler and imports Node signing code. The operation list must load in a browser."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/surface",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The support handler answers guests and request tokens. The surface takes identity only from a signed-in host context and adds MCP and CLI adapters, so mixing them would blur that boundary."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./support",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "Recipe panels load inference and language lists. The support page loads the product kit, which hosts without support should not."
   }
 ]

@@ -24580,6 +24580,13 @@
       ]
     },
     {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "starter-recipe-catalog-regeneration"
+      ]
+    },
+    {
       "path": "packages/planner/src/lib/i18n/catalog.stock/products.generated.ts",
       "owner": "integration-new-source-review",
       "sourceTags": [
@@ -38999,6 +39006,244 @@
       ],
       "baseSourceSha256": "27a4bdeda634bc48fd640a4565f78eed3fcf47f6b86f3057cf4ea1e203bcbf7f",
       "owner": "media"
+    },
+    {
+      "path": "packages/app-runtime/src/sveltekit/recipe-surfaces.ts",
+      "owner": "app-runtime-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/core/src/operation-surface.ts",
+      "owner": "core-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/i18n/recipe-messages.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/endpoints.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/operations.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/recipe-surface.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/surface.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/recipes.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/package-catalog.es.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/package-messages.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/recipe-messages.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/recipes.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching/operations.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching/surface.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-operations.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-surface.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/svelte/props.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookSettingsPanels.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookSurface.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderForm.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderSettings.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/LanguageSwitchSettings.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/OperationTools.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/index.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/tool-owner.svelte.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/types.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/SupportCenter.svelte",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/call.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/index.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/types.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.recipe-settings.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.support.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
     }
   ]
 }

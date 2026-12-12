@@ -27,6 +27,7 @@ import {
   knownInferenceText,
   translateInferenceText,
 } from '../i18n/presentation.js';
+import { guardInferenceEndpoints } from '../provider-settings/endpoints.js';
 import { createInferenceResolver } from '../register.js';
 import {
   createUserInferenceResolver,
@@ -56,11 +57,23 @@ export interface InferenceSettingsHostOptions {
    * resolver by {@link InferenceSettingsHost.install}.
    */
   chatgptPlan?: Omit<ChatGPTPlanResolverOptions, 'fallback'>;
+  /**
+   * Whether this session is the deployment's operator, who may write
+   * application-scope settings (they apply to every tenant). Only `true`
+   * allows; absent, application scope is read-only for everyone. Never answer
+   * from a permission a tenant role can hold: a single-owner local app is the
+   * usual case that returns `true`.
+   */
+  applicationScope?: (
+    session: InferenceSettingsSession,
+  ) => boolean | Promise<boolean>;
 }
 
 /** The principal of a settings request. */
 export interface InferenceSettingsSession {
   tenantId: string;
+  /** Verified server-side session, when the application checks installation authority. */
+  sessionId?: string;
   /** Whether the session holds `permission` (the host's own check). */
   can(permission: string): boolean;
 }
@@ -76,13 +89,17 @@ export interface InferenceSettingsHost {
   userResolver(): UserInferenceResolver;
   /**
    * Register {@link userResolver} for every inference call in this process
-   * (the chain validation stays outermost).
+   * (the chain validation stays outermost). For recipe settings, pass the
+   * operator's endpoint policy so stored provider bindings are checked at use.
    */
-  install(): UserInferenceResolver;
+  install(recipeEndpoints?: {
+    allowedBaseUrls?: readonly string[];
+    hostedBaseUrls?: readonly string[];
+  }): UserInferenceResolver;
   /**
-   * Settings reads, plus writes for a session holding `permission`. An app
-   * scope write is allowed for that session; a tenant scope write only for
-   * the session's own tenant.
+   * Settings reads, plus writes for a session holding `permission`: tenant
+   * scope only for the session's own tenant, application scope only when
+   * {@link InferenceSettingsHostOptions.applicationScope} also answers `true`.
    */
   settingsService(
     session: InferenceSettingsSession,
@@ -128,23 +145,31 @@ export function createInferenceSettingsHost(
   return {
     secrets,
     userResolver,
-    install: () => {
-      if (!options.chatgptPlan)
-        return registerUserInferenceResolver(userResolver());
-      setInferenceResolver(
-        createInferenceResolver(
-          createChatGPTPlanResolver({
-            ...options.chatgptPlan,
-            fallback: userResolver(),
-          }),
-        ),
-      );
-      return userResolver();
+    install: (recipeEndpoints) => {
+      const user = userResolver();
+      const fallback = recipeEndpoints
+        ? guardInferenceEndpoints(user, recipeEndpoints.allowedBaseUrls, {
+            hostedBaseUrls: recipeEndpoints.hostedBaseUrls,
+          })
+        : user;
+      if (!options.chatgptPlan) {
+        registerUserInferenceResolver(fallback);
+      } else {
+        setInferenceResolver(
+          createInferenceResolver(
+            createChatGPTPlanResolver({ ...options.chatgptPlan, fallback }),
+          ),
+        );
+      }
+      return user;
     },
     settingsService(session, permission) {
-      const authorize: InferenceOverrideAuthorizer = (request) =>
-        session.can(permission) &&
-        (request.scopeType === 'app' || request.scopeId === session.tenantId);
+      const authorize: InferenceOverrideAuthorizer = async (request) => {
+        if (!session.can(permission)) return false;
+        if (request.scopeType === 'tenant')
+          return request.scopeId === session.tenantId;
+        return (await options.applicationScope?.(session)) === true;
+      };
       return InferenceSettingsService.create(options.overrides(), {
         authorize,
       });

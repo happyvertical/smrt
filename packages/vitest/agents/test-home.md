@@ -18,7 +18,12 @@ when constructing a child environment. Do not use `userInfo().homedir` for
 writable fixtures; `homedir()` reads the isolated HOME.
 
 On POSIX the home is a unique directory in this package's
-`node_modules/.cache/test-homes`, outside `/tmp` so custody tests that distrust
+`node_modules/.cache/test-homes` when the package runs from a workspace
+checkout. An installed copy (its path contains `node_modules`) sits inside the
+consuming application, whose local runtime refuses state inside its source tree,
+so it uses `~/.cache/smrt/test-homes` of the real account (`userInfo()`; #6020).
+Both are outside
+`/tmp` so custody tests that distrust
 `/tmp` still exercise their original ancestry checks. On Windows it is a unique
 directory directly under the OS `tmpdir()`: the checkout-relative profile on
 GitHub Actions makes the generic wrapper's data root 136 UTF-16 units, exceeding

@@ -139,3 +139,41 @@ text or translate arbitrary model names, hashes, prompt keys, or user labels.
 The controller session retains both request-local `translate` and the `userId`
 required by audited history reads. These UI captions do not grant
 `inference.customize`, bypass actor/tenant checks, or alter HTTP/MCP schemas.
+
+## `inference.settings` recipe: text providers on a multi-tenant host (#6018)
+
+`./provider-settings` is the narrow surface for hosts where tenant admins are
+not operators. `createInferenceSettingsSurface({resolver, allowedBaseUrls,
+permit})`; operations in `./provider-settings/operations`; permissions
+`inference.read`, `inference.personalize`, `inference.customize`. The host
+supplies the resolver to [app-runtime's mount](../../app-runtime/agents/recipe-surfaces.md).
+Use the same endpoint policy for recipe writes and the installed resolver:
+
+```ts
+const endpoints = { allowedBaseUrls, hostedBaseUrls };
+const host = createInferenceSettingsHost(hostOptions);
+host.install(endpoints);
+const surface = inferenceSettingsRecipeSurface({
+  resolver: host.userResolver(),
+  allowedBaseUrls: endpoints.allowedBaseUrls,
+});
+```
+
+Pass `surface` in the mount's `surfaces` list. Pass `masterKeyProvider` in
+`hostOptions` when the runtime holds the master key. The host installation
+keeps the same tier overrides, fusions, and optional ChatGPT Plan routing.
+
+- Keys go only through the user resolver (smrt-secrets;
+  `SMRT_SECRET_MASTER_KEY` required) and are never returned. Env-variable key
+  references are not offered: a tenant could point one at server secrets.
+- Endpoints are the vendors' own plus exact operator-listed base URLs.
+  `host.install(endpoints)` re-checks stored user and tenant bindings at use.
+- No application scope. A stored key stays only with the endpoint it was saved
+  for. Platform-managed (`source: 'hosted'`) configs cannot be changed. Tier
+  bindings and a stored `off` mode survive a save.
+- `createInferenceSettingsHost().settingsService()` writes tenant scope for
+  the session's tenant. Application scope also needs the host's
+  `applicationScope(session)` to answer `true` (operator only; absent refuses).
+  Never derive it from a permission a tenant role can hold.
+- The guard re-checks `hosted` bindings against `hostedBaseUrls`. A vendor
+  provider is accepted only with its own endpoint.

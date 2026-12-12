@@ -19,6 +19,7 @@ let {
   section,
   extraSections,
   withChildren = false,
+  withPanels = false,
 }: {
   chrome?: boolean;
   onShell?: (shell: ShellState) => void;
@@ -32,6 +33,7 @@ let {
   section?: ShellSettingsSection;
   extraSections?: ShellSettingsMenuItem[];
   withChildren?: boolean;
+  withPanels?: boolean;
 } = $props();
 </script>
 
@@ -47,6 +49,10 @@ let {
   {#if withChildren}
     <ShellSettingsPage {basePath} {section} {extraSections} title="Host section">
       <p data-testid="host-section">host content</p>
+    </ShellSettingsPage>
+  {:else if withPanels}
+    <ShellSettingsPage {basePath} {section}>
+      {#snippet panels()}<p data-testid="extra-panel">extra</p>{/snippet}
     </ShellSettingsPage>
   {:else}
     <ShellSettingsPage

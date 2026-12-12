@@ -1,0 +1,718 @@
+/**
+ * `@happyvertical/smrt-core/operation-surface`: REST, MCP, CLI and WebMCP
+ * adapters over one list of hand-written application operations (#6018).
+ *
+ * One `invoke` path authenticates, authorizes, validates and runs, so the
+ * surfaces cannot drift. Tenant and actor come only from the host. A field
+ * named in `secretFields` is write-only: it never reaches the `around` hook,
+ * a confirmation prompt, a command line or an error message.
+ *
+ * Pure and browser-safe: no imports.
+ */
+
+/** The JSON Schema subset operation inputs use. */
+export interface OperationSchema {
+  type: string | string[];
+  description?: string;
+  properties?: Record<string, OperationSchema>;
+  required?: string[];
+  additionalProperties?: boolean;
+  items?: OperationSchema;
+  enum?: string[];
+  minLength?: number;
+  maxLength?: number;
+  maxItems?: number;
+}
+
+export interface HostOperationDefinition<Name extends string = string> {
+  name: Name;
+  /** MCP and WebMCP tool name. */
+  tool: string;
+  description: string;
+  /** Permission slug a caller needs. */
+  permission: string;
+  effect: 'read' | 'write' | 'destructive';
+  idempotent: boolean;
+  /** The operation talks to a service outside the application. */
+  openWorld: boolean;
+  /** Path relative to the host's mount. */
+  http: { method: 'GET' | 'POST'; path: string };
+  cli: { command: readonly [string, string] };
+  inputSchema: OperationSchema;
+  /** Top-level string inputs that are credentials (write-only). */
+  secretFields?: readonly string[];
+}
+
+/** Trusted identity, built by the host from its session or credential. */
+export interface OperationContext {
+  tenantId: string;
+  actor: { type: 'user' | 'agent' | 'system'; id: string };
+}
+
+export type OperationErrorCode =
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'invalid'
+  | 'unavailable'
+  | 'internal';
+
+const STATUS: Record<OperationErrorCode, number> = {
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  invalid: 400,
+  unavailable: 503,
+  internal: 500,
+};
+
+/** A failure whose message is safe to show a caller. */
+export class OperationError extends Error {
+  readonly status: number;
+  constructor(
+    readonly code: OperationErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'OperationError';
+    this.status = STATUS[code];
+  }
+}
+
+export const REDACTED_OPERATION_SECRET = '[redacted]';
+const MAX_BODY_LENGTH = 64 * 1024;
+
+/** A copy of `input` with every secret field replaced. */
+export function redactOperationInput(
+  operation: Pick<HostOperationDefinition, 'secretFields'>,
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  const copy = { ...input };
+  for (const field of operation.secretFields ?? [])
+    if (copy[field] !== undefined) copy[field] = REDACTED_OPERATION_SECRET;
+  return copy;
+}
+
+/**
+ * Check a value against an operation schema. Returns a reason that names the
+ * declared path but never echoes a value or an unknown key, or null.
+ */
+export function validateOperationInput(
+  schema: OperationSchema,
+  value: unknown,
+  path = 'input',
+): string | null {
+  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+  const actual =
+    value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+  if (!types.includes(actual)) return `${path} must be ${types.join(' or ')}`;
+  if (typeof value === 'number' && !Number.isFinite(value))
+    return `${path} must be a finite number`;
+  if (typeof value === 'string') {
+    if (schema.enum && !schema.enum.includes(value))
+      return `${path} is not an allowed value`;
+    if (value.includes('\u0000')) return `${path} has an invalid character`;
+    if (value.length < (schema.minLength ?? 0)) return `${path} is too short`;
+    if (value.length > (schema.maxLength ?? Number.POSITIVE_INFINITY))
+      return `${path} is too long`;
+  } else if (Array.isArray(value)) {
+    if (value.length > (schema.maxItems ?? Number.POSITIVE_INFINITY))
+      return `${path} has too many items`;
+    for (const [index, entry] of value.entries()) {
+      const reason = schema.items
+        ? validateOperationInput(schema.items, entry, `${path}[${index}]`)
+        : null;
+      if (reason) return reason;
+    }
+  } else if (actual === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of schema.required ?? [])
+      if (!Object.hasOwn(record, key) || record[key] === undefined)
+        return `${path}.${key} is required`;
+    for (const [key, entry] of Object.entries(record)) {
+      const property =
+        schema.properties && Object.hasOwn(schema.properties, key)
+          ? schema.properties[key]
+          : undefined;
+      if (!property) {
+        if (schema.additionalProperties === true) continue;
+        return `${path} has a field that is not accepted`;
+      }
+      if (entry === undefined) continue;
+      const reason = validateOperationInput(property, entry, `${path}.${key}`);
+      if (reason) return reason;
+    }
+  }
+  return null;
+}
+
+/** Structurally a `HostOperationToolDefinition` of `smrt-app-mcp`. */
+export interface OperationMcpPrincipal {
+  id?: string;
+  tenantId?: string | null;
+  kind?: string;
+  scopes?: readonly string[];
+}
+
+export interface OperationHostTool {
+  name: string;
+  description: string;
+  effect: 'read' | 'write' | 'destructive';
+  idempotent: boolean;
+  openWorld: boolean;
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
+  handler(call: {
+    arguments: Record<string, unknown>;
+    principal: OperationMcpPrincipal | null;
+  }): Promise<Record<string, unknown>>;
+  mapError(error: unknown): { code: string; message: string };
+}
+
+export interface OperationSurfaceOptions<Name extends string> {
+  operations: readonly HostOperationDefinition<Name>[];
+  /** Runs one permitted, valid call. Throw {@link OperationError} to explain. */
+  run: (
+    name: Name,
+    context: OperationContext,
+    input: Record<string, unknown>,
+  ) => Promise<Record<string, unknown>>;
+  /**
+   * Rules a schema cannot express, run before `around` sees the input.
+   * Return a reason that echoes no value, or null.
+   */
+  validate?: (name: Name, input: Record<string, unknown>) => string | null;
+  /**
+   * Whether the caller holds `operation.permission`. Only `true` allows;
+   * without it every operation is refused.
+   */
+  permit?: (request: {
+    operation: HostOperationDefinition<Name>;
+    context: OperationContext;
+  }) => boolean | Promise<boolean>;
+  /** Wraps each permitted, valid call (audit). Secrets arrive redacted. */
+  around?: (
+    call: {
+      operation: HostOperationDefinition<Name>;
+      context: OperationContext;
+      input: Record<string, unknown>;
+    },
+    run: () => Promise<Record<string, unknown>>,
+  ) => Promise<Record<string, unknown>>;
+  /**
+   * Told about an unexpected failure: the operation and the error's class
+   * name only, never its message, which may carry input.
+   */
+  onUnexpected?: (failure: { operation: string; errorName: string }) => void;
+}
+
+export interface OperationSurface<Name extends string> {
+  operations: readonly HostOperationDefinition<Name>[];
+  /** The single path every surface goes through. */
+  invoke(
+    name: Name,
+    context: OperationContext | null,
+    input?: unknown,
+  ): Promise<Record<string, unknown>>;
+  /**
+   * Serve one REST request. `path` is relative to the host's mount and
+   * `context` comes from the host's session or credential (null: 401). The
+   * host owns origin/CSRF checks for cookie sessions.
+   */
+  rest(
+    request: Request,
+    options: { path: string; context: OperationContext | null },
+  ): Promise<Response>;
+  /** MCP workflow tools; pass each through `toMcpWorkflowTool`. */
+  mcpTools(options: {
+    /** Identity for the server-authenticated MCP principal; null refuses. */
+    context: (principal: OperationMcpPrincipal) => OperationContext | null;
+  }): OperationHostTool[];
+  /** MCP tool name to the permission it requires (`toolScopes`). */
+  toolScopes(): Record<string, readonly string[]>;
+}
+
+/** Copy only identity fields, so nothing else the host holds travels on. */
+function identity(
+  context: OperationContext | null | undefined,
+): OperationContext {
+  const tenantId = context?.tenantId;
+  const type = context?.actor?.type;
+  const id = context?.actor?.id;
+  if (
+    typeof tenantId !== 'string' ||
+    !tenantId.trim() ||
+    typeof id !== 'string' ||
+    !id.trim() ||
+    !(type === 'user' || type === 'agent' || type === 'system')
+  )
+    throw new OperationError('unauthenticated', 'Sign in to continue.');
+  return { tenantId, actor: { type, id } };
+}
+
+async function requestInput(
+  request: Request,
+): Promise<Record<string, unknown>> {
+  const invalid = (message: string) => new OperationError('invalid', message);
+  if ([...new URL(request.url).searchParams].length)
+    throw invalid('Query parameters are not accepted.');
+  if (request.method === 'GET') return {};
+  // JSON only: a cross-site form cannot send it without a preflight.
+  const type = request.headers.get('content-type')?.split(';')[0]?.trim();
+  if (type?.toLowerCase() !== 'application/json')
+    throw invalid('The request body must be application/json.');
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (declared > MAX_BODY_LENGTH) throw invalid('The request is too large.');
+  const stream = request.body?.getReader();
+  if (!stream) return {};
+  const decoder = new TextDecoder();
+  let length = 0;
+  let body = '';
+  try {
+    for (;;) {
+      const { done, value } = await stream.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_BODY_LENGTH) {
+        void stream.cancel().catch(() => {});
+        throw invalid('The request is too large.');
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    body += decoder.decode();
+  } finally {
+    stream.releaseLock();
+  }
+  if (!body) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    // The parser's own message quotes the body.
+    throw invalid('The request body is not valid JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw invalid('The request body must be an object.');
+  return parsed as Record<string, unknown>;
+}
+
+export function createOperationSurface<Name extends string>(
+  options: OperationSurfaceOptions<Name>,
+): OperationSurface<Name> {
+  const { operations } = options;
+
+  const describe = (error: unknown, operation: string): OperationError => {
+    if (error instanceof OperationError) return error;
+    try {
+      options.onUnexpected?.({
+        operation,
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+    } catch {
+      // Reporting never changes the answer.
+    }
+    return new OperationError('internal', 'The operation failed.');
+  };
+
+  const invoke: OperationSurface<Name>['invoke'] = async (
+    name,
+    caller,
+    raw,
+  ) => {
+    try {
+      const operation = operations.find((entry) => entry.name === name);
+      if (!operation) throw new OperationError('not_found', 'Not found.');
+      const context = identity(caller);
+      if (
+        (await options.permit?.({
+          operation,
+          context: identity(context),
+        })) !== true
+      )
+        throw new OperationError(
+          'forbidden',
+          'You do not have permission to do this.',
+        );
+      const input = (raw === undefined ? {} : raw) as Record<string, unknown>;
+      const reason =
+        validateOperationInput(operation.inputSchema, input) ??
+        options.validate?.(operation.name, input);
+      if (reason) throw new OperationError('invalid', reason);
+      // Copied, so a hook cannot change what runs.
+      const run = () =>
+        options.run(operation.name, identity(context), { ...input });
+      return await (options.around
+        ? options.around(
+            {
+              operation,
+              context: identity(context),
+              input: redactOperationInput(operation, input),
+            },
+            run,
+          )
+        : run());
+    } catch (error) {
+      throw describe(error, String(name));
+    }
+  };
+
+  return {
+    operations,
+    invoke,
+    async rest(request, { path, context }) {
+      const reply = (body: unknown, status = 200) =>
+        Response.json(body, {
+          status,
+          headers: { 'cache-control': 'no-store' },
+        });
+      const parts = (value: string) => value.split('/').filter(Boolean);
+      const wanted = parts(path).join('/');
+      const operation = operations.find(
+        (entry) =>
+          entry.http.method === request.method &&
+          parts(entry.http.path).join('/') === wanted,
+      );
+      try {
+        if (!operation) throw new OperationError('not_found', 'Not found.');
+        // Refuse an anonymous caller before reading what they sent.
+        const trusted = identity(context);
+        return reply(
+          await invoke(operation.name, trusted, await requestInput(request)),
+        );
+      } catch (error) {
+        const failure = describe(error, operation?.name ?? 'unknown');
+        return reply(
+          { error: { code: failure.code, message: failure.message } },
+          failure.status,
+        );
+      }
+    },
+    mcpTools({ context }) {
+      return operations.map((operation) => ({
+        name: operation.tool,
+        description: operation.description,
+        effect: operation.effect,
+        idempotent: operation.idempotent,
+        openWorld: operation.openWorld,
+        inputSchema: operation.inputSchema as unknown as Record<
+          string,
+          unknown
+        >,
+        outputSchema: { type: 'object', additionalProperties: true },
+        async handler({ arguments: args, principal }) {
+          const trusted = principal ? context(principal) : null;
+          // A host projection cannot change the authenticated actor or tenant
+          // or restore a missing credential scope.
+          if (
+            !principal ||
+            !trusted ||
+            principal.tenantId !== trusted.tenantId ||
+            principal.id !== trusted.actor.id ||
+            principal.kind !==
+              (trusted.actor.type === 'user' ? 'human' : trusted.actor.type)
+          )
+            throw new OperationError('unauthenticated', 'Sign in to continue.');
+          if (!principal.scopes?.includes(operation.permission))
+            throw new OperationError(
+              'forbidden',
+              'You do not have permission to do this.',
+            );
+          // `confirm` belongs to the MCP server's confirmation gate.
+          const { confirm: _confirm, ...input } = args ?? {};
+          return invoke(operation.name, trusted, input);
+        },
+        mapError(error) {
+          const failure = describe(error, operation.name);
+          return { code: failure.code, message: failure.message };
+        },
+      }));
+    },
+    toolScopes: () =>
+      Object.fromEntries(
+        operations.map((operation) => [operation.tool, [operation.permission]]),
+      ),
+  };
+}
+
+/** What a host mount gives a package's recipe surface. */
+export interface RecipeSurfaceHost {
+  /**
+   * The application's database handle (a `DatabaseInterface`), read per call.
+   * Typed `unknown` because this module imports nothing.
+   */
+  database: () => Promise<unknown>;
+  /** The runtime's own secrets master key, or null to use the environment. */
+  secretMasterKey: () => Promise<string | null>;
+}
+
+/**
+ * What a package publishes so a host can mount its recipe's operations
+ * without glue: the operations, the permissions they need and how to build
+ * the surface. Pass it to the host framework's mount
+ * (`createRecipeSurfaceMount` in `smrt-app-runtime/sveltekit`).
+ */
+export interface RecipeSurfaceDefinition {
+  /** The cookbook recipe id. */
+  recipeId: string;
+  operations: readonly HostOperationDefinition[];
+  /** Catalog entries for every slug in `operations`; never a grant. */
+  permissions: readonly {
+    slug: string;
+    name: string;
+    description: string;
+    category: string;
+  }[];
+  create(
+    host: RecipeSurfaceHost,
+    options: Pick<OperationSurfaceOptions<string>, 'permit' | 'around'>,
+  ): Promise<OperationSurface<string>>;
+  /** Server start, for packages that register something process-wide. */
+  init?: (host: RecipeSurfaceHost) => Promise<void>;
+}
+
+const flagName = (property: string) =>
+  property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+const isSecret = (operation: HostOperationDefinition, property: string) =>
+  operation.secretFields?.includes(property) === true;
+
+/** One usage line per command. */
+export function operationCliUsage(
+  operations: readonly HostOperationDefinition[],
+): string[] {
+  return operations.map((operation) =>
+    [
+      ...operation.cli.command,
+      ...Object.keys(operation.inputSchema.properties ?? {}).map((property) => {
+        const name = flagName(property);
+        const flag = isSecret(operation, property)
+          ? `--${name}-env <variable> | --${name}-stdin`
+          : `--${name} <value>`;
+        return operation.inputSchema.required?.includes(property)
+          ? flag
+          : `[${flag}]`;
+      }),
+    ].join(' '),
+  );
+}
+
+/** Where a command reads a credential from; never the command line itself. */
+export type OperationSecretSource =
+  | { from: 'env'; variable: string }
+  | { from: 'stdin' };
+
+function coerce(schema: OperationSchema, raw: string): unknown {
+  const types = [schema.type].flat();
+  if (raw === 'null' && types.includes('null')) return null;
+  if (types.includes('string')) return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Parse the words after the command group, e.g.
+ * `['set-mine', '--locale', 'es']`. Lists are JSON. A secret field takes
+ * `--<name>-env VARIABLE` or `--<name>-stdin`, resolved by `readSecret`.
+ * Throws `TypeError`, naming no value, on a usage mistake.
+ */
+export async function parseOperationCommand<Name extends string>(
+  operations: readonly HostOperationDefinition<Name>[],
+  argv: readonly string[],
+  readSecret?: (
+    source: OperationSecretSource,
+  ) => string | undefined | Promise<string | undefined>,
+): Promise<{
+  operation: HostOperationDefinition<Name>;
+  input: Record<string, unknown>;
+}> {
+  const [verb, ...rest] = argv;
+  const operation = operations.find((entry) => entry.cli.command[1] === verb);
+  if (!operation) throw new TypeError('Unknown command.');
+  const properties = operation.inputSchema.properties ?? {};
+  const input: Record<string, unknown> = {};
+  const seen = new Set<string>();
+  const give = (property: string, value: unknown) => {
+    if (seen.has(property))
+      throw new TypeError(`--${flagName(property)} was given twice.`);
+    seen.add(property);
+    input[property] = value;
+  };
+  for (let index = 0; index < rest.length; index++) {
+    const arg = rest[index];
+    const equals = arg.indexOf('=');
+    const flag = equals < 0 ? arg : arg.slice(0, equals);
+    let value = equals < 0 ? undefined : arg.slice(equals + 1);
+    const take = () => {
+      const next = rest[index + 1];
+      if (value === undefined && next !== undefined && !next.startsWith('--')) {
+        value = next;
+        index++;
+      }
+      return value;
+    };
+    const secret = (operation.secretFields ?? []).find(
+      (field) =>
+        flag === `--${flagName(field)}-env` ||
+        flag === `--${flagName(field)}-stdin`,
+    );
+    if (secret) {
+      let source: OperationSecretSource = { from: 'stdin' };
+      if (flag.endsWith('-env')) {
+        const variable = take();
+        if (!variable) throw new TypeError(`${flag} requires a variable name.`);
+        source = { from: 'env', variable };
+      } else if (value !== undefined) {
+        throw new TypeError(`${flag} takes no value.`);
+      }
+      const read = await readSecret?.(source);
+      if (!read) throw new TypeError(`${flag} found no value.`);
+      give(secret, read);
+      continue;
+    }
+    const property = Object.keys(properties).find(
+      (name) => `--${flagName(name)}` === flag,
+    );
+    // An unknown flag is not echoed: it may be a pasted credential.
+    if (!property) throw new TypeError('Unknown or unsupported option.');
+    if (isSecret(operation, property))
+      throw new TypeError(
+        `${flag} is not accepted: use ${flag}-env <variable> or ${flag}-stdin.`,
+      );
+    if (take() === undefined) throw new TypeError(`${flag} requires a value.`);
+    give(property, coerce(properties[property], value as string));
+  }
+  return { operation, input };
+}
+
+/** Call one operation through a host's REST mount. */
+export function createOperationRestClient<Name extends string>(
+  operations: readonly HostOperationDefinition<Name>[],
+  options: {
+    basePath: string;
+    fetch?: typeof fetch;
+    headers?: () => Record<string, string>;
+  },
+): (
+  name: Name,
+  input?: Record<string, unknown>,
+) => Promise<Record<string, unknown>> {
+  const base = options.basePath.replace(/\/+$/, '');
+  return async (name, input = {}) => {
+    const operation = operations.find((entry) => entry.name === name);
+    if (!operation) throw new OperationError('not_found', 'Not found.');
+    const write = operation.http.method === 'POST';
+    const response = await (options.fetch ?? fetch)(
+      `${base}${operation.http.path}`,
+      {
+        method: operation.http.method,
+        credentials: 'same-origin',
+        headers: {
+          ...options.headers?.(),
+          accept: 'application/json',
+          ...(write ? { 'content-type': 'application/json' } : {}),
+        },
+        ...(write ? { body: JSON.stringify(input) } : {}),
+      },
+    );
+    const body = (await response.json().catch(() => null)) as {
+      error?: { code?: unknown; message?: unknown };
+    } | null;
+    if (!response.ok || !body) {
+      const code = body?.error?.code;
+      throw new OperationError(
+        typeof code === 'string' && Object.hasOwn(STATUS, code)
+          ? (code as OperationErrorCode)
+          : 'internal',
+        typeof body?.error?.message === 'string'
+          ? body.error.message
+          : 'The operation failed.',
+      );
+    }
+    return body as Record<string, unknown>;
+  };
+}
+
+export interface OperationWebMcpTool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations: {
+    readOnlyHint: boolean;
+    destructiveHint: boolean;
+    idempotentHint: boolean;
+    openWorldHint: boolean;
+    untrustedContentHint: boolean;
+  };
+  execute: (
+    args: Record<string, unknown>,
+    options?: { signal?: AbortSignal },
+  ) => Promise<string>;
+}
+
+/**
+ * Every operation as a WebMCP tool calling the same client the screen calls.
+ * A write waits for the person, who sees the input with secrets redacted.
+ */
+export function createOperationWebMcpTools<Name extends string>(
+  operations: readonly HostOperationDefinition<Name>[],
+  dependencies: {
+    call: (
+      name: Name,
+      input: Record<string, unknown>,
+    ) => Promise<Record<string, unknown>>;
+    /** Only `true` lets a write run. */
+    confirm: (
+      request: { operation: Name; input: Record<string, unknown> },
+      signal?: AbortSignal,
+    ) => boolean | Promise<boolean>;
+    /** After a write succeeded. */
+    changed?: (operation: Name, result: Record<string, unknown>) => void;
+  },
+): OperationWebMcpTool[] {
+  return operations.map((operation) => {
+    const write = operation.effect !== 'read';
+    return {
+      name: operation.tool,
+      description: operation.description,
+      inputSchema: operation.inputSchema as unknown as Record<string, unknown>,
+      annotations: {
+        readOnlyHint: !write,
+        destructiveHint: operation.effect === 'destructive',
+        idempotentHint: operation.idempotent,
+        openWorldHint: operation.openWorld,
+        untrustedContentHint: true,
+      },
+      async execute(args, options) {
+        // Copied, so that what the person sees is what is sent.
+        const input = JSON.parse(JSON.stringify(args ?? {})) as Record<
+          string,
+          unknown
+        >;
+        const reason = validateOperationInput(operation.inputSchema, input);
+        if (reason) throw new OperationError('invalid', reason);
+        if (write) {
+          const allowed = await dependencies.confirm(
+            {
+              operation: operation.name,
+              input: redactOperationInput(operation, input),
+            },
+            options?.signal,
+          );
+          if (allowed !== true || options?.signal?.aborted)
+            throw new OperationError(
+              'forbidden',
+              'The person did not allow this action.',
+            );
+        }
+        const result = await dependencies.call(operation.name, input);
+        if (write) dependencies.changed?.(operation.name, result);
+        return JSON.stringify(result);
+      },
+    };
+  });
+}

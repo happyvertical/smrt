@@ -1605,5 +1605,15 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'Use as B',
     },
+    {
+      key: 'inference.recipe.provider',
+      locale: 'en',
+      template: 'AI provider',
+    },
+    {
+      key: 'inference.recipe.summary',
+      locale: 'en',
+      template: 'Choose the text AI provider, model and API key.',
+    },
   ],
 };

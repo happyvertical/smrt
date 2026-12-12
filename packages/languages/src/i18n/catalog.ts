@@ -1,9 +1,23 @@
 import { languageFillSpanish } from '../fill-catalog.js';
 import { messageCatalog as english } from './catalog.generated.js';
+import { packageSpanishMessages } from './package-catalog.es.js';
+import { packageEnglishMessages } from './package-messages.js';
+
+const captions = [
+  ['en', packageEnglishMessages],
+  ['es', packageSpanishMessages],
+] as const;
 export const messageCatalog = {
   packageName: english.packageName,
   messages: [
     ...english.messages,
+    ...captions.flatMap(([locale, messages]) =>
+      Object.entries(messages).map(([key, template]) => ({
+        key,
+        locale,
+        template,
+      })),
+    ),
     ...Object.entries(languageFillSpanish).map(([key, template]) => ({
       key,
       locale: 'es',
@@ -132,6 +146,13 @@ export const messageCatalog = {
       key: 'languages.settings.source_tenant',
       locale: 'es',
       template: 'Personalización de organización',
+    },
+    { key: 'languages.recipe.language', locale: 'es', template: 'Idioma' },
+    {
+      key: 'languages.recipe.summary',
+      locale: 'es',
+      template:
+        'Permita que cada persona elija su idioma, con uno predeterminado para la organización.',
     },
     {
       key: 'languages.settings.source_missing',
