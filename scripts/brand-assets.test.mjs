@@ -80,6 +80,15 @@ test('brand masters need no installed font', () => {
   }
 });
 
+test('share cards are labelled with the words they show', () => {
+  const { wordmark, line } = JSON.parse(read('brand/source/outlines.json'));
+  for (const scheme of ['light', 'dark']) {
+    const svg = read(`brand/share/smrt-og-${scheme}.svg`);
+    assert.ok(svg.includes(`${wordmark.text}: ${line.text}`), scheme);
+    assert.ok(svg.includes(line.d), scheme);
+  }
+});
+
 test('docs site images exist and have the sizes they claim', () => {
   const config = read('docs/docusaurus.config.ts');
   const images = [...config.matchAll(/'(?:\/smrt\/)?(img\/[^']+|manifest\.webmanifest)'/g)];

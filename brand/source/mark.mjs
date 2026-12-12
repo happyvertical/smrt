@@ -112,6 +112,6 @@ export const shareCard = (scheme, { dark, domain = 'domain' }) => {
       words('wordmark', { x: 467.34, y: 308, size: 245, fill: t.heading }) +
       words('line', { x: 600, y: 478, size: 38, fill: t.text, anchor: 'middle' }) +
       words(domain, { x: 600, y: 552, size: 22, fill: t.muted, anchor: 'middle' }),
-    'smrt: Agentic application framework',
+    `${outlines.wordmark.text}: ${outlines.line.text}`,
   );
 };

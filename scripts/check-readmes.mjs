@@ -71,8 +71,13 @@ export function markdownProse(markdown) {
 }
 
 export function hasObsoleteBrandName(markdown) {
+  // Link targets may name old headings or files; only visible words count.
+  const visible = markdownProse(markdown)
+    .replace(/\]\(\s*(?:<[^>]*>|[^)\s]*)/g, '](')
+    .replace(/^(\s*\[[^\]]+\]:)\s*\S+/gm, '$1')
+    .replace(/https?:\/\/[^\s)>\]]+/g, '');
   // `s-m-r-t.dev` is the domain and repository, not the product name.
-  return /\bSMRT\b|\bs-m-r-t\b(?!\.dev)/.test(markdownProse(markdown));
+  return /\bSMRT\b|\bs-m-r-t\b(?!\.dev)/.test(visible);
 }
 
 export function hasApplicationManifestRegistration(sourceText, fileName = 'manifest-registration.ts') {
