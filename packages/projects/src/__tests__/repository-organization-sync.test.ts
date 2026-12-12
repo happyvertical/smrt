@@ -94,6 +94,46 @@ describe('RepositoryCollection.syncOrganization (#4905)', () => {
     );
   });
 
+  it('uses the same Forgejo host and token configuration throughout a sync', async () => {
+    enableTenancy();
+    const tenantId = 'tenant-1';
+    const baseUrl = 'https://forge.example.test/api/v1';
+    await withTenant({ tenantId }, () =>
+      repos.getOrCreate('acme', 'existing', {
+        providerType: 'forgejo',
+        baseUrl,
+      }),
+    );
+    listing = [
+      summary('alpha', {
+        url: 'https://forge.example.test/acme/alpha',
+        latestRelease: null,
+      }),
+    ];
+    const options = { ...base(), providerType: 'forgejo' as const, baseUrl };
+    const pendingList = Promise.withResolvers<void>();
+    const list = repos.list.bind(repos);
+    vi.spyOn(repos, 'list').mockImplementationOnce(async (...args) => {
+      await pendingList.promise;
+      return list(...args);
+    });
+
+    await withTenant({ tenantId }, async () => {
+      const sync = repos.syncOrganization(options);
+      options.baseUrl = 'https://other.example.test/api/v1';
+      options.tokenConfigKey = 'TEST_ORG_SYNC_OTHER_TOKEN';
+      pendingList.resolve();
+
+      await expect(sync).resolves.toMatchObject({ listed: 1, created: 1 });
+      expect(lister).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ baseUrl, token: 'read-only-token' }),
+      );
+      expect(
+        await repos.findByFullName('acme', 'alpha', 'forgejo'),
+      ).toMatchObject({ baseUrl, tokenConfigKey: 'TEST_ORG_SYNC_TOKEN' });
+    });
+  });
+
   it('is idempotent: a rerun updates in place and creates nothing', async () => {
     await repos.syncOrganization(base());
     clock = new Date('2026-11-10T13:00:00Z');

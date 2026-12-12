@@ -260,31 +260,47 @@ function applySummary(
  * - Owner and name match case-insensitively; stored casing follows the provider.
  *
  * @param collection - Repository collection (tenant scope comes from context)
- * @param options - See {@link SyncOrganizationOptions}
+ * @param input - See {@link SyncOrganizationOptions}
  */
 export async function syncOrganizationRepositories(
   collection: RepositoryCollection,
-  options: SyncOrganizationOptions,
+  input: SyncOrganizationOptions,
 ): Promise<SyncOrganizationResult> {
-  if (options.tenantId) {
+  // Keep the destination and credential selection together across async work.
+  const tenantId = input.tenantId;
+  const options = {
+    owner: input.owner,
+    providerType: input.providerType,
+    baseUrl: input.baseUrl,
+    tokenConfigKey: input.tokenConfigKey,
+    force: input.force,
+    throttleMs: input.throttleMs,
+    lister: input.lister,
+    now: input.now,
+    signal: input.signal,
+  };
+  if (tenantId) {
     const activeTenant = getCurrentTenant();
     if (
       activeTenant &&
-      activeTenant.tenantId !== options.tenantId &&
+      activeTenant.tenantId !== tenantId &&
       !isSystemContext()
     ) {
       throw new Error(
         'Organization sync does not match the active tenant context.',
       );
     }
-    return withTenant({ tenantId: options.tenantId }, () =>
-      syncOrganizationRepositories(collection, {
-        ...options,
-        tenantId: undefined,
-      }),
+    return withTenant({ tenantId }, () =>
+      syncOrganizationInContext(collection, options),
     );
   }
+  return syncOrganizationInContext(collection, options);
+}
 
+async function syncOrganizationInContext(
+  collection: RepositoryCollection,
+  options: Omit<SyncOrganizationOptions, 'tenantId'>,
+): Promise<SyncOrganizationResult> {
   const owner = options.owner?.trim();
   if (!owner) throw new Error('syncOrganization requires an owner');
   const providerType = options.providerType ?? 'github';
