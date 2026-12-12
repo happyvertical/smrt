@@ -5037,6 +5037,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
     },
     {
+      key: 'app_shell.templates.relationship',
+      locale: 'en',
+      template: '{field} links to {target}.',
+    },
+    {
       key: 'app_shell.templates.title',
       locale: 'en',
       template: 'New from template',

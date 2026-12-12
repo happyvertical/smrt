@@ -57,7 +57,14 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
     <h3>{t(ShellM['app_shell.templates.creates'])}</h3>
     <ul class="smrt-app-shell-templates__models">
       {#each chosen.models as model (model.name)}
-        <li><strong>{model.label}</strong> <span class="smrt-app-shell__muted">{model.fields.join(', ')}</span></li>
+        <li>
+          <strong>{model.label}</strong> <span class="smrt-app-shell__muted">{model.fields.join(', ')}</span>
+          {#each model.relationships ?? [] as relationship}
+            <p class="smrt-app-shell-templates__relationship smrt-app-shell__muted">
+              {t(ShellM['app_shell.templates.relationship'], relationship)}
+            </p>
+          {/each}
+        </li>
       {/each}
     </ul>
     <div>
@@ -121,6 +128,9 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
   .smrt-app-shell-templates__head p,
   .smrt-app-shell-templates__detail h3 {
     margin: 0;
+  }
+  .smrt-app-shell-templates__relationship {
+    margin-block: var(--smrt-spacing-1, 0.25rem) 0;
   }
   .smrt-app-shell-templates__models {
     display: grid;

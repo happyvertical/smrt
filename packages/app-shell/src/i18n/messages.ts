@@ -122,6 +122,7 @@ export const M = defineMessages({
   'app_shell.templates.intro':
     'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
   'app_shell.templates.creates': 'What this creates',
+  'app_shell.templates.relationship': '{field} links to {target}.',
   'app_shell.templates.add': 'Add to my app',
   'app_shell.templates.adding': 'Adding…',
   'app_shell.templates.empty': 'No templates are available.',
