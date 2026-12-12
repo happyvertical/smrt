@@ -225,6 +225,12 @@ mints. `svelte` is an optional peer dependency (`^5.57`).
   `supportsVoiceReports: true`. They may implement `transcribe` and
   `replyWithVoice` to enable draft transcription and audio replies.
 
+- If your host recreates custom `SupportApi` wrappers on render, give
+  equivalent wrappers the same opaque `retryScope` object so an unchanged
+  draft keeps its ID after a lost response. Replace that object whenever the
+  caller or support destination changes. With no `retryScope`, the API object
+  itself identifies the retry scope.
+
 ### Drop-in support panel
 
 Mount `SupportPanel` on a Help page or inside your product's own dialog. It

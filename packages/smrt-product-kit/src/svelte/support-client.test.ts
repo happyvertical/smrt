@@ -43,7 +43,10 @@ const env = {
 };
 
 /** A fake Work that checks the kit's signature, backed by the in-memory harness. */
-function createFakeWork(transcriptionFailure?: number) {
+function createFakeWork(
+  transcriptionFailure?: number,
+  backgroundTranscripts?: ReadonlyMap<number, string>,
+) {
   const memory = createInMemorySupportClient();
   const upstream: Array<{ method: string; path: string; signed: boolean }> = [];
   const fetchFn: typeof fetch = async (input, init) => {
@@ -96,11 +99,24 @@ function createFakeWork(transcriptionFailure?: number) {
     }
     m = /^\/submissions\/([^/]+)$/.exec(rel);
     if (method === 'GET' && m) {
-      return ok(
-        await memory.client.getSubmission(decodeURIComponent(m[1] as string), {
-          externalUserId: url.searchParams.get('externalUserId') ?? undefined,
-        }),
+      const detail = await memory.client.getSubmission(
+        decodeURIComponent(m[1] as string),
+        { externalUserId: url.searchParams.get('externalUserId') ?? undefined },
       );
+      if (!backgroundTranscripts) return ok(detail);
+      // Simulate the Work background worker completing the linked audio jobs.
+      return ok({
+        ...detail,
+        timeline: detail.timeline.map((entry) => ({
+          ...entry,
+          attachments: entry.attachments?.map((attachment) => {
+            const transcript = backgroundTranscripts.get(attachment.bytes);
+            return attachment.kind === 'audio' && transcript
+              ? { ...attachment, transcript }
+              : attachment;
+          }),
+        })),
+      });
     }
     m = /^\/submissions\/([^/]+)\/messages$/.exec(rel);
     if (method === 'POST' && m) {
@@ -120,8 +136,10 @@ function createFakeWork(transcriptionFailure?: number) {
 function createApp(
   transcriptionFailure?: number,
   loseAcknowledgement?: (request: Request) => boolean,
+  rejectBeforeRelay?: (request: Request) => Response | undefined,
+  backgroundTranscripts?: ReadonlyMap<number, string>,
 ) {
-  const work = createFakeWork(transcriptionFailure);
+  const work = createFakeWork(transcriptionFailure, backgroundTranscripts);
   const handler = createSupportHandler({ env, fetch: work.fetchFn });
   const browser: Array<{ url: string; headers: Headers; body: string }> = [];
   const browserFetch: typeof fetch = async (input, init) => {
@@ -134,7 +152,7 @@ function createApp(
       headers: request.headers,
       body: init?.body ? String(init.body) : '',
     });
-    const response = await handler(request);
+    const response = rejectBeforeRelay?.(request) ?? (await handler(request));
     if (response?.ok && loseAcknowledgement?.(request)) {
       throw new Error('Lost acknowledgement after persistence');
     }
@@ -288,6 +306,66 @@ describe('support Svelte client against the real kit handlers', () => {
     expect(
       browser.every(({ headers }) => !headers.has(SUPPORT_SIGNATURE_HEADER)),
     ).toBe(true);
+  });
+
+  it('shows background audio transcripts separately from typed reports and replies', async () => {
+    const reportText = 'A typed support report.';
+    const replyText = 'A typed support reply.';
+    const reportTranscript = 'Audio from the report.';
+    const replyTranscript = 'Audio from the reply.';
+    const transcripts = new Map<number, string>();
+    const { api, work } = createApp(
+      undefined,
+      undefined,
+      undefined,
+      transcripts,
+    );
+    renderSupport(api, 'panel');
+
+    await userEvent.type(screen.getByLabelText('What happened?'), reportText);
+    await userEvent.upload(audioPicker(), audioFile(7));
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    transcripts.set(7, reportTranscript);
+
+    await userEvent.click(screen.getByRole('button', { name: 'My requests' }));
+    await flush();
+    const caseButton = screen.getByRole('button', {
+      name: /A typed support report/,
+    });
+    await userEvent.click(caseButton);
+    await flush();
+    expect(screen.getByText(reportTranscript)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Reply'), replyText);
+    await userEvent.upload(audioPicker(), audioFile(12));
+    await userEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    await flush();
+    expect(screen.getByText(replyText)).toBeTruthy();
+    expect(screen.queryByText(replyTranscript)).toBeNull();
+    transcripts.set(12, replyTranscript);
+
+    const [item] = (await api.list()).submissions;
+    if (!item) throw new Error('Expected a support case');
+    const detail = await api.get(item.submissionId);
+    expect(detail.timeline.map(({ body }) => body)).toEqual([
+      reportText,
+      replyText,
+    ]);
+    expect(
+      detail.timeline.map(({ attachments }) => attachments?.[0]?.transcript),
+    ).toEqual([reportTranscript, replyTranscript]);
+    const currentCaseButton = screen.getByRole('button', {
+      name: /A typed support report/,
+    });
+    await userEvent.click(currentCaseButton);
+    await flush();
+    await userEvent.click(currentCaseButton);
+    await flush();
+    expect(screen.getByText(replyTranscript)).toBeTruthy();
+    expect(work.upstream.every(({ signed }) => signed)).toBe(true);
+    expect(work.upstream.some(({ path }) => path.endsWith('/transcribe'))).toBe(
+      false,
+    );
   });
 
   it('inserts a draft transcript only after an explicit request and removes the clip on demand', async () => {
@@ -460,9 +538,10 @@ describe('support Svelte client against the real kit handlers', () => {
       loseReport = false;
       return true;
     });
-    render(LocalizedSupport, {
+    const retryScope = {};
+    const rendered = render(LocalizedSupport, {
       props: {
-        api,
+        api: { ...api, retryScope },
         view: 'report',
         store: createI18nContext(snapshot('en')),
         diagnosticsExtra: () => ({ hostCapture: ++diagnosticsCaptures }),
@@ -485,6 +564,20 @@ describe('support Svelte client against the real kit handlers', () => {
     await fill(description);
     await send();
     expect(screen.getByRole('alert')).toBeTruthy();
+    const initialDiagnostics = JSON.parse(
+      posts().at(-1)?.body ?? '{}',
+    ).diagnostics;
+    const preview = () =>
+      JSON.parse(
+        rendered.container.querySelector('[data-smrt-part="diagnostics"]')
+          ?.textContent ?? '{}',
+      );
+    expect(preview()).toEqual(initialDiagnostics);
+    await rendered.rerender({
+      api: { ...api, retryScope },
+      diagnosticsExtra: () => ({ hostCapture: 'refreshed' }),
+    });
+    expect(preview()).toEqual(initialDiagnostics);
     await send();
     const [, first, replay] = posts(); // The first request mints the guest session after a 401.
     expect(first?.body).toBeTruthy();
@@ -556,7 +649,8 @@ describe('support Svelte client against the real kit handlers', () => {
       category: 'bug',
       description: 'Case for reply replay.',
     });
-    renderSupport(api, 'requests');
+    const retryScope = {};
+    const rendered = renderSupport({ ...api, retryScope }, 'requests');
     await flush();
     await userEvent.click(
       screen.getByRole('button', { name: /Case for reply replay/ }),
@@ -578,6 +672,8 @@ describe('support Svelte client against the real kit handlers', () => {
     await flush();
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(posts()).toHaveLength(1);
+    await rendered.rerender({ api: { ...api, retryScope } });
+    await flush();
     await userEvent.click(send());
     await flush();
     expect(posts()).toHaveLength(2);
@@ -591,6 +687,131 @@ describe('support Svelte client against the real kit handlers', () => {
       JSON.parse(posts()[0]?.body ?? '{}').messageId,
     );
     expect((await api.get(item.submissionId)).timeline).toHaveLength(3);
+  });
+
+  it.each([
+    'report',
+    'requests',
+  ] as const)('uses a fresh intent after the requester retry scope changes in %s', async (view) => {
+    const isReport = view === 'report';
+    const route = isReport ? '/requests' : '/messages';
+    let drop = false;
+    const { api, browser } = createApp(undefined, (request) => {
+      if (!drop || request.method !== 'POST' || !request.url.endsWith(route))
+        return false;
+      drop = false;
+      return true;
+    });
+    if (!isReport)
+      await api.submit({
+        category: 'bug',
+        description: 'Case for changed requester.',
+      });
+    const rendered = renderSupport({ ...api, retryScope: {} }, view);
+    if (!isReport) {
+      await flush();
+      await userEvent.click(
+        screen.getByRole('button', { name: /Case for changed requester/ }),
+      );
+      await flush();
+    }
+    await userEvent.type(
+      screen.getByLabelText(isReport ? 'What happened?' : 'Reply'),
+      'Draft for a distinct requester.',
+    );
+    const send = async () => {
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: isReport ? 'Send report' : 'Send reply',
+        }),
+      );
+      await flush();
+    };
+    const lastPost = () =>
+      JSON.parse(
+        browser.filter(({ url, body }) => url.endsWith(route) && body).at(-1)
+          ?.body ?? '{}',
+      );
+    const key = isReport ? 'submissionId' : 'messageId';
+    drop = true;
+    await send();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const first = lastPost()[key];
+    expect(first).toBeTruthy();
+    await rendered.rerender({ api: { ...api, retryScope: {} } });
+    await flush();
+    await send();
+    expect(lastPost()[key]).toBeTruthy();
+    expect(lastPost()[key]).not.toBe(first);
+  });
+
+  it.each([
+    400, 413,
+  ])('recaptures corrected report diagnostics after a definite %i rejection', async (status) => {
+    let invalid = true;
+    const { api, browser, work } = createApp(
+      undefined,
+      undefined,
+      (request) => {
+        if (
+          status === 413 &&
+          invalid &&
+          request.method === 'POST' &&
+          request.url.endsWith('/requests')
+        ) {
+          return Response.json({ code: 'invalid_request' }, { status: 413 });
+        }
+      },
+    );
+    const rendered = render(LocalizedSupport, {
+      props: {
+        api,
+        view: 'report',
+        store: createI18nContext(snapshot('en')),
+        diagnosticsExtra: () => ({
+          route: '/too-big',
+          note: 'x'.repeat(SUPPORT_LIMITS.diagnosticsMaxBytes),
+        }),
+      },
+    });
+    await userEvent.type(
+      screen.getByLabelText('What happened?'),
+      'A report with corrected diagnostics.',
+    );
+    const lastPost = () =>
+      JSON.parse(
+        browser
+          .filter(({ url, body }) => url.endsWith('/requests') && body)
+          .at(-1)?.body ?? '{}',
+      );
+    const preview = () =>
+      JSON.parse(
+        rendered.container.querySelector('[data-smrt-part="diagnostics"]')
+          ?.textContent ?? '{}',
+      );
+    const send = async () => {
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Send report' }),
+      );
+      await flush();
+    };
+    await send();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const failed = lastPost();
+    expect(failed.diagnostics.product.route).toBe('/too-big');
+    expect(
+      work.upstream.filter(({ method }) => method === 'POST'),
+    ).toHaveLength(0);
+    invalid = false;
+    await rendered.rerender({
+      diagnosticsExtra: () => ({ route: '/corrected' }),
+    });
+    expect(preview().product).toEqual({ route: '/corrected' });
+    await send();
+    const corrected = lastPost();
+    expect(corrected.submissionId).not.toBe(failed.submissionId);
+    expect(corrected.diagnostics.product).toEqual({ route: '/corrected' });
+    expect(screen.getByRole('status').textContent).toContain('Thanks');
   });
 
   it('stops the recorder at 60 seconds and releases the mic when leaving the report', async () => {

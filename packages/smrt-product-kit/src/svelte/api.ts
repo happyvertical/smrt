@@ -90,6 +90,8 @@ export class SupportClientError extends Error {
 export interface SupportApi {
   /** Opt in only when `submit` persists its `voiceNote` attachment. */
   supportsVoiceReports?: boolean;
+  /** Share an opaque token across wrappers only while the route and caller stay the same. */
+  retryScope?: object;
   status(): Promise<{ enabled: boolean }>;
   submit(
     input: SubmitSupportInput,
@@ -135,7 +137,9 @@ function createDefaultTokenStore(basePath: string): TokenStore {
     get() {
       try {
         if (storageWritable && globalThis.localStorage) {
-          return globalThis.localStorage.getItem(key);
+          const token = globalThis.localStorage.getItem(key);
+          memory.set(token);
+          return token;
         }
       } catch {
         // Storage can be blocked by the browser.

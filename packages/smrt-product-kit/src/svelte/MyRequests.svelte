@@ -76,7 +76,7 @@ const supportsVoiceReplies = $derived(!!client.replyWithVoice);
 const voiceUnavailable = $derived(!!voiceNote && !supportsVoiceReplies);
 let pendingReply:
   | {
-      client: SupportApi;
+      retryScope: object;
       submissionId: string;
       text: string;
       clip: Blob | null;
@@ -131,6 +131,7 @@ async function sendReply(event: SubmitEvent) {
   const text = replyText.trim();
   const submissionId = openId;
   const submissionClient = client;
+  const retryScope = submissionClient.retryScope ?? submissionClient;
   const sendVoice = submissionClient.replyWithVoice;
   const clip = voiceNote;
   if (
@@ -146,13 +147,13 @@ async function sendReply(event: SubmitEvent) {
   alertKey = null;
   try {
     if (
-      pendingReply?.client !== submissionClient ||
+      pendingReply?.retryScope !== retryScope ||
       pendingReply.submissionId !== submissionId ||
       pendingReply.text !== text ||
       pendingReply.clip !== clip
     ) {
       pendingReply = {
-        client: submissionClient,
+        retryScope,
         submissionId,
         text,
         clip,

@@ -21,6 +21,7 @@ import {
   SUPPORT_CATEGORY_VALUES,
   type SubmitSupportInput,
   type SupportApi,
+  SupportClientError,
 } from './api.js';
 import { blobToBase64, gatherDiagnostics } from './diagnostics.js';
 import VoiceNoteInput from './VoiceNoteInput.svelte';
@@ -77,27 +78,37 @@ let includeDiagnostics = $state(true);
 let screenshot = $state<File | null>(null);
 let voiceNote = $state<Blob | null>(null);
 let recording = $state(false);
-let diagnostics = $state<Record<string, unknown>>({});
 let sending = $state(false);
 let alertKey = $state<SupportAlertKey | null>(null);
 let sent = $state<SupportSubmitResponse | null>(null);
 const voiceUnavailable = $derived(!!voiceNote && !supportsVoiceReports);
-let pendingReport:
+let pendingReport = $state.raw<
   | {
-      client: SupportApi;
+      retryScope: object;
       withDiagnostics: boolean;
       screenshot: File | null;
       clip: Blob | null;
       payload: SubmitSupportInput;
     }
-  | undefined;
-
-function refreshDiagnostics() {
-  diagnostics = gatherDiagnostics({ extra: diagnosticsExtra?.() });
-}
+  | undefined
+>(undefined);
+const replayableReport = $derived(
+  pendingReport?.retryScope === (client.retryScope ?? client) &&
+    pendingReport.payload.category === category &&
+    pendingReport.payload.description === description.trim() &&
+    pendingReport.withDiagnostics === includeDiagnostics &&
+    pendingReport.screenshot === screenshot &&
+    pendingReport.clip === voiceNote
+    ? pendingReport
+    : undefined,
+);
+let diagnosticPreview = $state<Record<string, unknown>>({});
+const diagnostics = $derived(
+  replayableReport?.payload.diagnostics ?? diagnosticPreview,
+);
 
 $effect(() => {
-  refreshDiagnostics();
+  diagnosticPreview = gatherDiagnostics({ extra: diagnosticsExtra?.() });
 });
 
 function pickScreenshot(event: Event) {
@@ -141,14 +152,8 @@ async function submit(event: SubmitEvent) {
     const image = screenshot;
     const reportCategory = category;
     const withDiagnostics = includeDiagnostics;
-    if (
-      pendingReport?.client !== submissionClient ||
-      pendingReport.payload.category !== reportCategory ||
-      pendingReport.payload.description !== text ||
-      pendingReport.withDiagnostics !== withDiagnostics ||
-      pendingReport.screenshot !== image ||
-      pendingReport.clip !== clip
-    ) {
+    let report = replayableReport;
+    if (!report) {
       // Snapshot host-provided fields and capture browser diagnostics once per intent.
       const submittedClientInfo = clientInfo && { ...clientInfo };
       const captured = withDiagnostics
@@ -156,7 +161,6 @@ async function submit(event: SubmitEvent) {
             JSON.stringify(gatherDiagnostics({ extra: diagnosticsExtra?.() })),
           ) as Record<string, unknown>)
         : undefined;
-      if (captured) diagnostics = captured;
       const [media, audio] = await Promise.all([
         image
           ? blobToBase64(image).then((base64) => ({
@@ -166,8 +170,8 @@ async function submit(event: SubmitEvent) {
           : undefined,
         clip ? voiceMedia(clip) : undefined,
       ]);
-      pendingReport = {
-        client: submissionClient,
+      report = {
+        retryScope: submissionClient.retryScope ?? submissionClient,
         withDiagnostics,
         screenshot: image,
         clip,
@@ -182,12 +186,19 @@ async function submit(event: SubmitEvent) {
         },
       };
     }
-    const result = await submissionClient.submit(pendingReport.payload);
+    pendingReport = report;
+    const result = await submissionClient.submit(report.payload);
     pendingReport = undefined;
     sent = result;
     voiceNote = null;
     onsubmitted?.(result);
   } catch (caught) {
+    if (
+      caught instanceof SupportClientError &&
+      (caught.status === 400 || caught.status === 413)
+    ) {
+      pendingReport = undefined;
+    }
     alertKey = supportErrorKey(
       caught,
       ShellM['product_kit.report_problem.could_not_send_your_report_try_again'],

@@ -115,6 +115,46 @@ describe('browser support API identity', () => {
       'replacement-2',
     );
   });
+
+  it('retains a token already read from storage if reads become blocked, and honors a clear', async () => {
+    const basePath = '/memory-fallback/support';
+    let token: string | null = 'already-authenticated';
+    let storageBlocked = false;
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        if (storageBlocked) throw new Error('Storage blocked');
+        return token;
+      },
+    });
+    const requests: Array<string | null> = [];
+    const fetchFn: typeof fetch = async (input, init) => {
+      const guest = new Headers(init?.headers).get(guestHeader);
+      requests.push(guest);
+      if (String(input).endsWith('/guest-session')) {
+        throw new Error('A working guest session must not be renewed');
+      }
+      if (String(input).endsWith('/requests') && guest !== token) {
+        return Response.json({}, { status: 401 });
+      }
+      return Response.json({ ok: true });
+    };
+    const reportClient = createSupportApi({ basePath, fetch: fetchFn });
+    const historyClient = createSupportApi({ basePath, fetch: fetchFn });
+    await reportClient.list();
+    storageBlocked = true;
+    await historyClient.list();
+    expect(requests).toEqual([
+      'already-authenticated',
+      'already-authenticated',
+    ]);
+
+    storageBlocked = false;
+    token = null;
+    await reportClient.status();
+    storageBlocked = true;
+    await historyClient.status();
+    expect(requests.slice(2)).toEqual([null, null]);
+  });
 });
 
 describe('browser support API send retries', () => {
