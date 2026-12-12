@@ -113,6 +113,9 @@
   .smrt-app-shell__table {
     width: 100%;
   }
+  .smrt-app-shell__table tbody tr {
+    height: var(--smrt-table-row-min-height);
+  }
   .smrt-app-shell__table th,
   .smrt-app-shell__table td {
     padding: var(--smrt-table-cell-padding-block) var(--smrt-spacing-3);
@@ -269,6 +272,7 @@
     color: var(--smrt-color-primary);
   }
   .smrt-app-shell__card,
+  .smrt-app-shell__tile,
   .smrt-app-shell__tablewrap {
     border: var(--smrt-card-border, var(--smrt-hairline));
     border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
@@ -330,9 +334,6 @@
   .smrt-app-shell__table {
     border-collapse: collapse;
   }
-  .smrt-app-shell__table tbody tr {
-    height: var(--smrt-table-row-min-height);
-  }
   .smrt-app-shell__table th,
   .smrt-app-shell__table td {
     text-align: start;
@@ -350,10 +351,6 @@
     text-align: end;
   }
   .smrt-app-shell__tile {
-    border: var(--smrt-card-border, var(--smrt-hairline));
-    border-radius: var(--smrt-radius-medium);
-    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
-    background: var(--smrt-card-background, var(--smrt-surface-panel));
     color: inherit;
     text-decoration: none;
   }
@@ -361,7 +358,7 @@
     background: color-mix(
       in srgb,
       currentColor calc(var(--smrt-state-hover) * 100%),
-      var(--smrt-card-background, var(--smrt-surface-panel))
+      var(--smrt-fallback-panel-fill, var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-surface-panel))))
     );
   }
   .smrt-app-shell__tile strong {
