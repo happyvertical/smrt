@@ -4,6 +4,16 @@ import AppShell from '../AppShell.svelte';
 import AppShellDockHarness from './app-shell-dock-harness.svelte';
 import AppShellWebMcpHarness from './app-shell-webmcp-harness.svelte';
 
+const fonts = vi.hoisted(() => ({ smrt: vi.fn(), happyvertical: vi.fn() }));
+vi.mock('@happyvertical/smrt-ui/themes/styles/fonts.css', () => {
+  fonts.smrt();
+  return {};
+});
+vi.mock('@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css', () => {
+  fonts.happyvertical();
+  return {};
+});
+
 const text = (value: string) =>
   createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
@@ -36,6 +46,30 @@ function render(props: Record<string, unknown>) {
 }
 
 describe('AppShell', () => {
+  it('loads the font stylesheet for the restored preset after mount', async () => {
+    localStorage.setItem('smrt-theme', JSON.stringify({ preset: 'native' }));
+    try {
+      await render({ preset: 'smrt' });
+      await vi.dynamicImportSettled();
+      expect(container.querySelector('[data-theme="native"]')).not.toBeNull();
+      expect(fonts.smrt).not.toHaveBeenCalled();
+      expect(fonts.happyvertical).not.toHaveBeenCalled();
+      unmount(component as never);
+      component = undefined;
+
+      localStorage.setItem(
+        'smrt-theme',
+        JSON.stringify({ preset: 'happyvertical' }),
+      );
+      await render({ preset: 'smrt' });
+      await vi.dynamicImportSettled();
+      expect(fonts.happyvertical).toHaveBeenCalledOnce();
+      expect(fonts.smrt).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem('smrt-theme');
+    }
+  });
+
   it('shows the logo before the title in the brand, linked home', async () => {
     await render({
       title: 'Planner',
@@ -160,9 +194,7 @@ describe('AppShell', () => {
   it('ships the theme stylesheets with the component (variables are not left unresolved)', async () => {
     const source = (await import('../AppShell.svelte?raw')).default;
     expect(source).toContain("'@happyvertical/smrt-ui/themes/styles/all.css'");
-    expect(source).toContain(
-      "'@happyvertical/smrt-ui/themes/styles/fonts.css'",
-    );
+    expect(source).toContain("'@happyvertical/smrt-ui/themes/styles/base.css'");
   });
 
   it('renders a dock tool only when a dock snippet is supplied', async () => {

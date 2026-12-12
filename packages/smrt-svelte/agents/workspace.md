@@ -722,8 +722,10 @@ lives beside, not inside, `./workspace` so the AdminShell barrel stays free of
   `colorSchemeToggle`, `commandPalette`) are documented under "Moving items
   between slots".
 - `AppShell` composes `Provider` (`webmcp`, `user`, `permissions` pass through
-  unchanged), `ThemeProvider`, the theme CSS (`themes/styles/{all,fonts}.css`
-  are imported by the component — forgetting them leaves `--smrt-*` unresolved),
+  unchanged), `ThemeProvider` and the theme CSS (`themes/styles/{all,base}.css`).
+  It loads a bundled font stylesheet only after the provider restores its
+  resolved preset. Presets with `fontStylesheet: null` use their local font stack.
+  The shell also composes
   `AdminShell`, `TenantNav` from the consumer's `nav`/`navGroups`/`currentHref`,
   and an `AppScopePanel`. `ShellNavItem.action` (trailing icon link, optional `visibility: 'active'` = only while the item's section is current; omitted when collapsed) is rendered by `TenantNav` and passed through `AppShell` unchanged. Panels start collapsed as in `AdminShell`; pass
   `config` to change that. `dock` is a snippet rendered inside the shell: a host

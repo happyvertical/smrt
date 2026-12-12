@@ -9,7 +9,6 @@ import {
 } from '@happyvertical/smrt-ui/themes';
 import '@happyvertical/smrt-ui/themes/styles/all.css';
 import '@happyvertical/smrt-ui/themes/styles/base.css';
-import '@happyvertical/smrt-ui/themes/styles/fonts.css';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
 import {
   createI18nContext,
@@ -93,6 +92,7 @@ import type {
   AppShellVoiceToggle,
   ShellSlotItem,
 } from './slot-item.js';
+import ThemeFonts from './ThemeFonts.svelte';
 import { runViewTransition } from './view-transition.js';
 
 interface Props {
@@ -1272,6 +1272,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
     {contrast}
     persist={true}
   >
+    <ThemeFonts />
     {#if !chrome}
       {@render children()}
     {:else}
