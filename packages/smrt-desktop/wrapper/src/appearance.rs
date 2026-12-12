@@ -129,22 +129,12 @@ pub(crate) fn apply(window: &tauri::WebviewWindow, material: Material) -> Materi
 }
 
 /// All values are derived from OS APIs; no page-controlled inputs or IPC.
-#[derive(Clone, Debug, PartialEq)]
+/// The default disables native effects when appearance settings are unavailable.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct NativeSnapshot {
     reduced: bool,
     effects_available: bool,
     accent: Option<[u8; 3]>,
-}
-
-// Fail closed when appearance settings cannot be read/observed.
-impl Default for NativeSnapshot {
-    fn default() -> Self {
-        Self {
-            reduced: false,
-            effects_available: false,
-            accent: None,
-        }
-    }
 }
 
 struct Bridge {
@@ -240,7 +230,7 @@ fn refresh(app: &AppHandle) {
             && url.username().is_empty()
             && url.password().is_none()
     }) {
-        let _ = window.eval(&script(&origin, material, &snapshot));
+        let _ = window.eval(script(&origin, material, &snapshot));
     }
 }
 
