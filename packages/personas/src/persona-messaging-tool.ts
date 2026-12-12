@@ -1,13 +1,11 @@
 import type { PrincipalTool } from '@happyvertical/smrt-agents';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
-import {
-  messagingPrincipalFromPermissions,
-  PersonaMessagingService,
-  SEND_MESSAGES_PERMISSION,
-  type SendPersonaMessageOptions,
-} from '@happyvertical/smrt-messages';
+import type { SendPersonaMessageOptions } from '@happyvertical/smrt-messages';
 
-export const SEND_PERSONA_MESSAGE_TOOL_SLUG = SEND_MESSAGES_PERMISSION;
+// Keep the synchronous tool contract without loading optional messaging models.
+// The literal type binds this slug to the owning package's permission constant.
+export const SEND_PERSONA_MESSAGE_TOOL_SLUG: typeof import('@happyvertical/smrt-messages').SEND_MESSAGES_PERMISSION =
+  'messages.send';
 export const SEND_PERSONA_MESSAGE_FUNCTION_NAME = 'messages-send';
 
 interface PersonaMessageSender {
@@ -73,9 +71,9 @@ export function createPersonaMessagingTool(
     },
     async execute({ run, args, db }) {
       run.assertToolAllowed(SEND_PERSONA_MESSAGE_TOOL_SLUG);
-      if (!run.permissions.includes(SEND_MESSAGES_PERMISSION)) {
+      if (!run.permissions.includes(SEND_PERSONA_MESSAGE_TOOL_SLUG)) {
         throw new Error(
-          `Missing required permission '${SEND_MESSAGES_PERMISSION}'.`,
+          `Missing required permission '${SEND_PERSONA_MESSAGE_TOOL_SLUG}'.`,
         );
       }
 
@@ -116,16 +114,21 @@ export function createPersonaMessagingTool(
           'A database connection is required to send persona messages.',
         );
       }
-      const service = options.createService
-        ? options.createService(serviceOptions)
-        : new PersonaMessagingService({
-            db: serviceOptions.db,
+      let service: PersonaMessageSender;
+      if (options.createService) {
+        service = options.createService(serviceOptions);
+      } else {
+        const { PersonaMessagingService, messagingPrincipalFromPermissions } =
+          await import('@happyvertical/smrt-messages');
+        service = new PersonaMessagingService({
+          db: serviceOptions.db,
+          tenantId,
+          principal: messagingPrincipalFromPermissions(run.permissions, {
+            id: run.context.userId ?? undefined,
             tenantId,
-            principal: messagingPrincipalFromPermissions(run.permissions, {
-              id: run.context.userId ?? undefined,
-              tenantId,
-            }),
-          });
+          }),
+        });
+      }
       return service.send(input);
     },
   };

@@ -45,10 +45,15 @@ import {
   type ContentEditorReference,
   type ContentEditorSavePayload,
   getContentEditorInitialFormData,
+  getContentEditorResetKey,
   getContentEditorSavePayload,
   getContentEditorSnapshot,
   normalizePublishDate,
 } from '../content-editor-form';
+import {
+  createContentEditorGalleryClient,
+  getContentEditorAssetImageSource,
+} from '../content-editor-media';
 import { useI18n } from '../i18n-context.js';
 
 type ContentEditorSnapshot = ReturnType<typeof getContentEditorSnapshot>;
@@ -157,9 +162,16 @@ export function triggerSave() {
 }
 
 let formData = $state<ContentEditorFormData>(
-  getContentEditorInitialFormData(undefined),
+  untrack(() =>
+    getContentEditorInitialFormData(
+      content as ContentEditorInitialContent | null,
+    ),
+  ),
 );
-let lastContentKey = $state<string | undefined>(undefined);
+let lastContentKey = $state(
+  untrack(() => getContentEditorResetKey(content, contentId)),
+);
+const galleryClient = $derived(createContentEditorGalleryClient(apiBaseUrl));
 let currentEditorState = $derived(formData.body || '');
 let currentReferenceIds = $derived(formData.referenceIds || []);
 const editorSnapshot = $derived(getContentEditorSnapshot(formData));
@@ -235,7 +247,7 @@ function publishAssistantRegistration(
 
 // When content prop changes from outside (different item), reset formData.
 $effect(() => {
-  const newKey = content?.id ?? contentId;
+  const newKey = getContentEditorResetKey(content, contentId);
   if (newKey !== lastContentKey) {
     lastContentKey = newKey;
     // ContentData carries a nullable bodyFormat; the form initializer accepts
@@ -989,38 +1001,37 @@ function hideBrokenAssetImage(assetId: string) {
   brokenAssetImages = { ...brokenAssetImages, [assetId]: true };
 }
 
-function getAssetImageSource(asset: ContentEditorAsset): string {
-  return String(asset?.sourceUri || asset?.url || asset?.src || '');
+function getDisplayImageAsset(asset: ContentEditorAsset | null) {
+  if (!asset) return null;
+  const sourceUri = getContentEditorAssetImageSource(asset);
+  if (!sourceUri) return null;
+
+  const { id, alt, name, title, width } = asset;
+  return { id, alt, name, title, width, sourceUri };
 }
 
 function handleAttachedImageDragStart(
   event: DragEvent,
   asset: ContentEditorAsset,
 ) {
-  if (!event.dataTransfer) {
+  const image = getDisplayImageAsset(asset);
+  if (!event.dataTransfer || !image) {
+    event.preventDefault();
     return;
   }
-
-  const source = getAssetImageSource(asset);
-  const payload = {
-    ...asset,
-    sourceUri: asset?.sourceUri || source,
-  };
 
   event.dataTransfer.effectAllowed = 'copy';
   event.dataTransfer.setData(
     'application/x-smrt-image',
-    JSON.stringify(payload),
+    JSON.stringify({ ...image, deliveryUrl: image.sourceUri }),
   );
-  if (source) {
-    event.dataTransfer.setData('text/uri-list', source);
-    event.dataTransfer.setData('text/plain', source);
-  }
+  event.dataTransfer.setData('text/uri-list', image.sourceUri);
+  event.dataTransfer.setData('text/plain', image.sourceUri);
 }
 
 async function handleInlineImageSelect(selected: ImageLike | File | string) {
   try {
-    const asset = await resolveSelectedImage(selected);
+    const asset = getDisplayImageAsset(await resolveSelectedImage(selected));
     if (asset) {
       bodyEditor?.insertImageAsset?.(asset);
       selectedBodyImageIndex = Math.max(bodyImages.length, 0);
@@ -1034,7 +1045,7 @@ async function handleInlineImageSelect(selected: ImageLike | File | string) {
 
 async function resolveBodyDropImage(selected: ImageLike | File | string) {
   try {
-    return await resolveSelectedImage(selected);
+    return getDisplayImageAsset(await resolveSelectedImage(selected));
   } catch (err) {
     editorError = M['content.content_editor.image_select_failed'];
     return null;
@@ -1194,6 +1205,7 @@ function removeAsset(id: string) {
           <div class="smrt-content-editor__inline-uploader-container smrt-content-editor__body-inline-uploader" data-smrt-part="panel">
             <ImageUploader
               apiBaseUrl={normalizeApiBaseUrl(apiBaseUrl)}
+              {galleryClient}
               allowedTabs={['gallery', 'upload', 'external']}
               enableDragToEditor={true}
               onSelect={(selected) => void handleInlineImageSelect(selected)}
@@ -1228,22 +1240,27 @@ function removeAsset(id: string) {
                   <div class="smrt-content-editor__media-grid" data-smrt-part="grid">
                     {#each formData.assets as asset, index (asset.id || `asset-${index}`)}
                       {@const assetId = typeof asset.id === 'string' ? asset.id : ''}
+                      {@const source = getContentEditorAssetImageSource(asset)}
                       {#if !(assetId && brokenAssetImages[assetId])}
                       <div
                         class="smrt-content-editor__media-item"
                         class:smrt-content-editor__media-item--thumbnail={assetId === formData.thumbnailAssetId}
-                        draggable="true"
-                        title={t(M['content.content_editor.drag_into_body'])}
+                        draggable={Boolean(source)}
+                        title={source ? t(M['content.content_editor.drag_into_body']) : undefined}
                         ondragstart={(event) => handleAttachedImageDragStart(event, asset)}
                         data-smrt-part="item"
                       >
-                        <img
-                          class="smrt-content-editor__media-item-image"
-                          data-smrt-part="panel"
-                          src={getAssetImageSource(asset)}
-                          alt={asset.name || uiText(L["content.interface.asset_image"])}
-                          onerror={() => hideBrokenAssetImage(assetId)}
-                        />
+                        {#if source}
+                          <img
+                            class="smrt-content-editor__media-item-image"
+                            data-smrt-part="panel"
+                            src={source}
+                            alt={asset.name || uiText(L["content.interface.asset_image"])}
+                            onerror={() => hideBrokenAssetImage(assetId)}
+                          />
+                        {:else}
+                          <span>{asset.name || uiText(L["content.interface.asset_image"])}</span>
+                        {/if}
                         <div class="smrt-content-editor__media-item-overlay" data-smrt-part="backdrop">
                            {#if assetId && assetId !== formData.thumbnailAssetId}
                              <Button variant="ghost" size="sm" type="button" class="btn-make-thumbnail" aria-label={t(M['content.content_editor.make_thumbnail'])} title={t(M['content.content_editor.make_thumbnail'])} onclick={() => setThumbnail(assetId)}>
@@ -1281,6 +1298,7 @@ function removeAsset(id: string) {
                   <div class="smrt-content-editor__inline-uploader-container" data-smrt-part="panel">
                     <ImageUploader 
                       apiBaseUrl={normalizeApiBaseUrl(apiBaseUrl)}
+                      {galleryClient}
                       allowedTabs={['gallery', 'upload', 'external']} 
                       onSelect={handleImageSelect} 
                       onCancel={() => showImageUploader = false} 

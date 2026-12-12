@@ -529,6 +529,12 @@ Applications that compose their own article editor can use
 `resolveContentEditorImageSelection` to share the same form normalization,
 thumbnail selection, and save payload behavior as the package editors.
 
+The editors render the initial content supplied by the host on the first
+render. For attached files, provide a browser URL such as `deliveryUrl`
+from the host's authorized asset route. The editor uses that URL for previews
+and image insertion, including images selected from the gallery. Without a
+browser URL, the attachment remains listed without a preview.
+
 #### Body format picker
 
 The toolbar's "Save as" HTML/Markdown picker is hidden by default. Pass

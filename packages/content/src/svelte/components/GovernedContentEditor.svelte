@@ -17,6 +17,7 @@ import type {
   FactData,
 } from '../../mock-smrt-client';
 import { evaluateContentPublishReadiness } from '../../publish-readiness';
+import { getContentEditorResetKey } from '../content-editor-form';
 import ContentEditor from './ContentEditor.svelte';
 import ContentGovernancePanel from './ContentGovernancePanel.svelte';
 
@@ -106,10 +107,12 @@ function getInitialSelectedFacts(nextContent?: ContentData) {
   return Array.isArray(nextContent?.facts) ? nextContent.facts : [];
 }
 
-let selectedFactIds = $state<string[]>([]);
-let selectedFacts = $state<FactData[]>([]);
-let lastResetKey = $state<string | null | undefined>(undefined);
-let draftContent = $state<ContentData | undefined>(undefined);
+let selectedFactIds = $state(untrack(() => getInitialSelectedFactIds(content)));
+let selectedFacts = $state(untrack(() => getInitialSelectedFacts(content)));
+let lastResetKey = $state(
+  untrack(() => getContentEditorResetKey(content, contentId)),
+);
+let draftContent = $state(untrack(() => content));
 let governanceState = $state<ContentGovernanceStateData | null>(null);
 let factAudit = $state<FactAuditStateData | null>(null);
 let editorAssistantRegistration =
@@ -139,7 +142,7 @@ export function triggerReview(actionKind: string) {
 }
 
 $effect(() => {
-  const nextResetKey = content?.id ?? contentId ?? null;
+  const nextResetKey = getContentEditorResetKey(content, contentId);
   if (nextResetKey === lastResetKey) {
     return;
   }

@@ -3,11 +3,20 @@
 `@happyvertical/smrt-desktop/local-llama` is opt-in in the trusted Node
 sidecar. It exports the curated two-shard `QWEN4_MODEL_PACK`, the Darwin
 arm64 `LLAMA_DARWIN_ARM64_RELEASE` pins, and `createManagedLlamaProvider`.
-Product hosts register the exact pack with their model bank and supply the
-absolute path to the extracted pinned release. Use
-`checkManagedLlamaRuntime(binaryDirectory)` from the model bank's
-`checkRuntime` callback for this pack. This checks hardware qualification
-and the runtime files before an install can be offered.
+Acquire the b13016 Darwin arm64 archive named by `LLAMA_DARWIN_ARM64_RELEASE`.
+Compare its byte length and SHA-256 with the committed pins before extracting
+it into a private directory. Pass the absolute directory containing
+`llama-server` and its release dylibs as `binaryDirectory`. Initialize the
+app's data ownership before creating the bank under `SMRT_DATA_DIR`, and
+register the exact `QWEN4_MODEL_PACK`. From the bank's `checkRuntime`
+callback, call `checkManagedLlamaRuntime(binaryDirectory)` to check hardware
+qualification and runtime files before offering an install.
+
+On a qualified host, expose named model-bank operations through the app's
+existing owner context. The owner reviews and acknowledges the exact revision's
+license before installing the pack, and can check progress, cancel, or retry.
+Offer the provider for use once both pinned files verify.
+[Model bank operations](../README.md#opt-in-local-inference-and-model-bank)
 
 Call the provider's asynchronous `start(signal?)` from trusted lifecycle
 control. A start verifies the entire pack through the bank, then stages
@@ -53,14 +62,31 @@ paths, keys, prompts and raw responses.
 - The pinned executable loaded two small GGUF shards with Metal and returned
   a completion on a Mac16,9 (M4 Max, 64 GiB, macOS 26.6.2 / 25G83).
   That fixture ran with outbound IP traffic blocked. It exercises the real
-  private-socket protocol and native shard loading. Model quality and
-  performance measurements require the Qwen4 pack itself.
-- The test Mac had about 16 GB free on the local volume. The Qwen4 pack was
-  unavailable for download and measurement on that machine. No supported
-  host profile has been recorded, so the public provider and its catalog
-  preflight both keep the pack unavailable. The manifest's memory value is
-  only an early rejection floor. It says nothing about a machine's ability
-  to load or run the pack.
+  private-socket protocol and native shard loading.
+
+### Qwen4 measurement on a 64 GiB M4 Max
+
+The Mac16,9 (Apple M4 Max, 64 GiB RAM, macOS 26.6.2 build 25G83) resumed
+the full 35,184,587,040-byte pack over HTTP 206, verified both committed
+SHA-256 pins, and promoted the pack only after both shards passed.
+With outbound IP traffic blocked, pinned b13016 Metal completed native
+requests in 11.5–19.2 seconds from cold and 68–69 ms warm, at 68.6–74.2
+tokens per second.
+
+The packaged Tricia web UI selected Qwen4 under a supervised QA-only
+override and opened a cited Help manual section. The cold end-to-end
+response was 37.124 seconds. Three warm repeats were 114–128 ms. Apple
+remained the default. The packaged web UI ran through a sandbox harness.
+Signed installer and native-wrapper qualification are separate release
+checks.
+
+Every sample during a 16-second idle observation showed warning memory
+pressure while the worker remained resident. Pressure returned to normal
+after shutdown. Keep this configuration unqualified and unavailable for
+production. The manifest's memory floor is an early rejection check.
+Admitting another configuration requires measuring its loaded and idle
+pressure with the actual pack.
+[Qualification handoff](https://github.com/happyvertical/smrt/issues/6136#issuecomment-7634967022)
 
 For Qwen4 qualification, use an authorized Apple silicon host with private
 local storage for the entire pack and headroom. Record interrupted/resumed

@@ -402,22 +402,66 @@ describe('mock-smrt-client', () => {
     );
   });
 
-  it('throws on failed item, list, and delete requests', async () => {
-    const failedResponse = {
-      ok: false,
-      json: vi.fn(),
-      text: vi.fn().mockResolvedValue('bad request'),
-    } as any;
-
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(failedResponse));
+  it('keeps the public error message for failed item, list, and delete requests', async () => {
+    const fetchError = (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(new Headers(init?.headers).get('Accept')).toBe('application/json');
+      return Response.json(
+        { error: { code: 'policy_locked', message: 'Content is locked.' } },
+        { status: 409 },
+      );
+    };
+    vi.stubGlobal('fetch', vi.fn(fetchError));
     const client = createClient('/api/v1');
 
-    await expect(client.contents.get('content-404')).rejects.toThrow(
-      'bad request',
+    await expect(client.contents.get('content-1')).rejects.toThrow(
+      /^Content is locked\.$/,
     );
-    await expect(client.contents.list()).rejects.toThrow('bad request');
-    await expect(client.contents.delete('content-404')).rejects.toThrow(
-      'bad request',
+    await expect(client.contents.list()).rejects.toThrow(
+      /^Content is locked\.$/,
     );
+    await expect(client.contents.delete('content-1')).rejects.toThrow(
+      /^Content is locked\.$/,
+    );
+  });
+
+  it.each([
+    [
+      { message: 'Publish readiness is required.' },
+      'Publish readiness is required.',
+    ],
+    [{ error: 'Content not found.' }, 'Content not found.'],
+    [{ detail: 'Choose a different slug.' }, 'Choose a different slug.'],
+  ])('reads the public message from known JSON error envelopes', async (body, message) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Response.json(body, { status: 400 })),
+    );
+
+    await expect(
+      createClient().contents.get('content-1'),
+    ).rejects.toMatchObject({ message });
+  });
+
+  it.each([
+    [404, 'text/html', '<html>Internal route detail</html>'],
+    [400, 'text/plain', 'Unexpected internal detail'],
+    [400, 'application/json', '{ malformed JSON'],
+    [500, 'application/json', '{"message":"Internal database detail"}'],
+    [502, 'text/html', '<html>Upstream gateway detail</html>'],
+  ])('uses the HTTP status for opaque failures (%s %s)', async (status, contentType, body) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Response(body, {
+            status,
+            headers: { 'Content-Type': contentType },
+          }),
+      ),
+    );
+
+    await expect(createClient().contents.browseFacts()).rejects.toMatchObject({
+      message: `Request failed (${status})`,
+    });
   });
 });

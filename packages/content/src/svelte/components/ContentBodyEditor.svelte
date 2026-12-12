@@ -22,7 +22,7 @@ import {
 } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '../i18n-context.js';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { onDestroy, type Snippet } from 'svelte';
+import { onDestroy, type Snippet, untrack } from 'svelte';
 import { slide } from 'svelte/transition';
 import {
   bodyToEditorHtml,
@@ -178,7 +178,7 @@ function handleImagePanelKeydown(event: KeyboardEvent) {
 const resolvedLabel = $derived(label ?? t(M['content.content_fields.body']));
 const interactionContext = tryGetControlInteractionContext();
 /** The body as last received from the parent or emitted by this editor. */
-let currentBody = '';
+let currentBody = untrack(() => value || '');
 
 const MIN_IMAGE_WIDTH = 120;
 const IMAGE_WIDTH_STEP = 80;
@@ -208,9 +208,10 @@ type ImageBox = {
 
 let editorElement = $state<HTMLDivElement | null>(null);
 let rootElement = $state<HTMLDivElement | null>(null);
-let currentFormat = $state<ContentBodyFormat>('html');
-let editorHtml = $state('');
-let lastExternalKey = $state('');
+const initialFormat = untrack(() => resolveBodyFormat(format, value));
+let currentFormat = $state<ContentBodyFormat>(initialFormat);
+let editorHtml = $state(bodyToEditorHtml(currentBody, initialFormat));
+let lastExternalKey = $state(makeExternalKey(currentBody, initialFormat));
 let isFocused = $state(false);
 let isDragging = $state(false);
 /** Where a moved picture would land (px from the editor's top), while dragging. */

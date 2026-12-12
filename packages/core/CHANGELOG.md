@@ -1,5 +1,24 @@
 # @happyvertical/smrt-core
 
+## 0.78.4
+
+### Patch Changes
+
+- ### Features
+  
+  - add managed local inference and Ask Help (#6141) (desktop)
+  
+  ### Bug Fixes
+  
+  - upgrade websocket-driver to 0.8.3 (#6140) (docs)
+  
+  ### Other Changes
+  
+  - chore: update docs security fixes and workspace Vitest (#6108) (deps)
+- @happyvertical/smrt-config@0.78.4
+  - @happyvertical/smrt-scanner@0.78.4
+  - @happyvertical/smrt-types@0.78.4
+
 ## 0.78.3
 
 ### Patch Changes

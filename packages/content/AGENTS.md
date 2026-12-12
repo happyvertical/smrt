@@ -165,6 +165,9 @@ await content.getReferenceDrift();  // → [{ targetId, citedVersion, currentVer
 ## API Contracts
 
 Public JSON serializer: [content-list](agents/content-list.md#public-content-serialization).
+The content HTTP client presents public messages in structured 4xx responses
+and uses the HTTP status for opaque errors. Version snapshots retain string tags
+from legacy arrays and treat missing or non-array tags as empty.
 
 `Content` implements `AssetAssociable` and `MetadataAccessor` (issue #1162). Consumers can type their parameters as `Content` (or the interfaces directly) and rely on the methods existing without `typeof === 'function'` defensive checks:
 

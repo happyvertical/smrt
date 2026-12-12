@@ -111,3 +111,8 @@ pnpm --filter @happyvertical/smrt-personas build
 
 See [`AGENTS.md`](./AGENTS.md) for resolver, memory, tenancy, and permission
 invariants.
+
+Persona messaging tools load their optional messaging implementation only after
+permission, tenant, input, and database checks pass. Importing personas or using
+an injected messaging service does not register unrelated messaging models.
+The `messages.send` tool and permission contract remains unchanged.

@@ -7,11 +7,15 @@ export interface ContentEditorAsset {
   title?: string | null;
   filename?: string | null;
   sourceUri?: string | null;
+  source_uri?: string | null;
   thumbnailUri?: string | null;
   thumbnailUrl?: string | null;
   deliveryUrl?: string | null;
+  publicUrl?: string | null;
   url?: string | null;
   src?: string | null;
+  alt?: string | null;
+  width?: number | null;
 }
 
 export interface ContentEditorReference {
@@ -112,6 +116,15 @@ export function normalizePublishDate(value: unknown): string | null {
   }
 
   return null;
+}
+
+export function getContentEditorResetKey(
+  content: { id?: string } | null | undefined,
+  fallbackId?: string,
+): string {
+  return content
+    ? `content:${content.id ?? fallbackId ?? 'new'}`
+    : `empty:${fallbackId ?? 'new'}`;
 }
 
 export function getContentEditorInitialFormData(
