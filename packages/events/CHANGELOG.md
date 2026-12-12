@@ -1,5 +1,18 @@
 # @happyvertical/smrt-events
 
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-assets@0.78.5
+  - @happyvertical/smrt-places@0.78.5
+  - @happyvertical/smrt-profiles@0.78.5
+  - @happyvertical/smrt-tenancy@0.78.5
+  - @happyvertical/smrt-ui@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes
