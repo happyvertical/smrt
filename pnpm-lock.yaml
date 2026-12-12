@@ -4071,6 +4071,9 @@ importers:
       '@happyvertical/smrt-analytics':
         specifier: workspace:*
         version: link:../analytics
+      '@happyvertical/smrt-attention':
+        specifier: workspace:*
+        version: link:../attention
       '@happyvertical/smrt-support-contract':
         specifier: workspace:*
         version: link:../smrt-support-contract

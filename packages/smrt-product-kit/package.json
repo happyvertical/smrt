@@ -71,6 +71,7 @@
   },
   "dependencies": {
     "@happyvertical/smrt-analytics": "workspace:*",
+    "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-support-contract": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*"
   },

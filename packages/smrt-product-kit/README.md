@@ -66,6 +66,71 @@ Guests send the token as `Authorization: Bearer sg1....` or
 `createInMemorySupportClient` from `@happyvertical/smrt-product-kit/support/testing`
 with `createSupportHandler({ client })`.
 
+### Requester Attention
+
+Register `createSupportRequesterAttentionSource` when building Attention for a
+signed-in person. The source reads the same signed My Requests list as the
+product's support handler and projects that person's `waiting_on_you` cases.
+Replying through My Requests clears the item on the next read.
+
+```ts
+import { listAttentionItems } from '@happyvertical/smrt-attention';
+import {
+  createSupportHandler,
+  createSupportRequesterAttentionSource,
+  resolveSupportConfig,
+} from '@happyvertical/smrt-product-kit/support';
+
+const supportConfig = resolveSupportConfig();
+// Read the registration's stable owning tenant from server configuration.
+const attentionTenantId = getConfiguredProductSupportTenantId();
+const config = supportConfig && { ...supportConfig, attentionTenantId };
+
+export const support = createSupportHandler({
+  config: config ?? null,
+  authenticate: async (request) =>
+    (await resolveProductSession(request))?.supportCaller ?? null,
+});
+
+export async function loadSupportAttention(request: Request) {
+  // The host verifies the session and its active tenant membership here.
+  const session = await resolveProductSession(request);
+  if (
+    !session ||
+    session.supportCaller.isAnonymous ||
+    !config ||
+    session.activeTenantId !== config.attentionTenantId
+  ) return [];
+
+  const scope = {
+    tenantId: session.activeTenantId,
+    recipient: { type: 'human' as const, id: session.personId },
+  };
+  return listAttentionItems(scope, [
+    createSupportRequesterAttentionSource({
+      scope,
+      caller: session.supportCaller,
+      config,
+      myRequestsHref: '/help/requests',
+    }),
+  ]);
+}
+```
+
+Build `scope` and `supportCaller` from the same verified product session used by
+`createSupportHandler`. Set `config.attentionTenantId` from the registration's
+stable server-side configuration. Work lists cases by product registration and
+external user ID. Projects that share a single My Requests registration across
+tenants can expose this source in its bound tenant. For tenant-specific queues,
+configure each tenant with its own Work product registration and use that same
+registration for the tenant's My Requests route. A tenant switch with a different
+active tenant makes no signed read through the original registration.
+
+Create the source for each request and mount `MyRequests` at the site-local URL
+`myRequestsHref`. The projection includes case number, subject, and Attention's
+identity and routing fields. The source reports an unavailable list if Work
+continues past 20 pages, so callers can retry without showing partial results.
+
 ## Errors (`/errors`, `/errors/browser`)
 
 Error reporting to GlitchTip (Sentry protocol), lifted from the first hosted
