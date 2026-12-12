@@ -37,3 +37,20 @@ it('adds the template and applies exactly the checked batch when nothing else wa
   await addTemplate('contacts', changesApi as never, async () => {});
   expect(apply).toHaveBeenCalledWith('d', { generation: 1 });
 });
+
+it('does not apply when another change lands while the template is checked', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })),
+  );
+  const states = [waiting(0), waiting(2)];
+  const apply = vi.fn();
+  const changesApi = {
+    get: async () => ({ data: states.length > 1 ? states.shift() : states[0] }),
+    apply,
+  };
+  await expect(
+    addTemplate('contacts', changesApi as never, async () => {}),
+  ).rejects.toThrow(/Other changes are waiting/);
+  expect(apply).not.toHaveBeenCalled();
+});
