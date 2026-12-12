@@ -143,30 +143,42 @@ for (const size of [
   }
 }
 
-
 for (const density of ['comfortable', 'compact']) {
-  test(`virtualized table keeps phone card contents in their rows at ${density} density`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`/theme-gallery?theme=native&virtual-cards=${density}`);
-    await expect(page.locator(ready)).toBeVisible();
-    const table = page.getByRole('table', { name: 'Quarterly accounts' });
-    const dataRows = table.locator('tbody tr');
-    await expect(dataRows).toHaveCount(4);
-    await expect.poll(() => dataRows.evaluateAll((rows) =>
-      rows.every((row, index) => {
-        const box = row.getBoundingClientRect();
-        const next = rows[index + 1]?.getBoundingClientRect();
-        const lastCell = row.lastElementChild?.getBoundingClientRect();
-        return (
-          box.height > 48 &&
-          lastCell !== undefined &&
-          lastCell.bottom <= box.bottom &&
-          (!next || box.bottom <= next.top)
-        );
-      })
-    )).toBe(true);
+  test(`virtualized table keeps phone cards in their rows before and after hydration at ${density} density`, async ({ browser, page, baseURL }) => {
+    const viewport = { width: 375, height: 812 };
+    const url = `/theme-gallery?theme=native&virtual-cards=${density}`;
+    const ssr = await browser.newContext({ baseURL, viewport, javaScriptEnabled: false });
+    try {
+      const serverPage = await ssr.newPage();
+      for (const surface of [serverPage, page]) {
+        await surface.setViewportSize(viewport);
+        await surface.goto(url);
+        if (surface === page) await expect(surface.locator(ready)).toBeVisible();
+        else await expect(surface.locator(ready)).toHaveCount(0);
+
+        const dataRows = surface.getByRole('table', { name: 'Quarterly accounts' }).locator('tbody tr');
+        await expect(dataRows).toHaveCount(4);
+        await expect.poll(() => dataRows.evaluateAll((rows) =>
+          rows.every((row, index) => {
+            const box = row.getBoundingClientRect();
+            const next = rows[index + 1]?.getBoundingClientRect();
+            const lastCell = row.lastElementChild?.getBoundingClientRect();
+            return (
+              getComputedStyle(row).display === 'grid' &&
+              box.height > 48 &&
+              lastCell !== undefined &&
+              lastCell.bottom <= box.bottom &&
+              (!next || box.bottom <= next.top)
+            );
+          })
+        )).toBe(true);
+      }
+    } finally {
+      await ssr.close();
+    }
 
     await page.setViewportSize({ width: 1280, height: 900 });
+    const table = page.getByRole('table', { name: 'Quarterly accounts' });
     await expect(table).toHaveAttribute('aria-rowcount', '5');
     await expect(table.locator('[data-smrt-part="spacer"]')).toHaveCount(1);
     await expect(table.locator('tbody tr:not([aria-hidden])')).toHaveCount(1);

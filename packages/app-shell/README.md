@@ -566,6 +566,8 @@ Native’s system accent when there is no product tint. The choice applies to th
 `GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
 relaunch on a different port, the owner preference takes priority over the
 product default and the browser cache, even if browser storage is unavailable.
+Appearance saves are sent one at a time so a rapid return to Default survives
+reopening the app.
 
 ### Ask Help on desktop
 

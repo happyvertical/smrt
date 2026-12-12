@@ -242,6 +242,7 @@ export interface DataTableProps<T> {
   /**
    * Opt-in fixed-height virtualization for the data body. It requires rowKey
    * and falls back to the normal semantic body for expanded rows or phone cards.
+   * A table configured for phone cards first measures the viewport on mount.
    */
   virtualization?: DataTableVirtualizationOptions;
   /** Total server row count when manualPagination is enabled. */

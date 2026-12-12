@@ -148,6 +148,61 @@ it.each([
 it.each([
   true,
   false,
+])('a delayed palette save cannot overwrite Default on reload (older save succeeds: %s)', async (olderSucceeds) => {
+  const older = Promise.withResolvers<void>();
+  const writes: (string | null)[] = [];
+  let storedPalette: string | null = 'rose';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: { body: string }) => {
+      const { palette } = JSON.parse(init.body) as { palette: string | null };
+      writes.push(palette);
+      if (palette === 'blue') {
+        await older.promise;
+        if (!olderSucceeds) throw new Error('save failed');
+      }
+      storedPalette = palette;
+      return new Response('{}');
+    }),
+  );
+
+  await mountPicker({ palette: 'teal' });
+  radios()
+    .find((radio) => radio.value === 'blue')
+    ?.click();
+  await tick();
+  radios()
+    .find((radio) => radio.value === 'green')
+    ?.click();
+  await tick();
+  radios()[0].click();
+  await tick();
+
+  expect(checked()).toBe('');
+  expect(writes).toEqual(['blue']);
+  older.resolve();
+  await vi.waitFor(() => expect(storedPalette).toBeNull());
+  expect(writes).toEqual(['blue', null]);
+
+  if (component) await unmount(component);
+  await mountPicker({
+    palette: 'teal',
+    initialAppearance: {
+      preset: 'smrt',
+      colorScheme: 'light',
+      palettePick: storedPalette,
+    },
+  });
+  expect(checked()).toBe('');
+  expect(document.documentElement.getAttribute('data-palette')).toBe('teal');
+  expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
+    false,
+  );
+});
+
+it.each([
+  true,
+  false,
 ])('preserves the server choice before paint and after mount when writes fail (reads available: %s)', async (canRead) => {
   const initialAppearance = {
     preset: 'native',

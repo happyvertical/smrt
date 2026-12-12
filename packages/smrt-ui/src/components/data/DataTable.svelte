@@ -1056,20 +1056,22 @@ let virtualStructuralHeight = $state(0);
 let virtualCaptionHeight = $state(0);
 let virtualFooterHeight = $state(0);
 
-let phoneCardsActive = $state(false);
+// SSR and the first client render do not know the viewport. Start with
+// natural-height rows when cards are enabled, then window the wide table.
+let wideCardViewport = $state(false);
 $effect(() => {
   if (
     !virtualization ||
     phoneLayout !== 'cards' ||
     typeof window.matchMedia !== 'function'
   ) {
-    phoneCardsActive = false;
+    wideCardViewport = false;
     return;
   }
   const query = window.matchMedia('(max-width: 48rem)');
-  phoneCardsActive = query.matches;
+  wideCardViewport = !query.matches;
   const onChange = (event: MediaQueryListEvent) => {
-    phoneCardsActive = event.matches;
+    wideCardViewport = !event.matches;
     if (event.matches) virtualScrollTop = 0;
   };
   query.addEventListener('change', onChange);
@@ -1077,7 +1079,7 @@ $effect(() => {
 });
 
 const variableRowHeight = $derived(
-  Boolean(expandedContent) || phoneCardsActive,
+  Boolean(expandedContent) || (phoneLayout === 'cards' && !wideCardViewport),
 );
 const virtualizedBody = $derived(Boolean(virtualization) && !variableRowHeight);
 
