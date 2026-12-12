@@ -25,7 +25,9 @@ describe('IconToggle', () => {
     });
     const button = screen.getByRole('button', { name: 'Draft (12)' });
     expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Draft (12)');
+    expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent(
+      'Draft (12)',
+    );
     expect(button.querySelector('[data-smrt-part="count"]')).toHaveTextContent(
       '12',
     );

@@ -15,6 +15,8 @@ const {
 } = $derived(createLocalizedChanges(shellT, shellI18n.locale));
 
 import { Button, Card } from '@happyvertical/smrt-ui';
+import { Icon } from '@happyvertical/smrt-ui/display';
+import { Tooltip } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import {
   type CardKind,
@@ -148,7 +150,13 @@ const dependency = $derived(dependencyActions(card));
         <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.comment_on_810e6e"], { value1: cardSummary(card) })} disabled={busy} onclick={() => oncomment(card)}>{shellT(ShellM["app_shell.change_card.comment"])}</Button>
       {/if}
       {#if card.editable}
-        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.remove_this_change_632a47"], { value1: cardSummary(card) })} title={shellT(ShellM["app_shell.change_card.remove_this_change"])} disabled={busy} onclick={onremove}>×</Button>
+        <Tooltip text={shellT(ShellM["app_shell.change_card.remove_this_change"])}>
+          {#snippet trigger(descriptionId)}
+            <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.remove_this_change_632a47"], { value1: cardSummary(card) })} aria-describedby={descriptionId} disabled={busy} onclick={onremove}>
+              <Icon name="close" size="1em" />
+            </Button>
+          {/snippet}
+        </Tooltip>
       {/if}
     </div>
   </div>
@@ -225,6 +233,11 @@ const dependency = $derived(dependencyActions(card));
   }
   .smrt-change-card__chips {
     margin-block-start: 0.4rem;
+  }
+  .smrt-change-card__tools :global([data-smrt-component="Tooltip"] [data-smrt-part="panel"]) {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    transform: none;
   }
   .smrt-change-card__chip {
     display: inline-flex;

@@ -22,6 +22,7 @@ const {
 } = $derived(createLocalizedChanges(shellT, shellI18n.locale));
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
+import { Icon } from '@happyvertical/smrt-ui/display';
 import { tick } from 'svelte';
 import ChangeCard from '#lib/components/ChangeCard.svelte';
 import ChangeCardExtras from '#lib/components/ChangeCardExtras.svelte';
@@ -280,7 +281,7 @@ async function apply() {
                 <span class="smrt-changes__group-title">{row.title}</span>
                 <Badge variant="primary" size="sm" aria-hidden="true" data-smrt-part="count">{row.cards.length}</Badge>
                 <span class="smrt-app-shell__muted">{plural(row.cards.length, 'change')}{#if needsLook(row)} {shellT(ShellM["app_shell.page.needs_a_look"])}{/if}</span>
-                <span class="smrt-changes__chev" aria-hidden="true">{isOpen(row) ? '▾' : '▸'}</span>
+                <span class="smrt-changes__chev"><Icon name={isOpen(row) ? 'chevron-down' : 'chevron-right'} size="1em" /></span>
               </button>
               {#if isOpen(row)}
                 <ol class="smrt-changes__cards smrt-changes__group-cards" id="group-{row.id}" aria-label="{row.title}, {plural(row.cards.length, 'change')}">

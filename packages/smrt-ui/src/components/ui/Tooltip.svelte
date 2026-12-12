@@ -1,17 +1,11 @@
-<script module lang="ts">
-let tooltipIdCounter = 0;
-</script>
-
 <script lang="ts">
 /**
  * Tooltip — anchored, delayed text bubble for a trigger.
  *
- * Shows on hover and keyboard focus, hides on leave / blur / Escape. The trigger
- * is wired to the bubble via `aria-describedby` (always set; the bubble is in the
- * DOM and revealed on open), and the bubble carries `role="tooltip"`. CSS-anchored
- * via a `placement` prop — no JS positioning dependency.
+ * Shows on hover and keyboard focus. Use the trigger snippet to wire the
+ * focusable element to the persistent tooltip with `aria-describedby`.
  */
-import type { Snippet } from 'svelte';
+import { onDestroy, type Snippet } from 'svelte';
 import type { TooltipPlacement } from '../../types-generic';
 
 export interface Props {
@@ -21,49 +15,90 @@ export interface Props {
   placement?: TooltipPlacement;
   /** Show delay in ms. */
   delay?: number;
-  /** The trigger content. */
-  children: Snippet;
+  /** Renders the trigger. Apply the supplied ID to its `aria-describedby`. */
+  trigger?: Snippet<[descriptionId: string]>;
+  /** The trigger content when no trigger snippet is supplied. */
+  children?: Snippet;
 }
 
-const { text, placement = 'top', delay = 400, children }: Props = $props();
+const {
+  text,
+  placement = 'top',
+  delay = 400,
+  trigger,
+  children,
+}: Props = $props();
 
-const tipId = `smrt-tooltip-${(tooltipIdCounter += 1)}`;
+const tipId = $props.id();
 let open = $state(false);
-let timer: ReturnType<typeof setTimeout> | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let hovered = false;
+let focused = false;
 
 function show() {
-  if (timer) clearTimeout(timer);
+  if (open || timer !== undefined) return;
   timer = setTimeout(() => {
+    timer = undefined;
     open = true;
   }, delay);
 }
 
 function hide() {
-  if (timer) clearTimeout(timer);
-  timer = null;
+  clearTimeout(timer);
+  timer = undefined;
   open = false;
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') hide();
+function hideIfInactive() {
+  if (!hovered && !focused) hide();
 }
+
+function onFocusOut(event: FocusEvent & { currentTarget: HTMLSpanElement }) {
+  if (
+    event.relatedTarget instanceof Node &&
+    event.currentTarget.contains(event.relatedTarget)
+  ) {
+    return;
+  }
+  focused = false;
+  hideIfInactive();
+}
+
+onDestroy(hide);
 </script>
+
+<svelte:window onkeydown={(event) => {
+  if (event.key === 'Escape') hide();
+}} />
 
 <!-- Presentational wrapper: it only listens for hover/focus/Escape to toggle the
      bubble; the real interactive element is the consumer's trigger child. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span
   class="smrt-tooltip__root"
-  onmouseenter={show}
-  onmouseleave={hide}
-  onfocusin={show}
-  onfocusout={hide}
-  onkeydown={onKeydown} data-smrt-component="Tooltip"
+  onmouseenter={() => {
+    hovered = true;
+    show();
+  }}
+  onmouseleave={() => {
+    hovered = false;
+    hideIfInactive();
+  }}
+  onfocusin={() => {
+    focused = true;
+    show();
+  }}
+  onfocusout={onFocusOut}
+  data-smrt-component="Tooltip"
 >
-  <span class="smrt-tooltip__trigger" data-smrt-part="trigger" aria-describedby={tipId}>
-    {@render children()}
+  <span class="smrt-tooltip__trigger" data-smrt-part="trigger" aria-describedby={trigger ? undefined : tipId}>
+    {#if trigger}
+      {@render trigger(tipId)}
+    {:else}
+      {@render children?.()}
+    {/if}
   </span>
-  <span id={tipId} role="tooltip" class="smrt-tooltip__panel smrt-tooltip__panel-{placement}" class:smrt-tooltip__open={open} data-smrt-part="panel">
+  <span id={tipId} role="tooltip" class="smrt-tooltip__panel smrt-tooltip__panel-{placement}" hidden={!open} data-smrt-part="panel">
     {text}
   </span>
 </span>
@@ -82,10 +117,19 @@ function onKeydown(event: KeyboardEvent) {
     width: max-content;
     max-width: 16rem;
     padding: var(--smrt-spacing-1) var(--smrt-spacing-2);
-    pointer-events: none;
   }
-  .smrt-tooltip__panel.smrt-tooltip__open {
+  .smrt-tooltip__panel:not([hidden]) {
     display: block;
+  }
+  /* Bridge the gap so a pointer can move from the trigger onto the tooltip. */
+  .smrt-tooltip__panel::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(-1 * var(--smrt-spacing-1));
+  }
+  .smrt-tooltip__panel-top::before,
+  .smrt-tooltip__panel-bottom::before {
+    inset: calc(-1 * var(--smrt-spacing-1)) 0;
   }
   .smrt-tooltip__panel-top {
     bottom: 100%;

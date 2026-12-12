@@ -3,7 +3,7 @@
  * Render + keyboard/pointer interaction + a11y, per the L4 harness (#1422).
  */
 
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ describe('Tooltip', () => {
     render(Tooltip, {
       props: { text: 'More info', children: triggerSnippet('Help') },
     });
-    const tip = screen.getByRole('tooltip');
+    const tip = screen.getByRole('tooltip', { hidden: true });
     expect(tip).toHaveTextContent('More info');
     // The trigger wrapper (direct parent of the snippet content) is described
     // by the bubble.
@@ -33,9 +33,7 @@ describe('Tooltip', () => {
       props: { text: 'More info', delay: 0, children: triggerSnippet('Help') },
     });
     await userEvent.hover(screen.getByRole('button', { name: 'Help' }));
-    await waitFor(() =>
-      expect(screen.getByRole('tooltip')).toHaveClass('smrt-tooltip__open'),
-    );
+    expect(await screen.findByRole('tooltip')).toBeVisible();
   });
 
   it('is axe-clean', async () => {

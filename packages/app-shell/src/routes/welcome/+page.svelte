@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Icon } from '@happyvertical/smrt-ui/display';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import {
   formatLocalizedNumber,
@@ -362,16 +363,16 @@ async function skip() {
 
   <div class="smrt-app-shell-welcome__footer">
     {#if step === 2}
-      <Button type="button" variant="secondary" class="smrt-app-shell-welcome__back" onclick={() => (keyForm ? (keyForm = false) : go(1))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</Button>
+      <Button type="button" variant="secondary" class="smrt-app-shell-welcome__back" onclick={() => (keyForm ? (keyForm = false) : go(1))} disabled={busy}><span class="smrt-app-shell-welcome__arrow"><Icon name="chevron-left" size="1em" /></span> {shellT(ShellM["app_shell.page.back"])}</Button>
     {/if}
     {#if step === 1}
-      <Button type="button" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></Button>
+      <Button type="button" onclick={() => go(2)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span class="smrt-app-shell-welcome__arrow"><Icon name="chevron-right" size="1em" /></span></Button>
     {:else if step === 3}
       {#if startView !== 'options'}
-        <Button type="button" variant="secondary" class="smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</Button>
+        <Button type="button" variant="secondary" class="smrt-app-shell-welcome__back" onclick={() => (startView === 'template' && templateSelected ? (templateSelected = null) : (startView = 'options'))} disabled={busy}><span class="smrt-app-shell-welcome__arrow"><Icon name="chevron-left" size="1em" /></span> {shellT(ShellM["app_shell.page.back"])}</Button>
       {/if}
     {:else if aiConnected === true}
-      <Button type="button" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span aria-hidden="true" class="smrt-app-shell-welcome__arrow">→</span></Button>
+      <Button type="button" onclick={() => go(3)} disabled={busy}>{shellT(ShellM["app_shell.welcome.continue"])} <span class="smrt-app-shell-welcome__arrow"><Icon name="chevron-right" size="1em" /></span></Button>
     {:else}
       <Button type="button" variant="secondary" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</Button>
     {/if}

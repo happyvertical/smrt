@@ -1,5 +1,5 @@
 import { mount, tick, unmount } from 'svelte';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, assert, expect, it, vi } from 'vitest';
 import { page } from '../../test/app-state.ts';
 import Page from './+page.svelte';
 import WelcomeHarness from './WelcomeHarness.svelte';
@@ -323,6 +323,22 @@ it('hosted: no Import data card (the desktop’s workbook import is refused ther
   expect(document.body.textContent).not.toContain('Import data');
 });
 
+const footer = () => [
+  ...document.querySelectorAll<HTMLButtonElement>(
+    '.smrt-app-shell-welcome__footer button',
+  ),
+];
+
+function expectContinueOnly() {
+  const actions = footer();
+  expect(actions).toHaveLength(1);
+  const [next] = actions;
+  assert(next);
+  expect(next.textContent?.trim()).toBe('Continue');
+  expect(button('Skip for now')).toBeUndefined();
+  return next;
+}
+
 it('step 1 is the look picker with a preselected default: Continue from first load, never Skip, and the stepper moves between steps', async () => {
   page.url = new URL('http://localhost/welcome');
   vi.stubGlobal(
@@ -339,16 +355,12 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   component = mount(WelcomeHarness, { target: document.body });
   await tick();
   const text = () => document.body.textContent ?? '';
-  const headBtn = () =>
-    [...document.querySelectorAll('button')].filter((b) =>
-      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
-    );
   expect(text()).toContain('Choose a look');
   expect(text()).not.toMatch(/Step \d of \d/);
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Choose a look');
-  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue →']);
+  expectContinueOnly();
   expect(
     [...document.querySelectorAll('button')].some((b) =>
       /^(Next|Back)$/.test(b.textContent?.trim() ?? ''),
@@ -360,8 +372,7 @@ it('step 1 is the look picker with a preselected default: Continue from first lo
   ).toBeGreaterThanOrEqual(1);
   document.querySelector<HTMLInputElement>('input[value="glass"]')?.click();
   await tick();
-  expect(headBtn().map((b) => b.textContent?.trim())).toEqual(['Continue →']);
-  headBtn()[0].click();
+  expectContinueOnly().click();
   await tick();
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
@@ -401,17 +412,13 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
       (l) => l.textContent?.trim() === 'Violet',
     ),
   ).toBe(true);
-  const button = () =>
-    [...document.querySelectorAll('button')].find((b) =>
-      /^(Skip for now|Continue →)$/.test(b.textContent?.trim() ?? ''),
-    );
-  expect(button()?.textContent?.trim()).toBe('Continue →');
+  expectContinueOnly();
   expect(radios().find((r) => r.checked)?.value).toBe('blue');
   radios()
     .find((r) => r.value === 'rose')
     ?.click();
   await tick();
-  expect(button()?.textContent?.trim()).toBe('Continue →');
+  expectContinueOnly();
   expect(document.documentElement.getAttribute('data-palette')).toBe('rose');
   expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
     true,
@@ -437,29 +444,41 @@ const mountStep2 = async (configured: boolean) => {
   component = mount(WelcomeHarness, { target: document.body });
   await settle(60);
 };
-const footer = () =>
-  [...document.querySelectorAll('.smrt-app-shell-welcome__footer button')].map(
-    (b) => b.textContent?.replace(/\s+/g, ' ').trim(),
-  );
-
-it('step 2 with an AI connected: ← Back bottom-left, primary Continue → bottom-right, no Skip', async () => {
+it('step 2 with AI connected places Back before primary Continue and offers no Skip', async () => {
   await mountStep2(true);
-  expect(footer()).toEqual(['← Back', 'Continue →']);
-  const continueButton = [
-    ...document.querySelectorAll('.smrt-app-shell-welcome__footer button'),
-  ].at(-1)!;
-  expect(continueButton.getAttribute('data-smrt-component')).toBe('Button');
-  expect(continueButton.classList.contains('smrt-button__primary')).toBe(true);
-  (continueButton as HTMLButtonElement).click();
+  const actions = footer();
+  expect(actions).toHaveLength(2);
+  const [back, next] = actions;
+  expect(actions.map((action) => action.textContent?.trim())).toEqual([
+    'Back',
+    'Continue',
+  ]);
+  for (const action of actions) {
+    expect(action.getAttribute('data-smrt-component')).toBe('Button');
+    expect(
+      action
+        .querySelector('svg[data-smrt-component="Icon"]')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  }
+  assert(back);
+  assert(next);
+  expect(back.classList.contains('smrt-button__secondary')).toBe(true);
+  expect(next.classList.contains('smrt-button__primary')).toBe(true);
+  next.click();
   await settle();
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('How do you want to start');
 });
 
-it('step 2 with nothing connected: ← Back and Skip for now, no Continue', async () => {
+it('step 2 with nothing connected places Back before Skip for now and offers no Continue', async () => {
   await mountStep2(false);
-  expect(footer()).toEqual(['← Back', 'Skip for now']);
+  const actions = footer();
+  expect(actions.map((action) => action.textContent?.trim())).toEqual([
+    'Back',
+    'Skip for now',
+  ]);
 });
 
 it('step 2 Back returns to Choose a look', async () => {

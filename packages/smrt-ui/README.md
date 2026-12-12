@@ -59,6 +59,10 @@ Pass `icon={null}` to omit the built-in icon. Pass the `action` snippet when the
 control needs its own state or content. The snippet takes precedence over
 `actionLabel`, `actionHref`, and `onaction`.
 
+For a focusable `Tooltip` trigger, use the `trigger` snippet and pass its
+description ID to the control's `aria-describedby`. Give the control its own
+accessible name, such as visible text or an `aria-label` on an icon button.
+
 ### Phone surfaces
 
 - `PhoneSheet` (`/feedback`) is the phone replacement for drawers and centered

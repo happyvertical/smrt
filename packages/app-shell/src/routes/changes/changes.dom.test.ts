@@ -167,9 +167,19 @@ describe('changes waiting view', () => {
 
   it('has aria labels naming each card for Remove, Quick edit and Comment', async () => {
     await render();
+    const remove = button(
+      'Remove this change: Add field Fulfillment to Orders',
+    )!;
+    const tooltip = document.getElementById(
+      remove.getAttribute('aria-describedby')!,
+    );
+    expect(tooltip?.getAttribute('role')).toBe('tooltip');
+    expect(tooltip?.textContent?.trim()).toBe('Remove this change');
     expect(
-      button('Remove this change: Add field Fulfillment to Orders'),
-    ).toBeTruthy();
+      remove
+        .querySelector('[data-smrt-component="Icon"]')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
     expect(button('Quick edit: Add field Fulfillment to Orders')).toBeTruthy();
     // The report card has nothing to quick edit.
     expect(

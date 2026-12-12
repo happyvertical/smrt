@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button, Card } from '@happyvertical/smrt-ui';
+import { Icon } from '@happyvertical/smrt-ui/display';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import TemplatePicker from '#lib/components/TemplatePicker.svelte';
@@ -48,7 +49,7 @@ async function add(id: string) {
   </Card>
   {#if selected}
     <p>
-      <Button type="button" variant="secondary" onclick={() => (selected = null)} disabled={busy}><span aria-hidden="true">←</span> {shellT(ShellM['app_shell.page.back'])}</Button>
+      <Button type="button" variant="secondary" onclick={() => (selected = null)} disabled={busy}><Icon name="chevron-left" size="1em" /> {shellT(ShellM['app_shell.page.back'])}</Button>
     </p>
   {/if}
   <Alert variant="error" class="smrt-app-shell__notice" hidden={!error}>{error}</Alert>
