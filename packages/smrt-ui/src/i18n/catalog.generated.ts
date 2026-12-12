@@ -3271,6 +3271,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The field changed after this proposal was staged.',
     },
     {
+      key: 'ui.stepper.done_label',
+      locale: 'en',
+      template: 'done',
+    },
+    {
+      key: 'ui.stepper.failed_label',
+      locale: 'en',
+      template: 'failed',
+    },
+    {
+      key: 'ui.stepper.skipped_label',
+      locale: 'en',
+      template: 'skipped',
+    },
+    {
       key: 'ui.tabs.more_badge_label',
       locale: 'en',
       template: 'has updates',

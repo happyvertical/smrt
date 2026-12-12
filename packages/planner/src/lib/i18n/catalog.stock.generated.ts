@@ -59,7 +59,7 @@ import { messageCatalog as stock54 } from './catalog.stock/webhooks.generated.js
 export const stockCatalogSelection = {
   sourcePath: 'packages/planner/src/lib/catalog/catalog.json',
   sourceSha256:
-    'bfec393e091fefef57391b4aad5516b04fc4140cd1970d9e6bc716fafe537769',
+    '61555e76fe94f57645bb069440b830bd37336df2b42a36f7e191efeab2b9bd17',
   selectedOwners: [
     '@happyvertical/smrt-ads',
     '@happyvertical/smrt-analytics',
@@ -2307,7 +2307,7 @@ export const stockCatalogProvenance = [
     publicSha256:
       'a8a25af610927889d0a6be27bd32e913672d02e99af5f530b8ef7cc75320a163',
     payloadSha256:
-      '4bed7669a1e46fa30a75fb309c5d143265829f2ddc8c1eeed38d1b120027ce45',
+      '5aa61091834c242a9683ab981e321586b877ff003b88c1f89d057452e6944f88',
     sourceFiles: {
       'packages/smrt-ui/src/charts/strings.ts':
         '096d940706de8c49e93e38f9708e259b04d6cbf97dac745fd563c5befdeab61a',
@@ -2316,9 +2316,9 @@ export const stockCatalogProvenance = [
       'packages/smrt-ui/src/i18n/catalog-tools.ts':
         '15b279c524cbc8d08badbf7509219683f2cd44f6a987412cae7c3b8a39320ecd',
       'packages/smrt-ui/src/i18n/catalog.es.ts':
-        '2d7273054fda381c583bdaa3e268b525e4549d7c74825c6382d31d2aaade8c39',
+        'c692165dce8a3ef8fce99deff29c51813c3566ada42597199e0e143168980bad',
       'packages/smrt-ui/src/i18n/catalog.generated.ts':
-        '05955d80a5ededa04ef3443739f166be1aa2f05ba2a3cf3163af9641cc848ae9',
+        'b1b88da04458d49b0606a0a39f5d1deeec480e35a55fe864685fc41e993402ed',
       'packages/smrt-ui/src/i18n/catalog.playground.es.ts':
         '01814b8734a5a2ae9f39af7e05d8cf52435d0caff9c1a69d65365e8f18ae0e79',
       'packages/smrt-ui/src/i18n/catalog.ts':
@@ -2336,7 +2336,7 @@ export const stockCatalogProvenance = [
       'packages/smrt-ui/src/i18n/server.ts':
         '94c4ab546c4c2a3a580a6cff0453d2e82b4fdf3ce75daed3b858f967f5b414cc',
       'packages/smrt-ui/src/i18n/strings.foundation.ts':
-        'b08a8c39a7147b97354756244899fcf61f7e5fd2fbd3d5318f6ec1e6fba2df3f',
+        '9bc2ff2c8be9b4667b28b5fcc852d2de2133c93a10f91c7609c2ce32ca10c31f',
       'packages/smrt-ui/src/i18n/strings.playground.ts':
         '094290df118c3a9633bf4cf14dca501be02b7ad5259d4ef578712e587be68752',
       'packages/smrt-ui/src/i18n/strings.ts':

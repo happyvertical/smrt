@@ -144,4 +144,21 @@ describe('Stepper', () => {
     expect(failed?.textContent).toContain('failed');
     expect(failed?.querySelector('.smrt-stepper__mark')?.textContent).toBe('!');
   });
+
+  it('announces ", done" in English by default and honours doneLabel', () => {
+    for (const orientation of ['horizontal', 'vertical'] as const) {
+      const { container, unmount } = render(Stepper, {
+        props: { steps, current: 'b', label: 'Steps', orientation },
+      });
+      const sr = container.querySelector('.smrt-stepper__sr');
+      expect(sr?.textContent).toBe(', done');
+      unmount();
+    }
+    const { container } = render(Stepper, {
+      props: { steps, current: 'b', label: 'Steps', doneLabel: 'hecho' },
+    });
+    expect(container.querySelector('.smrt-stepper__sr')?.textContent).toBe(
+      ', hecho',
+    );
+  });
 });

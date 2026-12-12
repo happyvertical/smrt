@@ -38,9 +38,9 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import http from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -424,6 +424,66 @@ async function waitFor(check, timeoutMs, what, pollMs = 500) {
   }
 }
 
+// Wait for the owned child before releasing files it may still hold.
+export async function stopSmokeWrapper(child, {
+  windows, force = false, run = spawnSync, wait = waitFor,
+}) {
+  if (!child?.pid) return;
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+  if (exited()) return;
+  let taskkillFailure;
+  if (windows) {
+    const { error, status, signal } = run('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      timeout: 10_000,
+      windowsHide: true,
+    });
+    if (error || status !== 0) {
+      taskkillFailure = error?.code ?? status ?? signal ?? 'unknown';
+    }
+  } else {
+    child.kill(force ? 'SIGKILL' : 'SIGTERM');
+  }
+  // A taskkill warning does not establish whether the owned wrapper exited.
+  // The normal quit path audits leftover bundle processes after this wait.
+  try {
+    await wait(exited, 30_000, 'the wrapper to exit');
+  } catch (error) {
+    if (taskkillFailure === undefined) throw error;
+    throw new Error(`could not terminate the wrapper process tree (taskkill: ${taskkillFailure})`, { cause: error });
+  }
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// Keep operations and cleanup failures in order, including across nested cleanup.
+export async function withSmokeCleanup(run, steps) {
+  const failures = [];
+  let result;
+  try {
+    result = await run();
+  } catch (error) {
+    failures.push(error);
+  }
+  for (const [name, action] of steps) {
+    try {
+      await action();
+    } catch (error) {
+      failures.push(new Error(`cleanup (${name}): ${errorMessage(error)}`, { cause: error }));
+    }
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, errorMessage(failures[0]));
+  return result;
+}
+
+export function smokeFailureMessages(error) {
+  return error instanceof AggregateError
+    ? error.errors.flatMap(smokeFailureMessages)
+    : [redact(errorMessage(error), [])];
+}
+
 function readIfExists(path) {
   try {
     return readFileSync(path, 'utf8');
@@ -569,11 +629,12 @@ export async function smokeSidecar(options) {
     }
   } catch (error) {
     failure = error;
-  } finally {
-    if (child) await stopMeasuredProcess(child, seams, 10000);
-    if (!options.keep) rmSync(scratch, REMOVE);
   }
-  if (failure) throw failure;
+  const cleanup = [['packaged sidecar', () => child && stopMeasuredProcess(child, seams, 10000)]];
+  if (!options.keep) cleanup.push(['sidecar scratch directory', () => rm(scratch, REMOVE)]);
+  await withSmokeCleanup(() => {
+    if (failure !== undefined) throw failure;
+  }, cleanup);
   const result = { target: options.triple, runs: results, cleanShutdown: true, persistedRecord: Boolean(recordId), firstWindowMs: null };
   if (options.report) writeFileSync(options.report, `${JSON.stringify(result, null, 2)}\n`);
   console.log(JSON.stringify(result, null, 2));
@@ -609,17 +670,7 @@ async function main() {
   const stage = realpathSync(mkdtempSync(join(tmpdir(), 'smrt-launch-smoke-')));
   const plan = stagePlan({ productId, triple: options.triple, windows });
   const runDir = join(stage, ...STAGE_RUN_DIR);
-  mkdirSync(runDir, { recursive: true });
-  writeFileSync(join(runDir, CARGO_LOCK), '');
   const wrapperExe = join(runDir, `smrt-desktop-wrapper${windows ? '.exe' : ''}`);
-  copyFileSync(resolve(options.wrapper), wrapperExe);
-  cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
-  copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
-  if (!windows) {
-    // Artifact transfer drops permission bits.
-    chmodSync(wrapperExe, 0o755);
-    chmodSync(join(runDir, plan.sidecarTo), 0o755);
-  }
 
   const logRoot = appLogDir({ platform: process.platform, env: process.env, home: homedir(), identifier });
   const logPath = join(logRoot, 'supervisor.log');
@@ -628,6 +679,16 @@ async function main() {
   let child;
   let failure;
   try {
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(join(runDir, CARGO_LOCK), '');
+    copyFileSync(resolve(options.wrapper), wrapperExe);
+    cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
+    copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
+    if (!windows) {
+      // Artifact transfer drops permission bits.
+      chmodSync(wrapperExe, 0o755);
+      chmodSync(join(runDir, plan.sidecarTo), 0o755);
+    }
     child = spawn(wrapperExe, [], {
       cwd: runDir,
       env: { ...process.env, RUST_BACKTRACE: '1' },
@@ -639,12 +700,15 @@ async function main() {
     createInterface({ input: child.stderr }).on('line', (line) => {
       stderrTail = boundedTail(`${stderrTail}${redact(line, secrets)}\n`, 4000);
     });
+    let spawnError;
+    child.on('error', (error) => { spawnError = error; });
     let exited = null;
     child.on('exit', (code, signal) => {
       exited = { code, signal };
     });
 
     const origin = await waitFor(() => {
+      if (spawnError) throw spawnError;
       if (exited) throw new Error('the wrapper exited before the sidecar was ready');
       return parseReadyOrigin(readIfExists(logPath));
     }, options.timeoutMs, 'the sidecar to report ready in the wrapper log');
@@ -740,12 +804,7 @@ async function main() {
     // Quit. POSIX: the signal the wrapper turns into an orderly quit. Windows
     // has no portable graceful signal for a GUI process, so the tree is ended
     // and only "nothing left running" is checked there.
-    if (windows) {
-      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
-    } else {
-      child.kill('SIGTERM');
-    }
-    await waitFor(() => exited, 30_000, 'the wrapper to exit');
+    await stopSmokeWrapper(child, { windows });
     if (!windows && exited.code !== 0) {
       throw new Error(`the wrapper exited with ${exited.code ?? exited.signal} after SIGTERM`);
     }
@@ -772,29 +831,33 @@ async function main() {
     if (stderrTail) {
       console.error(`--- wrapper stderr ---\n${redact(stderrTail, secrets)}`);
     }
-  } finally {
-    if (child && child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL');
-    }
-    if (!options.keep) {
-      rmSync(stage, REMOVE);
-      rmSync(dataRoot, REMOVE);
-      rmSync(logRoot, REMOVE);
-    }
   }
-  if (failure) {
-    console.error(`launch-smoke: ${redact(failure.message, secrets)}`);
-    process.exit(1);
+
+  const cleanup = [['wrapper process', () => stopSmokeWrapper(child, { windows, force: true })]];
+  if (!options.keep) {
+    cleanup.push(
+      ['staged bundle', () => rm(stage, REMOVE)],
+      ['app data directory', () => rm(dataRoot, REMOVE)],
+      ['app log directory', () => rm(logRoot, REMOVE)],
+    );
   }
-  console.log(`launch-smoke: ok (${basename(stage)})`);
+  return withSmokeCleanup(() => {
+    if (failure !== undefined) throw failure;
+    return basename(stage);
+  }, cleanup);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // The wrapper derives OS data/log paths too, before it starts its sidecar.
   // Even --keep never retains the temporary home or one-time owner links.
-  const disposeTestHome = installIsolatedHome();
-  main().finally(disposeTestHome).catch((error) => {
-    console.error(`launch-smoke: ${error.message}`);
+  let disposeTestHome;
+  withSmokeCleanup(async () => {
+    disposeTestHome = installIsolatedHome();
+    return main();
+  }, [['isolated home', () => disposeTestHome?.()]]).then((result) => {
+    if (typeof result === 'string') console.log(`launch-smoke: ok (${result})`);
+  }).catch((error) => {
+    for (const message of smokeFailureMessages(error)) console.error(`launch-smoke: ${message}`);
     process.exit(1);
   });
 }

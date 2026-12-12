@@ -48,6 +48,7 @@ const stub = (configured = true) => {
       return new Response(
         JSON.stringify({
           count: added ? 1 : 0,
+          cards: added ? [{ id: 'c1', status: 'active', revision: 1 }] : [],
           digest: 'd1',
           generation: 4,
           checkState: 'ok',
@@ -59,7 +60,9 @@ const stub = (configured = true) => {
       return new Response(JSON.stringify({ id: 'x', status: 'applied' }));
     if (url.startsWith('/api/shell/templates'))
       return new Response(
-        JSON.stringify({ result: { status: 'change_waiting' } }),
+        JSON.stringify({
+          result: { status: 'change_waiting', cardId: 'c1' },
+        }),
       );
     if (url === '/api/shell/import')
       return new Response(JSON.stringify({ import: {} }));

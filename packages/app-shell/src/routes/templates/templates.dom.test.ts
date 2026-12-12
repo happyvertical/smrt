@@ -44,13 +44,16 @@ it('lists the catalog, shows what a template creates, and adds it as a checked, 
         url === '/api/shell/changes'
           ? {
               count: added ? 1 : 0,
+              cards: added ? [{ id: 'c1', status: 'active', revision: 1 }] : [],
               digest: 'd',
               generation: 2,
               checkState: 'ok',
               canApply: true,
               blockers: [],
             }
-          : { id: 'x', status: 'applied' },
+          : url === '/api/shell/templates'
+            ? { result: { cardId: 'c1' } }
+            : { id: 'x', status: 'applied' },
       ),
     );
   });
