@@ -452,7 +452,7 @@ function localizedLevel(level: string | undefined): string {
   /* The panel and its sections use plain <button>s: give them the theme's
      control shape. smrt-ui components inside keep their own. */
   .smrt-inference-settings-panel__root :global(button:not([data-smrt-component])) {
-    min-block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-control-target-min, 0px));
+    min-block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-control-target-min, 0rem));
     padding: var(--smrt-spacing-2, 0.5rem) var(--smrt-spacing-4, 1rem);
     border: 1px solid var(--smrt-color-outline);
     border-radius: var(--smrt-control-radius, 0.5rem);

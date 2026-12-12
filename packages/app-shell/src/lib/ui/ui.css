@@ -42,7 +42,7 @@
     gap: 0.4rem;
     min-height: max(
       var(--smrt-control-height, 2.5rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
     padding: 0 var(--smrt-spacing-lg, 1rem);
     cursor: pointer;
@@ -53,7 +53,7 @@
   .smrt-app-shell__btn-small {
     min-height: max(
       var(--smrt-control-height-small, 2rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
     padding: 0 var(--smrt-spacing-md, 0.75rem);
   }
@@ -80,7 +80,7 @@
     width: 100%;
     min-height: max(
       var(--smrt-control-height, 2.5rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
     padding: 0.4rem 0.6rem;
   }
@@ -94,7 +94,7 @@
     gap: 0.5rem;
     min-height: max(
       var(--smrt-control-height, 2.5rem),
-      var(--smrt-control-target-min, 0px)
+      var(--smrt-control-target-min, 0rem)
     );
   }
   .smrt-app-shell__check input {

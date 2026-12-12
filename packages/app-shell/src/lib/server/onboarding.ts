@@ -280,7 +280,10 @@ export function mountOnboardingRoutes(
         throw new HttpError(409, 'Not found. Start it, then tap it again.');
       // The preference store checks the principal's rights: the one desktop
       // owner holds them, as in Settings > Inference.
-      const baseUrl = 'baseUrl' in server ? server.baseUrl : undefined;
+      const baseUrl =
+        'baseUrl' in server && typeof server.baseUrl === 'string'
+          ? server.baseUrl
+          : undefined;
       const outcome = await runAs(
         {
           ...owner,
