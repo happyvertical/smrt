@@ -1,5 +1,24 @@
 # @happyvertical/smrt-core
 
+## 0.78.7
+
+### Patch Changes
+
+- ### Features
+  
+  - add procurement RFQ lifecycle (#6210) (commerce)
+  - add explicit durable tenant OAuth consent (#6188) (users)
+  - expose requester support attention (#6099) (product-kit)
+  - add a drop-in SupportPanel with voice notes (#6097) (product-kit)
+  - expose committed participant submission feed (#6189) (projects)
+  
+  ### Bug Fixes
+  
+  - stabilize stock catalog provenance across releases (#6195) (planner)
+- @happyvertical/smrt-config@0.78.7
+  - @happyvertical/smrt-scanner@0.78.7
+  - @happyvertical/smrt-types@0.78.7
+
 ## 0.78.6
 
 ### Patch Changes
