@@ -44,6 +44,14 @@ const follows = (a: Element | null, b: Element | null) =>
   );
 
 describe('AppShell & AdminShell headerless mode', () => {
+  it('brand={false} leaves the product name out of the shell', async () => {
+    await renderHarness({ header: false, brand: false });
+    expect(
+      container.querySelector('[data-smrt-component="ShellBrand"]'),
+    ).toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
   it('suppresses top header bands and floating inline reserve when header={false}', async () => {
     await renderHarness({
       header: false,

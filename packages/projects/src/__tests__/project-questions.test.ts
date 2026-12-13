@@ -1,0 +1,884 @@
+import { randomUUID } from 'node:crypto';
+import { getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ProjectQuestionAssetResolver } from '../questions/media.js';
+import {
+  ProjectQuestionsService,
+  projectQuestionErrorCode,
+} from '../questions/service.js';
+import type {
+  ProjectQuestionAnswerEffect,
+  ProjectQuestionAuthorizer,
+  ProjectQuestionContext,
+  ProjectQuestionEffectRequest,
+  ProjectQuestionsServiceOptions,
+} from '../questions/types.js';
+import { ProjectGovernanceService } from '../services/project-governance-service.js';
+
+const tenantA = '11111111-1111-4111-8111-111111111111';
+const tenantB = '99999999-9999-4999-8999-999999999999';
+const owner: ProjectQuestionContext = {
+  tenantId: tenantA,
+  actor: { type: 'user', id: '33333333-3333-4333-8333-333333333333' },
+};
+const agent: ProjectQuestionContext = {
+  tenantId: tenantA,
+  actor: { type: 'agent', id: 'agent-1' },
+};
+const intruder: ProjectQuestionContext = {
+  tenantId: tenantB,
+  actor: { type: 'user', id: '44444444-4444-4444-8444-444444444444' },
+};
+const asset = { type: '@acme/app:Asset', id: randomUUID() };
+const request = { type: '@acme/app:AccessRequest', id: randomUUID() };
+const allow: ProjectQuestionAuthorizer = () => true;
+const waiting = {
+  urgency: 'urgent' as const,
+  brief: 'Pick the hero image.',
+  recommendation: 'Use the first one.',
+};
+
+const assets: Record<string, { tenantId: string; mimeType: string }> = {
+  picture: { tenantId: tenantA, mimeType: 'image/png' },
+  model: { tenantId: tenantA, mimeType: 'model/gltf-binary' },
+  song: { tenantId: tenantA, mimeType: 'audio/mpeg' },
+  foreign: { tenantId: tenantB, mimeType: 'image/png' },
+};
+const resolveAsset: ProjectQuestionAssetResolver = async ({ assetId }) =>
+  assets[assetId]
+    ? { ...assets[assetId], fileName: `${assetId}.bin`, revision: 'r1' }
+    : null;
+
+describe.each([
+  'sqlite',
+  'pglite',
+] as const)('ProjectQuestionsService (%s)', (type) => {
+  let db: DatabaseInterface;
+
+  beforeEach(async () => {
+    db = await getTestDatabase({ type, url: ':memory:' });
+    enableTenancy();
+  });
+
+  afterEach(async () => {
+    disableTenancy();
+    await db.close?.();
+  });
+
+  const service = (options: ProjectQuestionsServiceOptions = {}) =>
+    ProjectQuestionsService.create(
+      { db },
+      { authorize: allow, resolveAsset, ...options },
+    );
+
+  const choices = [
+    {
+      id: 'a',
+      label: 'First',
+      recommended: true,
+      media: { assetId: 'picture' },
+    },
+    { id: 'b', label: 'Second', media: { assetId: 'model', label: '3D' } },
+  ];
+
+  it('refuses every operation without an authorizer or when not exactly true', async () => {
+    const open = await service();
+    const { question } = await open.ask(owner, {
+      target: asset,
+      prompt: 'Ship?',
+    });
+    const authorizers = [
+      undefined,
+      (() => false) as ProjectQuestionAuthorizer,
+      (() => 'yes') as unknown as ProjectQuestionAuthorizer,
+    ];
+    for (const authorize of authorizers) {
+      const closed = await service({ authorize });
+      const id = { questionId: question.id, expectedRevision: 1 };
+      for (const attempt of [
+        () => closed.ask(owner, { target: asset, prompt: 'x' }),
+        () => closed.get(owner, question.id),
+        () => closed.list(owner),
+        () => closed.count(owner),
+        () => closed.answer(owner, { ...id, answer: 'y' }),
+        () => closed.dismiss(owner, { ...id, note: 'n' }),
+        () => closed.reopen(owner, id),
+        () => closed.assign(owner, { ...id, owner: null }),
+        () => closed.history(owner, question.id),
+        () => closed.retryEffect(owner, { questionId: question.id }),
+      ])
+        await expect(attempt()).rejects.toThrow(/authoriz|cannot change/i);
+    }
+    expect((await open.get(owner, question.id)).revision).toBe(1);
+  });
+
+  it('denies another tenant every read and write', async () => {
+    const onAnswer = vi.fn();
+    const questions = await service({ onAnswer });
+    const { question } = await questions.ask(agent, {
+      target: asset,
+      prompt: 'Pick one',
+      options: choices,
+      waiting,
+      requestKey: 'k',
+    });
+    const id = { questionId: question.id, expectedRevision: 1 };
+    for (const attempt of [
+      () => questions.get(intruder, question.id),
+      () => questions.answer(intruder, { ...id, selectedOptionId: 'a' }),
+      () => questions.dismiss(intruder, { ...id, note: 'n' }),
+      () => questions.reopen(intruder, id),
+      () => questions.assign(intruder, { ...id, owner: null }),
+      () => questions.history(intruder, question.id),
+      () => questions.retryEffect(intruder, { questionId: question.id }),
+    ])
+      await expect(attempt()).rejects.toThrow(/not found/i);
+    expect(await questions.list(intruder, { status: 'all' })).toEqual({
+      items: [],
+      total: 0,
+    });
+    expect(await questions.count(intruder)).toEqual({
+      questions: 0,
+      waiting: 0,
+    });
+    // An ambient tenant cannot be overridden by the supplied one.
+    await expect(
+      withTenant({ tenantId: tenantB }, () => questions.list(owner)),
+    ).rejects.toThrow();
+    // The same request key in another tenant is a different question.
+    assets.picture.tenantId = tenantB;
+    assets.model.tenantId = tenantB;
+    const other = await questions.ask(intruder, {
+      target: asset,
+      prompt: 'Pick one',
+      requestKey: 'k',
+    });
+    assets.picture.tenantId = tenantA;
+    assets.model.tenantId = tenantA;
+    expect(other.replay).toBe(false);
+    expect(other.question.id).not.toBe(question.id);
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('round-trips image and 3D media and refuses foreign or unsupported assets', async () => {
+    const questions = await service();
+    const { question } = await questions.ask(owner, {
+      target: asset,
+      prompt: 'Which render?',
+      options: choices,
+    });
+    const stored = await questions.get(owner, question.id);
+    expect(stored.options.map((option) => option.media?.kind)).toEqual([
+      'image',
+      'model',
+      undefined,
+    ]);
+    const answered = await questions.answer(owner, {
+      questionId: question.id,
+      expectedRevision: 1,
+      selectedOptionId: 'b',
+    });
+    expect(answered.question).toMatchObject({
+      answer: 'Second',
+      answerMedia: { assetId: 'model', kind: 'model', revision: 'r1' },
+    });
+    const [, event] = await questions.history(owner, question.id);
+    expect(event.media?.assetId).toBe('model');
+
+    for (const assetId of ['foreign', 'missing', 'song']) {
+      await expect(
+        questions.ask(owner, {
+          target: asset,
+          prompt: 'Bad media',
+          options: [{ id: 'x', label: 'X', media: { assetId } }],
+        }),
+      ).rejects.toThrow(TypeError);
+    }
+    const second = await questions.ask(owner, {
+      target: asset,
+      prompt: 'Attach one',
+    });
+    const input = { questionId: second.question.id, expectedRevision: 1 };
+    await expect(
+      questions.answer(owner, { ...input, mediaAssetId: 'foreign' }),
+    ).rejects.toThrow(/not found/);
+    await expect(
+      (await service({ resolveAsset: undefined })).answer(owner, {
+        ...input,
+        mediaAssetId: 'picture',
+      }),
+    ).rejects.toThrow(/does not support media/);
+    // Upstream creation never stores media nobody verified.
+    const governance = await ProjectGovernanceService.create({ db });
+    const unverified = await governance.createQuestion({
+      tenantId: tenantA,
+      projectType: asset.type,
+      projectId: asset.id,
+      prompt: 'Unverified',
+      options: [
+        {
+          id: 'x',
+          label: 'X',
+          media: { assetId: 'foreign', kind: 'image', mimeType: 'image/png' },
+        },
+      ],
+      actor: { ...owner.actor, canManage: true },
+    });
+    expect(unverified.getOptions()[0].media).toBeUndefined();
+  });
+
+  it('lists and counts across targets, most urgent first, within the scope', async () => {
+    const questions = await service();
+    const plain = await questions.ask(owner, {
+      target: asset,
+      prompt: 'Plain',
+    });
+    const low = await questions.ask(agent, {
+      target: asset,
+      prompt: 'Low',
+      waiting: { ...waiting, urgency: 'low' },
+    });
+    const spend = await questions.ask(agent, {
+      target: request,
+      prompt: 'Buy?',
+      owner: { type: 'user', id: owner.actor.id },
+      waiting: {
+        ...waiting,
+        spend: {
+          amountMinor: 1999,
+          currency: 'cad',
+          recurring: false,
+          unblocks: 'Rendering',
+        },
+      },
+    });
+    expect(spend.question.waiting?.spend).toEqual({
+      amountMinor: 1999,
+      currency: 'CAD',
+      recurring: false,
+      unblocks: 'Rendering',
+    });
+    expect(spend.question.askedBy).toEqual(agent.actor);
+    expect(spend.question.options[0]).toMatchObject({
+      id: 'recommended',
+      recommended: true,
+    });
+    const all = await questions.list(owner);
+    expect(all.items.map((item) => item.prompt)).toEqual([
+      'Buy?',
+      'Plain',
+      'Low',
+    ]);
+    expect(all.total).toBe(3);
+    expect(await questions.count(owner)).toEqual({
+      questions: 3,
+      waiting: 2,
+    });
+    expect(
+      (await questions.list(owner, { waitingOnly: true, limit: 1 })).total,
+    ).toBe(2);
+
+    const scoped = await service({
+      authorize: () => ({ targets: [asset] }),
+    });
+    expect((await scoped.list(owner)).items.map((item) => item.id)).toEqual([
+      plain.question.id,
+      low.question.id,
+    ]);
+    expect(await scoped.count(owner)).toEqual({ questions: 2, waiting: 1 });
+    expect(await scoped.count(owner, { target: request })).toEqual({
+      questions: 0,
+      waiting: 0,
+    });
+    const mine = await service({
+      authorize: ({ actor }) => ({ owner: actor }),
+    });
+    expect(await mine.count(owner)).toEqual({ questions: 1, waiting: 1 });
+    // A scope object never authorizes a single record.
+    await expect(mine.get(owner, spend.question.id)).rejects.toThrow();
+    const nothing = await service({ authorize: () => ({}) });
+    expect(await nothing.count(owner)).toEqual({ questions: 0, waiting: 0 });
+  });
+
+  it('dismisses with a note, reopens, assigns and keeps history', async () => {
+    const seen: string[] = [];
+    const questions = await service({
+      authorize: ({ action }) => {
+        seen.push(action);
+        return true;
+      },
+    });
+    const { question } = await questions.ask(agent, {
+      target: asset,
+      prompt: 'Still needed?',
+      requestKey: 'once',
+    });
+    const again = await questions.ask(agent, {
+      target: asset,
+      prompt: 'Still needed?',
+      requestKey: 'once',
+    });
+    expect(again).toMatchObject({ replay: true });
+    expect(again.question.id).toBe(question.id);
+    await expect(
+      questions.ask(agent, {
+        target: asset,
+        prompt: 'Different',
+        requestKey: 'once',
+      }),
+    ).rejects.toThrow(/already used/);
+
+    await expect(
+      questions.dismiss(owner, {
+        questionId: question.id,
+        expectedRevision: 1,
+        note: ' ',
+      }),
+    ).rejects.toThrow(/note/);
+    const dismissed = await questions.dismiss(owner, {
+      questionId: question.id,
+      expectedRevision: 1,
+      note: 'Obsolete',
+    });
+    expect(dismissed.status).toBe('dismissed');
+    expect((await questions.count(owner)).questions).toBe(0);
+    await expect(
+      questions.answer(owner, {
+        questionId: question.id,
+        expectedRevision: 2,
+        answer: 'late',
+      }),
+    ).rejects.toThrow(/transition/);
+    const open = await questions.reopen(owner, {
+      questionId: question.id,
+      expectedRevision: 2,
+    });
+    expect(open.status).toBe('open');
+    const assigned = await questions.assign(owner, {
+      questionId: question.id,
+      expectedRevision: 3,
+      owner: { type: 'user', id: owner.actor.id },
+    });
+    expect(assigned.owner?.id).toBe(owner.actor.id);
+    await expect(
+      questions.assign(owner, {
+        questionId: question.id,
+        expectedRevision: 3,
+        owner: null,
+      }),
+    ).rejects.toThrow(/changed/);
+    expect(
+      (await questions.history(owner, question.id)).map((e) => e.action),
+    ).toEqual(['created', 'dismissed', 'reopened', 'assigned']);
+    expect(new Set(seen)).toEqual(
+      new Set([
+        'ask',
+        'read',
+        'dismiss',
+        'list',
+        'answer',
+        'reopen',
+        'assign',
+        'history',
+      ]),
+    );
+  });
+
+  it('runs the effect once, reports a replay, and never re-runs it', async () => {
+    const calls: ProjectQuestionEffectRequest[] = [];
+    const onAnswer: ProjectQuestionAnswerEffect = async (call) => {
+      calls.push(call);
+    };
+    const questions = await service({ onAnswer });
+    const { question } = await questions.ask(owner, {
+      target: request,
+      prompt: 'Approve?',
+      options: [{ id: 'approve', label: 'Approve' }],
+    });
+    const input = {
+      questionId: question.id,
+      expectedRevision: 1,
+      selectedOptionId: 'approve',
+      requestKey: 'answer-1',
+    };
+    const first = await questions.answer(owner, input);
+    expect(first.replay).toBe(false);
+    expect(first.question.effect).toMatchObject({
+      status: 'done',
+      attempts: 1,
+      running: false,
+    });
+    const repeat = await questions.answer(owner, input);
+    expect(repeat.replay).toBe(true);
+    expect(repeat.question.effect?.id).toBe(first.question.effect?.id);
+    await expect(
+      questions.answer(owner, { ...input, requestKey: undefined }),
+    ).rejects.toThrow(/changed/);
+    await expect(
+      questions.retryEffect(owner, { questionId: question.id }),
+    ).rejects.toThrow(/no effect/);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      effectId: first.question.effect?.id,
+      answeredBy: owner.actor,
+      selectedOptionId: 'approve',
+      previouslyApplied: false,
+    });
+
+    // Reopen and answer again: a new effect that knows about the first.
+    await questions.reopen(owner, {
+      questionId: question.id,
+      expectedRevision: 2,
+    });
+    const second = await questions.answer(owner, {
+      ...input,
+      requestKey: 'answer-2',
+      expectedRevision: 3,
+    });
+    expect(second.question.effect?.id).not.toBe(first.question.effect?.id);
+    expect(calls[1]).toMatchObject({ previouslyApplied: true });
+  });
+
+  it('never creates an effect for free text or "other"', async () => {
+    const onAnswer = vi.fn();
+    const questions = await service({ onAnswer });
+    for (const answer of [
+      { answer: 'approve' },
+      { selectedOptionId: 'other', answer: 'approve' },
+    ]) {
+      const { question } = await questions.ask(owner, {
+        target: request,
+        prompt: 'Approve?',
+        options: [{ id: 'approve', label: 'Approve' }],
+      });
+      const done = await questions.answer(owner, {
+        questionId: question.id,
+        expectedRevision: 1,
+        ...answer,
+      });
+      expect(done.question.effect).toBeNull();
+    }
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed effect for an authorized retry, and cancels it on reopen', async () => {
+    let fail = true;
+    const onAnswer = vi.fn(async () => {
+      if (fail) throw new Error('mail is down');
+    });
+    const questions = await service({ onAnswer });
+    const ask = () =>
+      questions.ask(owner, {
+        target: request,
+        prompt: 'Approve?',
+        options: [{ id: 'approve', label: 'Approve' }],
+      });
+    const answer = (questionId: string) =>
+      questions.answer(owner, {
+        questionId,
+        expectedRevision: 1,
+        selectedOptionId: 'approve',
+        requestKey: 'r',
+      });
+    const { question } = await ask();
+    const failed = await answer(question.id);
+    expect(failed.question.status).toBe('answered');
+    expect(failed.question.effect).toMatchObject({
+      status: 'failed',
+      lastError: 'mail is down',
+    });
+    expect((await answer(question.id)).replay).toBe(true);
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+
+    const noRetry = await service({
+      onAnswer,
+      authorize: ({ action }) => action !== 'retry-effect',
+    });
+    await expect(
+      noRetry.retryEffect(owner, { questionId: question.id }),
+    ).rejects.toThrow();
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    fail = false;
+    const retried = await questions.retryEffect(agent, {
+      questionId: question.id,
+    });
+    expect(retried.effect).toMatchObject({ status: 'done', attempts: 2 });
+    expect(onAnswer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        answeredBy: owner.actor,
+        runBy: agent.actor,
+        attempt: 2,
+      }),
+    );
+
+    fail = true;
+    const other = await ask();
+    await answer(other.question.id);
+    const reopened = await questions.reopen(owner, {
+      questionId: other.question.id,
+      expectedRevision: 2,
+    });
+    expect(reopened.effect).toBeNull();
+    await expect(
+      questions.retryEffect(owner, { questionId: other.question.id }),
+    ).rejects.toThrow(/no effect/);
+  });
+
+  it('refuses to reopen or double-run a running effect', async () => {
+    let release: () => void = () => {};
+    let started: () => void = () => {};
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const onAnswer = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+          started();
+        }),
+    );
+    const questions = await service({ onAnswer });
+    const { question } = await questions.ask(owner, {
+      target: request,
+      prompt: 'Approve?',
+      options: [{ id: 'approve', label: 'Approve' }],
+    });
+    const pending = questions.answer(owner, {
+      questionId: question.id,
+      expectedRevision: 1,
+      selectedOptionId: 'approve',
+    });
+    await running;
+    expect((await questions.get(owner, question.id)).effect).toMatchObject({
+      status: 'pending',
+      running: true,
+    });
+    await expect(
+      questions.retryEffect(owner, { questionId: question.id }),
+    ).rejects.toThrow(/already running/);
+    await expect(
+      questions.reopen(owner, {
+        questionId: question.id,
+        expectedRevision: 2,
+      }),
+    ).rejects.toThrow(/still being applied/);
+    expect((await questions.get(owner, question.id)).status).toBe('answered');
+    release();
+    await pending;
+
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    expect(projectQuestionErrorCode(new TypeError('x'))).toBe('invalid');
+  });
+
+  it('lets an explicit retry take over a runner whose lease ran out', async () => {
+    let started: () => void = () => {};
+    const stuck = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let lose: (error: Error) => void = () => {};
+    const questions = await service({
+      effectLeaseMs: 0,
+      onAnswer: ({ attempt }) =>
+        attempt > 1
+          ? Promise.resolve()
+          : new Promise<void>((_resolve, reject) => {
+              lose = reject;
+              started();
+            }),
+    });
+    const { question } = await questions.ask(owner, {
+      target: request,
+      prompt: 'Approve?',
+      options: [{ id: 'approve', label: 'Approve' }],
+    });
+    const first = questions.answer(owner, {
+      questionId: question.id,
+      expectedRevision: 1,
+      selectedOptionId: 'approve',
+    });
+    await stuck;
+    const retried = await questions.retryEffect(owner, {
+      questionId: question.id,
+    });
+    expect(retried.effect).toMatchObject({ status: 'done', attempts: 2 });
+    // The abandoned runner's late result does not overwrite the retry.
+    lose(new Error('late'));
+    await first;
+    expect((await questions.get(owner, question.id)).effect?.status).toBe(
+      'done',
+    );
+  });
+
+  const approve = (questions: ProjectQuestionsService) =>
+    questions.ask(owner, {
+      target: request,
+      prompt: 'Approve?',
+      options: [{ id: 'approve', label: 'Approve' }],
+    });
+  const choose = (questionId: string, expectedRevision = 1) => ({
+    questionId,
+    expectedRevision,
+    selectedOptionId: 'approve',
+  });
+  /** An effect whose attempts the test settles by hand. */
+  const held = () => {
+    const attempts: {
+      done: () => void;
+      fail: (error: Error) => void;
+    }[] = [];
+    const onAnswer = vi.fn(
+      () =>
+        new Promise<void>((done, fail) => {
+          attempts.push({ done: () => done(), fail });
+        }),
+    );
+    const started = (count: number) =>
+      vi.waitFor(() => expect(attempts).toHaveLength(count));
+    return { attempts, onAnswer, started };
+  };
+
+  it('filters list and count by visibility within the scope', async () => {
+    const questions = await service();
+    const make = (prompt: string, visibility: 'internal' | 'client') =>
+      questions.ask(owner, {
+        target: asset,
+        prompt,
+        visibility,
+        owner: { type: 'user', id: owner.actor.id },
+        waiting,
+      });
+    await make('Hidden', 'internal');
+    await make('Shown', 'client');
+    for (const scope of [
+      { targets: [asset], visibility: ['client'] as const },
+      { owner: owner.actor, visibility: ['client'] as const },
+      { visibility: ['client'] as const },
+    ]) {
+      const client = await service({ authorize: () => scope });
+      const page = await client.list(owner, { status: 'all' });
+      expect(page.items.map((item) => item.prompt)).toEqual(['Shown']);
+      expect(page.total).toBe(1);
+      expect(await client.count(owner)).toEqual({ questions: 1, waiting: 1 });
+    }
+    for (const scope of [
+      { targets: [asset], visibility: [] },
+      { targets: [], visibility: ['client'] as const },
+      { visibility: 'client' as never },
+      { visibility: ['public'] as never },
+    ]) {
+      const none = await service({ authorize: () => scope });
+      expect((await none.list(owner)).total).toBe(0);
+      expect(await none.count(owner)).toEqual({ questions: 0, waiting: 0 });
+    }
+  });
+
+  it('tells the ask authorizer the visibility, waiting and spend', async () => {
+    const seen: unknown[] = [];
+    const questions = await service({
+      authorize: ({ action, visibility, waiting: onList, spend }) => {
+        if (action === 'ask') seen.push({ visibility, onList, spend });
+        return !spend;
+      },
+    });
+    await questions.ask(owner, { target: asset, prompt: 'Plain' });
+    const spend = {
+      amountMinor: 500,
+      currency: 'CAD',
+      recurring: true,
+      unblocks: 'Hosting',
+    };
+    await expect(
+      questions.ask(owner, {
+        target: asset,
+        prompt: 'Buy?',
+        visibility: 'client',
+        waiting: { ...waiting, spend },
+      }),
+    ).rejects.toThrow(/cannot change|authoriz/i);
+    expect(seen).toEqual([
+      { visibility: 'internal', onList: false, spend: null },
+      { visibility: 'client', onList: true, spend },
+    ]);
+    await expect(
+      questions.ask(owner, {
+        target: asset,
+        prompt: 'x',
+        visibility: 'public' as never,
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it('refuses to replay an answer that was reopened since', async () => {
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({ onAnswer });
+    const { question } = await approve(questions);
+    const input = { ...choose(question.id), requestKey: 'once' };
+    await questions.answer(owner, input);
+    expect((await questions.answer(owner, input)).replay).toBe(true);
+    await questions.reopen(owner, choose(question.id, 2));
+    await expect(questions.answer(owner, input)).rejects.toThrow(/changed/);
+    expect((await questions.get(owner, question.id)).status).toBe('open');
+    // A later free-text answer does not inherit the earlier effect.
+    const typed = await questions.answer(owner, {
+      questionId: question.id,
+      expectedRevision: 3,
+      answer: 'Later',
+    });
+    expect(typed.question.effect).toBeNull();
+    await expect(questions.answer(owner, input)).rejects.toThrow(/changed/);
+    await expect(
+      questions.retryEffect(owner, { questionId: question.id }),
+    ).rejects.toThrow(/no effect/);
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a held effect from being reopened after its lease', async () => {
+    const effect = held();
+    const questions = await service({
+      effectLeaseMs: 0,
+      onAnswer: effect.onAnswer,
+    });
+    const { question } = await approve(questions);
+    const pending = questions.answer(owner, choose(question.id));
+    await effect.started(1);
+    await expect(
+      questions.reopen(owner, choose(question.id, 2)),
+    ).rejects.toThrow(/Retry the effect/);
+    effect.attempts[0].done();
+    expect((await pending).question.effect?.status).toBe('done');
+  });
+
+  it('records a late success so a later answer knows it was applied', async () => {
+    const effect = held();
+    const questions = await service({
+      effectLeaseMs: 0,
+      onAnswer: effect.onAnswer,
+    });
+    const { question } = await approve(questions);
+    const first = questions.answer(owner, choose(question.id));
+    await effect.started(1);
+    const second = questions.retryEffect(owner, { questionId: question.id });
+    await effect.started(2);
+    effect.attempts[1].fail(new Error('down'));
+    expect((await second).effect?.status).toBe('failed');
+    await questions.reopen(owner, choose(question.id, 2));
+    // The abandoned runner succeeds after its effect was cancelled.
+    effect.attempts[0].done();
+    await first;
+    expect((await questions.get(owner, question.id)).effect).toBeNull();
+    const again = questions.answer(owner, choose(question.id, 3));
+    await effect.started(3);
+    expect(effect.onAnswer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ previouslyApplied: true }),
+    );
+    effect.attempts[2].done();
+    await again;
+  });
+
+  it('refuses a write naming a revision made after it was authorized', async () => {
+    const other = await service();
+    let questionId = '';
+    let moved = false;
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({
+      onAnswer,
+      // Another writer changes the question while this call is authorized.
+      authorize: async ({ action }) => {
+        if (action !== 'list' && questionId && !moved) {
+          moved = true;
+          await other.assign(agent, {
+            questionId,
+            expectedRevision: 1,
+            owner: { type: 'agent', id: 'agent-2' },
+          });
+        }
+        return true;
+      },
+    });
+    for (const write of [
+      (id: string) => questions.answer(owner, choose(id, 2)),
+      (id: string) =>
+        questions.dismiss(owner, {
+          questionId: id,
+          expectedRevision: 2,
+          note: 'n',
+        }),
+      (id: string) =>
+        questions.assign(owner, {
+          questionId: id,
+          expectedRevision: 2,
+          owner: null,
+        }),
+    ]) {
+      questionId = '';
+      const { question } = await approve(other);
+      questionId = question.id;
+      moved = false;
+      await expect(write(question.id)).rejects.toSatisfy(
+        (error) => projectQuestionErrorCode(error) === 'conflict',
+      );
+      expect(await other.get(owner, question.id)).toMatchObject({
+        status: 'open',
+        revision: 2,
+      });
+    }
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('returns the committed answer when it cannot be read back', async () => {
+    const questions = await service({ onAnswer: async () => {} });
+    const { question } = await approve(questions);
+    const internal = questions as unknown as {
+      record: (...args: unknown[]) => Promise<unknown>;
+    };
+    const read = internal.record.bind(questions);
+    const broken = vi
+      .spyOn(internal, 'record')
+      // The third read is the one after the effect has run.
+      .mockImplementationOnce(read)
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(new Error('database went away'));
+    const answered = await questions.answer(owner, choose(question.id));
+    broken.mockRestore();
+    expect(answered).toMatchObject({
+      replay: false,
+      question: {
+        status: 'answered',
+        revision: 2,
+        selectedOptionId: 'approve',
+        effect: { status: 'pending' },
+      },
+    });
+    expect((await questions.get(owner, question.id)).effect?.status).toBe(
+      'done',
+    );
+  });
+
+  it('returns the committed answer when the effect cannot be run', async () => {
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({ onAnswer });
+    const { question } = await approve(questions);
+    const broken = vi
+      .spyOn(
+        questions as unknown as { runEffect: () => Promise<boolean> },
+        'runEffect',
+      )
+      .mockRejectedValueOnce(new Error('database went away'));
+    const answered = await questions.answer(owner, choose(question.id));
+    broken.mockRestore();
+    expect(answered).toMatchObject({
+      replay: false,
+      question: { status: 'answered', effect: { status: 'pending' } },
+    });
+    expect(
+      (await questions.retryEffect(owner, { questionId: question.id })).effect
+        ?.status,
+    ).toBe('done');
+  });
+});

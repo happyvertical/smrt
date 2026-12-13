@@ -59,6 +59,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-inference',
     },
     {
+      key: 'inference.interface.api_key_label',
+      locale: 'en',
+      template: 'API key',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
       key: 'inference.interface.app',
       locale: 'en',
       template: 'App',
@@ -165,6 +171,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.default_tier',
       locale: 'en',
       template: 'default tier',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.default_tier_label',
+      locale: 'en',
+      template: 'Default tier',
       packageName: '@happyvertical/smrt-inference',
     },
     {
@@ -310,6 +322,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.model',
       locale: 'en',
       template: 'Model',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.more_options',
+      locale: 'en',
+      template: 'More options',
       packageName: '@happyvertical/smrt-inference',
     },
     {
@@ -1931,6 +1949,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-inference',
     },
     {
+      key: 'inference.recipe.provider',
+      locale: 'en',
+      template: 'AI provider',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.recipe.summary',
+      locale: 'en',
+      template: 'Choose the text AI provider, model and API key.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
       key: 'inference.interface.a_chat_message_in_this_app_can_then_run_commands_and_change_files_on_this_computer_including_this_app_s_own_data_without_asking_you_first',
       locale: 'es',
       template:
@@ -1983,6 +2013,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.api_key',
       locale: 'es',
       template: 'Clave de API:',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.api_key_label',
+      locale: 'es',
+      template: 'Clave de API',
       packageName: '@happyvertical/smrt-inference',
     },
     {
@@ -2093,6 +2129,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.default_tier',
       locale: 'es',
       template: 'nivel predeterminado',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.default_tier_label',
+      locale: 'es',
+      template: 'Nivel predeterminado',
       packageName: '@happyvertical/smrt-inference',
     },
     {
@@ -2239,6 +2281,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.model',
       locale: 'es',
       template: 'Modelo',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.more_options',
+      locale: 'es',
+      template: 'Más opciones',
       packageName: '@happyvertical/smrt-inference',
     },
     {
@@ -3872,6 +3920,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.prompt_history.use_b',
       locale: 'es',
       template: 'Usar como B',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.recipe.provider',
+      locale: 'es',
+      template: 'Proveedor de IA',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.recipe.summary',
+      locale: 'es',
+      template:
+        'Elija el proveedor de IA de texto, el modelo y la clave de API.',
       packageName: '@happyvertical/smrt-inference',
     },
   ],

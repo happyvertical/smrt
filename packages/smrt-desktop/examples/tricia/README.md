@@ -143,3 +143,8 @@ the `ai` block of `smrt.config.ts`, `SMRT_AI_*` or the provider's own variable
 (`ANTHROPIC_API_KEY`) still works as the fallback; a saved key wins over it.
 Without any key the dock shows its "not configured" state; the rest of the shell
 works.
+
+The optional product `theme` object accepts `preset`, `palette`, `scheme`, and
+`windowMaterial` (default `none`). For example, a consumer can opt in with
+`"theme": { "preset": "glass", "windowMaterial": "auto" }`; this example keeps
+its existing opaque window. See the package and wrapper READMEs for limits.

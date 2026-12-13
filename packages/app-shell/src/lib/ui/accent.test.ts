@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   accentCss,
+  accentSwatch,
   contrastRatio,
   parseHexColor,
   productAccent,
@@ -72,10 +74,27 @@ describe('product accent', () => {
         '--smrt-app-shell-action',
         '--smrt-app-shell-accent-container',
         '--smrt-app-shell-on-accent-container',
+        '--smrt-color-secondary-container',
+        '--smrt-color-on-secondary-container',
         '--smrt-color-primary-container',
         '--smrt-color-on-primary-container',
       ]),
     );
+  });
+
+  it('outranks the preset on every element the preset themes (#6123)', () => {
+    const css = accentCss({ SMRT_APP_SHELL_ACCENT: '#0b6a5a' });
+    for (const scheme of ['light', 'dark']) {
+      // The preset is `[data-theme="smrt"][data-color-scheme="..."]` (two
+      // attribute selectors), matched by <html> and by the ThemeProvider's
+      // own element. One more than that, so stylesheet order cannot decide.
+      expect(css).toContain(
+        `[data-theme][data-color-scheme='${scheme}']:not([data-forced-colors]):not([data-palette-picked]),`,
+      );
+      expect(css).not.toContain(
+        `\n:root[data-color-scheme='${scheme}']{--smrt-color-primary`,
+      );
+    }
   });
 
   it('keeps every container except the selected nav item neutral', () => {
@@ -95,10 +114,31 @@ describe('product accent', () => {
     // the accent fill is applied to the navigation alone
     const scoped = rules.filter((r) => r.includes('.smrt-tenant-nav{'));
     expect(scoped).toHaveLength(2);
-    for (const rule of scoped)
+    for (const rule of scoped) {
       expect(rule).toContain(
-        '--smrt-color-primary-container:var(--smrt-app-shell-accent-container)',
+        '--smrt-color-secondary-container:var(--smrt-app-shell-accent-container)',
       );
+      expect(rule).toContain(
+        '--smrt-color-on-secondary-container:var(--smrt-app-shell-on-accent-container)',
+      );
+    }
+    for (const rule of rules.filter((r) => !r.includes('.smrt-tenant-nav{'))) {
+      expect(rule).not.toMatch(/--smrt-color-(?:on-)?secondary-container:/);
+    }
+  });
+
+  it("yields to a user's palette pick: no accent rule matches once data-palette-picked is set", () => {
+    const css = accentCss({
+      SMRT_APP_SHELL_ACCENT: '#0b6a5a',
+      SMRT_APP_SHELL_ACCENT_DARK: '#5fd0bb',
+    });
+    const rules = css.split('\n');
+    expect(rules).toHaveLength(4);
+    for (const rule of rules) {
+      const selectors = rule.slice(0, rule.indexOf('{')).split(',');
+      for (const selector of selectors)
+        expect(selector).toContain(':not([data-palette-picked])');
+    }
   });
 
   it('never lets input text reach the CSS', () => {
@@ -109,5 +149,58 @@ describe('product accent', () => {
 
   it('is empty without config', () => {
     expect(accentCss({})).toBe('');
+  });
+});
+
+describe('default action colour', () => {
+  const css = readFileSync(
+    new URL('./ui.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const declared = [
+    ...css.matchAll(/([^{}]+)\{[^{}]*--smrt-app-shell-action:\s*([^;}]+)/g),
+  ].map(([, selector, value]) => ({
+    selector: selector.trim().replace(/\s+/g, ' '),
+    value: value.trim(),
+  }));
+
+  it('is the theme primary in both schemes, never a fixed shade', () => {
+    expect(declared).toEqual([
+      {
+        selector: ':root, [data-color-scheme]',
+        value: 'var(--smrt-color-primary)',
+      },
+    ]);
+    expect(css).not.toMatch(/--smrt-app-shell-action:\s*#/);
+  });
+});
+
+describe('monochrome product accent', () => {
+  const env = {
+    SMRT_APP_SHELL_ACCENT: '#1a1a1a',
+    SMRT_APP_SHELL_ACCENT_DARK: '#e6e6e6',
+  };
+
+  it('keeps the text on its buttons and selected fill readable in both modes', () => {
+    const { light, dark } = productAccent(
+      env.SMRT_APP_SHELL_ACCENT,
+      env.SMRT_APP_SHELL_ACCENT_DARK,
+    );
+    if (!light || !dark) throw new Error('expected both modes');
+    expect([light.primary, dark.primary]).toEqual(['#1a1a1a', '#e6e6e6']);
+    for (const t of [light, dark]) {
+      expect(
+        contrastRatio(rgb(t.primary), rgb(t.onPrimary)),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(rgb(t.container), rgb(t.onContainer)),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('the colour row draws it per mode; no accent means no swatch', () => {
+    expect(accentSwatch(env)).toEqual({ light: '#1a1a1a', dark: '#e6e6e6' });
+    expect(accentSwatch({})).toBeNull();
+    expect(accentSwatch({ SMRT_APP_SHELL_ACCENT: 'red' })).toBeNull();
   });
 });

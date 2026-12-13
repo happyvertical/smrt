@@ -9,6 +9,9 @@
 //   chatgptModel the model the owner picked for `chatgpt` (an id from the
 //               signed-in account's catalog); absent = the catalog's first.
 //   onboarding  set once the first-run flow is finished (`fresh`) or skipped.
+//   theme, colorScheme  the owner's look (a built-in theme preset, and
+//               light / dark / system); absent = the product's default theme
+//               and the computer's scheme (see ../../ui/theme.ts).
 //   view        the owner's saved choice of which copy of the app the content
 //               shows while a draft is open (`live` or `draft`), at user scope
 //               (see ../view.ts).
@@ -36,6 +39,13 @@ import {
   ASSISTANT_ENGINES,
   type AssistantEngineId as AssistantEngine,
 } from '../../assistant/events.ts';
+import {
+  type ColorScheme,
+  isColorScheme,
+  isPaletteId,
+  isThemePreset,
+  type ThemePreset,
+} from '../../ui/theme.ts';
 
 export { ASSISTANT_ENGINES, type AssistantEngine };
 export const ONBOARDING_OUTCOMES = ['fresh', 'skipped'] as const;
@@ -48,12 +58,21 @@ export interface AssistantPreferences {
   engine?: AssistantEngine;
   chatgptModel?: string;
   onboarding?: OnboardingOutcome;
+  onboardingStart?: 'blank';
+  /** Server-issued identity of the Welcome template operation still in progress. */
+  onboardingTemplate?: string;
+  completedOnboardingTemplate?: string;
   /**
    * Which copy of the app the owner is looking at while a draft is open
    * (`live` or `draft`). Written at USER scope (per owner) by `view.ts`; the
    * server turns it into an explicit target for the assistant's turn.
    */
   view?: 'live' | 'draft';
+  /** The look the owner chose (see ../../ui/theme.ts). */
+  theme?: ThemePreset;
+  colorScheme?: ColorScheme;
+  /** The owner's palette pick (an id from smrt-ui's palettes). */
+  palette?: string;
 }
 
 export function isAssistantEngine(value: unknown): value is AssistantEngine {
@@ -65,6 +84,15 @@ const issue = (path: string, message: string) => ({
   code: 'invalid_setting',
   message,
 });
+
+export function isWelcomeTemplateAttempt(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9][a-z0-9-]{0,39}:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(
+      value,
+    )
+  );
+}
 
 export function validateAssistantPreferences(payload: unknown) {
   if (payload === null || payload === undefined)
@@ -99,6 +127,27 @@ export function validateAssistantPreferences(payload: unknown) {
             `onboarding is one of ${ONBOARDING_OUTCOMES.join(', ')}`,
           ),
         );
+    } else if (member === 'onboardingStart') {
+      if (value === 'blank') canonical.onboardingStart = value;
+      else issues.push(issue(member, 'onboardingStart is blank'));
+    } else if (
+      member === 'onboardingTemplate' ||
+      member === 'completedOnboardingTemplate'
+    ) {
+      if (isWelcomeTemplateAttempt(value)) canonical[member] = value;
+      else issues.push(issue(member, 'invalid onboarding template attempt'));
+    } else if (member === 'theme') {
+      if (isThemePreset(value)) canonical.theme = value;
+      else issues.push(issue(member, 'theme is a built-in theme preset'));
+    } else if (member === 'colorScheme') {
+      if (isColorScheme(value)) canonical.colorScheme = value;
+      else
+        issues.push(
+          issue(member, "colorScheme is 'system', 'light' or 'dark'"),
+        );
+    } else if (member === 'palette') {
+      if (isPaletteId(value)) canonical.palette = value;
+      else issues.push(issue(member, 'palette is a palette id'));
     } else if (member === 'view') {
       if (value === 'live' || value === 'draft') canonical.view = value;
       else issues.push(issue(member, "view is 'live' or 'draft'"));
@@ -185,8 +234,15 @@ export interface AssistantSettings {
   engine: AssistantEngine;
   /** `null` until onboarding is finished or skipped. */
   onboarding: OnboardingOutcome | null;
+  onboardingStart: 'blank' | null;
+  onboardingTemplate: string | null;
+  completedOnboardingTemplate: string | null;
   /** The owner's ChatGPT model choice, `null` = the catalog's first. */
   chatgptModel: string | null;
+  /** The owner's saved look; `null` = the product default / the computer's scheme. */
+  theme: ThemePreset | null;
+  colorScheme: ColorScheme | null;
+  palette: string | null;
 }
 
 export function createAssistantSettings(
@@ -200,21 +256,32 @@ export function createAssistantSettings(
   });
   return {
     async read(): Promise<AssistantSettings> {
-      const prefs = merged(
-        await (await store()).load(
-          ASSISTANT_PREFERENCE_KIND,
-          ASSISTANT_PREFERENCE_SURFACE,
-        ),
+      const state = await (await store()).load(
+        ASSISTANT_PREFERENCE_KIND,
+        ASSISTANT_PREFERENCE_SURFACE,
       );
+      const prefs = merged(state);
+      const app = state.tenant.payload as AssistantPreferences | null;
       return {
         engine: prefs.engine ?? 'api',
         onboarding: prefs.onboarding ?? null,
+        onboardingStart: app?.onboardingStart ?? null,
+        onboardingTemplate: app?.onboardingTemplate ?? null,
+        completedOnboardingTemplate: app?.completedOnboardingTemplate ?? null,
         chatgptModel: prefs.chatgptModel ?? null,
+        theme: prefs.theme ?? null,
+        colorScheme: prefs.colorScheme ?? null,
+        palette: prefs.palette ?? null,
       };
     },
 
     /** Merge `patch` into the owner's tenant-level choice. */
-    async write(patch: AssistantPreferences): Promise<AssistantSettings> {
+    async write(
+      patch: Omit<AssistantPreferences, 'palette'> & {
+        /** `null` clears the pick. */
+        palette?: string | null;
+      },
+    ): Promise<AssistantSettings> {
       const s = await store();
       for (let attempt = 0; ; attempt++) {
         const state = await s.load(
@@ -224,7 +291,8 @@ export function createAssistantSettings(
         const next = {
           ...((state.tenant.payload as AssistantPreferences | null) ?? {}),
           ...patch,
-        };
+        } as AssistantPreferences & { palette?: string | null };
+        if (next.palette === null) delete next.palette;
         const result = await s.save(
           ASSISTANT_PREFERENCE_KIND,
           ASSISTANT_PREFERENCE_SURFACE,

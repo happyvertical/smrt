@@ -39,6 +39,19 @@ beforeEach(() => {
 });
 
 describe('theme radius, density and contrast', () => {
+  it('accepts native and compact in the planner catalog and parser', () => {
+    expect(parseTheme({ preset: 'native', density: 'compact' })).toEqual({
+      ok: true,
+      theme: { preset: 'native', density: 'compact' },
+    });
+    const controller = fresh();
+    const result = controller.run({
+      name: 'set_theme',
+      input: { preset: 'native', density: 'compact' },
+    });
+    expect(result.ok).toBe(true);
+  });
+
   it('validates each against the cookbook schema enums', () => {
     expect(parseTheme({ preset: 'glass', ...SHAPE })).toEqual({
       ok: true,
@@ -46,7 +59,7 @@ describe('theme radius, density and contrast', () => {
     });
     for (const bad of [
       { borderRadius: 'huge' },
-      { density: 'compact' },
+      { density: 'squashed' },
       { contrast: 'high' },
       { borderRadius: 4 },
     ]) {
@@ -100,7 +113,7 @@ describe('theme radius, density and contrast', () => {
     expect(cookbookStore.theme).toMatchObject(SHAPE);
     const bad = controller.run({
       name: 'set_theme',
-      input: { density: 'compact' },
+      input: { density: 'squashed' },
     });
     expect(bad.ok).toBe(false);
     expect(cookbookStore.theme).toMatchObject(SHAPE);
@@ -122,7 +135,7 @@ describe('theme radius, density and contrast', () => {
         reply: 'ok',
         add: [],
         remove: [],
-        theme: { borderRadius: 'huge', density: 'compact', contrast: 'high' },
+        theme: { borderRadius: 'huge', density: 'squashed', contrast: 'high' },
       }),
       recipes,
     );
@@ -138,7 +151,14 @@ describe('theme radius, density and contrast', () => {
     expect(body).toMatch(/<option value="xl"[^>]*selected/);
     expect(body).toMatch(/<option value="touch"[^>]*selected/);
     expect(body).toMatch(/<option value="more"[^>]*selected/);
-    for (const label of ['Comfortable', 'Touch', 'Auto', 'Standard', 'More']) {
+    for (const label of [
+      'Comfortable',
+      'Compact',
+      'Touch',
+      'Auto',
+      'Standard',
+      'More',
+    ]) {
       expect(body, label).toContain(`>${label}</option>`);
     }
   });

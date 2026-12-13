@@ -171,6 +171,9 @@ describe('needsWelcome', () => {
     expect(needsWelcome({ ...base, onboarding: 'fresh' })).toBe(false);
     expect(needsWelcome({ ...base, onboarding: 'skipped' })).toBe(false);
     expect(needsWelcome({ ...base, modelCount: 2 })).toBe(false);
+    expect(
+      needsWelcome({ ...base, modelCount: 2, templatePending: true }),
+    ).toBe(true);
     for (const p of [
       '/welcome',
       '/settings',

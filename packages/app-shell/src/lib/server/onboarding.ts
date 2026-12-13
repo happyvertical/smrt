@@ -1,5 +1,4 @@
-import type { ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
-import { mountConnectAiRoutes } from '@happyvertical/smrt-svelte/connect-ai/server';
+import { discoverLocalInferenceModels } from '@happyvertical/smrt-core/byo-inference';
 // First-run onboarding and the assistant's engine choice, as owner-only JSON
 // handlers (the route files under `src/routes/api/shell/onboarding/` are
 // one-liners over these).
@@ -15,7 +14,7 @@ import { mountConnectAiRoutes } from '@happyvertical/smrt-svelte/connect-ai/serv
 //   POST /api/shell/onboarding/chatgpt    { action: 'start' | 'sign-out' |
 //                                         'model', model? }
 //        start -> { result: 'login_started', opened, authorizationUrl? }
-//   POST /api/shell/onboarding/complete   { start: 'fresh' }
+//   POST /api/shell/onboarding/complete   { start: 'fresh' | 'blank' | 'template', attempt? }
 //   POST /api/shell/onboarding/skip       -> { onboarding: 'skipped' }
 //
 // Sign in with ChatGPT (a preview for open source apps) opens OpenAI's own page:
@@ -26,6 +25,12 @@ import { mountConnectAiRoutes } from '@happyvertical/smrt-svelte/connect-ai/serv
 // "Connect" never handles a credential: it uses the CLI that is already on
 // this machine and, when it is signed out, starts that CLI's OWN sign-in (it
 // opens the vendor's page in the system browser). See agent-cli/tools.ts.
+import {
+  CUSTOMIZE_INFERENCE_PERMISSION,
+  PERSONALIZE_INFERENCE_PERMISSION,
+} from '@happyvertical/smrt-inference/server';
+import type { ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
+import { mountConnectAiRoutes } from '@happyvertical/smrt-svelte/connect-ai/server';
 import type { AssistantEngineId } from '../assistant/events.ts';
 import {
   agentLogin,
@@ -37,6 +42,7 @@ import {
 import {
   CHATGPT_MODEL_PATTERN,
   isAssistantEngine,
+  isWelcomeTemplateAttempt,
 } from './agent-cli/settings.ts';
 import { AGENT_TOOL_INFO, isAgentTool } from './agent-cli/tools.ts';
 import {
@@ -48,16 +54,59 @@ import {
   cliEngineStatus,
   cliTool,
 } from './assistant/engine.ts';
+import { finishOnboarding } from './changes.ts';
 import { chatgptConnection, openSystemBrowser } from './chatgpt.ts';
 import { isDesktopWrapper } from './desktop.ts';
 import { requireLocalProfile, shellProfile } from './host.ts';
 import { guarded, HttpError, json, ownerOf, readJson } from './http.ts';
-import { principalFromLocals, requireOwner } from './owner.ts';
+import {
+  asOwner,
+  ownerSession,
+  shellInference,
+  shellInferenceController,
+} from './inference.ts';
+import { principalFromLocals, requireOwner, runAs } from './owner.ts';
 
 type Handler = ReturnType<typeof guarded>;
 
+/**
+ * The local model servers the welcome step offers, in display order. The
+ * address is the server's own default; the probe in smrt-core decides which
+ * of them answer. The id is the inference provider/preset a connection
+ * is saved under.
+ */
+export const LOCAL_MODEL_SERVERS = [
+  { id: 'ollama', label: 'Ollama', address: 'localhost:11434' },
+  { id: 'lemonade', label: 'Lemonade', address: 'localhost:13305' },
+] as const;
+
+type LocalServerId = (typeof LOCAL_MODEL_SERVERS)[number]['id'];
+const MODEL_ID = /^[!-~\u00a1-\uffff]{1,200}$/;
+
+function isLocalServerId(value: unknown): value is LocalServerId {
+  return LOCAL_MODEL_SERVERS.some((server) => server.id === value);
+}
+
+/** Which defaults answer right now (model IDs stay on the server). */
+async function localServerStatus() {
+  const found = await discoverLocalInferenceModels();
+  return LOCAL_MODEL_SERVERS.map((server) => ({
+    id: server.id,
+    label: server.label,
+    address: server.address,
+    available: found.some(
+      (entry) =>
+        entry.service === server.id &&
+        entry.available &&
+        entry.models.some((model) => MODEL_ID.test(model)),
+    ),
+  }));
+}
+
 export interface OnboardingRoutes {
   state: Handler;
+  localState: Handler;
+  local: Handler;
   connect: Handler;
   engine: Handler;
   chatgpt: Handler;
@@ -75,6 +124,17 @@ async function ready(
   if (tool) return cliEngineStatus(tool, await cliStatus(tool)).configured;
   if (engine === 'chatgpt') return (await chatgptEngineStatus()).configured;
   return (await assistantStatus(owner, config)).configured;
+}
+
+export async function isOnboardingReady(
+  owner: Parameters<typeof assistantStatus>[0],
+  config?: AssistantConfigOptions,
+): Promise<boolean> {
+  const settings = await asSettingsOwner(owner, () =>
+    assistantSettings().read(),
+  );
+  const engine = (await shellProfile()) === 'cloud' ? 'api' : settings.engine;
+  return ready(engine, owner, config);
 }
 
 export function mountOnboardingRoutes(
@@ -188,6 +248,95 @@ export function mountOnboardingRoutes(
       });
     }),
 
+    // The welcome step's "Local model" buttons. GET: which default servers
+    // answer, and which one is bound. POST { server }: re-probe that server,
+    // bind the first model it lists as the local model server (the same
+    // `mode: 'local'` choice as Settings > Inference) and pick the API engine.
+    // Only an id is accepted: the address and the model come from the probe.
+    localState: guarded(async (event) => {
+      await requireLocalProfile('Connecting a local model');
+      const owner = await ownerOf(event);
+      const servers = await localServerStatus();
+      const defaults = await asOwner(event.locals, (_o, session) =>
+        shellInferenceController().load(session, null),
+      ).then(
+        (page) =>
+          (page as { defaults?: { mode?: string; provider?: string } })
+            .defaults,
+        () => undefined,
+      );
+      const settings = await asSettingsOwner(owner, () =>
+        assistantSettings().read(),
+      );
+      const active =
+        settings.engine === 'api' && defaults?.mode === 'local'
+          ? (defaults.provider ?? null)
+          : null;
+      return json({ servers, active: isLocalServerId(active) ? active : null });
+    }),
+
+    local: guarded(async (event) => {
+      await requireLocalProfile('Connecting a local model');
+      const owner = await ownerOf(event);
+      const body = await readJson(event.request);
+      if (!isLocalServerId(body.server))
+        throw new HttpError(400, 'unknown server');
+      const server = LOCAL_MODEL_SERVERS.find((s) => s.id === body.server);
+      const found = (await discoverLocalInferenceModels()).find(
+        (entry) => entry.service === body.server,
+      );
+      const model =
+        found?.available === true
+          ? found.models.find((id) => MODEL_ID.test(id))
+          : undefined;
+      if (!server || !model)
+        throw new HttpError(409, 'Not found. Start it, then tap it again.');
+      // The preference store checks the principal's rights: the one desktop
+      // owner holds them, as in Settings > Inference.
+      const outcome = await runAs(
+        {
+          ...owner,
+          scopes: [
+            ...(owner.scopes ?? []),
+            CUSTOMIZE_INFERENCE_PERMISSION,
+            PERSONALIZE_INFERENCE_PERMISSION,
+          ],
+        },
+        async () => {
+          // What Settings shows (mode, provider, model)...
+          const saved = await shellInferenceController().saveDefaults(
+            ownerSession(owner),
+            {
+              mode: 'local',
+              provider: server.id,
+              model,
+            },
+          );
+          if (!saved.ok) return saved;
+          // ...and what inference resolves: a keyless binding to the server.
+          const resolver = shellInference().userResolver();
+          await resolver.write(
+            'user',
+            server.id === 'ollama'
+              ? {
+                  provider: 'ollama',
+                  baseUrl: 'http://127.0.0.1:11434',
+                  model,
+                  // The placeholder a keyless local server takes.
+                  apiKey: 'smrt-local',
+                }
+              : { preset: server.id, model },
+          );
+          await resolver.setMode('user', 'local');
+          return saved;
+        },
+      );
+      if (!outcome.ok)
+        throw new HttpError(outcome.status, 'Could not connect your AI.');
+      await sharedAction(event, { action: 'select', engine: 'api' });
+      return json({ engine: 'api', server: server.id });
+    }),
+
     connect: guarded(async (event) => {
       await requireLocalProfile('Connecting a local AI tool');
       const owner = await ownerOf(event);
@@ -287,25 +436,27 @@ export function mountOnboardingRoutes(
     complete: guarded(async (event) => {
       const owner = await ownerOf(event);
       const body = await readJson(event.request);
-      if (body.start !== 'fresh') throw new HttpError(400, 'unknown start');
-      const settings = await asSettingsOwner(owner, () =>
-        assistantSettings().read(),
-      );
-      const engine =
-        (await shellProfile()) === 'cloud' ? 'api' : settings.engine;
-      if (!(await ready(engine, owner, options.config)))
-        throw new HttpError(409, 'Connect your AI first.');
-      await asSettingsOwner(owner, () =>
-        assistantSettings().write({ onboarding: 'fresh' }),
-      );
+      if (body.start === 'template') {
+        if (!isWelcomeTemplateAttempt(body.attempt))
+          throw new HttpError(400, 'invalid template attempt');
+        const attempt = body.attempt;
+        // This exact attempt passed the AI gate before staging. A provider
+        // outage now cannot erase the already published start.
+        await runAs(owner, () => finishOnboarding('fresh', { attempt }));
+      } else {
+        if (body.start !== 'fresh' && body.start !== 'blank')
+          throw new HttpError(400, 'unknown start');
+        if (!(await isOnboardingReady(owner, options.config)))
+          throw new HttpError(409, 'Connect your AI first.');
+        const start = body.start === 'blank' ? body.start : undefined;
+        await runAs(owner, () => finishOnboarding('fresh', start));
+      }
       return json({ onboarding: 'fresh' });
     }),
 
     skip: guarded(async (event) => {
       const owner = await ownerOf(event);
-      await asSettingsOwner(owner, () =>
-        assistantSettings().write({ onboarding: 'skipped' }),
-      );
+      await runAs(owner, () => finishOnboarding('skipped'));
       return json({ onboarding: 'skipped' });
     }),
   };

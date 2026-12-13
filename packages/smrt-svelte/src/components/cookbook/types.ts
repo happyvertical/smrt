@@ -8,6 +8,7 @@ import type {
   Cookbook,
   CookbookPolicyRow,
   RecipeDefinition,
+  RecipeNavBadge,
   RecipeShellSlot,
   RecipeWidgetSurface,
 } from '@happyvertical/smrt-types';
@@ -79,6 +80,8 @@ export interface CookbookEntry {
   noun?: string;
   /** Row filter of a keyed entry. */
   filter?: { field: string; value: string };
+  /** Host-counted badge the recipe declares for the entry. */
+  badge?: RecipeNavBadge;
   /** Recipe that contributed the entry; `null` for a feature model. */
   recipeId: string | null;
 }
@@ -126,6 +129,8 @@ export interface ResolvedCookbookTheme {
   /** Preset id: a built-in smrt-ui preset, or the brand theme's id. */
   preset: string;
   colorScheme: 'light' | 'dark' | 'system';
+  /** Colour palette id (an app default for `ThemeProvider`); absent keeps the shell's own. */
+  palette?: string;
   /** Corner radius scale; absent keeps the preset's own. */
   borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
   /** Control target density; absent keeps the preset's own. */

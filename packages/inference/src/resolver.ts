@@ -32,7 +32,10 @@ import {
   resolveAutoTier,
   setInferenceResolver,
 } from '@happyvertical/smrt-core';
-import { SecretService } from '@happyvertical/smrt-secrets';
+import {
+  type SecretMasterKeyProvider,
+  SecretService,
+} from '@happyvertical/smrt-secrets';
 import { getCurrentTenant, withTenant } from '@happyvertical/smrt-tenancy';
 import { getCurrentSessionPermissionContext } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -101,6 +104,11 @@ export interface UserInferenceResolverOptions {
   db?: DatabaseInterface;
   /** The secret store; defaults to `SecretService.create({ db })`. */
   secrets?: InferenceSecretStore | SecretService;
+  /**
+   * Master key for the `SecretService` built from `db` when the environment
+   * has none, e.g. `() => runtime.secretMasterKey()`. Unused with `secrets`.
+   */
+  masterKeyProvider?: SecretMasterKeyProvider;
   /**
    * Resolver for tiers neither the user nor the tenant binds. Default: the
    * app's `inference` block through core's built-in resolution.
@@ -261,12 +269,13 @@ export function createUserInferenceResolver(
         ),
       );
     }
-    secretsPromise ??= SecretService.create({ db: options.db }).catch(
-      (error: unknown) => {
-        secretsPromise = undefined;
-        throw error;
-      },
-    );
+    secretsPromise ??= SecretService.create({
+      db: options.db,
+      masterKeyProvider: options.masterKeyProvider,
+    }).catch((error: unknown) => {
+      secretsPromise = undefined;
+      throw error;
+    });
     return secretsPromise;
   };
 

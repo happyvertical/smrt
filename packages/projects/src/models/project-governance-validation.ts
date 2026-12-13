@@ -1,6 +1,7 @@
 import type {
   ProjectContextReference,
   ProjectDecisionOption,
+  ProjectQuestionMedia,
   ProjectQuestionOption,
 } from '../project-governance-types.js';
 
@@ -87,6 +88,35 @@ export function serializeDecisionOptions(
   return JSON.stringify(parseDecisionOptions(JSON.stringify(value)));
 }
 
+/** Validate a stored media snapshot; unknown keys are dropped. */
+export function parseQuestionMedia(value: unknown): ProjectQuestionMedia {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new TypeError('Invalid project question media.');
+  const item = value as Record<string, unknown>;
+  const text = (key: string) =>
+    typeof item[key] === 'string' ? (item[key] as string).trim() : '';
+  const assetId = text('assetId');
+  const mimeType = text('mimeType');
+  if (
+    !assetId ||
+    assetId.length > 200 ||
+    !mimeType ||
+    (item.kind !== 'image' && item.kind !== 'model')
+  )
+    throw new TypeError('Invalid project question media.');
+  const fileName = text('fileName');
+  const label = text('label');
+  const revision = text('revision');
+  return {
+    assetId,
+    kind: item.kind,
+    mimeType,
+    ...(fileName ? { fileName } : {}),
+    ...(label ? { label } : {}),
+    ...(revision ? { revision } : {}),
+  };
+}
+
 /** Normalize authored choices; the reserved Other entry is never caller-authored. */
 export function parseQuestionOptions(value: string): ProjectQuestionOption[] {
   const options = parseDecisionOptions(value);
@@ -111,6 +141,9 @@ export function parseQuestionOptions(value: string): ProjectQuestionOption[] {
       ...(raw[index].recommended === undefined
         ? {}
         : { recommended: raw[index].recommended as boolean }),
+      ...(raw[index].media === undefined
+        ? {}
+        : { media: parseQuestionMedia(raw[index].media) }),
     };
   });
 }

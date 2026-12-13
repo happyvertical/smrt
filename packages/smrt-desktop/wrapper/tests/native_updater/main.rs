@@ -9,6 +9,9 @@
 #[path = "../../src/app.rs"]
 mod app;
 #[cfg(target_os = "macos")]
+#[path = "../../src/appearance.rs"]
+mod appearance;
+#[cfg(target_os = "macos")]
 #[path = "../../src/cloud.rs"]
 mod cloud;
 #[cfg(target_os = "macos")]

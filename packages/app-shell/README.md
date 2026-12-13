@@ -115,10 +115,12 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `GET /api/shell/approvals?status=` | | `{ approvals: ApprovalView[], pending }`; `status` is `pending`, `approved`, `denied` or `failed` |
 | `POST /api/shell/approvals/<id>` | `{ approve: boolean }` | `{ id, status: 'approved'\|'denied'\|'failed', result?, error? }`; 404 unknown, 409 already decided |
 | `GET /api/shell/records/<Model>?limit=` | | `{ records: object[] }` |
+| `GET /api/shell/records/<Model>?search=1&q=<value>` | | Exact search page `{ rows, references, total, page }` with at most 25 rows. Optional `searchField`, one-based `page`, `sort=field:asc\|desc`, `where=field:id`, and `locale`. |
 | `GET /api/shell/records/<Model>?field=&equals=&limit=` | | The related records of one record: `{ records, total, truncated }` for the rows whose link field equals the id (`records` newest first by the model's main date field, else creation time, capped at `limit`; `total` counts matches among the first 1000 rows, `truncated` when that scan hit its limit). Owner only, one named copy; no new SQL |
 | `POST /api/shell/records/<Model>` | the record's fields | 201 the record |
 | `GET /PUT /api/shell/records/<Model>/<id>` | PUT: changed fields | the record |
 | `DELETE /api/shell/records/<Model>/<id>` | | live: **202** `PendingApproval`, nothing is deleted until approved; draft: **200** `{ deleted: id }` |
+| `GET /m/<Model>?searchField=<field>&q=<value>&page=<n>&sort=<field>:<direction>` | | Search readable records of an app-owned model, using a visible own text, choice, or integer field. Page and sort are optional. The list shows the exact total and up to 25 results per page. An existing `where` link filter also applies. |
 | `GET /m/<Model>?where=<field>:<id>` and `/m/<Model>/new?with=<field>:<id>` | | Pages: the table filtered to the records linked to one record, and a new-record form with that link field set (saving returns to the linked record). Only a visible link field and a plain id are honored |
 | `/api/app/<route>` (any method; copy in the `x-shell-target` header) | as the app's REST | the app's generated REST (`/api/app/chores` is the app's `/api/chores`); `DELETE` answers **202** `PendingApproval`; only the app's own collection routes are served (`sync/apply`, `_changes`, `_events` and unknown collections are 404) |
 | `GET /reports`, `GET /reports/<name>` | | Saved report list and live result in the owner's saved copy; sidebar group appears when reports exist |
@@ -127,6 +129,30 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/reports/<name>` | `{ action: 'rename', label }` (display label) or `{ action: 'rename', to }` (definition key) or `{ action: 'remove' }` | Existing builder result or pending approval; live structure is frozen during a draft |
 | `GET /api/events` | | server-sent events |
 | `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
+
+Record search accepts a literal substring for text, matched after NFC normalization
+and lowercasing. Accents remain significant, and `%` and `_` are ordinary
+characters. Choices match the selected value exactly. Integer queries match a
+signed JavaScript-safe whole number. Queries may contain up to 400 characters.
+Sort applies to the full result, with the model's main date and creation time
+as tie-breakers, followed by record ID. Reference columns sort by labels the
+caller can read and use the ID when there is no readable target. When search
+exceeds its runtime or ranking limits, the page shows an error and leaves the
+search available to retry.
+
+For REST search, use `search=1` with the search parameters above. The MCP
+catalog lists `<model>_search` for each app-owned model the caller can search.
+If a custom tool already uses that name, the search tool uses
+`<model>_search_records`. MCP accepts `query`, optional `field`, `page`, `locale`,
+`sort: { field, direction }`, and `where: { field, id }`. Both default to the
+visible label/text field when available, page 1, the model's default sort,
+and English collation. Both restrict search to the owner's or staff caller's
+readable records. Guests can still browse under their existing grants.
+
+The model page keeps its capped browse list and uses the shared DataTable for
+explicit searches. When updating the browse table under #6168, preserve the
+search table's manual paging and sorting, exact matching count, and stable
+record IDs.
 
 `PendingApproval = { status: 'pending_approval', approvalId, summary, preview }`.
 `ApprovalView = { id, status, summary, preview, action, requestedBy, decidedBy, decidedAt, result, createdAt }`
@@ -193,10 +219,18 @@ Owner session required on all of them (401/403); the POST is same-origin.
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /api/assistant/status` | | `{ configured: boolean, engine?, engineLabel?, code?, message?, action? }`; never a key, provider, endpoint or path. `engine` is `api`, `claude-code`, `codex` or `chatgpt`. `code` is `assistant_not_configured` (no API key), `assistant_provider_refused` (subscription provider configured), `ai_unavailable` (inference off), `agent_cli_missing` or `agent_cli_signed_out` (a local CLI engine that is not ready), `chatgpt_signed_out` (Sign in with ChatGPT not done); `action` is the link that fixes it |
+| `GET /api/assistant/status` | | `{ configured: boolean, engine?, engineLabel?, code?, message?, action?, setupPending? }`; never a key, provider, endpoint or path. `engine` is `api`, `claude-code`, `codex` or `chatgpt`. `code` is `assistant_not_configured` (no API key), `assistant_provider_refused` (subscription provider configured), `ai_unavailable` (inference off), `agent_cli_missing` or `agent_cli_signed_out` (a local CLI engine that is not ready), `chatgpt_signed_out` (Sign in with ChatGPT not done); `action` is the link that fixes it |
 | `GET /api/assistant/threads` | | `{ threads: { id, title, updatedAt }[] }` newest first |
 | `GET /api/assistant/threads/<id>` | | `{ thread, messages: ThreadMessage[] }`; 404 for a missing or foreign thread |
 | `POST /api/assistant/turn` | `{ message, threadId? }` | `text/event-stream`, `event: turn`, JSON `TurnEvent` (below). **503** `{ type: 'unavailable', configured: false, code, error }` when the assistant cannot run; 409 while another turn is running |
+| `POST /api/assistant/turn` | `{ setup: 'blank' }` | `{ thread, messages }` for the owner's Start blank greeting, **204** if an existing app or conversation takes precedence, or **409** before the owner completes Start blank |
+
+Start blank saves a single **App setup** greeting in a new conversation and
+asks what the owner wants to build. It is available with the assistant
+offline. Setup requests repeated after a reload return the same conversation.
+The transcript marks the greeting with `source: 'blank-setup'`, and the
+owner's first typed message carries setup context to the engine. Earlier
+stored messages retain their existing attribution.
 
 `TurnEvent` (`src/lib/assistant/events.ts`): `thread {threadId}`, `text {delta}`,
 `tool_call {id,name,args}`, `tool_result {id,name,ok,summary}`,
@@ -356,21 +390,32 @@ Product names appear as plain text, no logos.
 
 ## Onboarding
 
-`/welcome` (owner only; an owner with an empty app who has not finished or
-skipped it is sent there once): **1. Connect your AI** (Use Claude Code,
-Sign in with ChatGPT, plus Advanced: the full inference setup at
-`/settings/inference`, which links back; Codex is an advanced option under
-Settings > Assistant, not on this page) and **2. How do you want to start?** (Fresh: an empty app with the
-assistant dock open; From a spreadsheet). Skippable. Finished
-or skipped is stored as `onboarding` in the `assistant` preference
-(`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses;
-not a member of the `inference` payload, which the settings panel replaces whole,
-and not a tier target of core's inference model). **Settings > Assistant**
-(`/settings/assistant`) switches engine and re-opens the steps. JSON routes
-(owner only, same-origin writes): `GET /api/shell/onboarding[?fresh=1]`,
-`POST /api/shell/onboarding/{connect,engine,complete,skip}`, and
-`GET`/`POST /api/shell/onboarding/chatgpt` (start, sign-out, model;
-`lib/server/onboarding.ts`).
+`/welcome` is owner-only. Desktop owners with an empty app go there until they
+finish or skip it. Choose a look, connect AI, then start from blank, a template,
+or an Excel workbook. Hosted owners can open Welcome explicitly. They use the
+hosted API connection and can start from blank or a template.
+
+A template starts one waiting card. Welcome compares the checked card and
+generation before using the ordinary owner Apply route. When other changes
+already wait, adding a template leaves those changes and onboarding intact.
+Back returns to the Start choices. The Changes waiting link opens the owner's
+review page, where the owner can apply or discard waiting work before returning
+to Welcome. Picking Blank or Skip in another tab cancels Welcome's automatic
+Apply and leaves the card available for manual review. After a template is
+queued, the wizard can reopen that choice from the saved attempt. It finishes
+only after the server verifies the corresponding publish. A retry after Apply or
+a failed completion write recognizes that same publish, even if the template was
+removed from the catalog, and leaves later waiting changes in place.
+
+The outcome is stored as `onboarding` in the `assistant` preference
+(`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses).
+Settings > Assistant switches the engine and reopens Welcome. JSON routes are
+owner-only with same-origin writes. `GET /api/shell/onboarding[?fresh=1]`
+reports state, `POST /api/shell/onboarding/{connect,engine,complete,skip}`
+accepts choices, and `GET`/`POST /api/shell/onboarding/chatgpt` manages sign-in
+and the model. Welcome uses `POST /api/shell/templates` with the catalog id and
+`surface: 'welcome'`. It completes with `start: 'template'` and the
+server-issued attempt after Apply.
 
 ## Changes waiting (the shell)
 
@@ -549,6 +594,26 @@ menu, `/help/<chapter>` pages (owner only) and registers the assistant's
 every call. With no directory, or none holding a chapter, there is no Help area,
 no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
 
+## Product theme and the owner's look
+
+A product sets its default preset with `SMRT_APP_SHELL_THEME` (`smrt`,
+`material`, `studio`, `glass`, `native` or `happyvertical`). It can also set
+`SMRT_APP_SHELL_THEME_PALETTE` and `SMRT_APP_SHELL_THEME_SCHEME`. Desktop
+bundles derive these variables from `theme` in `smrt-desktop.json`. Unset
+values default to the smrt preset, the preset's colours and the computer's
+colour scheme. The layout resolves the owner's saved choice on the server
+and applies it in an inline script before first paint.
+
+The first welcome step ("Choose a look") and Settings > Appearance let the
+owner choose a preset, a palette and Light / Dark / Match my computer. Default
+clears the palette pick and restores the product or preset colours, including
+Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
+`GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
+relaunch on a different port, the owner preference takes priority over the
+product default and the browser cache, even if browser storage is unavailable.
+Appearance saves are sent one at a time so a rapid return to Default survives
+reopening the app.
+
 ### Ask Help on desktop
 
 Ask Help is an explicit action in the existing Help pages in the local
@@ -597,11 +662,11 @@ failure leaves the chapters browsable. The general assistant retains
 
 ## Product accent
 
-A product sets one accent colour: `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and
-an optional `SMRT_APP_SHELL_ACCENT_DARK` (smrt-desktop sets them from `accent`
-and `accentDark`). It is a restrained accent, not a theme: primary buttons,
-links, focus rings, the selected nav item and the attention count. Backgrounds,
-surfaces, text and borders stay on the shell's neutral palette. The layout adds
+A product can set `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and an optional
+`SMRT_APP_SHELL_ACCENT_DARK`. Desktop bundles set these from `accent` and
+`accentDark`. The accent applies to primary buttons, links, focus rings, the
+selected nav item and the attention count until the owner picks a palette.
+With no product accent, these controls use the active theme. The layout adds
 CSS for the primary colour (buttons, links, focus rings, the attention count) and the selected navigation item's faint fill, for light and dark modes; every other container token (chat bubbles, chips, pills, labels) is pinned to the neutral palette. A colour that cannot
 reach WCAG AA text contrast (4.5:1) on the shell's surfaces in its mode is not
 used: light mode then keeps the shell default, dark mode uses a lighter shade of

@@ -39,6 +39,8 @@ import {
 } from '../objects/ChangeCard.ts';
 import { applySummary, CHANGES_WAITING_NAME } from '../ui/changes.ts';
 import { commandSummary, versionSummary } from '../ui/command-summary.ts';
+import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
+import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
 import {
   type ApplyNowInput,
   applyNowEligible,
@@ -74,6 +76,7 @@ import { publicChangeResult } from './results.ts';
 import { createTenantQueue } from './tenant-queue.ts';
 
 const WORKING_COPY_NAME = CHANGES_WAITING_NAME;
+const WELCOME_TEMPLATE_GROUP = 'welcome-template:';
 const DEPENDS_ON_REMOVED =
   'This change needs one you removed. Put that one back, or remove this one too.';
 const engine = createSqliteChangeEngine();
@@ -855,7 +858,9 @@ function viewOf(card: ChangeCard): ChangeCardView {
   return {
     id: card.id as string,
     position: Number(card.position),
-    group: card.cardGroup,
+    group: card.cardGroup.startsWith(WELCOME_TEMPLATE_GROUP)
+      ? ''
+      : card.cardGroup,
     source: card.source,
     summary: card.summary,
     ...(workbookTable ? { workbookTable } : {}),
@@ -1298,100 +1303,285 @@ export const settled = (): Promise<void> => serial(async () => {});
  * incrementally (no rebuild). A command that does not apply is refused and no
  * card is made.
  */
-export function addChangeCard(
+export async function addChangeCard(
   input: CardInput,
   author?: string,
 ): Promise<WaitingResult> {
-  return (async () => {
-    const owner = await assertOwner();
-    if (!input.commands.length)
-      throw new EngineError('a change needs a command', 'invalid');
-    return serial(async () => {
-      const batch = await ensureOpenBatch(owner);
-      const cards = await cardsOf(batch.id as string);
-      const hadActive = cards.some(isActive);
-      const host = hadActive
-        ? await workingCopy(batch, owner)
-        : await (async () => {
-            // First change: an empty working copy of live (or the adopted one).
-            const slot = await getDraftSlot();
-            if (slot && slot.id !== batch.draftId)
-              throw new EngineError(
-                `another draft ("${slot.name}") is open; finish or discard it first`,
-                'refused',
-              );
-            if (slot) return workingCopy(batch, owner);
-            const info = await startDraftWith(
-              ({ dir, store, live: base }) =>
-                engine.forkDraft(principalFor(owner, base.def), base, dir, {
-                  store,
-                }),
-              WORKING_COPY_NAME,
-              owner.id,
-            );
-            await setBatchDraft(batch, info.id);
-            const fresh = await getDraftSlot();
-            if (!fresh?.host)
-              throw new EngineError('the working copy did not open', 'refused');
-            return fresh.host;
-          })();
-      const live = await getHost();
-      await syncFreeze(true);
-      const before = structuredClone(host.def);
-      let last: ChangeResult | null = null;
-      const summaries: string[] = [];
-      const madeVersions: number[] = [];
-      try {
-        for (const command of input.commands) {
-          const prior = structuredClone(host.def);
-          last = (await host.execute(principalFor(owner, host.def), command, {
-            author: author ?? owner.id,
-          })) as ChangeResult;
-          madeVersions.push(last.version);
-          summaries.push(commandSummary(command, prior, host.def));
-        }
-      } catch (e) {
-        // A card of several commands may have half applied: restore the copy.
-        if (input.commands.length > 1 && hadActive)
-          await rebuild(batch, owner).catch(() => {});
-        else if (input.commands.length > 1)
-          await rebuild(batch, owner).catch(() => {});
-        else if (!hadActive) await rebuild(batch, owner).catch(() => {});
-        throw e;
-      }
-      void before;
-      const card = await (await cardsColl()).create({
-        batchId: batch.id as string,
-        position: await nextPosition(batch),
-        cardGroup: input.group ?? '',
-        source: input.source,
-        commands: JSON.stringify(input.commands),
-        draftVersions: JSON.stringify(madeVersions),
-        summary: input.summary ?? summaries.join('; '),
-        status: 'active',
-        revision: 1,
-        threadId: input.threadId ?? '',
-        messageId: input.messageId ?? '',
-        createdBy: owner.id,
-        createdAt: new Date().toISOString(),
-      });
-      await card.save();
-      if (!batch.baseVersion || Number(batch.baseVersion) < 0) {
-        batch.baseVersion = live.version;
-      }
-      await bump(batch);
-      scheduleChecks(batch, owner);
-      const count = (await cardsOf(batch.id as string)).filter(isActive).length;
-      emit(batch, 'changed', count);
+  const owner = await assertOwner();
+  return serial(() => appendCard(owner, input, author));
+}
+
+/** Append under the tenant changes lock. */
+async function appendCard(
+  owner: Principal,
+  input: CardInput,
+  author?: string,
+): Promise<WaitingResult> {
+  if (!input.commands.length)
+    throw new EngineError('a change needs a command', 'invalid');
+  const batch = await ensureOpenBatch(owner);
+  const cards = await cardsOf(batch.id as string);
+  const hadActive = cards.some(isActive);
+  const host = hadActive
+    ? await workingCopy(batch, owner)
+    : await (async () => {
+        // First change: an empty working copy of live (or the adopted one).
+        const slot = await getDraftSlot();
+        if (slot && slot.id !== batch.draftId)
+          throw new EngineError(
+            `another draft ("${slot.name}") is open; finish or discard it first`,
+            'refused',
+          );
+        if (slot) return workingCopy(batch, owner);
+        const info = await startDraftWith(
+          ({ dir, store, live: base }) =>
+            engine.forkDraft(principalFor(owner, base.def), base, dir, {
+              store,
+            }),
+          WORKING_COPY_NAME,
+          owner.id,
+        );
+        await setBatchDraft(batch, info.id);
+        const fresh = await getDraftSlot();
+        if (!fresh?.host)
+          throw new EngineError('the working copy did not open', 'refused');
+        return fresh.host;
+      })();
+  const live = await getHost();
+  await syncFreeze(true);
+  const before = structuredClone(host.def);
+  let last: ChangeResult | null = null;
+  const summaries: string[] = [];
+  const madeVersions: number[] = [];
+  try {
+    for (const command of input.commands) {
+      const prior = structuredClone(host.def);
+      last = (await host.execute(principalFor(owner, host.def), command, {
+        author: author ?? owner.id,
+      })) as ChangeResult;
+      madeVersions.push(last.version);
+      summaries.push(commandSummary(command, prior, host.def));
+    }
+  } catch (e) {
+    // A card of several commands may have half applied: restore the copy.
+    if (input.commands.length > 1 && hadActive)
+      await rebuild(batch, owner).catch(() => {});
+    else if (input.commands.length > 1)
+      await rebuild(batch, owner).catch(() => {});
+    else if (!hadActive) await rebuild(batch, owner).catch(() => {});
+    throw e;
+  }
+  void before;
+  const card = await (await cardsColl()).create({
+    batchId: batch.id as string,
+    position: await nextPosition(batch),
+    cardGroup: input.group ?? '',
+    source: input.source,
+    commands: JSON.stringify(input.commands),
+    draftVersions: JSON.stringify(madeVersions),
+    summary: input.summary ?? summaries.join('; '),
+    status: 'active',
+    revision: 1,
+    threadId: input.threadId ?? '',
+    messageId: input.messageId ?? '',
+    createdBy: owner.id,
+    createdAt: new Date().toISOString(),
+  });
+  await card.save();
+  if (!batch.baseVersion || Number(batch.baseVersion) < 0) {
+    batch.baseVersion = live.version;
+  }
+  await bump(batch);
+  scheduleChecks(batch, owner);
+  const count = (await cardsOf(batch.id as string)).filter(isActive).length;
+  emit(batch, 'changed', count);
+  return {
+    waiting: true as const,
+    cardId: card.id as string,
+    count,
+    result: publicChangeResult(last as ChangeResult),
+    summary: card.summary,
+  };
+}
+
+const otherChangesWait = () =>
+  new EngineError(
+    'Other changes are waiting. Review or discard them first, then add the template.',
+    'refused',
+  );
+
+/** Recognize only this operation's unmodified card in a still-current publish. */
+async function welcomeTemplateApplied(owner: Principal, group: string) {
+  const cards = await (await cardsColl()).list({
+    where: { cardGroup: group, status: 'active', revision: 1 },
+  });
+  if (!cards.length) return false;
+  const live = await getHost();
+  const parents = new Map(
+    (await live.versions()).map(({ version, parent }) => [version, parent]),
+  );
+  const lineage = new Set<number>();
+  let version: number | null | undefined = live.version;
+  while (version != null && !lineage.has(version)) {
+    lineage.add(version);
+    version = parents.get(version);
+  }
+  const batchesColl = await batches();
+  for (const card of cards) {
+    const batch = await batchesColl.get(card.batchId);
+    if (
+      batch?.tenantId !== owner.tenantId ||
+      batch.status !== 'applied' ||
+      batch.undoneAt
+    )
+      continue;
+    const applied = readArray<number>(batch.appliedVersions).at(-1);
+    if (applied !== undefined && lineage.has(applied)) return true;
+  }
+  return false;
+}
+
+/** Return the exact pending publish when the wizard has no current catalog entry. */
+export async function publishedWelcomeAttempt(expected: string) {
+  const owner = await assertOwner();
+  return serial(async () => {
+    const { onboardingTemplate: attempt } = await asSettingsOwner(owner, () =>
+      assistantSettings().read(),
+    );
+    if (attempt !== expected) return null;
+    await syncBatch(owner);
+    return (await welcomeTemplateApplied(
+      owner,
+      WELCOME_TEMPLATE_GROUP + attempt,
+    ))
+      ? attempt
+      : null;
+  });
+}
+
+/** Find or stage the owner's exact Welcome template operation under the changes lock. */
+export async function prepareWelcomeTemplate(
+  id: string,
+  template: () => Pick<CardInput, 'commands' | 'summary'> | undefined,
+  { ready, priorAttempt }: { ready: boolean; priorAttempt?: string },
+) {
+  const owner = await assertOwner();
+  return serial(async () => {
+    const open = await syncBatch(owner);
+    const { onboardingTemplate: pending, completedOnboardingTemplate } =
+      await asSettingsOwner(owner, () => assistantSettings().read());
+    const matching = pending?.startsWith(`${id}:`) ? pending : null;
+    const known =
+      matching ??
+      (!pending &&
+      priorAttempt === completedOnboardingTemplate &&
+      priorAttempt?.startsWith(`${id}:`)
+        ? priorAttempt
+        : null);
+    if (
+      known &&
+      (await welcomeTemplateApplied(owner, WELCOME_TEMPLATE_GROUP + known))
+    )
+      return { status: 'applied' as const, attempt: known };
+    const active = open
+      ? (await cardsOf(open.id as string)).filter(isActive)
+      : [];
+    const card = matching
+      ? active.find(
+          (entry) =>
+            entry.cardGroup === WELCOME_TEMPLATE_GROUP + matching &&
+            Number(entry.revision) === 1,
+        )
+      : undefined;
+    if (open && matching && card) {
+      if (open.status === 'held' || active.length !== 1)
+        throw otherChangesWait();
+      // Card and batch are separate writes. If the card was saved before a
+      // stop, a batch with no prior check must still get its exact check.
+      if (open.checkState === 'none') await bump(open);
       return {
-        waiting: true as const,
-        cardId: card.id as string,
-        count,
-        result: publicChangeResult(last as ChangeResult),
-        summary: card.summary,
+        status: 'change_waiting' as const,
+        attempt: matching,
+        cardId: card.id,
       };
-    });
-  })();
+    }
+    const input = template();
+    if (!input) throw new EngineError('unknown template', 'not_found');
+    if (open?.status === 'held' || active.length) throw otherChangesWait();
+    if (!ready) throw new EngineError('Connect your AI first.', 'refused');
+    const attempt = matching ?? `${id}:${randomUUID()}`;
+    if (!matching)
+      await asSettingsOwner(owner, () =>
+        assistantSettings().write({ onboardingTemplate: attempt }),
+      );
+    // A stop before the card save may have left unrecorded draft commands.
+    // With no active cards the draft can be rebuilt without losing any work.
+    if (open?.draftId) await rebuild(open, owner);
+    try {
+      const added = await appendCard(owner, {
+        ...input,
+        source: 'api',
+        group: WELCOME_TEMPLATE_GROUP + attempt,
+      });
+      return {
+        status: 'change_waiting' as const,
+        attempt,
+        cardId: added.cardId,
+      };
+    } catch (error) {
+      // An explicit refusal before the card was saved leaves the previous
+      // choice alone. Storage failures retain the attempt for reconciliation.
+      if (error instanceof EngineError && !matching)
+        await asSettingsOwner(owner, () =>
+          assistantSettings().write({
+            onboardingTemplate: pending ?? undefined,
+          }),
+        );
+      throw error;
+    }
+  });
+}
+
+/** Save the owner's choice after the selected template was published, if any. */
+export async function finishOnboarding(
+  outcome: 'fresh' | 'skipped',
+  start?: 'blank' | { attempt: string },
+) {
+  const owner = await assertOwner();
+  return serial(() =>
+    asSettingsOwner(owner, async () => {
+      const settings = assistantSettings();
+      if (typeof start === 'object') {
+        await syncBatch(owner);
+        if (
+          !(await welcomeTemplateApplied(
+            owner,
+            WELCOME_TEMPLATE_GROUP + start.attempt,
+          ))
+        )
+          throw new EngineError(
+            'This template has not been applied.',
+            'refused',
+          );
+        const current = await settings.read();
+        if (current.onboardingTemplate !== start.attempt) {
+          if (
+            !current.onboardingTemplate &&
+            current.completedOnboardingTemplate === start.attempt
+          )
+            return;
+          throw new EngineError('Choose how to start again.', 'refused');
+        }
+      }
+      await settings.write({
+        onboarding: outcome,
+        onboardingStart: start === 'blank' ? 'blank' : undefined,
+        onboardingTemplate: undefined,
+        completedOnboardingTemplate:
+          typeof start === 'object' ? start.attempt : undefined,
+      });
+    }),
+  );
 }
 
 async function withCard(
@@ -2157,6 +2347,14 @@ export interface ApplyAction {
   digest: string;
   /** The engine's `replayDigest`, passed to `publishDraft` as its `expect`. */
   engineDigest: string;
+  /** Only Welcome's automatic Apply is bound to the still-current setup choice. */
+  welcomeAttempt?: string;
+}
+
+export interface ApplyRequestOptions {
+  generation?: unknown;
+  source?: unknown;
+  welcomeAttempt?: unknown;
 }
 
 /**
@@ -2218,6 +2416,33 @@ const REVIEW_AGAIN = (): EngineError =>
   );
 
 /**
+ * Must run inside the same changes queue as finishOnboarding. Manual Apply is
+ * independent of which Welcome choice the owner made.
+ */
+async function assertCurrentWelcomeApply(
+  owner: Principal,
+  attempt: string | undefined,
+  active: ChangeCard[],
+): Promise<void> {
+  if (attempt === undefined) return;
+  const { onboardingTemplate } = await asSettingsOwner(owner, () =>
+    assistantSettings().read(),
+  );
+  const [card] = active;
+  if (
+    onboardingTemplate !== attempt ||
+    active.length !== 1 ||
+    card.cardGroup !== WELCOME_TEMPLATE_GROUP + attempt ||
+    Number(card.revision) !== 1
+  )
+    throw new EngineError(
+      'Welcome has changed. Review the waiting changes before applying them.',
+      'refused',
+      { reason: 'changed' },
+    );
+}
+
+/**
  * Record the `apply-batch` Approval for the digest the owner reviewed (`expect`
  * is required). A fresh exact check must still produce that digest, else 409
  * (review again). Called only by `applyOwnBatch` (approvals.ts).
@@ -2225,7 +2450,7 @@ const REVIEW_AGAIN = (): EngineError =>
 export function requestApply(
   expect: unknown,
   requestedBy: string,
-  opts: { generation?: unknown; source?: unknown } = {},
+  opts: ApplyRequestOptions = {},
 ): Promise<PendingApproval> {
   return (async () => {
     const owner = await assertOwner();
@@ -2234,6 +2459,12 @@ export function requestApply(
         'expect must be the digest of the changes you reviewed',
         'invalid',
       );
+    const { welcomeAttempt } = opts;
+    if (
+      welcomeAttempt !== undefined &&
+      !isWelcomeTemplateAttempt(welcomeAttempt)
+    )
+      throw new EngineError('invalid template attempt', 'invalid');
     return serial(async () => {
       const batch = await syncBatch(owner);
       if (!batch || !(await cardsOf(batch.id as string)).some(isActive))
@@ -2247,6 +2478,7 @@ export function requestApply(
       checkGeneration(batch, opts.generation);
       const host = await workingCopy(batch, owner);
       const { check, digest, active } = await freshCheck(batch, owner, host);
+      await assertCurrentWelcomeApply(owner, welcomeAttempt, active);
       if (digest !== expect) {
         // Keep what the fresh check found, so the next state read shows the
         // digest the owner must review and a retry with it succeeds.
@@ -2291,6 +2523,7 @@ export function requestApply(
         generation: Number(batch.generation),
         digest,
         engineDigest: check.engineDigest as string,
+        ...(welcomeAttempt === undefined ? {} : { welcomeAttempt }),
       };
       const n = active.length;
       return requestApproval(
@@ -2338,8 +2571,9 @@ export function applyApproved(
         );
       if (Number(batch.generation) !== action.generation) throw REVIEW_AGAIN();
       const host = await workingCopy(batch, owner);
-      const { check, digest } = await freshCheck(batch, owner, host);
+      const { check, digest, active } = await freshCheck(batch, owner, host);
       if (digest !== action.digest) throw REVIEW_AGAIN();
+      await assertCurrentWelcomeApply(owner, action.welcomeAttempt, active);
       scheduler.cancel(batch.id as string);
       const result = await publishApproved(
         { draftId: action.draftId, digest: check.engineDigest as string },

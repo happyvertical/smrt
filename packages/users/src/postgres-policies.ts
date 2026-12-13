@@ -1,10 +1,16 @@
 /**
- * Postgres policy generation, without the rest of the package. A host that
- * keeps run-time models in an app schema loads this subpath to generate and
- * apply their row-level-security policies.
+ * PostgreSQL row-level-security policies and durable OAuth authority epochs.
  * @packageDocumentation
  */
 
+export {
+  buildPostgresOAuthAuthorityEpochMigration,
+  bumpPostgresOAuthAuthorityEpoch,
+  type PostgresOAuthAuthorityDimension,
+  type PostgresOAuthAuthorityEpochMigrationOptions,
+  type PostgresOAuthAuthorityEpochSource,
+  readPostgresOAuthAuthorityVersion,
+} from '@happyvertical/smrt-core/migrations';
 export {
   applyScopedPostgresPermissionPolicies,
   type GeneratePostgresPermissionSqlResult,

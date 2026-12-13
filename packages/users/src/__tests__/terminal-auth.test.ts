@@ -23,6 +23,7 @@ import {
   TerminalAuthRateLimitError,
   TerminalAuthService,
 } from '../services/TerminalAuthService.js';
+import { joinTenant } from './join-tenant.js';
 
 import { exerciseDeviceEnrollment } from './terminal-enrollment-fixture.js';
 
@@ -120,10 +121,16 @@ describe('TerminalAuthService', () => {
   it('approves a pending request and mints a session bound to the user', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinTenant(
+      { type: 'sqlite', url: dbPath },
+      user.id as string,
+      'tenant-1',
+    );
 
     const started = await service.createRequest('https://example.com');
 
     const approved = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id!, email: user.email },
       tenantId: 'tenant-1',
@@ -165,6 +172,7 @@ describe('TerminalAuthService', () => {
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
     await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: userId, email: user.email },
       tenantId: 'tenant-1',
@@ -212,6 +220,7 @@ describe('TerminalAuthService', () => {
     };
 
     const approved = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: userId, email: user.email },
       tenantId: 'tenant-1',
@@ -231,11 +240,13 @@ describe('TerminalAuthService', () => {
     const started = await service.createRequest('https://example.com');
 
     const first = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id!, email: user.email },
       tenantId: 'tenant-1',
     });
     const second = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id!, email: user.email },
       tenantId: 'tenant-1',
@@ -251,6 +262,7 @@ describe('TerminalAuthService', () => {
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
     await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: userId, email: user.email },
       tenantId: 'tenant-1',
@@ -260,6 +272,7 @@ describe('TerminalAuthService', () => {
     );
 
     const repeated = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: userId, email: user.email },
       tenantId: 'tenant-1',
@@ -279,6 +292,7 @@ describe('TerminalAuthService', () => {
     const approvals = await Promise.all(
       Array.from({ length: 8 }, () =>
         service.approveRequest({
+          withoutApproverSession: true,
           userCode: started.userCode,
           user: { id: userId, email: user.email },
           tenantId: 'tenant-1',
@@ -309,6 +323,7 @@ describe('TerminalAuthService', () => {
 
     await expect(
       service.approveRequest({
+        withoutApproverSession: true,
         userCode: started.userCode,
         user: { id: userId, email: user.email },
         tenantId: 'tenant-1',
@@ -326,6 +341,7 @@ describe('TerminalAuthService', () => {
 
     await expect(
       service.approveRequest({
+        withoutApproverSession: true,
         userCode: started.userCode,
         user: { id: '', email: '' },
         tenantId: 'tenant-1',
@@ -334,6 +350,7 @@ describe('TerminalAuthService', () => {
 
     await expect(
       service.approveRequest({
+        withoutApproverSession: true,
         userCode: started.userCode,
         user: { id: 'user-1', email: 'u@example.com' },
         tenantId: undefined,
@@ -378,8 +395,14 @@ describe('TerminalAuthService', () => {
   it('revokes a bearer session on destroy', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinTenant(
+      { type: 'sqlite', url: dbPath },
+      user.id as string,
+      'tenant-1',
+    );
     const started = await service.createRequest('https://example.com');
     const approved = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id!, email: user.email },
       tenantId: 'tenant-1',
@@ -418,6 +441,7 @@ describe('TerminalAuthService', () => {
 
     const fail = async () => {
       await limited.approveRequest({
+        withoutApproverSession: true,
         userCode: 'BOGUS-CODE-XXX',
         user: { id: user.id!, email: user.email },
         tenantId: 'tenant-1',
@@ -432,6 +456,7 @@ describe('TerminalAuthService', () => {
     const real = await limited.createRequest('https://example.com');
     await expect(
       limited.approveRequest({
+        withoutApproverSession: true,
         userCode: real.userCode,
         user: { id: user.id!, email: user.email },
         tenantId: 'tenant-1',
@@ -440,6 +465,7 @@ describe('TerminalAuthService', () => {
 
     try {
       await limited.approveRequest({
+        withoutApproverSession: true,
         userCode: real.userCode,
         user: { id: user.id!, email: user.email },
         tenantId: 'tenant-1',
@@ -466,6 +492,7 @@ describe('TerminalAuthService', () => {
     for (let i = 0; i < 2; i++) {
       await expect(
         limited.approveRequest({
+          withoutApproverSession: true,
           userCode: 'BOGUS-CODE',
           user: { id: user.id!, email: user.email },
           tenantId: 'tenant-1',
@@ -476,6 +503,7 @@ describe('TerminalAuthService', () => {
     // A successful approve must not reset failures in the current window.
     const started = await limited.createRequest('https://example.com');
     await limited.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id!, email: user.email },
       tenantId: 'tenant-1',
@@ -483,6 +511,7 @@ describe('TerminalAuthService', () => {
 
     await expect(
       limited.approveRequest({
+        withoutApproverSession: true,
         userCode: 'BOGUS-CODE',
         user: { id: user.id!, email: user.email },
         tenantId: 'tenant-1',
@@ -492,6 +521,7 @@ describe('TerminalAuthService', () => {
     // Replaying the known valid code cannot bypass the exhausted budget.
     await expect(
       limited.approveRequest({
+        withoutApproverSession: true,
         userCode: started.userCode,
         user: { id: user.id!, email: user.email },
         tenantId: 'tenant-1',
@@ -518,6 +548,7 @@ describe('TerminalAuthService', () => {
     const attempts = await Promise.allSettled(
       Array.from({ length: 10 }, (_, index) =>
         (index % 2 === 0 ? limited : secondLimited).approveRequest({
+          withoutApproverSession: true,
           userCode: 'BOGUS-PARALLEL-CODE',
           user: { id: user.id!, email: user.email },
           tenantId: 'tenant-1',
@@ -628,6 +659,7 @@ describe('TerminalAuthService', () => {
     ).mockRejectedValue(new Error('simulated limiter cleanup outage'));
 
     const approved = await service.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id, email: user.email },
       tenantId: 'tenant-1',
@@ -652,6 +684,7 @@ describe('TerminalAuthService', () => {
     for (let i = 0; i < 2; i++) {
       await expect(
         limited.approveRequest({
+          withoutApproverSession: true,
           userCode: 'BOGUS-CODE',
           user: { id: user.id!, email: user.email },
           tenantId: 'tenant-1',
@@ -662,6 +695,7 @@ describe('TerminalAuthService', () => {
     // Locked out immediately after the cap.
     await expect(
       limited.approveRequest({
+        withoutApproverSession: true,
         userCode: 'BOGUS-CODE',
         user: { id: user.id!, email: user.email },
         tenantId: 'tenant-1',
@@ -672,6 +706,7 @@ describe('TerminalAuthService', () => {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     const started = await limited.createRequest('https://example.com');
     const approved = await limited.approveRequest({
+      withoutApproverSession: true,
       userCode: started.userCode,
       user: { id: user.id!, email: user.email },
       tenantId: 'tenant-1',

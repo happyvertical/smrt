@@ -1,6 +1,9 @@
 // Assistant threads in shell.db. Every read and write is scoped to the owner's
 // user id, so a thread id from another user is a 404, never a leak.
+import { createHash } from 'node:crypto';
 import type { AIMessage, AIToolCall } from '@happyvertical/ai';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { englishTranslate } from '../../../i18n/translate.js';
 import type { ThreadMessage, ThreadSummary } from '../../assistant/events.ts';
 import { shownSummary } from '../../assistant/tool-summary.ts';
 import {
@@ -13,6 +16,7 @@ import {
   AssistantThreadCollection,
 } from '../../objects/AssistantThread.ts';
 import { getShellDb } from '../host.ts';
+import type { Principal } from '../owner.ts';
 
 /** Messages replayed to the model per turn (older ones stay stored). */
 export const HISTORY_MESSAGES = 40;
@@ -77,7 +81,8 @@ export interface NewMessage {
   meta?:
     | ThreadMessage['tool']
     | { cliSession: { tool: string; id: string } }
-    | { block: 'changes' };
+    | { block: 'changes' }
+    | { source: 'blank-setup' };
 }
 
 export async function appendMessage(
@@ -92,9 +97,26 @@ export async function appendMessage(
       limit: 1,
     })
   )[0];
+  const row = await insertMessage(
+    coll,
+    thread.id as string,
+    (last?.seq ?? 0) + 1,
+    message,
+  );
+  thread.updatedAt = new Date().toISOString();
+  await thread.save();
+  return row;
+}
+
+async function insertMessage(
+  coll: AssistantMessageCollection,
+  threadId: string,
+  seq: number,
+  message: NewMessage,
+): Promise<AssistantMessage> {
   const row = await coll.create({
-    threadId: thread.id as string,
-    seq: (last?.seq ?? 0) + 1,
+    threadId,
+    seq,
     role: message.role,
     content: message.content,
     toolCalls: message.toolCalls ? JSON.stringify(message.toolCalls) : '',
@@ -103,9 +125,98 @@ export async function appendMessage(
     createdAt: new Date().toISOString(),
   });
   await row.save();
-  thread.updatedAt = new Date().toISOString();
-  await thread.save();
   return row;
+}
+
+const SETUP_LABEL = englishTranslate('app_shell.assistant_panel.setup.label');
+const SETUP_GREETING = englishTranslate(
+  'app_shell.assistant_panel.setup.question',
+);
+
+function setupThreadId({ id, tenantId }: Principal): string {
+  const hash = createHash('sha256')
+    .update(JSON.stringify(['app-shell:blank-setup', tenantId, id]))
+    .digest('hex');
+  // UUIDv8: application-defined payload, RFC version and variant bits.
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+}
+
+/** The setup greeting only belongs in a new conversation. */
+export async function hasAssistantThread(ownerId: string): Promise<boolean> {
+  const threads = await (await threadsColl()).list({
+    where: { ownerId },
+    limit: 1,
+  });
+  return threads.length > 0;
+}
+
+export async function findSetupThread(
+  owner: Principal,
+): Promise<AssistantThread | null> {
+  return getThread(owner.id, setupThreadId(owner));
+}
+
+/** A strict insert on the stable id makes the greeting durable and retry-safe. */
+export async function createSetupThread(
+  owner: Principal,
+): Promise<AssistantThread | null> {
+  const db = await getShellDb();
+  if (typeof db.transaction !== 'function')
+    throw new Error('the shell database cannot run transactions');
+  const id = setupThreadId(owner);
+  try {
+    await db.transaction(async (tx) => {
+      const txDb = tx as unknown as DatabaseInterface;
+      const threads = await AssistantThreadCollection.create({ db: txDb });
+      if (
+        (await threads.list({ where: { ownerId: owner.id }, limit: 1 })).length
+      )
+        return;
+      const now = new Date().toISOString();
+      const thread = await threads.create({
+        id,
+        ownerId: owner.id,
+        title: SETUP_LABEL,
+        createdAt: now,
+        updatedAt: now,
+        _insertOnly: true,
+      });
+      await thread.save();
+      const messages = await AssistantMessageCollection.create({ db: txDb });
+      await insertMessage(messages, id, 1, {
+        role: 'assistant',
+        content: SETUP_GREETING,
+        meta: { source: 'blank-setup' },
+      });
+    });
+  } catch (error) {
+    // A competing transaction may have claimed the same setup thread first.
+    const existing = await findSetupThread(owner);
+    if (existing) return existing;
+    throw error;
+  }
+  return findSetupThread(owner);
+}
+
+function isSetupMessage(message: AssistantMessage): boolean {
+  return (
+    message.role === 'assistant' &&
+    parse<{ source?: string }>(message.meta)?.source === 'blank-setup'
+  );
+}
+
+/** Ground the first owner reply with trusted setup context. */
+export async function isFirstSetupTurn(
+  owner: Principal,
+  thread: AssistantThread,
+): Promise<boolean> {
+  if (thread.id !== setupThreadId(owner)) return false;
+  const messages = await (await messagesColl()).list({
+    where: { threadId: thread.id },
+    orderBy: 'seq ASC',
+    limit: 2,
+  });
+  return messages.length === 1 && isSetupMessage(messages[0]);
 }
 
 async function rows(threadId: string): Promise<AssistantMessage[]> {
@@ -150,6 +261,7 @@ export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
       seq: m.seq,
       role: m.role,
       content: m.role === 'tool' ? '' : m.content,
+      ...(isSetupMessage(m) ? { source: 'blank-setup' } : {}),
       ...(m.role === 'tool' && tool
         ? {
             tool: {
@@ -180,6 +292,7 @@ export async function historyFor(threadId: string): Promise<AIMessage[]> {
   const asked = new Set<string>();
   const out: AIMessage[] = [];
   for (const m of all) {
+    if (isSetupMessage(m)) continue;
     if (m.role === 'user') out.push({ role: 'user', content: m.content });
     else if (m.role === 'assistant') {
       const calls = (parse<AIToolCall[]>(m.toolCalls) ?? []).filter((c) =>

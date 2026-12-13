@@ -528,3 +528,144 @@ describe.each([
     );
   });
 });
+
+describe('onboarding: ChatGPT, a local model or an API key', () => {
+  const servers = [
+    {
+      id: 'ollama',
+      label: 'Ollama',
+      address: 'localhost:11434',
+      available: true,
+    },
+    {
+      id: 'lemonade',
+      label: 'Lemonade',
+      address: 'localhost:13305',
+      available: false,
+    },
+  ];
+  function simpleClient(info: ConnectAiState, found = servers) {
+    const api = client(info);
+    api.localServers = vi.fn(async () => ({ servers: found, active: null }));
+    api.useLocalServer = vi.fn(async () => {});
+    return api;
+  }
+  const show = (api: ConnectAiClient) =>
+    render(ConnectAi, {
+      props: {
+        client: api,
+        apiKeyHref: '/settings/inference?from=welcome',
+        presentation: 'compact',
+      },
+    });
+
+  it('shows only the three choices: no CLI rows, no trust paragraph, no status line', async () => {
+    const { container } = show(simpleClient(state()));
+    const button = await screen.findByRole('button', {
+      name: 'Continue with ChatGPT',
+    });
+    expect(button).toHaveAttribute('data-oai-siwc-button');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(
+      await screen.findByRole('button', { name: /Ollama\s+localhost:11434/ }),
+    ).toBeInTheDocument();
+    // Only what is detected shows: Lemonade is not running here.
+    expect(screen.queryByRole('button', { name: /Lemonade/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Use an API key' }),
+    ).toHaveAttribute('href', '/settings/inference?from=welcome');
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/Claude Code|Codex|Nothing connected yet/);
+    expect(container.querySelector('details')).toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
+  it('a local button binds that server', async () => {
+    const info = state();
+    const api = simpleClient(info);
+    const user = userEvent.setup();
+    show(api);
+    await user.click(
+      await screen.findByRole('button', { name: /Ollama\s+localhost:11434/ }),
+    );
+    expect(api.useLocalServer).toHaveBeenCalledWith(
+      'ollama',
+      expect.any(AbortSignal),
+    );
+    expect(await screen.findByText('Using Ollama.')).toBeInTheDocument();
+  });
+
+  it('with nothing detected the Local Models section is hidden', async () => {
+    show(
+      simpleClient(
+        state(),
+        servers.map((server) => ({ ...server, available: false })),
+      ),
+    );
+    await screen.findByRole('button', { name: 'Continue with ChatGPT' });
+    expect(screen.queryByText('Local Models')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ollama/ })).toBeNull();
+  });
+
+  it.each([
+    true,
+    false,
+  ])('waits for verified sign-in before reporting readiness (browser opened: %s)', async (opened) => {
+    const info = state();
+    const api = simpleClient(info);
+    const authorizationUrl = 'https://auth.openai.com/fixture';
+    vi.mocked(api.state).mockImplementation(async () => structuredClone(info));
+    vi.mocked(api.startChatGPT).mockImplementation(async () => {
+      info.chatgpt.signingIn = true;
+      return opened ? { opened } : { opened, authorizationUrl };
+    });
+    vi.mocked(api.choose).mockImplementation(async () => {
+      info.engine = 'chatgpt';
+      info.configured = true;
+    });
+    const onchange = vi.fn();
+    render(ConnectAi, {
+      client: api,
+      presentation: 'compact',
+      apiKeyHref: '/settings',
+      onchange,
+      pollMs: 250,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Continue with ChatGPT' }),
+    );
+    const linkName = /Open the ChatGPT sign-in page/;
+    if (opened) {
+      expect(
+        await screen.findByText(
+          /Finish signing in with ChatGPT in your browser/,
+        ),
+      ).toBeVisible();
+      expect(screen.queryByRole('link', { name: linkName })).toBeNull();
+    } else {
+      expect(
+        await screen.findByRole('link', { name: linkName }),
+      ).toHaveAttribute('href', authorizationUrl);
+      expect(
+        await screen.findByText(/Open the ChatGPT sign-in page below/),
+      ).toBeVisible();
+    }
+    expect(api.choose).not.toHaveBeenCalled();
+    expect(onchange).toHaveBeenLastCalledWith(info, false);
+
+    info.chatgpt = { signedIn: true, signingIn: false };
+    await waitFor(() => expect(onchange).toHaveBeenLastCalledWith(info, true));
+    expect(api.choose).toHaveBeenCalledExactlyOnceWith(
+      'chatgpt',
+      expect.any(AbortSignal),
+    );
+    expect(screen.queryByRole('link', { name: linkName })).toBeNull();
+  });
+
+  it('keeps the full list for a host that cannot list local servers', async () => {
+    const api = client(state());
+    const { container } = show(api);
+    expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+    expect(container.querySelector('[data-oai-siwc-button]')).toBeNull();
+  });
+});

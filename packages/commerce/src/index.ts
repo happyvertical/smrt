@@ -409,6 +409,11 @@ export {
   Vendor,
   WholesaleOrder,
 } from './models/index.js';
+export {
+  ProcurementRfqInvitationRecord,
+  ProcurementRfqRecord,
+  ProcurementRfqRevisionRecord,
+} from './models/ProcurementRfq.js';
 export { PurchasePriceObservation } from './models/PurchasePriceObservation.js';
 export {
   assertIntegerMinorUnits,
@@ -473,6 +478,8 @@ export {
   savePartyContacts,
   validatePartyContactRows,
 } from './party-contacts.js';
+export * from './procurement-rfq.js';
+export * from './procurement-rfq-types.js';
 export {
   type QuickBooksPilotAcceptance,
   type QuickBooksPilotInvoiceEvidence,

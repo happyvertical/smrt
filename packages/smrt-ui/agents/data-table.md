@@ -3,6 +3,11 @@
 Module notes for `DataTable` (`src/components/data/`, `./data`). Package
 orientation is in [../AGENTS.md](../AGENTS.md).
 
+The theme sets cell block padding and the minimum body row height for regular
+tables. Virtualized tables retain fixed-height rows in CSS pixels. Their
+`virtualization.rowHeight` sizes the rendered rows and the scroll spacers, so
+callers must choose a height that accommodates their cell content.
+
 ## Footer rows
 
 Three ways to put rows under the data, all outside the selectable,

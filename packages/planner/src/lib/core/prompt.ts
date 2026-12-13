@@ -56,10 +56,18 @@ function indexOf(catalog: PromptCatalog): MatchIndex {
 
 /** The snapshot's theme as the setting the prompt describes. */
 function themeOf(snapshot: PlanSnapshot): ThemeSetting | undefined {
-  const { preset, primary, colorScheme, borderRadius, density, contrast } =
-    snapshot.theme;
+  const {
+    preset,
+    palette,
+    primary,
+    colorScheme,
+    borderRadius,
+    density,
+    contrast,
+  } = snapshot.theme;
   const theme: ThemeSetting = {};
   if (preset) theme.preset = preset;
+  if (palette) theme.palette = palette;
   if (primary) theme.custom = { primary };
   if (colorScheme && colorScheme !== 'system') {
     theme.colorScheme = colorScheme as ColorSchemeSetting;

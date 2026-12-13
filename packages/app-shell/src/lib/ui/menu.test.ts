@@ -25,6 +25,7 @@ describe('user menu', () => {
     expect(userMenuItems(0).map((i) => [i.label, i.href])).toEqual([
       ['Approvals', '/approvals'],
       ['History', '/history'],
+      ['New from template', '/templates'],
       ['Import workbook', '/import'],
     ]);
   });
@@ -42,6 +43,7 @@ describe('user menu', () => {
     expect(userMenuItems(0).map((i) => i.id)).toEqual([
       'approvals',
       'history',
+      'templates',
       'import',
     ]);
     const some = userMenuItems(0, { attention: 4 });
@@ -49,6 +51,7 @@ describe('user menu', () => {
       'attention',
       'approvals',
       'history',
+      'templates',
       'import',
     ]);
     expect(some[0]).toMatchObject({ href: '/attention', badge: 4 });

@@ -13,10 +13,13 @@ import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { Membership } from '../models/Membership.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
+  SESSION_NEVER_EXPIRES,
   type Session,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import type { User } from '../models/User.js';
 import {
@@ -45,7 +48,10 @@ export interface SessionContext {
     membershipId: string | null;
     inheritedFromTenantId: string | null;
   } | null;
-  /** Tenant ID from session (if any) */
+  /**
+   * Tenant ID from session (if any). `loadSessionContext` sets it only while
+   * the user holds an active membership there, direct or inherited.
+   */
   tenantId: string | null;
   /** Session ID */
   sessionId: string;
@@ -81,6 +87,10 @@ export interface SessionContext {
    * Decide with `requireRecentAuthentication`, never by reading this alone.
    */
   reauthenticatedAt?: Date | null;
+  /** When the session ends unless renewed; `loadSessionContext` sets it. */
+  expiresAt?: Date;
+  /** True for a session that does not expire (it can still be revoked). */
+  neverExpires?: boolean;
 }
 
 /**
@@ -130,8 +140,11 @@ function withoutStepUpIntent(
  * Options for SessionService
  */
 export interface SessionServiceOptions extends SmrtClassOptions {
-  /** Default session TTL in seconds (default: 7 days) */
-  defaultTTL?: number;
+  /**
+   * Lifetime of sessions this service mints and renews, in seconds, or the
+   * explicit `'never'` (default: 7 days).
+   */
+  defaultTTL?: SessionTtl;
   /** Cookie name (default: 'sid') */
   cookieName?: string;
   /** Whether to auto-extend sessions on access (default: false) */
@@ -172,12 +185,16 @@ export class SessionService {
   private membershipCollection!: MembershipCollection;
   private tenantCollection!: TenantCollection;
   private permissionResolver!: PermissionResolver;
-  private defaultTTL: number;
+  private defaultTTL: SessionTtl;
   private autoExtend: boolean;
 
   constructor(options: SessionServiceOptions) {
     this.options = options;
-    this.defaultTTL = options.defaultTTL ?? DEFAULT_SESSION_TTL;
+    this.defaultTTL =
+      options.defaultTTL === undefined
+        ? DEFAULT_SESSION_TTL
+        : options.defaultTTL;
+    assertSessionTtlConfig(this.defaultTTL, 'defaultTTL');
     this.autoExtend = options.autoExtend ?? false;
   }
 
@@ -222,7 +239,17 @@ export class SessionService {
   /**
    * Load full session context (user + permissions)
    *
-   * Returns null if session is invalid or user doesn't exist
+   * Returns null if session is invalid or user doesn't exist.
+   *
+   * A session bound to a tenant also loads as null while its user (or, for a
+   * layered session, its parent's user) holds no active membership there,
+   * direct or inherited from an ancestor (#6044). Nothing is recorded or
+   * renewed for it. Removing or suspending a `Membership` also revokes the
+   * sessions of that tenant for good; this check is the backstop for any other
+   * loss, whose sessions validate again if access returns. It deliberately
+   * does not load without a tenant:
+   * optional tenant scoping does not filter when there is no tenant context.
+   * Use {@link isSessionTenantRefused} to tell this from an invalid session.
    */
   async loadSessionContext(sessionId: string): Promise<SessionContext | null> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -262,6 +289,7 @@ export class SessionService {
         const parentUser = await this.userCollection.get(parentSession.userId);
         if (!parentUser?.isActive() || !parentUser.canHoldSession())
           return null;
+        if (!(await this.holdsTenant(parentSession))) return null;
         parent = {
           sessionId: parentSession.id as string,
           userId: parentSession.userId,
@@ -269,6 +297,10 @@ export class SessionService {
           authMethod: parentSession.authMethod,
         };
       }
+
+      // Decided before activity is persisted, so a session that cannot load
+      // for its tenant is never kept alive by use (#6044).
+      if (!(await this.holdsTenant(session))) return null;
 
       // Activity persistence can conflict-reload the instance. Establish the
       // authorization snapshot only after that reload has converged.
@@ -297,6 +329,10 @@ export class SessionService {
           tenantId,
           { membership: resolvedMembership },
         );
+        // The membership can end, or the activity reload can move the row to
+        // another tenant, after the check above. Ancestor-read permissions
+        // select no membership and do not carry a session tenant.
+        if (result.membershipId === null) return null;
         permissions = Array.from(result.permissions);
         tenantAuthorization = {
           membershipId: result.membershipId,
@@ -330,9 +366,60 @@ export class SessionService {
         parent,
         permissionCeiling,
         reauthenticatedAt: current.getReauthenticatedAt(),
+        expiresAt: current.expiresAt,
+        neverExpires: current.isNeverExpiring(),
       };
     }
     return null;
+  }
+
+  /**
+   * Whether a stored, unexpired session (live, or revoked when the membership
+   * ended) belongs to a tenant (or has a parent in one) that is no longer
+   * covered by an active or inherited membership. For callers that must not
+   * treat such a caller as anonymous. Records no activity.
+   */
+  async isSessionTenantRefused(sessionId: string): Promise<boolean> {
+    const session = await this.unexpiredSession(sessionId);
+    if (!session) return false;
+    if (!(await this.holdsTenant(session))) return true;
+    if (!session.isLayered()) return false;
+    const parent = await this.unexpiredSession(
+      session.parentSessionId as string,
+    );
+    if (!parent) return false;
+    if (!(await this.holdsTenant(parent))) return true;
+    // A revoked layer with a cleared tenant was revoked for its parent's.
+    if (session.tenantId || !session.isRevoked()) return false;
+    const { userId } = session;
+    return !(await this.holdsTenant({ userId, tenantId: parent.tenantId }));
+  }
+
+  private async unexpiredSession(sessionId: string): Promise<Session | null> {
+    const live = await this.sessionCollection.findValidSession(sessionId);
+    if (live) return live;
+    const stored = await this.sessionCollection.get(sessionId);
+    return stored?.isRevoked() && !stored.isExpired() ? stored : null;
+  }
+
+  /** Whether the session names no tenant, or one its user holds. */
+  private async holdsTenant(
+    session: Pick<Session, 'userId' | 'tenantId'>,
+  ): Promise<boolean> {
+    const { userId, tenantId } = session;
+    if (!tenantId) return true;
+    const direct = await this.membershipCollection.findByUserAndTenant(
+      userId,
+      tenantId,
+    );
+    // A direct row pins the answer: an inactive one blocks inheritance.
+    if (direct) return direct.isActive();
+    const inherited = await this.permissionResolver.resolvePermissions(
+      userId,
+      tenantId,
+      { membership: null },
+    );
+    return inherited.membershipId !== null;
   }
 
   /**
@@ -397,6 +484,11 @@ export class SessionService {
    */
   async refreshSession(sessionId: string): Promise<boolean> {
     return this.sessionCollection.touch(sessionId, true, this.defaultTTL);
+  }
+
+  /** Whether the stored session still validates. Records no activity. */
+  async isSessionLive(sessionId: string): Promise<boolean> {
+    return (await this.sessionCollection.findValidSession(sessionId)) !== null;
   }
 
   /**
@@ -566,7 +658,7 @@ export class SessionService {
     const rotated = await this.sessionCollection.createSession({
       userId: session.userId,
       tenantId,
-      ttl: session.getIdleSeconds() ?? this.defaultTTL,
+      ttl: this.rotationTtl(session),
       userAgent: session.userAgent,
       ipAddress: session.ipAddress,
       // Rotation must not launder the session's age: carry the ORIGINAL
@@ -592,6 +684,22 @@ export class SessionService {
       session: rotated,
       rotated: true,
     };
+  }
+
+  /**
+   * Lifetime of the replacement row on rotation: the session's own non-expiry
+   * or idle timeout, else this service's lifetime. Under a `'never'` policy an
+   * expiring session keeps what it had left; rotation never makes it
+   * non-expiring.
+   */
+  private rotationTtl(session: Session): SessionTtl {
+    if (session.isNeverExpiring()) return SESSION_NEVER_EXPIRES;
+    const idle = session.getIdleSeconds();
+    if (idle !== null) return idle;
+    if (this.defaultTTL !== SESSION_NEVER_EXPIRES) return this.defaultTTL;
+    return Math.ceil(
+      (new Date(session.expiresAt).getTime() - Date.now()) / 1000,
+    );
   }
 
   /**

@@ -14,7 +14,9 @@ import type {
 } from '../../screens/types.js';
 import type { CookbookAppProps } from '../app-props.js';
 import CookbookApp from '../CookbookApp.svelte';
+import CookbookRoutePage from '../CookbookRoutePage.svelte';
 import CookbookSectionPage from '../CookbookSectionPage.svelte';
+import CookbookSettingsPanels from '../CookbookSettingsPanels.svelte';
 import { getCookbookContext } from '../context.js';
 import type { CookbookCatalog, CookbookLoaders } from '../types.js';
 
@@ -35,8 +37,16 @@ interface Props {
   assistant?: CookbookAppProps['assistant'];
   webmcp?: CookbookAppProps['webmcp'];
   embed?: boolean;
+  badges?: CookbookAppProps['badges'];
+  routeEntryId?: string;
+  settings?: boolean;
+  panelProps?: (panel: { recipeId: string }) => Record<string, unknown> | null;
 }
 let {
+  badges,
+  routeEntryId,
+  settings = false,
+  panelProps,
   cookbook,
   fieldPolicies,
   screenProps,
@@ -84,6 +94,7 @@ let {
   {oncookbookchange}
   {resolveExport}
   {loaders}
+  {badges}
   {assistant}
   {webmcp}
   {embed}
@@ -107,6 +118,12 @@ let {
     {/if}
   {:else if screenProps}
     <RecipeScreens {...screenProps} />
+  {:else if routeEntryId}
+    <CookbookRoutePage entryId={routeEntryId}>
+      {#snippet fallback()}<p>no surface</p>{/snippet}
+    </CookbookRoutePage>
+  {:else if settings}
+    <CookbookSettingsPanels {panelProps} />
   {:else}
   <CookbookSectionPage
     {sectionId}

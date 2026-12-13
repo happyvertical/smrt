@@ -15,9 +15,11 @@ import {
   type Plan,
 } from '../../engine/index.ts';
 import { type Approval, ApprovalCollection } from '../objects/Approval.ts';
+import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
 import { shellApprovalAuthority } from './approval-store.ts';
 import {
   type ApplyAction,
+  type ApplyRequestOptions,
   applyApproved,
   isMaintenanceCommand,
   requestApply,
@@ -320,7 +322,9 @@ function isAction(v: unknown): v is ApprovalAction {
       typeof a.draftId === 'string' &&
       typeof a.digest === 'string' &&
       typeof a.engineDigest === 'string' &&
-      Number.isInteger(a.generation)
+      Number.isInteger(a.generation) &&
+      (a.welcomeAttempt === undefined ||
+        isWelcomeTemplateAttempt(a.welcomeAttempt))
     );
   if (a.kind === 'publish-draft')
     return (
@@ -588,7 +592,7 @@ export async function settleRecoveredChange(change: {
  */
 export async function applyOwnBatch(
   expect: unknown,
-  opts: { generation?: unknown; source?: unknown } = {},
+  opts: ApplyRequestOptions = {},
 ): Promise<ApprovalOutcome> {
   const owner = await assertOwner();
   if (typeof expect !== 'string' || !expect)

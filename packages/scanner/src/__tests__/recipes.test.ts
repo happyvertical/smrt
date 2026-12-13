@@ -699,6 +699,39 @@ export class A extends SmrtRecipe {
       expect(text).toMatch(/requiresAny must be a non-empty list/);
     });
 
+    it('emits a nav badge and rejects a malformed one', async () => {
+      const recipe = (badge: string) => `
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static nav = [{ label: 'One', model: Order, badge: ${badge} }];
+}`;
+      write(
+        'src/recipes.ts',
+        `import { SmrtRecipe } from '${CORE}';
+import { Order } from './models/Order.js';
+${recipe("{ count: 'shop.orders.open', label: 'Open', labelKey: 'shop.open' }")}`,
+      );
+      const { results } = await scan();
+      expect(results.errors).toEqual([]);
+      expect(results.recipes[0].nav[0].badge).toEqual({
+        count: 'shop.orders.open',
+        label: 'Open',
+        labelKey: 'shop.open',
+      });
+      for (const [badge, message] of [
+        ["'shop.orders.open'", /badge must be an object/],
+        ["{ count: 'Open', label: 'x' }", /badge\.count must be a dotted/],
+        ["{ count: 'shop.open' }", /badge\.label must be a non-empty/],
+        [
+          "{ count: 'shop.open', label: 'x', query: 'select' }",
+          /badge accepts only .* not `query`/,
+        ],
+      ] as const) {
+        expect(await errorsFor(recipe(badge))).toMatch(message);
+      }
+    });
+
     it('rejects a filter without a key, a repeated view, and unknown nav keys', async () => {
       const text = await errorsFor(`
 export class A extends SmrtRecipe {

@@ -256,3 +256,24 @@ export const noShadow = '0 0 0 0 transparent';
 /** Top inner light line for dark surfaces (`--smrt-inset-highlight`). */
 export const darkInsetHighlight = (alpha: number): string =>
   `inset 0 1px 0 rgb(255 255 255 / ${alpha})`;
+
+/**
+ * Colour token name for a palette key: `primaryContainer` becomes
+ * `--smrt-color-primary-container`. One source for the theme generator and the
+ * palette generator.
+ */
+export function colorTokenName(key: string, prefix = '--smrt'): string {
+  return `${prefix}-color-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
+}
+
+/** Desktop density overrides; comfortable and touch keep their existing geometry. */
+export const compactDensityScale: Readonly<Record<string, string>> = {
+  'control-height': '2rem',
+  'control-height-small': '1.75rem',
+  'control-padding-scale': '0.5',
+  'table-cell-padding-block': '0.375rem',
+  'table-row-min-height': '2rem',
+  'shell-header-size': '2.75rem',
+  'shell-rail-size': '3.25rem',
+  'shell-sidebar-size': '14rem',
+};

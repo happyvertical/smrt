@@ -9,7 +9,7 @@
  */
 
 import { hexToRgb } from '../utils/theme/color.js';
-import { noInsetHighlight } from './shared.js';
+import { compactDensityScale, noInsetHighlight, noShadow } from './shared.js';
 import type {
   ColorPalette,
   ControlTokens,
@@ -21,6 +21,7 @@ import type {
   StateLayers,
   SurfaceLadder,
   Theme,
+  ThemeDensity,
 } from './types.js';
 
 export const defaultStateLayers: StateLayers = {
@@ -173,14 +174,98 @@ export function generateBaselineVariables(
   const native = theme.native?.[scheme] ?? deriveNative(prefix);
   const glass = theme.glass ?? opaqueGlass;
   const glassSurfaces = glass.surfaces?.[scheme] ?? deriveGlassSurfaces(prefix);
+  // Frosted themes opt into the neutral hooks through their existing glass
+  // capability. Components never branch on a preset id.
+  const frosted = glass.blur !== '0px' && glass.blur !== '0';
+  const filter = `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`;
+  const rim = `inset 0 1px 0 var(${prefix}-glass-edge)`;
+  // Composite translucent fills over the scheme ground. Dropping alpha would
+  // turn a light recessed well into dark grey and destroy its boundary contrast.
+  const groundColor = colors.background ?? colors.surface;
+  const opaque = (value: string): string => {
+    const mix = value.match(
+      /color-mix\(in srgb, (#[\da-f]+) ([\d.]+)%, transparent\)/i,
+    );
+    const { r, g, b } = hexToRgb(mix?.[1] ?? value);
+    const channels = value
+      .match(/^rgba?\(([^)]+)\)$/i)?.[1]
+      .split(/[\s,/]+/)
+      .filter(Boolean);
+    const alpha = mix ? Number(mix[2]) / 100 : Number(channels?.[3] ?? 1);
+    const ground = hexToRgb(groundColor);
+    return [r, g, b].every(Number.isFinite)
+      ? `rgb(${[r, g, b].map((channel, i) => Math.round(channel * alpha + [ground.r, ground.g, ground.b][i] * (1 - alpha))).join(' ')})`
+      : groundColor;
+  };
   const shadowColor =
     theme.shadowColor?.[scheme] ?? toRgbTriplet(colors.shadow);
 
   return {
     // Surface ladder
+    [`${prefix}-ground-image`]: frosted
+      ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) 10%, transparent), transparent 65%)`
+      : 'none',
+    [`${prefix}-ground-content-fill`]: frosted
+      ? `var(${prefix}-fallback-ground-fill, transparent)`
+      : `var(${prefix}-surface-ground)`,
+    [`${prefix}-window-ground-fill`]: frosted
+      ? 'transparent'
+      : `var(${prefix}-surface-ground)`,
+    [`${prefix}-fallback-ground-fill`]: frosted
+      ? `var(${prefix}-surface-ground)`
+      : 'initial',
+    [`${prefix}-panel-opaque-fill`]: opaque(colors.surface),
+    [`${prefix}-floating-opaque-fill`]: opaque(colors.surfaceContainerHigh),
+    [`${prefix}-fallback-panel-fill`]: frosted
+      ? `var(${prefix}-panel-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-floating-fill`]: frosted
+      ? `var(${prefix}-floating-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-panel-fill-value`]: frosted
+      ? `var(${prefix}-panel-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-floating-fill-value`]: frosted
+      ? `var(${prefix}-floating-opaque-fill)`
+      : 'initial',
+    [`${prefix}-fallback-ground-fill-value`]: frosted
+      ? `var(${prefix}-surface-ground)`
+      : 'initial',
+    [`${prefix}-backdrop-filter-disabled`]: 'none',
+    // Neutral chrome hooks: keep header and sidebar paint independent.
+    [`${prefix}-chrome-fill`]: `var(${prefix}-glass-surface)`,
+    [`${prefix}-chrome-sidebar-fill`]: `var(${prefix}-surface-panel)`,
+    [`${prefix}-chrome-radius`]: frosted ? `var(${prefix}-radius-xl)` : '0',
+    [`${prefix}-chrome-rim`]: frosted ? rim : noShadow,
+    [`${prefix}-chrome-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
+    [`${prefix}-chrome-sidebar-backdrop-filter`]: frosted ? filter : 'none',
+    // `initial` deliberately leaves each role's established radius in place
+    // through var() fallback, while allowing one shared opt-in override.
+    [`${prefix}-floating-radius`]: frosted
+      ? `var(${prefix}-radius-xl)`
+      : 'initial',
+    [`${prefix}-floating-backdrop-filter`]: `blur(var(${prefix}-glass-blur)) saturate(var(${prefix}-glass-saturation))`,
+    [`${prefix}-tooltip-fill`]: `var(${prefix}-color-inverse-surface)`,
+    [`${prefix}-dialog-scrim-backdrop-filter`]: 'blur(2px)',
+    [`${prefix}-loading-scrim-backdrop-filter`]: 'blur(4px)',
+    [`${prefix}-panel-fill`]: frosted
+      ? `var(${prefix}-surface-panel)`
+      : 'initial',
+    [`${prefix}-panel-radius`]: frosted
+      ? `var(${prefix}-radius-xl)`
+      : 'initial',
+    [`${prefix}-panel-rim`]: frosted ? rim : 'initial',
+    [`${prefix}-panel-backdrop-filter`]: frosted ? filter : 'none',
+    [`${prefix}-nav-item-radius-small`]: `var(${prefix}-${frosted ? 'radius-full' : 'control-radius-small'})`,
+    [`${prefix}-nav-item-radius`]: `var(${prefix}-${frosted ? 'radius-full' : 'control-radius'})`,
+    [`${prefix}-tab-radius`]: `var(${prefix}-control-radius)`,
+    [`${prefix}-tab-radius-small`]: `var(${prefix}-control-radius-small)`,
     [`${prefix}-surface-ground`]: surfaces.ground,
     [`${prefix}-surface-panel`]: surfaces.panel,
     [`${prefix}-surface-control`]: surfaces.control,
+    [`${prefix}-surface-control-opaque`]: frosted
+      ? opaque(surfaces.control)
+      : surfaces.control,
     [`${prefix}-surface-raised`]: surfaces.raised,
     [`${prefix}-surface-sunken`]: surfaces.sunken,
     [`${prefix}-surface-overlay`]: surfaces.overlay,
@@ -206,6 +291,14 @@ export function generateBaselineVariables(
     [`${prefix}-control-height-small`]: controls.heightSmall,
     [`${prefix}-control-weight`]: controls.weight,
     [`${prefix}-control-border`]: controls.border,
+    [`${prefix}-control-padding-scale`]: '1',
+    // Neutral table and shell geometry; components may consume these defaults
+    // without knowing which density/preset selected them.
+    [`${prefix}-table-cell-padding-block`]: `var(${prefix}-spacing-3)`,
+    [`${prefix}-table-row-min-height`]: '0px',
+    [`${prefix}-shell-header-size`]: '3.5rem',
+    [`${prefix}-shell-rail-size`]: '4.25rem',
+    [`${prefix}-shell-sidebar-size`]: '16rem',
     // Focus ring
     [`${prefix}-focus-ring-color`]: focus.color,
     [`${prefix}-focus-ring-width`]: focus.width,
@@ -222,7 +315,9 @@ export function generateBaselineVariables(
     [`${prefix}-glass-saturation`]: glass.saturation,
     [`${prefix}-glass-surface`]: glassSurfaces.surface,
     [`${prefix}-glass-surface-strong`]: glassSurfaces.surfaceStrong,
-    [`${prefix}-glass-border`]: glassSurfaces.border,
+    [`${prefix}-glass-edge`]: glassSurfaces.border,
+    [`${prefix}-glass-border`]: `var(${prefix}-glass-edge)`,
+    [`${prefix}-color-glass-border`]: `var(${prefix}-glass-edge)`,
     // Deprecated aliases kept for one release (see GlassEffects).
     [`${prefix}-glass-border-opacity`]: glass.borderOpacity ?? '1',
     [`${prefix}-glass-background-opacity`]: glass.backgroundOpacity ?? '1',
@@ -232,4 +327,22 @@ export function generateBaselineVariables(
     [`${prefix}-font-feature-settings`]:
       theme.fontFeatureSettings ?? defaultFontFeatureSettings,
   };
+}
+
+/**
+ * Resolve density overrides without changing a preset's comfortable geometry.
+ * Consumers apply these after the preset variables; touch target minima remain
+ * the provider's responsibility and are intentionally unchanged.
+ */
+export function generateDensityVariables(
+  density: ThemeDensity,
+  prefix = '--smrt',
+): Record<string, string> {
+  if (density !== 'compact') return {};
+  return Object.fromEntries(
+    Object.entries(compactDensityScale).map(([key, value]) => [
+      `${prefix}-${key}`,
+      value,
+    ]),
+  );
 }

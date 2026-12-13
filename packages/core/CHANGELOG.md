@@ -1,5 +1,77 @@
 # @happyvertical/smrt-core
 
+## 0.78.9
+
+### Patch Changes
+
+- ### Features
+  
+  - dashboard P1 questions, settings, support, and session lifecycle (#6219)
+- @happyvertical/smrt-config@0.78.9
+  - @happyvertical/smrt-scanner@0.78.9
+  - @happyvertical/smrt-types@0.78.9
+
+## 0.78.8
+
+### Patch Changes
+
+- ### Features
+  
+  - search all readable model records (#6209) (app-shell)
+  
+  ### Bug Fixes
+  
+  - improve Start wizard, workbook import, and Assistant setup (#6205) (app-shell)
+- @happyvertical/smrt-config@0.78.8
+  - @happyvertical/smrt-scanner@0.78.8
+  - @happyvertical/smrt-types@0.78.8
+
+## 0.78.7
+
+### Patch Changes
+
+- ### Features
+  
+  - add procurement RFQ lifecycle (#6210) (commerce)
+  - add explicit durable tenant OAuth consent (#6188) (users)
+  - expose requester support attention (#6099) (product-kit)
+  - add a drop-in SupportPanel with voice notes (#6097) (product-kit)
+  - expose committed participant submission feed (#6189) (projects)
+  
+  ### Bug Fixes
+  
+  - stabilize stock catalog provenance across releases (#6195) (planner)
+- @happyvertical/smrt-config@0.78.7
+  - @happyvertical/smrt-scanner@0.78.7
+  - @happyvertical/smrt-types@0.78.7
+
+## 0.78.6
+
+### Patch Changes
+
+- ### Features
+  
+  - desktop-first native preset, real glass, window materials and shell clean-up (#6174) (themes)
+  - Tricia first version with setup, themes, templates and import progress (#6176) (app-shell)
+- @happyvertical/smrt-config@0.78.6
+  - @happyvertical/smrt-scanner@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - preserve launch-smoke failures through cleanup (#6170) (desktop)
+  
+  ### Other Changes
+  
+  - docs: record measured Qwen4 qualification (#6148) (desktop)
+- @happyvertical/smrt-config@0.78.5
+  - @happyvertical/smrt-scanner@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes

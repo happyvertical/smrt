@@ -4945,6 +4945,30 @@
     },
     {
       "package": "projects",
+      "key": "projects.fields.ProjectWaitingItem.urgency.values.normal.label",
+      "en": "Normal",
+      "es": "Normal",
+      "classification": "valid-same-word",
+      "rationale": "Normal is the correct Spanish adjective for the normal-urgency category of a waiting question and is spelled exactly like English Normal.",
+      "evidence": {
+        "sourceAnchors": [
+          {
+            "path": "packages/projects/src/i18n/enum-catalog.es.ts",
+            "line": 189,
+            "source": "  'projects.fields.ProjectWaitingItem.urgency.values.normal.label': 'Normal',",
+            "sourceSha256": "12b7e7f74afd1c20e468172827a74cade53fe4592697a5f3e7037a06c96fb38a"
+          },
+          {
+            "path": "packages/projects/src/i18n/enum-messages.ts",
+            "line": 182,
+            "source": "  'projects.fields.ProjectWaitingItem.urgency.values.normal.label': 'Normal',",
+            "sourceSha256": "14d0e5c226bf95bd65037f9215eb1fd3f9f8f5e91f2f14e6fd1ef8cf095b7bbe"
+          }
+        ]
+      }
+    },
+    {
+      "package": "projects",
       "key": "projects.fields.Repository.providerType.values.azure.label",
       "en": "Azure",
       "es": "Azure",

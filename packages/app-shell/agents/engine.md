@@ -923,6 +923,24 @@ window lives in the host (`AppLimits.methodRunState`, shared memory each host ma
 for itself, a draft's own), so a swap, publish or structural change does not
 renew the period; a process restart does.
 
+## Generated model list search
+
+`AppHost.searchRecords` uses the list permission of an app-owned model and
+refuses guests. The worker validates the search, linked-record filter and sort
+against visible fields of its live definition. It runs public collection
+projections in ascending ID batches through the ordinary data lane. Source and
+reference projections inherit the collection's tenant, model and field checks
+and run under PostgreSQL's caller-bound RLS transaction. SQLite uses its app's
+own database, the same worker authorization, and the same projection API.
+Reference targets require their own list permission. Only the selected page
+is hydrated through the source collection.
+
+Typed predicates and link filters are passed to the collection. Text is folded
+and matched literally in the worker. Ranking uses a bounded projection set
+with a stable ID tie-breaker and returns its total only on success. A busy
+broker, changed page, or exceeded work budget refuses the request. Search
+pagination is stable while the searched data and grants stay the same.
+
 ## The caller: principals (#5188, slice 1)
 
 Every call into an app worker names who is asking. This is the SQLite half;

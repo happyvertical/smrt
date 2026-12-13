@@ -112,6 +112,27 @@ function submit(form: HTMLFormElement | null): void {
 }
 
 describe('InferenceSettingsPanel default view', () => {
+  it('hides the hosted mode where there is no gateway, unless it is already saved', () => {
+    const modes = (target: HTMLElement) =>
+      [...target.querySelectorAll('input[name="mode"]')].map(
+        (input) => (input as HTMLInputElement).value,
+      );
+    const desktop = render({
+      defaults: { mode: 'byo', provider: 'openai', keySet: false },
+      providers: PROVIDERS,
+      hostedModeAvailable: false,
+      onSaveDefaults: () => {},
+    });
+    expect(modes(desktop)).toEqual(['byo', 'local', 'off']);
+    const saved = render({
+      defaults: { mode: 'hosted' },
+      providers: PROVIDERS,
+      hostedModeAvailable: false,
+      onSaveDefaults: () => {},
+    });
+    expect(modes(saved)).toEqual(['byo', 'local', 'hosted', 'off']);
+  });
+
   it('renders the default view with no advanced controls present', () => {
     const target = render({
       defaults: { mode: 'byo', provider: 'openai', keySet: false },

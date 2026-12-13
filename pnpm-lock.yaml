@@ -2142,6 +2142,9 @@ importers:
       '@happyvertical/auth':
         specifier: 'catalog:'
         version: 0.123.0(typescript@6.0.3)
+      '@happyvertical/logger':
+        specifier: ^0.123.0
+        version: 0.123.0(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -3122,6 +3125,9 @@ importers:
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
+      fflate:
+        specifier: 0.8.2
+        version: 0.8.2
       happy-dom:
         specifier: 21.0.4
         version: 21.0.4
@@ -4068,19 +4074,28 @@ importers:
 
   packages/smrt-product-kit:
     dependencies:
+      '@happyvertical/auth':
+        specifier: 'catalog:'
+        version: 0.123.0(typescript@6.0.3)
       '@happyvertical/smrt-analytics':
         specifier: workspace:*
         version: link:../analytics
+      '@happyvertical/smrt-attention':
+        specifier: workspace:*
+        version: link:../attention
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
       '@happyvertical/smrt-support-contract':
         specifier: workspace:*
         version: link:../smrt-support-contract
       '@happyvertical/smrt-ui':
         specifier: workspace:*
         version: link:../smrt-ui
-    devDependencies:
-      '@happyvertical/smrt-core':
+      '@happyvertical/smrt-users':
         specifier: workspace:*
-        version: link:../core
+        version: link:../users
+    devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
@@ -4153,6 +4168,9 @@ importers:
       '@happyvertical/smrt-mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@happyvertical/smrt-product-kit':
+        specifier: workspace:*
+        version: link:../smrt-product-kit
       '@happyvertical/smrt-types':
         specifier: workspace:*
         version: link:../types

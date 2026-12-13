@@ -2387,7 +2387,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:Session",
     "sourcePath": "packages/users/src/models/Session.ts",
-    "sourceSha256": "7843e631ca0d8f6dfac0f553200250af1a53734a4e0d99131a65210e6e47e63a",
+    "sourceSha256": "408810e3da46b8b4a84287518aca549fade55bbe801b7381da4e0a34060b3982",
     "labelKey": "users.models.Session.label",
     "descriptionKey": "users.models.Session.description"
   },
@@ -2451,7 +2451,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:UsersOAuthAccessTokenRevocation",
     "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
-    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "sourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
     "labelKey": "users.models.UsersOAuthAccessTokenRevocation.label",
     "descriptionKey": null
   },
@@ -2459,7 +2459,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:UsersOAuthAuthorization",
     "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
-    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "sourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
     "labelKey": "users.models.UsersOAuthAuthorization.label",
     "descriptionKey": "users.models.UsersOAuthAuthorization.description"
   },
@@ -2467,7 +2467,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:UsersOAuthAuthorizationCode",
     "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
-    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "sourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
     "labelKey": "users.models.UsersOAuthAuthorizationCode.label",
     "descriptionKey": null
   },
@@ -2475,7 +2475,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:UsersOAuthClient",
     "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
-    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "sourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
     "labelKey": "users.models.UsersOAuthClient.label",
     "descriptionKey": null
   },
@@ -2483,7 +2483,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:UsersOAuthRefreshFamily",
     "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
-    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "sourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
     "labelKey": "users.models.UsersOAuthRefreshFamily.label",
     "descriptionKey": "users.models.UsersOAuthRefreshFamily.description"
   },
@@ -2491,7 +2491,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:UsersOAuthRefreshGrant",
     "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
-    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "sourceSha256": "f729d9cd7f355ccefc097d13eca7587ed2086e6809289124f815794747e0095c",
     "labelKey": "users.models.UsersOAuthRefreshGrant.label",
     "descriptionKey": null
   },

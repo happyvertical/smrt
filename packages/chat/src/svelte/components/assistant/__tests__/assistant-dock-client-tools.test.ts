@@ -580,3 +580,28 @@ describe('readAssistantTurnResult (#2908)', () => {
     });
   });
 });
+
+describe('the dock and its own conversation tools', () => {
+  it('never offers them to its own model', async () => {
+    const transport = suspendingTransport([]);
+    const controller = await openController(
+      transport,
+      pageTools([
+        READ_TOOL,
+        {
+          ...READ_TOOL,
+          name: 'assistant_conversations_send',
+          effect: 'write',
+        },
+      ]),
+    );
+    void controller.send('hello');
+    await until(() => transport.sent.length > 0);
+    expect(transport.sent[0]?.clientTools?.map((tool) => tool.name)).toContain(
+      READ_TOOL.name,
+    );
+    expect(JSON.stringify(transport.sent[0]?.clientTools)).not.toContain(
+      'assistant_conversations_',
+    );
+  });
+});

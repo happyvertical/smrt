@@ -1,5 +1,23 @@
 import { isLocalHref } from './local-href.js';
 
+export {
+  DEFAULT_DURABLE_ATTENTION_ACTION_PREFIX,
+  DURABLE_ATTENTION_MAX_FEED_BYTES,
+  DURABLE_ATTENTION_MAX_ITEMS,
+  DURABLE_ATTENTION_RESOURCE_PATH,
+  DURABLE_ATTENTION_SCOPE,
+  type DurableAttentionActionConfig,
+  type DurableAttentionActionCoordinates,
+  type DurableAttentionAuthority,
+  type DurableAttentionFeed,
+  type DurableAttentionItem,
+  durableAttentionActionHref,
+  isDurableAttentionId,
+  isDurableAttentionSourceId,
+  parseDurableAttentionActionHref,
+  parseDurableAttentionFeed,
+} from './durable.js';
+
 export interface AttentionRecipient {
   readonly type: 'human' | 'agent';
   readonly id: string;

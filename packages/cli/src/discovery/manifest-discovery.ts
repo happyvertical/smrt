@@ -7,15 +7,18 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createLogger } from '@happyvertical/logger';
+import { loadConfig } from '@happyvertical/smrt-config';
 import type { SmartObjectDefinition } from '@happyvertical/smrt-core';
 import {
+  groupPackageSpecs,
   isRefusedTestArtifact,
   noteAlternativeManifests,
   ObjectRegistry,
   PROJECT_MANIFEST_PATHS,
+  packageEntryManifestPath,
   readBuildSchemaFile,
   registerBuildSchema,
 } from '@happyvertical/smrt-core';
@@ -122,10 +125,28 @@ export async function discoverManifests(
   discovered.push(...projectManifests);
 
   // 2. Check node_modules for package manifests
-  const packageManifests = await findPackageManifests(projectRoot);
+  const packageManifests = await findPackageManifests(
+    projectRoot,
+    await readSelectedEntries(projectRoot),
+  );
   discovered.push(...packageManifests);
 
   return discovered;
+}
+
+/**
+ * Packages the app consumes only in part (`consumer.packages` naming
+ * `@scope/pkg/entry`), by package name. Their whole manifest is never loaded,
+ * so schema commands create only the entry's tables.
+ */
+async function readSelectedEntries(
+  projectRoot: string,
+): Promise<Map<string, string[]>> {
+  const config = await loadConfig({ cache: false, searchFrom: projectRoot });
+  const declared = config.consumer?.packages ?? [];
+  return new Map(
+    [...groupPackageSpecs(declared)].filter(([, entries]) => entries.length),
+  );
 }
 
 /**
@@ -198,8 +219,11 @@ async function findProjectManifests(
  */
 async function findPackageManifests(
   projectRoot: string,
+  selected: Map<string, string[]>,
 ): Promise<DiscoveredManifest[]> {
   const discovered: DiscoveredManifest[] = [];
+  const entryFailures: string[] = [];
+  const loadedSelections = new Set<string>();
   const nodeModulesPath = resolve(projectRoot, 'node_modules');
 
   // Track packages we've already processed to avoid duplicates from pnpm's
@@ -243,6 +267,37 @@ async function findPackageManifests(
           continue;
         }
 
+        const entries = selected.get(pkg.name);
+        if (entries) {
+          // Only the selected entries, or a failure: never the whole package.
+          const packageDir = dirname(resolve(pkgPath));
+          // Ignore a second install of the same name; the app's own wins.
+          if (packageDir !== resolve(nodeModulesPath, pkg.name)) continue;
+          seenPackages.add(packageKey);
+          for (const entry of entries) {
+            const manifestPath = packageEntryManifestPath(
+              packageDir,
+              pkg,
+              entry,
+            );
+            const manifest = manifestPath
+              ? await loadManifestFile(manifestPath)
+              : undefined;
+            if (!manifestPath || !manifest?.objects) continue;
+            loadedSelections.add(`${pkg.name}/${entry}`);
+            const objectNames = Object.keys(manifest.objects);
+            discovered.push({
+              path: manifestPath,
+              source: 'package',
+              packageName: pkg.name,
+              packageVersion: pkg.version,
+              objectCount: objectNames.length,
+              objectNames,
+            });
+          }
+          continue;
+        }
+
         // Check if package has @happyvertical/smrt in dependencies
         const deps = {
           ...pkg.dependencies,
@@ -255,7 +310,7 @@ async function findPackageManifests(
 
         if (hasSmrt) {
           // Look for manifest files in this package
-          const packageDir = pkgPath.replace('/package.json', '');
+          const packageDir = dirname(resolve(pkgPath));
           const manifestCandidates = [
             join(packageDir, 'dist/manifest.json'),
             join(packageDir, 'dist/static-manifest.js'),
@@ -294,6 +349,19 @@ async function findPackageManifests(
     }
   } catch {
     // node_modules doesn't exist or can't be read
+  }
+
+  for (const [name, entries] of selected) {
+    for (const entry of entries) {
+      if (!loadedSelections.has(`${name}/${entry}`))
+        entryFailures.push(`${name}/${entry}`);
+    }
+  }
+  if (entryFailures.length > 0) {
+    throw new Error(
+      `No manifest for ${entryFailures.join(', ')} listed in consumer.packages. ` +
+        'Install and build the package, which must export "./<entry>/manifest.json".',
+    );
   }
 
   return discovered;

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { RateLimitError } from '@happyvertical/ai';
+import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
   config,
   createTrackedAiClient,
@@ -242,6 +244,9 @@ it.each([
     h.owner,
     new Request('http://shell/api/shell/import', {
       method: 'POST',
+      headers: {
+        'x-file-name': encodeURIComponent('C:\\fakepath\\Orders 2026.xlsx'),
+      },
       body: (await (
         await getSpreadsheets({ type: 'xlsx' })
       ).write(fixture.workbook)) as BodyInit,
@@ -252,6 +257,14 @@ it.each([
   const current = await end();
   expect(current.state).toBe('done');
   expect(current.status).toBe('review');
+  // Progress is what the importer measured, never an estimate.
+  expect(current.fileName).toBe('Orders 2026.xlsx');
+  const records = size === 'realistic' ? 42 : 2;
+  expect(current.counts?.sheets).toBeGreaterThan(0);
+  expect(current.counts?.tables).toBe(current.plan?.tables.length);
+  expect(current.counts?.planned).toBe(current.counts?.loaded);
+  expect(current.counts?.loaded).toBeGreaterThanOrEqual(records);
+  expect(current.counts?.proved).toBe(current.counts?.tables);
   expect(current.proof?.ok).toBe(true);
   expect(current.plan?.engineNames?.tables.orders.model).toBe('Orders');
   expect(current.plan?.engineNames?.tables.orders.fields.customer).toBe(
@@ -352,25 +365,67 @@ it.each([
   expect(await getDraftSlot()).toBeNull();
 });
 it.each([
-  'api',
-  'codex',
-] as const)('keeps the file after an %s engine failure and retries it once without uploading', async (engine) => {
+  ['api', 'engine_transport', () => fetch('http://127.0.0.1:0')],
+  [
+    'api',
+    'engine_limit',
+    () => {
+      throw new RateLimitError('private provider', undefined, {
+        reason: 'private provider detail',
+      });
+    },
+  ],
+  [
+    'codex',
+    'engine_auth',
+    () => {
+      throw new AssistantTurnUserError(
+        'private provider detail',
+        'agent_cli_signed_out',
+      );
+    },
+  ],
+  [
+    'api',
+    'engine_unknown',
+    () => {
+      throw new Error('private provider detail: 429 ECONNREFUSED');
+    },
+  ],
+] as const)('keeps the file after a %s %s failure and retries it once without uploading', async (engine, noteReason, fail) => {
   testEngine = engine;
-  answer = () => {
-    throw new Error('private provider detail must not reach the owner');
-  };
+  answer = fail;
   const first = await service.start(h.owner, await request());
   await worker();
   const failure = await end();
   expect(failure).toMatchObject({
     state: 'failed',
     reason: 'engine',
-    noteReason: 'engine_connection',
+    noteReason,
     findings: [],
   });
-  expect(failure.note).toContain(engine === 'codex' ? 'Codex' : 'API');
-  expect(failure.note).not.toContain('private provider');
+  expect(failure.engine).toContain(engine === 'codex' ? 'Codex' : 'API');
+  expect(JSON.stringify(failure)).not.toContain('private provider');
   const [row] = await (await AppImportCollection.create({ db: h.db })).list();
+  expect(row.detail).not.toMatch(/private provider|127\.0\.0\.1/);
+  if (noteReason === 'engine_unknown') {
+    row.detail = JSON.stringify({
+      ...JSON.parse(row.detail),
+      noteReason: 'engine_connection',
+      note: 'private provider detail from a legacy import',
+    });
+    await row.save();
+    expect(await service.current(h.owner)).toMatchObject({
+      noteReason: 'engine_unknown',
+    });
+    expect(JSON.stringify(await service.current(h.owner))).not.toContain(
+      'private provider detail',
+    );
+    const repaired = await (await AppImportCollection.create({ db: h.db })).get(
+      row.id as string,
+    );
+    expect(repaired?.detail).not.toContain('private provider detail');
+  }
   const file = join(h.dir, 'imports', `${row.id}.xlsx`);
   expect(existsSync(file)).toBe(true);
   for (const runner of runners) await runner.stop();
@@ -402,10 +457,14 @@ it.each([
 it.each([
   'shape',
   'calculation',
+  'empty',
 ])('keeps invalid %s output separate from workbook findings and allows a fresh plan', async (variant) => {
   answer = () => {
     if (variant === 'shape') return { wrong: 'shape' };
+    if (variant === 'empty') return undefined;
     const plan = businessWorkbook().plan;
+    plan.tables[0].source.sheet = 'private model output';
+    plan.tables[0].fields[3].label = 'private model output';
     plan.tables[0].fields[3].calculated = {
       op: 'mul',
       args: [{ col: 'price' }, { col: 'quantity' }],
@@ -415,15 +474,15 @@ it.each([
   await service.start(h.owner, await request());
   await worker();
   const current = await end();
-  expect(current).toMatchObject({
-    state: 'failed',
-    stopReason: 'repairs_exhausted',
-    reason: 'plan',
-  });
-  expect(current.note).not.toContain('findings');
-  expect(current.note).not.toContain('settings');
+  expect(current).toMatchObject(
+    variant === 'empty'
+      ? { state: 'failed', reason: 'engine', noteReason: 'engine_unknown' }
+      : { state: 'failed', stopReason: 'repairs_exhausted', reason: 'plan' },
+  );
+  expect(current.note ?? '').not.toContain('findings');
+  expect(current.note ?? '').not.toContain('settings');
+  expect(JSON.stringify(current)).not.toContain('private model output');
   if (variant === 'calculation') {
-    expect(current.note).toContain('“Orders”, column “Total”');
     expect(current.note).toContain('translating a formula');
     expect(current.note).not.toContain('tables[0]');
     expect(current.note).not.toContain('invalid-expression');
@@ -1257,7 +1316,9 @@ it.each([
     reason: 'engine',
     noteReason: 'restart_failed',
   });
-  expect((await service.current(h.owner))?.note).not.toContain('private');
+  expect(JSON.stringify(await service.current(h.owner))).not.toContain(
+    'private',
+  );
   await expect(service.action(h.owner, 'stop')).resolves.toEqual({ ok: true });
   answer = () => businessWorkbook().plan;
   await service.action(h.owner, 'retry');

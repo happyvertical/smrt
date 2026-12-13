@@ -381,6 +381,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
     overrides: () => runtime.classOptions('InferenceOverride'),
+    // This host runs only on the single-owner local profile (see initialize).
+    applicationScope: () => true,
   });
   inference.install();
   const inferenceSettings = createInferenceSettingsController({

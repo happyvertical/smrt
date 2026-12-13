@@ -5,13 +5,16 @@
  * Studio, SMRT, and HappyVertical themes.
  */
 
+import type { Palette, PaletteId } from './palettes.js';
+
 /** Available theme presets */
 export type ThemePreset =
   | 'material'
   | 'glass'
   | 'studio'
   | 'smrt'
-  | 'happyvertical';
+  | 'happyvertical'
+  | 'native';
 
 /** Color scheme mode */
 export type ColorScheme = 'light' | 'dark' | 'system';
@@ -20,7 +23,7 @@ export type ColorScheme = 'light' | 'dark' | 'system';
 export type ResolvedScheme = 'light' | 'dark';
 
 /** Control target density */
-export type ThemeDensity = 'comfortable' | 'touch';
+export type ThemeDensity = 'comfortable' | 'compact' | 'touch';
 
 /** Contrast preference accepted by ThemeProvider (`auto` follows the OS) */
 export type ContrastPreference = 'auto' | 'standard' | 'more';
@@ -372,6 +375,29 @@ export interface Theme {
   schemeDuration?: string;
   /** `--smrt-font-feature-settings`, e.g. `"tnum" 1, "cv11" 1` */
   fontFeatureSettings?: string;
+  /**
+   * Brand theme with fixed colours: palette selection never changes it.
+   * `happyvertical` sets it; a custom theme may too. Absent = the palette
+   * applies (when one is selected).
+   */
+  fixedPalette?: boolean;
+  /**
+   * Resolve the primary pair from the OS in CSS, retaining concrete palette
+   * colours for all numeric derivation. Explicit palettes/accents override it.
+   */
+  systemAccent?: boolean;
+  /**
+   * Alpha, per scheme, at which this theme renders palette containers as a
+   * translucent tint of the role hue instead of a solid fill (glass). Absent =
+   * the palette's solid containers.
+   */
+  paletteContainerAlpha?: PerScheme<number>;
+  /**
+   * Optional web-font stylesheet under themes/styles, or null for system fonts.
+   * Hosts load this for the resolved preset, including persisted selections.
+   * Absent keeps the host's existing font-loading policy for custom themes.
+   */
+  fontStylesheet?: string | null;
   /** Primary font family */
   fontFamily: string;
   /**
@@ -381,6 +407,14 @@ export interface Theme {
    * JS generator and the static preset CSS emit the same value.
    */
   fontFamilyMono?: string;
+}
+
+/** Saved appearance supplied by a host before paint and at provider mount. */
+export interface ThemeAppearance {
+  preset: ThemePreset;
+  colorScheme: ColorScheme;
+  /** Null means the user has returned to the product or system default. */
+  palettePick: PaletteId | null;
 }
 
 /**
@@ -393,6 +427,16 @@ export interface ThemeConfig {
   colorScheme: ColorScheme;
   /** Primary accent color (overrides theme default) */
   primaryColor?: string;
+  /**
+   * The app's default palette id. Applies until the user picks one; a product
+   * accent / `primaryColor` sits above it. Never persisted.
+   */
+  palette?: PaletteId;
+  /**
+   * The user's explicit palette pick (set through `setPalette`, restored from
+   * stored preferences). Beats `primaryColor` and the app default. Persisted.
+   */
+  palettePick?: PaletteId;
   /** Border radius preference */
   borderRadius?: BorderRadius;
   /** Default control target density; persisted alongside preset/scheme/radius */
@@ -438,6 +482,17 @@ export interface ThemeState {
   config: ThemeConfig;
   /** Current active theme object */
   theme: Theme;
+  /** Effective palette id (a user pick, else the app default, else `blue`) */
+  palette: PaletteId;
+  /** The effective palette's definition */
+  paletteDefinition: Palette;
+  /**
+   * True when the effective palette is the user's own pick (or inherited from
+   * a parent provider's pick). A product accent yields to it.
+   */
+  palettePicked: boolean;
+  /** Whether the effective default palette came from the app or a parent. */
+  paletteProvided?: boolean;
 }
 
 /**
@@ -448,6 +503,14 @@ export interface ThemeContext {
   readonly state: ThemeState;
   /** Set theme preset */
   setPreset: (preset: ThemePreset) => void;
+  /**
+   * Pick a palette by id: a user choice that beats the app default and a
+   * product accent, persisted with the preset and colour scheme. An unknown id
+   * resolves to `blue`.
+   */
+  setPalette: (palette: PaletteId) => void;
+  /** Clear the user's pick and fall back to the app default palette. */
+  clearPalette: () => void;
   /** Set color scheme */
   setColorScheme: (scheme: ColorScheme) => void;
   /** Toggle between light and dark */

@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-product-kit",
-  "version": "0.78.4",
-  "description": "Product kit for apps built on SMRT: in-app support (server half), error reporting, analytics and a desktop client piece delivered by configuration, with independent subpaths for each feature",
+  "version": "0.78.9",
+  "description": "Reusable s-m-r-t product features: durable attention, in-app support, error reporting, analytics, and desktop integration",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -10,16 +10,29 @@
   "files": [
     "CLAUDE.md",
     "dist",
-    "AGENTS.md"
+    "AGENTS.md",
+    "agents"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./attention": {
+      "types": "./dist/attention.d.ts",
+      "import": "./dist/attention.js"
+    },
     "./support": {
       "types": "./dist/support.d.ts",
       "import": "./dist/support.js"
+    },
+    "./support/operations": {
+      "types": "./dist/support-operations.d.ts",
+      "import": "./dist/support-operations.js"
+    },
+    "./support/surface": {
+      "types": "./dist/support-surface.d.ts",
+      "import": "./dist/support-surface.js"
     },
     "./support/testing": {
       "types": "./dist/support-testing.d.ts",
@@ -70,12 +83,15 @@
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json"
   },
   "dependencies": {
+    "@happyvertical/auth": "catalog:",
     "@happyvertical/smrt-analytics": "workspace:*",
+    "@happyvertical/smrt-attention": "workspace:*",
+    "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-support-contract": "workspace:*",
-    "@happyvertical/smrt-ui": "workspace:*"
+    "@happyvertical/smrt-ui": "workspace:*",
+    "@happyvertical/smrt-users": "workspace:*"
   },
   "devDependencies": {
-    "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@sentry/node": "catalog:",
     "@sveltejs/package": "^2.5.8",

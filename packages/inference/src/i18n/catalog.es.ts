@@ -1096,6 +1096,21 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Predeterminado',
   },
   {
+    key: 'inference.interface.default_tier_label',
+    locale: 'es',
+    template: 'Nivel predeterminado',
+  },
+  {
+    key: 'inference.interface.more_options',
+    locale: 'es',
+    template: 'Más opciones',
+  },
+  {
+    key: 'inference.interface.api_key_label',
+    locale: 'es',
+    template: 'Clave de API',
+  },
+  {
     key: 'inference.interface.default_tier',
     locale: 'es',
     template: 'nivel predeterminado',
@@ -1568,5 +1583,15 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template:
       'Al activarse, Claude Code y Codex usan la configuración protegida de herramientas de la aplicación. Al desactivarse, pueden usar sus propias herramientas, ajustes y complementos en la carpeta de datos de la aplicación.',
+  },
+  {
+    key: 'inference.recipe.provider',
+    locale: 'es',
+    template: 'Proveedor de IA',
+  },
+  {
+    key: 'inference.recipe.summary',
+    locale: 'es',
+    template: 'Elija el proveedor de IA de texto, el modelo y la clave de API.',
   },
 ];

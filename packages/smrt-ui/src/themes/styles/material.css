@@ -1,3 +1,4 @@
+@layer smrt.reset, smrt.structure, smrt.theme;
 /**
  * Material Theme CSS
  *
@@ -73,34 +74,35 @@
   --smrt-theme-name: Material;
   --smrt-color-scheme: light;
   --smrt-font-family: "Google Sans", "Roboto", system-ui, -apple-system, sans-serif;
-  --smrt-color-primary: #0b57d0;
+  --smrt-color-primary: #1d4ed8;
   --smrt-color-on-primary: #ffffff;
-  --smrt-color-primary-container: #d3e3fd;
-  --smrt-color-on-primary-container: #041e49;
-  --smrt-color-secondary: #5e5e5e;
+  --smrt-color-primary-container: #dbe7ff;
+  --smrt-color-on-primary-container: #0b2a6b;
+  --smrt-color-secondary: #5b6470;
   --smrt-color-on-secondary: #ffffff;
-  --smrt-color-secondary-container: #f0f0f0;
-  --smrt-color-on-secondary-container: #1f1f1f;
-  --smrt-color-tertiary: #7c4dff;
+  --smrt-color-secondary-container: #e7eaee;
+  --smrt-color-on-secondary-container: #2a2f37;
+  --smrt-color-tertiary: #6b4eff;
   --smrt-color-on-tertiary: #ffffff;
-  --smrt-color-tertiary-container: #e8ddff;
-  --smrt-color-on-tertiary-container: #1e005f;
-  --smrt-color-info: #7c4dff;
+  --smrt-color-tertiary-container: #e7e0ff;
+  --smrt-color-on-tertiary-container: #3a2b8c;
+  --smrt-color-info: #2c6a96;
   --smrt-color-on-info: #ffffff;
-  --smrt-color-info-container: #e8ddff;
-  --smrt-color-on-info-container: #1e005f;
-  --smrt-color-error: #b3261e;
+  --smrt-color-info-container: #dcebf5;
+  --smrt-color-on-info-container: #0f3149;
+  --smrt-color-error: #c0362c;
   --smrt-color-on-error: #ffffff;
-  --smrt-color-error-container: #f9dedc;
-  --smrt-color-on-error-container: #410e0b;
-  --smrt-color-warning: #f9ab00;
-  --smrt-color-on-warning: #000000;
-  --smrt-color-warning-container: #fff4d9;
-  --smrt-color-on-warning-container: #3d2a00;
-  --smrt-color-success: #1e8e3e;
+  --smrt-color-error-container: #fbe0dd;
+  --smrt-color-on-error-container: #6b1109;
+  --smrt-color-warning: #b06a00;
+  --smrt-color-on-warning: #ffffff;
+  --smrt-color-warning-container: #ffedd0;
+  --smrt-color-on-warning-container: #6b4200;
+  --smrt-color-success: #0f7a5f;
   --smrt-color-on-success: #ffffff;
-  --smrt-color-success-container: #e6f4ea;
-  --smrt-color-on-success-container: #1e4620;
+  --smrt-color-success-container: #d7f2e8;
+  --smrt-color-on-success-container: #043a2c;
+  --smrt-color-inverse-primary: #78afff;
   --smrt-color-surface: #ffffff;
   --smrt-color-on-surface: #1f1f1f;
   --smrt-color-surface-variant: #f2f2f2;
@@ -118,7 +120,6 @@
   --smrt-color-outline-variant: #c4c7c5;
   --smrt-color-inverse-surface: #303133;
   --smrt-color-inverse-on-surface: #f2f2f2;
-  --smrt-color-inverse-primary: #a8c7fa;
   --smrt-color-shadow: #000000;
   --smrt-color-scrim: rgba(0, 0, 0, 0.5);
   --smrt-typography-display-large-size: 3.5rem;
@@ -295,9 +296,41 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
+  --smrt-ground-image: none;
+  --smrt-ground-content-fill: var(--smrt-surface-ground);
+  --smrt-window-ground-fill: var(--smrt-surface-ground);
+  --smrt-fallback-ground-fill: initial;
+  --smrt-panel-opaque-fill: rgb(255 255 255);
+  --smrt-floating-opaque-fill: rgb(232 234 237);
+  --smrt-fallback-panel-fill: initial;
+  --smrt-fallback-floating-fill: initial;
+  --smrt-fallback-panel-fill-value: initial;
+  --smrt-fallback-floating-fill-value: initial;
+  --smrt-fallback-ground-fill-value: initial;
+  --smrt-backdrop-filter-disabled: none;
+  --smrt-chrome-fill: var(--smrt-glass-surface);
+  --smrt-chrome-sidebar-fill: var(--smrt-surface-panel);
+  --smrt-chrome-radius: 0;
+  --smrt-chrome-rim: 0 0 0 0 transparent;
+  --smrt-chrome-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-chrome-sidebar-backdrop-filter: none;
+  --smrt-floating-radius: initial;
+  --smrt-floating-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-tooltip-fill: var(--smrt-color-inverse-surface);
+  --smrt-dialog-scrim-backdrop-filter: blur(2px);
+  --smrt-loading-scrim-backdrop-filter: blur(4px);
+  --smrt-panel-fill: initial;
+  --smrt-panel-radius: initial;
+  --smrt-panel-rim: initial;
+  --smrt-panel-backdrop-filter: none;
+  --smrt-nav-item-radius-small: var(--smrt-control-radius-small);
+  --smrt-nav-item-radius: var(--smrt-control-radius);
+  --smrt-tab-radius: var(--smrt-control-radius);
+  --smrt-tab-radius-small: var(--smrt-control-radius-small);
   --smrt-surface-ground: #f6f8fc;
   --smrt-surface-panel: #ffffff;
   --smrt-surface-control: #e8eaed;
+  --smrt-surface-control-opaque: #e8eaed;
   --smrt-surface-raised: #ffffff;
   --smrt-surface-sunken: #eef1f6;
   --smrt-surface-overlay: rgba(0, 0, 0, 0.5);
@@ -319,6 +352,12 @@
   --smrt-control-height-small: 2.25rem;
   --smrt-control-weight: 500;
   --smrt-control-border: 1px solid transparent;
+  --smrt-control-padding-scale: 1;
+  --smrt-table-cell-padding-block: var(--smrt-spacing-3);
+  --smrt-table-row-min-height: 0px;
+  --smrt-shell-header-size: 3.5rem;
+  --smrt-shell-rail-size: 4.25rem;
+  --smrt-shell-sidebar-size: 16rem;
   --smrt-focus-ring-color: var(--smrt-color-primary);
   --smrt-focus-ring-width: 2px;
   --smrt-focus-ring-offset: 2px;
@@ -332,7 +371,9 @@
   --smrt-glass-saturation: 100%;
   --smrt-glass-surface: var(--smrt-surface-panel);
   --smrt-glass-surface-strong: var(--smrt-surface-raised);
-  --smrt-glass-border: var(--smrt-hairline-color);
+  --smrt-glass-edge: var(--smrt-hairline-color);
+  --smrt-glass-border: var(--smrt-glass-edge);
+  --smrt-color-glass-border: var(--smrt-glass-edge);
   --smrt-glass-border-opacity: 1;
   --smrt-glass-background-opacity: 1;
   --smrt-duration-scheme: var(--smrt-duration-medium1);
@@ -346,34 +387,35 @@
   --smrt-theme-name: Material;
   --smrt-color-scheme: dark;
   --smrt-font-family: "Google Sans", "Roboto", system-ui, -apple-system, sans-serif;
-  --smrt-color-primary: #a8c7fa;
-  --smrt-color-on-primary: #062e6f;
-  --smrt-color-primary-container: #0842a0;
-  --smrt-color-on-primary-container: #d3e3fd;
-  --smrt-color-secondary: #c7c7c7;
-  --smrt-color-on-secondary: #303133;
-  --smrt-color-secondary-container: #444746;
-  --smrt-color-on-secondary-container: #e3e3e3;
-  --smrt-color-tertiary: #cbb7ff;
-  --smrt-color-on-tertiary: #3e1e96;
-  --smrt-color-tertiary-container: #5e3fc0;
-  --smrt-color-on-tertiary-container: #e8ddff;
-  --smrt-color-info: #cbb7ff;
-  --smrt-color-on-info: #3e1e96;
-  --smrt-color-info-container: #5e3fc0;
-  --smrt-color-on-info-container: #e8ddff;
-  --smrt-color-error: #f2b8b5;
-  --smrt-color-on-error: #601410;
-  --smrt-color-error-container: #8c1d18;
-  --smrt-color-on-error-container: #f9dedc;
-  --smrt-color-warning: #ffcd66;
-  --smrt-color-on-warning: #5c3d00;
-  --smrt-color-warning-container: #8a5d00;
-  --smrt-color-on-warning-container: #fff4d9;
-  --smrt-color-success: #81c995;
-  --smrt-color-on-success: #0d522d;
-  --smrt-color-success-container: #1e4620;
-  --smrt-color-on-success-container: #e6f4ea;
+  --smrt-color-primary: #78afff;
+  --smrt-color-on-primary: #0b1a33;
+  --smrt-color-primary-container: #14233d;
+  --smrt-color-on-primary-container: #b7d3ff;
+  --smrt-color-secondary: #9aa3af;
+  --smrt-color-on-secondary: #14171c;
+  --smrt-color-secondary-container: #23272e;
+  --smrt-color-on-secondary-container: #e6e9ee;
+  --smrt-color-tertiary: #b9a8ff;
+  --smrt-color-on-tertiary: #241a4d;
+  --smrt-color-tertiary-container: #2a2350;
+  --smrt-color-on-tertiary-container: #ddd4ff;
+  --smrt-color-info: #6fa8d6;
+  --smrt-color-on-info: #08202f;
+  --smrt-color-info-container: #162a39;
+  --smrt-color-on-info-container: #b5d6ee;
+  --smrt-color-error: #ff6b6b;
+  --smrt-color-on-error: #2a0a0a;
+  --smrt-color-error-container: #3a1414;
+  --smrt-color-on-error-container: #ffc4c4;
+  --smrt-color-warning: #ffb020;
+  --smrt-color-on-warning: #1a0e02;
+  --smrt-color-warning-container: #3a2a0c;
+  --smrt-color-on-warning-container: #ffd9a3;
+  --smrt-color-success: #3fb98f;
+  --smrt-color-on-success: #00261c;
+  --smrt-color-success-container: #103a30;
+  --smrt-color-on-success-container: #7fd9be;
+  --smrt-color-inverse-primary: #1d4ed8;
   --smrt-color-surface: #1b1c20;
   --smrt-color-on-surface: #e3e3e3;
   --smrt-color-surface-variant: #26282c;
@@ -391,7 +433,6 @@
   --smrt-color-outline-variant: #444746;
   --smrt-color-inverse-surface: #e3e3e3;
   --smrt-color-inverse-on-surface: #1f1f1f;
-  --smrt-color-inverse-primary: #0b57d0;
   --smrt-color-shadow: #000000;
   --smrt-color-scrim: rgba(0, 0, 0, 0.7);
   --smrt-typography-display-large-size: 3.5rem;
@@ -568,9 +609,41 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
+  --smrt-ground-image: none;
+  --smrt-ground-content-fill: var(--smrt-surface-ground);
+  --smrt-window-ground-fill: var(--smrt-surface-ground);
+  --smrt-fallback-ground-fill: initial;
+  --smrt-panel-opaque-fill: rgb(27 28 32);
+  --smrt-floating-opaque-fill: rgb(38 40 44);
+  --smrt-fallback-panel-fill: initial;
+  --smrt-fallback-floating-fill: initial;
+  --smrt-fallback-panel-fill-value: initial;
+  --smrt-fallback-floating-fill-value: initial;
+  --smrt-fallback-ground-fill-value: initial;
+  --smrt-backdrop-filter-disabled: none;
+  --smrt-chrome-fill: var(--smrt-glass-surface);
+  --smrt-chrome-sidebar-fill: var(--smrt-surface-panel);
+  --smrt-chrome-radius: 0;
+  --smrt-chrome-rim: 0 0 0 0 transparent;
+  --smrt-chrome-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-chrome-sidebar-backdrop-filter: none;
+  --smrt-floating-radius: initial;
+  --smrt-floating-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+  --smrt-tooltip-fill: var(--smrt-color-inverse-surface);
+  --smrt-dialog-scrim-backdrop-filter: blur(2px);
+  --smrt-loading-scrim-backdrop-filter: blur(4px);
+  --smrt-panel-fill: initial;
+  --smrt-panel-radius: initial;
+  --smrt-panel-rim: initial;
+  --smrt-panel-backdrop-filter: none;
+  --smrt-nav-item-radius-small: var(--smrt-control-radius-small);
+  --smrt-nav-item-radius: var(--smrt-control-radius);
+  --smrt-tab-radius: var(--smrt-control-radius);
+  --smrt-tab-radius-small: var(--smrt-control-radius-small);
   --smrt-surface-ground: #121316;
   --smrt-surface-panel: #1b1c20;
   --smrt-surface-control: #26282c;
+  --smrt-surface-control-opaque: #26282c;
   --smrt-surface-raised: #34363a;
   --smrt-surface-sunken: #0d0e11;
   --smrt-surface-overlay: rgba(0, 0, 0, 0.7);
@@ -592,6 +665,12 @@
   --smrt-control-height-small: 2.25rem;
   --smrt-control-weight: 500;
   --smrt-control-border: 1px solid transparent;
+  --smrt-control-padding-scale: 1;
+  --smrt-table-cell-padding-block: var(--smrt-spacing-3);
+  --smrt-table-row-min-height: 0px;
+  --smrt-shell-header-size: 3.5rem;
+  --smrt-shell-rail-size: 4.25rem;
+  --smrt-shell-sidebar-size: 16rem;
   --smrt-focus-ring-color: var(--smrt-color-primary);
   --smrt-focus-ring-width: 2px;
   --smrt-focus-ring-offset: 2px;
@@ -605,7 +684,9 @@
   --smrt-glass-saturation: 100%;
   --smrt-glass-surface: var(--smrt-surface-panel);
   --smrt-glass-surface-strong: var(--smrt-surface-raised);
-  --smrt-glass-border: var(--smrt-hairline-color);
+  --smrt-glass-edge: var(--smrt-hairline-color);
+  --smrt-glass-border: var(--smrt-glass-edge);
+  --smrt-color-glass-border: var(--smrt-glass-edge);
   --smrt-glass-border-opacity: 1;
   --smrt-glass-background-opacity: 1;
   --smrt-duration-scheme: var(--smrt-duration-medium1);
@@ -760,3 +841,35 @@
   --smrt-typography-label-small-font-family: var(--smrt-font-family);
   --smrt-typography-label-small-font: 500 0.6875rem/1.4 var(--smrt-font-family);
 }
+
+/* generated-system-accent:start */
+@layer smrt.theme {
+:root {
+  --smrt-os-accent: initial;
+  --smrt-os-accent-text: initial;
+}
+
+:where([data-theme="material"][data-color-scheme="light"]) {
+  --smrt-system-accent: #1d4ed8;
+  --smrt-system-accent-text: #ffffff;
+}
+
+:where([data-theme="material"][data-color-scheme="dark"]) {
+  --smrt-system-accent: #78afff;
+  --smrt-system-accent-text: #0b1a33;
+}
+}
+/* generated-system-accent:end */
+
+/* generated-compact-density:start */
+[data-theme="material"][data-density="compact"] {
+  --smrt-control-height: 2rem;
+  --smrt-control-height-small: 1.75rem;
+  --smrt-control-padding-scale: 0.5;
+  --smrt-table-cell-padding-block: 0.375rem;
+  --smrt-table-row-min-height: 2rem;
+  --smrt-shell-header-size: 2.75rem;
+  --smrt-shell-rail-size: 3.25rem;
+  --smrt-shell-sidebar-size: 14rem;
+}
+/* generated-compact-density:end */

@@ -25,6 +25,7 @@ const info = $derived(description?.models[data.model]);
       {description}
       record={data.record}
       references={data.references}
+      referenceLinks={data.referenceLinks}
     />
     <RelatedRecords
       model={data.model}

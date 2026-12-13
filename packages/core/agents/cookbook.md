@@ -29,12 +29,21 @@ brand colour. A host that knows the key applies it; unknown keys are retained
 in the portable document. Older `theme.custom.fontFamily` values still read.
 
 `theme.borderRadius` (`none|sm|md|lg|xl|full`), `theme.density`
-(`comfortable|touch`) and `theme.contrast` (`auto|standard|more`) are optional
+(`comfortable|compact|touch`) and `theme.contrast` (`auto|standard|more`) are optional
 and mirror the `ThemeProvider` props of the same names. Absent means the
 preset's own value (`contrast` absent is `auto`, which follows the OS). They are
 additive: a document without them validates and reads unchanged, so there is no
 version bump. Anything outside the enums is an `invalid_value` diagnostic at
 `theme.<field>`.
+
+`theme.palette` is an optional colour palette id (`blue|violet|teal|green|orange|rose`,
+or one the host registered), mirroring `ThemeProvider`'s `palette`. It is independent of
+`preset`, a brand colour and `colorScheme`; setting a preset does not clear it. Absent means
+the app's default palette. The document check is the shape (a non-empty string, else
+`invalid_type` at `theme.palette`); membership is the catalog's: `themePalettes` (default the
+shipped ids) makes an id outside it `unknown_theme_palette` (`unknown_palette` in engine
+diagnostics), exactly as `themePresets` does for presets, so a host that registers custom
+palettes lists them there. Additive within `version: 1`, so no version bump.
 
 `theme.custom.primary` and `ThemeProvider`'s `primaryColor` are different
 controls. The cookbook sets `custom.primary`: the shell builds a whole theme
@@ -73,7 +82,7 @@ and retains overrides through import, export, recovery and item renames.
 - Layout and overview values are typed structurally so smrt-types and core never
   depend on smrt-svelte. Hosts pass manifest-derived navigation ids and resolved
   shell `placementItems` (dock, slot-content, recipe, and host ids) in `layout`,
-  `themePresets`, `overviewIds`, and a `validateOverview` callback to the core
+  `themePresets`, `themePalettes`, `overviewIds`, and a `validateOverview` callback to the core
   validator for checks that need resolved pages or a widget registry. The
   callback returns canonical plain data; cookbook values are never executed.
   Malformed or host-rejected overview entries are dropped and reported as
@@ -90,6 +99,29 @@ and retains overrides through import, export, recovery and item renames.
   for compatibility and are derived from those diagnostics.
 - Keep the JSON Schema and `validate.ts` in step; the test validates the same
   fixtures against both.
+
+## External links (#6017)
+
+`links?: [{ id, label, href, icon? }]` (version 1, additive; at most 50) adds a
+"Links" group to the navigation, for example to a classic app. `id` is a unique
+slug. `href` is an `http(s)` URL without credentials or an in-app path starting
+with one `/`; protocol-relative URLs, other schemes, spaces, backslashes and
+control characters are rejected. Only a cookbook declares links, not a recipe.
+
+## In-app support entry (#6019)
+
+Support has no models, so it is a cookbook entry added by the host, not a
+recipe. Three steps, each inert while `WORK_SUPPORT_*` is unset:
+
+1. Server: `createSupportSurface({ permit, identify })` from
+   `@happyvertical/smrt-product-kit/support/surface`; mount `rest` under
+   `/api/support`, and its `mcpTools` and `toolScopes` on the MCP server.
+2. Navigation: append `supportCookbookLinks(support.enabled)` to
+   `data.cookbook.links` after `loadCookbookApp`.
+3. Page: `/help` renders `SupportCenter` from
+   `@happyvertical/smrt-svelte/support` (report, list, view, reply).
+
+Wiring and identity rules: [smrt-product-kit](../../smrt-product-kit/AGENTS.md).
 
 ## Applying a cookbook
 

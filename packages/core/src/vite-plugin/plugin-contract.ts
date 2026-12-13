@@ -128,7 +128,7 @@ export interface SmrtDevServer {
       ) => Promise<unknown>;
     }
   >;
-  config: { root: string };
+  config: { root: string; plugins?: readonly { name?: string }[] };
   middlewares: {
     use(
       handler: (

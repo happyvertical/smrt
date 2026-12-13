@@ -76,6 +76,11 @@ does not establish notarization, distribution signing or updater readiness.
 
 ## Smoke and measurement
 
+The wrapper launch smoke ends the owned Windows process tree on failure as
+well as on normal quit, and waits for the wrapper before removing temporary
+files. Its diagnostics report the redacted smoke failure before any cleanup
+errors. A cleanup error alone still fails the smoke.
+
 `launch-smoke.mjs --sidecar-only --bundle <dir> --triple <host-triple>
 --list-route <REST-list> --data-parent <private-output-dir> [--record-route <route>
 --record-json <JSON>] [--report <file>]` uses the exact bundled executable,

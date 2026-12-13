@@ -132,29 +132,29 @@ async function send(event: SubmitEvent) {
   .smrt-change-extras__thread,
   .smrt-change-extras__form,
   .smrt-change-extras__q {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface);
+    border: var(--smrt-hairline);
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-panel);
   }
   .smrt-change-extras__wait,
   .smrt-change-extras__done {
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-change-extras__text {
-    border: 1px solid var(--smrt-color-outline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface);
+    border: var(--smrt-hairline-strong);
+    border-radius: var(--smrt-control-radius);
+    background: var(--smrt-surface-control);
     color: inherit;
   }
   .smrt-change-extras__who {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-change-extras__text {
     font: inherit;
   }
   .smrt-change-extras__label {
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
 }
 </style>

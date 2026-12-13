@@ -40,6 +40,16 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
   builds all excerpts and links from actual retrieved sections. The ordinary
   assistant and workbook planning catalogs have no access to this operation.
 
+## Product theme and owner look
+
+- `src/lib/ui/theme.ts`: `SMRT_APP_SHELL_THEME` parsing (unknown -> `smrt` + warning),
+  and `resolveAppearance` (saved owner choice over product default). Layout load
+  returns `appearance`; the layout passes the saved choice to both `AppShell`
+  and `themeScript`. The browser cache is optional. Do not edit preset token
+  values here.
+- `src/lib/server/appearance.ts`: owner-only `GET`/`PUT /api/shell/appearance`,
+  stored as `theme` / `colorScheme` in the assistant preferences kind.
+
 ## Product accent
 
 - `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from

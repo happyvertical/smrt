@@ -11,11 +11,15 @@ import { readLimitNotices } from '#lib/server/limit-notices.js';
 import { productManual } from '#lib/server/manual.js';
 import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
 import { staffDescription } from '#lib/server/staff-access.js';
-import { accentCss as productAccentCss } from '#lib/ui/accent.js';
+import {
+  accentCss as productAccentCss,
+  accentSwatch as productAccentSwatch,
+} from '#lib/ui/accent.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
 import { loadAttention, loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
+import { resolveAppearance } from '#lib/ui/theme.js';
 import { productName as hostProductName } from '../engine/index.ts';
 import { applicationCatalog } from '../i18n/application.js';
 import {
@@ -84,26 +88,27 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
   event.depends(DEPENDS.approvals);
   const attention = description ? await loadAttention(event.fetch) : null;
   // First run: an owner with an empty app who has not finished or skipped the
-  // welcome steps is sent there once. An app that already has models is in
-  // use, so it is never interrupted (the steps stay open from Settings).
+  // welcome steps is sent there once. A template in progress stays resumable
+  // after publish, including when it was explicitly started in the hosted app.
   const owner = principalFromLocals(event.locals);
   let onboardingComplete = false;
   if (description && owner) {
     const settings = await asSettingsOwner(owner, () =>
       assistantSettings().read(),
     ).catch(() => null);
+    const modelCount = Object.keys(description.models).length;
+    const templatePending = settings?.onboardingTemplate != null;
     onboardingComplete =
-      settings?.onboarding != null ||
-      Object.keys(description.models).length > 0;
-    // The welcome steps connect a local AI tool or a ChatGPT plan; the hosted
-    // app has neither, so nobody is sent there.
+      !templatePending && (settings?.onboarding != null || modelCount > 0);
     if (
       settings &&
-      (await shellProfile()) === 'local' &&
+      (templatePending || (await shellProfile()) === 'local') &&
       needsWelcome({
         pathname: event.url.pathname,
-        modelCount: Object.keys(description.models).length,
+        modelCount,
         onboarding: settings.onboarding,
+        templatePending,
+        waitingChanges: (changes?.count ?? 0) > 0,
       })
     )
       // The embed flag survives the redirect (the iframe header does anyway).
@@ -158,11 +163,23 @@ export const load: LayoutServerLoad = async (event) => {
   const productName = hostProductName();
   // The product's accent colour (config), as CSS the layout puts in <head>.
   const accentCss = productAccentCss();
+  const accent = productAccentSwatch();
+  // The look: the owner's saved choice over the product's default theme
+  // (`SMRT_APP_SHELL_THEME` and its palette/scheme defaults), rendered before paint.
+  const viewer = principalFromLocals(event.locals);
+  const saved = viewer
+    ? await asSettingsOwner(viewer, () => assistantSettings().read()).catch(
+        () => null,
+      )
+    : null;
+  const appearance = resolveAppearance(saved);
   return {
     ...(await loadShell(event)),
     i18n,
     direction,
     productName,
     accentCss,
+    accent,
+    appearance,
   };
 };

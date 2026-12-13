@@ -73,6 +73,14 @@ declare itself (`parentId` from `SmrtHierarchical`) is described by the recipe's
 glossary. Write all of it in plain words: no API, JSON, REST, MCP, SQL or UUID
 outside help that is about connecting other tools.
 
+### Nav badges (#6017)
+
+`nav[].badge = { count, label, labelKey? }` declares an unread-style count.
+`count` is a dotted lowercase id (`projects.questions.pending`), `label` is what
+the number means; any other key is a scan error. A recipe only names the count:
+the host answers it with a `CookbookBadgeSource` (see smrt-svelte
+`agents/cookbook-shell.md`). Without a source no badge renders.
+
 ## Non-model surfaces, providers, runtime, demo seed (#3708)
 
 Many features are not a list of models: a shell widget (assistant dock,
@@ -402,3 +410,13 @@ field policy. The helper copies presentation fields and preserves defaults,
 filters and identity. Missing keys keep authored fallback text. Persist the
 original cookbook and user-provided custom labels, never the localized recipe
 projection. The scanner retains the optional keys in manifests and knowledge.
+
+## Operation surfaces for hand-written operations (#6018)
+
+`@happyvertical/smrt-core/operation-surface` (pure, browser-safe) turns one
+list of `HostOperationDefinition`s into REST, MCP, CLI and WebMCP adapters, all
+through one `invoke`. The host supplies identity and `permit`; without a
+`permit` that returns `true` every call is refused. `secretFields` are
+write-only: redacted for audit and confirmation, read from env or stdin by the
+CLI. `validate` runs before the audit hook. Used by `languages.settings` and
+`inference.settings`.

@@ -1,5 +1,65 @@
 # @happyvertical/smrt-manufacturing
 
+## 0.78.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.9
+  - @happyvertical/smrt-inventory@0.78.9
+  - @happyvertical/smrt-products@0.78.9
+  - @happyvertical/smrt-tenancy@0.78.9
+  - @happyvertical/smrt-ui@0.78.9
+  - @happyvertical/smrt-types@0.78.9
+
+## 0.78.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.8
+  - @happyvertical/smrt-inventory@0.78.8
+  - @happyvertical/smrt-products@0.78.8
+  - @happyvertical/smrt-tenancy@0.78.8
+  - @happyvertical/smrt-ui@0.78.8
+  - @happyvertical/smrt-types@0.78.8
+
+## 0.78.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.7
+  - @happyvertical/smrt-inventory@0.78.7
+  - @happyvertical/smrt-products@0.78.7
+  - @happyvertical/smrt-tenancy@0.78.7
+  - @happyvertical/smrt-ui@0.78.7
+  - @happyvertical/smrt-types@0.78.7
+
+## 0.78.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.6
+  - @happyvertical/smrt-inventory@0.78.6
+  - @happyvertical/smrt-products@0.78.6
+  - @happyvertical/smrt-tenancy@0.78.6
+  - @happyvertical/smrt-ui@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-inventory@0.78.5
+  - @happyvertical/smrt-products@0.78.5
+  - @happyvertical/smrt-tenancy@0.78.5
+  - @happyvertical/smrt-ui@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
 ## 0.78.4
 
 ### Patch Changes

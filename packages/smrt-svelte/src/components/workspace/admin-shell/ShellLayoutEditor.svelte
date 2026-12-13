@@ -373,7 +373,7 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
     border: var(--smrt-hairline);
     border-style: dashed;
     border-radius: var(--smrt-radius-md);
-    background: var(--smrt-surface-sunken);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-sunken));
   }
 }
 </style>

@@ -121,7 +121,7 @@ export async function exerciseDeviceEnrollment(
     })
   ).save();
 
-  const browser = await sessions.createSession(userId, tenantId, {
+  let browser = await sessions.createSession(userId, tenantId, {
     authMethod: 'oidc',
   });
   const otherBrowser = await sessions.createSession(
@@ -198,6 +198,7 @@ export async function exerciseDeviceEnrollment(
       userCode: grant.userCode,
       user: { id: userId, email: '' },
       tenantId,
+      withoutApproverSession: true,
     }),
   ).rejects.toThrow(TerminalAuthError);
   await expect(
@@ -432,6 +433,10 @@ export async function exerciseDeviceEnrollment(
     userId,
   });
   await replacement.save();
+  // Membership suspension revoked the prior browser session (#6044); sign in again.
+  browser = await sessions.createSession(userId, tenantId, {
+    authMethod: 'oidc',
+  });
   await expect(
     sessions.resolveDeviceEnrollment(token, scope),
   ).resolves.toBeNull();
@@ -617,6 +622,7 @@ export async function exerciseDeviceEnrollment(
       userCode: ordinary.userCode,
       user: { id: userId, email: '' },
       tenantId,
+      withoutApproverSession: true,
     });
     await expect(
       observer.exchangeDeviceCode(ordinary.deviceCode),
@@ -644,7 +650,8 @@ export async function exerciseDeviceEnrollment(
   await expect(
     sessions.resolveDeviceEnrollment(token, replacementScope),
   ).resolves.toBeNull();
-  await expect(sessions.revokeDeviceEnrollment(scope)).resolves.toBe(true);
+  // Membership inactivation (#6044) already revoked the original enrollment session.
+  await expect(sessions.revokeDeviceEnrollment(scope)).resolves.toBe(false);
   await sessionRows.db.query(
     'UPDATE sessions SET expires_at = ? WHERE id = ?',
     new Date(0).toISOString(),

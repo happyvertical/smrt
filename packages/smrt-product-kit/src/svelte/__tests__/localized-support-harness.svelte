@@ -5,17 +5,25 @@ import MyRequests from '../MyRequests.svelte';
 import ReportProblem, {
   type Props as ReportProps,
 } from '../ReportProblem.svelte';
+import SupportPanel from '../SupportPanel.svelte';
 
 const {
   store,
   view,
+  open,
   ...props
-}: ReportProps & { store: I18nStore; view: 'report' | 'requests' } = $props();
+}: ReportProps & {
+  store: I18nStore;
+  view: 'report' | 'requests' | 'panel';
+  open?: boolean;
+} = $props();
 setI18nContext(untrack(() => store));
 </script>
 
 {#if view === 'report'}
   <ReportProblem {...props} />
+{:else if view === 'panel'}
+  <SupportPanel api={props.api} {open} />
 {:else}
-  <MyRequests api={props.api} heading={props.heading} />
+  <MyRequests api={props.api} heading={props.heading} active={props.active} />
 {/if}

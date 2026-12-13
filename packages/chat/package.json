@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-chat",
-  "version": "0.78.4",
+  "version": "0.78.9",
   "smrtJsdoc": "strict",
   "description": "Chat rooms, DMs, threads, and agent conversations for the SMRT framework",
   "type": "module",
@@ -35,6 +35,14 @@
     "./sveltekit": {
       "types": "./dist/sveltekit.d.ts",
       "import": "./dist/sveltekit.js"
+    },
+    "./assistant-conversations": {
+      "types": "./dist/assistant-conversations.d.ts",
+      "import": "./dist/assistant-conversations.js"
+    },
+    "./assistant-conversations/operations": {
+      "types": "./dist/assistant-conversation-operations.d.ts",
+      "import": "./dist/assistant-conversation-operations.js"
     },
     "./ui": {
       "types": "./dist/ui.d.ts",

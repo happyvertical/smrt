@@ -121,9 +121,14 @@ const EXAMPLES: Record<CommandName, { valid: object[]; invalid: unknown[] }> = {
       {},
       { primary: '#d97706' },
       { preset: 'glass', colorScheme: 'dark' },
+      { palette: 'teal' },
+      { preset: 'studio', palette: 'rose', colorScheme: 'dark' },
+      { palette: null },
     ],
     invalid: [
       { preset: 'neon-nope' },
+      { palette: 'neon-nope' },
+      { palette: 7 },
       { primary: 'orange' },
       { primary: '#fff' },
       { colorScheme: 'sepia' },
@@ -596,7 +601,7 @@ describe('snapshot', () => {
     // Every recipe on at once: still a prompt-sized document, not the catalog
     // (it grows with the catalog's recipes: 6.6k at smrt 0.56's 37, 8.3k at
     // 0.57's 43, 11.7k at 0.57.36's 55, 13.1k once each navigation item
-    // carries its resolved icon).
+    // carries its resolved icon, 18.5k once the settings recipes joined).
     ok(controller, 'add_recipes', {
       ids: (
         commandSchemas.add_recipes.properties as {
@@ -604,7 +609,7 @@ describe('snapshot', () => {
         }
       ).ids.items.enum,
     });
-    expect(JSON.stringify(controller.snapshot()).length).toBeLessThan(18500);
+    expect(JSON.stringify(controller.snapshot()).length).toBeLessThan(19000);
   });
 });
 

@@ -12,7 +12,16 @@ bindings provide, and a feature whose variables are unset is disabled.
 - `./support`: server half of in-app support. A web-standard
   `(Request) => Promise<Response | null>` handler for `/api/support/*` that
   proxies to Work's signed intake API through `@happyvertical/smrt-support-contract`.
+  Also exports a requester Attention source bound to the product's authenticated
+  session and the Work registration's configured product tenant.
+- `./support/surface`: `createSupportSurface`, support for signed-in people only,
+  with REST, MCP and CLI adapters over `./support/operations` (the one
+  browser-safe operation list, also the source of the WebMCP tools in
+  `@happyvertical/smrt-svelte/support`, and `supportCookbookLinks`).
 - `./support/testing`: in-memory Work client for tests. Not for production.
+- `./attention`: server-only `createDurableAttentionProducer` for one pinned
+  OAuth client and the read-only v2 feed. See
+  [Mount durable Attention](agents/durable-attention.md).
 - `./errors`: server error reporting (`initServerErrorReporting`,
   `createHandleServerError`, redaction). `./errors/browser`: browser setup
   (`initBrowserErrorReporting`, `createHandleClientError`).
@@ -21,7 +30,7 @@ bindings provide, and a feature whose variables are unset is disabled.
   `resolveMatomoSettings`, `publicAnalyticsVariables`), a thin mapping of the
   `analytics` binding onto `@happyvertical/smrt-analytics/browser`.
 
-- `./svelte`: Svelte 5 `ReportProblem` and `MyRequests` components plus
+- `./svelte`: Svelte 5 support and durable Attention components plus
   `createSupportApi`, a browser client for the `/api/support/*` routes.
 
 Planned subpaths (desktop) are added as new entries in
@@ -44,6 +53,22 @@ Planned subpaths (desktop) are added as new entries in
 - `source-hygiene.test.ts` fails if a product name appears in source or any
   other `WORK_*` variable is read. Keep it green.
 - Contract changes belong in `@happyvertical/smrt-support-contract`, additively.
+- Surface: identity comes only from the trusted context plus the host's
+  `identify`; no input names a person. `permit` must answer `true`. Only user
+  actors; no guests, claim, transcribe or admin routes (use the handler). Every
+  adapter goes through one `invoke`, so a new operation is added to the list,
+  never to one adapter. Voice notes stay handler-only.
+
+## Durable Attention rules
+
+- Pin the operator-configured client, callback, resource and `attention.read`
+  scope. Dispatch to existing OAuth only when `protocol(request)` returns
+  `null`. Keep the v1 Attention route mounted independently.
+- Keep consent bound to the verified interactive person and active company.
+  Keep server credentials out of discovery, view data and browser imports.
+- Resolve a persisted, non-reusable authority generation that changes
+  atomically with authority lifecycle events. Enforce native access when
+  reading sources and again when opening company/project/item links.
 
 ## Errors rules (privacy boundary)
 

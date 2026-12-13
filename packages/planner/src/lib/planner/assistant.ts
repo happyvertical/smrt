@@ -107,6 +107,7 @@ function themeStoreOf(controller: PlannerController): ThemeStore {
       const { preset, primary, colorScheme } = snapshot;
       const theme: ThemeSetting = {};
       if (preset) theme.preset = preset;
+      if (snapshot.palette) theme.palette = snapshot.palette;
       if (primary) theme.custom = { primary };
       if (colorScheme !== 'system') {
         theme.colorScheme = colorScheme as ThemeSetting['colorScheme'];
@@ -133,6 +134,7 @@ function themeStoreOf(controller: PlannerController): ThemeStore {
         name: 'set_theme',
         input: {
           ...(theme.preset ? { preset: theme.preset } : {}),
+          ...(theme.palette ? { palette: theme.palette } : {}),
           ...(theme.custom ? { primary: theme.custom.primary } : {}),
           ...(theme.colorScheme ? { colorScheme: theme.colorScheme } : {}),
           ...(theme.borderRadius ? { borderRadius: theme.borderRadius } : {}),

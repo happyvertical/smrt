@@ -39,7 +39,7 @@ let { title, href }: Props = $props();
     text-decoration: none;
   }
   .smrt-shell-title:hover {
-    background: var(--smrt-color-surface-container-high);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-high));
   }
   .smrt-shell-title:focus-visible {
     outline: 2px solid var(--smrt-color-primary);

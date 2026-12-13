@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-core",
-  "version": "0.78.4",
+  "version": "0.78.9",
   "description": "Core SMRT framework for business objects, persistence, and generated REST, CLI, MCP, and AI interfaces",
   "author": "HappyVertical",
   "type": "module",
@@ -167,6 +167,11 @@
       "types": "./dist/ui-metadata.d.ts",
       "import": "./dist/ui-metadata.js",
       "default": "./dist/ui-metadata.js"
+    },
+    "./operation-surface": {
+      "types": "./dist/operation-surface.d.ts",
+      "import": "./dist/operation-surface.js",
+      "default": "./dist/operation-surface.js"
     },
     "./recipe-demo": {
       "types": "./dist/recipe-demo.d.ts",

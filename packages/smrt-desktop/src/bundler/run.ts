@@ -240,6 +240,21 @@ function sidecarEnv(
     ...(shell?.accentDark === undefined
       ? {}
       : { SMRT_APP_SHELL_ACCENT_DARK: shell.accentDark }),
+    // The product's default theme preset (an owner's saved choice wins).
+    ...(shell?.theme === undefined
+      ? {}
+      : {
+          ...(shell.theme.preset === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME: shell.theme.preset }),
+          ...(shell.theme.palette === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_PALETTE: shell.theme.palette }),
+          ...(shell.theme.scheme === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_SCHEME: shell.theme.scheme }),
+          SMRT_DESKTOP_WINDOW_MATERIAL: shell.theme.windowMaterial,
+        }),
     // The product's Help chapters, relative to the sidecar's working directory
     // (the resource root unless `workingDirectory` is `app`).
     ...(shell?.manual === undefined

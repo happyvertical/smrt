@@ -463,15 +463,17 @@ async function apply() {
 
 @layer smrt.theme {
   .smrt-changes__group-head {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface);
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
     color: inherit;
   }
   .smrt-changes__side {
-    border: 1px solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-lg, 0.75rem);
-    background: var(--smrt-color-surface);
+    border: var(--smrt-card-border, var(--smrt-hairline));
+    border-radius: var(--smrt-radius-medium);
+    box-shadow: var(--smrt-card-shadow, var(--smrt-inset-highlight));
+    background: var(--smrt-card-background, var(--smrt-surface-panel));
   }
   .smrt-changes__count {
     border-radius: var(--smrt-radius-full);
@@ -481,7 +483,7 @@ async function apply() {
   .smrt-changes__check {
     border-radius: var(--smrt-radius-md, 0.5rem);
     background: var(--smrt-color-surface-container);
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-changes__check-ok {
     background: var(--smrt-color-success-container);
@@ -496,30 +498,25 @@ async function apply() {
     color: var(--smrt-color-on-error-container);
   }
   .smrt-changes__check-bad span {
-    font-weight: 400;
-  }
-  /* Button-only shade: white text on the theme orange is about 3.6:1, this is 5:1.
-     The global primary token is unchanged. */
-  .smrt-changes__actions :global(.smrt-button__primary) {
-    --smrt-color-primary: var(--smrt-app-shell-action, var(--smrt-color-primary));
+    font-weight: var(--smrt-typography-weight-normal);
   }
   .smrt-changes__group-head {
     font: inherit;
     text-align: start;
   }
   .smrt-changes__group-title {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-changes__side h2 {
-    font-size: 0.9375rem;
+    font-size: var(--smrt-typography-body-medium-size);
   }
   .smrt-changes__sum {
-    font-size: 0.875rem;
+    font-size: var(--smrt-typography-body-medium-size);
   }
   .smrt-changes__count {
     vertical-align: middle;
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: var(--smrt-typography-body-small-size);
+    font-weight: var(--smrt-typography-weight-bold);
   }
   .smrt-changes__spin {
     border: 2px solid currentColor;

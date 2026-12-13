@@ -30,6 +30,11 @@ export {
   type SupportRateLimitInput,
 } from './rate-limit.js';
 export {
+  createSupportRequesterAttentionSource,
+  type SupportRequesterAttentionData,
+  type SupportRequesterAttentionOptions,
+} from './requester-attention.js';
+export {
   type AdminSupportListResult,
   claimGuestSupportRequests,
   downloadAdminSupportAttachment,

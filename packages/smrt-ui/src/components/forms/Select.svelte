@@ -160,7 +160,7 @@ export function getElement(): HTMLSelectElement | null {
     box-sizing: border-box;
     display: block;
     width: 100%;
-    padding: 0.5rem 2rem 0.5rem 0.75rem;
+    padding: calc(0.5rem * var(--smrt-control-padding-scale)) 2rem calc(0.5rem * var(--smrt-control-padding-scale)) 0.75rem;
     cursor: pointer;
   }
   .smrt-select__root:disabled {

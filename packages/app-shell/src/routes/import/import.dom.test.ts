@@ -7,8 +7,26 @@ import {
 } from '../../../test-support/import-workbook.ts';
 import ImportReview from '../../lib/components/ImportReview.svelte';
 import type { ImportState } from '../../lib/ui/import.ts';
+import { page } from '../../test/app-state.ts';
 import Settings from '../settings/import/+page.svelte';
+import Welcome from '../welcome/+page.svelte';
+import { load } from './+page.server.js';
 import Page from './+page.svelte';
+
+const { goto, ownerOf } = vi.hoisted(() => ({
+  goto: vi.fn<(path: string) => Promise<void>>(async () => {}),
+  ownerOf: vi.fn(async () => {}),
+}));
+vi.mock('$app/navigation', async (original) => ({
+  ...(await original<typeof import('$app/navigation')>()),
+  goto,
+}));
+vi.mock('#lib/server/http.js', () => ({
+  ownerOf,
+  loadError: async (cause: unknown) => {
+    throw cause;
+  },
+}));
 
 let component: ReturnType<typeof mount> | undefined;
 afterEach(async () => {
@@ -17,6 +35,107 @@ afterEach(async () => {
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  page.url = new URL('http://localhost/');
+  vi.clearAllMocks();
+});
+
+it('recovers an accepted Welcome upload after its initial status read fails', async () => {
+  vi.useFakeTimers();
+  page.url = new URL('http://localhost/welcome?step=3');
+  const current: ImportState = {
+    ...ready(),
+    state: 'running',
+    status: 'running',
+    step: 'planning',
+    fileName: 'Accepted.xlsx',
+    proof: undefined,
+  };
+  const status = vi.fn(
+    async () => new Response(JSON.stringify({ import: current })),
+  );
+  status
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }));
+  const send = vi.fn(async (url: string, init?: RequestInit) => {
+    if (new URL(url, page.url).pathname === '/api/shell/import') {
+      if (init?.method === 'POST') return new Response('{}', { status: 202 });
+      return status();
+    }
+    return new Response(
+      JSON.stringify({
+        engine: 'api',
+        apiReady: true,
+        tools: [],
+        chatgpt: { signedIn: false, signingIn: false },
+      }),
+    );
+  });
+  vi.stubGlobal('fetch', send);
+  // A handled destination load error resolves goto, as it does when Kit
+  // renders the error page. Capture the load result for the destination mount.
+  let loaded: Awaited<ReturnType<typeof load>> | undefined;
+  const destination = Promise.withResolvers<void>();
+  goto.mockImplementationOnce(async () => {
+    loaded = await Promise.resolve(
+      load({
+        parent: async () => ({ description: {} }),
+        fetch: send,
+      } as unknown as Parameters<typeof load>[0]),
+    ).catch(() => undefined);
+    destination.resolve();
+  });
+  component = mount(Welcome, {
+    target: document.body,
+    props: { data: { templates: [] } },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  Array.from(document.querySelectorAll('button'))
+    .find((button) => button.textContent?.trim().startsWith('Import data'))
+    ?.click();
+  await tick();
+  const picker = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!picker) throw new Error('Welcome workbook picker did not render');
+  const file = new File(['x'], 'Accepted.xlsx');
+  Object.defineProperty(picker, 'files', { value: [file] });
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(goto).toHaveBeenCalledWith('/import');
+  await destination.promise;
+  expect(loaded).toBeDefined();
+  await unmount(component);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: loaded as never, params: {}, form: null },
+  });
+  await tick();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'The import status could not be read.',
+  );
+  expect(document.querySelector('a[href="/import"]')?.textContent).toBe(
+    'Try again',
+  );
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(document.body.textContent).toContain('Importing Accepted.xlsx');
+  expect(
+    send.mock.calls.filter(
+      ([, init]) => init?.method === 'POST' && init.body === file,
+    ),
+  ).toHaveLength(1);
+});
+
+it('propagates an authorization refusal from the import status endpoint', async () => {
+  const fetch = vi.fn(async () => new Response('{}', { status: 403 }));
+  await expect(
+    load({
+      parent: async () => ({ description: {} }),
+      fetch,
+    } as unknown as Parameters<typeof load>[0]),
+  ).rejects.toMatchObject({ status: 403 });
 });
 function ready(): ImportState {
   const { workbook, plan } = businessWorkbook();
@@ -83,7 +202,7 @@ it('shows source columns, links, choice and money metadata, cached formula proof
 it.each([
   'before upload',
   'while planning',
-])('explains large-workbook timing %s', async (stage) => {
+])('keeps caveat paragraphs off the page %s', async (stage) => {
   const current =
     stage === 'before upload'
       ? null
@@ -97,9 +216,8 @@ it.each([
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
-  expect(document.body.textContent).toContain(
-    'A large workbook can take about a minute to import.',
-  );
+  expect(document.body.textContent).not.toContain('A large workbook can take');
+  expect(document.body.textContent).not.toContain('can each take a while');
 });
 it('offers Review, Apply and Discard after proof', async () => {
   vi.stubGlobal(
@@ -117,7 +235,7 @@ it('offers Review, Apply and Discard after proof', async () => {
   ).toBe('Review');
   expect(document.body.textContent).toContain('Discard import');
   expect(document.body.textContent).not.toContain('Live/Draft');
-  expect(document.body.textContent).toContain('apply it in one step');
+  expect(document.body.textContent).toContain('passed its checks');
   expect(document.body.textContent).not.toContain('still needs your approval');
   // The previous proof sits in the sheet cards: no bullets or section headings.
   expect(document.querySelector('h3')).toBeNull();
@@ -308,18 +426,22 @@ it('saves a number setting through the owner route and shows its outcome', async
   expect(document.body.textContent).toContain('Import limit saved.');
 });
 it.each([
-  'Codex',
-  'Claude Code',
-  'ChatGPT',
-  'API-key inference',
-])('names %s after an engine failure and retries the saved upload', async (engine) => {
+  ['engine_transport', 'Check your network connection', false],
+  ['engine_timeout', 'did not respond in time', false],
+  ['engine_auth', 'Check your AI sign-in or API key', true],
+  ['engine_setup', 'Connect an AI in Settings', true],
+  ['engine_limit', 'reached a usage or request limit', false],
+  ['engine_unknown', 'could not finish planning this import', false],
+  ['engine_connection', 'could not finish planning this import', false],
+] as const)('explains %s and retries the saved upload', async (noteReason, explanation, settings) => {
   const current: ImportState = {
     ...ready(),
     state: 'failed',
     status: 'failed',
     step: 'failed',
     reason: 'engine',
-    engine,
+    noteReason,
+    note: 'Raw provider text: https://private.invalid?key=fixture',
     findings: [],
     plan: undefined,
     proof: undefined,
@@ -333,11 +455,17 @@ it.each([
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
-  expect(document.body.textContent).toContain(
-    `${engine} could not plan this import`,
+  expect(document.body.textContent).toContain(explanation);
+  expect(document.body.textContent).toContain('Your workbook is saved.');
+  expect(document.body.textContent).not.toContain('private.invalid');
+  expect(document.body.textContent).not.toContain(
+    'Your AI could not be reached',
   );
+  expect(document.body.textContent).not.toContain('AI is planning the import');
   expect(document.body.textContent).not.toContain('findings below');
-  expect(document.querySelector('a[href="/settings/assistant"]')).toBeTruthy();
+  expect(!!document.querySelector('a[href="/settings/assistant"]')).toBe(
+    settings,
+  );
   Array.from(document.querySelectorAll('button'))
     .find((b) => b.textContent === 'Try again')
     ?.click();
@@ -405,7 +533,7 @@ it.each([
   expect(document.body.textContent).toContain('Resume import');
   expect(document.body.textContent).not.toContain('findings below');
 });
-it('polls each reported stage, retains completed stages and shows planning elapsed time', async () => {
+it('polls each reported stage and identifies AI planning with elapsed time', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
   const began = Date.now();
@@ -429,7 +557,7 @@ it('polls each reported stage, retains completed stages and shows planning elaps
   });
   await tick();
   for (const [stage, label] of [
-    ['planning', 'Planning the import'],
+    ['planning', 'AI is planning the import'],
     ['checking', 'Checking the plan'],
     ['loading', 'Loading your data'],
     ['proving', 'Proving the loaded data'],
@@ -441,16 +569,21 @@ it('polls each reported stage, retains completed stages and shows planning elaps
     };
     await vi.advanceTimersByTimeAsync(1000);
     await tick();
-    expect(document.querySelector('[aria-current="step"]')?.textContent).toBe(
-      label,
-    );
+    expect(
+      document.querySelector('[aria-current="step"] .smrt-stepper__label')
+        ?.textContent,
+    ).toBe(label);
     if (stage === 'planning')
       expect(document.body.textContent).toContain(
         'Still working · 1 second elapsed',
       );
+    else
+      expect(document.body.textContent).not.toContain(
+        'AI is planning the import',
+      );
   }
   expect(
-    document.querySelector('[aria-label="Import progress"]')?.textContent,
+    document.querySelector('nav[aria-label="Import progress"]')?.textContent,
   ).toContain('Reading the workbook');
   expect(document.body.textContent).not.toContain('MiB');
 });
@@ -461,7 +594,7 @@ it('offers a saved-file retry for a refused plan without blaming settings or sho
     state: 'failed',
     status: 'failed',
     reason: 'plan',
-    note: 'The assistant could not work out a plan for this workbook on “Orders”, column “Total”. It stumbled on translating a formula. Your workbook is saved. Try again to ask for a new plan.',
+    note: 'The assistant could not work out a plan for this workbook. It stumbled on translating a formula. Your workbook is saved. Try again to ask for a new plan.',
     proof: undefined,
   };
   vi.stubGlobal(
@@ -473,7 +606,7 @@ it('offers a saved-file retry for a refused plan without blaming settings or sho
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
-  expect(document.body.textContent).toContain('column “Total”');
+  expect(document.body.textContent).toContain('translating a formula');
   expect(document.body.textContent).toContain('Try again');
   expect(document.body.textContent).not.toContain('findings below');
   expect(document.body.textContent).not.toContain('tables[0].fields');
@@ -555,4 +688,104 @@ it('names the running import actions Pause import and Cancel import, never a bar
   expect(labels).toContain('Pause import');
   expect(labels).toContain('Cancel import');
   expect(labels).not.toContain('Stop');
+});
+
+const running = (
+  step: string,
+  extra: Partial<ImportState> = {},
+): ImportState => ({
+  ...ready(),
+  state: 'running',
+  status: 'running',
+  step,
+  proof: undefined,
+  plan: undefined,
+  progress: [{ stage: step, at: Date.now() }],
+  ...extra,
+});
+const mountPage = async (current: ImportState) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ import: current }))),
+  );
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+};
+const bar = (label = 'Import progress') =>
+  document.querySelector(`div[role="progressbar"][aria-label="${label}"]`);
+
+it('titles the run with the file name and shows the counts it has, with a determinate bar while loading', async () => {
+  await mountPage(
+    running('loading', {
+      fileName: 'Orders 2026.xlsx',
+      counts: { sheets: 3, rows: 1200, tables: 2, planned: 1000, loaded: 250 },
+    }),
+  );
+  const text = document.body.textContent ?? '';
+  expect(document.querySelector('h2')?.textContent).toBe(
+    'Importing Orders 2026.xlsx',
+  );
+  expect(text).toContain('Sheets: 3 · Rows: 1,200');
+  expect(text).toContain('Tables: 2 · Records: 1,000');
+  expect(text).toContain('Records loaded: 250 of 1,000');
+  expect(text).not.toContain('A large workbook can take');
+  expect(text).not.toContain('second');
+  // Two finished stages and a quarter of the third.
+  const current = document.querySelector('[aria-current="step"]');
+  expect(
+    current
+      ?.querySelector('[role="progressbar"]')
+      ?.getAttribute('aria-valuenow'),
+  ).toBe('25');
+  expect(bar()?.getAttribute('aria-valuenow')).toBe('65');
+});
+it('is indeterminate and counts seconds only where nothing is measurable', async () => {
+  await mountPage(running('planning', { counts: { sheets: 1, rows: 10 } }));
+  const current = document.querySelector('[aria-current="step"]');
+  const stepBar = current?.querySelector('[role="progressbar"]');
+  expect(stepBar).toBeTruthy();
+  expect(stepBar?.hasAttribute('aria-valuenow')).toBe(false);
+  // The overall bar only moves on finished stages.
+  expect(bar()?.getAttribute('aria-valuenow')).toBe('20');
+});
+it('shows the success state with the review action when the import passed its checks', async () => {
+  await mountPage({
+    ...ready(),
+    counts: { tables: 2, planned: 4, loaded: 4, proved: 2 },
+  });
+  expect(document.querySelector('h2')?.textContent).toBe(
+    'Ready to review — passed its checks',
+  );
+  expect(bar()?.getAttribute('aria-valuenow')).toBe('100');
+  expect(document.body.textContent).toContain('Tables checked: 2 of 2');
+  expect(document.querySelector('a[href="/changes"]')?.textContent).toBe(
+    'Review',
+  );
+  expect(document.querySelector('[aria-current="step"]')).toBeNull();
+});
+it('marks the stage that failed with a short reason and offers retry', async () => {
+  await mountPage(
+    running('loading', {
+      state: 'failed',
+      status: 'failed',
+      reason: 'engine',
+      counts: { tables: 2, planned: 10, loaded: 4 },
+      progress: [
+        { stage: 'planning', at: 1 },
+        { stage: 'loading', at: 2 },
+        { stage: 'failed', at: 3 },
+      ],
+    }),
+  );
+  expect(document.querySelector('h2')?.textContent).toBe(
+    'The import could not finish',
+  );
+  const failedStep = document.querySelector('.smrt-stepper__failed');
+  expect(failedStep?.textContent).toContain('Loading your data');
+  expect(failedStep?.textContent).toContain('AI planning failed.');
+  expect(failedStep?.querySelector('[role="progressbar"]')).toBeNull();
+  expect(document.body.textContent).toContain('Try again');
 });

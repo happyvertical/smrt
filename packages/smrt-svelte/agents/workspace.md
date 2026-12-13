@@ -210,7 +210,10 @@ panel is a full-size view over main (main is `inert`), no separator.
 `item:panel-toggle` (icon `ShellIconButton`, `aria-pressed`, default slot
 `leftSidebar.footer`); on a phone with `phoneTabBar` it is the "panel" tab
 instead (`PhoneTabBar` `panelTab`), the open state is internal (starts closed,
-closes on `currentHref` change). `voiceToggle: { label, state: 'off' | 'on' |
+closes on `currentHref` change). A host with an explicit open action can call
+`openPanel()` on the bound `AppShell` instance. It opens the current
+viewport’s panel and keeps the desktop preference independent of the phone
+view. `voiceToggle: { label, state: 'off' | 'on' |
 'unavailable', unavailableLabel?, onpress?, slot? }` is `item:voice` above it:
 a toggle, or a dimmed `aria-disabled` control with no pressed state that never
 calls `onpress`. `ShellSlotItem.rail` (and these two items) keeps a
@@ -316,7 +319,10 @@ available, plus `extraSections` the host adds) as a menu linking to
 with `title`) it renders that one page with a back link. `ShellSettingsPanel`
 takes the same `section` prop. Without `basePath` the page stays the one-page
 Appearance + Account + Layout mode. `isShellSettingsSection()` is a ready
-SvelteKit param matcher for the `[section]` route.
+SvelteKit param matcher for the `[section]` route. The `panels` snippet adds
+panels (for example `CookbookSettingsPanels`) to that one-page column;
+`children` still replaces the built-ins. `AppShell` sets `<html lang>` from the
+`i18n` snapshot it is given.
 
 Async sign-out (#3860): `onSignOut?: () => void | Promise<void>` (AppShell,
 `WorkspaceAccountMenu`, `ShellSettingsPage`/`ShellSettingsPanel`) is awaited.
@@ -722,8 +728,11 @@ lives beside, not inside, `./workspace` so the AdminShell barrel stays free of
   `colorSchemeToggle`, `commandPalette`) are documented under "Moving items
   between slots".
 - `AppShell` composes `Provider` (`webmcp`, `user`, `permissions` pass through
-  unchanged), `ThemeProvider`, the theme CSS (`themes/styles/{all,fonts}.css`
-  are imported by the component — forgetting them leaves `--smrt-*` unresolved),
+  unchanged), `ThemeProvider` and the theme CSS (`themes/styles/{all,base}.css`).
+  It loads the SMRT font stylesheet after the provider restores its resolved
+  preset. Hosts can supply `loadThemeFontStylesheet` for other stylesheet names.
+  Presets with `fontStylesheet: null` use their local font stack.
+  The shell also composes
   `AdminShell`, `TenantNav` from the consumer's `nav`/`navGroups`/`currentHref`,
   and an `AppScopePanel`. `ShellNavItem.action` (trailing icon link, optional `visibility: 'active'` = only while the item's section is current; omitted when collapsed) is rendered by `TenantNav` and passed through `AppShell` unchanged. Panels start collapsed as in `AdminShell`; pass
   `config` to change that. `dock` is a snippet rendered inside the shell: a host

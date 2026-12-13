@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-svelte",
-  "version": "0.78.4",
+  "version": "0.78.9",
   "smrtJsdoc": "strict",
   "description": "Svelte 5 components for SMRT user management - auth, users, tenants, roles, permissions, groups",
   "type": "module",
@@ -31,6 +31,24 @@
       "svelte": "./dist/components/notifications/index.js",
       "import": "./dist/components/notifications/index.js",
       "default": "./dist/components/notifications/index.js"
+    },
+    "./recipe-settings": {
+      "types": "./dist/components/recipe-settings/index.d.ts",
+      "svelte": "./dist/components/recipe-settings/index.js",
+      "import": "./dist/components/recipe-settings/index.js",
+      "default": "./dist/components/recipe-settings/index.js"
+    },
+    "./support": {
+      "types": "./dist/components/support/index.d.ts",
+      "svelte": "./dist/components/support/index.js",
+      "import": "./dist/components/support/index.js",
+      "default": "./dist/components/support/index.js"
+    },
+    "./assistant-tools": {
+      "types": "./dist/components/assistant-tools/index.d.ts",
+      "svelte": "./dist/components/assistant-tools/index.js",
+      "import": "./dist/components/assistant-tools/index.js",
+      "default": "./dist/components/assistant-tools/index.js"
     },
     "./settings": {
       "types": "./dist/components/settings/index.d.ts",
@@ -229,6 +247,7 @@
   },
   "files": [
     "dist",
+    "THIRD_PARTY_NOTICES.md",
     "CLAUDE.md",
     "AGENTS.md",
     "agents"
@@ -281,7 +300,8 @@
     "@tanstack/svelte-db": "^1.0.0-rc.1",
     "esm-env": "^1.2.2",
     "@happyvertical/smrt-chat": "workspace:*",
-    "@happyvertical/smrt-inference": "workspace:*"
+    "@happyvertical/smrt-inference": "workspace:*",
+    "@happyvertical/smrt-product-kit": "workspace:*"
   },
   "peerDependencies": {
     "@happyvertical/speech": ">=0.102.5",

@@ -21,14 +21,17 @@ function mount(authenticated = true) {
   });
 }
 
-function event(code = 'WORK-AAAAAAAA') {
+function event(
+  code = 'WORK-AAAAAAAA',
+  sessionId: string | null = 'fixture-session',
+) {
   return {
     request: new Request('https://example.invalid/terminal-login?/approve', {
       method: 'POST',
       body: new URLSearchParams({ userCode: code }),
     }),
     url: new URL('https://example.invalid/terminal-login?/approve'),
-    locals: {},
+    locals: { sessionId },
     params: {},
     getClientAddress: () => '127.0.0.1',
     cookies: { get: () => undefined, set() {}, delete() {} },
@@ -97,6 +100,17 @@ describe('terminal approval public error boundary (#4319)', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('refuses a resolved user without a server session id', async () => {
+    const approve = service();
+    for (const missing of [null, '']) {
+      expect(await mount().approve(event(undefined, missing))).toMatchObject({
+        type: 'failure',
+        status: 401,
+      });
+    }
+    expect(approve).not.toHaveBeenCalled();
+  });
+
   it('preserves a successful approval and its exact authenticated context', async () => {
     const approve = service(vi.fn().mockResolvedValue({ status: 'approved' }));
     const result = await mount().approve(event(' work-aaaaaaaa '));
@@ -107,6 +121,7 @@ describe('terminal approval public error boundary (#4319)', () => {
     });
     expect(approve).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
+        approverSessionId: 'fixture-session',
         tenantId: 'fixture-tenant',
         user: { id: 'fixture-user', email: 'fixture@example.invalid' },
         userCode: 'WORK-AAAAAAAA',

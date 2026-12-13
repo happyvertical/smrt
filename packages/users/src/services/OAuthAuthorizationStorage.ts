@@ -27,6 +27,12 @@ import { withOAuthTransaction } from './oauth-transaction.js';
 
 /** Non-secret reference carried in access tokens; session credentials stay in storage. */
 export const SMRT_OAUTH_GRANT_CLAIM = 'smrt_grant_id';
+
+interface RefreshRevocationBinding {
+  readonly clientId: string;
+  readonly resource: string;
+}
+
 function authorizationId(grant: {
   claims?: Readonly<Record<string, string | number | boolean>>;
 }): string | null {
@@ -68,6 +74,8 @@ function refreshGrant(row: UsersOAuthRefreshGrant): OAuthRefreshGrant {
 /** Factory-created storage connections must reapply all required per-connection settings. */
 export interface SmrtOAuthAuthorizationStorageOptions extends SmrtClassOptions {
   recoverDatabase?: () => Promise<DatabaseInterface>;
+  /** Restricts opaque-token revocation to this dedicated client's resource. */
+  refreshRevocationBinding?: RefreshRevocationBinding;
 }
 
 /** Maps SDK storage operations to atomic SQLite/PostgreSQL persistence. */
@@ -78,6 +86,7 @@ export class SmrtOAuthAuthorizationStorage
     private db: DatabaseInterface &
       Required<Pick<DatabaseInterface, 'transaction'>>,
     private readonly recoverDatabase?: () => Promise<DatabaseInterface>,
+    private readonly refreshRevocationBinding?: RefreshRevocationBinding,
   ) {}
   private recovering: Promise<void> | null = null;
   private async execute<T>(action: () => Promise<T>): Promise<T> {
@@ -131,18 +140,26 @@ export class SmrtOAuthAuthorizationStorage
       rows.db as DatabaseInterface &
         Required<Pick<DatabaseInterface, 'transaction'>>,
       options.recoverDatabase,
+      options.refreshRevocationBinding && {
+        ...options.refreshRevocationBinding,
+      },
     );
   }
   private async lockAuthorization(
     db: DatabaseInterface,
     id: string | null,
     now: Date,
+    requireUnexpired = true,
   ): Promise<boolean> {
     if (!id) return true;
+    const expiry = requireUnexpired
+      ? ' AND (durable_expires_at IS NULL OR durable_expires_at > ?)'
+      : '';
     const result = await db.query(
-      'UPDATE users_oauth_authorizations SET updated_at = ? WHERE id = ? AND revoked_at IS NULL',
+      `UPDATE users_oauth_authorizations SET updated_at = ? WHERE id = ? AND revoked_at IS NULL${expiry}`,
       now.toISOString(),
       id,
+      ...(requireUnexpired ? [now.toISOString()] : []),
     );
     return result.rowCount === 1;
   }
@@ -420,19 +437,25 @@ export class SmrtOAuthAuthorizationStorage
     input: Parameters<OAuthAuthorizationStorage['revokeRefreshGrant']>[0],
   ): Promise<void> {
     return this.execute(async () => {
-      const row = await (
-        await UsersOAuthRefreshGrantCollection.create({ db: this.db })
-      ).get(input.id);
-      if (!row || row.tokenHash !== input.tokenHash) return;
       await withOAuthTransaction(this.db, async (db) => {
-        await this.lockAuthorization(db, row.authorizationId, input.now);
+        const grants = await UsersOAuthRefreshGrantCollection.create({ db });
+        const row = await grants.get(input.id, { cache: false });
+        const binding = this.refreshRevocationBinding;
+        if (
+          !row ||
+          row.tokenHash !== input.tokenHash ||
+          (binding &&
+            (row.clientId !== binding.clientId ||
+              row.resource !== binding.resource))
+        )
+          return;
+
+        await this.lockAuthorization(db, row.authorizationId, input.now, false);
         const families = await UsersOAuthRefreshFamilyCollection.create({ db });
         await families.lock(row.familyId, input.now);
         await families.revoke(row.familyId, input.now);
         await this.revokeAuthorization(db, row.authorizationId, input.now);
-        await (
-          await UsersOAuthRefreshGrantCollection.create({ db })
-        ).revokeFamily(row.familyId, input.now);
+        await grants.revokeFamily(row.familyId, input.now);
       });
     });
   }

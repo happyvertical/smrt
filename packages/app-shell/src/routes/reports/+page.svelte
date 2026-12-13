@@ -84,7 +84,7 @@ async function change(name: string, action: 'rename' | 'remove') {
 
 @layer smrt.theme {
   .smrt-app-shell-reports__name {
-    font-size: 1.0625rem;
+    font-size: var(--smrt-typography-body-large-size);
   }
   .smrt-app-shell-reports__name a {
     color: var(--smrt-color-on-surface);

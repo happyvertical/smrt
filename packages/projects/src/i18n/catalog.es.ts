@@ -1112,4 +1112,581 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'Visibilidad',
   },
+  {
+    key: 'projects.ui.value_dismissed',
+    locale: 'es',
+    template: 'Descartada',
+  },
+  {
+    key: 'projects.questions.waiting_title',
+    locale: 'es',
+    template: 'Esperando tu decisión',
+  },
+  {
+    key: 'projects.questions.waiting_empty',
+    locale: 'es',
+    template: 'No hay nada esperando por ti',
+  },
+  {
+    key: 'projects.questions.waiting_empty_description',
+    locale: 'es',
+    template: 'Las decisiones planteadas con una recomendación aparecen aquí.',
+  },
+  {
+    key: 'projects.questions.waiting_count_one',
+    locale: 'es',
+    template: '{count} elemento en espera',
+  },
+  {
+    key: 'projects.questions.waiting_count_other',
+    locale: 'es',
+    template: '{count} elementos en espera',
+  },
+  {
+    key: 'projects.questions.review_one_at_a_time',
+    locale: 'es',
+    template: 'Revisar una por una',
+  },
+  {
+    key: 'projects.questions.load_more',
+    locale: 'es',
+    template: 'Cargar más',
+  },
+  {
+    key: 'projects.questions.loading',
+    locale: 'es',
+    template: 'Cargando preguntas…',
+  },
+  {
+    key: 'projects.questions.retry_load',
+    locale: 'es',
+    template: 'Reintentar',
+  },
+  {
+    key: 'projects.questions.not_configured',
+    locale: 'es',
+    template: 'Las preguntas no están configuradas en esta aplicación.',
+  },
+  {
+    key: 'projects.questions.show_details',
+    locale: 'es',
+    template: 'Mostrar detalles',
+  },
+  {
+    key: 'projects.questions.hide_details',
+    locale: 'es',
+    template: 'Ocultar detalles',
+  },
+  {
+    key: 'projects.questions.accept_recommendation',
+    locale: 'es',
+    template: 'Aceptar: {label}',
+  },
+  {
+    key: 'projects.questions.recommendation',
+    locale: 'es',
+    template: 'Recomendación',
+  },
+  {
+    key: 'projects.questions.recommended',
+    locale: 'es',
+    template: 'Recomendada',
+  },
+  {
+    key: 'projects.questions.open_link',
+    locale: 'es',
+    template: 'Abrir enlace',
+  },
+  {
+    key: 'projects.questions.spend_once',
+    locale: 'es',
+    template: 'Gasto único',
+  },
+  {
+    key: 'projects.questions.spend_recurring',
+    locale: 'es',
+    template: 'Gasto recurrente',
+  },
+  {
+    key: 'projects.questions.spend_unblocks',
+    locale: 'es',
+    template: 'Desbloquea: {unblocks}',
+  },
+  {
+    key: 'projects.questions.urgency_urgent',
+    locale: 'es',
+    template: 'Urgente',
+  },
+  {
+    key: 'projects.questions.urgency_high',
+    locale: 'es',
+    template: 'Alta',
+  },
+  {
+    key: 'projects.questions.urgency_normal',
+    locale: 'es',
+    template: 'Media',
+  },
+  {
+    key: 'projects.questions.urgency_low',
+    locale: 'es',
+    template: 'Baja',
+  },
+  {
+    key: 'projects.questions.status_open',
+    locale: 'es',
+    template: 'Abierta',
+  },
+  {
+    key: 'projects.questions.status_answered',
+    locale: 'es',
+    template: 'Respondida',
+  },
+  {
+    key: 'projects.questions.status_deferred',
+    locale: 'es',
+    template: 'Aplazada',
+  },
+  {
+    key: 'projects.questions.status_dismissed',
+    locale: 'es',
+    template: 'Descartada',
+  },
+  {
+    key: 'projects.questions.status_superseded',
+    locale: 'es',
+    template: 'Reemplazada',
+  },
+  {
+    key: 'projects.questions.owner',
+    locale: 'es',
+    template: 'Responsable: {owner}',
+  },
+  {
+    key: 'projects.questions.asked_by',
+    locale: 'es',
+    template: 'Preguntado por {actor}',
+  },
+  {
+    key: 'projects.questions.actor_user',
+    locale: 'es',
+    template: 'una persona',
+  },
+  {
+    key: 'projects.questions.actor_agent',
+    locale: 'es',
+    template: 'un agente',
+  },
+  {
+    key: 'projects.questions.actor_system',
+    locale: 'es',
+    template: 'el sistema',
+  },
+  {
+    key: 'projects.questions.context',
+    locale: 'es',
+    template: 'Contexto',
+  },
+  {
+    key: 'projects.questions.your_choice',
+    locale: 'es',
+    template: 'Tu elección',
+  },
+  {
+    key: 'projects.questions.other',
+    locale: 'es',
+    template: 'Otra',
+  },
+  {
+    key: 'projects.questions.answer',
+    locale: 'es',
+    template: 'Respuesta',
+  },
+  {
+    key: 'projects.questions.details_optional',
+    locale: 'es',
+    template: 'Detalles (opcional)',
+  },
+  {
+    key: 'projects.questions.save_answer',
+    locale: 'es',
+    template: 'Guardar respuesta',
+  },
+  {
+    key: 'projects.questions.recorded_answer',
+    locale: 'es',
+    template: 'Respuesta registrada',
+  },
+  {
+    key: 'projects.questions.dismiss_heading',
+    locale: 'es',
+    template: 'Descartar sin responder',
+  },
+  {
+    key: 'projects.questions.dismiss_note',
+    locale: 'es',
+    template: 'Motivo del descarte',
+  },
+  {
+    key: 'projects.questions.dismiss',
+    locale: 'es',
+    template: 'Descartar',
+  },
+  {
+    key: 'projects.questions.reopen',
+    locale: 'es',
+    template: 'Reabrir',
+  },
+  {
+    key: 'projects.questions.assign_to',
+    locale: 'es',
+    template: 'Asignar a',
+  },
+  {
+    key: 'projects.questions.nobody',
+    locale: 'es',
+    template: 'Nadie',
+  },
+  {
+    key: 'projects.questions.assign',
+    locale: 'es',
+    template: 'Asignar',
+  },
+  {
+    key: 'projects.questions.history',
+    locale: 'es',
+    template: 'Historial',
+  },
+  {
+    key: 'projects.questions.history_empty',
+    locale: 'es',
+    template: 'Todavía no hay historial.',
+  },
+  {
+    key: 'projects.questions.history_created',
+    locale: 'es',
+    template: 'Preguntada',
+  },
+  {
+    key: 'projects.questions.history_assigned',
+    locale: 'es',
+    template: 'Asignada',
+  },
+  {
+    key: 'projects.questions.history_answered',
+    locale: 'es',
+    template: 'Respondida',
+  },
+  {
+    key: 'projects.questions.history_deferred',
+    locale: 'es',
+    template: 'Aplazada',
+  },
+  {
+    key: 'projects.questions.history_reopened',
+    locale: 'es',
+    template: 'Reabierta',
+  },
+  {
+    key: 'projects.questions.history_dismissed',
+    locale: 'es',
+    template: 'Descartada',
+  },
+  {
+    key: 'projects.questions.history_superseded',
+    locale: 'es',
+    template: 'Reemplazada',
+  },
+  {
+    key: 'projects.questions.history_changed',
+    locale: 'es',
+    template: 'Modificada',
+  },
+  {
+    key: 'projects.questions.effect_pending',
+    locale: 'es',
+    template: 'Respuesta guardada. La acción posterior no ha terminado.',
+  },
+  {
+    key: 'projects.questions.effect_running',
+    locale: 'es',
+    template: 'Respuesta guardada. La acción posterior está en curso.',
+  },
+  {
+    key: 'projects.questions.effect_failed',
+    locale: 'es',
+    template: 'Respuesta guardada, pero la acción posterior falló.',
+  },
+  {
+    key: 'projects.questions.effect_retry',
+    locale: 'es',
+    template: 'Ejecutar de nuevo la acción',
+  },
+  {
+    key: 'projects.questions.error_unauthenticated',
+    locale: 'es',
+    template: 'Inicia sesión para continuar.',
+  },
+  {
+    key: 'projects.questions.error_forbidden',
+    locale: 'es',
+    template: 'No tienes permiso para hacer esto.',
+  },
+  {
+    key: 'projects.questions.error_not_found',
+    locale: 'es',
+    template: 'Esta pregunta ya no está disponible.',
+  },
+  {
+    key: 'projects.questions.error_conflict',
+    locale: 'es',
+    template: 'Esta pregunta cambió. Se muestra la versión más reciente.',
+  },
+  {
+    key: 'projects.questions.error_invalid',
+    locale: 'es',
+    template: 'La solicitud no fue aceptada.',
+  },
+  {
+    key: 'projects.questions.error_internal',
+    locale: 'es',
+    template: 'Algo salió mal. Inténtalo de nuevo.',
+  },
+  {
+    key: 'projects.questions.error_network',
+    locale: 'es',
+    template:
+      'No se pudo contactar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+  },
+  {
+    key: 'projects.questions.review_title',
+    locale: 'es',
+    template: 'Revisar preguntas',
+  },
+  {
+    key: 'projects.questions.review_progress',
+    locale: 'es',
+    template: 'Pregunta {position} de {total}, {skipped} omitidas',
+  },
+  {
+    key: 'projects.questions.review_skip',
+    locale: 'es',
+    template: 'Omitir',
+  },
+  {
+    key: 'projects.questions.review_next',
+    locale: 'es',
+    template: 'Siguiente',
+  },
+  {
+    key: 'projects.questions.review_previous',
+    locale: 'es',
+    template: 'Anterior',
+  },
+  {
+    key: 'projects.questions.review_close',
+    locale: 'es',
+    template: 'Cerrar',
+  },
+  {
+    key: 'projects.questions.review_shortcut',
+    locale: 'es',
+    template: 'Pulsa S para omitir.',
+  },
+  {
+    key: 'projects.questions.review_done',
+    locale: 'es',
+    template: 'Todo al día',
+  },
+  {
+    key: 'projects.questions.review_done_description',
+    locale: 'es',
+    template: 'No quedan preguntas en esta ronda.',
+  },
+  {
+    key: 'projects.questions.review_end',
+    locale: 'es',
+    template: 'Fin de la ronda',
+  },
+  {
+    key: 'projects.questions.review_skipped_count_one',
+    locale: 'es',
+    template: 'Se omitió {count} pregunta y quedó sin cambios.',
+  },
+  {
+    key: 'projects.questions.review_skipped_count_other',
+    locale: 'es',
+    template: 'Se omitieron {count} preguntas y quedaron sin cambios.',
+  },
+  {
+    key: 'projects.questions.review_skipped',
+    locale: 'es',
+    template: 'Revisar preguntas omitidas',
+  },
+  {
+    key: 'projects.questions.review_more',
+    locale: 'es',
+    template: 'Buscar más',
+  },
+  {
+    key: 'projects.questions.stepper_label',
+    locale: 'es',
+    template: 'Preguntas para ti',
+  },
+  {
+    key: 'projects.questions.stepper_position',
+    locale: 'es',
+    template: '{position} de {total}',
+  },
+  {
+    key: 'projects.questions.stepper_empty',
+    locale: 'es',
+    template: 'No hay preguntas en espera.',
+  },
+  {
+    key: 'projects.questions.view_all',
+    locale: 'es',
+    template: 'Ver todas las preguntas',
+  },
+  {
+    key: 'projects.questions.media_unavailable',
+    locale: 'es',
+    template: 'Vista previa no disponible',
+  },
+  {
+    key: 'projects.questions.media_loading',
+    locale: 'es',
+    template: 'Cargando vista previa…',
+  },
+  {
+    key: 'projects.questions.media_image',
+    locale: 'es',
+    template: 'Imagen',
+  },
+  {
+    key: 'projects.questions.media_model',
+    locale: 'es',
+    template: 'Modelo 3D',
+  },
+  {
+    key: 'projects.questions.media_open',
+    locale: 'es',
+    template: 'Abrir archivo',
+  },
+  {
+    key: 'projects.questions.model_instructions',
+    locale: 'es',
+    template:
+      'Vista previa 3D interactiva de {label}. Arrastra o usa las flechas para girar, y más o menos para ampliar.',
+  },
+  {
+    key: 'projects.questions.model_reset',
+    locale: 'es',
+    template: 'Restablecer vista',
+  },
+  {
+    key: 'projects.questions.list_title',
+    locale: 'es',
+    template: 'Preguntas',
+  },
+  {
+    key: 'projects.questions.list_filter',
+    locale: 'es',
+    template: 'Mostrar',
+  },
+  {
+    key: 'projects.questions.list_filter_pending',
+    locale: 'es',
+    template: 'Esperan respuesta',
+  },
+  {
+    key: 'projects.questions.list_filter_answered',
+    locale: 'es',
+    template: 'Respondidas',
+  },
+  {
+    key: 'projects.questions.list_filter_dismissed',
+    locale: 'es',
+    template: 'Descartadas',
+  },
+  {
+    key: 'projects.questions.list_filter_all',
+    locale: 'es',
+    template: 'Todas',
+  },
+  {
+    key: 'projects.questions.list_empty',
+    locale: 'es',
+    template: 'No hay preguntas que mostrar',
+  },
+  {
+    key: 'projects.questions.agent_confirm_title',
+    locale: 'es',
+    template: '¿Permitir esta acción del agente?',
+  },
+  {
+    key: 'projects.questions.agent_confirm_message',
+    locale: 'es',
+    template: 'Un agente en esta página quiere hacer este cambio en su nombre.',
+  },
+  {
+    key: 'projects.questions.agent_confirm_allow',
+    locale: 'es',
+    template: 'Permitir',
+  },
+  {
+    key: 'projects.questions.agent_confirm_deny',
+    locale: 'es',
+    template: 'No permitir',
+  },
+  {
+    key: 'projects.recipe.inbox',
+    locale: 'es',
+    template: 'Bandeja de entrada',
+  },
+  {
+    key: 'projects.recipe.questions',
+    locale: 'es',
+    template: 'Preguntas',
+  },
+  {
+    key: 'projects.recipe.waiting',
+    locale: 'es',
+    template: 'Pendientes',
+  },
+  {
+    key: 'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting',
+    locale: 'es',
+    template: 'Haga y responda preguntas, y vea qué está pendiente de usted.',
+  },
+  {
+    key: 'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+    locale: 'es',
+    template: 'Preguntas y decisiones que esperan una respuesta.',
+  },
+  {
+    key: 'projects.recipe.every_question_and_its_answer',
+    locale: 'es',
+    template: 'Todas las preguntas y sus respuestas.',
+  },
+  {
+    key: 'projects.recipe.decisions_that_come_with_a_recommendation',
+    locale: 'es',
+    template: 'Decisiones que llegan con una recomendación.',
+  },
+  {
+    key: 'projects.recipe.open_questions',
+    locale: 'es',
+    template: 'Preguntas abiertas',
+  },
+  {
+    key: 'projects.recipe.waiting_on_you',
+    locale: 'es',
+    template: 'Pendientes de usted',
+  },
+  {
+    key: 'projects.recipe.questions_for_you',
+    locale: 'es',
+    template: 'Preguntas para usted',
+  },
 ];

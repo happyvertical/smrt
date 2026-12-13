@@ -15,7 +15,7 @@ let { data, form }: PageProps = $props();
 <svelte:head><title>{shellT(ShellM["app_shell.page.set_up_your_local_application"])}</title></svelte:head>
 
 {#if data.desktop}
-  <main class="smrt-app-shell__page" data-owner-setup="desktop">
+  <main id="smrt-admin-shell-main" tabindex="-1" class="smrt-app-shell__page" data-owner-setup="desktop">
     <div class="smrt-app-shell__card">
       <h1>{shellT(ShellM["app_shell.page.quit_and_reopen_the_app"])}</h1>
       <p class="smrt-app-shell__muted">

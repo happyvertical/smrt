@@ -35,6 +35,11 @@ interface Props {
   title?: string;
   /** Host section content, rendered instead of the built-in panel. */
   children?: Snippet;
+  /**
+   * Further panels (for example `CookbookSettingsPanels`) drawn after the
+   * built-in ones in the same column, in the one-page mode only.
+   */
+  panels?: Snippet;
 }
 
 const {
@@ -45,6 +50,7 @@ const {
   extraSections = [],
   title,
   children,
+  panels,
 }: Props = $props();
 const { t } = useI18n();
 const shell = useAdminShell();
@@ -110,6 +116,9 @@ const heading = $derived(
     <ShellSettingsPanel section={builtIn} {signOutHref} {onSignOut} />
   {:else}
     <ShellSettingsPanel appearance account {signOutHref} {onSignOut} />
+    {#if panels && !sectioned}
+      <div data-smrt-part="panels">{@render panels()}</div>
+    {/if}
   {/if}
 </section>
 

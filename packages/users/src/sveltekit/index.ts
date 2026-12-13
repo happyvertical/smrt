@@ -32,8 +32,12 @@ import type {
   OidcProfileResolver,
 } from '../collections/UserCollection.js';
 import {
+  assertSessionTtlConfig,
   DEFAULT_SESSION_TTL,
+  MAX_SESSION_COOKIE_MAX_AGE,
+  SESSION_NEVER_EXPIRES,
   type SessionAuthMethod,
+  type SessionTtl,
 } from '../models/Session.js';
 import type { LoginAuditSink } from '../services/LoginAttemptLimiter.js';
 import {
@@ -155,8 +159,15 @@ const logger = createLogger({ level: 'info' });
 export interface SessionHandlerOptions extends SmrtClassOptions {
   /** Cookie name (default: 'sid') */
   cookieName?: string;
-  /** Session TTL in seconds (default: 7 days) */
-  ttl?: number;
+  /** Session TTL in seconds, or `'never'` (default: 7 days) */
+  ttl?: SessionTtl;
+  /**
+   * Renew on use (default: false): extends the stored session like
+   * `autoExtend` and re-sends the cookie, so an active browser stays signed
+   * in. Pass the same cookie options the session was set with. The cookie is
+   * re-sent at most hourly per session and process; layered sessions never.
+   */
+  renewOnUse?: boolean;
   /** Paths to skip session loading (e.g., '/api/health') */
   skipPaths?: string[];
   /** Whether to auto-extend sessions on each request (default: false) */
@@ -261,8 +272,8 @@ export interface OidcSvelteKitOptions
   sessionCookieSecure?: boolean;
   /** SameSite value for the session cookie. */
   sessionCookieSameSite?: 'strict' | 'lax' | 'none';
-  /** Session TTL in seconds. Defaults to the package session default. */
-  sessionTtl?: number;
+  /** Session TTL in seconds or `'never'`. Defaults to the package default. */
+  sessionTtl?: SessionTtl;
   /** Optional tenant to bind to the session. */
   tenantId?: OidcStringResolver<string | null | undefined>;
   /**
@@ -326,6 +337,12 @@ export interface CompleteOidcLoginResult extends OidcLoginResult {
 }
 
 /**
+ * Longest wait between two renewals of one session's cookie. A short lifetime
+ * waits a tenth of itself, so an active browser never outlives its cookie.
+ */
+const COOKIE_RENEW_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
  * Creates a SvelteKit handle hook for session management.
  *
  * This hook:
@@ -353,8 +370,27 @@ export interface CompleteOidcLoginResult extends OidcLoginResult {
  */
 export function createSessionHandler(options: SessionHandlerOptions): Handle {
   const cookieName = options.cookieName ?? 'sid';
-  const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
+  const ttl = options.ttl === undefined ? DEFAULT_SESSION_TTL : options.ttl;
+  // Here, not in the lazy service: its failure would read as "signed out".
+  assertSessionTtlConfig(ttl, 'ttl');
   const skipPaths = options.skipPaths ?? [];
+
+  // When each session's cookie was last re-sent by this process. Re-sending on
+  // every response would widen the race with a tenant switch or sign-out.
+  const renewedCookies = new Map<string, number>();
+  const renewInterval =
+    ttl === 'never'
+      ? COOKIE_RENEW_INTERVAL_MS
+      : Math.min(COOKIE_RENEW_INTERVAL_MS, ttl * 100);
+  const cookieDue = (id: string): boolean => {
+    const now = Date.now();
+    if (now - (renewedCookies.get(id) ?? 0) < renewInterval) {
+      return false;
+    }
+    if (renewedCookies.size >= 10_000) renewedCookies.clear();
+    renewedCookies.set(id, now);
+    return true;
+  };
 
   // Lazy-initialized session service
   let sessionService: SessionService | null = null;
@@ -364,7 +400,8 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
       sessionService = await SessionService.create({
         ...options,
         defaultTTL: ttl,
-        autoExtend: options.autoExtend ?? false,
+        autoExtend:
+          options.renewOnUse === true || (options.autoExtend ?? false),
       });
     }
     return sessionService;
@@ -417,8 +454,39 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
             event.locals.sessionParent = context.session.parent ?? null;
           }
 
+          // Before `resolve`, so a sign-out or tenant switch downstream wins.
+          let renewed = false;
+          const { expiresAt, parent } = context.session ?? {};
+          if (
+            options.renewOnUse === true &&
+            sessionId &&
+            expiresAt &&
+            !parent &&
+            cookieDue(sessionId)
+          ) {
+            event.cookies.set(cookieName, sessionId, {
+              path: options.cookiePath ?? '/',
+              domain: options.cookieDomain,
+              httpOnly: true,
+              secure: options.cookieSecure ?? event.url.protocol === 'https:',
+              sameSite: options.cookieSameSite ?? 'lax',
+              maxAge: cookieMaxAgeUntil(expiresAt),
+            });
+            renewed = true;
+          }
+
           resolveStarted = true;
-          return resolve(event);
+          const response = await resolve(event);
+          if (!renewed || !sessionId) return response;
+          // Revoked or rotated while this request ran (here or in another
+          // request): never hand the dead id back to the browser. A failed
+          // check drops the renewal too.
+          const live = await service
+            .isSessionLive(sessionId)
+            .catch(() => false);
+          return live
+            ? response
+            : withoutSetCookie(response, `${cookieName}=${sessionId};`);
         },
       );
     } catch (error) {
@@ -443,8 +511,8 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
  * Options for creating a session cookie
  */
 export interface CreateSessionCookieOptions {
-  /** Session TTL in seconds (default: 7 days) */
-  ttl?: number;
+  /** Session TTL in seconds, or `'never'` (default: 7 days) */
+  ttl?: SessionTtl;
   /** User agent string */
   userAgent?: string;
   /** Client IP address */
@@ -461,7 +529,28 @@ export interface CreateSessionCookieOptions {
   parentSessionId?: string | null;
 }
 
-// Store for session service instances (keyed by db config hash)
+/** `response` without the `Set-Cookie` headers starting with `prefix`. */
+function withoutSetCookie(response: Response, prefix: string): Response {
+  const cookies = response.headers.getSetCookie();
+  const kept = cookies.filter((cookie) => !`${cookie};`.startsWith(prefix));
+  if (kept.length === cookies.length) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('set-cookie');
+  for (const cookie of kept) headers.append('set-cookie', cookie);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/** Seconds until `expiresAt`, within what browsers keep a cookie. */
+function cookieMaxAgeUntil(expiresAt: Date | string): number {
+  const left = Math.round((new Date(expiresAt).getTime() - Date.now()) / 1000);
+  return Math.min(MAX_SESSION_COOKIE_MAX_AGE, Math.max(0, left));
+}
+
+// Store for session service instances (keyed by db identity/config and lifetime)
 const sessionServiceCache = new Map<string, SessionService>();
 
 /**
@@ -469,10 +558,10 @@ const sessionServiceCache = new Map<string, SessionService>();
  */
 async function getOrCreateSessionService(
   options: SmrtClassOptions,
-  ttl: number,
+  ttl: SessionTtl,
 ): Promise<SessionService> {
-  // Live handles by identity, config by value (#6120).
-  const cacheKey = dbCacheKey(options.db) ?? '';
+  // Live handles by identity, config by value (#6120), plus lifetime (#6027).
+  const cacheKey = `${dbCacheKey(options.db) ?? ''}|${ttl}`;
 
   let service = sessionServiceCache.get(cacheKey);
   if (!service) {
@@ -547,7 +636,8 @@ export async function createSessionCookie(
     httpOnly: true,
     secure: cookieSecure,
     sameSite: cookieSameSite,
-    maxAge: ttl,
+    // Browsers cap cookies; `renewOnUse` keeps re-sending this one.
+    maxAge: ttl === SESSION_NEVER_EXPIRES ? MAX_SESSION_COOKIE_MAX_AGE : ttl,
   });
 
   return sessionId;
@@ -578,7 +668,7 @@ export async function destroySessionCookie(
     cookieName?: string;
     cookiePath?: string;
     cookieDomain?: string;
-    ttl?: number;
+    ttl?: SessionTtl;
   },
 ): Promise<void> {
   const cookieName = options.cookieName ?? 'sid';
@@ -650,7 +740,7 @@ export async function switchSessionTenant(
     cookieDomain?: string;
     cookieSecure?: boolean;
     cookieSameSite?: 'strict' | 'lax' | 'none';
-    ttl?: number;
+    ttl?: SessionTtl;
   },
 ): Promise<boolean> {
   const cookieName = options.cookieName ?? 'sid';
@@ -674,13 +764,10 @@ export async function switchSessionTenant(
     // may have been created with a different defaultTTL, so `ttl` here can
     // diverge from the session the service actually minted.
     const maxAge = result.session
-      ? Math.max(
-          0,
-          Math.round(
-            (new Date(result.session.expiresAt).getTime() - Date.now()) / 1000,
-          ),
-        )
-      : ttl;
+      ? cookieMaxAgeUntil(result.session.expiresAt)
+      : ttl === SESSION_NEVER_EXPIRES
+        ? MAX_SESSION_COOKIE_MAX_AGE
+        : ttl;
 
     event.cookies.set(cookieName, result.sessionId, {
       path: cookiePath,
@@ -712,7 +799,7 @@ export async function switchSessionTenant(
  */
 export async function lastActiveTenantFor(
   userId: string,
-  options: SmrtClassOptions & { ttl?: number },
+  options: SmrtClassOptions & { ttl?: SessionTtl },
 ): Promise<string | null> {
   const service = await getOrCreateSessionService(
     options,
@@ -1226,6 +1313,7 @@ function terminalAuthCacheKey(options: TerminalAuthServiceOptions): string {
     prefix: options.userCodePrefix,
     reqTtl: options.requestTtlSeconds,
     sessTtl: options.sessionTtlSeconds,
+    maxSessTtl: options.maxSessionTtlSeconds,
     poll: options.pollIntervalSeconds,
     path: options.verificationPath,
     autoExtend: options.sessionAutoExtend,
@@ -1406,6 +1494,24 @@ export interface MountTerminalLoginPageOptions
   resolveTenantId: (event: SvelteKitRequestEvent) => string | null | undefined;
   /** Query-string parameter holding the user code on the page URL. */
   codeQueryParam?: string;
+  /**
+   * Permission ceiling for the approved session (#5927). Decide it on the
+   * server; `form` is there so a choice the page offered can be mapped to
+   * slugs, never copied. `undefined` means no ceiling beyond the approver's.
+   */
+  resolvePermissionCeiling?: (
+    event: SvelteKitRequestEvent,
+    form: FormData,
+  ) => string[] | undefined | Promise<string[] | undefined>;
+  /**
+   * Lifetime for this approval, at most `maxSessionTtlSeconds`. A number is a
+   * hard end; `'never'` needs `maxSessionTtlSeconds: 'never'`. `undefined`
+   * means the configured `sessionTtlSeconds`.
+   */
+  resolveSessionTtlSeconds?: (
+    event: SvelteKitRequestEvent,
+    form: FormData,
+  ) => SessionTtl | undefined | Promise<SessionTtl | undefined>;
 }
 
 export interface MountedTerminalLoginPage {
@@ -1455,7 +1561,14 @@ export function mountTerminalLoginPage(
 
       const user = options.resolveUser(event);
       const tenantId = options.resolveTenantId(event);
-      if (!user?.id) {
+      const approverSessionId = event.locals?.sessionId;
+      // The approving session bounds the new one, so a user without one is not
+      // signed in as far as this page is concerned.
+      if (
+        !user?.id ||
+        typeof approverSessionId !== 'string' ||
+        !approverSessionId
+      ) {
         return {
           type: 'failure',
           status: 401,
@@ -1470,6 +1583,15 @@ export function mountTerminalLoginPage(
       try {
         const service = await getOrCreateTerminalAuthService(options);
         const approveInput: ApproveCliAuthRequestInput = {
+          approverSessionId,
+          permissionCeiling: await options.resolvePermissionCeiling?.(
+            event,
+            formData,
+          ),
+          sessionTtlSeconds: await options.resolveSessionTtlSeconds?.(
+            event,
+            formData,
+          ),
           ipAddress: event.getClientAddress?.(),
           tenantId: tenantId ?? null,
           user: {
@@ -1529,6 +1651,10 @@ const NO_STORE_HEADERS: Record<string, string> = {
   pragma: 'no-cache',
 };
 
+export {
+  type AccountSessionRequestEvent,
+  createAccountSessionHandlers,
+} from './account-session-handlers.js';
 export {
   createOAuthHandlers,
   type OAuthHandlerEvent,

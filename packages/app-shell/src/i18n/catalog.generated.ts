@@ -40,6 +40,56 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'https://example.com',
     },
     {
+      key: 'app_shell.appearance.colour',
+      locale: 'en',
+      template: 'Colour',
+    },
+    {
+      key: 'app_shell.appearance.colour_default',
+      locale: 'en',
+      template: 'Default',
+    },
+    {
+      key: 'app_shell.appearance.colour_fixed',
+      locale: 'en',
+      template: 'The HappyVertical look keeps its own colours.',
+    },
+    {
+      key: 'app_shell.appearance.dark',
+      locale: 'en',
+      template: 'Dark',
+    },
+    {
+      key: 'app_shell.appearance.intro',
+      locale: 'en',
+      template: 'Pick a look. You can change it any time in Settings.',
+    },
+    {
+      key: 'app_shell.appearance.light',
+      locale: 'en',
+      template: 'Light',
+    },
+    {
+      key: 'app_shell.appearance.scheme',
+      locale: 'en',
+      template: 'Light or dark',
+    },
+    {
+      key: 'app_shell.appearance.system',
+      locale: 'en',
+      template: 'Match my computer',
+    },
+    {
+      key: 'app_shell.appearance.theme',
+      locale: 'en',
+      template: 'Look',
+    },
+    {
+      key: 'app_shell.appearance.title',
+      locale: 'en',
+      template: 'Appearance',
+    },
+    {
       key: 'app_shell.approval_card.asked',
       locale: 'en',
       template: 'Asked',
@@ -604,6 +654,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.assistant_panel.send',
       locale: 'en',
       template: 'Send',
+    },
+    {
+      key: 'app_shell.assistant_panel.setup.label',
+      locale: 'en',
+      template: 'App setup',
+    },
+    {
+      key: 'app_shell.assistant_panel.setup.question',
+      locale: 'en',
+      template: 'What would you like to build?',
     },
     {
       key: 'app_shell.assistant_panel.show_less',
@@ -2145,10 +2205,40 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Still working · {count} seconds elapsed',
     },
     {
-      key: 'app_shell.import.engine_connection_failure',
+      key: 'app_shell.import.engine_auth_failure',
       locale: 'en',
       template:
-        '{engine} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.',
+        'AI access was denied. Check your AI sign-in or API key in Settings, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_limit_failure',
+      locale: 'en',
+      template:
+        'Your AI reached a usage or request limit. Try again later or check your AI plan. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_setup_failure',
+      locale: 'en',
+      template:
+        'Connect an AI in Settings, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_timeout_failure',
+      locale: 'en',
+      template:
+        'The AI did not respond in time. Try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_transport_failure',
+      locale: 'en',
+      template:
+        'The app could not connect to the AI. Check your network connection, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_unknown_failure',
+      locale: 'en',
+      template:
+        'The AI could not finish planning this import. Try again. Your workbook is saved.',
     },
     {
       key: 'app_shell.import.field_f45fc1',
@@ -2320,6 +2410,76 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your import is ready to review',
     },
     {
+      key: 'app_shell.import_progress.ai_planning',
+      locale: 'en',
+      template: 'AI is planning the import',
+    },
+    {
+      key: 'app_shell.import_progress.failed',
+      locale: 'en',
+      template: 'The import could not finish',
+    },
+    {
+      key: 'app_shell.import_progress.loaded',
+      locale: 'en',
+      template: 'Records loaded: {loaded} of {planned}',
+    },
+    {
+      key: 'app_shell.import_progress.paused',
+      locale: 'en',
+      template: 'Import paused',
+    },
+    {
+      key: 'app_shell.import_progress.plan_counts',
+      locale: 'en',
+      template: 'Tables: {tables} · Records: {planned}',
+    },
+    {
+      key: 'app_shell.import_progress.proved',
+      locale: 'en',
+      template: 'Tables checked: {proved} of {tables}',
+    },
+    {
+      key: 'app_shell.import_progress.ready',
+      locale: 'en',
+      template: 'Ready to review — passed its checks',
+    },
+    {
+      key: 'app_shell.import_progress.reason_engine',
+      locale: 'en',
+      template: 'AI planning failed.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_other',
+      locale: 'en',
+      template: 'Something went wrong here.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_plan',
+      locale: 'en',
+      template: 'The assistant could not plan this workbook.',
+    },
+    {
+      key: 'app_shell.import_progress.reason_workbook',
+      locale: 'en',
+      template: 'The workbook needs a correction.',
+    },
+    {
+      key: 'app_shell.import_progress.sheets_rows',
+      locale: 'en',
+      template: 'Sheets: {sheets} · Rows: {rows}',
+    },
+    {
+      key: 'app_shell.import_progress.title',
+      locale: 'en',
+      template: 'Importing your workbook',
+    },
+    {
+      key: 'app_shell.import_progress.title_file',
+      locale: 'en',
+      template: 'Importing {name}',
+    },
+    {
       key: 'app_shell.import_review.are_shown',
       locale: 'en',
       template: 'are shown',
@@ -2487,6 +2647,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'See History',
     },
     {
+      key: 'app_shell.layout.skip_to_main',
+      locale: 'en',
+      template: 'Skip to main content',
+    },
+    {
       key: 'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply',
       locale: 'en',
       template:
@@ -2599,6 +2764,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.menu.import_workbook_690023',
       locale: 'en',
       template: 'Import workbook',
+    },
+    {
+      key: 'app_shell.menu.new_from_template',
+      locale: 'en',
+      template: 'New from template',
     },
     {
       key: 'app_shell.menu.reports_dacca3',
@@ -3008,6 +3178,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Checking…',
     },
     {
+      key: 'app_shell.page.choose_a_look',
+      locale: 'en',
+      template: 'Choose a look',
+    },
+    {
       key: 'app_shell.page.choose_a_workbook',
       locale: 'en',
       template: 'Choose a workbook',
@@ -3331,6 +3506,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.page.pause_import',
       locale: 'en',
       template: 'Pause import',
+    },
+    {
+      key: 'app_shell.page.pick_one_to_get_started',
+      locale: 'en',
+      template: 'Pick one to get started.',
     },
     {
       key: 'app_shell.page.preparing_the_import',
@@ -4383,6 +4563,53 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'yet',
     },
     {
+      key: 'app_shell.record_search.browse_limit',
+      locale: 'en',
+      template:
+        'Browse shows up to 500 records. Search covers all records you can read.',
+    },
+    {
+      key: 'app_shell.record_search.choose',
+      locale: 'en',
+      template: 'Choose a value',
+    },
+    {
+      key: 'app_shell.record_search.clear',
+      locale: 'en',
+      template: 'Clear search',
+    },
+    {
+      key: 'app_shell.record_search.failed',
+      locale: 'en',
+      template:
+        'Could not complete the search. Try a narrower search or try again.',
+    },
+    {
+      key: 'app_shell.record_search.field',
+      locale: 'en',
+      template: 'Search field',
+    },
+    {
+      key: 'app_shell.record_search.invalid',
+      locale: 'en',
+      template: 'Choose a searchable field and enter a valid value.',
+    },
+    {
+      key: 'app_shell.record_search.no_matches',
+      locale: 'en',
+      template: 'No records match this search.',
+    },
+    {
+      key: 'app_shell.record_search.query',
+      locale: 'en',
+      template: 'Search value',
+    },
+    {
+      key: 'app_shell.record_search.submit',
+      locale: 'en',
+      template: 'Search all records',
+    },
+    {
       key: 'app_shell.recordform.delete_this_41c868',
       locale: 'en',
       template: 'Delete this {singular}?',
@@ -4866,6 +5093,42 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'descending',
     },
     {
+      key: 'app_shell.templates.add',
+      locale: 'en',
+      template: 'Add to my app',
+    },
+    {
+      key: 'app_shell.templates.adding',
+      locale: 'en',
+      template: 'Adding…',
+    },
+    {
+      key: 'app_shell.templates.creates',
+      locale: 'en',
+      template: 'What this creates',
+    },
+    {
+      key: 'app_shell.templates.empty',
+      locale: 'en',
+      template: 'No templates are available.',
+    },
+    {
+      key: 'app_shell.templates.intro',
+      locale: 'en',
+      template:
+        'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
+    },
+    {
+      key: 'app_shell.templates.relationship',
+      locale: 'en',
+      template: '{field} links to {target}.',
+    },
+    {
+      key: 'app_shell.templates.title',
+      locale: 'en',
+      template: 'New from template',
+    },
+    {
       key: 'app_shell.tool_summary.a_record_with_those_details_already_exists_47d475',
       locale: 'en',
       template: 'A record with those details already exists.',
@@ -5122,9 +5385,151 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'yes/no',
     },
     {
+      key: 'app_shell.welcome.choose_file',
+      locale: 'en',
+      template: 'Choose file',
+    },
+    {
+      key: 'app_shell.welcome.continue',
+      locale: 'en',
+      template: 'Continue',
+    },
+    {
+      key: 'app_shell.welcome.drop_a_spreadsheet',
+      locale: 'en',
+      template: 'Drop a spreadsheet here, or choose a file',
+    },
+    {
+      key: 'app_shell.welcome.drop_to_import',
+      locale: 'en',
+      template: 'Drop to import',
+    },
+    {
+      key: 'app_shell.welcome.drop_zone_label',
+      locale: 'en',
+      template: 'Spreadsheet drop zone',
+    },
+    {
+      key: 'app_shell.welcome.go_connect',
+      locale: 'en',
+      template: 'Connect an AI',
+    },
+    {
+      key: 'app_shell.welcome.import_file_accepted',
+      locale: 'en',
+      template: '{name} was accepted.',
+    },
+    {
+      key: 'app_shell.welcome.import_later',
+      locale: 'en',
+      template:
+        'You can import spreadsheets any time later, from Import workbook in the menu.',
+    },
+    {
+      key: 'app_shell.welcome.need_ai',
+      locale: 'en',
+      template:
+        'Connect an AI first. Every way of starting uses the assistant.',
+    },
+    {
+      key: 'app_shell.welcome.open_import',
+      locale: 'en',
+      template: 'Open import',
+    },
+    {
+      key: 'app_shell.welcome.option_blank_line',
+      locale: 'en',
+      template: 'Tell it what you need and it builds it with you.',
+    },
+    {
+      key: 'app_shell.welcome.option_blank_title',
+      locale: 'en',
+      template: 'Start blank and chat with the assistant',
+    },
+    {
+      key: 'app_shell.welcome.option_import_line',
+      locale: 'en',
+      template: 'Bring in a spreadsheet you already have.',
+    },
+    {
+      key: 'app_shell.welcome.option_import_title',
+      locale: 'en',
+      template: 'Import data',
+    },
+    {
+      key: 'app_shell.welcome.option_template_line',
+      locale: 'en',
+      template: 'Start from a ready-made app.',
+    },
+    {
+      key: 'app_shell.welcome.option_template_title',
+      locale: 'en',
+      template: 'Choose a template',
+    },
+    {
+      key: 'app_shell.welcome.options_label',
+      locale: 'en',
+      template: 'Ways to start',
+    },
+    {
       key: 'app_shell.welcome.progress',
       locale: 'en',
       template: 'Step {current} of {total}',
+    },
+    {
+      key: 'app_shell.welcome.skipped',
+      locale: 'en',
+      template: 'skipped',
+    },
+    {
+      key: 'app_shell.welcome.starting_import_file',
+      locale: 'en',
+      template: 'Starting import for {name}',
+    },
+    {
+      key: 'app_shell.welcome.step_connect',
+      locale: 'en',
+      template: 'Connect your AI',
+    },
+    {
+      key: 'app_shell.welcome.step_look',
+      locale: 'en',
+      template: 'Choose a look',
+    },
+    {
+      key: 'app_shell.welcome.step_start',
+      locale: 'en',
+      template: 'How do you want to start',
+    },
+    {
+      key: 'app_shell.welcome.steps',
+      locale: 'en',
+      template: 'Welcome steps',
+    },
+    {
+      key: 'app_shell.welcome.template_failed',
+      locale: 'en',
+      template: 'That template could not be applied. Try again.',
+    },
+    {
+      key: 'app_shell.welcome.template_intro',
+      locale: 'en',
+      template: 'Pick a template to start from.',
+    },
+    {
+      key: 'app_shell.welcome.template_profiles_line',
+      locale: 'en',
+      template: 'Keep a list of the people and organizations you work with.',
+    },
+    {
+      key: 'app_shell.welcome.template_profiles_title',
+      locale: 'en',
+      template: 'People and contacts',
+    },
+    {
+      key: 'app_shell.welcome.use_key_title',
+      locale: 'en',
+      template: 'Use an API key',
     },
   ],
 };

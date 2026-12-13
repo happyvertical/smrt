@@ -593,14 +593,556 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Unassigned',
     },
     {
+      key: 'projects.questions.accept_recommendation',
+      locale: 'en',
+      template: 'Accept: {label}',
+    },
+    {
+      key: 'projects.questions.actor_agent',
+      locale: 'en',
+      template: 'an agent',
+    },
+    {
+      key: 'projects.questions.actor_system',
+      locale: 'en',
+      template: 'the system',
+    },
+    {
+      key: 'projects.questions.actor_user',
+      locale: 'en',
+      template: 'a person',
+    },
+    {
+      key: 'projects.questions.agent_confirm_allow',
+      locale: 'en',
+      template: 'Allow',
+    },
+    {
+      key: 'projects.questions.agent_confirm_deny',
+      locale: 'en',
+      template: 'Do not allow',
+    },
+    {
+      key: 'projects.questions.agent_confirm_message',
+      locale: 'en',
+      template: 'An agent in this page wants to make this change as you.',
+    },
+    {
+      key: 'projects.questions.agent_confirm_title',
+      locale: 'en',
+      template: 'Allow this agent action?',
+    },
+    {
+      key: 'projects.questions.answer',
+      locale: 'en',
+      template: 'Answer',
+    },
+    {
+      key: 'projects.questions.asked_by',
+      locale: 'en',
+      template: 'Asked by {actor}',
+    },
+    {
+      key: 'projects.questions.assign',
+      locale: 'en',
+      template: 'Assign',
+    },
+    {
+      key: 'projects.questions.assign_to',
+      locale: 'en',
+      template: 'Assign to',
+    },
+    {
+      key: 'projects.questions.context',
+      locale: 'en',
+      template: 'Context',
+    },
+    {
+      key: 'projects.questions.details_optional',
+      locale: 'en',
+      template: 'Details (optional)',
+    },
+    {
+      key: 'projects.questions.dismiss',
+      locale: 'en',
+      template: 'Dismiss',
+    },
+    {
+      key: 'projects.questions.dismiss_heading',
+      locale: 'en',
+      template: 'Dismiss without answering',
+    },
+    {
+      key: 'projects.questions.dismiss_note',
+      locale: 'en',
+      template: 'Reason for dismissing',
+    },
+    {
+      key: 'projects.questions.effect_failed',
+      locale: 'en',
+      template: 'Answer saved, but the follow-up failed.',
+    },
+    {
+      key: 'projects.questions.effect_pending',
+      locale: 'en',
+      template: 'Answer saved. The follow-up has not finished.',
+    },
+    {
+      key: 'projects.questions.effect_retry',
+      locale: 'en',
+      template: 'Run follow-up again',
+    },
+    {
+      key: 'projects.questions.effect_running',
+      locale: 'en',
+      template: 'Answer saved. The follow-up is running.',
+    },
+    {
+      key: 'projects.questions.error_conflict',
+      locale: 'en',
+      template: 'This question changed. The latest version is shown.',
+    },
+    {
+      key: 'projects.questions.error_forbidden',
+      locale: 'en',
+      template: 'You do not have permission to do this.',
+    },
+    {
+      key: 'projects.questions.error_internal',
+      locale: 'en',
+      template: 'Something went wrong. Try again.',
+    },
+    {
+      key: 'projects.questions.error_invalid',
+      locale: 'en',
+      template: 'The request was not accepted.',
+    },
+    {
+      key: 'projects.questions.error_network',
+      locale: 'en',
+      template:
+        'Could not reach the server. Check your connection and try again.',
+    },
+    {
+      key: 'projects.questions.error_not_found',
+      locale: 'en',
+      template: 'This question is no longer available.',
+    },
+    {
+      key: 'projects.questions.error_unauthenticated',
+      locale: 'en',
+      template: 'Sign in to continue.',
+    },
+    {
+      key: 'projects.questions.hide_details',
+      locale: 'en',
+      template: 'Hide details',
+    },
+    {
+      key: 'projects.questions.history',
+      locale: 'en',
+      template: 'History',
+    },
+    {
+      key: 'projects.questions.history_answered',
+      locale: 'en',
+      template: 'Answered',
+    },
+    {
+      key: 'projects.questions.history_assigned',
+      locale: 'en',
+      template: 'Assigned',
+    },
+    {
+      key: 'projects.questions.history_changed',
+      locale: 'en',
+      template: 'Changed',
+    },
+    {
+      key: 'projects.questions.history_created',
+      locale: 'en',
+      template: 'Asked',
+    },
+    {
+      key: 'projects.questions.history_deferred',
+      locale: 'en',
+      template: 'Deferred',
+    },
+    {
+      key: 'projects.questions.history_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+    },
+    {
+      key: 'projects.questions.history_empty',
+      locale: 'en',
+      template: 'No history yet.',
+    },
+    {
+      key: 'projects.questions.history_reopened',
+      locale: 'en',
+      template: 'Reopened',
+    },
+    {
+      key: 'projects.questions.history_superseded',
+      locale: 'en',
+      template: 'Superseded',
+    },
+    {
+      key: 'projects.questions.list_empty',
+      locale: 'en',
+      template: 'No questions to show',
+    },
+    {
+      key: 'projects.questions.list_filter',
+      locale: 'en',
+      template: 'Show',
+    },
+    {
+      key: 'projects.questions.list_filter_all',
+      locale: 'en',
+      template: 'All',
+    },
+    {
+      key: 'projects.questions.list_filter_answered',
+      locale: 'en',
+      template: 'Answered',
+    },
+    {
+      key: 'projects.questions.list_filter_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+    },
+    {
+      key: 'projects.questions.list_filter_pending',
+      locale: 'en',
+      template: 'Needs an answer',
+    },
+    {
+      key: 'projects.questions.list_title',
+      locale: 'en',
+      template: 'Questions',
+    },
+    {
+      key: 'projects.questions.load_more',
+      locale: 'en',
+      template: 'Load more',
+    },
+    {
+      key: 'projects.questions.loading',
+      locale: 'en',
+      template: 'Loading questions…',
+    },
+    {
+      key: 'projects.questions.media_image',
+      locale: 'en',
+      template: 'Image',
+    },
+    {
+      key: 'projects.questions.media_loading',
+      locale: 'en',
+      template: 'Loading preview…',
+    },
+    {
+      key: 'projects.questions.media_model',
+      locale: 'en',
+      template: '3D model',
+    },
+    {
+      key: 'projects.questions.media_open',
+      locale: 'en',
+      template: 'Open file',
+    },
+    {
+      key: 'projects.questions.media_unavailable',
+      locale: 'en',
+      template: 'Preview unavailable',
+    },
+    {
+      key: 'projects.questions.model_instructions',
+      locale: 'en',
+      template:
+        'Interactive 3D preview of {label}. Drag or use the arrow keys to rotate, plus and minus to zoom.',
+    },
+    {
+      key: 'projects.questions.model_reset',
+      locale: 'en',
+      template: 'Reset view',
+    },
+    {
+      key: 'projects.questions.nobody',
+      locale: 'en',
+      template: 'No one',
+    },
+    {
+      key: 'projects.questions.not_configured',
+      locale: 'en',
+      template: 'Questions are not set up for this application.',
+    },
+    {
+      key: 'projects.questions.open_link',
+      locale: 'en',
+      template: 'Open link',
+    },
+    {
+      key: 'projects.questions.other',
+      locale: 'en',
+      template: 'Other',
+    },
+    {
+      key: 'projects.questions.owner',
+      locale: 'en',
+      template: 'Owner: {owner}',
+    },
+    {
+      key: 'projects.questions.recommendation',
+      locale: 'en',
+      template: 'Recommendation',
+    },
+    {
+      key: 'projects.questions.recommended',
+      locale: 'en',
+      template: 'Recommended',
+    },
+    {
+      key: 'projects.questions.recorded_answer',
+      locale: 'en',
+      template: 'Recorded answer',
+    },
+    {
+      key: 'projects.questions.reopen',
+      locale: 'en',
+      template: 'Reopen',
+    },
+    {
+      key: 'projects.questions.retry_load',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'projects.questions.review_close',
+      locale: 'en',
+      template: 'Close',
+    },
+    {
+      key: 'projects.questions.review_done',
+      locale: 'en',
+      template: 'All caught up',
+    },
+    {
+      key: 'projects.questions.review_done_description',
+      locale: 'en',
+      template: 'There are no more questions in this pass.',
+    },
+    {
+      key: 'projects.questions.review_end',
+      locale: 'en',
+      template: 'End of pass',
+    },
+    {
+      key: 'projects.questions.review_more',
+      locale: 'en',
+      template: 'Check for more',
+    },
+    {
+      key: 'projects.questions.review_next',
+      locale: 'en',
+      template: 'Next',
+    },
+    {
+      key: 'projects.questions.review_one_at_a_time',
+      locale: 'en',
+      template: 'Review one at a time',
+    },
+    {
+      key: 'projects.questions.review_previous',
+      locale: 'en',
+      template: 'Previous',
+    },
+    {
+      key: 'projects.questions.review_progress',
+      locale: 'en',
+      template: 'Question {position} of {total}, {skipped} skipped',
+    },
+    {
+      key: 'projects.questions.review_shortcut',
+      locale: 'en',
+      template: 'Press S to skip.',
+    },
+    {
+      key: 'projects.questions.review_skip',
+      locale: 'en',
+      template: 'Skip',
+    },
+    {
+      key: 'projects.questions.review_skipped',
+      locale: 'en',
+      template: 'Review skipped questions',
+    },
+    {
+      key: 'projects.questions.review_skipped_count_one',
+      locale: 'en',
+      template: '{count} question was skipped and left unchanged.',
+    },
+    {
+      key: 'projects.questions.review_skipped_count_other',
+      locale: 'en',
+      template: '{count} questions were skipped and left unchanged.',
+    },
+    {
+      key: 'projects.questions.review_title',
+      locale: 'en',
+      template: 'Review questions',
+    },
+    {
+      key: 'projects.questions.save_answer',
+      locale: 'en',
+      template: 'Save answer',
+    },
+    {
+      key: 'projects.questions.show_details',
+      locale: 'en',
+      template: 'Show details',
+    },
+    {
+      key: 'projects.questions.spend_once',
+      locale: 'en',
+      template: 'One-time spend',
+    },
+    {
+      key: 'projects.questions.spend_recurring',
+      locale: 'en',
+      template: 'Recurring spend',
+    },
+    {
+      key: 'projects.questions.spend_unblocks',
+      locale: 'en',
+      template: 'Unblocks: {unblocks}',
+    },
+    {
+      key: 'projects.questions.status_answered',
+      locale: 'en',
+      template: 'Answered',
+    },
+    {
+      key: 'projects.questions.status_deferred',
+      locale: 'en',
+      template: 'Deferred',
+    },
+    {
+      key: 'projects.questions.status_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+    },
+    {
+      key: 'projects.questions.status_open',
+      locale: 'en',
+      template: 'Open',
+    },
+    {
+      key: 'projects.questions.status_superseded',
+      locale: 'en',
+      template: 'Superseded',
+    },
+    {
+      key: 'projects.questions.stepper_empty',
+      locale: 'en',
+      template: 'No questions are waiting.',
+    },
+    {
+      key: 'projects.questions.stepper_label',
+      locale: 'en',
+      template: 'Questions for you',
+    },
+    {
+      key: 'projects.questions.stepper_position',
+      locale: 'en',
+      template: '{position} of {total}',
+    },
+    {
+      key: 'projects.questions.urgency_high',
+      locale: 'en',
+      template: 'High',
+    },
+    {
+      key: 'projects.questions.urgency_low',
+      locale: 'en',
+      template: 'Low',
+    },
+    {
+      key: 'projects.questions.urgency_normal',
+      locale: 'en',
+      template: 'Normal',
+    },
+    {
+      key: 'projects.questions.urgency_urgent',
+      locale: 'en',
+      template: 'Urgent',
+    },
+    {
+      key: 'projects.questions.view_all',
+      locale: 'en',
+      template: 'View all questions',
+    },
+    {
+      key: 'projects.questions.waiting_count_one',
+      locale: 'en',
+      template: '{count} item waiting',
+    },
+    {
+      key: 'projects.questions.waiting_count_other',
+      locale: 'en',
+      template: '{count} items waiting',
+    },
+    {
+      key: 'projects.questions.waiting_empty',
+      locale: 'en',
+      template: 'Nothing is waiting on you',
+    },
+    {
+      key: 'projects.questions.waiting_empty_description',
+      locale: 'en',
+      template: 'Decisions raised with a recommendation appear here.',
+    },
+    {
+      key: 'projects.questions.waiting_title',
+      locale: 'en',
+      template: 'Waiting on you',
+    },
+    {
+      key: 'projects.questions.your_choice',
+      locale: 'en',
+      template: 'Your choice',
+    },
+    {
       key: 'projects.recipe.all_projects',
       locale: 'en',
       template: 'All projects',
     },
     {
+      key: 'projects.recipe.ask_and_answer_questions_and_see_what_is_waiting',
+      locale: 'en',
+      template: 'Ask and answer questions, and see what is waiting on you.',
+    },
+    {
       key: 'projects.recipe.bigger_jobs_broken_into_steps_you_can_follow',
       locale: 'en',
       template: 'Bigger jobs broken into steps you can follow.',
+    },
+    {
+      key: 'projects.recipe.decisions_that_come_with_a_recommendation',
+      locale: 'en',
+      template: 'Decisions that come with a recommendation.',
+    },
+    {
+      key: 'projects.recipe.every_question_and_its_answer',
+      locale: 'en',
+      template: 'Every question and its answer.',
+    },
+    {
+      key: 'projects.recipe.inbox',
+      locale: 'en',
+      template: 'Inbox',
     },
     {
       key: 'projects.recipe.issues',
@@ -611,6 +1153,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.recipe.labels',
       locale: 'en',
       template: 'Labels',
+    },
+    {
+      key: 'projects.recipe.open_questions',
+      locale: 'en',
+      template: 'Open questions',
     },
     {
       key: 'projects.recipe.problems_and_to_dos_to_track_until_they_are_done',
@@ -628,6 +1175,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Projects, their issues, labels and comments.',
     },
     {
+      key: 'projects.recipe.questions',
+      locale: 'en',
+      template: 'Questions',
+    },
+    {
+      key: 'projects.recipe.questions_and_decisions_waiting_for_an_answer',
+      locale: 'en',
+      template: 'Questions and decisions waiting for an answer.',
+    },
+    {
+      key: 'projects.recipe.questions_for_you',
+      locale: 'en',
+      template: 'Questions for you',
+    },
+    {
       key: 'projects.recipe.tags_to_sort_your_projects_and_issues_your_way',
       locale: 'en',
       template: 'Tags to sort your projects and issues your way.',
@@ -637,6 +1199,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Track projects and the issues, labels and comments inside them.',
+    },
+    {
+      key: 'projects.recipe.waiting',
+      locale: 'en',
+      template: 'Waiting',
+    },
+    {
+      key: 'projects.recipe.waiting_on_you',
+      locale: 'en',
+      template: 'Waiting on you',
     },
     {
       key: 'projects.reject_dialog.close_dialog',
@@ -937,6 +1509,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.ui.value_deployment',
       locale: 'en',
       template: 'Deployment',
+    },
+    {
+      key: 'projects.ui.value_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
     },
     {
       key: 'projects.ui.value_draft',

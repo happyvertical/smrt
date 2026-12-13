@@ -336,3 +336,80 @@ time,
   }
 }
 }
+
+/* Surface effects are an enhancement. These gates override generated inline
+ * variables too, while the component's public fill/filter hooks remain the
+ * values used whenever the browser and accessibility preferences permit it. */
+@layer smrt.theme {
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  [data-theme][data-color-scheme] {
+    --smrt-fallback-panel-fill: initial !important;
+    --smrt-fallback-floating-fill: initial !important;
+    --smrt-fallback-ground-fill: initial !important;
+    --smrt-backdrop-filter-disabled: initial !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme][data-color-scheme] {
+    --smrt-fallback-panel-fill: var(--smrt-fallback-panel-fill-value) !important;
+    --smrt-fallback-floating-fill: var(--smrt-fallback-floating-fill-value) !important;
+    --smrt-fallback-ground-fill: var(--smrt-fallback-ground-fill-value) !important;
+    --smrt-window-ground-fill: var(--smrt-color-background) !important;
+    --smrt-backdrop-filter-disabled: none !important;
+    --smrt-ground-image: none !important;
+    --smrt-surface-control: var(--smrt-surface-control-opaque) !important;
+  }
+}
+
+html[data-os-reduced-transparency][data-theme][data-color-scheme],
+html[data-os-reduced-transparency] [data-theme][data-color-scheme] {
+  --smrt-fallback-panel-fill: var(--smrt-fallback-panel-fill-value) !important;
+  --smrt-fallback-floating-fill: var(--smrt-fallback-floating-fill-value) !important;
+  --smrt-fallback-ground-fill: var(--smrt-fallback-ground-fill-value) !important;
+  --smrt-window-ground-fill: var(--smrt-color-background) !important;
+  --smrt-backdrop-filter-disabled: none !important;
+  --smrt-ground-image: none !important;
+  --smrt-surface-control: var(--smrt-surface-control-opaque) !important;
+}
+
+@media (forced-colors: active) {
+  [data-theme][data-color-scheme] {
+    --smrt-fallback-panel-fill: Canvas !important;
+    --smrt-fallback-floating-fill: Canvas !important;
+    --smrt-fallback-ground-fill: Canvas !important;
+    --smrt-window-ground-fill: Canvas !important;
+    --smrt-backdrop-filter-disabled: none !important;
+    --smrt-ground-image: none !important;
+    --smrt-surface-control: var(--smrt-surface-control-opaque) !important;
+    --smrt-chrome-rim: 0 0 0 transparent !important;
+    --smrt-panel-rim: 0 0 0 transparent !important;
+  }
+}
+
+/* The window selector outranks the provider's default paint in this layer. */
+html[data-window-material],
+html[data-window-material] body,
+html[data-window-material] .smrt-theme-provider__root:not(.smrt-theme-provider__no-paint) {
+  background: var(--smrt-window-ground-fill, var(--smrt-color-background, Canvas));
+}
+
+[data-forced-colors][data-theme][data-color-scheme] {
+  --smrt-fallback-panel-fill: Canvas !important;
+  --smrt-fallback-floating-fill: Canvas !important;
+  --smrt-fallback-ground-fill: Canvas !important;
+  --smrt-window-ground-fill: Canvas !important;
+  --smrt-backdrop-filter-disabled: none !important;
+  --smrt-ground-image: none !important;
+  --smrt-surface-control: var(--smrt-surface-control-opaque) !important;
+  --smrt-chrome-rim: 0 0 0 transparent !important;
+  --smrt-panel-rim: 0 0 0 transparent !important;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme][data-color-scheme] {
+    --smrt-window-ground-fill: var(--smrt-color-background) !important;
+    --smrt-surface-control: var(--smrt-surface-control-opaque) !important;
+  }
+}
+}

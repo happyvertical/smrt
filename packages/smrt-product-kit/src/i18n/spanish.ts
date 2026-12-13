@@ -65,4 +65,30 @@ export const spanishMessages = {
   'product_kit.date.unavailable': 'Fecha no disponible',
   'product_kit.screenshot.choose': 'Elegir captura',
   'product_kit.screenshot.none': 'Ninguna captura seleccionada',
+  'product_kit.voice.label': 'Nota de voz (opcional)',
+  'product_kit.voice.record': 'Grabar nota de voz (hasta 60 segundos)',
+  'product_kit.voice.stop': 'Detener grabación',
+  'product_kit.voice.cancel': 'Cancelar solicitud de micrófono',
+  'product_kit.voice.choose': 'Elegir archivo de audio',
+  'product_kit.voice.remove': 'Quitar nota de voz',
+  'product_kit.voice.preview': 'Vista previa de la nota de voz',
+  'product_kit.voice.transcribe': 'Añadir transcripción al borrador',
+  'product_kit.voice.transcribing': 'Transcribiendo…',
+  'product_kit.voice.transcription_error':
+    'No se pudo transcribir la nota de voz. Puedes enviarla de todos modos.',
+  'product_kit.voice.recording_error':
+    'No se pudo grabar el audio. Puedes elegir un archivo de audio.',
+  'product_kit.voice.unsupported_type':
+    'Elige un archivo de audio WebM, MP4, Ogg o WAV.',
+  'product_kit.voice.size_limit':
+    'Elige un archivo de audio de entre 1 byte y 2 MiB.',
+  'product_kit.voice.report_required':
+    'Describe lo ocurrido o adjunta una nota de voz.',
+  'product_kit.voice.report_transcription_disclosure':
+    'Work puede transcribir el audio adjunto y guardar el texto en tu solicitud de soporte.',
+  'product_kit.voice.reply_transcription_disclosure':
+    'Work puede transcribir el audio adjunto y guardar el texto en esta conversación de soporte.',
+  'product_kit.voice.capability_lost':
+    'La conexión de soporte actual no admite archivos de audio. Quita la nota de voz para enviar.',
+  'product_kit.voice.attached': 'Nota de voz adjunta',
 };

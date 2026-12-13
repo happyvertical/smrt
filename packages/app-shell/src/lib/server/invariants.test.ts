@@ -155,9 +155,14 @@ function layoutPolicyBody(raw: string): string | null {
         !ts.isSpreadAssignment(node) &&
         !(
           ts.isShorthandPropertyAssignment(node) &&
-          ['i18n', 'direction', 'productName', 'accentCss'].includes(
-            node.name.text,
-          )
+          [
+            'i18n',
+            'direction',
+            'productName',
+            'accentCss',
+            'accent',
+            'appearance',
+          ].includes(node.name.text)
         ),
     )
   )
@@ -882,12 +887,20 @@ describe('approval gate invariants', () => {
       'routes/api/assistant/threads/+server.ts#GET',
       'routes/api/assistant/threads/[id]/+server.ts#GET',
       'routes/api/assistant/turn/+server.ts#POST',
+      // owner-only look (theme preset + colour scheme); the handlers call ownerOf (pinned below)
+      'routes/api/shell/appearance/+server.ts#GET',
+      'routes/api/shell/appearance/+server.ts#PUT',
+      // owner-only template catalog; the handlers call ownerOf (pinned below)
+      'routes/api/shell/templates/+server.ts#GET',
+      'routes/api/shell/templates/+server.ts#POST',
       'routes/api/shell/onboarding/+server.ts#GET',
       'routes/api/shell/onboarding/chatgpt/+server.ts#GET',
       'routes/api/shell/onboarding/chatgpt/+server.ts#POST',
       'routes/api/shell/onboarding/complete/+server.ts#POST',
       'routes/api/shell/onboarding/connect/+server.ts#POST',
       'routes/api/shell/onboarding/engine/+server.ts#POST',
+      'routes/api/shell/onboarding/local/+server.ts#GET',
+      'routes/api/shell/onboarding/local/+server.ts#POST',
       'routes/api/shell/onboarding/skip/+server.ts#POST',
       // the MCP policy: owner everything, staff only their granted record tools
       'routes/mcp/+server.ts#POST',
@@ -1026,13 +1039,13 @@ describe('approval gate invariants', () => {
     const routes = files.filter(([f]) =>
       /^routes\/api\/shell\/onboarding\/(.*\/)?\+server\.ts$/.test(f),
     );
-    expect(routes.length).toBe(6);
+    expect(routes.length).toBe(7);
     for (const [f, t] of routes)
       expect(t, f).toMatch(
-        /onboardingRoutes\.(state|connect|engine|chatgptState|chatgpt|complete|skip)\(/,
+        /onboardingRoutes\.(state|connect|engine|localState|local|chatgptState|chatgpt|complete|skip)\(/,
       );
     const impl = files.find(([f]) => f === 'lib/server/onboarding.ts');
-    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(7);
+    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(9);
   });
 
   it('the agent CLI engine never decides approvals or sets `approved`', () => {
@@ -1047,6 +1060,28 @@ describe('approval gate invariants', () => {
       expect(t, f).not.toMatch(
         /decideApproval|approved\s*:\s*true|'approval_decide'/,
       );
+  });
+
+  it('every appearance route is a one-line delegate, and each handler checks the owner', () => {
+    const routes = files.filter(([f]) =>
+      /^routes\/api\/shell\/appearance\/\+server\.ts$/.test(f),
+    );
+    expect(routes.length).toBe(1);
+    expect(routes[0][1]).toMatch(/appearanceRoutes\.state\(/);
+    expect(routes[0][1]).toMatch(/appearanceRoutes\.save\(/);
+    const impl = files.find(([f]) => f === 'lib/server/appearance.ts');
+    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(2);
+  });
+
+  it('every template route is a one-line delegate, and each handler checks the owner', () => {
+    const routes = files.filter(([f]) =>
+      /^routes\/api\/shell\/templates\/\+server\.ts$/.test(f),
+    );
+    expect(routes.length).toBe(1);
+    expect(routes[0][1]).toMatch(/templateRoutes\.list\(/);
+    expect(routes[0][1]).toMatch(/templateRoutes\.add\(/);
+    const impl = files.find(([f]) => f === 'lib/server/template-routes.ts');
+    expect((impl?.[1].match(/await ownerOf\(event\)/g) ?? []).length).toBe(2);
   });
 
   it('every assistant route is a one-line delegate, and each handler checks the owner', () => {

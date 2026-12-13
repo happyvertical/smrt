@@ -21,13 +21,13 @@ export function createLocalizedSettingsClient(
   async function postSetting(
     action: string,
     payload: unknown,
-    options: { reload?: boolean } = {},
+    options: { reload?: boolean; path?: string } = {},
   ): Promise<SettingOutcome> {
     const body = new FormData();
     body.set('payload', JSON.stringify(payload));
     let response: Response;
     try {
-      response = await fetch(`?/${action}&target=live`, {
+      response = await fetch(`${options.path ?? ''}?/${action}&target=live`, {
         method: 'POST',
         body,
         headers: { 'x-sveltekit-action': 'true' },

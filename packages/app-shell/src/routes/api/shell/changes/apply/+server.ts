@@ -18,6 +18,9 @@
  * ignores the claim; a batch that is not eligible is refused 409 `reason:
  * 'review_first'`. It is still this one route and the owner's own click.
  *
+ * Welcome's automatic Apply supplies `welcomeAttempt`. The approval only
+ * publishes that one unchanged card while the same Welcome choice is current.
+ *
  * Owner session cookie and same origin only (`ownerOf`): an agent's MCP token
  * is never a session here. No tool, the assistant, `/mcp` or generated REST
  * can apply.
@@ -36,6 +39,7 @@ export const POST: RequestHandler = guarded(async (event) => {
       applyOwnBatch(body.expect, {
         generation: body.generation,
         source: body.source,
+        welcomeAttempt: body.welcomeAttempt,
       }),
     ),
   );

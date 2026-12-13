@@ -36,6 +36,7 @@ export type ApprovalState =
   | 'timeout';
 export type Item =
   | { kind: 'user'; id: string; text: string }
+  | { kind: 'setup'; id: string }
   | { kind: 'assistant'; id: string; text: string; streaming: boolean }
   | {
       kind: 'tool';
@@ -276,6 +277,8 @@ export function createLocalizedReducer(
           seq += 1;
           if (m.role === 'user')
             items.push({ kind: 'user', id: `m${seq}`, text: m.content });
+          else if (m.role === 'assistant' && m.source === 'blank-setup')
+            items.push({ kind: 'setup', id: `m${seq}` });
           else if (m.block === 'changes')
             items.push({ kind: 'changes', id: `m${seq}` });
           else if (m.role === 'assistant')

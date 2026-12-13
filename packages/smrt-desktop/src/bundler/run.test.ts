@@ -226,6 +226,12 @@ describe('runBundle layout', () => {
         config: {
           accent: '#0b6a5a',
           accentDark: '#6fd9be',
+          theme: {
+            preset: 'native',
+            palette: 'teal',
+            scheme: 'dark',
+            windowMaterial: 'auto',
+          },
           manual: 'help',
           runtimeFiles: ['help/start.md'],
           ...(workingDirectory
@@ -245,6 +251,10 @@ describe('runBundle layout', () => {
       expect(sidecar.env).toMatchObject({
         SMRT_APP_SHELL_ACCENT: '#0b6a5a',
         SMRT_APP_SHELL_ACCENT_DARK: '#6fd9be',
+        SMRT_APP_SHELL_THEME: 'native',
+        SMRT_APP_SHELL_THEME_PALETTE: 'teal',
+        SMRT_APP_SHELL_THEME_SCHEME: 'dark',
+        SMRT_DESKTOP_WINDOW_MATERIAL: 'auto',
         SMRT_APP_SHELL_MANUAL_DIR: manualDir,
       });
       expect(readTree(item.outDir).has('resources/app/help/start.md')).toBe(
@@ -263,7 +273,9 @@ describe('runBundle layout', () => {
       ),
     );
     expect(
-      Object.keys(sidecar.env ?? {}).filter((k) => /ACCENT|MANUAL/.test(k)),
+      Object.keys(sidecar.env ?? {}).filter((k) =>
+        /ACCENT|MANUAL|THEME/.test(k),
+      ),
     ).toEqual([]);
   });
 

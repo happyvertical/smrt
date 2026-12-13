@@ -13,6 +13,7 @@ import {
   COMMERCE_SETTING_TARGETS,
   DEFAULT_COLOR_SCHEME,
   DEFAULT_PRESET,
+  DEFAULT_THEME_PALETTES,
   DEFAULT_THEME_PRESETS,
 } from './defaults.js';
 import { buildNav, findModel } from './nav.js';
@@ -474,6 +475,7 @@ export function compactTheme(
   if (!theme) return undefined;
   const out: CookbookTheme = {};
   if (theme.preset) out.preset = theme.preset;
+  if (theme.palette) out.palette = theme.palette;
   if (theme.colorScheme) out.colorScheme = theme.colorScheme;
   if (theme.borderRadius) out.borderRadius = theme.borderRadius;
   if (theme.density) out.density = theme.density;
@@ -489,7 +491,8 @@ export function describeTheme(theme: CookbookTheme | undefined): string {
   const base = theme?.custom
     ? `brand colour ${theme.custom.primary}`
     : (theme?.preset ?? DEFAULT_PRESET);
-  return scheme === 'system' ? base : `${base}, ${scheme}`;
+  const look = theme?.palette ? `${base}, ${theme.palette} palette` : base;
+  return scheme === 'system' ? look : `${look}, ${scheme}`;
 }
 
 /** A preset replaces a brand colour; a brand colour sits on the preset; the scheme is kept. */
@@ -497,6 +500,7 @@ export function withThemePatch(
   doc: Cookbook,
   patch: {
     preset?: string;
+    palette?: string | null;
     primary?: string;
     colorScheme?: CookbookTheme['colorScheme'];
     fontFamily?: string | null;
@@ -510,6 +514,10 @@ export function withThemePatch(
     next.preset = patch.preset;
     delete next.custom;
   }
+  // A palette is independent of the preset and a brand colour: neither clears
+  // it. Null drops it (back to the app's default palette).
+  if (patch.palette === null) delete next.palette;
+  else if (patch.palette) next.palette = patch.palette;
   if (patch.primary) {
     next.custom = {
       primary: patch.primary.toLowerCase(),
@@ -579,6 +587,7 @@ export function diagnose(
   const nav = buildNav(catalog, { ...doc, layout: undefined });
   const checked = validateCookbook(doc, {
     themePresets: catalog.themePresets ?? DEFAULT_THEME_PRESETS,
+    themePalettes: catalog.themePalettes ?? DEFAULT_THEME_PALETTES,
     layout: {
       sections: nav.map((section) => section.id),
       items: nav.flatMap((section) => section.items.map((item) => item.id)),
@@ -594,6 +603,7 @@ export function diagnose(
   for (const issue of checked.diagnostics) {
     if (
       issue.code === 'unknown_theme_preset' ||
+      issue.code === 'unknown_theme_palette' ||
       issue.code === 'unknown_layout_id' ||
       issue.code === 'unknown_overview'
     ) {
@@ -602,7 +612,11 @@ export function diagnose(
           !issue.path.startsWith('layout.placements.')
           ? 'warning'
           : issue.severity,
-        issue.code === 'unknown_theme_preset' ? 'unknown_preset' : issue.code,
+        issue.code === 'unknown_theme_preset'
+          ? 'unknown_preset'
+          : issue.code === 'unknown_theme_palette'
+            ? 'unknown_palette'
+            : issue.code,
         issue.path,
         issue.message,
       );

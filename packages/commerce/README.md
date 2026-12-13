@@ -212,6 +212,13 @@ money calculation and frozen snapshots, but never contribute incurred purchase
 tax to reports, regardless of status. Existing Estimate and PurchaseOrder
 report eligibility is unchanged.
 
+#### Requests for quotation
+
+The [procurement RFQ commands](agents/procurement-rfq.md) handle draft revisions,
+addressed invitations, sealed supplier responses, exact line comparison, and
+award into a separate PurchaseOrder. The host supplies authorization and
+delivers the issued invitations.
+
 #### Upgrading contract parties (#3898)
 
 `Contract` no longer declares `customerId` or `vendorId`. Narrow a contract to

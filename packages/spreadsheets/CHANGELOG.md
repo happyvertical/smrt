@@ -1,5 +1,25 @@
 # @happyvertical/smrt-spreadsheets
 
+## 0.78.9
+
+No changes in this release.
+
+## 0.78.8
+
+No changes in this release.
+
+## 0.78.7
+
+No changes in this release.
+
+## 0.78.6
+
+No changes in this release.
+
+## 0.78.5
+
+No changes in this release.
+
 ## 0.78.4
 
 No changes in this release.

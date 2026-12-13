@@ -33,6 +33,7 @@ const {
   fetchStatus,
   fetchThread,
   fetchThreads,
+  startBlankSetup,
   streamTurn,
   UnavailableError,
 } = $derived(createLocalizedAssistantClient(shellT));
@@ -43,7 +44,11 @@ import { onDestroy, onMount, tick, untrack } from 'svelte';
 import ApprovalCard from '#lib/components/ApprovalCard.svelte';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import type { OwnerProfile } from '#lib/ui/format.js';
-import { ASSISTANT_STATUS_EVENT } from '#lib/ui/layout.js';
+import {
+  ASSISTANT_KICKOFF_EVENT,
+  ASSISTANT_STATUS_EVENT,
+  takeAssistantKickoff,
+} from '#lib/ui/layout.js';
 import { createLocalizedReports } from '#lib/ui/reports.js';
 import type { ApprovalView, ChangesState } from '#lib/ui/types.js';
 import { createLocalizedAssistantClient } from './client.js';
@@ -82,6 +87,8 @@ let views = $state<Record<string, ApprovalView>>({});
 let log: HTMLElement | undefined = $state();
 let field: HTMLTextAreaElement | undefined = $state();
 let controller: AbortController | null = null;
+let startingSetup = $state(false);
+let setupPending = false;
 let loadedOnce = false;
 let loading = false;
 let chatEpoch = 0; // bumped by New chat: a load in flight must not replace it
@@ -93,6 +100,7 @@ const send = (action: Action) => {
 const canSend = $derived(
   dock.availability !== 'unavailable' &&
     !dock.running &&
+    !startingSetup &&
     draft.trim().length > 0,
 );
 const announce = $derived(announcement(dock));
@@ -146,7 +154,10 @@ async function refreshStatus() {
   const request = ++statusRequest;
   try {
     const status = await fetchStatus();
-    if (request === statusRequest) send({ type: 'status', status });
+    if (request === statusRequest) {
+      setupPending = status.setupPending === true;
+      send({ type: 'status', status });
+    }
   } catch {
     // Keep the last known status; connection controls report their own failures.
   }
@@ -162,8 +173,17 @@ onMount(() => {
  * reload, #5608). Runs once the load succeeds; a failed load tries again at
  * the next open. A chat the owner already started here is never replaced.
  */
-async function reopenLatest() {
-  if (loadedOnce || loading) return;
+let reopening: Promise<void> | null = null;
+function reopenLatest(): Promise<void> {
+  // A second caller (the open effect while the mount's load runs) waits for
+  // the same load, so nothing acts on a thread that has not arrived yet.
+  if (loadedOnce) return Promise.resolve();
+  reopening ??= loadLatest().finally(() => {
+    reopening = null;
+  });
+  return reopening;
+}
+async function loadLatest() {
   loading = true;
   const epoch = chatEpoch;
   try {
@@ -193,10 +213,44 @@ async function reopenLatest() {
 
 onMount(() => void reopenLatest());
 
+// Welcome asks the dock to open the product greeting. The server also
+// remembers a pending setup, so a reload between Welcome and the dock can
+// finish it without relying on the browser's one-shot signal.
+async function kickoff() {
+  if (!open || dock.running || dock.threadId || startingSetup) return;
+  const requested = takeAssistantKickoff();
+  if (!requested && !setupPending) return;
+  const epoch = chatEpoch;
+  startingSetup = true;
+  try {
+    const setup = await startBlankSetup();
+    setupPending = false;
+    if (setup && epoch === chatEpoch) {
+      send({
+        type: 'loaded',
+        threadId: setup.thread.id,
+        messages: setup.messages,
+      });
+      void loadViews();
+    }
+  } catch {
+    // The next opening can retry a pending setup. Typing still works.
+  } finally {
+    startingSetup = false;
+    scrollDown();
+  }
+}
+onMount(() => {
+  const ask = () => void activate(false);
+  window.addEventListener(ASSISTANT_KICKOFF_EVENT, ask);
+  return () => window.removeEventListener(ASSISTANT_KICKOFF_EVENT, ask);
+});
+
 async function activate(focus: boolean) {
   await refreshStatus();
   await reopenLatest();
   await tick();
+  void kickoff();
   if (focus) field?.focus();
   scrollDown();
 }
@@ -219,7 +273,13 @@ function scrollDown() {
 
 async function submit(again?: string) {
   const text = again ?? draft.trim();
-  if (!text || dock.running || dock.availability === 'unavailable') return;
+  if (
+    !text ||
+    dock.running ||
+    startingSetup ||
+    dock.availability === 'unavailable'
+  )
+    return;
   if (again === undefined) draft = '';
   send({ type: 'send', text });
   controller = new AbortController();
@@ -360,7 +420,7 @@ onDestroy(() => controller?.abort());
     bind:this={log}
     role="log"
     aria-label={shellT(ShellM["app_shell.assistant_panel.conversation"])}
-    aria-busy={dock.running}
+    aria-busy={dock.running || startingSetup}
     tabindex="0"
   >
     {#if dock.availability === 'unavailable'}
@@ -378,6 +438,11 @@ onDestroy(() => controller?.abort());
     {#each turns as item (item.id)}
       {#if item.kind === 'user'}
         <p class="smrt-assistant-panel__msg smrt-assistant-panel__user"><span class="smrt-assistant-panel__sr-only">{shellT(ShellM["app_shell.assistant_panel.you"])} </span>{item.text}</p>
+      {:else if item.kind === 'setup'}
+        <p class="smrt-assistant-panel__setup">
+          <strong>{shellT(ShellM['app_shell.assistant_panel.setup.label'])}</strong>
+          {shellT(ShellM['app_shell.assistant_panel.setup.question'])}
+        </p>
       {:else if item.kind === 'assistant'}
         {@const folds = item.id !== newestReply && foldsReply(item.text)}
         {@const folded = folds && !unfolded[item.id]}
@@ -530,7 +595,8 @@ onDestroy(() => controller?.abort());
     height: 0.35rem;
   }
   /* Fills the docked column the layout gives it; the column owns the edge,
-  width and resizing. */
+  width and resizing. Surface roles retain alpha in translucent presets;
+  the dock owns the backdrop treatment, so these nested regions need no blur. */
   .smrt-assistant-panel__panel {
     display: flex;
     flex-direction: column;
@@ -572,6 +638,12 @@ onDestroy(() => controller?.abort());
     padding: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-md, 0.75rem);
     white-space: pre-wrap;
     max-inline-size: 90%;
+  }
+  .smrt-assistant-panel__setup {
+    margin: 0;
+  }
+  .smrt-assistant-panel__setup strong {
+    display: block;
   }
   /* A reply is plain text as tall as its words: no bubble, no scroll box. */
   .smrt-assistant-panel__reply {
@@ -731,16 +803,17 @@ onDestroy(() => controller?.abort());
   @keyframes smrt-assistant-pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .smrt-assistant-panel__dots i { animation: none; } }
   /* Fills the docked column the layout gives it; the column owns the edge,
-  width and resizing. */
+  width and resizing. Surface roles retain alpha in translucent presets;
+  the dock owns the backdrop treatment, so these nested regions need no blur. */
   .smrt-assistant-panel__panel {
-    background: var(--smrt-color-surface);
+    background: var(--smrt-surface-panel);
     color: var(--smrt-color-on-surface, inherit);
   }
   .smrt-assistant-panel__bar {
     border-block-end: var(--smrt-hairline);
   }
   .smrt-assistant-panel__bar h2 {
-    font-size: 1rem;
+    font-size: var(--smrt-typography-title-medium-size);
   }
   .smrt-assistant-panel__msg {
     border-radius: var(--smrt-radius-md, 0.5rem);
@@ -767,26 +840,26 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__more {
     color: var(--smrt-color-primary);
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__result {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-surface-raised, transparent);
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-raised);
   }
   .smrt-assistant-panel__result-h {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__result-f {
     border-block-start: var(--smrt-hairline);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__block {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-control);
   }
   .smrt-assistant-panel__count,
   .smrt-assistant-panel__q {
@@ -797,10 +870,14 @@ onDestroy(() => controller?.abort());
   .smrt-assistant-panel__steps,
   .smrt-assistant-panel__steplist {
     color: var(--smrt-color-on-surface-variant);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__steps:hover {
-    background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
+    background: color-mix(
+      in srgb,
+      currentColor calc(var(--smrt-state-hover) * 100%),
+      transparent
+    );
     border-radius: var(--smrt-radius-md, 0.5rem);
   }
   .smrt-assistant-panel__steplist {
@@ -817,21 +894,21 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__markdown :global(table) {
     border-collapse: collapse;
-    font-size: 0.9em;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__markdown :global(:is(th, td)) {
     border: 1px solid var(--smrt-color-outline-variant, currentColor);
     text-align: start;
   }
   .smrt-assistant-panel__markdown :global(th) {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__block-h {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__count,
   .smrt-assistant-panel__q {
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
 }
 </style>

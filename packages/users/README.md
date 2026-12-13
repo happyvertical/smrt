@@ -473,6 +473,119 @@ without `postgresRls` the request continues once with empty locals; with
 including SvelteKit `redirect()` from a later handle — propagate unchanged and
 the downstream chain runs exactly once.
 
+A session bound to a tenant loads only while its user holds an active
+membership there, direct or inherited from an ancestor (#6044). Otherwise
+`loadSessionContext` returns `null`, the hook leaves `event.locals` signed out,
+and nothing is renewed. `isSessionTenantRefused()` tells this apart from an
+invalid session. Mint tenant sessions only for members: ancestor-read
+permissions alone do not carry a session tenant.
+
+Removing or suspending a `Membership` (deleting it, saving any status but
+active, or moving it) also revokes that person's sessions for that tenant,
+non-expiring and layered ones included, so a re-invite or reactivation never
+revives them. Their other tenants' sessions are untouched. Loss that does not
+write that membership (raw SQL, an inheriting ancestor role's descendant
+sessions) keeps the row and cookie: it loads again if access returns,
+`switchSessionTenant` can still move it to a tenant the user belongs to, and
+sign-out still revokes it.
+
+### Session lifetimes
+
+Defaults: browser sessions last 7 days from sign-in; terminal sessions 30 days,
+renewed on use.
+
+```ts
+// Browser: 90 days, renewed on use (row and cookie).
+const lifetime = { ttl: 90 * 24 * 60 * 60 };
+createSessionHandler({ db, ...lifetime, renewOnUse: true });
+await createSessionCookie(event, userId, tenantId, { db, ...lifetime });
+await switchSessionTenant(event, tenantId, { db, ...lifetime });
+
+// Terminal: configured default, and the longest an approval may choose.
+const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never' };
+```
+
+- Only the string `'never'` (`SESSION_NEVER_EXPIRES`) removes the expiry. It is
+  accepted by `ttl`, `defaultTTL`, `sessionTtl` (OIDC, password, passkey) and
+  `sessionTtlSeconds`; unreadable values are refused. Mobile and PIN sessions
+  do not support it.
+- A configured number is a whole number of seconds from 1 to
+  `MAX_SESSION_TTL_SECONDS` (10 years). Anything else, and a
+  `maxSessionTtlSeconds` shorter than `sessionTtlSeconds`, throws when the
+  service or handler is constructed.
+- It is fixed at mint (`data.neverExpires`, `expiresAt` in year 9999). Existing
+  sessions never gain it; sign in again. Cookies are capped at 400 days, so use
+  `renewOnUse`. `sessionTtlSeconds: 'never'` makes every approval non-expiring.
+- Renewal (`autoExtend`, `renewOnUse`) and tenant-switch rotation apply the
+  resolver's own lifetime, so pass the same `ttl` everywhere. A non-expiring
+  session and an approval that chose its lifetime keep theirs.
+- `renewOnUse` drops its cookie from the response when the session was revoked
+  or rotated while the request ran.
+- Revoke with `destroySessionCookie`, the bearer DELETE handler,
+  `SessionService.destroySession` or `destroyAllUserSessions`. Sessions are read
+  from storage on every load, so revocation applies to the next request.
+
+### Your own sign-in sessions
+
+A person lists and revokes their own browser and terminal sessions over REST,
+MCP and CLI. No operation takes a user, and no session id or token is returned:
+each session has a one-way `handle`, with `kind`, `label` (untrusted device
+text, or an English fallback), `device` (that text alone, or null; localize
+from it and `kind`), `current`, `scoped`, `createdAt`, `lastUsedAt`,
+`expiresAt` and `neverExpires`.
+
+```ts
+// REST: GET /api/cli/auth/sessions, DELETE /api/cli/auth/sessions/:handle
+const own = createAccountSessionHandlers({ db }); // own.list, own.revoke
+
+// MCP: account_sessions_list, account_sessions_revoke
+const tools = createAccountSessionMcpTools({
+  service: () => AccountSessionService.create({ db }),
+  sessionId: (principal) => lookUpSessionBehind(principal), // server state only
+}).map(toMcpWorkflowTool);
+```
+
+CLI: `<app> auth sessions [list]` and `<app> auth sessions revoke <handle>`.
+
+- A session with a permission ceiling needs `account.sessions.read` or
+  `account.sessions.revoke` in it (`ACCOUNT_SESSION_PERMISSIONS`). One without
+  a ceiling needs no role grant. Layered and PIN sessions are refused.
+- Revocation applies to the session's next request, never-expiring ones
+  included, and ends sessions layered on it.
+- `AccountSecurityPanel`: pass `handle` as `AccountSession.id`, and call the
+  `DELETE` route from `adapter.revokeSession`.
+- The generated `Session` model deliberately has no `list` operation: its rows
+  are credentials. The recipe's "Security sessions" entry is not a list screen.
+
+### Scoping a terminal approval
+
+The approver's host decides, on the server, what the terminal may do:
+
+```ts
+mountTerminalLoginPage({
+  db,
+  resolveUser: (event) => event.locals.user,
+  resolveTenantId: (event) => event.locals.tenantId,
+  resolvePermissionCeiling: () => ['assets.read'], // only ever narrows
+  resolveSessionTtlSeconds: () => 3600, // hard end, at most sessionTtlSeconds
+});
+```
+
+`TerminalAuthService.approveRequest` takes the same `permissionCeiling` and
+`sessionTtlSeconds`, and requires `approverSessionId`, the approver's session
+from server state. Trusted server code with no approving session must say so
+with `withoutApproverSession: true`; never on a request path. The mounted page
+passes `locals.sessionId` and answers 401 without it. The approver bounds the
+new session:
+
+- its permission ceiling, and its absolute end;
+- a `terminal` or `mobile` approver also its current expiry (unless it never
+  expires), so a bearer cannot renew itself by approving a successor;
+- a layered or PIN session cannot approve.
+
+A browser sign-in's own expiry does not shorten the terminal session. Loaded
+bearer sessions report `permissionCeiling` (`null` when unscoped).
+
 ### OIDC login with Kanidm or Dex
 
 Kanidm and Dex both work through the generic smrt OIDC flow. Configure one or
@@ -1711,23 +1824,19 @@ the tenant the context is entered with. A member of publication A authorized at
 the network root still cannot read publication B's rows.
 
 Resolution happens inside `PermissionResolver.resolvePermissions()`, the single
-point `SessionService.loadSessionContext()`,
-`withPrincipalPermissionContext()`, `assertOperationPermission()`, the
+point `withPrincipalPermissionContext()`, `assertOperationPermission()`, the
 generated REST/MCP surfaces, and the published `smrt.permissions` RLS variable
 all flow through — so every consumer sees one answer. Resolution is uncached:
 a membership, role, or policy change takes effect on the next resolution, and
 there is no permission cache to invalidate.
 
 **Known limitation.** The grant carries no membership, so
-`PermissionResolutionResult.membershipId` and
-`loadSessionContext().tenantAuthorization.membershipId` stay `null`. A surface
-that requires a non-empty `membershipId` for a required-tenant session — such as
-`@happyvertical/smrt-app-runtime`'s deployed runtime — therefore still refuses
-an ancestor-read-only principal (it fails closed, with
-`tenant_context_unauthorized`). Consume the grant through
-`withPrincipalPermissionContext()` / `assertOperationPermission()`, which read
-the resolved permission set. Carrying `ancestorReadFromTenantIds` into
-`tenantAuthorization` is tracked in #2947.
+`PermissionResolutionResult.membershipId` stays `null` and a session bound to
+the ancestor tenant does not load (#6044); `@happyvertical/smrt-app-runtime`'s
+deployed runtime reports `tenant_context_unauthorized` when it requires a
+tenant. Consume the grant through `withPrincipalPermissionContext()` /
+`assertOperationPermission()`, which read the resolved permission set. Session
+support is tracked in #2947.
 
 Bind a policy to one resolver instead of the global config (tests, embedded
 runtimes) with `PermissionResolver.create(options, { ancestorReadPolicy })`;

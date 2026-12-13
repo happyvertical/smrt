@@ -1829,7 +1829,8 @@ describe('mountAssistantRoutes', () => {
       // stored send), whatever the thread holds.
       // (A turn's read of its thread's approval ids is the tool-only one.)
       const historyReads = read.mock.calls.flatMap(([params], index) =>
-        params.roles?.includes('user')
+        // (The one-turn-per-thread check reads user rows alone.)
+        params.roles?.includes('user') && params.roles.includes('assistant')
           ? [{ params, result: read.mock.results[index] }]
           : [],
       );
@@ -2455,9 +2456,12 @@ describe('mountAssistantRoutes', () => {
         ['first', new Promise((resolve) => (releaseA = resolve))],
         ['second', new Promise((resolve) => (releaseB = resolve))],
       ]);
-      const routes = mount({ ai: turnAI(gates) });
+      // A thread takes one running turn; overlap now needs the first one to
+      // count as abandoned (or two processes accepting at once).
+      const routes = mount({ ai: turnAI(gates), abandonedTurnMs: 1 });
       const threadId = await createThread(routes);
       const streamA = await retry(routes, threadId, 'first', 'm3-a');
+      await new Promise((resolve) => setTimeout(resolve, 5));
       const streamB = await retry(routes, threadId, 'second', 'm3-b');
       const readA = events(streamA);
       const readB = events(streamB);
@@ -2507,9 +2511,18 @@ describe('mountAssistantRoutes', () => {
     });
 
     it('marks a send failed when the turn cannot start after storing it', async () => {
+      const real = ChatService.prototype.getThreadMessages;
+      let failed = false;
       const spy = vi
         .spyOn(ChatService.prototype, 'getThreadMessages')
-        .mockRejectedValueOnce(new Error('history read failed'));
+        .mockImplementation(async function (this: ChatService, params) {
+          // The history read, after the send is stored.
+          if (!failed && params.roles?.includes('assistant')) {
+            failed = true;
+            throw new Error('history read failed');
+          }
+          return real.call(this, params);
+        });
       try {
         const routes = mount();
         const threadId = await createThread(routes);
