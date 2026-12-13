@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { build } from 'vite';
 import { mcpWidgetProblems } from '../../../scripts/planner-size-budgets.mjs';
@@ -57,6 +58,8 @@ const mcpHosts = new Map(
   ]),
 );
 const replaced = new Set<string>();
+const catalogPath = resolve('src/lib/catalog/catalog.json');
+const packedCatalogModule = '\0smrt-planner:packed-mcp-catalog';
 
 const result = await build({
   configFile: false,
@@ -74,6 +77,31 @@ const result = await build({
         const replacement = found && mcpHosts.get(found.id);
         if (found && replacement) replaced.add(found.id);
         return replacement || undefined;
+      },
+    },
+    {
+      // Keep the full generated catalog and the same browser baseline without
+      // embedding its expanded JSON in the size-bounded, self-contained widget.
+      name: 'smrt-planner-pack-mcp-catalog',
+      enforce: 'pre',
+      async resolveId(source, importer, options) {
+        if (!source.endsWith('/catalog.json')) return;
+        const found = await this.resolve(source, importer, {
+          ...options,
+          skipSelf: true,
+        });
+        if (found?.id === catalogPath) return packedCatalogModule;
+      },
+      async load(id) {
+        if (id !== packedCatalogModule) return;
+        const compressed = gzipSync(await readFile(catalogPath), { level: 9 });
+        compressed[9] = 255; // Canonical gzip OS byte across builders.
+        const payload = JSON.stringify(compressed.toString('base64'));
+        return `
+          import { gunzipSync } from 'fflate';
+          const bytes = Uint8Array.from(atob(${payload}), c => c.charCodeAt(0));
+          export default JSON.parse(new TextDecoder().decode(gunzipSync(bytes)));
+        `;
       },
     },
     svelte(),

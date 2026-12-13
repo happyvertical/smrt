@@ -3125,6 +3125,9 @@ importers:
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
+      fflate:
+        specifier: 0.8.2
+        version: 0.8.2
       happy-dom:
         specifier: 21.0.4
         version: 21.0.4
