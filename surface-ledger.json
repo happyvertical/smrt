@@ -5521,6 +5521,36 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-commerce:ProcurementRfqInvitationRecord",
+    "issue": 6196,
+    "nearest": [
+      "@happyvertical/smrt-commerce:Vendor",
+      "@happyvertical/smrt-commerce:SupplierQuote"
+    ],
+    "reason": "The tenant/vendor/revision access edge, including expiry, revocation and the single sealed response slot. Vendor describes the party and SupplierQuote records the monetary evidence, while neither grants access to a solicitation."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-commerce:ProcurementRfqRecord",
+    "issue": 6196,
+    "nearest": [
+      "@happyvertical/smrt-commerce:PurchaseOrder",
+      "@happyvertical/smrt-commerce:SupplierQuote"
+    ],
+    "reason": "The buyer-owned solicitation has its own draft, issued and awarded lifecycle. The received SupplierQuote and separate PurchaseOrder continue to own received money and awarded commitment."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-commerce:ProcurementRfqRevisionRecord",
+    "issue": 6196,
+    "nearest": [
+      "@happyvertical/smrt-commerce:ProcurementRfqRecord",
+      "@happyvertical/smrt-commerce:ContractLineItem"
+    ],
+    "reason": "The immutable, ordered snapshot of the requested scope and exact requested line quantities/units. ContractLineItem is calculated financial evidence on a different aggregate and is never used to represent solicitation terms."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-commerce:ProductionOrder",
     "grandfathered": true
   },

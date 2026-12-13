@@ -1,8 +1,15 @@
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeExecutable } from './chrome.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const widget = await readFile(resolve(root, 'app/mcp.html'), 'utf8');
+const catalog = await readFile(resolve(root, 'src/lib/catalog/catalog.json'));
+const packed = /\batob\((['"`])(H4sI[A-Za-z0-9+/=]+)\1\)/.exec(widget)?.[2];
+if (!packed || !gunzipSync(Buffer.from(packed, 'base64')).equals(catalog))
+  throw new Error('The widget must contain the complete generated Planner catalog');
 const chrome = chromeExecutable('the MCP browser test');
 const browser = await chromium.launch({headless:true,executablePath:chrome});
 const page=await browser.newPage();

@@ -21,6 +21,7 @@ import {
   type Contract,
   classifyContractPurchase,
   isContractSnapshotReportEligible,
+  SupplierQuote,
 } from './models/Contract.js';
 import type { ContractLineItem } from './models/ContractLineItem.js';
 import type { TaxSettings } from './models/TaxSettings.js';
@@ -117,6 +118,41 @@ function assertUnchanged<T extends object>(
         `${label} ${String(field)} is frozen`,
       );
 }
+/** Reserved source reference for quotations sealed by the RFQ commands. */
+export const PROCUREMENT_QUOTE_REFERENCE_PREFIX = 'procurement-rfq-invitation:';
+
+const procurementQuoteAwardWriters = new WeakSet<Contract>();
+
+/** @internal Allow the RFQ award command to accept this sealed source quote. */
+export async function acceptProcurementQuote(
+  quote: SupplierQuote,
+): Promise<void> {
+  procurementQuoteAwardWriters.add(quote);
+  try {
+    quote.status = ContractStatus.ACCEPTED;
+    await quote.save();
+  } finally {
+    procurementQuoteAwardWriters.delete(quote);
+  }
+}
+
+function assertProcurementQuoteStatus(
+  contract: Contract,
+  stored: Contract,
+): void {
+  if (
+    stored instanceof SupplierQuote &&
+    stored.reference?.startsWith(PROCUREMENT_QUOTE_REFERENCE_PREFIX) &&
+    contract.status !== stored.status &&
+    !procurementQuoteAwardWriters.has(contract)
+  ) {
+    throw new MoneyValidationError(
+      'FROZEN_DOCUMENT',
+      'A sealed RFQ SupplierQuote can only be accepted by its procurement award',
+    );
+  }
+}
+
 const CONVERSION_LINEAGE_FIELDS = [
   'sourceEstimateId',
   'conversionRequestId',
@@ -509,6 +545,7 @@ export async function saveContract(
           );
           const received = getReceivedPurchaseMoney(stored);
           if (received) {
+            assertProcurementQuoteStatus(contract, stored);
             if (
               contract.constructor !== stored.constructor ||
               contract.contractType !== stored.contractType

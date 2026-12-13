@@ -744,6 +744,50 @@ async function ledgerField(
   );
 }
 
+interface CommandWriteContract {
+  /** Existing public command owning the record's persistence. */
+  readonly owner: string;
+  /** Exact guard error when a caller attempts a direct collection create. */
+  readonly refusal: string;
+}
+
+function commandWriteContract(model: string): CommandWriteContract | undefined {
+  const { constructor: ctor, config } = registration(model);
+  if (!Object.hasOwn(ctor, 'commandWriteContract')) return undefined;
+  const contract = (
+    ctor as typeof SmrtObject & {
+      commandWriteContract?: CommandWriteContract;
+    }
+  ).commandWriteContract;
+  if (
+    !contract?.owner.trim() ||
+    !contract.refusal.trim() ||
+    config.api !== false ||
+    config.cli !== false ||
+    config.mcp !== false
+  ) {
+    throw new Error(
+      `Model ${model}: a command write contract requires an owner, an exact refusal, and disabled generated surfaces`,
+    );
+  }
+  return contract;
+}
+
+async function assertCommandWriteRefusal(
+  model: string,
+  contract: CommandWriteContract,
+): Promise<void> {
+  try {
+    await exercise(model);
+  } catch (error) {
+    if (error instanceof Error && error.message === contract.refusal) return;
+    throw error;
+  }
+  throw new Error(
+    `Model ${model}: direct write succeeded, bypassing ${contract.owner}`,
+  );
+}
+
 /** Enforce a known finding without hiding changed failures or newly passing models. */
 export async function checkMinimalRowExpectedFailure(
   model: string,
@@ -889,6 +933,17 @@ export async function registerMinimalRowTests(
         continue;
       }
       const expected = localFailures.find((entry) => entry.model === model);
+      const managed = commandWriteContract(model);
+      if (managed) {
+        if (expected)
+          throw new Error(
+            `Model ${model}: conflicting command contract and failure ledger entry`,
+          );
+        it(`${model}: refuses direct writes; owned by ${managed.owner}`, async () => {
+          await assertCommandWriteRefusal(model, managed);
+        });
+        continue;
+      }
       const contract =
         expected?.kind === 'service-only'
           ? 'service-only: refuses direct writes'
