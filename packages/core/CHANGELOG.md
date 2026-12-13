@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.78.8
+
+### Patch Changes
+
+- ### Features
+  
+  - search all readable model records (#6209) (app-shell)
+  
+  ### Bug Fixes
+  
+  - improve Start wizard, workbook import, and Assistant setup (#6205) (app-shell)
+- @happyvertical/smrt-config@0.78.8
+  - @happyvertical/smrt-scanner@0.78.8
+  - @happyvertical/smrt-types@0.78.8
+
 ## 0.78.7
 
 ### Patch Changes
