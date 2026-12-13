@@ -75,10 +75,12 @@ html[data-theme]:root {
     transparent
   );
   --docsearch-highlight-color: var(--ifm-color-primary);
+  --docsearch-hit-highlight-color: var(--docsearch-soft-primary-color);
   --docsearch-focus-color: var(--ifm-color-primary);
   --docsearch-text-color: var(--ifm-heading-color);
   --docsearch-secondary-text-color: var(--ifm-font-color-base);
   --docsearch-muted-color: var(--ifm-font-color-base);
+  --docsearch-muted-color-darker: var(--ifm-toc-border-color);
   --docsearch-icon-color: var(--ifm-font-color-base);
   --docsearch-hit-color: var(--ifm-font-color-base);
   --docsearch-key-color: var(--ifm-font-color-base);
