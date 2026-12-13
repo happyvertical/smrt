@@ -37,15 +37,15 @@ regex = "1"
 ureq = { version = "3", default-features = false }
 # Per-launch owner-link secret from the OS random source (already in the tree
 # through tauri-utils).
-getrandom = "0.3"
+getrandom = "0.4"
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 # Already locked through Tauri; use the fallible API rather than swallowed errors.
 window-vibrancy = "=0.8.1"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-version = "=0.1.7"
-windows = { version = "=0.62.2", features = ["Foundation", "UI_ViewManagement"] }
+windows-version = "=0.101.0"
+windows = { version = "=0.101.0", features = ["Foundation", "UI_ViewManagement"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSProcessInfo", "NSNotification", "NSOperation", "NSString", "block2"] }
@@ -54,11 +54,11 @@ block2 = "=0.6.2"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility", "NSColor", "NSColorSpace"] }
 # Share the pinned updater's transport and macOS archive dependencies.
 flate2 = "=1.1.11"
-object = { version = "=0.41.0", default-features = false, features = ["read_core", "macho", "std", "unaligned"] }
-plist = "=1.10.3"
+object = { version = "=0.41.1", default-features = false, features = ["read_core", "macho", "std", "unaligned"] }
+plist = "=1.10.5"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
-rfd = { version = "0.17", default-features = false }
-rustls = { version = "=0.23.48", default-features = false, features = ["ring"] }
+rfd = { version = "0.18", default-features = false }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring"] }
 tar = "=0.4.46"
 tempfile = "=3.27.0"
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }

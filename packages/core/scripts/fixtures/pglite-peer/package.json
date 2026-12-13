@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@electric-sql/pglite": "0.5.15",
-    "@happyvertical/sql": "0.123.0"
+    "@electric-sql/pglite": "0.6.3",
+    "@happyvertical/sql": "0.124.1"
   }
 }
