@@ -21,6 +21,8 @@ import { questionsManifest } from '../../scripts/questions-manifest.mjs';
 
 const packageDir = fileURLToPath(new URL('../../', import.meta.url));
 const repoRoot = join(packageDir, '../../');
+const read = (path: string) =>
+  JSON.parse(readFileSync(join(packageDir, path), 'utf8'));
 const TABLES = [
   'project_decisions',
   'project_governance_events',
@@ -87,26 +89,40 @@ describe('questions-only entry', () => {
   );
   const tables = `Object.values(ObjectRegistry.getAllSchemasAsDefinitions()).map((s) => s.tableName).sort()`;
 
-  it('keeps the checked-in subset equal to the built manifest', () => {
-    const read = (path: string) =>
-      JSON.parse(readFileSync(join(packageDir, path), 'utf8'));
-    expect(read('src/manifest/questions.manifest.json')).toEqual(
-      JSON.parse(JSON.stringify(questionsManifest(read('dist/manifest.json')))),
-    );
+  it('keeps the subset shape stable and emits the installed package version', () => {
+    const shape = read('src/manifest/questions.manifest.json');
+    expect(shape).toEqual(questionsManifest(read('dist/manifest.json')));
+    expect(shape).not.toHaveProperty('packageVersion');
+    expect(read('dist/questions.manifest.json')).toEqual({
+      ...shape,
+      packageVersion: read('package.json').version,
+    });
   });
 
   it('registers only the question tables when imported', () => {
     const output = node(
       `
       const { ObjectRegistry } = await import(${core});
+      let questionsManifest;
+      const register = ObjectRegistry.registerPackageManifest;
+      ObjectRegistry.registerPackageManifest = (manifest) => {
+        if (manifest.packageName === '@happyvertical/smrt-projects') {
+          questionsManifest = manifest;
+        }
+        return register.call(ObjectRegistry, manifest);
+      };
       await import('./dist/questions.js');
-      console.log('RESULT ' + JSON.stringify(${tables}));
+      console.log('RESULT ' + JSON.stringify({ tables: ${tables}, questionsManifest }));
     `,
       packageDir,
     );
     // Tenancy brings its own framework (`_smrt_`) table.
+    const registration = result(output);
+    expect(registration.questionsManifest).toEqual(
+      read('dist/questions.manifest.json'),
+    );
     expect(
-      result(output).filter((name: string) => !name.startsWith('_smrt_')),
+      registration.tables.filter((name: string) => !name.startsWith('_smrt_')),
     ).toEqual(TABLES);
   });
 
