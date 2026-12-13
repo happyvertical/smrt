@@ -23,12 +23,12 @@ import { MCPGenerator } from '@happyvertical/smrt-core/generators/mcp';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
+import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
 import type {
   RecordSearchInput,
   RecordSearchResult,
   SearchRecord,
-} from '../shared/record-search.ts';
-import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
+} from './record-search-contract.ts';
 
 const DEFAULT_GUEST_MAX_STRING_LENGTH = 4_000;
 

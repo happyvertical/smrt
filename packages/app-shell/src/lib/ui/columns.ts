@@ -1,8 +1,8 @@
+import { recordDateField } from '../../engine/record-search-contract.ts';
 import {
   englishTranslate,
   type InterfaceTranslator,
 } from '../../i18n/translate.js';
-import { recordDateField } from '../../shared/record-search.ts';
 // Which columns a list shows, and how a cell reads.
 import { fieldLabel, recordLabel } from './fields.ts';
 import { formatMoney } from './money.ts';

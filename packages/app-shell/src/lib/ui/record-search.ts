@@ -1,7 +1,7 @@
 import {
   isRecordSearchField,
   type RecordSearchInput,
-} from '../../shared/record-search.ts';
+} from '../../engine/record-search-contract.ts';
 import { selectColumns } from './columns.ts';
 import { fieldLabel } from './fields.ts';
 import type { ModelInfo } from './types.ts';

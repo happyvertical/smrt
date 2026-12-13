@@ -18,7 +18,7 @@ import {
   type RecordSearchInput,
   type RecordSearchResult,
   recordLabelFields,
-} from '../../../shared/record-search.ts';
+} from '../../../engine/record-search-contract.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

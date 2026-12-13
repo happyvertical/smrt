@@ -8,9 +8,9 @@ import {
   type DataTableViewState,
 } from '@happyvertical/smrt-ui/data';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { RECORD_SEARCH_PAGE_SIZE } from '../../engine/record-search-contract.ts';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
-import { RECORD_SEARCH_PAGE_SIZE } from '../../shared/record-search.ts';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;

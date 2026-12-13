@@ -1,4 +1,4 @@
-import { parseRecordLink } from '../../shared/record-search.ts';
+import { parseRecordLink } from '../../engine/record-search-contract.ts';
 // Related records on a record page: the reverse of link (reference) fields.
 // Pure helpers; the shell route and the components only call these.
 import { type Column, mainDateField, referencedModels } from './columns.ts';

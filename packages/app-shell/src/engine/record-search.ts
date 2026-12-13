@@ -1,4 +1,13 @@
 import {
+  type AppDefinition,
+  builtInFields,
+  type FieldDef,
+  visible,
+} from './definition.ts';
+import { AppError } from './errors.ts';
+import { slugFor } from './permissions.ts';
+import { type EnginePrincipal, holds } from './principal.ts';
+import {
   displayRecordLabel,
   isRecordSearchField,
   parseRecordLink,
@@ -9,16 +18,7 @@ import {
   recordDateField,
   recordLabelFields,
   type SearchRecord,
-} from '../shared/record-search.ts';
-import {
-  type AppDefinition,
-  builtInFields,
-  type FieldDef,
-  visible,
-} from './definition.ts';
-import { AppError } from './errors.ts';
-import { slugFor } from './permissions.ts';
-import { type EnginePrincipal, holds } from './principal.ts';
+} from './record-search-contract.ts';
 
 const BATCH = 128;
 const TIME_BUDGET_MS = 5_000;

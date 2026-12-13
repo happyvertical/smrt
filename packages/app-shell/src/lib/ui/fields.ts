@@ -2,7 +2,7 @@ import {
   displayRecordLabel,
   humanizeRecordField,
   recordFieldLabel,
-} from '../../shared/record-search.ts';
+} from '../../engine/record-search-contract.ts';
 import { inputToMinor, minorToInput } from './money.ts';
 import type { FieldDef, ModelInfo, RecordRow } from './types.ts';
 export type InputKind =

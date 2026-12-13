@@ -2,8 +2,8 @@
 import { Button } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { untrack } from 'svelte';
+import { RECORD_SEARCH_QUERY_LENGTH } from '../../engine/record-search-contract.ts';
 import { M } from '../../i18n/messages.js';
-import { RECORD_SEARCH_QUERY_LENGTH } from '../../shared/record-search.ts';
 import type { recordSearchOptions } from '../ui/record-search.ts';
 
 let {

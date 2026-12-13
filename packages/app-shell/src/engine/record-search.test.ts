@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { RECORD_SEARCH_PAGE_SIZE } from '../shared/record-search.ts';
 import { hostOwner } from '../test/engine-principal.ts';
 import { AppHost, type Command, MemoryVersionStore } from './index.ts';
 import { slugFor } from './permissions.ts';
 import { enginePrincipal } from './principal.ts';
 import { searchModelRecords } from './record-search.ts';
+import { RECORD_SEARCH_PAGE_SIZE } from './record-search-contract.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'record-search-'));
 let host: AppHost;

@@ -1,4 +1,4 @@
-import type { FieldDef } from '../engine/definition.ts';
+import type { FieldDef } from './definition.ts';
 
 export const RECORD_SEARCH_PAGE_SIZE = 25;
 export const RECORD_SEARCH_QUERY_LENGTH = 400;

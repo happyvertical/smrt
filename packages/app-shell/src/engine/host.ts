@@ -15,10 +15,6 @@ import {
   parseRuntimeReportSpec,
   type RuntimeReportSpec,
 } from '@happyvertical/smrt-reports';
-import type {
-  RecordSearchInput,
-  RecordSearchResult,
-} from '../shared/record-search.ts';
 import type { AppLimits } from './app-limits.ts';
 import {
   type Command,
@@ -155,6 +151,10 @@ import {
   restoreAside,
   writeJournal,
 } from './publish.ts';
+import type {
+  RecordSearchInput,
+  RecordSearchResult,
+} from './record-search-contract.ts';
 import {
   type AppReportResult,
   type ReportOptions,
