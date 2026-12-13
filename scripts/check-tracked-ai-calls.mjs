@@ -481,13 +481,23 @@ function optionsCarryKey(options) {
  */
 export function findViolations(source) {
   const code = stripNoise(source);
+  const sourceLines = source.split('\n');
   const found = [];
 
   for (const match of code.matchAll(/\bgetAI\b/g)) {
+    const line = lineOf(code, match.index);
+    const statement = sourceLines[line - 1]?.trim();
+    // A preparation site may import the SDK factory and assign an initialized
+    // client. A complete declaration ending in a semicolon excludes a
+    // dispatch on the factory result, including a chain on the next line.
+    const preparation =
+      statement === "const { getAI } = await import('@happyvertical/ai');" ||
+      /^const [\w$]+ = await getAI\([\w$]+(?: as AIClientOptions)?\);$/.test(statement);
     found.push({
-      line: lineOf(code, match.index),
+      line,
       kind: 'raw-client',
       detail: 'builds a provider client with getAI()',
+      preparation,
     });
   }
 
@@ -608,7 +618,11 @@ export function evaluate(violations, allowed = ALLOWED) {
   for (const [file, found] of violations) {
     const entry = allowedEntry(file, allowed);
     for (const item of found) {
-      if (entry && (entry !== PREPARED_ASSISTANT_BINDING || item.kind === 'raw-client')) {
+      if (
+        entry &&
+        (entry !== PREPARED_ASSISTANT_BINDING ||
+          (item.kind === 'raw-client' && item.preparation))
+      ) {
         used.add(entry);
         continue;
       }
