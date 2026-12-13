@@ -13,12 +13,20 @@ import {
   inferenceHistoryInputSchema,
 } from '@happyvertical/smrt-inference/server';
 import {
+  type AppDefinition,
+  classNameFor,
+  toolNamesFor,
+} from '../../engine/definition.ts';
+import {
   EngineError,
   FIELD_NAME_PATTERN,
   FIELD_TYPES,
   isRiskyTool,
   STRUCTURAL_COMMANDS,
 } from '../../engine/index.ts';
+import { slugFor } from '../../engine/permissions.ts';
+import { type EnginePrincipal, holds } from '../../engine/principal.ts';
+import { defaultRecordSearchField } from '../../engine/record-search-contract.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
 import type { ReportFailureReason } from '../ui/report-failure.ts';
@@ -37,6 +45,7 @@ import {
   staffPrincipalFor,
 } from './owner.ts';
 import { ownerSafe } from './owner-text.ts';
+import { recordSearchInputSchema, runRecordSearch } from './record-search.ts';
 import { ReportFailure } from './report-display.ts';
 import {
   type CallScope,
@@ -54,6 +63,8 @@ export interface CatalogTool {
   side: 'shell' | 'app';
   /** Calling it needs the owner's approval first (`<model>_delete`). */
   risky: boolean;
+  /** Engine-owned search over the named app model. */
+  recordSearchModel?: string;
   /**
    * Set only by `listStaffCatalog` (#5197): the tool is in a STAFF member's
    * catalog and runs as the staff principal, never the owner's.
@@ -307,14 +318,59 @@ export async function listShellTools(
   ];
 }
 
+function recordSearchTools(
+  def: AppDefinition,
+  caller: EnginePrincipal,
+  reserved: ReadonlySet<string>,
+): CatalogTool[] {
+  const models = Object.entries(def.models);
+  const used = new Set(reserved);
+  // A custom method keeps its name even when this caller cannot see it.
+  for (const [model, md] of models)
+    for (const name of toolNamesFor(model, md)) used.add(name);
+  const searches: CatalogTool[] = [];
+  for (const [model, md] of models) {
+    if (
+      md.extends ||
+      !holds(caller, slugFor(def, model, 'list')) ||
+      !defaultRecordSearchField(md.fields)
+    )
+      continue;
+    const prefix = classNameFor(model, md).toLowerCase();
+    const name = [`${prefix}_search`, `${prefix}_search_records`].find(
+      (candidate) => !used.has(candidate),
+    );
+    if (!name) continue;
+    used.add(name);
+    searches.push({
+      name,
+      description: `Search all readable ${md.label ?? model} records in one visible text, choice, or integer field. Returns the exact total and up to 25 rows per page.`,
+      inputSchema: recordSearchInputSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      side: 'app',
+      risky: false,
+      recordSearchModel: model,
+    });
+  }
+  return searches;
+}
+
 /** Tools of the user app on one copy, as that copy's running worker generates them. */
 export async function listAppTools(
   target: Target,
   owner: { id: string; tenantId: string },
+  reserved: ReadonlySet<string> = new Set(),
 ): Promise<CatalogTool[]> {
   const host = await hostFor(target);
   // `owner` is a principal policy.ts already verified as the owner.
-  return (await host.appTools(principalFor(owner, host.def))).map((t) => ({
+  const caller = principalFor(owner, host.def);
+  const tools = await host.appTools(caller);
+  const generated = tools.map((t) => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema ?? { type: 'object', properties: {} },
@@ -322,6 +378,14 @@ export async function listAppTools(
     risky: isRiskyTool(t.name),
     ...(isRiskyTool(t.name) ? { annotations: { destructiveHint: true } } : {}),
   }));
+  return [
+    ...generated,
+    ...recordSearchTools(
+      host.def,
+      caller,
+      new Set([...reserved, ...tools.map((t) => t.name)]),
+    ),
+  ];
 }
 
 /**
@@ -340,6 +404,7 @@ export async function listCatalog(
     await listAppTools(
       scope.records,
       principal as { id: string; tenantId: string },
+      taken,
     )
   ).filter((t) => !taken.has(t.name));
   const all = [...shell, ...app].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -350,7 +415,9 @@ export async function listCatalog(
       ...all.filter(
         (t) =>
           !STRUCTURAL_TOOL_NAMES.has(t.name) &&
-          (t.side === 'shell' || /_(list|get)$/.test(t.name)),
+          (t.side === 'shell' ||
+            !!t.recordSearchModel ||
+            /_(list|get)$/.test(t.name)),
       ),
       CHANGE_REVISE_TOOL,
     ].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -370,7 +437,8 @@ export async function listStaffCatalog(
   const host = await hostFor('live');
   const staff = await staffPrincipalFor(who, who.tenantId, host.def);
   const taken = new Set((await listShellTools(principal)).map((t) => t.name));
-  return (await host.appTools(staff))
+  const tools = await host.appTools(staff);
+  const generated = tools
     .filter((t) => !taken.has(t.name) && !isRiskyTool(t.name))
     .map((t) => ({
       name: t.name,
@@ -379,8 +447,13 @@ export async function listStaffCatalog(
       side: 'app' as const,
       risky: false,
       access: 'staff' as const,
-    }))
-    .sort((a, b) => (a.name < b.name ? -1 : 1));
+    }));
+  const searches = recordSearchTools(
+    host.def,
+    staff,
+    new Set([...taken, ...tools.map((t) => t.name)]),
+  ).map((tool) => ({ ...tool, access: 'staff' as const }));
+  return [...generated, ...searches].sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 function asText(value: unknown): { type: 'text'; text: string }[] {
@@ -506,6 +579,35 @@ async function dispatchInner(
     );
   }
   const who = { id: principal.id, tenantId: principal.tenantId ?? '' };
+  if (tool.recordSearchModel) {
+    try {
+      const output = await runRecordSearch(
+        async () => {
+          if (tool.access === 'staff') {
+            const host = await hostFor('live');
+            return {
+              host,
+              caller: await staffPrincipalFor(who, who.tenantId, host.def),
+            };
+          }
+          const owner = await requireOwner(who);
+          const host = await hostFor(scope.records);
+          return { host, caller: principalFor(owner, host.def) };
+        },
+        tool.recordSearchModel,
+        args,
+      );
+      return { content: asText(output), structuredContent: output };
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      const failure = { error: error.message };
+      return {
+        isError: true,
+        content: asText(failure),
+        structuredContent: failure,
+      };
+    }
+  }
   // A staff tool runs on live as the staff principal built now from the
   // owner's current grants (never the owner's authority).
   if (tool.access === 'staff') {

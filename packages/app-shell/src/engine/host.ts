@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from 'node:crypto';
 // The host: owns the version history (through a VersionStore) and the data
 // directory, and manages the user app, which runs as its own runtime in a
 // worker thread. Every definition change starts a fresh app runtime from the
@@ -7,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 //
 // The host touches only `dataDir`: app.db, snapshots/*.db, and the archives
 // inside app.db. Plain files, no symlinks.
+import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -151,6 +151,10 @@ import {
   restoreAside,
   writeJournal,
 } from './publish.ts';
+import type {
+  RecordSearchInput,
+  RecordSearchResult,
+} from './record-search-contract.ts';
 import {
   type AppReportResult,
   type ReportOptions,
@@ -4172,6 +4176,20 @@ export class AppHost extends EventEmitter {
   /** Read only the linked records requested, in bounded core batches. */
   listByIds(principal: EnginePrincipal, model: string, ids: string[]) {
     return this.onApp<Row[]>(principal, 'listByIds', model, ids);
+  }
+
+  /** Search the readable rows of an app model through the caller's data lane. */
+  searchRecords(
+    principal: EnginePrincipal,
+    model: string,
+    input: RecordSearchInput,
+  ) {
+    return this.onApp<RecordSearchResult>(
+      principal,
+      'searchRecords',
+      model,
+      input,
+    );
   }
 
   list(principal: EnginePrincipal, model: string, limit = 200) {

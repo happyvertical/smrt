@@ -1,5 +1,17 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.record_search.field': 'Search field',
+  'app_shell.record_search.query': 'Search value',
+  'app_shell.record_search.choose': 'Choose a value',
+  'app_shell.record_search.submit': 'Search all records',
+  'app_shell.record_search.clear': 'Clear search',
+  'app_shell.record_search.browse_limit':
+    'Browse shows up to 500 records. Search covers all records you can read.',
+  'app_shell.record_search.no_matches': 'No records match this search.',
+  'app_shell.record_search.invalid':
+    'Choose a searchable field and enter a valid value.',
+  'app_shell.record_search.failed':
+    'Could not complete the search. Try a narrower search or try again.',
   'app_shell.report.failure.filter_comparison':
     'A filter in that report used a comparison the app cannot do, so nothing was run.',
   'app_shell.report.failure.filter':

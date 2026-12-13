@@ -1,3 +1,4 @@
+import { parseRecordLink } from '../../engine/record-search-contract.ts';
 // Related records on a record page: the reverse of link (reference) fields.
 // Pure helpers; the shell route and the components only call these.
 import { type Column, mainDateField, referencedModels } from './columns.ts';
@@ -27,8 +28,6 @@ export const TAB_ROWS = 8;
 export const TAB_COLUMNS = 4;
 /** Most rows the records route scans to filter by a link. */
 export const FILTER_SCAN_LIMIT = 1000;
-
-const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 /**
  * Every visible link field of a model that points at `target`, in model then
@@ -153,15 +152,7 @@ export function parseLinkParam(
   raw: string | null | undefined,
   info: Pick<ModelInfo, 'fields'>,
 ): { field: string; id: string; ref: string } | null {
-  if (!raw) return null;
-  const at = raw.indexOf(':');
-  if (at < 1) return null;
-  const field = raw.slice(0, at);
-  const id = raw.slice(at + 1);
-  if (!Object.hasOwn(info.fields, field) || !ID.test(id)) return null;
-  const def = info.fields[field];
-  if (def.type !== 'reference' || !def.ref || def.hidden) return null;
-  return { field, id, ref: def.ref };
+  return parseRecordLink(raw, info.fields);
 }
 
 /** Link to a model's table filtered by one of its link fields. */
