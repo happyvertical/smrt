@@ -606,6 +606,41 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     ).toBe(false);
   });
 
+  it('limits dedicated opaque-token revocation to the pinned client and resource', async () => {
+    const pinned = await SmrtOAuthAuthorizationStorage.create({
+      db: isolated.baseDb,
+      refreshRevocationBinding: { clientId: 'pinned', resource },
+    });
+    const own = { ...refresh(), clientId: 'pinned', resource };
+    const foreignClient = { ...refresh(), resource };
+    const foreignResource = {
+      ...refresh(),
+      clientId: 'pinned',
+      resource: 'https://service.example/other',
+    };
+    const now = new Date();
+    for (const grant of [own, foreignClient, foreignResource]) {
+      await storage.createRefreshGrant(grant);
+      await pinned.revokeRefreshGrant({ ...grant, now });
+    }
+    for (const grant of [foreignClient, foreignResource]) {
+      expect(
+        await storage.rotateRefreshGrant({
+          ...grant,
+          replacement: replacement(),
+          now,
+        }),
+      ).toMatchObject({ status: 'rotated' });
+    }
+    expect(
+      await storage.rotateRefreshGrant({
+        ...own,
+        replacement: replacement(),
+        now,
+      }),
+    ).toMatchObject({ status: 'revoked' });
+  });
+
   async function fixture(
     narrowing: {
       scopePermissions?: Record<string, string[]>;
@@ -613,6 +648,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       refuseUnheldScopes?: boolean;
       serverScopes?: string[];
       durableConsent?: (clientId: string) => SmrtOAuthDurableConsentPolicy;
+      approvalStorage?: SmrtOAuthAuthorizationStorage;
     } = {},
   ) {
     const scopePermissions = narrowing.scopePermissions ?? {
@@ -670,7 +706,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     const keys = await generateKeyPair('ES256');
     const server = createAuthorizationServer({
       issuer: 'https://service.example/oauth',
-      storage,
+      storage: narrowing.approvalStorage ?? storage,
       identity: authorization.identity,
       signingKey: {
         ...keys,
@@ -741,13 +777,18 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
   }
 
   describe('explicit durable tenant consent', () => {
-    async function durableFixture(initiallyAllowed = true) {
+    async function durableFixture(
+      initiallyAllowed = true,
+      approvalStorage?: SmrtOAuthAuthorizationStorage,
+    ) {
       let epoch = 'generation-1';
       let allowed = initiallyAllowed;
       let available = true;
+      let allowedOtherMembership: string | undefined;
       let duringCheck: (() => Promise<void>) | undefined;
       const options = { db: isolated.baseDb };
       const f = await fixture({
+        approvalStorage,
         scopePermissions: { read: ['catalog.read'], other: ['catalog.read'] },
         durableConsent: (clientId) => ({
           get allowedGrants() {
@@ -762,8 +803,9 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
               await callback();
             }
             return binding.subject === f.user.id &&
-              binding.tenantId === f.tenant.id &&
-              binding.membershipId === f.membership.id
+              ((binding.tenantId === f.tenant.id &&
+                binding.membershipId === f.membership.id) ||
+                binding.membershipId === allowedOtherMembership)
               ? epoch
               : null;
           },
@@ -813,6 +855,9 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         setAvailable: (value: boolean) => {
           available = value;
         },
+        allowOtherMembership: () => {
+          allowedOtherMembership = otherMembership.id as string;
+        },
         setEpoch: (value: string) => {
           epoch = value;
         },
@@ -821,6 +866,141 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         },
       };
     }
+
+    it('previews without writing and rejects bindings stale by authority or tenant switch', async () => {
+      const f = await durableFixture();
+      const storedGrants = async () =>
+        (
+          await isolated.baseDb.query(
+            'SELECT id FROM users_oauth_authorizations WHERE subject = ?',
+            f.user.id,
+          )
+        ).rows;
+      const expected = await f.authorization.previewDurableConsent(
+        f.request,
+        f.sessionId,
+      );
+      expect(expected).toEqual({
+        subject: f.user.id,
+        tenantId: f.tenant.id,
+        membershipId: f.membership.id,
+        authorityVersion: 'generation-1',
+        lifetimeSeconds: 600,
+      });
+      expect(await storedGrants()).toEqual([]);
+
+      f.setEpoch('generation-2');
+      await expect(
+        f.authorization.approveDurable(
+          f.server,
+          f.request,
+          f.sessionId,
+          expected,
+        ),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      const originalTenant = await f.authorization.previewDurableConsent(
+        f.request,
+        f.sessionId,
+      );
+      f.allowOtherMembership();
+      const switched = await f.sessions.switchTenant(
+        f.sessionId,
+        f.otherTenant.id as string,
+      );
+      if (!switched.sessionId) throw new Error('Expected a rotated session');
+      const newTenant = await f.authorization.previewDurableConsent(
+        f.request,
+        switched.sessionId,
+      );
+      expect(newTenant).toMatchObject({
+        tenantId: f.otherTenant.id,
+        authorityVersion: originalTenant.authorityVersion,
+      });
+      await expect(
+        f.authorization.approveDurable(
+          f.server,
+          f.request,
+          switched.sessionId,
+          originalTenant,
+        ),
+      ).rejects.toMatchObject({ error: 'access_denied' });
+      expect(await storedGrants()).toEqual([]);
+    });
+
+    it('issues one code per approval ID and keeps it consumed after revocation', async () => {
+      // Use the same executor for the ORM grant and SDK code writes, as a
+      // mounted producer can do. Exercise their concurrent lock ordering.
+      const approvalStorage = await SmrtOAuthAuthorizationStorage.create({
+        db: isolated.baseDb,
+      });
+      const f = await durableFixture(true, approvalStorage);
+      const expected = {
+        ...(await f.authorization.previewDurableConsent(
+          f.request,
+          f.sessionId,
+        )),
+        approvalId: randomUUID(),
+      };
+      const approve = () =>
+        f.authorization.approveDurable(
+          f.server,
+          f.request,
+          f.sessionId,
+          expected,
+        );
+      const results = await Promise.allSettled([approve(), approve()]);
+      const accepted = results.find((result) => result.status === 'fulfilled');
+      const refused = results.find((result) => result.status === 'rejected');
+      if (!accepted || !refused)
+        throw new Error('Expected one accepted consent');
+      expect(refused.reason).toMatchObject({ error: 'access_denied' });
+      const result = await f.exchange(accepted.value);
+      const payload = await f.verified(result.access_token);
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toMatchObject({
+        grantId: expected.approvalId,
+        permissions: ['catalog.read'],
+      });
+      expect(
+        await f.authorization.revokeGrant(f.sessionId, expected.approvalId),
+      ).toBe(true);
+      await expect(approve()).rejects.toMatchObject({ error: 'access_denied' });
+      expect(
+        await f.authorization.validateDurableAccessTokenClaims(payload),
+      ).toBeNull();
+    });
+
+    it('keeps the approval ID consumed when SDK code issuance fails', async () => {
+      const f = await durableFixture();
+      const failure = new Error('SDK write failed');
+      const approveCode = vi
+        .spyOn(f.server, 'approve')
+        .mockRejectedValueOnce(failure);
+      const expected = {
+        ...(await f.authorization.previewDurableConsent(
+          f.request,
+          f.sessionId,
+        )),
+        approvalId: randomUUID(),
+      };
+      const approve = () =>
+        f.authorization.approveDurable(
+          f.server,
+          f.request,
+          f.sessionId,
+          expected,
+        );
+      await expect(approve()).rejects.toBe(failure);
+      await expect(approve()).rejects.toMatchObject({ error: 'access_denied' });
+      expect(approveCode).toHaveBeenCalledTimes(1);
+      expect(await f.authorization.listGrants(f.sessionId)).toEqual([
+        expect.objectContaining({
+          id: expected.approvalId,
+          revokedAt: expect.any(Date),
+        }),
+      ]);
+    });
 
     it('reserves a configured client for durable approval and invalidates its earlier session grants', async () => {
       const f = await durableFixture(false);
@@ -1003,6 +1183,12 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         { scopes: ['read', 'other'] },
         { scopes: [] },
       ]) {
+        await expect(
+          f.authorization.previewDurableConsent(
+            { ...f.request, ...changes },
+            f.sessionId,
+          ),
+        ).rejects.toMatchObject({ error: 'access_denied' });
         await expect(
           f.approve({ ...f.request, ...changes }),
         ).rejects.toMatchObject({ error: 'access_denied' });

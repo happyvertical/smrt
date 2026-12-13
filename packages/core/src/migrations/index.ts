@@ -210,6 +210,14 @@ export {
   type RelaxedColumn,
   unusedRetireConfirmations,
 } from './orchestrate.js';
+export {
+  buildPostgresOAuthAuthorityEpochMigration,
+  bumpPostgresOAuthAuthorityEpoch,
+  type PostgresOAuthAuthorityDimension,
+  type PostgresOAuthAuthorityEpochMigrationOptions,
+  type PostgresOAuthAuthorityEpochSource,
+  readPostgresOAuthAuthorityVersion,
+} from './postgres-oauth-authority-epochs.js';
 // Stored deprecated qualified names: doctor counts + opt-in backfill (#3338)
 export {
   backfillLegacyQualifiedNames,

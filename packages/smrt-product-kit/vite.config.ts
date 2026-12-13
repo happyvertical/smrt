@@ -6,5 +6,5 @@ import { createPackageConfig } from '../../vite.config.base.js';
  */
 export default createPackageConfig('smrt-product-kit', {
   svelte: 'svelte',
-  entries: ['i18n/catalog', 'i18n/messages', 'support', 'support-testing', 'support-operations', 'support-surface', 'errors', 'errors-browser', 'analytics', 'desktop', 'i18n/catalogs'],
+  entries: ['attention', 'i18n/catalog', 'i18n/messages', 'support', 'support-testing', 'support-operations', 'support-surface', 'errors', 'errors-browser', 'analytics', 'desktop', 'i18n/catalogs'],
 });

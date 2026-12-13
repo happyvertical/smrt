@@ -3,6 +3,7 @@
 import { packageCatalogs as group0 } from '@happyvertical/smrt-analytics/i18n/catalogs';
 import { packageCatalogs as group1 } from '@happyvertical/smrt-core/i18n/catalogs';
 import { packageCatalogs as group2 } from '@happyvertical/smrt-ui/i18n/catalogs';
+import { packageCatalogs as group3 } from '@happyvertical/smrt-users/i18n/catalogs';
 import { messageCatalog } from './catalog.js';
 
 function mergeCatalogInventories(
@@ -46,4 +47,5 @@ export const packageCatalogs = mergeCatalogInventories([
   ...group0,
   ...group1,
   ...group2,
+  ...group3,
 ]);

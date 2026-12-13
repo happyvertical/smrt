@@ -1,16 +1,27 @@
 import { setTimeout } from 'node:timers/promises';
+import {
+  isEmbeddedDatabase,
+  withEmbeddedWriteTransaction,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 
-/** Retry only rolled-back contention failures; never retry external side effects. */
+/**
+ * Share the embedded model write queue so a transaction and a concurrent
+ * strict insert acquire the queue and the connection in the same order.
+ * Retry only rolled-back contention failures.
+ */
 export async function withOAuthTransaction<T>(
   db: DatabaseInterface,
   action: (tx: DatabaseInterface) => Promise<T>,
 ): Promise<T> {
   if (!db.transaction)
     throw new Error('OAuth persistence requires transaction support.');
+  const embedded = isEmbeddedDatabase(db);
   for (let attempt = 0; ; attempt++) {
     try {
-      return await db.transaction(action);
+      return await (embedded
+        ? withEmbeddedWriteTransaction(db, true, action)
+        : db.transaction(action));
     } catch (error) {
       let current: unknown = error;
       let retryable = false;

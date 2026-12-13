@@ -6,7 +6,10 @@ import {
   type OAuthIdentityProvider,
   OAuthServerError,
 } from '@happyvertical/auth/server';
-import type { SmrtClassOptions } from '@happyvertical/smrt-core';
+import {
+  isUniqueViolationError,
+  type SmrtClassOptions,
+} from '@happyvertical/smrt-core';
 import type { JWTPayload } from 'jose';
 import { UsersOAuthAuthorizationCollection } from '../collections/OAuthAuthorizationCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
@@ -14,6 +17,7 @@ import type { UsersOAuthAuthorization } from '../models/OAuthAuthorization.js';
 import {
   DurableOAuthConsent,
   type SmrtOAuthDurableAccess,
+  type SmrtOAuthDurableAuthority,
   type SmrtOAuthDurableConsentPolicy,
 } from './DurableOAuthConsent.js';
 import { SMRT_OAUTH_GRANT_CLAIM } from './OAuthAuthorizationStorage.js';
@@ -43,6 +47,17 @@ export interface SmrtOAuthConsentScopes {
   requested: string[];
   granted: string[];
 }
+/** Trusted host projection for binding an informed durable consent decision. */
+export interface SmrtOAuthDurableConsentPreview
+  extends SmrtOAuthDurableAuthority {
+  authorityVersion: string;
+  lifetimeSeconds: number;
+}
+export interface SmrtOAuthDurableApproval
+  extends SmrtOAuthDurableConsentPreview {
+  /** A server-generated random UUID that consumes a host decision once. */
+  approvalId?: string;
+}
 /** Safe account-settings projection; excludes session credentials and token hashes. */
 export interface SmrtOAuthGrantSummary {
   id: string;
@@ -53,6 +68,13 @@ export interface SmrtOAuthGrantSummary {
   createdAt: Date | null;
   revokedAt: Date | null;
   durableExpiresAt?: Date;
+}
+
+const DURABLE_APPROVAL_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function durableConsentDenied(): OAuthServerError {
+  return new OAuthServerError('access_denied', 'Authorization denied.', 403);
 }
 
 /** Live authorization for session-bound consent and opt-in durable tenant consent. */
@@ -195,27 +217,20 @@ export class SmrtOAuthAuthorizationService {
     return this.issueApproval(server, { ...request, scopes }, row);
   }
 
-  /**
-   * Trusted host entry point after explicit informed durable consent.
-   * The generic SvelteKit consent handler continues to call approve().
-   */
-  async approveDurable(
-    server: OAuthAuthorizationServer,
+  private async checkDurableConsent(
     request: OAuthAuthorizationRequest,
     sessionId: string,
   ) {
-    const denied = () =>
-      new OAuthServerError('access_denied', 'Authorization denied.', 403);
     const { clientId, resource, scopes } = request;
     const policy = this.options.durableConsent;
     const lifetime = resource
       ? DurableOAuthConsent.allowedLifetime(policy, clientId, resource, scopes)
       : null;
-    if (!this.durable || !policy || !resource || !lifetime) throw denied();
+    if (!this.durable || !policy || !resource || !lifetime)
+      throw durableConsentDenied();
 
     const live = await this.durable.approve(policy, sessionId);
-    if (!live) throw denied();
-    const { binding } = live;
+    if (!live) throw durableConsentDenied();
 
     const currentLifetime = DurableOAuthConsent.allowedLifetime(
       this.options.durableConsent,
@@ -224,28 +239,87 @@ export class SmrtOAuthAuthorizationService {
       scopes,
     );
     if (this.options.durableConsent !== policy || !currentLifetime)
-      throw denied();
+      throw durableConsentDenied();
     const permissions = this.mappedPermissions(scopes, live.permissions);
-    if (!permissions) throw denied();
+    if (!permissions) throw durableConsentDenied();
 
-    const row = await this.grants.create({
-      subject: binding.subject,
-      sessionId: '',
-      clientId,
-      tenantId: binding.tenantId,
-      scopes: JSON.stringify(scopes),
-      permissionCeiling: JSON.stringify([
-        ...new Set(permissions.flatMap(([, slugs]) => slugs)),
-      ]),
+    return {
+      preview: {
+        ...live.binding,
+        authorityVersion: live.version,
+        lifetimeSeconds: Math.min(lifetime, currentLifetime),
+      },
+      permissions,
       resource,
-      durableMembershipId: binding.membershipId,
-      durableAuthorityVersion: live.version,
-      durableExpiresAt: new Date(
-        Date.now() + Math.min(lifetime, currentLifetime) * 1000,
-      ),
-      durableScopePermissions: JSON.stringify(Object.fromEntries(permissions)),
-      _insertOnly: true,
-    });
+    };
+  }
+
+  /** Check that the exact parsed request can receive durable consent. */
+  async previewDurableConsent(
+    request: OAuthAuthorizationRequest,
+    sessionId: string,
+  ): Promise<SmrtOAuthDurableConsentPreview> {
+    return (await this.checkDurableConsent(request, sessionId)).preview;
+  }
+
+  /**
+   * Trusted host entry point after explicit informed durable consent.
+   * Pass the exact previewed request and binding to reject changed authority.
+   */
+  async approveDurable(
+    server: OAuthAuthorizationServer,
+    request: OAuthAuthorizationRequest,
+    sessionId: string,
+    expected?: SmrtOAuthDurableApproval,
+  ) {
+    const { preview, permissions, resource } = await this.checkDurableConsent(
+      request,
+      sessionId,
+    );
+    const {
+      subject,
+      tenantId,
+      membershipId,
+      authorityVersion,
+      lifetimeSeconds,
+    } = preview;
+    const approvalId = expected?.approvalId;
+    if (
+      expected &&
+      (expected.subject !== subject ||
+        expected.tenantId !== tenantId ||
+        expected.membershipId !== membershipId ||
+        expected.authorityVersion !== authorityVersion ||
+        expected.lifetimeSeconds !== lifetimeSeconds ||
+        (approvalId !== undefined && !DURABLE_APPROVAL_ID.test(approvalId)))
+    )
+      throw durableConsentDenied();
+
+    const row = await this.grants
+      .create({
+        ...(approvalId === undefined ? {} : { id: approvalId }),
+        subject,
+        sessionId: '',
+        clientId: request.clientId,
+        tenantId,
+        scopes: JSON.stringify(request.scopes),
+        permissionCeiling: JSON.stringify([
+          ...new Set(permissions.flatMap(([, slugs]) => slugs)),
+        ]),
+        resource,
+        durableMembershipId: membershipId,
+        durableAuthorityVersion: authorityVersion,
+        durableExpiresAt: new Date(Date.now() + lifetimeSeconds * 1000),
+        durableScopePermissions: JSON.stringify(
+          Object.fromEntries(permissions),
+        ),
+        _insertOnly: true,
+      })
+      .catch((error: unknown) => {
+        if (approvalId !== undefined && isUniqueViolationError(error))
+          throw durableConsentDenied();
+        throw error;
+      });
     return this.issueApproval(server, request, row);
   }
 
@@ -285,7 +359,6 @@ export class SmrtOAuthAuthorizationService {
     request: OAuthAuthorizationRequest,
     row: UsersOAuthAuthorization,
   ) {
-    await row.save();
     try {
       return await server.approve(request, {
         subject: row.subject,

@@ -55,17 +55,23 @@ session from OAuth client identity or accepts a browser-submitted user/tenant.
 
 ## Durable tenant consent (#6182)
 
-Set `durableConsent` when constructing the authorization service and call
-`approveDurable(server, parsedRequest, sessionId)` only from a trusted host consent
-handler. The handler must verify browser session ownership and same-origin/CSRF
-protection, parse the OAuth request through the SDK, and require a separate,
-explicit approval for continued access to the named tenant and requested scopes.
+Set `durableConsent` when constructing the authorization service. Call
+`approveDurable(server, parsedRequest, sessionId, expected)` only from a trusted
+host consent handler. The handler must verify browser session ownership and
+same-origin/CSRF protection, parse the OAuth request through the SDK, and require a
+separate, explicit approval for continued access to the named tenant and scopes.
 The host must explain the absolute expiry, how to revoke the grant, and that
-switching tenants and ordinary browser logout leave this grant active. For the
-consent screen, use the current browser's verified direct tenant membership and
-the exact configured resource and scope set. Submit the explicit durable
-decision to the host handler. The generic SvelteKit handler continues to issue
-session-bound grants for other clients.
+switching tenants and ordinary browser logout leave this grant active.
+`previewDurableConsent(parsedRequest, sessionId)` verifies the current browser
+session, direct tenant membership, exact configured resource and scopes, and
+current authority. It returns only the subject, tenant, membership, authority
+version and lifetime in seconds. Keep that binding server-owned and associate it
+with the exact parsed request and browser session. Pass it as `expected` at
+approval so changes to the binding or displayed lifetime fail closed. Include a
+fresh server-generated version 4 UUID as `expected.approvalId` to issue at most one code
+per decision, including concurrent submissions and retries after issuance failure.
+The generic SvelteKit handler continues to issue session-bound grants for other
+clients.
 
 Configure `allowedGrants` with entries of `{ clientId, resource, scopes }`.
 Each entry permits one exact pinned client and audience and one exact set of
@@ -95,7 +101,10 @@ not serve as generations.
 A host without these lifecycle guarantees should leave durable consent disabled.
 
 Use `service.identity` in the SDK server, including its code exchange and
-refresh paths. After verifying signature, audience, expiry and token revocation
+refresh paths. On a dedicated issuer sharing OAuth storage with other clients,
+set the storage option `refreshRevocationBinding: { clientId, resource }` to
+restrict opaque refresh-token revocation to that exact client and resource.
+After verifying signature, audience, expiry and token revocation
 with `server.verifyAccessToken(token, resource)`, call
 `service.validateDurableAccessTokenClaims(payload)` for this flow. It returns
 `{ grantId, subject, tenantId, clientId, resource, scopes, permissions, expiresAt }`
@@ -161,6 +170,9 @@ A failed insert rolls back consume. Revalidated scopes and claims are persisted
 atomically before the SDK exposes the replacement. Undefined claims clear prior
 claims. Narrowing cannot expand scopes, revive or modify a consumed token.
 
+Embedded transactions share the model write queue so code issuance and strict
+grant inserts acquire the queue and connection in the same order.
+
 Retry only transaction failures classified as SQLite contention or PostgreSQL
 serialization/deadlock, after adapter rollback, at most six retries. Never retry
 protocol callbacks or other external effects. The database adapter must clean up
@@ -193,6 +205,7 @@ pnpm --filter @happyvertical/smrt-users typecheck
 | Consent snapshot / tenant | Original mapped scope | Later permission mapping expansion; inactive tenant | Owner × current tenant | Stored upper bound plus live permission checks | Integration |
 | Layered session / expiry | Parent and child valid | Parent destroyed or child expired | Person session on device parent | Existing session controls | Integration |
 | Explicit durable consent (#6182) | Active person in first-class browser session and exact allowlist grants current direct company authority | Missing policy/epoch, wrong client/resource/scope, ambient or layered session, or wrong company/person deny | Named client and browser subject in two companies | SDK code and refresh plus canonical RBAC and host live authority version | Integration |
+| Preview and explicit durable decision (#6225) | Preview reads current authority and a bound approval issues one code | Changed authority, tenant switch, replay, or failure issuing the code denies a stale approval | Valid actor with two company memberships and one approval ID | Consent row, SDK code exchange and live revocation | Integration |
 | Durable lifecycle (#6182) | Tenant switch and ordinary logout preserve original company authority; refresh preserves expiry | Permission loss, authority replacement or generation change, expiry, owner revoke and refresh replay deny | Original subject, foreign subject, and two company memberships | Active row checks and SQLite/PostgreSQL grant persistence | Integration |
 | Consent route | Same-origin explicit approval | Missing/foreign Origin, denial, revoked session | Browser session / untrusted POST | Fetch request and SDK parsing | Route + DB |
 
