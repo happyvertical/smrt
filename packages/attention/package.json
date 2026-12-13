@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-attention",
-  "version": "0.78.8",
+  "version": "0.78.9",
   "description": "Tenant- and recipient-scoped attention projection with shared Svelte components",
   "type": "module",
   "engines": {

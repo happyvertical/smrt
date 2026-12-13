@@ -1,5 +1,11 @@
 # @happyvertical/smrt-scanner
 
+## 0.78.9
+
+### Patch Changes
+
+- @happyvertical/smrt-types@0.78.9
+
 ## 0.78.8
 
 ### Patch Changes
