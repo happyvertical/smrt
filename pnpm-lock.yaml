@@ -4074,6 +4074,9 @@ importers:
 
   packages/smrt-product-kit:
     dependencies:
+      '@happyvertical/auth':
+        specifier: 'catalog:'
+        version: 0.123.0(typescript@6.0.3)
       '@happyvertical/smrt-analytics':
         specifier: workspace:*
         version: link:../analytics
@@ -4089,6 +4092,9 @@ importers:
       '@happyvertical/smrt-ui':
         specifier: workspace:*
         version: link:../smrt-ui
+      '@happyvertical/smrt-users':
+        specifier: workspace:*
+        version: link:../users
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*

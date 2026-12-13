@@ -163,6 +163,17 @@ Create the source for each request and mount `MyRequests` at the site-local URL
 identity and routing fields. The source reports an unavailable list if Work
 continues past 20 pages, so callers can retry without showing partial results.
 
+## Durable Attention (`/attention`)
+
+Expose read-only pending items from your product to one configured OAuth
+client. An interactive user approves a connection for their active company.
+The connection has an absolute expiry and can be revoked in account settings
+from any company. The producer keeps your native authorization in charge of
+item reads and action links.
+
+See [Mount durable Attention](./agents/durable-attention.md) for the server
+factory, source adapter, OAuth and Svelte routes, and rollout checks.
+
 ## Errors (`/errors`, `/errors/browser`)
 
 Error reporting to GlitchTip (Sentry protocol), lifted from the first hosted

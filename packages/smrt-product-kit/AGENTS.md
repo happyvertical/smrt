@@ -19,6 +19,9 @@ bindings provide, and a feature whose variables are unset is disabled.
   browser-safe operation list, also the source of the WebMCP tools in
   `@happyvertical/smrt-svelte/support`, and `supportCookbookLinks`).
 - `./support/testing`: in-memory Work client for tests. Not for production.
+- `./attention`: server-only `createDurableAttentionProducer` for one pinned
+  OAuth client and the read-only v2 feed. See
+  [Mount durable Attention](agents/durable-attention.md).
 - `./errors`: server error reporting (`initServerErrorReporting`,
   `createHandleServerError`, redaction). `./errors/browser`: browser setup
   (`initBrowserErrorReporting`, `createHandleClientError`).
@@ -27,7 +30,7 @@ bindings provide, and a feature whose variables are unset is disabled.
   `resolveMatomoSettings`, `publicAnalyticsVariables`), a thin mapping of the
   `analytics` binding onto `@happyvertical/smrt-analytics/browser`.
 
-- `./svelte`: Svelte 5 `ReportProblem` and `MyRequests` components plus
+- `./svelte`: Svelte 5 support and durable Attention components plus
   `createSupportApi`, a browser client for the `/api/support/*` routes.
 
 Planned subpaths (desktop) are added as new entries in
@@ -55,6 +58,17 @@ Planned subpaths (desktop) are added as new entries in
   actors; no guests, claim, transcribe or admin routes (use the handler). Every
   adapter goes through one `invoke`, so a new operation is added to the list,
   never to one adapter. Voice notes stay handler-only.
+
+## Durable Attention rules
+
+- Pin the operator-configured client, callback, resource and `attention.read`
+  scope. Dispatch to existing OAuth only when `protocol(request)` returns
+  `null`. Keep the v1 Attention route mounted independently.
+- Keep consent bound to the verified interactive person and active company.
+  Keep server credentials out of discovery, view data and browser imports.
+- Resolve a persisted, non-reusable authority generation that changes
+  atomically with authority lifecycle events. Enforce native access when
+  reading sources and again when opening company/project/item links.
 
 ## Errors rules (privacy boundary)
 

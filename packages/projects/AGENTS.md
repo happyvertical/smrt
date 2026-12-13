@@ -52,6 +52,8 @@ time-entry Svelte components are re-exported from smrt-timesheets too. See
 `'@happyvertical/smrt-projects/questions'` in `consumer.packages` and never
 imports the package root. After changing one of these models, rebuild and run
 `node scripts/questions-manifest.mjs --write`, then rebuild.
+The checked-in subset records the model and recipe shape. The build supplies
+the release version for the exported manifest and runtime registration.
 
 `ProjectQuestionsService` (ask, get, list, count, answer, retryEffect, dismiss,
 reopen, assign, history) is the only operation layer; REST, MCP, CLI and UI

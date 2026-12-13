@@ -1,7 +1,7 @@
 /**
  * The questions-only manifest: the subset of this package's built manifest that
  * `@happyvertical/smrt-projects/questions` registers and that a host selecting
- * it migrates. `--write` refreshes the checked-in copy after a build.
+ * it migrates. `--write` refreshes the checked-in shape after a build.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +34,6 @@ export function questionsManifest(full) {
     version: full.version,
     timestamp: 0,
     packageName: full.packageName,
-    packageVersion: full.packageVersion,
     moduleType: full.moduleType,
     objects,
     ...(recipes.length ? { recipes } : {}),
@@ -46,8 +45,13 @@ export function questionsManifest(full) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const url = (path) => new URL(`../${path}`, import.meta.url);
   const built = JSON.parse(readFileSync(url('dist/manifest.json'), 'utf8'));
-  const output = `${JSON.stringify(questionsManifest(built), null, 2)}\n`;
+  const shape = questionsManifest(built);
+  const write = (path, manifest) =>
+    writeFileSync(url(path), `${JSON.stringify(manifest, null, 2)}\n`);
   if (process.argv.includes('--write'))
-    writeFileSync(url('src/manifest/questions.manifest.json'), output);
-  writeFileSync(url('dist/questions.manifest.json'), output);
+    write('src/manifest/questions.manifest.json', shape);
+  write('dist/questions.manifest.json', {
+    ...shape,
+    packageVersion: built.packageVersion,
+  });
 }

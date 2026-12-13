@@ -152,8 +152,10 @@ export {
   type SmrtOAuthAuthorizationServiceOptions,
   type SmrtOAuthConsentScopes,
   type SmrtOAuthDurableAccess,
+  type SmrtOAuthDurableApproval,
   type SmrtOAuthDurableAuthority,
   type SmrtOAuthDurableConsentPolicy,
+  type SmrtOAuthDurableConsentPreview,
   type SmrtOAuthGrantSummary,
 } from './OAuthAuthorizationService.js';
 export {

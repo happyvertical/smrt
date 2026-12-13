@@ -102,6 +102,46 @@ export async function loadReviewAttention(
 }
 ```
 
+## Durable Attention v2 feed
+
+Use the package root in Node or in a browser to share the Durable Attention
+contract. Products expose the feed at `/api/attention/v2` with the OAuth scope
+`attention.read`. Producers and consumers enforce the 1 MiB
+`DURABLE_ATTENTION_MAX_FEED_BYTES` limit on the encoded response. The decoded
+JSON has three fields.
+
+| Field | Contents |
+| --- | --- |
+| `authority` | `subject`, `grantId`, and `expiresAt` as a UTC ISO timestamp with three millisecond digits |
+| `company` | `id` and display `name` |
+| `items` | At most 500 pending rows with `sourceId`, `id`, `projectId`, `projectName`, `title`, and `href` |
+
+Source IDs start with a lowercase ASCII letter or digit and contain up to 64
+lowercase ASCII letters, digits, periods, underscores, or hyphens. Other IDs
+start with an ASCII letter or digit and contain up to 128 ASCII letters,
+digits, periods, underscores, tildes, or hyphens. Names and titles must contain
+non-whitespace text and are limited to 512 and 1,024 UTF-16 code units,
+respectively. Item identity is the combination of source, project, and item ID
+within the feed's company. Each company/project/item route must also be
+unique across sources in a single feed.
+
+Consumers call `parseDurableAttentionFeed(decodedJson, { origin })` with the
+canonical HTTPS origin from trusted issuer configuration. The parser rejects
+the entire feed with a `TypeError` if its shape, field bounds, row identity, or
+action links are invalid. Configure the same `actionPathPrefix` on both ends
+when a product uses a route other than `/app/attention/open`. The prefix is a
+leading slash followed by one or more slash-separated ID segments, up to 256
+characters including the leading slash. The action URL appends
+`/<companyId>/<projectId>/<id>` to that prefix on the configured origin and
+excludes query strings and fragments.
+
+Use `durableAttentionActionHref(config, coordinates)` to construct the URL and
+`parseDurableAttentionActionHref(href, config)` to recover its three native IDs.
+Both helpers return `null` for an invalid value. The feed parser validates the
+expiry format. The consumer must verify the connection and check that it is
+still live. The host authorizes the current actor against the company,
+project, and item on every action request.
+
 ## Svelte integration
 
 Import `AttentionQueue`, `AttentionItemCard` and `AttentionCount` from

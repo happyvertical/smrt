@@ -3017,6 +3017,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./attention",
+    "issue": 6225,
+    "nearest": [
+      "@happyvertical/smrt-attention#.",
+      "@happyvertical/smrt-product-kit#./support",
+      "@happyvertical/smrt-users#./postgres-policies"
+    ],
+    "reason": "Mount the durable OAuth producer and scoped provider registration through a server-only feature entry. Existing local Attention and signed support adapters own different data and credential boundaries."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-product-kit#./support",
     "issue": 5769,
     "nearest": [
