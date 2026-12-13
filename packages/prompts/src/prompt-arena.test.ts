@@ -102,7 +102,11 @@ async function setup(
     enabled?: boolean;
     allow?: boolean;
     promote?: boolean;
-    comparison?: { ai: PromptArenaOptions['ai']; message?: boolean };
+    comparison?: {
+      ai: PromptArenaOptions['ai'];
+      label?: PromptArenaOptions['label'];
+      message?: boolean;
+    };
   } = {},
 ) {
   const db = await getTestDatabase({
@@ -121,9 +125,9 @@ async function setup(
   const service = new PromptArenaService({
     db,
     ai: options.comparison ? options.comparison.ai : ai,
-    ...(!options.comparison
-      ? { label: { provider: 'openai', model: 'gpt-4o' } }
-      : {}),
+    label: options.comparison
+      ? options.comparison.label
+      : { provider: 'openai', model: 'gpt-4o' },
     settings,
     enabled: options.enabled !== false,
     authorize,
@@ -200,6 +204,30 @@ it('runs both variants on the configured comparison client when routing throws',
       ),
     ),
   ).toEqual([{ provider: 'openai', model: 'gpt-4o', total_tokens: 12 }]);
+});
+
+it('keeps the configured comparison provider when a legacy fallback label disagrees', async () => {
+  const { db, execute } = await setup('sqlite', {
+    comparison: {
+      ai: {
+        ...ai,
+        options: { type: 'openai', defaultModel: 'provider-default' },
+      },
+      label: { provider: 'anthropic', model: 'stale-model' },
+    },
+  });
+  expect(pairOf(await context(caller, execute)).status).toBe('complete');
+  expect(sent).toHaveLength(2);
+  expect(
+    rows(
+      await db.query(
+        'SELECT provider, model, total_tokens FROM _smrt_ai_usage',
+      ),
+    ),
+  ).toEqual([
+    { provider: 'openai', model: 'gpt-4o', total_tokens: 12 },
+    { provider: 'openai', model: 'gpt-4o', total_tokens: 12 },
+  ]);
 });
 
 it('initializes legacy provider options once and settles string-returning SDK calls', async () => {

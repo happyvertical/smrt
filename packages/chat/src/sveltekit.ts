@@ -116,6 +116,7 @@ import {
   type AiUsageRecorder,
   createAiUsageRecorder,
   createTrackedAiClient,
+  inferenceTargetKind,
   ObjectRegistry,
   resolveDatabase,
   resolveInferenceTarget,
@@ -874,7 +875,11 @@ async function prepareConfiguredAssistantAI(
       ? { model: selectedModel, defaultModel: selectedModel }
       : {}),
   };
-  if (!resolved.bound && !selectedModel) {
+  if (
+    !resolved.bound &&
+    (!selectedModel ||
+      inferenceTargetKind(resolved.resolution.target) !== 'single')
+  ) {
     return getAI(options as Parameters<typeof getAI>[0]);
   }
 

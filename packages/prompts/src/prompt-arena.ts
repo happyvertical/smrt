@@ -69,7 +69,7 @@ export interface PromptArenaOptions {
   db: DatabaseInterface;
   /** Server-owned provider configuration, shared by both variants. */
   ai: TrackedAiClientOptions['ai'];
-  /** Attribution for an already-constructed host client (as in core's tracked client). */
+  /** Fallback attribution for identity fields absent from the comparison client. */
   label?: TrackedAiClientOptions['label'];
   authorize?: (request: PromptArenaAccess) => boolean | Promise<boolean>;
   /** The existing independently authorized promotion write path. */
@@ -128,6 +128,33 @@ const UsageReader = class extends SmrtClass {
     return this._ai;
   }
 };
+
+function comparisonBinding(
+  ai: TrackedAiClientBinding['ai'],
+  label: TrackedAiClientBinding['label'],
+): TrackedAiClientBinding {
+  if (!label) return { ai };
+  const options = ai.options as
+    | {
+        type?: string;
+        provider?: string;
+        defaultModel?: string;
+        model?: string;
+      }
+    | undefined;
+  const provider = options?.type ?? options?.provider;
+  const model = options?.defaultModel ?? options?.model;
+  if (provider && (model || label.model === undefined)) return { ai };
+  return {
+    ai,
+    label: {
+      provider: provider ?? label.provider,
+      ...(model === undefined && label.model !== undefined
+        ? { model: label.model }
+        : {}),
+    },
+  };
+}
 
 type Usage = Awaited<ReturnType<SmrtClass['listAiUsage']>>;
 interface Execution {
@@ -332,7 +359,7 @@ export class PromptArenaService {
       db: this.options.db,
       tenantId: scope.tenantId,
       ...(comparisonClient
-        ? { binding: { ai: comparisonClient, label } }
+        ? { binding: comparisonBinding(comparisonClient, label) }
         : { label }),
     });
     for (const input of inputs) {

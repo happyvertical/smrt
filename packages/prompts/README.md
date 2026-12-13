@@ -225,8 +225,9 @@ configuration or client directly so both variants use the intended comparison
 provider regardless of tier routing. An arena using the configured default
 continues to use that default. Model options (including tool/schema options, when needed) must live in
 the prompt's AI params: the injected client replaces call-site options with
-this snapshot, preserving only cancellation signals. A supplied client can set
-`label` for correct provider/model cost attribution, as in core's tracked client.
+this snapshot, preserving only cancellation signals. A supplied `label` fills in
+provider or model attribution when the comparison client lacks that information.
+An answering model reported by the provider takes precedence for usage.
 Runners must await their model calls and use the injected client; detached
 work, job queues and runners that secretly call another client are unsupported.
 The two variants receive independent copies of equivalent JSON input. The host

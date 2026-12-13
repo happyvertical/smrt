@@ -20,8 +20,10 @@ import type {
 import { clearRuntimeConfig, setConfig } from '@happyvertical/smrt-config';
 import {
   field,
+  type InferenceExecutor,
   resolveDatabase,
   SmrtObject,
+  setInferenceExecutor,
   setInferenceGate,
   setInferenceResolver,
   smrt,
@@ -191,6 +193,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
   });
 
   afterEach(() => {
+    setInferenceExecutor(undefined);
     setInferenceGate(undefined);
     setInferenceResolver(undefined);
     smrtConfig.reset();
@@ -749,6 +752,65 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       expect(JSON.parse(String(rows[0]?.tags))).toMatchObject({
         source: 'hosted',
       });
+    });
+
+    it.each([
+      { kind: 'alias', alias: 'test-chain' },
+      { kind: 'candidates', candidates: [{ model: 'candidate' }] },
+      { kind: 'fusion', fusion: 'test-fusion' },
+    ] satisfies import('@happyvertical/smrt-core').InferenceTarget[])('delegates a $kind target even with a host-selected API model', async (target) => {
+      setConfig({ ai: { provider: 'openai', model: 'base-model' } });
+      const resolve = vi.fn(async () => ({
+        tierResolved: 'best' as const,
+        target,
+        via: 'resolver' as const,
+      }));
+      setInferenceResolver({ resolve });
+      const base = scriptedAI([text('Base provider answered.')]);
+      const routed = scriptedAI([text('Inference executor answered.')]);
+      getAI.mockResolvedValue(base);
+      const createClient = vi.fn<InferenceExecutor['createClient']>(
+        () => routed,
+      );
+      setInferenceExecutor({ kinds: [target.kind], createClient });
+      const routes = mount({
+        ...createInferenceAssistantAdapters({
+          binding: async () => 'api',
+          status: async (context) => ({
+            cliStatus: vi.fn(),
+            chatgpt: { status: vi.fn() },
+            apiStatus: async () => {
+              await configuredAssistantAI(context);
+              return { configured: true };
+            },
+          }),
+          cli: vi.fn(),
+          chatgpt: vi.fn(),
+        }),
+        resolveSelection: async () => ({
+          engine: 'api',
+          tier: 'best',
+          model: 'host-selected',
+        }),
+      });
+      const threadId = await createThread(routes, ownerA);
+      expect(
+        await events(await send(routes, threadId, ownerA, 'non-single-api')),
+      ).toContainEqual(
+        expect.objectContaining({
+          type: 'done',
+          message: expect.objectContaining({
+            content: 'Inference executor answered.',
+          }),
+        }),
+      );
+      expect(createClient).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          resolution: expect.objectContaining({ target }),
+        }),
+      );
+      expect(base.offered).toHaveLength(0);
+      expect(routed.offered).toHaveLength(1);
     });
 
     it('still delegates an opaque custom API client to inference routing', async () => {
