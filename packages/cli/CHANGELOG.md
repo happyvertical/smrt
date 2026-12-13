@@ -1,5 +1,23 @@
 # @happyvertical/smrt-cli
 
+## 0.78.10
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.10
+  - @happyvertical/smrt-agents@0.78.10
+  - @happyvertical/smrt-app-runtime@0.78.10
+  - @happyvertical/smrt-assets@0.78.10
+  - @happyvertical/smrt-inference@0.78.10
+  - @happyvertical/smrt-ledgers@0.78.10
+  - @happyvertical/smrt-desktop@0.78.10
+  - @happyvertical/smrt-dev-mcp@0.78.10
+  - @happyvertical/smrt-users@0.78.10
+  - @happyvertical/smrt-config@0.78.10
+  - @happyvertical/smrt-playground@0.78.10
+  - @happyvertical/smrt-types@0.78.10
+
 ## 0.78.9
 
 ### Patch Changes

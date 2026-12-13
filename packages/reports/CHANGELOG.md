@@ -1,5 +1,17 @@
 # @happyvertical/smrt-reports
 
+## 0.78.10
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.10
+  - @happyvertical/smrt-jobs@0.78.10
+  - @happyvertical/smrt-tenancy@0.78.10
+  - @happyvertical/smrt-config@0.78.10
+  - @happyvertical/smrt-ui@0.78.10
+  - @happyvertical/smrt-types@0.78.10
+
 ## 0.78.9
 
 ### Patch Changes
