@@ -7,7 +7,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createLogger } from '@happyvertical/logger';
 import { loadConfig } from '@happyvertical/smrt-config';
@@ -270,9 +270,9 @@ async function findPackageManifests(
         const entries = selected.get(pkg.name);
         if (entries) {
           // Only the selected entries, or a failure: never the whole package.
-          const packageDir = pkgPath.replace('/package.json', '');
+          const packageDir = dirname(resolve(pkgPath));
           // Ignore a second install of the same name; the app's own wins.
-          if (packageDir !== join(nodeModulesPath, pkg.name)) continue;
+          if (packageDir !== resolve(nodeModulesPath, pkg.name)) continue;
           seenPackages.add(packageKey);
           for (const entry of entries) {
             const manifestPath = packageEntryManifestPath(
@@ -310,7 +310,7 @@ async function findPackageManifests(
 
         if (hasSmrt) {
           // Look for manifest files in this package
-          const packageDir = pkgPath.replace('/package.json', '');
+          const packageDir = dirname(resolve(pkgPath));
           const manifestCandidates = [
             join(packageDir, 'dist/manifest.json'),
             join(packageDir, 'dist/static-manifest.js'),
