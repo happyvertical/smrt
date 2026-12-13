@@ -9,6 +9,8 @@ it('names preview column types in plain words', () => {
     'money · CAD',
   );
   expect(previewType({ type: 'reference' })).toBe('link');
+  expect(previewType({ type: 'choice' })).toBe('choices');
+  expect(previewType({ type: 'unsupported' })).toBe('Unknown type');
 });
 it('formats preview cells', () => {
   expect(previewCell(true, { type: 'boolean' })).toBe('Yes');

@@ -59,7 +59,7 @@ import {
 } from '../../engine/index.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { type AppImport, AppImportCollection } from '../objects/AppImport.ts';
-import type { ImportState } from '../ui/import.ts';
+import { type ImportState, safeImportPlanFailure } from '../ui/import.ts';
 import { assistantEngine, engineLabel } from './assistant/engine.ts';
 import {
   recordImportCommand,
@@ -74,6 +74,7 @@ import { HttpError } from './http.ts';
 import {
   createImportAssistant,
   type ImportAssistantOptions,
+  importPlanFailure,
 } from './import-assistant.ts';
 import { IMPORT_MAX_BYTES, importSettings } from './import-settings.ts';
 import { shellInference } from './inference.ts';
@@ -214,24 +215,28 @@ function planFeedback(output: unknown, error: ImportPlanError) {
     }),
   };
 }
-function planRefusal(output?: unknown, path = ''): string {
-  const match = path.match(/tables\[(\d+)\](?:\.fields\[(\d+)\])?/);
-  const table = (
-    output as {
-      tables?: {
-        label?: unknown;
-        source?: { sheet?: unknown };
-        fields?: { label?: unknown }[];
-      }[];
-    } | null
-  )?.tables?.[Number(match?.[1])];
-  const field = table?.fields?.[Number(match?.[2])];
-  const sheet = table?.source?.sheet;
-  const location =
-    typeof sheet === 'string'
-      ? ` on “${sheet.slice(0, 200)}”${typeof field?.label === 'string' ? `, column “${field.label.slice(0, 200)}”` : ''}`
-      : '';
-  return `The assistant could not work out a plan for this workbook${location}.${/calculated/.test(path) ? ' It stumbled on translating a formula.' : ' It could not map the workbook into fields and links.'} Your workbook is saved. Try again to ask for a new plan.`;
+function planRefusal(path = ''): string {
+  return `The assistant could not work out a plan for this workbook. ${/calculated/.test(path) ? 'It stumbled on translating a formula.' : 'It could not map the workbook into fields and links.'} Your workbook is saved. Try again to ask for a new plan.`;
+}
+
+/** Older failure notes were less precise and could quote untrusted output. */
+function safePlanningNote(detail: Detail): Pick<Detail, 'note' | 'noteReason'> {
+  if (detail.reason === 'engine')
+    return {
+      note: undefined,
+      noteReason:
+        detail.noteReason === 'restart_failed'
+          ? 'restart_failed'
+          : safeImportPlanFailure(detail.noteReason),
+    };
+  if (detail.reason === 'plan') {
+    const formula = planRefusal('calculated');
+    return {
+      note: detail.note === formula ? formula : planRefusal(),
+      noteReason: undefined,
+    };
+  }
+  return { note: detail.note, noteReason: detail.noteReason };
 }
 
 export interface ShellImportOptions {
@@ -474,19 +479,22 @@ export function createShellImportService(options: ShellImportOptions) {
             tenantId: row.tenantId,
             variables: await step.variables!(context),
           });
+          const engine = await (options.assistant?.engine ?? assistantEngine)(
+            owner,
+          );
           await save(
             row,
             {},
             {
-              engine: engineLabel(
-                await (options.assistant?.engine ?? assistantEngine)(owner),
-              ),
+              engine: engineLabel(engine),
               reason: null,
               noteReason: undefined,
+              note: undefined,
             },
           );
           try {
             return await assistant.plan(owner, {
+              engine,
               prompt,
               signal: context.signal,
               origin: details(row).origin,
@@ -514,11 +522,11 @@ export function createShellImportService(options: ShellImportOptions) {
                 {
                   reason: 'engine',
                   findings: [],
-                  noteReason: 'engine_connection',
-                  note: `${details(row).engine ?? 'Your AI engine'} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.`,
+                  noteReason: importPlanFailure(error, engine),
                 },
               );
-            throw error;
+            // Workflow failure handling needs no upstream message or cause.
+            throw new Error('Workbook planning failed.');
           }
         },
         variables: async (context) => {
@@ -601,7 +609,7 @@ export function createShellImportService(options: ShellImportOptions) {
               { stage: 'checking' },
               {
                 reason: 'plan',
-                note: planRefusal(output, error.path),
+                note: planRefusal(error.path),
                 feedback: planFeedback(output, error),
               },
             );
@@ -657,10 +665,7 @@ export function createShellImportService(options: ShellImportOptions) {
                       ['coerce-failed', 'required-blank'].includes(f.code),
                     )
                   ? undefined
-                  : planRefusal(
-                      plan,
-                      `tables[${plan.tables.findIndex((t) => t.key === checked.findings[0]?.table)}].fields[${plan.tables.find((t) => t.key === checked.findings[0]?.table)?.fields.findIndex((f) => f.key === checked.findings[0]?.field)}]`,
-                    ),
+                  : planRefusal(),
             },
           );
           if (!checked.ok)
@@ -1135,8 +1140,7 @@ export function createShellImportService(options: ShellImportOptions) {
             validatePlan(output);
           } catch (error) {
             if (error instanceof ImportPlanError) {
-              detail.feedback = planFeedback(output, error);
-              detail.note = planRefusal(output, error.path);
+              detail.note = planRefusal(error.path);
             }
           }
         }
@@ -1150,21 +1154,22 @@ export function createShellImportService(options: ShellImportOptions) {
             : 'app');
       if (run.status === 'cancelled' || !['engine', 'plan'].includes(reason))
         await removeBytes(row);
+      const { note, noteReason } = safePlanningNote({ ...detail, reason });
       await save(
         row,
         { status: run.status, stage: run.status },
         {
           ...detail,
+          feedback: undefined,
           reason,
+          noteReason,
           note:
-            detail.note ??
-            (reason === 'plan'
-              ? planRefusal()
-              : reason === 'engine'
-                ? `${detail.engine ?? 'Your AI engine'} did not return a usable import plan. Check Assistant settings, then try again. Your workbook is saved.`
-                : reason === 'workbook'
-                  ? 'The workbook did not pass its checks. Correct the workbook using the findings, then choose the corrected file.'
-                  : 'The app could not finish this import. Restart the app and try again.'),
+            note ??
+            (reason === 'engine'
+              ? undefined
+              : reason === 'workbook'
+                ? 'The workbook did not pass its checks. Correct the workbook using the findings, then choose the corrected file.'
+                : 'The app could not finish this import. Restart the app and try again.'),
         },
       );
     }
@@ -1384,7 +1389,12 @@ export function createShellImportService(options: ShellImportOptions) {
           await save(row, { status: draft.status, stage: draft.status });
         }
       }
-      const { origin: _origin, retry: _retry, ...review } = details(row);
+      const {
+        origin: _origin,
+        retry: _retry,
+        feedback: _feedback,
+        ...review
+      } = details(row);
       return {
         id: row.runId,
         state: row.status === 'failed' ? 'failed' : (run?.status ?? row.status),
@@ -1393,6 +1403,7 @@ export function createShellImportService(options: ShellImportOptions) {
         stopReason: run?.stopReason ?? null,
         draftId: row.draftId || null,
         ...review,
+        ...safePlanningNote(review),
         reason:
           run?.status === 'stopped'
             ? run.stopReason?.startsWith('max_')
@@ -1445,6 +1456,7 @@ export function createShellImportService(options: ShellImportOptions) {
               origin: details(row).origin,
               retry: { from, id: attempt },
               reason: null,
+              noteReason: undefined,
               note: undefined,
               findings: [],
               feedback: undefined,

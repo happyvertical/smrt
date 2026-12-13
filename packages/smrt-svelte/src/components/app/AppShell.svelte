@@ -180,7 +180,8 @@ interface Props {
   /**
    * Whether the docked panel is open on tablet and desktop (bindable; the
    * host persists it). On phones the open state is internal: the panel starts
-   * closed and closes when the location changes.
+   * closed and closes when the location changes. Use the component’s
+   * `openPanel()` method to open it at the current viewport.
    */
   panelOpen?: boolean;
   /** Accessible name of the docked panel (default "Panel"). */
@@ -773,9 +774,18 @@ let phonePanelOpen = $state(false);
 const panelOpenNow = $derived(
   shell.viewport === 'phone' ? phonePanelOpen : panelOpen,
 );
+function setPanelOpen(open: boolean): void {
+  if (shell.viewport === 'phone') phonePanelOpen = open;
+  else panelOpen = open;
+}
+
+/** Open the panel for the current viewport, as the built-in toggle would. */
+export function openPanel(): void {
+  setPanelOpen(true);
+}
+
 function togglePanel(): void {
-  if (shell.viewport === 'phone') phonePanelOpen = !phonePanelOpen;
-  else panelOpen = !panelOpen;
+  setPanelOpen(!panelOpenNow);
 }
 let lastHref = untrack(() => currentHref);
 $effect(() => {

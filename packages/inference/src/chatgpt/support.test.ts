@@ -1,5 +1,5 @@
-// The system-browser opener and the failure words. Nothing is spawned: the
-// spawn function is a stub.
+import { spawn as spawnProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import {
   browserCommand,
@@ -11,46 +11,45 @@ import {
 const CHATGPT_SETTINGS_HREF = '/settings/assistant#chatgpt';
 const failureNote = chatgptFailureNote;
 const noteFor = (error: unknown) => failureNote(error, CHATGPT_SETTINGS_HREF);
-const URL_OK =
-  'https://auth.openai.com/api/accounts/authorize?client_id=c&redirect_uri=http%3A%2F%2F127.0.0.1%3A5%2Fauth%2Fcallback&state=s&nonce=n';
+const URL_OK = 'https://auth.openai.com/fixture?first=one&second=two';
 
 function stubSpawn() {
-  const calls: { command: string; args: string[]; options: unknown }[] = [];
-  const spawn: SpawnLike = (command, args, options) => {
-    calls.push({ command, args, options });
-    return { unref: () => undefined, once: () => undefined };
-  };
-  return { spawn, calls };
+  const unref = vi.fn();
+  const child = Object.assign(new EventEmitter(), { unref });
+  const spawn = vi.fn<SpawnLike>().mockReturnValue(child);
+  return { spawn, child, unref };
 }
 
 describe('openSystemBrowser', () => {
-  it('opens OpenAI’s page with the platform’s opener', async () => {
-    for (const [platform, command] of [
-      ['darwin', 'open'],
-      ['linux', 'xdg-open'],
-    ] as const) {
-      const { spawn, calls } = stubSpawn();
-      expect(await openSystemBrowser(URL_OK, { platform, spawn })).toBe(true);
-      expect(calls).toHaveLength(1);
-      expect(calls[0].command).toBe(command);
-      expect(calls[0].args).toEqual([URL_OK]);
-      expect(calls[0].options).toMatchObject({
-        detached: true,
-        stdio: 'ignore',
-      });
-    }
+  it.each([
+    ['darwin', 'open'],
+    ['linux', 'xdg-open'],
+  ] as const)('uses the system opener on %s', async (platform, command) => {
+    const { spawn, child, unref } = stubSpawn();
+    const result = openSystemBrowser(URL_OK, { platform, spawn });
+    child.emit('exit', 0, null);
+    expect(await result).toBe(true);
+    expect(spawn).toHaveBeenCalledExactlyOnceWith(command, [URL_OK], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    expect(unref).toHaveBeenCalledOnce();
   });
 
   it('on Windows quotes the address for cmd, which would split it at "&"', async () => {
-    const { spawn, calls } = stubSpawn();
-    await openSystemBrowser(URL_OK, { platform: 'win32', spawn });
-    expect(calls[0].command).toBe('cmd');
-    expect(calls[0].args).toEqual(['/c', 'start', '""', `"${URL_OK}"`]);
-    expect(calls[0].options).toMatchObject({ windowsVerbatimArguments: true });
+    const { spawn, child } = stubSpawn();
+    const result = openSystemBrowser(URL_OK, { platform: 'win32', spawn });
+    child.emit('exit', 0, null);
+    expect(await result).toBe(true);
+    expect(spawn).toHaveBeenCalledExactlyOnceWith(
+      'cmd',
+      ['/c', 'start', '""', `"${URL_OK}"`],
+      { detached: true, stdio: 'ignore', windowsVerbatimArguments: true },
+    );
   });
 
   it('refuses any address that is not https on the sign-in host, spawning nothing', async () => {
-    const { spawn, calls } = stubSpawn();
+    const { spawn } = stubSpawn();
     for (const bad of [
       'http://auth.openai.com/x',
       'https://evil.example.com/x',
@@ -64,25 +63,88 @@ describe('openSystemBrowser', () => {
       await expect(
         openSystemBrowser(bad, { platform: 'darwin', spawn }),
       ).rejects.toThrow(/sign-in page/);
-    expect(calls).toHaveLength(0);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, true],
+    [7, false],
+  ])('uses status %s from a real child that exits after spawning', async (code, opened) => {
+    const spawned = vi.fn();
+    const spawn: SpawnLike = (_command, _args, options) => {
+      // No launcher, network or auth values reach the fixture subprocess.
+      const child = spawnProcess(
+        process.execPath,
+        ['-e', `setTimeout(() => process.exit(${code}), 150)`],
+        { detached: options.detached, stdio: options.stdio, env: {} },
+      );
+      child.once('spawn', spawned);
+      return child;
+    };
+    expect(await openSystemBrowser(URL_OK, { spawn })).toBe(opened);
+    expect(spawned).toHaveBeenCalledOnce();
   });
 
   it('reports false when the opener cannot start', async () => {
     const spawn: SpawnLike = () => {
-      throw new Error('ENOENT');
+      throw new Error('fixture spawn failure');
     };
-    expect(await openSystemBrowser(URL_OK, { platform: 'linux', spawn })).toBe(
-      false,
-    );
-    const onError: SpawnLike = () => ({
-      unref: () => undefined,
-      once: (_event, listener) => {
-        listener();
-      },
+    expect(await openSystemBrowser(URL_OK, { spawn })).toBe(false);
+    const adapter = stubSpawn();
+    const result = openSystemBrowser(URL_OK, { spawn: adapter.spawn });
+    adapter.child.emit('error', new Error('fixture spawn error'));
+    expect(await result).toBe(false);
+  });
+
+  it('does not claim success with an error-only spawn adapter', async () => {
+    const spawn: SpawnLike = () => ({
+      unref: vi.fn(),
+      once: vi.fn(),
     });
-    expect(
-      await openSystemBrowser(URL_OK, { platform: 'linux', spawn: onError }),
-    ).toBe(false);
+    expect(await openSystemBrowser(URL_OK, { spawn })).toBe(false);
+  });
+
+  it('reports false when the opener is terminated by a signal', async () => {
+    const { spawn, child } = stubSpawn();
+    const result = openSystemBrowser(URL_OK, { spawn });
+    child.emit('exit', null, 'SIGTERM');
+    expect(await result).toBe(false);
+  });
+
+  it('clears the deadline when the opener exits', async () => {
+    vi.useFakeTimers();
+    try {
+      const { spawn, child } = stubSpawn();
+      const result = openSystemBrowser(URL_OK, { spawn });
+      expect(vi.getTimerCount()).toBe(1);
+      child.emit('exit', 0, null);
+      expect(vi.getTimerCount()).toBe(0);
+      await expect(result).resolves.toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back after a bounded wait and safely handles late child events', async () => {
+    vi.useFakeTimers();
+    try {
+      const { spawn, child } = stubSpawn();
+      const result = openSystemBrowser(URL_OK, { spawn });
+      const resolved = vi.fn();
+      void result.then(resolved);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(resolved).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2950);
+      expect(await result).toBe(false);
+      expect(() =>
+        child.emit('error', new Error('late opener error')),
+      ).not.toThrow();
+      child.emit('exit', 0, null);
+      expect(resolved).toHaveBeenCalledExactlyOnceWith(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('has a command for every platform', () => {

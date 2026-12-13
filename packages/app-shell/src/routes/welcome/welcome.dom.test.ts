@@ -61,7 +61,11 @@ const stub = (configured = true) => {
     if (url.startsWith('/api/shell/templates'))
       return new Response(
         JSON.stringify({
-          result: { status: 'change_waiting', cardId: 'c1' },
+          result: {
+            status: 'change_waiting',
+            cardId: 'c1',
+            attempt: 'contacts:attempt',
+          },
         }),
       );
     if (url === '/api/shell/import')
@@ -78,8 +82,12 @@ const stub = (configured = true) => {
     );
   });
 };
-const mountStep3 = async (send: ReturnType<typeof vi.fn>, data = {}) => {
-  page.url = new URL('http://localhost/welcome?step=3');
+const mountStep3 = async (
+  send: ReturnType<typeof vi.fn>,
+  data = {},
+  search = '?step=3',
+) => {
+  page.url = new URL(`http://localhost/welcome${search}`);
   vi.stubGlobal('fetch', send);
   component = mount(Page, {
     target: document.body,
@@ -111,10 +119,13 @@ const dropOn = async (file: File) => {
   await settle();
 };
 
-it('step 3 shows exactly three option cards and no Skip, Start or Start fresh button', async () => {
+it('step 3 shows three choices without an outer card and no Skip, Start or Start fresh button', async () => {
   await mountStep3(stub());
+  const choices = document.querySelector('section[aria-label="Ways to start"]');
+  expect(choices?.closest('.smrt-app-shell__card')).toBeNull();
   const cards = [
-    ...document.querySelectorAll('.smrt-app-shell-welcome__option'),
+    ...(choices?.querySelectorAll('button.smrt-app-shell-welcome__option') ??
+      []),
   ];
   expect(cards.map((c) => c.querySelector('strong')?.textContent)).toEqual([
     'Import data',
@@ -188,6 +199,117 @@ it('choosing a file with the picker starts the import too', async () => {
   expect(navigation.goto).toHaveBeenCalledWith('/import');
 });
 
+it('acknowledges a workbook through onboarding, upload and accepted navigation, then links to the saved job if navigation fails', async () => {
+  const onboarding = Promise.withResolvers<Response>();
+  const upload = Promise.withResolvers<Response>();
+  const handoff = Promise.withResolvers<void>();
+  const fallback = stub();
+  const send = vi.fn((url: string) => {
+    if (url.startsWith('/api/shell/onboarding/complete'))
+      return onboarding.promise;
+    if (url === '/api/shell/import') return upload.promise;
+    return fallback(url);
+  });
+  await mountStep3(send);
+  await click(/^Import data/);
+  const file = new File(['x'], 'Quarterly budget.xlsx', { type: XLSX_TYPE });
+  await dropOn(file);
+
+  const progress = () =>
+    document.querySelector(
+      '[role="progressbar"][aria-label="Import progress"]',
+    );
+  expect(
+    document.querySelector('[role="status"]')?.textContent ?? '',
+  ).toContain('Starting import for Quarterly budget.xlsx');
+  expect(progress()).toBeTruthy();
+  expect(progress()?.hasAttribute('aria-valuenow')).toBe(false);
+  expect(
+    document.querySelector('[data-smrt-component="ImportProgress"]'),
+  ).toBeNull();
+  expect(button('Choose file')?.disabled).toBe(true);
+  expect(button(/Back$/)?.disabled).toBe(true);
+  expect(
+    document.querySelector<HTMLButtonElement>('nav button')?.disabled,
+  ).toBe(true);
+  expect(send).not.toHaveBeenCalledWith('/api/shell/import', expect.anything());
+
+  onboarding.resolve(new Response('{}'));
+  await vi.waitFor(() =>
+    expect(send).toHaveBeenCalledWith(
+      '/api/shell/import',
+      expect.objectContaining({ method: 'POST', body: file }),
+    ),
+  );
+  expect(progress()).toBeTruthy();
+  expect(navigation.goto).not.toHaveBeenCalled();
+  await dropOn(file);
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(1);
+
+  navigation.goto.mockImplementationOnce(() => handoff.promise);
+  upload.resolve(new Response(JSON.stringify({ import: {} }), { status: 202 }));
+  await vi.waitFor(() =>
+    expect(navigation.goto).toHaveBeenCalledWith('/import'),
+  );
+  expect(progress()).toBeTruthy();
+  handoff.reject(new Error('Navigation interrupted'));
+  await settle();
+
+  expect(progress()).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).toContain(
+    'Quarterly budget.xlsx was accepted.',
+  );
+  expect(document.querySelector('a[href="/import"]')?.textContent).toBe(
+    'Open import',
+  );
+  expect(button('Choose file')).toBeUndefined();
+  await dropOn(file);
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(1);
+});
+
+it('clears the pending state after a rejected upload and allows choosing the same file again', async () => {
+  const rejected = Promise.withResolvers<Response>();
+  const fallback = stub();
+  const send = vi.fn((url: string) => fallback(url));
+  await mountStep3(send);
+  await click(/^Import data/);
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error('Workbook picker did not render');
+  const file = new File(['x'], 'Retry.xlsx');
+  Object.defineProperty(input, 'files', { value: [file] });
+  send
+    .mockImplementationOnce(async () => new Response('{}'))
+    .mockImplementationOnce(() => rejected.promise);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  expect(document.querySelector('[role="progressbar"]')).toBeTruthy();
+  rejected.resolve(
+    new Response(
+      JSON.stringify({ error: 'The workbook could not be uploaded.' }),
+      { status: 400 },
+    ),
+  );
+  await settle();
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'The workbook could not be uploaded.',
+  );
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).not.toContain(
+    'Retry.xlsx',
+  );
+  expect(input.disabled).toBe(false);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  expect(navigation.goto).toHaveBeenCalledWith('/import');
+  expect(
+    send.mock.calls.filter(([url]) => url === '/api/shell/import'),
+  ).toHaveLength(2);
+});
+
 it('another file type gets a friendly inline error and starts nothing', async () => {
   const send = stub();
   await mountStep3(send);
@@ -198,6 +320,7 @@ it('another file type gets a friendly inline error and starts nothing', async ()
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
     'Choose an Excel workbook saved as .xlsx.',
   );
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
   expect(navigation.goto).not.toHaveBeenCalled();
 });
 
@@ -219,12 +342,117 @@ it('Choose a template lists the catalog; a detail view says what it creates; Add
   await settle(20);
   expect(send).toHaveBeenCalledWith(
     '/api/shell/templates',
-    expect.objectContaining({ body: JSON.stringify({ id: 'contacts' }) }),
+    expect.objectContaining({
+      body: JSON.stringify({ id: 'contacts', surface: 'welcome' }),
+    }),
   );
   expect(send).toHaveBeenCalledWith(
     '/api/shell/changes/apply',
-    expect.objectContaining({ method: 'POST' }),
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        expect: 'd1',
+        generation: 4,
+        welcomeAttempt: 'contacts:attempt',
+      }),
+    }),
   );
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/onboarding/complete?target=live',
+    expect.objectContaining({
+      body: JSON.stringify({ start: 'template', attempt: 'contacts:attempt' }),
+    }),
+  );
+  const requests = send.mock.calls.map(([url]) => url);
+  expect(requests.indexOf('/api/shell/changes/apply')).toBeLessThan(
+    requests.indexOf('/api/shell/onboarding/complete?target=live'),
+  );
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('refusing a template leaves onboarding open so the owner can choose a blank start', async () => {
+  const base = stub();
+  const send = vi.fn(async (url: string) => {
+    if (url === '/api/shell/templates' || url === '/api/shell/changes')
+      return new Response(
+        JSON.stringify({ count: 1, error: 'Other changes are waiting.' }),
+        { status: url.endsWith('templates') ? 409 : 200 },
+      );
+    return base(url);
+  });
+  await mountStep3(send);
+  await click(/^Choose a template/);
+  await click(/^Contacts/);
+  await click('Add to my app');
+  expect(document.body.textContent).toContain('Other changes are waiting.');
+  expect(document.querySelector('a[href="/changes"]')?.textContent).toBe(
+    'Changes waiting',
+  );
+  expect(
+    send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
+  ).toBe(false);
+  expect(navigation.goto).not.toHaveBeenCalled();
+
+  await click(/Back$/);
+  await click(/^Start blank/);
+  expect(
+    send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
+  ).toBe(true);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('reopens the exact pending template after a reload and finishes without applying twice', async () => {
+  const base = stub();
+  const send = vi.fn(async (url: string) => {
+    if (url === '/api/shell/templates')
+      return Response.json({
+        result: { status: 'applied', attempt: 'contacts:attempt' },
+      });
+    return base(url);
+  });
+  await mountStep3(send, { pendingTemplate: 'contacts' }, '');
+  expect(document.body.textContent).toContain('What this creates');
+  expect(document.body.textContent).toContain('Name, Email');
+  await click('Add to my app');
+  expect(
+    send.mock.calls.some(([url]) => url === '/api/shell/changes/apply'),
+  ).toBe(false);
+  expect(
+    send.mock.calls.some(([url]) => url.includes('/onboarding/complete')),
+  ).toBe(true);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it.each([
+  ['on reload', '', null],
+  ['after Connect AI', '?step=2', /^Continue.*→$/],
+  ['after Back', '', /Back$/],
+] as const)('finishes a verified published template absent from the catalog %s', async (_route, search, navigate) => {
+  const send = stub();
+  await mountStep3(
+    send,
+    {
+      templates: [],
+      pendingTemplate: 'contacts',
+      publishedTemplateAttempt: 'contacts:attempt',
+    },
+    search,
+  );
+  if (navigate) await click(navigate);
+  expect(button('Continue')).toBeDefined();
+  await click('Continue');
+  expect(send).toHaveBeenCalledWith(
+    '/api/shell/onboarding/complete?target=live',
+    expect.objectContaining({
+      body: JSON.stringify({ start: 'template', attempt: 'contacts:attempt' }),
+    }),
+  );
+  expect(
+    send.mock.calls.some(
+      ([url]) =>
+        url === '/api/shell/templates' || url === '/api/shell/changes/apply',
+    ),
+  ).toBe(false);
   expect(navigation.goto).toHaveBeenCalledWith('/');
 });
 
@@ -251,7 +479,7 @@ it('Start blank finishes into the app, opens the assistant and asks it to open t
   await click(/^Start blank/);
   expect(send).toHaveBeenCalledWith(
     '/api/shell/onboarding/complete?target=live',
-    expect.objectContaining({ body: JSON.stringify({ start: 'fresh' }) }),
+    expect.objectContaining({ body: JSON.stringify({ start: 'blank' }) }),
   );
   expect(send).not.toHaveBeenCalledWith('/api/shell/import', expect.anything());
   expect(navigation.goto).toHaveBeenCalledWith('/');

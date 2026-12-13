@@ -607,14 +607,59 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     expect(screen.queryByRole('button', { name: /Ollama/ })).toBeNull();
   });
 
-  it('the ChatGPT button starts the existing sign-in', async () => {
-    const api = simpleClient(state());
-    const user = userEvent.setup();
-    show(api);
-    await user.click(
+  it.each([
+    true,
+    false,
+  ])('waits for verified sign-in before reporting readiness (browser opened: %s)', async (opened) => {
+    const info = state();
+    const api = simpleClient(info);
+    const authorizationUrl = 'https://auth.openai.com/fixture';
+    vi.mocked(api.state).mockImplementation(async () => structuredClone(info));
+    vi.mocked(api.startChatGPT).mockImplementation(async () => {
+      info.chatgpt.signingIn = true;
+      return opened ? { opened } : { opened, authorizationUrl };
+    });
+    vi.mocked(api.choose).mockImplementation(async () => {
+      info.engine = 'chatgpt';
+      info.configured = true;
+    });
+    const onchange = vi.fn();
+    render(ConnectAi, {
+      client: api,
+      presentation: 'compact',
+      apiKeyHref: '/settings',
+      onchange,
+      pollMs: 250,
+    });
+    await userEvent.click(
       await screen.findByRole('button', { name: 'Continue with ChatGPT' }),
     );
-    expect(api.startChatGPT).toHaveBeenCalled();
+    const linkName = /Open the ChatGPT sign-in page/;
+    if (opened) {
+      expect(
+        await screen.findByText(
+          /Finish signing in with ChatGPT in your browser/,
+        ),
+      ).toBeVisible();
+      expect(screen.queryByRole('link', { name: linkName })).toBeNull();
+    } else {
+      expect(
+        await screen.findByRole('link', { name: linkName }),
+      ).toHaveAttribute('href', authorizationUrl);
+      expect(
+        await screen.findByText(/Open the ChatGPT sign-in page below/),
+      ).toBeVisible();
+    }
+    expect(api.choose).not.toHaveBeenCalled();
+    expect(onchange).toHaveBeenLastCalledWith(info, false);
+
+    info.chatgpt = { signedIn: true, signingIn: false };
+    await waitFor(() => expect(onchange).toHaveBeenLastCalledWith(info, true));
+    expect(api.choose).toHaveBeenCalledExactlyOnceWith(
+      'chatgpt',
+      expect.any(AbortSignal),
+    );
+    expect(screen.queryByRole('link', { name: linkName })).toBeNull();
   });
 
   it('keeps the full list for a host that cannot list local servers', async () => {

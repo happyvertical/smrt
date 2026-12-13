@@ -104,7 +104,14 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   30 active minutes. Resume adds bounded token/time allowance, capped at
   1.2 million tokens/90 minutes; cancel is final. Usage off and a disconnected
   assistant engine refuse before consuming the upload. Provider error text is
-  never displayed or logged by the import service.
+  never displayed or logged by the import service. The saved failure state keeps
+  an allowlisted category for an evidenced network error, timeout, rejected
+  credentials, usage limit or missing setup. Provider failures whose structured
+  cause is unavailable, including generic adapter failures, mixed inference
+  chain failures and older connection notices, show generic planning recovery.
+  A missing reply stays generic. Invalid plans can name the safe formula or
+  mapping distinction without quoting the model's proposed labels. Repair
+  feedback stays private, and a retry uses the existing uploaded workbook.
 
 Tests: `src/engine/import-target.test.ts` runs tiny and realistic (42 orders,
 eight customers, title block, text order numbers/year) generated business workbooks
@@ -114,7 +121,11 @@ refusal, hidden provenance, and 10,000-row load/publish rehearsal.
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
 owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
 covers picker/refusals, progress/controls, label-only proof review and settings.
-Welcome's DOM test covers completing onboarding directly into `/import`.
+Welcome acknowledges the selected filename while onboarding and upload run.
+An accepted upload goes to `/import`, where the running planning step names
+the AI work. If navigation from Welcome fails, its recovery link opens the
+accepted import. Welcome's DOM test covers this handoff and retry after a
+rejected upload.
 All run under package `test` on Node 26/in-process SQLite or Svelte 5/jsdom.
 New capability: no bug-fix base comparison; browser visual QA belongs to integration.
 

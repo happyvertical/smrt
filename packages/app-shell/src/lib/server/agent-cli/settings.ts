@@ -58,6 +58,10 @@ export interface AssistantPreferences {
   engine?: AssistantEngine;
   chatgptModel?: string;
   onboarding?: OnboardingOutcome;
+  onboardingStart?: 'blank';
+  /** Server-issued identity of the Welcome template operation still in progress. */
+  onboardingTemplate?: string;
+  completedOnboardingTemplate?: string;
   /**
    * Which copy of the app the owner is looking at while a draft is open
    * (`live` or `draft`). Written at USER scope (per owner) by `view.ts`; the
@@ -80,6 +84,15 @@ const issue = (path: string, message: string) => ({
   code: 'invalid_setting',
   message,
 });
+
+export function isWelcomeTemplateAttempt(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9][a-z0-9-]{0,39}:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(
+      value,
+    )
+  );
+}
 
 export function validateAssistantPreferences(payload: unknown) {
   if (payload === null || payload === undefined)
@@ -114,6 +127,15 @@ export function validateAssistantPreferences(payload: unknown) {
             `onboarding is one of ${ONBOARDING_OUTCOMES.join(', ')}`,
           ),
         );
+    } else if (member === 'onboardingStart') {
+      if (value === 'blank') canonical.onboardingStart = value;
+      else issues.push(issue(member, 'onboardingStart is blank'));
+    } else if (
+      member === 'onboardingTemplate' ||
+      member === 'completedOnboardingTemplate'
+    ) {
+      if (isWelcomeTemplateAttempt(value)) canonical[member] = value;
+      else issues.push(issue(member, 'invalid onboarding template attempt'));
     } else if (member === 'theme') {
       if (isThemePreset(value)) canonical.theme = value;
       else issues.push(issue(member, 'theme is a built-in theme preset'));
@@ -212,6 +234,9 @@ export interface AssistantSettings {
   engine: AssistantEngine;
   /** `null` until onboarding is finished or skipped. */
   onboarding: OnboardingOutcome | null;
+  onboardingStart: 'blank' | null;
+  onboardingTemplate: string | null;
+  completedOnboardingTemplate: string | null;
   /** The owner's ChatGPT model choice, `null` = the catalog's first. */
   chatgptModel: string | null;
   /** The owner's saved look; `null` = the product default / the computer's scheme. */
@@ -231,15 +256,18 @@ export function createAssistantSettings(
   });
   return {
     async read(): Promise<AssistantSettings> {
-      const prefs = merged(
-        await (await store()).load(
-          ASSISTANT_PREFERENCE_KIND,
-          ASSISTANT_PREFERENCE_SURFACE,
-        ),
+      const state = await (await store()).load(
+        ASSISTANT_PREFERENCE_KIND,
+        ASSISTANT_PREFERENCE_SURFACE,
       );
+      const prefs = merged(state);
+      const app = state.tenant.payload as AssistantPreferences | null;
       return {
         engine: prefs.engine ?? 'api',
         onboarding: prefs.onboarding ?? null,
+        onboardingStart: app?.onboardingStart ?? null,
+        onboardingTemplate: app?.onboardingTemplate ?? null,
+        completedOnboardingTemplate: app?.completedOnboardingTemplate ?? null,
         chatgptModel: prefs.chatgptModel ?? null,
         theme: prefs.theme ?? null,
         colorScheme: prefs.colorScheme ?? null,

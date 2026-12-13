@@ -7,6 +7,7 @@ import {
 } from '@happyvertical/smrt-core';
 import {
   type AssistantTurnOptions,
+  AssistantTurnUserError,
   runAssistantTurn,
 } from './assistant-turn.js';
 import type { AssistantTurnTracking } from './turn-tracking.js';
@@ -46,6 +47,7 @@ export async function runWorkflowStepTurn(
     });
   await assertClaim();
   let failure: unknown;
+  let failureCode: string | undefined;
   const turn = runAssistantTurn({
     ...options,
     principal: { ...options.principal, allowedTools: [] },
@@ -64,6 +66,8 @@ export async function runWorkflowStepTurn(
   let result: Awaited<ReturnType<typeof turn.next>>;
   do {
     result = await turn.next();
+    if (!result.done && result.value.type === 'error')
+      failureCode = result.value.code;
   } while (!result.done);
   await assertClaim();
   const parent = await getAiRun(
@@ -73,6 +77,11 @@ export async function runWorkflowStepTurn(
   if (parent && parent.status !== 'running') throw aiRunStoppedError(parent);
   if (failure) throw failure;
   options.signal?.throwIfAborted();
+  if (failureCode && failureCode !== 'internal_error')
+    throw new AssistantTurnUserError(
+      'The workflow planning turn did not finish.',
+      failureCode,
+    );
   if (!['stop', 'no_tools'].includes(result.value.stoppedReason))
     throw new Error('The workflow planning turn did not finish.');
   return result.value.content;

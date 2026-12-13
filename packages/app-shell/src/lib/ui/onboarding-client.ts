@@ -131,6 +131,14 @@ export function createLocalizedOnboardingClient(
     post('/api/shell/onboarding/engine', { engine }, doFetch);
   const completeFresh = (doFetch: Fetch = fetch) =>
     post('/api/shell/onboarding/complete', { start: 'fresh' }, doFetch);
+  const completeBlank = (doFetch: Fetch = fetch) =>
+    post('/api/shell/onboarding/complete', { start: 'blank' }, doFetch);
+  const completeTemplate = (attempt: string, doFetch: Fetch = fetch) =>
+    post(
+      '/api/shell/onboarding/complete',
+      { start: 'template', attempt },
+      doFetch,
+    );
   const skipOnboarding = (doFetch: Fetch = fetch) =>
     post('/api/shell/onboarding/skip', {}, doFetch);
 
@@ -139,11 +147,18 @@ export function createLocalizedOnboardingClient(
     pathname: string;
     modelCount: number;
     onboarding: 'fresh' | 'skipped' | null;
+    templatePending?: boolean;
+    waitingChanges?: boolean;
   }): boolean {
+    if (
+      input.pathname === '/changes' &&
+      (input.templatePending || input.waitingChanges)
+    )
+      return false;
     return (
-      input.onboarding === null &&
-      input.modelCount === 0 &&
-      !NO_WELCOME.test(input.pathname)
+      !NO_WELCOME.test(input.pathname) &&
+      (input.templatePending === true ||
+        (input.onboarding === null && input.modelCount === 0))
     );
   }
   function createShellConnectAiClient(options: {
@@ -224,6 +239,8 @@ export function createLocalizedOnboardingClient(
     chooseChatGPTModel,
     chooseEngine,
     completeFresh,
+    completeBlank,
+    completeTemplate,
     skipOnboarding,
     needsWelcome,
     createShellConnectAiClient,
@@ -238,6 +255,8 @@ export const {
   chooseChatGPTModel,
   chooseEngine,
   completeFresh,
+  completeBlank,
+  completeTemplate,
   skipOnboarding,
   needsWelcome,
   createShellConnectAiClient,

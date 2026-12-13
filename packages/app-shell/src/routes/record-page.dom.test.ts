@@ -66,6 +66,48 @@ const byText = (text: string) =>
   buttons().find((b) => b.textContent?.trim() === text);
 
 describe('record page', () => {
+  it('links a readable reference in the read view and keeps the edit selector', async () => {
+    page({
+      model: 'Order',
+      record: { id: 'o1', customer: ada.id, placed: null },
+      references: { Customer: [ada] },
+      referenceLinks: {
+        customer: { href: '/m/Customer/c1', label: 'Ada Lovelace' },
+      },
+      related: [],
+      relatedReferences: {},
+    });
+    await tick();
+    const link = () => container.querySelector('dd a');
+    expect(link()?.getAttribute('href')).toBe('/m/Customer/c1');
+    expect(link()?.textContent).toBe('Ada Lovelace');
+    byText('Edit')?.click();
+    await tick();
+    expect(link()).toBeNull();
+    const select = container.querySelector('select');
+    expect(select?.value).toBe(ada.id);
+    expect(select?.selectedOptions[0].textContent?.trim()).toBe('Ada Lovelace');
+    byText('Cancel')?.click();
+    await tick();
+    expect(link()?.getAttribute('href')).toBe('/m/Customer/c1');
+  });
+
+  it('shows plain text, existing labels and a null placeholder without a verified link', async () => {
+    page({
+      model: 'Order',
+      record: { id: 'o1', customer: ada.id, placed: null },
+      references: { Customer: [ada] },
+      related: [],
+      relatedReferences: {},
+    });
+    await tick();
+    expect(container.querySelector('dd a')).toBeNull();
+    expect(container.querySelector('dl')?.textContent).toContain(
+      'Ada Lovelace',
+    );
+    expect(container.querySelector('dl')?.textContent).toContain('—');
+  });
+
   it('titles the page by the name, shows a read view, and Edit opens the form', async () => {
     page({
       model: 'Customer',

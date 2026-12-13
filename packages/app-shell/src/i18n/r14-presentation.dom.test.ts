@@ -154,12 +154,33 @@ it('renders tagged owner quota and rate notices and keeps identical untagged tex
   );
 });
 
-const engineNote =
-  'Codex could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.';
+const neutralPlanningFailure = {
+  en: 'The AI could not finish planning this import.',
+  es: 'La IA no pudo terminar de planificar esta importación.',
+  settings: false,
+};
 it.each([
-  ['engine_connection', 'Codex no pudo planificar esta importación'],
-  [undefined, engineNote],
-])('resolves only a stock workbook engine failure (%s)', async (noteReason, expected) => {
+  { noteReason: 'engine_connection', ...neutralPlanningFailure },
+  { noteReason: undefined, ...neutralPlanningFailure },
+  {
+    noteReason: 'engine_transport',
+    en: 'Check your network connection',
+    es: 'Comprueba tu conexión a la red',
+    settings: false,
+  },
+  {
+    noteReason: 'engine_auth',
+    en: 'Check your AI sign-in or API key',
+    es: 'Comprueba tu sesión o tu clave de API',
+    settings: true,
+  },
+])('localizes a safe workbook planning failure ($noteReason)', async ({
+  noteReason,
+  en,
+  es,
+  settings,
+}) => {
+  const providerNote = 'Private provider detail from https://fixture.invalid';
   const setLocale = await render(ImportPage, {
     data: {
       current: {
@@ -167,17 +188,23 @@ it.each([
         status: 'failed',
         state: 'failed',
         reason: 'engine',
-        note: engineNote,
+        note: providerNote,
         noteReason,
         engine: 'Codex',
       },
       changes: null,
     },
   });
-  expect(target.textContent).toContain(engineNote);
+  expect(target.textContent).toContain(en);
+  expect(target.textContent).toContain('Your workbook is saved.');
+  expect(target.textContent).not.toContain(providerNote);
   await setLocale();
-  expect(target.textContent).toContain(expected);
-  expect(target.querySelector('a[href="/settings/assistant"]')).not.toBeNull();
+  expect(target.textContent).toContain(es);
+  expect(target.textContent).toContain('Tu libro de trabajo está guardado.');
+  expect(target.textContent).not.toContain(providerNote);
+  expect(!!target.querySelector('a[href="/settings/assistant"]')).toBe(
+    settings,
+  );
 });
 
 it.each([

@@ -48,7 +48,10 @@ export const ASSISTANT_ENGINES = [
 export type AssistantEngineId = InferenceEngineId;
 
 /** `GET /api/assistant/status`. Never carries a key, provider or endpoint. */
-export type AssistantStatus = InferenceEngineStatus;
+export type AssistantStatus = InferenceEngineStatus & {
+  /** First-run Start blank is ready to open a product-owned greeting. */
+  setupPending?: true;
+};
 
 /** Body of a 503 when the assistant cannot run (not a crash). */
 export interface AssistantUnavailable extends AssistantStatus {
@@ -64,6 +67,8 @@ export interface ThreadMessage {
   seq: number;
   role: 'user' | 'assistant' | 'tool';
   content: string;
+  /** A greeting created by the app when the owner chose Start blank. */
+  source?: 'blank-setup';
   /** An assistant message that stands for the "changes waiting" block. */
   block?: 'changes';
   /** Tool messages: what the chip shows. */

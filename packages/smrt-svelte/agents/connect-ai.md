@@ -68,12 +68,15 @@ link and legal note remain visible. ChatGPT sign-out leaves the selected engine
 unconfigured; it never silently selects another billing path.
 
 Desktop hosts may use inference's `openSystemBrowser` as `openBrowser`; the URL
-is checked by `isChatGPTAuthorizationUrl` before opening. Without it, a normal
-new-tab link is returned. The component polls only while sign-in is running,
-refreshes on focus, serializes its requests and aborts/reclaims the timer and
-listener on unmount. Hosts can supply `initialState` from a load function and
-an injected client for tests/other authenticated transports. Browser entries
-import inference contracts as types only; Node APIs stay on `./connect-ai/server`.
+is checked by `isChatGPTAuthorizationUrl` before opening. The opener confirms
+launch only if the system command exits successfully within three seconds.
+If the command fails, is still running at the deadline, or the host supplies no
+opener, the first response includes the manual new-tab link. The component polls
+only while sign-in is running, refreshes on focus, serializes its requests and
+cleans up the timer and listener on unmount. Hosts can supply `initialState` from
+a load function and an injected client for tests or other authenticated
+transports. Browser entries import inference contracts as types only. Node APIs
+stay on `./connect-ai/server`.
 
 ## Validation design
 

@@ -1,9 +1,11 @@
+import { EventEmitter } from 'node:events';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setRuntimeExposureGate } from '@happyvertical/smrt-core/runtime-exposure';
 import {
   type ChatGPTPlanStatus,
   createAgentCliService,
+  openSystemBrowser,
 } from '@happyvertical/smrt-inference/server';
 import {
   fakeDeps,
@@ -249,6 +251,33 @@ describe('Connect AI route over inference APIs', () => {
       engine: 'chatgpt',
       configured: false,
     });
+  });
+
+  it('returns the fallback link on the first failed desktop launch', async () => {
+    const { authorize, binding, setPlan } = setup();
+    const authorizationUrl = 'https://auth.openai.com/fixture';
+    vi.mocked(binding.chatgpt.start).mockImplementation(async () => {
+      setPlan({ signedIn: false, signingIn: true });
+      return { authorizationUrl };
+    });
+    const openBrowser = vi.fn((url: string) =>
+      openSystemBrowser(url, {
+        spawn: () => {
+          const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
+          queueMicrotask(() => child.emit('exit', 1, null));
+          return child;
+        },
+      }),
+    );
+    const routes = mountConnectAiRoutes({ authorize, openBrowser });
+
+    const first = await routes.POST(event({ action: 'chatgpt-start' }));
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ opened: false, authorizationUrl });
+
+    const pending = await routes.POST(event({ action: 'chatgpt-start' }));
+    expect(await pending.json()).toEqual({ opened: false, authorizationUrl });
+    expect(openBrowser).toHaveBeenCalledExactlyOnceWith(authorizationUrl);
   });
 
   it('validates the sign-in destination before handing it to a desktop browser', async () => {

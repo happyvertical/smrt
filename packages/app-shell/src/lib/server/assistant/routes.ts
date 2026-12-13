@@ -4,6 +4,7 @@
 //   GET  /api/assistant/status            -> AssistantStatus
 //   GET  /api/assistant/threads           -> { threads: ThreadSummary[] }
 //   GET  /api/assistant/threads/<id>      -> { thread, messages: ThreadMessage[] }
+//   POST /api/assistant/turn  { setup: 'blank' } -> { thread, messages } or 204
 //   POST /api/assistant/turn  { message, threadId? }
 //        -> text/event-stream, `event: turn`, data = TurnEvent (events.ts);
 //           503 { type: 'unavailable', configured: false, code, error } when
@@ -21,10 +22,15 @@ import type {
 } from '../../assistant/events.ts';
 import { tokenCredentials } from '../agent-cli/credentials.ts';
 import { type AgentCliStatus, locateCli } from '../agent-cli/detect.ts';
-import { agentCliDeps, cliStatus } from '../agent-cli/service.ts';
+import {
+  agentCliDeps,
+  asSettingsOwner,
+  assistantSettings,
+  cliStatus,
+} from '../agent-cli/service.ts';
 import type { AgentTool } from '../agent-cli/tools.ts';
 import { beginCardComment, changesState, endCardComment } from '../changes.ts';
-import { dataRoot, shellProfile } from '../host.ts';
+import { dataRoot, getHost, shellProfile } from '../host.ts';
 import {
   errorResponse,
   HttpError,
@@ -41,8 +47,11 @@ import type { holdForUser } from './hold.ts';
 import { type AssistantModelFactory, createAiModelFactory } from './model.ts';
 import { withRevision } from './scope.ts';
 import {
+  createSetupThread,
   createThread,
+  findSetupThread,
   getThread,
+  hasAssistantThread,
   listThreads,
   viewMessages,
 } from './threads.ts';
@@ -107,6 +116,38 @@ function guard(handler: (event: EventLike) => Promise<Response>) {
   };
 }
 
+async function choseBlankSetup(owner: Principal): Promise<boolean> {
+  const settings = await asSettingsOwner(owner, () =>
+    assistantSettings().read(),
+  );
+  return (
+    settings.onboarding === 'fresh' && settings.onboardingStart === 'blank'
+  );
+}
+
+async function isBlankApp(): Promise<boolean> {
+  return Object.keys((await getHost()).def.models).length === 0;
+}
+
+function setupTurn(owner: Principal): Promise<Response> {
+  return runAs(owner, async () => {
+    if (!(await choseBlankSetup(owner)))
+      throw new HttpError(409, 'Complete Start blank first.');
+    const thread =
+      (await findSetupThread(owner)) ??
+      ((await isBlankApp()) ? await createSetupThread(owner) : null);
+    if (!thread) return new Response(null, { status: 204 });
+    return json({
+      thread: {
+        id: thread.id,
+        title: thread.title,
+        updatedAt: String(thread.updatedAt),
+      },
+      messages: await viewMessages(thread.id as string),
+    });
+  });
+}
+
 export function mountAssistantRoutes(
   options: AssistantRoutesOptions = {},
 ): AssistantRoutes {
@@ -121,12 +162,21 @@ export function mountAssistantRoutes(
   return {
     status: guard(async (event) => {
       const owner = await ownerOf(event);
-      return json(
-        await statusFor(await engineOf(owner), owner, {
-          config: options,
-          cliStatus: statusOfCli,
-        }),
+      const status = await statusFor(await engineOf(owner), owner, {
+        config: options,
+        cliStatus: statusOfCli,
+      });
+      const setupPending = await runAs(
+        owner,
+        async () =>
+          (await choseBlankSetup(owner)) &&
+          !(await hasAssistantThread(owner.id)) &&
+          (await isBlankApp()),
       );
+      return json({
+        ...status,
+        ...(setupPending ? { setupPending: true } : {}),
+      });
     }),
 
     threads: guard(async (event) => {
@@ -151,6 +201,11 @@ export function mountAssistantRoutes(
     turn: guard(async (event) => {
       const owner = await ownerOf(event);
       const body = await readJson(event.request);
+      if ('setup' in body) {
+        if (body.setup !== 'blank' || Object.keys(body).length !== 1)
+          throw new HttpError(400, 'invalid setup request');
+        return setupTurn(owner);
+      }
       const message =
         typeof body.message === 'string' ? body.message.trim() : '';
       if (!message) throw new HttpError(400, '`message` must be some text');

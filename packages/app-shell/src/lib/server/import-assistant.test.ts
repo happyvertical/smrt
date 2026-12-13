@@ -1,9 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
   createTrackedAiClient,
   getAiRun,
   getRunTrajectory,
+  InferenceUnavailableError,
 } from '@happyvertical/smrt-core';
 import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import { resolvePrompt } from '@happyvertical/smrt-prompts';
@@ -11,7 +13,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { businessWorkbook } from '../../../test-support/import-workbook.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
 import { setChatGPTConnection } from './chatgpt.ts';
-import { createImportAssistant } from './import-assistant.ts';
+import {
+  createImportAssistant,
+  importPlanFailure,
+} from './import-assistant.ts';
 import { importPlanPrompt } from './import-workflow.ts';
 import { installShellInference } from './inference.ts';
 import { createShellMcpServer } from './mcp-server.ts';
@@ -204,4 +209,40 @@ it('refuses a disconnected chosen engine with plain connection instructions', as
   await expect(
     createImportAssistant({ db: h.db, root: h.dir }).ready(h.owner),
   ).rejects.toThrow(/Sign in with ChatGPT/);
+});
+
+it('keeps a typed timeout and revoked AI session distinct from ambiguous failures', () => {
+  const timeout = Object.assign(new Error('Private upstream details'), {
+    code: 'ETIMEDOUT',
+  });
+  expect(importPlanFailure(timeout, 'api')).toBe('engine_timeout');
+  expect(
+    importPlanFailure(
+      new AssistantTurnUserError(
+        'Private upstream details',
+        'chatgpt_session_revoked',
+      ),
+      'chatgpt',
+    ),
+  ).toBe('engine_auth');
+  expect(
+    importPlanFailure(
+      new InferenceUnavailableError({ reason: 'unconfigured' }),
+      'chatgpt',
+    ),
+  ).toBe('engine_setup');
+  const exhausted = Object.assign(
+    new Error('Private upstream details', { cause: timeout }),
+    { code: 'INFERENCE_EXHAUSTED' },
+  );
+  expect(importPlanFailure(exhausted, 'api')).toBe('engine_unknown');
+  expect(
+    importPlanFailure(
+      new AssistantTurnUserError(
+        'Private upstream details',
+        'chatgpt_unavailable',
+      ),
+      'chatgpt',
+    ),
+  ).toBe('engine_unknown');
 });
