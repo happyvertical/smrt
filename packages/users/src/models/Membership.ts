@@ -189,12 +189,45 @@ export class Membership extends SmrtObject implements MembershipContract {
     if (!userId || !tenantId) return;
     // Same executor as the membership write, so both commit or neither does.
     await withSystemContext(async () => {
-      const sessions = await SessionCollection.create({
+      const collectionOptions = {
         db: this.db,
         _reuseInitializedDb: true,
         _deferRuntimeInitialization: true,
-      });
+      };
+      const sessions = await SessionCollection.create(collectionOptions);
       await sessions.revokeUserTenantSessions(userId, tenantId);
+      const [
+        { MembershipCollection },
+        { TenantCollection },
+        { PermissionResolver },
+      ] = await Promise.all([
+        import('../collections/MembershipCollection.js'),
+        import('../collections/TenantCollection.js'),
+        import('../services/PermissionResolver.js'),
+      ]);
+      const tenants = await TenantCollection.create(collectionOptions);
+      const descendantIds = await tenants.getDescendantIds(tenantId);
+      if (descendantIds.length === 0) return;
+      const memberships = await MembershipCollection.create(collectionOptions);
+      const resolver = await PermissionResolver.create(collectionOptions, {
+        ancestorReadPolicy: null,
+      });
+      for (const descendantId of descendantIds) {
+        const direct = await memberships.findByUserAndTenant(
+          userId,
+          descendantId,
+        );
+        if (direct?.isActive()) continue;
+        if (!direct) {
+          const inherited = await resolver.resolvePermissions(
+            userId,
+            descendantId,
+            { membership: null },
+          );
+          if (inherited.membershipId !== null) continue;
+        }
+        await sessions.revokeUserTenantSessions(userId, descendantId);
+      }
     });
   }
 

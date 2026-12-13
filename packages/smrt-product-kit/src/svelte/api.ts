@@ -73,6 +73,11 @@ export interface SupportApiOptions {
    * once. Default true. Set false for products that require sign-in.
    */
   allowGuest?: boolean;
+  /**
+   * Expose voice-note reporting, replies, and draft transcription. Default true.
+   * Set false when talking to `createSupportSurface`, which is text/screenshot only.
+   */
+  voiceNotes?: boolean;
 }
 
 /** An error from the support routes. `message` is safe to show. */
@@ -184,6 +189,7 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
     (options.fetch ?? globalThis.fetch)(input, init);
   const store = options.tokenStore ?? createDefaultTokenStore(base);
   const allowGuest = options.allowGuest ?? true;
+  const voiceNotes = options.voiceNotes ?? true;
 
   async function send(
     method: string,
@@ -258,7 +264,7 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
   }
 
   return {
-    supportsVoiceReports: true,
+    ...(voiceNotes ? { supportsVoiceReports: true } : {}),
     async status() {
       const res = await send('GET', '/status');
       if (!res.ok) throw await toError(res);
@@ -270,9 +276,13 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         submissionId: input.submissionId ?? newSupportId('sub'),
       });
     },
-    transcribe(voiceNote) {
-      return call('POST', '/transcribe', voiceNote);
-    },
+    ...(voiceNotes
+      ? {
+          transcribe(voiceNote) {
+            return call('POST', '/transcribe', voiceNote);
+          },
+        }
+      : {}),
     list(query = {}) {
       const params = new URLSearchParams();
       for (const [key, value] of Object.entries(query))
@@ -290,12 +300,16 @@ export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
         { body, messageId: messageId ?? newSupportId('msg') },
       );
     },
-    replyWithVoice(submissionId, body, voiceNote, messageId) {
-      return call(
-        'POST',
-        `/requests/${encodeURIComponent(submissionId)}/messages`,
-        { body, voiceNote, messageId: messageId ?? newSupportId('msg') },
-      );
-    },
+    ...(voiceNotes
+      ? {
+          replyWithVoice(submissionId, body, voiceNote, messageId) {
+            return call(
+              'POST',
+              `/requests/${encodeURIComponent(submissionId)}/messages`,
+              { body, voiceNote, messageId: messageId ?? newSupportId('msg') },
+            );
+          },
+        }
+      : {}),
   };
 }

@@ -75,4 +75,59 @@ describe('SupportCenter', () => {
     await rejected;
     expect(api.submit).not.toHaveBeenCalled();
   });
+
+  it('omits voice-note and transcribe controls when using its default createSupportApi client', async () => {
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/status')) {
+          return new Response(JSON.stringify({ enabled: true }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (
+          url.endsWith('/requests') &&
+          (!init?.method || init.method === 'GET')
+        ) {
+          return new Response(JSON.stringify({ submissions: [] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.endsWith('/requests') && init?.method === 'POST') {
+          const body = JSON.parse(String(init.body));
+          expect(body.voiceNote).toBeUndefined();
+          return new Response(
+            JSON.stringify({
+              submissionId: body.submissionId,
+              caseNumber: 'CASE-1',
+              status: 'received',
+            }),
+            { status: 201, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ error: 'not_found' }), {
+          status: 404,
+        });
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      render(SupportCenter, { basePath: '/api/support' });
+      const textarea = await screen.findByLabelText(/what happened/i);
+      expect(screen.queryByText(/voice/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: /transcribe/i })).toBeNull();
+      await userEvent.type(textarea, 'Something broke in support center');
+      await userEvent.click(
+        screen.getByRole('button', { name: /send report/i }),
+      );
+      await screen.findByText(/CASE-1/);
+      expect(
+        fetchMock.mock.calls.some(([u]) => String(u).endsWith('/transcribe')),
+      ).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

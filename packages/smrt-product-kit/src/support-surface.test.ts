@@ -402,4 +402,29 @@ describe('support surface', () => {
       { id: 'support-help', label: 'Help', href: '/help' },
     ]);
   });
+
+  it('omits voice-note and transcribe capabilities when voiceNotes is false', async () => {
+    const { surface } = host();
+    const api = createSupportApi({
+      basePath: '/api/support',
+      allowGuest: false,
+      voiceNotes: false,
+      fetch: async (input, init) => {
+        const url = new URL(String(input), 'https://app.example');
+        return surface.rest(new Request(url, init), {
+          path: url.pathname.slice('/api/support'.length),
+          context: ada,
+        });
+      },
+    });
+    expect(api.supportsVoiceReports).toBeUndefined();
+    expect(api.transcribe).toBeUndefined();
+    expect(api.replyWithVoice).toBeUndefined();
+    const submitted = await api.submit({
+      submissionId: 'text-only-1',
+      category: 'bug',
+      description: 'Text report against createSupportSurface',
+    });
+    expect(submitted.submissionId).toBe('text-only-1');
+  });
 });

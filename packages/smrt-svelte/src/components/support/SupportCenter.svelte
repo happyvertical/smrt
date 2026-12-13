@@ -31,9 +31,11 @@ let {
 }: SupportCenterProps = $props();
 const { t } = useI18n();
 
-// Signed-in people only: never fall back to a guest session.
+// Signed-in people only: never fall back to a guest session, and
+// `createSupportSurface` exposes text/screenshot routes without voice/transcribe.
 const client: SupportApi = untrack(
-  () => api ?? createSupportApi({ basePath, allowGuest: false }),
+  () =>
+    api ?? createSupportApi({ basePath, allowGuest: false, voiceNotes: false }),
 );
 const host = {
   call: supportOperationCall(client),

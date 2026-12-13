@@ -237,4 +237,61 @@ describe('losing a membership revokes that tenant’s sessions', () => {
       expect(await status(id)).toBe(SessionStatus.ACTIVE);
     },
   );
+
+  it('revokes inherited descendant-tenant sessions when an ancestor membership ends, while preserving direct memberships', async () => {
+    const tenants = await TenantCollection.create(options);
+    const roles = await RoleCollection.create(options);
+    const child = await tenants.create({
+      name: 'Child',
+      parentTenantId: tenantId,
+    });
+    await child.save();
+    const childId = child.id as string;
+    const directChild = await tenants.create({
+      name: 'Direct Child',
+      parentTenantId: tenantId,
+    });
+    await directChild.save();
+    const directChildId = directChild.id as string;
+
+    const inheritingRole = await roles.create({
+      name: 'Ancestor Admin',
+      slug: 'ancestor-admin',
+      inheritsToDescendants: true,
+    });
+    await inheritingRole.save();
+    const row = await load();
+    row.roleId = inheritingRole.id as string;
+    await row.save();
+
+    await joinTenant(userId, directChildId);
+
+    const inheritedSession = await service.createSession(userId, childId);
+    const layeredInherited = await service.createSession(
+      deviceUserId,
+      childId,
+      { parentSessionId: inheritedSession },
+    );
+    const directChildSession = await service.createSession(
+      userId,
+      directChildId,
+    );
+
+    await set('suspended');
+    expect(await status(inheritedSession)).toBe(SessionStatus.REVOKED);
+    expect(await status(layeredInherited)).toBe(SessionStatus.REVOKED);
+    expect(await status(directChildSession)).toBe(SessionStatus.ACTIVE);
+
+    // Restoring the ancestor membership (or inviting directly) never revives the revoked session.
+    await set('active');
+    expect(await status(inheritedSession)).toBe(SessionStatus.REVOKED);
+    expect(await service.loadSessionContext(inheritedSession)).toBeNull();
+    expect(await service.loadSessionContext(directChildSession)).not.toBeNull();
+
+    // Deleting the ancestor membership also revokes any new inherited descendant session.
+    const secondInherited = await service.createSession(userId, childId);
+    await (await load()).delete();
+    expect(await status(secondInherited)).toBe(SessionStatus.REVOKED);
+    expect(await status(directChildSession)).toBe(SessionStatus.ACTIVE);
+  });
 });
