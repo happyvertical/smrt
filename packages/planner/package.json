@@ -82,11 +82,11 @@
     "@happyvertical/smrt-svelte": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
     "@happyvertical/speech": "catalog:",
-    "@huggingface/transformers": "^4.3.0",
-    "@mlc-ai/web-llm": "^0.2.85"
+    "@huggingface/transformers": "^4.3.2",
+    "@mlc-ai/web-llm": "^0.2.89"
   },
   "peerDependencies": {
-    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/kit": "3.5.2",
     "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
@@ -148,15 +148,15 @@
     "@happyvertical/smrt-webhooks": "workspace:*",
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "3.4.1",
-    "@sveltejs/package": "^3.0.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "@types/node": "24.13.6",
-    "fflate": "0.8.2",
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "26.6.12",
+    "fflate": "0.8.4",
     "happy-dom": "21.0.4",
-    "playwright-core": "^1.64.0",
+    "playwright-core": "^1.66.0",
     "publint": "^0.3.25",
-    "svelte": "^5.57.1",
-    "svelte-check": "^4.7.6",
+    "svelte": "^5.61.0",
+    "svelte-check": "^4.8.0",
     "typescript": "6.0.3",
     "vite": "8.3.3",
     "vitest": "4.1.11"

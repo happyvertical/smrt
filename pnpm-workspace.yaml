@@ -214,38 +214,38 @@ minimumReleaseAgeExclude:
   - '@happyvertical/ocr@0.62.1'
 
 catalog:
-  '@aws-sdk/client-sqs': ^3.1136.0
-  '@google-cloud/tasks': ^7.1.1
-  '@happyvertical/accounting': ^0.123.0
-  '@happyvertical/ai': ^0.123.0
-  '@happyvertical/auth': ^0.123.0
-  '@happyvertical/cache': ^0.123.0
-  '@happyvertical/documents': ^0.123.0
-  '@happyvertical/email': ^0.123.0
-  '@happyvertical/encryption': ^0.123.0
-  '@happyvertical/files': ^0.123.0
-  '@happyvertical/geo': ^0.123.0
-  '@happyvertical/images': ^0.123.0
-  '@happyvertical/jobs': ^0.123.0
-  '@happyvertical/payments': ^0.123.0
-  '@happyvertical/json': ^0.123.0
-  '@happyvertical/logger': ^0.123.0
-  '@happyvertical/messages': ^0.123.0
+  '@aws-sdk/client-sqs': ^3.1189.0
+  '@google-cloud/tasks': ^7.4.0
+  '@happyvertical/accounting': ^0.124.1
+  '@happyvertical/ai': ^0.124.1
+  '@happyvertical/auth': ^0.124.1
+  '@happyvertical/cache': ^0.124.1
+  '@happyvertical/documents': ^0.124.1
+  '@happyvertical/email': ^0.124.1
+  '@happyvertical/encryption': ^0.124.1
+  '@happyvertical/files': ^0.124.1
+  '@happyvertical/geo': ^0.124.1
+  '@happyvertical/images': ^0.124.1
+  '@happyvertical/jobs': ^0.124.1
+  '@happyvertical/payments': ^0.124.1
+  '@happyvertical/json': ^0.124.1
+  '@happyvertical/logger': ^0.124.1
+  '@happyvertical/messages': ^0.124.1
   '@happyvertical/ocr': ^0.62.1
   '@happyvertical/pdf': ^0.67.2
-  '@happyvertical/projects': ^0.123.0
-  '@happyvertical/repos': ^0.123.0
-  '@happyvertical/secrets': ^0.123.0
-  '@happyvertical/signatures': ^0.123.0
-  '@happyvertical/speech': ^0.123.0
-  '@happyvertical/spreadsheets': ^0.123.0
+  '@happyvertical/projects': ^0.124.1
+  '@happyvertical/repos': ^0.124.1
+  '@happyvertical/secrets': ^0.124.1
+  '@happyvertical/signatures': ^0.124.1
+  '@happyvertical/speech': ^0.124.1
+  '@happyvertical/spreadsheets': ^0.124.1
   '@happyvertical/spider': ^1.1.13
-  '@happyvertical/sql': ^0.123.0
-  '@happyvertical/utils': ^0.123.0
-  '@sentry/node': ^10.75.0
+  '@happyvertical/sql': ^0.124.1
+  '@happyvertical/utils': ^0.124.1
+  '@sentry/node': ^11.27.0
   bull: ^4.16.5
-  bullmq: ^6.3.8
-  sharp: ^0.35.5
+  bullmq: ^6.7.14
+  sharp: ^0.35.6
 
 allowBuilds:
   esbuild: true
