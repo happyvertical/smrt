@@ -71,7 +71,7 @@ html[data-theme]:root {
   --docsearch-primary-color: var(--ifm-color-primary);
   --docsearch-soft-primary-color: color-mix(
     in srgb,
-    var(--ifm-color-primary) 15%,
+    var(--ifm-color-primary) 10%,
     transparent
   );
   --docsearch-highlight-color: var(--ifm-color-primary);
