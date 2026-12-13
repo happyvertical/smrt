@@ -988,6 +988,9 @@
       "@happyvertical/smrt-product-kit/analytics": [
         "./packages/smrt-product-kit/src/analytics.ts"
       ],
+      "@happyvertical/smrt-product-kit/attention": [
+        "./packages/smrt-product-kit/src/attention.ts"
+      ],
       "@happyvertical/smrt-product-kit/desktop": [
         "./packages/smrt-product-kit/src/desktop.ts"
       ],
