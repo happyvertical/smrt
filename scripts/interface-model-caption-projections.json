@@ -17160,6 +17160,12 @@
       "descriptionKey": "inventory.package.description"
     },
     {
+      "id": "languages",
+      "packageName": "@happyvertical/smrt-languages",
+      "labelKey": "languages.package.label",
+      "descriptionKey": "languages.package.description"
+    },
+    {
       "id": "ledgers",
       "packageName": "@happyvertical/smrt-ledgers",
       "labelKey": "ledgers.package.label",

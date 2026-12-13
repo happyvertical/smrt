@@ -214,6 +214,13 @@ dock `aiSettingsHref` ([agents/ai-unavailable.md](agents/ai-unavailable.md)).
 
 Structured questions and page requests (#4100): [agents/assistant-questions.md](agents/assistant-questions.md).
 
+**Conversation actions off the browser (#6048).** `./assistant-conversations`
+(`createAssistantConversationSurface({ routes, caller })`) gives list, create,
+read and send to MCP and CLI through the same route handlers
+(`routes.asPrincipal`); `./assistant-conversations/operations` is the one list,
+also behind the WebMCP tools of `@happyvertical/smrt-svelte/assistant-tools`.
+Details: [agents/assistant-conversations.md](agents/assistant-conversations.md).
+
 ## Recipes (#3719)
 
 `src/recipes.ts` declares `chat.assistant` (the AssistantDock as a `header.end`

@@ -86,7 +86,13 @@ The generated app does this with `createInferenceSettingsHost()` and
 `createInferenceSettingsController()` from `@happyvertical/smrt-inference/server`
 (the secret store with `masterKeyProvider` above, the user resolver, the
 bind, store and "is it set" steps behind `saveKey`), wired in
-`src/lib/server/settings.ts`; the app shell uses the same two. Its `saveKey`
+`src/lib/server/settings.ts`; the app shell uses the same two.
+
+Application-scope settings (aliases, fusions, transcripts, app tiers and
+allow-lists) reach every tenant. `createInferenceSettingsHost()` refuses them
+unless the host passes `applicationScope(session)` and it answers `true`. Pass
+it only for the deployment's operator, as a single-owner local app does; never
+derive it from a permission a tenant role can hold. Its `saveKey`
 action is owner-only: it refuses a session without
 `inference.customize` before reading the body, writes the key at the `user`
 level, and takes a preset key's model from the owner's saved default

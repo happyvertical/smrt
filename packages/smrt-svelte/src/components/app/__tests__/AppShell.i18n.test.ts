@@ -38,6 +38,18 @@ function browser() {
   }));
 }
 describe('request-scoped AppShell translations', () => {
+  it('sets the document language to the one it was given', async () => {
+    browser();
+    document.documentElement.setAttribute('lang', 'en');
+    const target = document.createElement('div');
+    document.body.append(target);
+    const app = mount(Harness, { target, props: { snapshot: spanish } });
+    await tick();
+    expect(document.documentElement.getAttribute('lang')).toBe('es');
+    await unmount(app);
+    expect(document.documentElement.getAttribute('lang')).toBe('en');
+  });
+
   it('isolates simultaneous roots and forwards accessible stock labels', async () => {
     browser();
     const es = document.createElement('div');

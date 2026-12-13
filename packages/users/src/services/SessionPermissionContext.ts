@@ -406,9 +406,17 @@ export async function withSessionPermissionContext<T>(
   // A session under a permission ceiling (#3276) is capped by policy that
   // bypass and system context would void, so it never receives either —
   // whatever the host asked for on this request.
+  // A session refused for its tenant (#6044) loads as null, so its ceiling is
+  // unknown here: it gets neither.
+  const refused =
+    !session &&
+    !!options.sessionId &&
+    !!(options.superAdminBypass || options.systemContext) &&
+    (await sessionService.isSessionTenantRefused(options.sessionId));
   const ceilinged = Array.isArray(session?.permissionCeiling);
-  const superAdminBypass = !ceilinged && (options.superAdminBypass ?? false);
-  const systemContext = !ceilinged && (options.systemContext ?? false);
+  const restricted = refused || ceilinged;
+  const superAdminBypass = !restricted && (options.superAdminBypass ?? false);
+  const systemContext = !restricted && (options.systemContext ?? false);
 
   return runWithinPermissionRuntime(
     {

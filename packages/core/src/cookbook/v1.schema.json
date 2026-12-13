@@ -66,6 +66,25 @@
     },
     "layout": { "$ref": "#/$defs/layout" },
     "theme": { "$ref": "#/$defs/theme" },
+    "links": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "href"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+          "label": { "type": "string", "pattern": "\\S" },
+          "href": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(/(?!/)|[Hh][Tt][Tt][Pp][Ss]?://(?![^/?#]*@))[^\\s\\\\]*$"
+          },
+          "icon": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$" }
+        },
+        "additionalProperties": true
+      }
+    },
     "overviews": {
       "type": "object",
       "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$" },

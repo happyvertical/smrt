@@ -963,6 +963,8 @@ export function smrtPlugin(
   }
 
   let server: SmrtDevServer | undefined;
+  // A SvelteKit app serves its own documents even when route generation is off.
+  let sveltekitHost = false;
   let manifest: SmartObjectManifest | null = null;
   /**
    * The declared agent surface from the most recent OXC scan (#2591). Held
@@ -1515,12 +1517,16 @@ export function smrtPlugin(
 
     configureServer(devServer) {
       server = devServer;
+      sveltekitHost ||= (devServer.config?.plugins ?? []).some((plugin) =>
+        plugin?.name?.startsWith('vite-plugin-sveltekit'),
+      );
 
       // Serve default HTML when no index.html exists
       // Skip for SvelteKit projects (they use src/app.html and handle routing themselves)
       devServer.middlewares.use(async (req, res, next) => {
-        // Skip default UI entirely for SvelteKit projects
-        if (svelteKit.enabled) {
+        // Skip default UI entirely for SvelteKit projects, with or without
+        // generated routes: this middleware runs before their server hooks.
+        if (svelteKit.enabled || sveltekitHost) {
           return next();
         }
 
@@ -1582,6 +1588,7 @@ export function smrtPlugin(
         id === '/index.html' &&
         server &&
         !svelteKit.enabled &&
+        !sveltekitHost &&
         !existsSync(join(server.config.root, 'index.html'))
       ) {
         return `\0smrt:index-html`;
@@ -1647,7 +1654,7 @@ export function smrtPlugin(
       order: 'pre',
       handler: async (html, _ctx) => {
         // Only provide default HTML if no index.html exists in project
-        if (!server || svelteKit.enabled) return html;
+        if (!server || svelteKit.enabled || sveltekitHost) return html;
 
         try {
           const { existsSync } = await import('node:fs');

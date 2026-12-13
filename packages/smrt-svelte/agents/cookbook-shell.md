@@ -139,6 +139,21 @@ registry, recipe widgets and slot items are resolved in effects (a bundled
 `resolveExport` is async), so a section page's overview appears after hydration,
 not in the server HTML.
 
+## Badges, route pages, settings panels, links (#6017)
+
+- `CookbookApp badges={source}`: `source.load(ids, { signal })` returns
+  `Record<countId, number>` for the declared `nav[].badge.count` ids;
+  `source.subscribe?(listener)` asks for a reload. Counts also reload on
+  navigation (`shellProps.currentHref`). Keep the object stable. Zero and
+  invalid values show nothing, above 99 shows `99+`, a failed load clears all.
+- `<CookbookRoutePage entryId props? fallback?>` renders the `route` surface whose
+  recipe and `path` match that entry's default path, else `fallback`. A custom
+  `entryPath` does not match.
+- `<CookbookSettingsPanels panelProps?>` renders every `settings-panel` surface in
+  a labelled section. `panelProps(panel)` supplies its props; `null` omits it.
+  The host owns the settings page and passes nothing it cannot authorize.
+- `cookbook.links` render as the `links:external` navigation group.
+
 ## Host shortcuts loader (#3888)
 
 `CookbookApp loaders.shortcuts` is `(ctx, defaults: ShortcutEntry[]) =>
@@ -195,6 +210,10 @@ project's dependencies that export one, validates with `validateCookbook` from
 `@happyvertical/smrt-core/cookbook` (resolved at call time: the app depends on
 core; smrt-svelte does not, `validate` can be injected), and throws one error
 listing every problem, including a recipe no installed package declares.
+
+`loadCookbookCatalogs(app)` returns the message catalogs of smrt-ui,
+smrt-svelte and each installed package the cookbook's recipes and models come
+from. Without them navigation and panel captions stay English.
 
 ## Not done here
 

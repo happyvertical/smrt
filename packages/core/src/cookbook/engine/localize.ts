@@ -37,7 +37,11 @@ export function localizeRecipeDefinition<T extends LocalizableRecipe>(
   }
   return {
     ...presented(recipe),
-    nav: recipe.nav.map(presented),
+    nav: recipe.nav.map((entry) => {
+      const copy = presented(entry);
+      const { badge } = copy as { badge?: object };
+      return badge ? { ...copy, badge: presented(badge) } : copy;
+    }),
     ...(recipe.group ? { group: presented(recipe.group) } : {}),
     ...(recipe.section ? { section: presented(recipe.section) } : {}),
     ...(recipe.surfaces

@@ -4,26 +4,10 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../i18n/messages.js';
 import { createSupportApi, type SupportApi } from './api.js';
 import MyRequests from './MyRequests.svelte';
-import ReportProblem, {
-  type Props as ReportProblemProps,
-} from './ReportProblem.svelte';
+import type { SupportPanelProps } from './props.js';
+import ReportProblem from './ReportProblem.svelte';
 
-export interface Props {
-  api?: SupportApi;
-  basePath?: string;
-  heading?: string;
-  /** Pass the host dialog visibility when its contents stay mounted. */
-  open?: boolean;
-  report?: Pick<
-    ReportProblemProps,
-    | 'categories'
-    | 'defaultCategory'
-    | 'clientInfo'
-    | 'diagnosticsExtra'
-    | 'onsubmitted'
-  >;
-  timeZone?: string;
-}
+export type Props = SupportPanelProps;
 
 const panelCategories = [
   'bug',

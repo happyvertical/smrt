@@ -27,6 +27,19 @@ export {
   type ListAccessRequestsFilter,
 } from './AccessRequestService.js';
 export {
+  ACCOUNT_SESSION_PERMISSIONS,
+  AccountSessionError,
+  type AccountSessionErrorCode,
+  type AccountSessionHostTool,
+  type AccountSessionKind,
+  type AccountSessionMcpOptions,
+  AccountSessionService,
+  type AccountSessionSummary,
+  accountSessionHandle,
+  createAccountSessionMcpTools,
+  describeAccountSessionError,
+} from './AccountSessionService.js';
+export {
   ANCESTOR_READ_ACTION,
   type AncestorReadPackageConfig,
   type AncestorReadPolicy,

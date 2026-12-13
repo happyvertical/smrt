@@ -289,5 +289,35 @@ describe('manifest-discovery', () => {
       const result = await autoDiscoverAndLoad(tempDir);
       expect(result.discovered).toHaveLength(2);
     });
+
+    it('matches selected package entries even across normalized relative roots', async () => {
+      const nodeModules = join(tempDir, 'node_modules');
+      const pkgDir = join(nodeModules, '@happyvertical', 'smrt-selected-entry');
+      await mkdir(join(pkgDir, 'dist'), { recursive: true });
+      await writeFile(
+        join(pkgDir, 'package.json'),
+        JSON.stringify({
+          name: '@happyvertical/smrt-selected-entry',
+          version: '1.0.0',
+          exports: {
+            './questions/manifest.json': './dist/questions-manifest.json',
+          },
+        }),
+      );
+      await writeFile(
+        join(pkgDir, 'dist', 'questions-manifest.json'),
+        JSON.stringify({ objects: { QuestionItem: {} } }),
+      );
+      await writeFile(
+        join(tempDir, 'smrt.config.js'),
+        `export default { consumer: { packages: ['@happyvertical/smrt-selected-entry/questions'] } };`,
+      );
+
+      const discovered = await discoverManifests(`${tempDir}/.`);
+      const pkg = discovered.find(
+        (m) => m.packageName === '@happyvertical/smrt-selected-entry',
+      );
+      expect(pkg?.objectNames).toEqual(['QuestionItem']);
+    });
   });
 });

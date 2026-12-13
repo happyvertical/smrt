@@ -179,6 +179,14 @@ export class DeployedRuntimeCleanupError extends DeployedRuntimeError {
   }
 }
 
+function tenantContextUnauthorized(): DeployedRuntimeError {
+  return new DeployedRuntimeError(
+    'tenant_context_unauthorized',
+    'The authenticated session is not authorized for its tenant context.',
+    'authentication',
+  );
+}
+
 /** Session fields that carry tenant-authorization provenance. */
 export type SessionTenantAuthorizationEvidence = Pick<
   NonNullable<Awaited<ReturnType<SessionService['loadSessionContext']>>>,
@@ -644,13 +652,22 @@ class InitializedDeployedApplicationRuntime
 
   private async restoreSessionWhileRunning(sessionId: string) {
     let context: Awaited<ReturnType<SessionService['loadSessionContext']>>;
+    let tenantRefused = false;
     try {
       await this.initializeSessionService();
       context = await this.sessionService.loadSessionContext(sessionId);
+      if (
+        !context &&
+        this.resolvedRuntime.providers.tenancy.context === 'required'
+      ) {
+        tenantRefused =
+          await this.sessionService.isSessionTenantRefused(sessionId);
+      }
     } catch {
       throw unavailable('authentication');
     }
     this.assertRunning();
+    if (tenantRefused) throw tenantContextUnauthorized();
     if (
       context &&
       this.resolvedRuntime.providers.tenancy.context === 'required'
@@ -675,11 +692,7 @@ class InitializedDeployedApplicationRuntime
         throw unavailable('authentication');
       }
       if (!tenantAuthorized) {
-        throw new DeployedRuntimeError(
-          'tenant_context_unauthorized',
-          'The authenticated session is not authorized for its tenant context.',
-          'authentication',
-        );
+        throw tenantContextUnauthorized();
       }
     }
     return context;

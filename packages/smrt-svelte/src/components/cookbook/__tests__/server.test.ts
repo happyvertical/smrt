@@ -7,6 +7,7 @@ import {
   COOKBOOK_FILE,
   hasCookbook,
   loadCookbookApp,
+  loadCookbookCatalogs,
   readInstalledManifests,
 } from '../server.js';
 
@@ -179,5 +180,29 @@ describe('loadCookbookApp', () => {
       }),
     });
     expect(data.warnings).toEqual(['w']);
+  });
+});
+
+describe('loadCookbookCatalogs', () => {
+  it('adds the catalog of each package the cookbook uses', async () => {
+    const dir = join(root, 'node_modules', '@acme', 'smrt-shop', 'i18n');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'package.json'), '{"type":"module"}');
+    await writeFile(
+      join(dir, 'catalog.js'),
+      `export const messageCatalog = ${JSON.stringify({
+        packageName: '@acme/smrt-shop',
+        messages: [{ key: 'shop.items', locale: 'es', template: 'Cosas' }],
+      })};`,
+    );
+    const catalogs = await loadCookbookCatalogs(
+      await loadCookbookApp({ root }),
+      { root },
+    );
+    expect(catalogs.map((catalog) => catalog.packageName)).toEqual([
+      '@happyvertical/smrt-ui',
+      '@happyvertical/smrt-svelte',
+      '@acme/smrt-shop',
+    ]);
   });
 });

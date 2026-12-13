@@ -79,6 +79,38 @@ describe('cookbook v1', () => {
     );
   });
 
+  it('accepts links to http(s) and in-app places and refuses the rest', () => {
+    const doc = (links: unknown) => ({
+      version: 1,
+      recipes: [],
+      policies: [],
+      links,
+    });
+    const good = [
+      { id: 'classic', label: 'Classic app', href: 'https://old.test/home' },
+      { id: 'help', label: 'Help', href: '/help?tab=1', icon: 'book' },
+    ];
+    expect(matches(doc(good))).toBe(true);
+    const parsed = validateCookbook(doc(good));
+    expect(parsed.ok && parsed.cookbook.links).toEqual(good);
+    for (const href of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '//other.test/x',
+      'https://user:secret@old.test/',
+      '/a\\b',
+      'https://old.test/a b',
+      'old.test',
+    ]) {
+      const bad = doc([{ id: 'a', label: 'A', href }]);
+      expect(validateCookbook(bad).ok, href).toBe(false);
+      expect(matches(bad), href).toBe(false);
+    }
+    expect(validateCookbook(doc([good[0], good[0]])).ok).toBe(false);
+    expect(validateCookbook(doc([{ id: 'a', href: '/x' }])).ok).toBe(false);
+    expect(validateCookbook(doc({})).ok).toBe(false);
+  });
+
   it('accepts bounded custom CSS text and rejects malformed values', () => {
     const css = 'form { max-width: 60ch; }\n';
     const doc = {

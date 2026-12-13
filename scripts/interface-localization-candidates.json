@@ -12752,239 +12752,6 @@
       "owner": "media"
     },
     {
-      "path": "packages/budgets/src/__smrt-register__.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/actions.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/collections/BudgetCollection.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/collections/BudgetCommitmentCollection.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/hash.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/i18n/catalog.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/catalogs.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/field-catalog.es.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/field-messages.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/inherited-field-catalog.es.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/inherited-field-messages.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/model-catalog.es.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/model-context-catalog.es.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/model-context-messages.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/model-messages.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/model-plural-catalog.es.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/model-plural-messages.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/package-catalog.es.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/i18n/package-messages.ts",
-      "owner": "integration-catalog-composition",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/budgets/src/index.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/kinds.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/models/Budget.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "visible-model-fields"
-      ],
-      "owner": "integration-model-review",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/models/BudgetCommitment.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "visible-model-fields"
-      ],
-      "owner": "integration-model-review",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/period.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/permissions.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/principal.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/service.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/terms.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
-      "path": "packages/budgets/src/types.ts",
-      "package": "budgets",
-      "sourceTags": [
-        "metadata-candidate"
-      ],
-      "owner": "integration",
-      "baseSourceSha256": null
-    },
-    {
       "path": "packages/chat/agents/question-localization.md",
       "owner": "chat",
       "sourceTags": [
@@ -24392,13 +24159,6 @@
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/assets.generated.ts",
-      "owner": "integration-new-source-review",
-      "sourceTags": [
-        "integration-source-review"
-      ]
-    },
-    {
-      "path": "packages/planner/src/lib/i18n/catalog.stock/budgets.generated.ts",
       "owner": "integration-new-source-review",
       "sourceTags": [
         "integration-source-review"
@@ -38713,6 +38473,820 @@
       "owner": "jobs",
       "sourceTags": [
         "main-cc0efb2-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/core/src/manifest/package-entry.ts",
+      "owner": "core-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/collections/ProjectQuestionEffects.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/collections/ProjectWaitingItems.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/models/ProjectQuestionEffect.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/models/ProjectWaitingItem.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/cli.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/media.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/operations.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/register.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/service.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/surface.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/types.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/questions/waiting-details.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionCard.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionList.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionMediaPreview.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionModelPreview.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionReviewModal.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionStepper.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectQuestionTools.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/ProjectWaitingList.svelte",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/actions.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/badges.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/changes.svelte.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/client.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/glb-parser.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/host.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/index.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/presentation.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/review-session.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/safe-url.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/strings.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tool-owner.svelte.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/tools.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/projects/src/svelte/questions/types.ts",
+      "owner": "projects-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookRoutePage.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookSettingsPanels.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/CookbookSurface.svelte",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/cookbook/badges.ts",
+      "owner": "smrt-svelte-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/users/src/sveltekit/account-session-handlers.ts",
+      "owner": "users-6017",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/core/src/operation-surface.ts",
+      "owner": "core-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/i18n/recipe-messages.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/models.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/endpoints.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/operations.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/surface.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/recipes.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/recipe-messages.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/recipes.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching/operations.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/switching/surface.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderForm.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/InferenceProviderSettings.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/LanguageSwitchSettings.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/OperationTools.svelte",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/index.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/tool-owner.svelte.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/recipe-settings/types.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.recipe-settings.ts",
+      "owner": "smrt-svelte-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/product-kit.generated.ts",
+      "owner": "planner-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-operations.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/support-surface.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/svelte/props.ts",
+      "owner": "smrt-product-kit-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/SupportCenter.svelte",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/call.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/index.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/support/types.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.support.ts",
+      "owner": "smrt-svelte-6019",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/chat/src/assistant-conversation-operations.ts",
+      "owner": "chat-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/chat/src/assistant-conversations.ts",
+      "owner": "chat-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/AssistantConversationTools.svelte",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/call.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/index.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/assistant-tools/types.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.assistant-tools.ts",
+      "owner": "smrt-svelte-6048",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/app-runtime/src/sveltekit/recipe-surfaces.ts",
+      "owner": "app-runtime-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/inference/src/provider-settings/recipe-surface.ts",
+      "owner": "inference-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/package-messages.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/languages/src/i18n/package-catalog.es.ts",
+      "owner": "languages-6018",
+      "sourceTags": [
+        "current-owned-interface-or-metadata-addition"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/__smrt-register__.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/actions.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/collections/BudgetCollection.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/collections/BudgetCommitmentCollection.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/hash.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/i18n/catalog.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/catalogs.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/inherited-field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/inherited-field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-context-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-context-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-plural-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/model-plural-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/package-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/i18n/package-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/budgets/src/index.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/kinds.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/models/Budget.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/models/BudgetCommitment.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/period.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/permissions.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/principal.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/service.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/terms.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/budgets/src/types.ts",
+      "package": "budgets",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "owner": "integration",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/budgets.generated.ts",
+      "owner": "integration-new-source-review",
+      "sourceTags": [
+        "integration-source-review"
       ]
     },
     {

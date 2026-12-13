@@ -22,6 +22,19 @@
       "types": "./dist/ui.d.ts",
       "import": "./dist/ui.js"
     },
+    "./questions": {
+      "types": "./dist/questions.d.ts",
+      "import": "./dist/questions.js"
+    },
+    "./questions/manifest.json": "./dist/questions.manifest.json",
+    "./questions/operations": {
+      "types": "./dist/questions/operations.d.ts",
+      "import": "./dist/questions/operations.js"
+    },
+    "./questions/cli": {
+      "types": "./dist/questions/cli.d.ts",
+      "import": "./dist/questions/cli.js"
+    },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
     "./playground": {
@@ -32,6 +45,11 @@
       "types": "./dist/svelte/index.d.ts",
       "svelte": "./dist/svelte/index.js",
       "import": "./dist/svelte/index.js"
+    },
+    "./svelte/questions": {
+      "types": "./dist/svelte/questions/index.d.ts",
+      "svelte": "./dist/svelte/questions/index.js",
+      "import": "./dist/svelte/questions/index.js"
     },
     "./i18n/catalog": {
       "types": "./dist/i18n/catalog.d.ts",
@@ -44,7 +62,7 @@
     }
   },
   "scripts": {
-    "build": "vite build --mode library && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
+    "build": "vite build --mode library && node scripts/questions-manifest.mjs && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
     "build:watch": "vite build --mode library --watch",
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.svelte-typecheck.json",
     "typecheck": "tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.svelte-typecheck.json",

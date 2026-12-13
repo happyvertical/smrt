@@ -1106,4 +1106,124 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     locale: 'en',
     template: 'Url',
   },
+  {
+    key: 'projects.fields.ProjectQuestion.answerMedia.label',
+    locale: 'en',
+    template: 'Answer Media',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answer.label',
+    locale: 'en',
+    template: 'Answer',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answerRevision.label',
+    locale: 'en',
+    template: 'Answer Revision',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answeredById.label',
+    locale: 'en',
+    template: 'Answered By Id',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.answeredByType.label',
+    locale: 'en',
+    template: 'Answered By Type',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.attempts.label',
+    locale: 'en',
+    template: 'Attempts',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.claimToken.label',
+    locale: 'en',
+    template: 'Claim Token',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.claimedAt.label',
+    locale: 'en',
+    template: 'Claimed At',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.completedAt.label',
+    locale: 'en',
+    template: 'Completed At',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.lastError.label',
+    locale: 'en',
+    template: 'Last Error',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.questionId.label',
+    locale: 'en',
+    template: 'Question Id',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.selectedOptionId.label',
+    locale: 'en',
+    template: 'Selected Option Id',
+  },
+  {
+    key: 'projects.fields.ProjectQuestionEffect.status.label',
+    locale: 'en',
+    template: 'Status',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.brief.label',
+    locale: 'en',
+    template: 'Brief',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.link.label',
+    locale: 'en',
+    template: 'Link',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.questionId.label',
+    locale: 'en',
+    template: 'Question Id',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.raisedById.label',
+    locale: 'en',
+    template: 'Raised By Id',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.raisedByType.label',
+    locale: 'en',
+    template: 'Raised By Type',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.recommendation.label',
+    locale: 'en',
+    template: 'Recommendation',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendAmountMinor.label',
+    locale: 'en',
+    template: 'Spend Amount Minor',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendCadence.label',
+    locale: 'en',
+    template: 'Spend Cadence',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendCurrency.label',
+    locale: 'en',
+    template: 'Spend Currency',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.spendUnblocks.label',
+    locale: 'en',
+    template: 'Spend Unblocks',
+  },
+  {
+    key: 'projects.fields.ProjectWaitingItem.urgency.label',
+    locale: 'en',
+    template: 'Urgency',
+  },
 ];

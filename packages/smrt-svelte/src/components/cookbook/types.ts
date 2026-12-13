@@ -8,6 +8,7 @@ import type {
   Cookbook,
   CookbookPolicyRow,
   RecipeDefinition,
+  RecipeNavBadge,
   RecipeShellSlot,
   RecipeWidgetSurface,
 } from '@happyvertical/smrt-types';
@@ -79,6 +80,8 @@ export interface CookbookEntry {
   noun?: string;
   /** Row filter of a keyed entry. */
   filter?: { field: string; value: string };
+  /** Host-counted badge the recipe declares for the entry. */
+  badge?: RecipeNavBadge;
   /** Recipe that contributed the entry; `null` for a feature model. */
   recipeId: string | null;
 }

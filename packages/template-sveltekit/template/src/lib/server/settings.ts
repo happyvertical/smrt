@@ -39,6 +39,10 @@ const inference = createInferenceSettingsHost({
   database: () => runtime.database(),
   masterKeyProvider: () => runtime.secretMasterKey(),
   overrides: () => runtime.classOptions('InferenceOverride'),
+  // Application-wide settings reach every tenant: only the single-owner local
+  // profile edits them from this page.
+  applicationScope: async () =>
+    (await runtime.resolvedRuntime()).profile === 'local',
 });
 
 /**

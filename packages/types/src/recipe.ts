@@ -51,6 +51,18 @@ export interface RecipeModelOptions {
   };
 }
 
+/**
+ * A count drawn beside a navigation entry. The recipe only names the count; the
+ * host's query supplies the number, and nothing is drawn without one.
+ */
+export interface RecipeNavBadge {
+  /** Dotted lowercase count id the host answers (`projects.questions.waiting`). */
+  count: string;
+  /** What is counted, read out with the number ("Pending questions"). */
+  label: string;
+  labelKey?: string;
+}
+
 /** One navigation entry of a recipe. `model` is a qualified class name. */
 export interface RecipeNavEntry {
   label: string;
@@ -79,6 +91,8 @@ export interface RecipeNavEntry {
    * made from the view carry the value.
    */
   filter?: { field: string; value: string };
+  /** A host-counted badge on the entry. */
+  badge?: RecipeNavBadge;
 }
 
 /**

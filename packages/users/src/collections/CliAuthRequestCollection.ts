@@ -6,7 +6,11 @@
 
 import { isPostgresDatabase, SmrtCollection } from '@happyvertical/smrt-core';
 import { UsersCliAuthRequest } from '../models/CliAuthRequest.js';
-import type { Session } from '../models/Session.js';
+import {
+  SESSION_DATA_KEYS,
+  type Session,
+  type SessionTtl,
+} from '../models/Session.js';
 import {
   DEVICE_ENROLLMENT_AUTH_METHOD,
   DEVICE_ENROLLMENT_MINT,
@@ -26,9 +30,15 @@ import { TenantCollection } from './TenantCollection.js';
 import { UserCollection } from './UserCollection.js';
 
 export interface ApprovePendingCliAuthRequestInput {
+  /** Hard end of the session, when this approval has one. */
+  absoluteExpiresAt?: Date;
   approvedBy: string;
+  /** Renewal window of an approval that chose its own lifetime. */
+  idleSeconds?: number;
   ipAddress?: string;
-  sessionTtlSeconds: number;
+  /** Validated by the caller; written with the session row (#5927). */
+  permissionCeiling?: string[];
+  sessionTtlSeconds: SessionTtl;
   tenantId: string;
   userAgent?: string;
   userCode: string;
@@ -148,7 +158,25 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
           authMethod: binding ? DEVICE_ENROLLMENT_AUTH_METHOD : 'terminal',
           data: binding
             ? undefined
-            : { approvedBy: input.approvedBy, kind: 'terminal' },
+            : {
+                approvedBy: input.approvedBy,
+                kind: 'terminal',
+                ...(input.permissionCeiling === undefined
+                  ? {}
+                  : {
+                      [SESSION_DATA_KEYS.permissionCeiling]:
+                        input.permissionCeiling,
+                    }),
+                ...(input.idleSeconds === undefined
+                  ? {}
+                  : { [SESSION_DATA_KEYS.idleSeconds]: input.idleSeconds }),
+                ...(input.absoluteExpiresAt === undefined
+                  ? {}
+                  : {
+                      [SESSION_DATA_KEYS.absoluteExpiresAt]:
+                        input.absoluteExpiresAt.toISOString(),
+                    }),
+              },
           ipAddress: input.ipAddress,
           tenantId: input.tenantId,
           ttl: input.sessionTtlSeconds,

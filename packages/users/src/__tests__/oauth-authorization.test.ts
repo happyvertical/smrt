@@ -717,8 +717,8 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
           resource,
         }),
       );
-    const issue = async () =>
-      exchange(await authorization.approve(server, request, sessionId));
+    const issue = async (as = sessionId) =>
+      exchange(await authorization.approve(server, request, as));
     return {
       clientId,
       user,
@@ -805,7 +805,8 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         approve,
         verified,
         refreshToken,
-        issueDurable: async () => f.exchange(await approve()),
+        issueDurable: async (sessionId = f.sessionId) =>
+          f.exchange(await approve(f.request, sessionId)),
         setAllowed: (value: boolean) => {
           allowed = value;
         },
@@ -1147,8 +1148,16 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         f.refreshToken(tokens.refresh_token as string),
       ).rejects.toMatchObject({ error: 'invalid_grant' });
 
+      await expect(f.approve()).rejects.toMatchObject({
+        error: 'access_denied',
+      });
+      const freshSessionId = await f.sessions.createSession(
+        f.user.id as string,
+        f.tenant.id as string,
+        { authMethod: 'magic-link' },
+      );
       const nextPayload = await f.verified(
-        (await f.issueDurable()).access_token,
+        (await f.issueDurable(freshSessionId)).access_token,
       );
       await db.query(
         'UPDATE memberships SET id = ? WHERE id = ?',
@@ -1346,7 +1355,15 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     ).rejects.toThrow();
     f.membership.status = MembershipStatus.ACTIVE;
     await f.membership.save();
-    const tokens = await f.issue();
+    // Suspension revoked the session for good (#6044): sign in again.
+    await expect(f.issue()).rejects.toThrow('Authorization denied');
+    const tokens = await f.issue(
+      await f.sessions.createSession(
+        f.user.id as string,
+        f.tenant.id as string,
+        { authMethod: 'magic-link' },
+      ),
+    );
     const payload = await f.server.verifyAccessToken(
       tokens.access_token,
       resource,

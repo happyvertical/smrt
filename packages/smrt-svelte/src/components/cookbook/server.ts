@@ -8,12 +8,15 @@
  */
 import { access, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { Cookbook } from '@happyvertical/smrt-types';
+import type { ApplicationMessageCatalog } from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import {
   type CookbookManifest,
   catalogFromManifests,
   narrowCatalog,
+  packageIdOf,
 } from './catalog.js';
 import type { CookbookCatalog } from './types.js';
 
@@ -169,6 +172,76 @@ export async function loadCookbookApp(
     }),
     warnings,
   };
+}
+
+/**
+ * The message catalogs of everything the cookbook shows: smrt-ui, smrt-svelte
+ * and every installed package that declares one of its recipes or owns one of
+ * its models. Feed them to `assembleApplicationCatalog` (and to a language
+ * settings surface), so navigation and panel captions follow the language.
+ * Like manifests, a package must be a dependency of the project; one without
+ * an `i18n/catalog` is skipped and shows its English fallbacks.
+ */
+export async function loadCookbookCatalogs(
+  app: Pick<CookbookAppData, 'cookbook' | 'catalog'>,
+  options: Pick<LoadCookbookAppOptions, 'root' | 'packages'> = {},
+): Promise<ApplicationMessageCatalog[]> {
+  const root = resolve(options.root ?? process.cwd());
+  const require = createRequire(join(root, 'package.json'));
+  const applied = new Set(app.cookbook.recipes);
+  const modelPackages = new Set(
+    app.catalog.models.map((model) => model.id.split(':')[0]),
+  );
+  const base = await Promise.all([
+    import('@happyvertical/smrt-ui/i18n/catalog'),
+    import('../../i18n/catalog.js'),
+  ]);
+  const catalogs: ApplicationMessageCatalog[] = base.map(
+    (module) => module.messageCatalog,
+  );
+  for (const manifest of await readInstalledManifests(root, options.packages)) {
+    const used =
+      modelPackages.has(manifest.packageName) ||
+      modelPackages.has(packageIdOf(manifest.packageName)) ||
+      catalogFromManifests([manifest]).recipes.some((r) => applied.has(r.id));
+    if (!used) continue;
+    const path = catalogPath(require, manifest.packageName);
+    if (!path) continue;
+    const module = (await import(
+      /* @vite-ignore */ pathToFileURL(path).href
+    )) as { messageCatalog?: ApplicationMessageCatalog };
+    if (module.messageCatalog) catalogs.push(module.messageCatalog);
+  }
+  return catalogs;
+}
+
+/**
+ * A package's built `i18n/catalog`. Several packages export it for `import`
+ * only, which `require.resolve` cannot see; it sits beside the manifest.
+ */
+function catalogPath(
+  require: NodeJS.Require,
+  packageName: string,
+): string | null {
+  try {
+    return require.resolve(`${packageName}/i18n/catalog`);
+  } catch {
+    // Not exported for `require`.
+  }
+  for (const subpath of ['manifest.json', 'manifest']) {
+    try {
+      const path = join(
+        dirname(require.resolve(`${packageName}/${subpath}`)),
+        'i18n',
+        'catalog.js',
+      );
+      require.resolve(path);
+      return path;
+    } catch {
+      // Not exported, or no catalog.
+    }
+  }
+  return null;
 }
 
 /** Whether `root` has a cookbook file (for apps that fall back to a plain shell). */

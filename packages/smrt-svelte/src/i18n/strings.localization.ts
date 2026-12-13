@@ -234,6 +234,7 @@ export const L = defineMessages({
   'ui.date_input.parsing_dependency':
     'Natural-language date parsing requires the optional dependency "chrono-node". Install it with: pnpm add chrono-node',
   'ui.cookbook.features_label': 'More',
+  'ui.cookbook.links_label': 'Links',
   'ui.cookbook.features_description': 'Extra records you added one at a time.',
   'ui.module_panel.expected_label': 'Expected: {label}',
   'ui.activity_badge.count': '{label}: {count}',

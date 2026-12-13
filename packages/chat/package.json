@@ -36,6 +36,14 @@
       "types": "./dist/sveltekit.d.ts",
       "import": "./dist/sveltekit.js"
     },
+    "./assistant-conversations": {
+      "types": "./dist/assistant-conversations.d.ts",
+      "import": "./dist/assistant-conversations.js"
+    },
+    "./assistant-conversations/operations": {
+      "types": "./dist/assistant-conversation-operations.d.ts",
+      "import": "./dist/assistant-conversation-operations.js"
+    },
     "./ui": {
       "types": "./dist/ui.d.ts",
       "import": "./dist/ui.js"

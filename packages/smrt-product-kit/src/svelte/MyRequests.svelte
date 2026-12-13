@@ -21,23 +21,11 @@ import {
   type SupportApi,
   type SupportMedia,
 } from './api.js';
+import type { MyRequestsProps } from './props.js';
 import VoiceNoteInput from './VoiceNoteInput.svelte';
 import { voiceMedia } from './voice-media.js';
 
-export interface Props {
-  /** A shared client. Default: one built from `basePath` and `fetch`. */
-  api?: SupportApi;
-  /** Where the kit mounted its routes. Default `/api/support`. */
-  basePath?: string;
-  fetch?: typeof fetch;
-  heading?: string;
-  /** Show the visible heading above this section. */
-  showHeading?: boolean;
-  /** Set false when hidden to release the microphone while preserving the draft. */
-  active?: boolean;
-  /** Explicit display time zone; defaults to UTC. */
-  timeZone?: string;
-}
+export type Props = MyRequestsProps;
 
 const STATUS_LABELS: Record<string, string> = $derived({
   received: shellT(ShellM['product_kit.my_requests.received']),

@@ -15,9 +15,11 @@ export {
 } from './api.js';
 export type { GatherDiagnosticsOptions } from './diagnostics.js';
 export { gatherDiagnostics } from './diagnostics.js';
-export type { Props as MyRequestsProps } from './MyRequests.svelte';
 export { default as MyRequests } from './MyRequests.svelte';
-export type { Props as ReportProblemProps } from './ReportProblem.svelte';
+export type {
+  MyRequestsProps,
+  ReportProblemProps,
+  SupportPanelProps,
+} from './props.js';
 export { default as ReportProblem } from './ReportProblem.svelte';
-export type { Props as SupportPanelProps } from './SupportPanel.svelte';
 export { default as SupportPanel } from './SupportPanel.svelte';

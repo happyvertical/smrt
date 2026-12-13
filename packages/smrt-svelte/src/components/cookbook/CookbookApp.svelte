@@ -32,6 +32,7 @@ import {
   type ShellLayout,
 } from '../workspace/admin-shell/layout.js';
 import type { CookbookAppProps } from './app-props.js';
+import { applyNavBadges, navBadgeIds } from './badges.js';
 import { applyCookbookTheme } from './brand-theme.js';
 import { buildCookbookShell, cookbookScreenDefinition } from './build.js';
 import { type CookbookContext, setCookbookContext } from './context.js';
@@ -47,6 +48,7 @@ let {
   assistant,
   embed = false,
   loaders,
+  badges,
   widgetContext,
   resolveExport: suppliedResolveExport,
   oncookbookchange,
@@ -101,6 +103,35 @@ const shell = $derived(
     dataWidgets: Boolean(loaders?.metric && loaders?.records),
   }),
 );
+
+// Badge counts: asked for the ids on screen, again when the page or the host
+// says so. A failed query draws no badge rather than a stale one.
+let counts = $state.raw<Readonly<Record<string, number>>>({});
+let badgeTick = $state(0);
+const badgeKey = $derived(navBadgeIds(shell.entries).join(' '));
+
+$effect(() => badges?.subscribe?.(() => untrack(() => badgeTick++)));
+
+$effect(() => {
+  const source = badges;
+  const ids = badgeKey ? badgeKey.split(' ') : [];
+  void badgeTick;
+  void shellProps.currentHref;
+  if (!source || ids.length === 0) {
+    counts = {};
+    return;
+  }
+  const abort = new AbortController();
+  void (async () => {
+    try {
+      const next = await source.load(ids, { signal: abort.signal });
+      if (!abort.signal.aborted) counts = next ?? {};
+    } catch {
+      if (!abort.signal.aborted) counts = {};
+    }
+  })();
+  return () => abort.abort();
+});
 
 // Local copies the user edits; they follow the cookbook whenever it changes.
 let layout = $state.raw<ShellLayout | null>(untrack(() => shell.layout));
@@ -308,7 +339,7 @@ setCookbookContext({
   } : shellProps.webmcp}
   title={shell.title}
   {navMode}
-  navGroups={shell.navGroups}
+  navGroups={applyNavBadges(shell.navGroups, shell.entries, counts)}
   {layout}
   onlayoutchange={(next) => {
     layout = next;

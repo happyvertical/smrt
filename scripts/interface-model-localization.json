@@ -2387,7 +2387,7 @@
     "package": "users",
     "objectRef": "@happyvertical/smrt-users:Session",
     "sourcePath": "packages/users/src/models/Session.ts",
-    "sourceSha256": "7843e631ca0d8f6dfac0f553200250af1a53734a4e0d99131a65210e6e47e63a",
+    "sourceSha256": "408810e3da46b8b4a84287518aca549fade55bbe801b7381da4e0a34060b3982",
     "labelKey": "users.models.Session.label",
     "descriptionKey": "users.models.Session.description"
   },

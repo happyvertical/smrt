@@ -24,30 +24,11 @@ import {
   SupportClientError,
 } from './api.js';
 import { blobToBase64, gatherDiagnostics } from './diagnostics.js';
+import type { ReportProblemProps } from './props.js';
 import VoiceNoteInput from './VoiceNoteInput.svelte';
 import { voiceMedia } from './voice-media.js';
 
-export interface Props {
-  /** A shared client. Default: one built from `basePath` and `fetch`. */
-  api?: SupportApi;
-  /** Where the kit mounted its routes. Default `/api/support`. */
-  basePath?: string;
-  fetch?: typeof fetch;
-  /** Categories offered. Default: every contract category. */
-  categories?: readonly SupportCategory[];
-  defaultCategory?: SupportCategory;
-  heading?: string;
-  /** Show the visible heading above this section. */
-  showHeading?: boolean;
-  /** Set false when hidden to release the microphone while preserving the draft. */
-  active?: boolean;
-  /** Sent as the report's version, platform and build. */
-  clientInfo?: { version?: string; platform?: string; build?: string };
-  /** Product-specific fields added to the auto-gathered diagnostics. */
-  diagnosticsExtra?: () => Record<string, unknown>;
-  /** Called after Work accepted the report. */
-  onsubmitted?: (result: SupportSubmitResponse) => void;
-}
+export type Props = ReportProblemProps;
 
 const ACCEPTED_IMAGES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_SCREENSHOT_BYTES = 8 * 1024 * 1024;

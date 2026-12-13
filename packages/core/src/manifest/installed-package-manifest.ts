@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { packageEntryManifestPath, parsePackageSpec } from './package-entry.js';
 import { manifestExportCandidates } from './package-manifest-exports.js';
 
 /** Resolve installed package metadata through the actual host/workspace links. */
@@ -79,7 +80,11 @@ export function readInstalledPackageManifest<
   packageName: string,
   projectRoot: string,
 ): InstalledPackageManifest<TManifest> | null {
-  const packageJsonPath = findInstalledPackageJson(packageName, projectRoot);
+  const spec = parsePackageSpec(packageName);
+  const packageJsonPath = findInstalledPackageJson(
+    spec.packageName,
+    projectRoot,
+  );
   if (!packageJsonPath) return null;
   const packageDir = path.dirname(packageJsonPath);
   let packageJson: { version?: unknown; exports?: unknown } | null = null;
@@ -90,7 +95,16 @@ export function readInstalledPackageManifest<
   }
   const version =
     typeof packageJson?.version === 'string' ? packageJson.version : undefined;
-  for (const file of packageManifestCandidates(packageDir, packageJson)) {
+  // A package entry has exactly its own manifest, never the whole package's.
+  const entryPath = spec.entry
+    ? packageEntryManifestPath(packageDir, packageJson, spec.entry)
+    : undefined;
+  const candidates = spec.entry
+    ? entryPath
+      ? [entryPath]
+      : []
+    : packageManifestCandidates(packageDir, packageJson);
+  for (const file of candidates) {
     if (!file.endsWith('.json') || !fs.existsSync(file)) continue;
     try {
       const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as TManifest;

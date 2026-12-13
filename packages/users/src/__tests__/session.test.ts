@@ -621,6 +621,15 @@ describe('SessionService', () => {
       roleId: String(role.id),
     });
     await membership.save();
+    const roleB = await roles.create({ name: 'Tenant B member' });
+    await roleB.save();
+    await (
+      await memberships.create({
+        userId: String(user.id),
+        tenantId: String(tenantB.id),
+        roleId: String(roleB.id),
+      })
+    ).save();
 
     const options = { db: { type: 'sqlite' as const, url: dbPath } };
     const sessionService = await SessionService.create(options);
@@ -652,7 +661,7 @@ describe('SessionService', () => {
     expect(resolve).toHaveBeenCalledTimes(2);
     expect(context?.tenantId).toBe(tenantB.id);
     expect(context?.permissions).not.toContain('articles.create');
-    expect(context?.membership).toBeNull();
+    expect(context?.membership?.tenantId).toBe(tenantB.id);
   });
 
   it('should include inherited tenant permissions in session context', async () => {
@@ -809,13 +818,15 @@ describe('SessionService', () => {
     // be an active member of the tenant they switch into.
     const role = await roles.create({ name: 'Member' });
     await role.save();
-    await (
-      await memberships.create({
-        userId: user.id!,
-        tenantId: tenant2.id!,
-        roleId: role.id!,
-      })
-    ).save();
+    for (const tenantId of [tenant1.id!, tenant2.id!]) {
+      await (
+        await memberships.create({
+          userId: user.id!,
+          tenantId,
+          roleId: role.id!,
+        })
+      ).save();
+    }
 
     const sessionService = await SessionService.create({
       db: { type: 'sqlite', url: dbPath },

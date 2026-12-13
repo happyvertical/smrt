@@ -39,6 +39,7 @@ import type {
   RecipeGroup,
   RecipeHelp,
   RecipeModelOptions,
+  RecipeNavBadge,
   RecipeProvider,
   RecipeRuntime,
   RecipeSection,
@@ -177,6 +178,7 @@ export interface RawRecipe {
     key?: string;
     noun?: string;
     filter?: unknown;
+    badge?: unknown;
   }>;
   requires: string[];
   /** `static requiresAny`, as authored (shape checked at resolve). */
@@ -651,11 +653,12 @@ export function extractRecipes(input: {
                   field.key !== 'label' &&
                   field.key !== 'model' &&
                   field.key !== 'filter' &&
+                  field.key !== 'badge' &&
                   !(NAV_EXTRA_KEYS as readonly string[]).includes(field.key),
               );
               if (extra) {
                 throw new RecipeReadError(
-                  `static nav entries accept only \`label\`, \`model\`, \`icon\`, \`description\`, \`key\`, \`noun\` and \`filter\`, not \`${extra.key}\``,
+                  `static nav entries accept only \`label\`, \`model\`, \`icon\`, \`description\`, \`key\`, \`noun\`, \`filter\` and \`badge\`, not \`${extra.key}\``,
                   extra.node,
                 );
               }
@@ -667,6 +670,7 @@ export function extractRecipes(input: {
                 }
               }
               const filter = fields.find((field) => field.key === 'filter');
+              const badge = fields.find((field) => field.key === 'badge');
               if (!label || !model) {
                 throw new RecipeReadError(
                   'static nav entries need both `label` and `model`',
@@ -688,6 +692,9 @@ export function extractRecipes(input: {
                   ? {
                       filter: literalValue(filter.value, 'static nav filter'),
                     }
+                  : {}),
+                ...(badge
+                  ? { badge: literalValue(badge.value, 'static nav badge') }
                   : {}),
               };
             });
@@ -1075,6 +1082,45 @@ function readNavFilter(
   // Field names are checked against the merged manifest in core
   // (`assertRecipeOptions`), which also knows inherited and tenant fields.
   return { field: value.field, value: value.value };
+}
+
+/** `nav[].badge`: which host count the entry shows, and what it counts. */
+function readNavBadge(
+  value: unknown,
+  fail: (message: string) => void,
+): RecipeNavBadge | undefined {
+  if (value === undefined) return undefined;
+  if (!isPlainObject(value)) {
+    fail('badge must be an object `{ count, label, labelKey? }`');
+    return undefined;
+  }
+  const extra = Object.keys(value).find(
+    (k) => k !== 'count' && k !== 'label' && k !== 'labelKey',
+  );
+  if (extra) {
+    fail(
+      `badge accepts only \`count\`, \`label\` and \`labelKey\`, not \`${extra}\``,
+    );
+    return undefined;
+  }
+  const { count, label, labelKey } = value;
+  if (
+    typeof count !== 'string' ||
+    count.length > RECIPE_ID_MAX_LENGTH ||
+    !RECIPE_ID_PATTERN.test(count)
+  ) {
+    fail('badge.count must be a dotted lowercase id');
+    return undefined;
+  }
+  if (typeof label !== 'string' || !label.trim()) {
+    fail('badge.label must be a non-empty string');
+    return undefined;
+  }
+  if (labelKey !== undefined && (typeof labelKey !== 'string' || !labelKey)) {
+    fail('badge.labelKey must be a non-empty string');
+    return undefined;
+  }
+  return { count, label, ...(labelKey ? { labelKey } : {}) };
 }
 
 /** `requiresAny`: a non-empty list of non-empty lists of recipe ids. */
@@ -1689,6 +1735,9 @@ export function resolveRecipes(
       const filter = readNavFilter(entry.filter, (message) =>
         report(`nav entry \`${entry.label}\`: ${message}`, entry.line),
       );
+      const badge = readNavBadge(entry.badge, (message) =>
+        report(`nav entry \`${entry.label}\`: ${message}`, entry.line),
+      );
       if (entry.key !== undefined && !SLUG_PATTERN.test(entry.key)) {
         report(
           `nav entry \`${entry.label}\`: key \`${entry.key}\` must be lowercase letters, digits, \`-\` or \`_\``,
@@ -1736,6 +1785,7 @@ export function resolveRecipes(
         ...(entry.key !== undefined ? { key: entry.key } : {}),
         ...(entry.noun !== undefined ? { noun: entry.noun } : {}),
         ...(filter ? { filter } : {}),
+        ...(badge ? { badge } : {}),
       });
     }
     // One view per (model, key): a second entry over a model needs its own key.

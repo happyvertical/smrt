@@ -220,6 +220,12 @@
       "@happyvertical/smrt-chat/assistant-approvals": [
         "./packages/chat/src/assistant-approvals.ts"
       ],
+      "@happyvertical/smrt-chat/assistant-conversations": [
+        "./packages/chat/src/assistant-conversations.ts"
+      ],
+      "@happyvertical/smrt-chat/assistant-conversations/operations": [
+        "./packages/chat/src/assistant-conversation-operations.ts"
+      ],
       "@happyvertical/smrt-chat/assistant-turn": [
         "./packages/chat/src/assistant-turn-events.ts"
       ],
@@ -426,6 +432,9 @@
       ],
       "@happyvertical/smrt-core/migrations": [
         "./packages/core/src/migrations.ts"
+      ],
+      "@happyvertical/smrt-core/operation-surface": [
+        "./packages/core/src/operation-surface.ts"
       ],
       "@happyvertical/smrt-core/prebuild": [
         "./packages/core/src/prebuild.ts"
@@ -673,6 +682,12 @@
       "@happyvertical/smrt-inference/node": [
         "./packages/inference/src/node.ts"
       ],
+      "@happyvertical/smrt-inference/provider-settings": [
+        "./packages/inference/src/provider-settings.ts"
+      ],
+      "@happyvertical/smrt-inference/provider-settings/operations": [
+        "./packages/inference/src/provider-settings/operations.ts"
+      ],
       "@happyvertical/smrt-inference/resolver": [
         "./packages/inference/src/resolver.ts"
       ],
@@ -768,6 +783,12 @@
       ],
       "@happyvertical/smrt-languages/svelte": [
         "./packages/languages/src/svelte/index.ts"
+      ],
+      "@happyvertical/smrt-languages/switching": [
+        "./packages/languages/src/switching.ts"
+      ],
+      "@happyvertical/smrt-languages/switching/operations": [
+        "./packages/languages/src/switching/operations.ts"
       ],
       "@happyvertical/smrt-ledgers": [
         "./packages/ledgers/src/index.ts"
@@ -985,6 +1006,12 @@
       "@happyvertical/smrt-product-kit/support": [
         "./packages/smrt-product-kit/src/support.ts"
       ],
+      "@happyvertical/smrt-product-kit/support/operations": [
+        "./packages/smrt-product-kit/src/support-operations.ts"
+      ],
+      "@happyvertical/smrt-product-kit/support/surface": [
+        "./packages/smrt-product-kit/src/support-surface.ts"
+      ],
       "@happyvertical/smrt-product-kit/support/testing": [
         "./packages/smrt-product-kit/src/support-testing.ts"
       ],
@@ -1048,8 +1075,20 @@
       "@happyvertical/smrt-projects/playground": [
         "./packages/projects/src/playground.ts"
       ],
+      "@happyvertical/smrt-projects/questions": [
+        "./packages/projects/src/questions.ts"
+      ],
+      "@happyvertical/smrt-projects/questions/cli": [
+        "./packages/projects/src/questions/cli.ts"
+      ],
+      "@happyvertical/smrt-projects/questions/operations": [
+        "./packages/projects/src/questions/operations.ts"
+      ],
       "@happyvertical/smrt-projects/svelte": [
         "./packages/projects/src/svelte/index.ts"
+      ],
+      "@happyvertical/smrt-projects/svelte/questions": [
+        "./packages/projects/src/svelte/questions/index.ts"
       ],
       "@happyvertical/smrt-projects/ui": [
         "./packages/projects/src/ui.ts"
@@ -1270,6 +1309,9 @@
       "@happyvertical/smrt-svelte/app/settings-sections": [
         "./packages/smrt-svelte/src/components/workspace/admin-shell/settings-sections.ts"
       ],
+      "@happyvertical/smrt-svelte/assistant-tools": [
+        "./packages/smrt-svelte/src/components/assistant-tools/index.ts"
+      ],
       "@happyvertical/smrt-svelte/board": [
         "./packages/smrt-svelte/src/components/board/index.ts"
       ],
@@ -1348,6 +1390,9 @@
       "@happyvertical/smrt-svelte/playground": [
         "./packages/smrt-svelte/src/svelte/playground.ts"
       ],
+      "@happyvertical/smrt-svelte/recipe-settings": [
+        "./packages/smrt-svelte/src/components/recipe-settings/index.ts"
+      ],
       "@happyvertical/smrt-svelte/screens": [
         "./packages/smrt-svelte/src/components/screens/index.ts"
       ],
@@ -1356,6 +1401,9 @@
       ],
       "@happyvertical/smrt-svelte/sortable": [
         "./packages/smrt-svelte/src/components/sortable/index.ts"
+      ],
+      "@happyvertical/smrt-svelte/support": [
+        "./packages/smrt-svelte/src/components/support/index.ts"
       ],
       "@happyvertical/smrt-svelte/web": [
         "./packages/smrt-svelte/src/web/index.ts"

@@ -75,6 +75,8 @@ const selectedField = $derived(
 </form>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
 @layer smrt.structure {
   .smrt-app-shell__record-search {
     display: flex;

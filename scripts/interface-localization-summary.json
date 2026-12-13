@@ -3,8 +3,8 @@
   "packageCount": 91,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 19589,
-  "spanish": 19589,
+  "english": 19807,
+  "spanish": 19807,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -158,8 +158,8 @@
     },
     "inference": {
       "kind": "interface",
-      "english": 317,
-      "spanish": 317
+      "english": 319,
+      "spanish": 319
     },
     "ingestion": {
       "kind": "interface",
@@ -178,8 +178,8 @@
     },
     "languages": {
       "kind": "interface",
-      "english": 48,
-      "spanish": 48
+      "english": 52,
+      "spanish": 52
     },
     "ledgers": {
       "kind": "interface",
@@ -253,8 +253,8 @@
     },
     "projects": {
       "kind": "interface",
-      "english": 586,
-      "spanish": 586
+      "english": 741,
+      "spanish": 741
     },
     "prompts": {
       "kind": "interface",
@@ -348,8 +348,8 @@
     },
     "smrt-product-kit": {
       "kind": "interface",
-      "english": 49,
-      "spanish": 49
+      "english": 67,
+      "spanish": 67
     },
     "smrt-support-contract": {
       "kind": "framework",
@@ -358,8 +358,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1029,
-      "spanish": 1029
+      "english": 1068,
+      "spanish": 1068
     },
     "smrt-ui": {
       "kind": "interface",

@@ -242,8 +242,8 @@ describe('qualified Planner caption projection', () => {
         .name,
     ).toBe('OAuthState');
   });
-  it('projects all43package headings and descriptions by original npm identity', () => {
-    expect(catalog.packages).toHaveLength(43);
+  it('projects all 44 package headings and descriptions by original npm identity', () => {
+    expect(catalog.packages).toHaveLength(44);
     for (const pkg of catalog.packages) {
       expect(pkg.labelKey).toBe(packageCaptionMessageKey(pkg.packageName));
       expect(pkg.descriptionKey).toBe(

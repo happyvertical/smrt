@@ -31,6 +31,19 @@ const part = (name: string) =>
   page().querySelector<HTMLElement>(`[data-smrt-part="${name}"]`);
 
 describe('ShellSettingsPage', () => {
+  it('draws further panels after the built-in ones, in the same column', () => {
+    render(Harness, { chrome: false, withPanels: true });
+    expect(part('account')).not.toBeNull();
+    expect(
+      within(part('panels') as HTMLElement).getByTestId('extra-panel'),
+    ).toBeTruthy();
+  });
+
+  it('leaves further panels out of the sectioned mode', () => {
+    render(Harness, { chrome: false, withPanels: true, basePath: '/settings' });
+    expect(screen.queryByTestId('extra-panel')).toBeNull();
+  });
+
   it('uses AppShell’s one canonical state and renders settings without shell chrome', () => {
     const create = vi.spyOn(shellState, 'createShellState');
     const onShell = vi.fn();
