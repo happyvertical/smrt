@@ -1,5 +1,12 @@
 # @happyvertical/smrt-gnode
 
+## 0.78.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.8
+
 ## 0.78.7
 
 ### Patch Changes

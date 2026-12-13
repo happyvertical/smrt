@@ -1,5 +1,9 @@
 # @happyvertical/smrt-web
 
+## 0.78.8
+
+No changes in this release.
+
 ## 0.78.7
 
 No changes in this release.
