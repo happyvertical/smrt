@@ -193,10 +193,18 @@ Owner session required on all of them (401/403); the POST is same-origin.
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /api/assistant/status` | | `{ configured: boolean, engine?, engineLabel?, code?, message?, action? }`; never a key, provider, endpoint or path. `engine` is `api`, `claude-code`, `codex` or `chatgpt`. `code` is `assistant_not_configured` (no API key), `assistant_provider_refused` (subscription provider configured), `ai_unavailable` (inference off), `agent_cli_missing` or `agent_cli_signed_out` (a local CLI engine that is not ready), `chatgpt_signed_out` (Sign in with ChatGPT not done); `action` is the link that fixes it |
+| `GET /api/assistant/status` | | `{ configured: boolean, engine?, engineLabel?, code?, message?, action?, setupPending? }`; never a key, provider, endpoint or path. `engine` is `api`, `claude-code`, `codex` or `chatgpt`. `code` is `assistant_not_configured` (no API key), `assistant_provider_refused` (subscription provider configured), `ai_unavailable` (inference off), `agent_cli_missing` or `agent_cli_signed_out` (a local CLI engine that is not ready), `chatgpt_signed_out` (Sign in with ChatGPT not done); `action` is the link that fixes it |
 | `GET /api/assistant/threads` | | `{ threads: { id, title, updatedAt }[] }` newest first |
 | `GET /api/assistant/threads/<id>` | | `{ thread, messages: ThreadMessage[] }`; 404 for a missing or foreign thread |
 | `POST /api/assistant/turn` | `{ message, threadId? }` | `text/event-stream`, `event: turn`, JSON `TurnEvent` (below). **503** `{ type: 'unavailable', configured: false, code, error }` when the assistant cannot run; 409 while another turn is running |
+| `POST /api/assistant/turn` | `{ setup: 'blank' }` | `{ thread, messages }` for the owner's Start blank greeting, **204** if an existing app or conversation takes precedence, or **409** before the owner completes Start blank |
+
+Start blank saves a single **App setup** greeting in a new conversation and
+asks what the owner wants to build. It is available with the assistant
+offline. Setup requests repeated after a reload return the same conversation.
+The transcript marks the greeting with `source: 'blank-setup'`, and the
+owner's first typed message carries setup context to the engine. Earlier
+stored messages retain their existing attribution.
 
 `TurnEvent` (`src/lib/assistant/events.ts`): `thread {threadId}`, `text {delta}`,
 `tool_call {id,name,args}`, `tool_result {id,name,ok,summary}`,
@@ -356,21 +364,32 @@ Product names appear as plain text, no logos.
 
 ## Onboarding
 
-`/welcome` (owner only; an owner with an empty app who has not finished or
-skipped it is sent there once): **1. Connect your AI** (Use Claude Code,
-Sign in with ChatGPT, plus Advanced: the full inference setup at
-`/settings/inference`, which links back; Codex is an advanced option under
-Settings > Assistant, not on this page) and **2. How do you want to start?** (Fresh: an empty app with the
-assistant dock open; From a spreadsheet). Skippable. Finished
-or skipped is stored as `onboarding` in the `assistant` preference
-(`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses;
-not a member of the `inference` payload, which the settings panel replaces whole,
-and not a tier target of core's inference model). **Settings > Assistant**
-(`/settings/assistant`) switches engine and re-opens the steps. JSON routes
-(owner only, same-origin writes): `GET /api/shell/onboarding[?fresh=1]`,
-`POST /api/shell/onboarding/{connect,engine,complete,skip}`, and
-`GET`/`POST /api/shell/onboarding/chatgpt` (start, sign-out, model;
-`lib/server/onboarding.ts`).
+`/welcome` is owner-only. Desktop owners with an empty app go there until they
+finish or skip it. Choose a look, connect AI, then start from blank, a template,
+or an Excel workbook. Hosted owners can open Welcome explicitly. They use the
+hosted API connection and can start from blank or a template.
+
+A template starts one waiting card. Welcome compares the checked card and
+generation before using the ordinary owner Apply route. When other changes
+already wait, adding a template leaves those changes and onboarding intact.
+Back returns to the Start choices. The Changes waiting link opens the owner's
+review page, where the owner can apply or discard waiting work before returning
+to Welcome. Picking Blank or Skip in another tab cancels Welcome's automatic
+Apply and leaves the card available for manual review. After a template is
+queued, the wizard can reopen that choice from the saved attempt. It finishes
+only after the server verifies the corresponding publish. A retry after Apply or
+a failed completion write recognizes that same publish, even if the template was
+removed from the catalog, and leaves later waiting changes in place.
+
+The outcome is stored as `onboarding` in the `assistant` preference
+(`agent-cli/settings.ts`, the smrt-preferences store smrt-inference also uses).
+Settings > Assistant switches the engine and reopens Welcome. JSON routes are
+owner-only with same-origin writes. `GET /api/shell/onboarding[?fresh=1]`
+reports state, `POST /api/shell/onboarding/{connect,engine,complete,skip}`
+accepts choices, and `GET`/`POST /api/shell/onboarding/chatgpt` manages sign-in
+and the model. Welcome uses `POST /api/shell/templates` with the catalog id and
+`surface: 'welcome'`. It completes with `start: 'template'` and the
+server-issued attempt after Apply.
 
 ## Changes waiting (the shell)
 

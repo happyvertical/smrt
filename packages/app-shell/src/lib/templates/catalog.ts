@@ -39,8 +39,14 @@ export interface TemplateSummary {
   description: string;
   icon: TemplateIconName;
   source: 'shipped' | 'product';
-  /** What applying creates: each model with its field labels. */
-  models: { name: string; label: string; fields: string[] }[];
+  /** What applying creates: models, visible fields and resolved relationships. */
+  models: {
+    name: string;
+    label: string;
+    fields: string[];
+    /** Display labels for visible reference fields and their destination models. */
+    relationships?: { field: string; target: string }[];
+  }[];
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -79,21 +85,36 @@ export function summarize(
   source: TemplateSummary['source'],
 ): TemplateSummary {
   const { id, name, description, icon } = entry;
+  const models = entry.template.definition.models;
+  const modelLabel = (model: string) => models[model].label ?? words(model);
   return {
     id,
     name,
     description,
     icon,
     source,
-    models: Object.entries(entry.template.definition.models).map(
-      ([model, md]) => ({
+    models: Object.entries(models).map(([model, definition]) => {
+      const fields: string[] = [];
+      const relationships: { field: string; target: string }[] = [];
+      for (const [name, field] of Object.entries(definition.fields)) {
+        if (field.hidden) continue;
+        const label = field.label ?? words(name);
+        fields.push(label);
+        if (
+          field.type === 'reference' &&
+          field.ref &&
+          Object.hasOwn(models, field.ref)
+        ) {
+          relationships.push({ field: label, target: modelLabel(field.ref) });
+        }
+      }
+      return {
         name: model,
-        label: md.label ?? words(model),
-        fields: Object.entries(md.fields)
-          .filter(([, f]) => !f.hidden)
-          .map(([field, f]) => f.label ?? words(field)),
-      }),
-    ),
+        label: modelLabel(model),
+        fields,
+        ...(relationships.length > 0 ? { relationships } : {}),
+      };
+    }),
   };
 }
 

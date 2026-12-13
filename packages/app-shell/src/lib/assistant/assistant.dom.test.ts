@@ -847,21 +847,57 @@ describe('the opening message (Start blank and chat)', () => {
   const turnBodies = () =>
     (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls
       .filter(([url]) => String(url).includes('/turn'))
-      .map(([, init]) => JSON.parse(String(init?.body)).message);
+      .map(([, init]) => JSON.parse(String(init?.body)));
   afterEach(() =>
     sessionStorage.removeItem('smrt-app-shell:assistant-kickoff'),
   );
 
-  it('sends one opening message into an empty thread when the welcome step asked, once', async () => {
-    sessionStorage.setItem('smrt-app-shell:assistant-kickoff', '1');
-    stubTurn([{ type: 'text', delta: 'What would you like to build?' }]);
-    await open({}, /What would you like to build/);
-    expect(turnBodies()).toEqual([
-      "I'm starting with a blank app. Ask me what I want to build.",
-    ]);
+  it.each([
+    'welcome',
+    'restart',
+  ])('starts once and shows the product greeting on entry and reload after %s', async (entry) => {
+    if (entry === 'welcome')
+      sessionStorage.setItem('smrt-app-shell:assistant-kickoff', '1');
+    const messages = [
+      {
+        id: '1',
+        seq: 1,
+        role: 'assistant',
+        source: 'blank-setup',
+        content: 'What would you like to build?',
+      },
+    ];
+    const thread = { id: 't1', title: 'App setup', updatedAt: '' };
+    let saved = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input) => {
+        const path = String(input);
+        if (path.includes('/turn')) {
+          saved = true;
+          return Response.json({ thread, messages });
+        }
+        if (path.includes('/threads/t1'))
+          return Response.json({ thread, messages });
+        if (path.includes('/threads'))
+          return Response.json({ threads: saved ? [thread] : [] });
+        if (path.includes('/status'))
+          return Response.json({ configured: false, setupPending: !saved });
+        return Response.json({ approvals: [] });
+      }),
+    );
+    await open({}, /App setup.*What would you like to build/s);
+    expect(turnBodies()).toEqual([{ setup: 'blank' }]);
+    expect(container.querySelector('.smrt-assistant-panel__user')).toBeNull();
     expect(
       sessionStorage.getItem('smrt-app-shell:assistant-kickoff'),
     ).toBeNull();
+
+    unmount(component);
+    container.remove();
+    await open({}, /App setup.*What would you like to build/s);
+    expect(turnBodies()).toEqual([{ setup: 'blank' }]);
+    expect(container.querySelector('.smrt-assistant-panel__user')).toBeNull();
   });
 
   it('sends nothing without the request, and never into an existing conversation', async () => {

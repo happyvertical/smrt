@@ -162,6 +162,7 @@ const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
 // The chat column's open/closed choice, kept per owner on this device.
 const openKey = $derived(assistantOpenKey(data.session.user?.id));
 let panelOpen = $state(false);
+let appShell = $state<ReturnType<typeof AppShell>>();
 let remembered = $state(false);
 $effect(() => {
   const key = openKey;
@@ -198,9 +199,7 @@ $effect(() => {
 onMount(() => {
   if (isFramed(window)) plugin = true;
   // The welcome steps ask for the chat to be open once they finish.
-  const open = () => {
-    panelOpen = true;
-  };
+  const open = () => appShell?.openPanel();
   window.addEventListener(ASSISTANT_OPEN_EVENT, open);
   return () => {
     window.removeEventListener(ASSISTANT_OPEN_EVENT, open);
@@ -262,6 +261,7 @@ onMount(() => {
   slots={showStatusLinks ? { 'leftSidebar.header': headerEnd } : undefined}
   header={false}
   brand={false}
+  bind:this={appShell}
   bind:panelOpen
 >
   {#snippet panel({ open })}

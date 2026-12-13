@@ -81,6 +81,10 @@ export async function resolveAssistantPrompt(
   }
 }
 
+/** Product-owned context for the first real reply to the setup greeting. */
+export const BLANK_SETUP_CONTEXT =
+  'Setup context: the owner chose to start with a blank app. The app asked what they would like to build. Treat their message as the start of setting up their app.';
+
 /** Current app state travels on every turn, including resumed CLI sessions.
  * Keep this transient: the stored conversation remains the person's words.
  */

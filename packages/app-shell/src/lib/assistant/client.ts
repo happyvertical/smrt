@@ -42,10 +42,16 @@ export class AssistantRequestError extends Error {
 export function createLocalizedAssistantClient(
   translate: InterfaceTranslator = englishTranslate,
 ) {
-  async function getJson<T>(path: string, doFetch: Fetch): Promise<T> {
+  async function getJson<T>(
+    path: string,
+    doFetch: Fetch,
+    init?: RequestInit,
+  ): Promise<T> {
     let response: Response;
     try {
-      response = await doFetch(targetPath(path, 'live'));
+      response = init
+        ? await doFetch(targetPath(path, 'live'), init)
+        : await doFetch(targetPath(path, 'live'));
     } catch {
       throw new AssistantRequestError(0, translate('app_shell.client.offline'));
     }
@@ -79,6 +85,17 @@ export function createLocalizedAssistantClient(
     getJson<{ thread: ThreadSummary; messages: ThreadMessage[] }>(
       `/api/assistant/threads/${encodeURIComponent(id)}`,
       doFetch,
+    );
+
+  const startBlankSetup = (doFetch: Fetch = fetch) =>
+    getJson<{ thread: ThreadSummary; messages: ThreadMessage[] } | null>(
+      '/api/assistant/turn',
+      doFetch,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ setup: 'blank' }),
+      },
     );
 
   async function fetchPendingApprovals(doFetch: Fetch = fetch) {
@@ -211,6 +228,7 @@ export function createLocalizedAssistantClient(
     fetchStatus,
     fetchThreads,
     fetchThread,
+    startBlankSetup,
     fetchPendingApprovals,
     answerApproval,
     streamTurn,

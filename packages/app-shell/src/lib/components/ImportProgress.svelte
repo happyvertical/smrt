@@ -132,7 +132,10 @@ const steps = $derived(
           : undefined));
     return {
       id,
-      label: importStages[id] ?? id,
+      label:
+        unmeasured && id === 'planning' && current.step === 'planning'
+          ? shellT(ShellM['app_shell.import_progress.ai_planning'])
+          : (importStages[id] ?? id),
       detail,
       failed: failedHere,
       progress:

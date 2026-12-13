@@ -34,6 +34,7 @@ import { type CallScope, LIVE_SCOPE, type Target } from '../target.ts';
 import { describeModelError } from './diagnostics.ts';
 import {
   ASSISTANT_TURN_DEFINITION_KEY,
+  BLANK_SETUP_CONTEXT,
   composeSystemPrompt,
   packagedGuidance,
   resolveAssistantPrompt,
@@ -47,7 +48,12 @@ import {
   type ModelToolCall,
 } from './model.ts';
 import { assistantMode, type ModeContext, STRUCTURAL_TOOLS } from './scope.ts';
-import { appendMessage, historyFor, threadApprovalIds } from './threads.ts';
+import {
+  appendMessage,
+  historyFor,
+  isFirstSetupTurn,
+  threadApprovalIds,
+} from './threads.ts';
 
 export interface TurnLimits {
   /** Model rounds per turn. */
@@ -227,6 +233,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   let activeMs = 0;
   let tokens = 0;
 
+  const setup = await isFirstSetupTurn(principal, thread);
   const userMessage = await appendMessage(thread, {
     role: 'user',
     content: options.text,
@@ -553,9 +560,10 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         messages: [
           {
             role: 'system',
-            content: guidance
-              ? composeSystemPrompt(guidance, mode)
-              : composeSystemPrompt(packagedGuidance(), mode),
+            content: [
+              composeSystemPrompt(guidance ?? packagedGuidance(), mode),
+              ...(setup ? [BLANK_SETUP_CONTEXT] : []),
+            ].join('\n\n'),
           },
           ...input,
         ],

@@ -28,8 +28,18 @@ export const M = defineMessages({
     'The import could not restart. Your workbook is saved. Make sure AI usage tracking is on and your assistant is connected, then try again or discard this import.',
   'app_shell.import.recovery_failed':
     'The saved import could not be recovered. Discard this import and choose the workbook again.',
-  'app_shell.import.engine_connection_failure':
-    '{engine} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.',
+  'app_shell.import.engine_unknown_failure':
+    'The AI could not finish planning this import. Try again. Your workbook is saved.',
+  'app_shell.import.engine_auth_failure':
+    'AI access was denied. Check your AI sign-in or API key in Settings, then try again. Your workbook is saved.',
+  'app_shell.import.engine_limit_failure':
+    'Your AI reached a usage or request limit. Try again later or check your AI plan. Your workbook is saved.',
+  'app_shell.import.engine_setup_failure':
+    'Connect an AI in Settings, then try again. Your workbook is saved.',
+  'app_shell.import.engine_timeout_failure':
+    'The AI did not respond in time. Try again. Your workbook is saved.',
+  'app_shell.import.engine_transport_failure':
+    'The app could not connect to the AI. Check your network connection, then try again. Your workbook is saved.',
   'app_shell.changes.workbook_hold':
     'The workbook import is still being checked. Return to Import to finish or discard it.',
   'app_shell.changes.workbook_table_one':
@@ -91,10 +101,13 @@ export const M = defineMessages({
     'Drop a spreadsheet here, or choose a file',
   'app_shell.welcome.drop_to_import': 'Drop to import',
   'app_shell.welcome.choose_file': 'Choose file',
+  'app_shell.welcome.starting_import_file': 'Starting import for {name}',
+  'app_shell.welcome.import_file_accepted': '{name} was accepted.',
+  'app_shell.welcome.open_import': 'Open import',
   'app_shell.welcome.import_later':
     'You can import spreadsheets any time later, from Import workbook in the menu.',
-  'app_shell.assistant_panel.kickoff_message':
-    "I'm starting with a blank app. Ask me what I want to build.",
+  'app_shell.assistant_panel.setup.label': 'App setup',
+  'app_shell.assistant_panel.setup.question': 'What would you like to build?',
   'app_shell.welcome.option_import_title': 'Import data',
   'app_shell.welcome.option_import_line':
     'Bring in a spreadsheet you already have.',
@@ -119,6 +132,7 @@ export const M = defineMessages({
   'app_shell.templates.intro':
     'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
   'app_shell.templates.creates': 'What this creates',
+  'app_shell.templates.relationship': '{field} links to {target}.',
   'app_shell.templates.add': 'Add to my app',
   'app_shell.templates.adding': 'Adding…',
   'app_shell.templates.empty': 'No templates are available.',
@@ -1301,6 +1315,7 @@ export const M = defineMessages({
   'app_shell.import.elapsed_one': 'Still working · {count} second elapsed',
   'app_shell.import.elapsed_other': 'Still working · {count} seconds elapsed',
   'app_shell.import_progress.title_file': 'Importing {name}',
+  'app_shell.import_progress.ai_planning': 'AI is planning the import',
   'app_shell.import_progress.title': 'Importing your workbook',
   'app_shell.import_progress.paused': 'Import paused',
   'app_shell.import_progress.ready': 'Ready to review — passed its checks',
@@ -1310,7 +1325,7 @@ export const M = defineMessages({
     'Tables: {tables} · Records: {planned}',
   'app_shell.import_progress.loaded': 'Records loaded: {loaded} of {planned}',
   'app_shell.import_progress.proved': 'Tables checked: {proved} of {tables}',
-  'app_shell.import_progress.reason_engine': 'Your AI could not be reached.',
+  'app_shell.import_progress.reason_engine': 'AI planning failed.',
   'app_shell.import_progress.reason_plan':
     'The assistant could not plan this workbook.',
   'app_shell.import_progress.reason_workbook':

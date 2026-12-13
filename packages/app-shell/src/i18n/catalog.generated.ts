@@ -611,11 +611,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'It could not be applied.',
     },
     {
-      key: 'app_shell.assistant_panel.kickoff_message',
-      locale: 'en',
-      template: "I'm starting with a blank app. Ask me what I want to build.",
-    },
-    {
       key: 'app_shell.assistant_panel.message_the_assistant',
       locale: 'en',
       template: 'Message the assistant',
@@ -659,6 +654,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.assistant_panel.send',
       locale: 'en',
       template: 'Send',
+    },
+    {
+      key: 'app_shell.assistant_panel.setup.label',
+      locale: 'en',
+      template: 'App setup',
+    },
+    {
+      key: 'app_shell.assistant_panel.setup.question',
+      locale: 'en',
+      template: 'What would you like to build?',
     },
     {
       key: 'app_shell.assistant_panel.show_less',
@@ -2200,10 +2205,40 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Still working · {count} seconds elapsed',
     },
     {
-      key: 'app_shell.import.engine_connection_failure',
+      key: 'app_shell.import.engine_auth_failure',
       locale: 'en',
       template:
-        '{engine} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.',
+        'AI access was denied. Check your AI sign-in or API key in Settings, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_limit_failure',
+      locale: 'en',
+      template:
+        'Your AI reached a usage or request limit. Try again later or check your AI plan. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_setup_failure',
+      locale: 'en',
+      template:
+        'Connect an AI in Settings, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_timeout_failure',
+      locale: 'en',
+      template:
+        'The AI did not respond in time. Try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_transport_failure',
+      locale: 'en',
+      template:
+        'The app could not connect to the AI. Check your network connection, then try again. Your workbook is saved.',
+    },
+    {
+      key: 'app_shell.import.engine_unknown_failure',
+      locale: 'en',
+      template:
+        'The AI could not finish planning this import. Try again. Your workbook is saved.',
     },
     {
       key: 'app_shell.import.field_f45fc1',
@@ -2375,6 +2410,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your import is ready to review',
     },
     {
+      key: 'app_shell.import_progress.ai_planning',
+      locale: 'en',
+      template: 'AI is planning the import',
+    },
+    {
       key: 'app_shell.import_progress.failed',
       locale: 'en',
       template: 'The import could not finish',
@@ -2407,7 +2447,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.import_progress.reason_engine',
       locale: 'en',
-      template: 'Your AI could not be reached.',
+      template: 'AI planning failed.',
     },
     {
       key: 'app_shell.import_progress.reason_other',
@@ -5032,6 +5072,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Start from a ready-made set of lists. You can change anything afterwards by asking the assistant.',
     },
     {
+      key: 'app_shell.templates.relationship',
+      locale: 'en',
+      template: '{field} links to {target}.',
+    },
+    {
       key: 'app_shell.templates.title',
       locale: 'en',
       template: 'New from template',
@@ -5323,6 +5368,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Connect an AI',
     },
     {
+      key: 'app_shell.welcome.import_file_accepted',
+      locale: 'en',
+      template: '{name} was accepted.',
+    },
+    {
       key: 'app_shell.welcome.import_later',
       locale: 'en',
       template:
@@ -5333,6 +5383,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Connect an AI first. Every way of starting uses the assistant.',
+    },
+    {
+      key: 'app_shell.welcome.open_import',
+      locale: 'en',
+      template: 'Open import',
     },
     {
       key: 'app_shell.welcome.option_blank_line',
@@ -5378,6 +5433,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.welcome.skipped',
       locale: 'en',
       template: 'skipped',
+    },
+    {
+      key: 'app_shell.welcome.starting_import_file',
+      locale: 'en',
+      template: 'Starting import for {name}',
     },
     {
       key: 'app_shell.welcome.step_connect',

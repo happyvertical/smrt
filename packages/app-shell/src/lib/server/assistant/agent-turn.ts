@@ -13,14 +13,14 @@ import type { AgentTool } from '../agent-cli/tools.ts';
 import { getApprovalView } from '../approvals.ts';
 import { subscribe } from '../events.ts';
 import type { Principal } from '../owner.ts';
-import { systemPrompt, turnInput } from './guidance.ts';
+import { BLANK_SETUP_CONTEXT, systemPrompt, turnInput } from './guidance.ts';
 import {
   assistantMode,
   LIVE_MODE,
   type ModeContext,
   STRUCTURAL_TOOLS,
 } from './scope.ts';
-import { appendMessage, lastCliSession } from './threads.ts';
+import { appendMessage, isFirstSetupTurn, lastCliSession } from './threads.ts';
 import { ASSISTANT_DENIED_TOOLS } from './turn.ts';
 
 export {
@@ -58,6 +58,7 @@ export interface AgentTurnOptions {
 export async function runAgentTurn(
   options: AgentTurnOptions,
 ): Promise<TurnStop> {
+  const setup = await isFirstSetupTurn(options.principal, options.thread);
   let changedIn: ModeContext | null = null;
   let showBlock = false;
   const stop = await runInferenceAgentTurn({
@@ -111,7 +112,9 @@ export async function runAgentTurn(
       async guidance() {
         const mode = await assistantMode(options.principal);
         return {
-          systemPrompt: agentSystemPrompt(mode),
+          systemPrompt: setup
+            ? `${agentSystemPrompt(mode)}\n\n${BLANK_SETUP_CONTEXT}`
+            : agentSystemPrompt(mode),
           prompt: turnInput(options.text, mode),
         };
       },
