@@ -31,7 +31,7 @@ const selectedField = $derived(
 );
 </script>
 
-<form method="GET" {action} class="smrt-record-search">
+<form method="GET" {action} class="smrt-app-shell__record-search">
   {#each Object.entries(persistent) as [name, value] (name)}
     <input type="hidden" {name} {value} />
   {/each}
@@ -76,7 +76,7 @@ const selectedField = $derived(
 
 <style>
 @layer smrt.structure {
-  .smrt-record-search {
+  .smrt-app-shell__record-search {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
