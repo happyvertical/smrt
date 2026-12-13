@@ -88,7 +88,8 @@ variables.
 The flame is `#e8502a` and `#f9bf2b`, with `#0d100d` frames and an ember
 `#c2410c` line. These are art, not text or button colours. The line is at least
 3.2:1 on every `bg` and `surface` above and 3.7:1 against the frames; WCAG asks
-3:1 for graphics.
+3:1 for graphics. On the brown tile of the dark icon it is 2.2:1; there the
+glasses read against the flame, not the tile.
 
 Lowest contrast of each text colour on `bg` and `surface` (WCAG AA is 4.5):
 
