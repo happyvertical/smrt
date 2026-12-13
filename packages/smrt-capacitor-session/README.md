@@ -3,7 +3,8 @@
 Capacitor Android plugin for a shell that loads a smrt web app. It flushes the WebView
 `CookieManager` to disk so a cookie session survives the app being killed right after sign-in
 (happyvertical/smrt#5077), and, opt-in, routes [emailed sign-in links](#emailed-sign-in-links-opt-in)
-into the app and [listed paths](#paths-that-leave-the-app-opt-in) out to the browser.
+and [exact sign-in callbacks](#exact-sign-in-callbacks-opt-in) into the app
+and [listed paths](#paths-that-leave-the-app-opt-in) out to the browser.
 
 ## Use
 
@@ -56,7 +57,7 @@ plugins: { SmrtSession: { external: ['/download'] } }
 A navigation (a link tap, a redirect, a script setting `location`) leaves with `ACTION_VIEW`
 when it is http(s) with no user info, its origin is `server.url`'s, and its path is a listed
 prefix or lies under one at a segment boundary, with no `.`/`..` segments or encoded slashes
-or dots. A URL that `links` also covers stays in the WebView, since a verified App Link would
+or dots. A URL covered by `links` or `exactLinks` stays in the WebView, since a verified App Link would
 come straight back. Everything else follows Capacitor's own policy; without `external`,
 nothing changes. No permission is added.
 
@@ -90,9 +91,33 @@ Each link opens once. When its page has loaded, the plugin remembers the link's 
 the link itself, at most 16, in the app's private preferences) and never loads that link again.
 That covers Android rebuilding an activity killed in the background from the intent that first
 started it, which Capacitor hands to plugins again. A link that failed to load, for example
-offline, can be tapped again. A launch replayed from Recents is ignored too. Without `links`,
-nothing changes.
+offline, can be tapped again. A launch replayed from Recents is ignored too.
 
 The plugin only routes the link. The shell still declares the Android App Link: an
 `autoVerify` intent filter for those paths in its `AndroidManifest.xml`, and
 `/.well-known/assetlinks.json` served by the web app for its signing certificate.
+
+## Exact sign-in callbacks (opt-in)
+
+Use `exactLinks` when a browser callback has one fixed path.
+
+```js
+// capacitor.config.js
+plugins: { SmrtSession: { exactLinks: ['/auth/provider/callback'] } }
+```
+
+On launch or while the app is running, a VIEW intent must carry an HTTP(S) URL on the
+configured `server.url` origin, with no credentials. Its raw path must equal a listed
+literal, unescaped ASCII path, including case and any trailing slash. Descendants,
+encoded paths, and traversal are rejected. Invalid entries are ignored. A value that
+isn't an array of strings disables the exact list. The plugin loads the original URL,
+including its query and fragment.
+
+The two settings add routes independently. To allow only fixed paths, configure
+`exactLinks` alone. An accepted callback stays in the WebView when it also matches
+`external`.
+
+The activity applies these checks to direct intents as well as Android App Links.
+For OS-verified HTTPS delivery, declare the exact paths in an `autoVerify` manifest
+filter and publish the domain association for the installed app's signing certificate.
+The web application verifies the sign-in transaction.

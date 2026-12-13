@@ -116,6 +116,40 @@ Choose retention at the application boundary based on how long devices may
 retry acknowledgements and how long the application must reconcile uncertain
 work.
 
+### Scheduled device occurrences
+
+From the host's `ScheduleRunner` admission transaction, call
+`admitOccurrence(target, { scheduleId, occurrenceAt, workId }, { transaction })`
+after locking and checking the current, enabled schedule and the authorized
+target. Pass the schedule UUID and the due instant in the format returned by
+`Date.toISOString()`, with a four-digit year and UTC milliseconds. The host
+owns cron evaluation, due-time policy, approval and cursor advancement.
+Commit the schedule cursor, any application work record and the admission
+receipt together.
+
+Each schedule and target generation has one latest unstarted execution.
+Admitting a newer instant fences any pending or leased predecessor. A
+predecessor that already started keeps its execution and acknowledgement
+rights. The returned `skippedCount` is the number of admitted unstarted
+occurrences subsumed by this execution. A time the host never submits does
+not contribute to the count. The returned `executionId` identifies the
+occurrence. An exact retry returns that same ID and count with
+`outcome: 'replayed'`. A different work reference for the same retained
+instant returns `conflict`. A previously unseen instant at or below the
+slot watermark returns `stale`. Keep execution receipts for as long as
+producers may retry. The watermark still fences old instants after receipts
+are pruned.
+
+To pause or cancel, update the authoritative schedule and call
+`cancelPendingOccurrence(target, scheduleId, { transaction })` before
+committing. The admission and cancellation paths must use the same schedule
+row lock. When the host needs both schedule and enrollment locks, acquire
+the schedule first, then enrollment, then call the store. This call fences
+only the latest pending or leased execution. A lease start that won the
+row race keeps its existing lifecycle. Existing local schedule dispatch
+continues through `ScheduleRunner`; a device-aware host explicitly calls
+this API from its locked admission path.
+
 ## Usage
 
 ### Add background capabilities to a SmrtObject

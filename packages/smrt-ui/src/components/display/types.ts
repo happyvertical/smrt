@@ -34,3 +34,23 @@ export interface DocumentViewerLabels {
   retry: string;
   unsupported: string;
 }
+
+/** Text overrides for `Carousel`; defaults come from the `ui` i18n catalog. */
+export interface CarouselLabels {
+  /** Fallback accessible name for the carousel region when `label` is omitted. */
+  region: string;
+  /** Accessible label for the previous-slide control. */
+  previousSlide: string;
+  /** Accessible label for the next-slide control. */
+  nextSlide: string;
+  /** Template with `{current}` and `{total}` for the visible live slide counter. */
+  counter: string;
+  /** Template with `{current}` and `{total}` naming the active slide group. */
+  slideOf: string;
+  /** Accessible label for the thumbnail / slide selector list. */
+  slides: string;
+  /** Template with `{slide}` and `{total}` naming each thumbnail selector button. */
+  goToSlide: string;
+  /** Message shown when `items` is empty and no `empty` snippet is supplied. */
+  empty: string;
+}

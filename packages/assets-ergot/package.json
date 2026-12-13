@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-assets-ergot",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "description": "Ergot-backed processing, search, and workflow adapter for SMRT assets",
   "type": "module",
   "main": "./dist/index.js",
@@ -31,7 +31,7 @@
     "@happyvertical/sql": "catalog:",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-analytics",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "smrtJsdoc": "strict",
   "description": "Analytics integration models for SMRT framework",
   "type": "module",
@@ -90,7 +90,7 @@
     "svelte": "^5.57.1",
     "typescript": "6.0.3",
     "vite": "8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "keywords": [
     "ai",

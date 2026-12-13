@@ -12,6 +12,8 @@ bindings provide, and a feature whose variables are unset is disabled.
 - `./support`: server half of in-app support. A web-standard
   `(Request) => Promise<Response | null>` handler for `/api/support/*` that
   proxies to Work's signed intake API through `@happyvertical/smrt-support-contract`.
+  Also exports a requester Attention source bound to the product's authenticated
+  session and the Work registration's configured product tenant.
 - `./support/surface`: `createSupportSurface`, support for signed-in people only,
   with REST, MCP and CLI adapters over `./support/operations` (the one
   browser-safe operation list, also the source of the WebMCP tools in

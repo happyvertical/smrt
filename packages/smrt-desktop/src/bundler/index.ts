@@ -35,6 +35,10 @@ export {
   summarizeSeries,
 } from './measure.js';
 export type {
+  NodeArchiveTransfer,
+  NodeArchiveTransferRequest,
+} from './node-dist.js';
+export type {
   NodePinProvenance,
   NodePinVerification,
 } from './node-pins.js';

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -36,6 +36,10 @@
     },
     "./start": {
       "import": "./build/index.js"
+    },
+    "./local-help": {
+      "types": "./dist/lib/server/local-help-provider.d.ts",
+      "import": "./dist/lib/server/local-help-provider.js"
     },
     "./manifest": "./dist/manifest.json",
     "./i18n/catalog": {
@@ -82,13 +86,16 @@
     "@happyvertical/ai": "catalog:",
     "@happyvertical/smrt-app-mcp": "workspace:*",
     "@happyvertical/smrt-app-runtime": "workspace:*",
+    "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
+    "@happyvertical/smrt-desktop": "workspace:*",
     "@happyvertical/smrt-features": "workspace:*",
     "@happyvertical/smrt-product-kit": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
+    "@happyvertical/smrt-manual": "workspace:*",
     "@happyvertical/smrt-preferences": "workspace:*",
     "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-reports": "workspace:*",
@@ -136,7 +143,7 @@
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
     "vite": "8.3.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "keywords": [
     "smrt",

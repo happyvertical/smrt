@@ -8,12 +8,19 @@ import {
 import { shellProfile } from '#lib/server/host.js';
 import { callerOf } from '#lib/server/http.js';
 import { readLimitNotices } from '#lib/server/limit-notices.js';
+import { productManual } from '#lib/server/manual.js';
 import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
 import { staffDescription } from '#lib/server/staff-access.js';
+import {
+  accentCss as productAccentCss,
+  accentSwatch as productAccentSwatch,
+} from '#lib/ui/accent.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
-import { loadChanges, loadDescription } from '#lib/ui/load.js';
+import { loadAttention, loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
+import { resolveAppearance } from '#lib/ui/theme.js';
+import { productName as hostProductName } from '../engine/index.ts';
 import { applicationCatalog } from '../i18n/application.js';
 import {
   languageCookie,
@@ -77,6 +84,9 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
   // The ONE source of the waiting count: the header pill, /changes and
   // History all read it from here.
   const changes = description ? await loadChanges(event.fetch) : null;
+  // The attention queue (approvals, changes waiting): its count is the header's.
+  event.depends(DEPENDS.approvals);
+  const attention = description ? await loadAttention(event.fetch) : null;
   // First run: an owner with an empty app who has not finished or skipped the
   // welcome steps is sent there once. An app that already has models is in
   // use, so it is never interrupted (the steps stay open from Settings).
@@ -121,6 +131,9 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
     description,
     liveDescription,
     changes,
+    attention,
+    // Help exists only when the product ships a manual.
+    hasHelp: description !== null && productManual() !== null,
     embedded,
     onboardingComplete,
     limitNotices,
@@ -145,5 +158,27 @@ export const load: LayoutServerLoad = async (event) => {
   const direction = localeDirection(locale);
   event.locals.i18n = i18n;
   event.locals.direction = direction;
-  return { ...(await loadShell(event)), i18n, direction };
+  // The host's product name, for the places with no description (signed out).
+  const productName = hostProductName();
+  // The product's accent colour (config), as CSS the layout puts in <head>.
+  const accentCss = productAccentCss();
+  const accent = productAccentSwatch();
+  // The look: the owner's saved choice over the product's default theme
+  // (`SMRT_APP_SHELL_THEME` and its palette/scheme defaults), rendered before paint.
+  const viewer = principalFromLocals(event.locals);
+  const saved = viewer
+    ? await asSettingsOwner(viewer, () => assistantSettings().read()).catch(
+        () => null,
+      )
+    : null;
+  const appearance = resolveAppearance(saved);
+  return {
+    ...(await loadShell(event)),
+    i18n,
+    direction,
+    productName,
+    accentCss,
+    accent,
+    appearance,
+  };
 };

@@ -60,6 +60,39 @@ $effect(() => {
   }
 });
 
+// The palette is the document's pick, like the preset: applied over a pick the
+// provider restored from browser storage. Absent leaves the provider alone (an
+// app default, or the person's stored pick) unless this bridge applied one
+// earlier; then it is cleared, so removing or undoing it repaints.
+// `docPalette` is what the document last asked for; `seenPick` is the pick the
+// provider held after the last sync (an unknown id resolves to the default
+// there, so it is compared as the provider reports it, never as written).
+let docPalette: string | null | undefined;
+let seenPick: string | null | undefined;
+const currentPick = () =>
+  context.state.palettePicked ? context.state.palette : null;
+
+$effect(() => {
+  if (!cookbookStore.loaded || !ready) return;
+  const wanted = cookbookStore.theme?.palette ?? null;
+  if (docPalette !== undefined && wanted === docPalette) return;
+  const first = docPalette === undefined;
+  docPalette = wanted;
+  if (wanted) context.setPalette(wanted);
+  else if (!first) context.clearPalette();
+  if (wanted || !first) {
+    seenPick = currentPick();
+    return;
+  }
+  // Nothing to apply on the first pass: take the provider as it is once it has
+  // read its stored preferences (a tick on), so a restored pick is a baseline
+  // rather than a change to write into the document.
+  // (Not cleared on a re-run: a later pass returns early and would not re-arm.)
+  setTimeout(() => {
+    seenPick ??= currentPick();
+  }, 0);
+});
+
 // Document -> provider: corner radius, density and contrast. The cookbook is
 // the visitor's own choice here (the Theme tab edits it), so it is applied over
 // a preference the provider read from browser storage, as the preset is.
@@ -104,6 +137,21 @@ $effect(() => {
     applied = { ...(applied ?? before), colorScheme };
     cookbookStore.setTheme({ ...cookbookStore.theme, colorScheme });
   }
+});
+
+// Provider -> document: a palette picked through the provider's own controls
+// is saved with the document, as a preset is. Only a change since the last sync
+// counts, so a pick restored from storage is not written into the document.
+$effect(() => {
+  const pick = currentPick();
+  if (seenPick === undefined || !cookbookStore.loaded) return;
+  if (pick === seenPick) return;
+  seenPick = pick;
+  docPalette = pick;
+  cookbookStore.setTheme({
+    ...cookbookStore.theme,
+    palette: pick ?? undefined,
+  });
 });
 
 // Marks where this bridge sits, to find the one shell its CSS may style.

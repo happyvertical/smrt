@@ -36,6 +36,9 @@ describe('the package subpaths', () => {
       './launcher',
       './package.json',
       './i18n/catalogs',
+      './local-inference',
+      './model-bank',
+      './local-llama',
     ]);
     expect(exports['./i18n/catalogs']).toEqual({
       types: './dist/i18n/catalogs.d.ts',
@@ -72,6 +75,24 @@ describe('the package subpaths', () => {
   it('builds the launcher as its own entry', () => {
     expect(read('vite.config.ts')).toContain(
       "{ name: 'launcher', source: 'src/launcher/index.ts' }",
+    );
+  });
+
+  it('publishes a browser-safe local contract separate from the Node model bank', () => {
+    const config = read('vite.config.ts');
+    const contract = read('src/local-inference/index.ts');
+    expect(config).toContain(
+      "{ name: 'local-inference', source: 'src/local-inference/index.ts' }",
+    );
+    expect(config).toContain(
+      "{ name: 'model-bank', source: 'src/model-bank/index.ts' }",
+    );
+    expect(contract).not.toMatch(/\bimport\b|\bprocess\b|node:/);
+    expect(config).toContain(
+      "{ name: 'local-llama', source: 'src/local-llama/index.ts' }",
+    );
+    expect(read('src/index.ts')).not.toMatch(
+      /model-bank|local-inference|local-llama/,
     );
   });
 });

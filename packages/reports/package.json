@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-reports",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "description": "Materialized aggregate report models for SMRT",
   "type": "module",
   "main": "./dist/index.js",
@@ -98,7 +98,7 @@
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
     "vite": "8.1.6",
-    "vitest": "4.1.10",
+    "vitest": "4.1.11",
     "@sveltejs/package": "^2.5.8",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@testing-library/svelte": "^5.4.2",

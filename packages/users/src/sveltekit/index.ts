@@ -66,6 +66,7 @@ import {
   TerminalAuthService,
   type TerminalAuthServiceOptions,
 } from '../services/TerminalAuthService.js';
+import { dbCacheKey } from './db-cache-key.js';
 import type { SessionLocals } from './types.js';
 
 export {
@@ -549,29 +550,8 @@ function cookieMaxAgeUntil(expiresAt: Date | string): number {
   return Math.min(MAX_SESSION_COOKIE_MAX_AGE, Math.max(0, left));
 }
 
-// Store for session service instances (keyed by db config and lifetime)
+// Store for session service instances (keyed by db identity/config and lifetime)
 const sessionServiceCache = new Map<string, SessionService>();
-// Live database handles are keyed by identity: they do not serialize (they can
-// be circular), and two handles can serialize alike.
-const handleSessionServiceCache = new WeakMap<
-  object,
-  Map<string, SessionService>
->();
-
-function sessionServiceCacheFor(db: SmrtClassOptions['db']): {
-  cache: Map<string, SessionService>;
-  dbKey: string;
-} {
-  if (db && typeof db === 'object' && 'query' in db) {
-    let cache = handleSessionServiceCache.get(db);
-    if (!cache) {
-      cache = new Map();
-      handleSessionServiceCache.set(db, cache);
-    }
-    return { cache, dbKey: '' };
-  }
-  return { cache: sessionServiceCache, dbKey: JSON.stringify(db) };
-}
 
 /**
  * Get or create a cached session service instance
@@ -580,17 +560,16 @@ async function getOrCreateSessionService(
   options: SmrtClassOptions,
   ttl: SessionTtl,
 ): Promise<SessionService> {
-  // The lifetime is part of the key: a service renews and rotates with it.
-  const { cache, dbKey } = sessionServiceCacheFor(options.db);
-  const cacheKey = `${dbKey}|${ttl}`;
+  // Live handles by identity, config by value (#6120), plus lifetime (#6027).
+  const cacheKey = `${dbCacheKey(options.db) ?? ''}|${ttl}`;
 
-  let service = cache.get(cacheKey);
+  let service = sessionServiceCache.get(cacheKey);
   if (!service) {
     service = await SessionService.create({
       ...options,
       defaultTTL: ttl,
     });
-    cache.set(cacheKey, service);
+    sessionServiceCache.set(cacheKey, service);
   }
   return service;
 }
@@ -1329,7 +1308,7 @@ const terminalAuthServiceCache = new Map<string, TerminalAuthService>();
 
 function terminalAuthCacheKey(options: TerminalAuthServiceOptions): string {
   return JSON.stringify({
-    db: options.db,
+    db: dbCacheKey(options.db),
     cookie: options.sessionCookieName,
     prefix: options.userCodePrefix,
     reqTtl: options.requestTtlSeconds,

@@ -638,7 +638,7 @@ export function createPlannerAdapter(
   /**
    * Applying a library cookbook that sets no theme keeps the person's own look
    * (as the Cookbooks tab does): the preset, brand colour, colour scheme,
-   * corner radius, density and contrast (the font is not carried). One that
+   * palette, corner radius, density and contrast (the font is not carried). One that
    * sets a theme without a colour scheme keeps the person's light or dark.
    * Returns the patch.
    */
@@ -651,14 +651,23 @@ export function createPlannerAdapter(
     if (!book) return undefined;
     const theme = engine.cookbook().theme;
     if (!theme) return undefined;
-    const own = (book.document as { theme?: { colorScheme?: unknown } }).theme;
+    const own = (
+      book.document as {
+        theme?: { colorScheme?: unknown; palette?: unknown };
+      }
+    ).theme;
     if (own) {
-      return own.colorScheme || !theme.colorScheme
-        ? undefined
-        : { colorScheme: theme.colorScheme };
+      // The cookbook's own look replaces the person's, except what it leaves
+      // unnamed among the choices independent of a look: scheme and palette.
+      const kept: Record<string, unknown> = {};
+      if (!own.colorScheme && theme.colorScheme)
+        kept.colorScheme = theme.colorScheme;
+      if (!own.palette && theme.palette) kept.palette = theme.palette;
+      return Object.keys(kept).length ? kept : undefined;
     }
     const patch: Record<string, unknown> = {};
     if (theme.preset) patch.preset = theme.preset;
+    if (theme.palette) patch.palette = theme.palette;
     if (theme.custom?.primary) patch.primary = theme.custom.primary;
     if (theme.colorScheme) patch.colorScheme = theme.colorScheme;
     if (theme.borderRadius) patch.borderRadius = theme.borderRadius;

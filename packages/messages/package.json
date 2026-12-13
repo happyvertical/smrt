@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-messages",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "smrtJsdoc": "strict",
   "description": "Unified multi-channel messaging with STI-based hierarchies",
   "type": "module",
@@ -124,7 +124,7 @@
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
     "vite": "8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "keywords": [
     "email",

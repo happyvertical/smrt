@@ -120,11 +120,18 @@ export interface CookbookOverviewOverride {
 export interface CookbookTheme {
   /** A built-in smrt-ui preset name. */
   preset?: string;
+  /**
+   * A colour palette id (smrt-ui `ThemeProvider` `palette`: a shipped id such as
+   * `teal`, or one the host registered), independent of `preset` and
+   * `colorScheme`. Absent means the app's default palette; an unknown id renders
+   * as the default.
+   */
+  palette?: string;
   colorScheme?: 'light' | 'dark' | 'system';
   /** Corner radius scale (`ThemeProvider` `borderRadius`); absent keeps the preset's own. */
   borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
   /** Control target density (`ThemeProvider` `density`); absent keeps the preset's own. */
-  density?: 'comfortable' | 'touch';
+  density?: 'comfortable' | 'compact' | 'touch';
   /** Contrast preference (`ThemeProvider` `contrast`); `auto` follows the OS. */
   contrast?: 'auto' | 'standard' | 'more';
   /** Font key applied independently of the selected preset or brand colour. */

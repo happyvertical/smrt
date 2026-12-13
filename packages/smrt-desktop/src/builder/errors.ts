@@ -70,7 +70,15 @@ const TABLE = {
     'invalid_input',
     'The output directory exists and is not empty',
   ],
+  relay_failed: [
+    'verification',
+    'The Windows sign relay did not record or apply every binary Tauri asked to sign',
+  ],
   tauri_failed: ['child_failed', 'tauri build failed'],
+  apple_bridge_build_failed: [
+    'child_failed',
+    'The Apple Foundation Models helper requires Swift and the macOS 26 or newer SDK',
+  ],
   smoke_failed: ['child_failed', 'The launch smoke failed'],
   no_installer: [
     'verification',

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-prompts",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "description": "Typed prompt registry, override resolution, and tenant-aware prompt settings for SMRT",
   "type": "module",
   "main": "./dist/index.js",
@@ -60,7 +60,7 @@
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
     "vite": "8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "peerDependencies": {
     "svelte": "^5.57.1"

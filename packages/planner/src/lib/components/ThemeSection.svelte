@@ -87,6 +87,7 @@ const radii: { id: BorderRadiusSetting; label: string }[] = $derived([
 ]);
 const densities: { id: DensitySetting; label: string }[] = $derived([
   { id: 'comfortable', label: i18n.t(M['planner.copy.comfortable_459a23']) },
+  { id: 'compact', label: i18n.t(M['planner.theme.density.compact']) },
   { id: 'touch', label: i18n.t(M['planner.copy.touch_69f689']) },
 ]);
 const contrasts: { id: ContrastSetting; label: string }[] = $derived([

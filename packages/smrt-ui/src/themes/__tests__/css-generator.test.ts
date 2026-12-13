@@ -109,6 +109,7 @@ describe('theme CSS generator', () => {
         studio: 'studio.css',
         smrt: 'smrt.css',
         happyvertical: 'happyvertical.css',
+        native: 'native.css',
       };
 
       const drift: string[] = [];

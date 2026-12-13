@@ -1047,6 +1047,16 @@ rather than `parameter.type`. A cyclic or over-long chain sets
 unknown name keeps the existing fallback, and the wire-ability gate still
 judges the authored name (#4327).
 
+A bag typed `Record<string, unknown>` or a named interface still scans to an
+opaque `object` (named types are not expanded). Declare the bag's schema with
+`@method({ inputSchema: { type: 'object', properties, required } })`, a
+literal object the scanner reads from source: MCP and WebMCP advertise it under
+`options` (for an action whose only parameter is `options`, or the legacy
+untyped bag), generated REST/CLI discovery publishes it as the flat body and
+flag schema (`CommandDefinition.parameters`), and `@method({ description })` is
+the MCP tool description. It documents the bag; it does not validate it, and it
+is not a route declaration. Positional-parameter actions keep their own types.
+
 MCP static dispatch resolves the exact qualified registry entry's model
 constructor first, then its registered `collectionConstructor`. Manifest-backed
 collection resources can retain a stub model constructor after generated

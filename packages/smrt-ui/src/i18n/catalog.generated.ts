@@ -201,6 +201,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Use photo',
     },
     {
+      key: 'ui.carousel.counter',
+      locale: 'en',
+      template: '{current} / {total}',
+    },
+    {
+      key: 'ui.carousel.empty',
+      locale: 'en',
+      template: 'No items to display',
+    },
+    {
+      key: 'ui.carousel.go_to_slide',
+      locale: 'en',
+      template: 'Go to slide {slide} of {total}',
+    },
+    {
+      key: 'ui.carousel.next_slide',
+      locale: 'en',
+      template: 'Next slide',
+    },
+    {
+      key: 'ui.carousel.previous_slide',
+      locale: 'en',
+      template: 'Previous slide',
+    },
+    {
+      key: 'ui.carousel.region',
+      locale: 'en',
+      template: 'Carousel',
+    },
+    {
+      key: 'ui.carousel.slide_of',
+      locale: 'en',
+      template: 'Slide {current} of {total}',
+    },
+    {
+      key: 'ui.carousel.slides',
+      locale: 'en',
+      template: 'Slides',
+    },
+    {
       key: 'ui.checkbox.fallback_label',
       locale: 'en',
       template: 'Checkbox',
@@ -3229,6 +3269,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.stale',
       locale: 'en',
       template: 'The field changed after this proposal was staged.',
+    },
+    {
+      key: 'ui.stepper.done_label',
+      locale: 'en',
+      template: 'done',
+    },
+    {
+      key: 'ui.stepper.failed_label',
+      locale: 'en',
+      template: 'failed',
+    },
+    {
+      key: 'ui.stepper.skipped_label',
+      locale: 'en',
+      template: 'skipped',
     },
     {
       key: 'ui.tabs.more_badge_label',

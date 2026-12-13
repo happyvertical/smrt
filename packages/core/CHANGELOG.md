@@ -1,5 +1,163 @@
 # @happyvertical/smrt-core
 
+## 0.78.6
+
+### Patch Changes
+
+- ### Features
+  
+  - desktop-first native preset, real glass, window materials and shell clean-up (#6174) (themes)
+  - Tricia first version with setup, themes, templates and import progress (#6176) (app-shell)
+- @happyvertical/smrt-config@0.78.6
+  - @happyvertical/smrt-scanner@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - preserve launch-smoke failures through cleanup (#6170) (desktop)
+  
+  ### Other Changes
+  
+  - docs: record measured Qwen4 qualification (#6148) (desktop)
+- @happyvertical/smrt-config@0.78.5
+  - @happyvertical/smrt-scanner@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- ### Features
+  
+  - add managed local inference and Ask Help (#6141) (desktop)
+  
+  ### Bug Fixes
+  
+  - upgrade websocket-driver to 0.8.3 (#6140) (docs)
+  
+  ### Other Changes
+  
+  - chore: update docs security fixes and workspace Vitest (#6108) (deps)
+- @happyvertical/smrt-config@0.78.4
+  - @happyvertical/smrt-scanner@0.78.4
+  - @happyvertical/smrt-types@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - relay native addons and DLL resources for Authenticode signing (#6119) (smrt-desktop)
+  - key session service cache by live db identity (#6121) (users)
+  - migrate-schema records the email-key backfills OIDC sign-in requires (#6118) (app-shell)
+- @happyvertical/smrt-config@0.78.3
+  - @happyvertical/smrt-scanner@0.78.3
+  - @happyvertical/smrt-types@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - sign the NSIS uninstaller through the sign relay (#6116) (smrt-desktop)
+- @happyvertical/smrt-config@0.78.2
+  - @happyvertical/smrt-scanner@0.78.2
+  - @happyvertical/smrt-types@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.78.1
+  - @happyvertical/smrt-scanner@0.78.1
+  - @happyvertical/smrt-types@0.78.1
+
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.78.0
+  - @happyvertical/smrt-scanner@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - launch smoke accepts the signed-out / redirect to /setup (#6008) (desktop)
+- @happyvertical/smrt-config@0.77.9
+  - @happyvertical/smrt-scanner@0.77.9
+  - @happyvertical/smrt-types@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- ### Features
+  
+  - add reusable Help and Ask manuals (#6101) (manual)
+  - add the shared SMRT Attention Stream (#6098) (attention)
+  
+  ### Other Changes
+  
+  - docs: show an end-to-end review queue (#6104) (attention)
+- @happyvertical/smrt-config@0.77.8
+  - @happyvertical/smrt-scanner@0.77.8
+  - @happyvertical/smrt-types@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - auth login start POST rejected by CSRF (HTTP 403) (#6068) (app-cli)
+- @happyvertical/smrt-config@0.77.7
+  - @happyvertical/smrt-scanner@0.77.7
+  - @happyvertical/smrt-types@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- ### Features
+  
+  - declare custom action options schemas and print them in CLI --help (#6084)
+  
+  ### Other Changes
+  
+  - test: prove 1110-line scale outside the stack-capturing constructor sweep (#6089) (commerce)
+- @happyvertical/smrt-config@0.77.6
+  - @happyvertical/smrt-scanner@0.77.6
+  - @happyvertical/smrt-types@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- ### Features
+  
+  - add Carousel primitive for multi-item media and content galleries (#6082) (smrt-ui)
+- @happyvertical/smrt-config@0.77.5
+  - @happyvertical/smrt-scanner@0.77.5
+  - @happyvertical/smrt-types@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.77.4
+  - @happyvertical/smrt-scanner@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

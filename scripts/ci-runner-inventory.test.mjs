@@ -151,6 +151,10 @@ function inventoryViolations(overrides = {}) {
     // checked in the consumer-build test below.
     ['desktop-consumer-build.yml:build', (value) => value === DESKTOP_MATRIX_RUNS_ON],
     ['desktop-consumer-build.yml:sign', (value) => value === DESKTOP_MATRIX_RUNS_ON],
+    // smrt#5954: the Windows release legs run on the hosted Windows runner.
+    ['desktop-consumer-build.yml:sign-windows-binaries', (value) => value === 'windows-latest'],
+    ['desktop-consumer-build.yml:repack-windows', (value) => value === 'windows-latest'],
+    ['desktop-consumer-build.yml:sign-windows', (value) => value === 'windows-latest'],
   ]);
   const results = workflowFiles.map((file) => runnerDeclarations(file, overrides[file]));
   const declarations = results.flatMap((result) => result.declarations);
@@ -762,7 +766,17 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
   const doc = parseDocument(text, { uniqueKeys: true, merge: false });
   assert.deepEqual([...doc.errors, ...doc.warnings], []);
   const workflow = doc.toJS({ maxAliasCount: -1 });
-  assert.deepEqual(Object.keys(workflow.jobs), ['plan', 'tools', 'release-preflight', 'build', 'sign', 'publish']);
+  assert.deepEqual(Object.keys(workflow.jobs), [
+    'plan',
+    'tools',
+    'release-preflight',
+    'build',
+    'sign',
+    'sign-windows-binaries',
+    'repack-windows',
+    'sign-windows',
+    'publish',
+  ]);
   for (const id of ['plan', 'tools', 'release-preflight', 'publish']) {
     assert.equal(workflow.jobs[id]['runs-on'], 'ubuntu-latest', id);
   }
@@ -786,12 +800,18 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
   );
   assert.deepEqual(withSecrets, [
     'release-preflight:Check secrets and product inputs',
+    'release-preflight:Check the Windows signing secrets',
     'sign:Import the signing certificate (macOS)',
     'sign:Sign and notarize (macOS)',
     'sign:Sign the updater payload',
+    'sign-windows-binaries:Log in to Azure (OIDC)',
+    'sign-windows-binaries:Sign the relayed binaries',
+    'sign-windows:Log in to Azure (OIDC)',
+    'sign-windows:Sign the installer',
+    'sign-windows:Sign the updater payload',
   ]);
-  for (const id of ['plan', 'tools', 'build']) assert.equal(workflow.jobs[id].environment, undefined, id);
-  for (const id of ['release-preflight', 'sign', 'publish']) {
+  for (const id of ['plan', 'tools', 'build', 'repack-windows']) assert.equal(workflow.jobs[id].environment, undefined, id);
+  for (const id of ['release-preflight', 'sign', 'sign-windows-binaries', 'sign-windows', 'publish']) {
     assert.equal(workflow.jobs[id].environment, 'desktop-release', id);
   }
   // Nothing refers to a path of this repository.

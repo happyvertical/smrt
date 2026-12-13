@@ -307,6 +307,7 @@ describe('premium baseline tokens', () => {
         studio: '0.375rem',
         smrt: 'var(--smrt-radius-sm)',
         happyvertical: 'var(--smrt-radius-md)',
+        native: 'var(--smrt-radius-md)',
       };
       for (const preset of availablePresets) {
         const v = generateThemeVariables(getTheme(preset), false);
@@ -335,7 +336,7 @@ describe('premium baseline tokens', () => {
       }
     });
 
-    it('every preset defines the info family; smrt has a distinct steel blue', () => {
+    it('every preset defines the info family; the shared role set has a distinct steel blue', () => {
       for (const preset of availablePresets) {
         for (const isDark of [false, true]) {
           const v = generateThemeVariables(getTheme(preset), isDark);
@@ -346,7 +347,8 @@ describe('premium baseline tokens', () => {
             'on-info-container',
           ])
             expect(v[`--smrt-color-${t}`], `${preset} ${t}`).toBeTruthy();
-          const hasDistinct = preset === 'smrt';
+          // happyvertical (Day Shift) keeps info as its tertiary family.
+          const hasDistinct = preset !== 'happyvertical';
           expect(v['--smrt-color-info'] !== v['--smrt-color-tertiary']).toBe(
             hasDistinct,
           );

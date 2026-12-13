@@ -192,6 +192,23 @@ export function createLocalizedOnboardingClient(
         await signOutChatGPT(boundFetch(signal));
       },
       modelState: (signal) => fetchChatGPT(boundFetch(signal)),
+      localServers: (signal) =>
+        call<{
+          servers: {
+            id: string;
+            label: string;
+            address: string;
+            available: boolean;
+          }[];
+          active: string | null;
+        }>('/api/shell/onboarding/local', undefined, boundFetch(signal)),
+      async useLocalServer(id, signal) {
+        await post(
+          '/api/shell/onboarding/local',
+          { server: id },
+          boundFetch(signal),
+        );
+      },
       async chooseModel(model, signal) {
         await chooseChatGPTModel(model, boundFetch(signal));
       },

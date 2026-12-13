@@ -43,6 +43,7 @@ function data(overrides: Record<string, unknown> = {}) {
     } as Description,
     embedded: false,
     onboardingComplete: true,
+    appearance: { preset: 'smrt', colorScheme: 'system', saved: false },
     ...overrides,
   };
 }
@@ -493,7 +494,7 @@ describe('the user menu', () => {
     expect(q('[data-smrt-part="trigger-badge"]')).toBeNull();
   });
 
-  it('lists Approvals, History, Import, Theme, Settings, then Sign out', async () => {
+  it('lists Approvals, History, New from template, Import, Theme, Settings, then Sign out', async () => {
     await render();
     trigger()?.click();
     await tick();
@@ -502,6 +503,7 @@ describe('the user menu', () => {
     ).toEqual([
       'Approvals2',
       'History',
+      'New from template',
       'Import workbook',
       'Theme: Light',
       'Settings',
@@ -509,8 +511,45 @@ describe('the user menu', () => {
     ]);
     expect(menuItems()[0]?.getAttribute('href')).toBe('/approvals');
     expect(menuItems()[1]?.getAttribute('href')).toBe('/history');
-    expect(menuItems()[2]?.getAttribute('href')).toBe('/import');
-    expect(menuItems()[4]?.getAttribute('href')).toBe('/settings');
+    expect(menuItems()[2]?.getAttribute('href')).toBe('/templates');
+    expect(menuItems()[3]?.getAttribute('href')).toBe('/import');
+    expect(menuItems()[5]?.getAttribute('href')).toBe('/settings');
+  });
+
+  it('adds Needs your attention (with its count) and Help when the data offers them', async () => {
+    await render(
+      data({
+        attention: { ok: true, count: 3, items: [] },
+        hasHelp: true,
+      }),
+    );
+    trigger()?.click();
+    await tick();
+    const labels = menuItems().map((el) =>
+      el.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(labels.slice(0, 2)).toEqual(['Needs your attention3', 'Approvals2']);
+    expect(labels).toContain('Help');
+    expect(menuItems()[0]?.getAttribute('href')).toBe('/attention');
+    expect(
+      menuItems()
+        .find((el) => el.textContent?.includes('Help'))
+        ?.getAttribute('href'),
+    ).toBe('/help');
+    // the header link carries the same count
+    expect(
+      q('[data-testid="attention-link"]')?.getAttribute('aria-label'),
+    ).toBe('Needs your attention: 3');
+  });
+
+  it('puts the product accent CSS in the document head, nothing without one', async () => {
+    await render(
+      data({
+        accentCss:
+          ":root[data-color-scheme='light']{--smrt-color-primary:#0b6a5a}",
+      }),
+    );
+    expect(document.head.innerHTML).toContain('--smrt-color-primary:#0b6a5a');
   });
 
   it('opens upward from the footer', async () => {
@@ -578,7 +617,7 @@ describe('phone width', () => {
     expect(q('[data-smrt-part="trigger-badge"]')?.textContent).toBe('2');
     trigger()?.click();
     await tick();
-    expect(menuItems().length).toBe(6);
+    expect(menuItems().length).toBe(7);
   });
 
   it('has no chat tab in a plugin', async () => {
@@ -606,7 +645,7 @@ describe('onboarding chat visibility', () => {
   });
 });
 
-it('starts the phone drawer closed despite a remembered expanded desktop sidebar and shows the app name', async () => {
+it('starts the phone drawer closed despite a remembered expanded desktop sidebar, with no header band or brand', async () => {
   phone = true;
   localStorage.setItem(
     LAYOUT_KEY,
@@ -616,7 +655,8 @@ it('starts the phone drawer closed despite a remembered expanded desktop sidebar
   const drawer = q<HTMLElement>('#smrt-admin-shell-left-panel');
   expect(drawer?.getAttribute('data-state')).toBe('collapsed');
   expect(drawer?.inert).toBe(true);
-  expect(q('[data-slot="header.start"]')?.textContent).toContain('My app');
+  expect(q('[data-slot="header.start"]')).toBeNull();
+  expect(q('#smrt-admin-shell-header')).toBeNull();
   q<HTMLButtonElement>('button[aria-label="Menu"]')?.click();
   await flush();
   expect(drawer?.getAttribute('data-state')).toBe('expanded');

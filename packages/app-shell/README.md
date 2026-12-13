@@ -274,7 +274,7 @@ refused.
   This app never reads it and never logs, returns or copies a token: the
   provider gets a `{ accessToken(clientId) }` handle, the browser sees
   signed in / signing in / an account label. Sign out clears it and asks OpenAI
-  to revoke. `SMRT_APP_SHELL_NAME` sets the app name OpenAI's page shows.
+  to revoke. `SMRT_APP_SHELL_NAME` sets the app name OpenAI's page shows and, while the app still has its placeholder name, the name in the header, Home and page title (smrt-desktop sets it from the product `displayName`).
 - **The turn** (`assistant/model.ts`): the `chatgpt` engine asks the resolver
   smrt-inference composed (`installShellInference`) with its own request name,
   and runs ONLY on the `chatgpt-plan` target that sign-in produced; with nobody
@@ -522,6 +522,110 @@ gets no undo, apply or draft tool; its turn input says changes are collected.
   Apply now), one without just closes the question. Questions never block
   Apply, are not in the digest, and nothing here applies, approves or undoes
   (`invariants.test.ts`).
+
+## Needs your attention
+
+`/attention` is the owner's queue of what is waiting for them, with a count in
+the header link and the user menu (`@happyvertical/smrt-attention`). Sources are
+what the shell already holds: approvals waiting for a decision (`/approvals`)
+and changes waiting to apply (`/changes`). `GET /api/shell/attention` returns
+`{ items, count }` for the verified owner only. The tenant and recipient come
+from the owner session, never from a request field; each source re-checks the
+owner in its tenant and compares the scope before returning a row, and a failing
+source fails the whole read (the page and menu say it is unavailable, they
+never show an empty queue or a guessed count). Staff and signed-out visitors
+have no queue. Implementation: `src/lib/server/attention.ts`.
+
+## Help and `manual_search`
+
+A product ships its own Help as Markdown chapters (`@happyvertical/smrt-manual`).
+`SMRT_APP_SHELL_MANUAL_DIR` names a directory of `.md` files (smrt-desktop sets
+it from `manual` in `smrt-desktop.json`). One file is a chapter: the id is the
+file name without `.md` and without a leading `01-` ordering prefix, the title
+is its first `# ` heading, and files list in name order (at most 64, 256 KiB
+each, regular files only). With chapters the shell has a Help entry in the user
+menu, `/help/<chapter>` pages (owner only) and registers the assistant's
+`manual_search` tool and its instruction; the tool checks the owner again on
+every call. With no directory, or none holding a chapter, there is no Help area,
+no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
+
+## Product theme and the owner's look
+
+A product sets its default preset with `SMRT_APP_SHELL_THEME` (`smrt`,
+`material`, `studio`, `glass`, `native` or `happyvertical`). It can also set
+`SMRT_APP_SHELL_THEME_PALETTE` and `SMRT_APP_SHELL_THEME_SCHEME`. Desktop
+bundles derive these variables from `theme` in `smrt-desktop.json`. Unset
+values default to the s-m-r-t preset, the preset's colours and the computer's
+colour scheme. The layout resolves the owner's saved choice on the server
+and applies it in an inline script before first paint.
+
+The first welcome step ("Choose a look") and Settings > Appearance let the
+owner choose a preset, a palette and Light / Dark / Match my computer. Default
+clears the palette pick and restores the product or preset colours, including
+Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
+`GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
+relaunch on a different port, the owner preference takes priority over the
+product default and the browser cache, even if browser storage is unavailable.
+Appearance saves are sent one at a time so a rapid return to Default survives
+reopening the app.
+
+### Ask Help on desktop
+
+Ask Help is an explicit action in the existing Help pages in the local
+profile. Trusted product startup code chooses one on-device provider before
+starting or embedding the server:
+
+```ts
+import { installLocalHelpProvider } from '@happyvertical/smrt-app-shell/local-help';
+
+installLocalHelpProvider(provider);
+await import('@happyvertical/smrt-app-shell/start');
+```
+
+The provider implements `LocalTextProvider` from
+`@happyvertical/smrt-desktop/local-inference`. Its status must report the
+selected target ready. To offer a choice, call
+`installLocalHelpProviders([defaultProvider, otherProvider])` from the same
+startup entry. The first provider is the default. For a target pending
+physical qualification, pass `{ blockedTargets: { [targetId]: 'qualification-required' } }`
+as the second argument. That target is visible and unavailable until the
+trusted host changes its registration.
+
+The shell accepts a single-line question of up to 512
+characters, retrieves at most three matching passages using the product
+manual’s lexical index, then makes one cancellable text completion with a
+30-second deadline for system providers or a four-minute deadline for managed providers that may need a cold start. The provider receives the question and bounded excerpts
+from the manual, and no app data or assistant context. The answer displays
+verbatim excerpts selected by passage number, with links built
+from the manual's own chapters and section anchors. The shell stores no
+questions or answers and makes no cloud inference calls for this operation.
+
+UI and API use the same owner-checked `POST /api/shell/help/ask` with a JSON
+body of `{ "question": "..." }` and the existing same-origin protection.
+An optional `targetId` selects one registered provider for this question.
+Missing `targetId` selects the configured default. The owner endpoint
+`GET /api/shell/help/targets` lists the installed choices and any qualification
+blocks without probing or starting a provider. On Ask, the shell checks the
+selected provider's live readiness and returns a fallback state if that
+provider cannot answer. The ordinary owner MCP endpoint exposes the same
+read-only `ask_help` and `local_help_targets` tools.
+Results report `answer` with `excerpts`, `no-coverage`, `unavailable`
+with a suggested `action`, `incomplete`, `failed`, `cancelled` or
+`timeout`. A missing provider, insufficient coverage or a generation
+failure leaves the chapters browsable. The general assistant retains
+`manual_search` for browsing the manual.
+
+## Product accent
+
+A product can set `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and an optional
+`SMRT_APP_SHELL_ACCENT_DARK`. Desktop bundles set these from `accent` and
+`accentDark`. The accent applies to primary buttons, links, focus rings, the
+selected nav item and the attention count until the owner picks a palette.
+With no product accent, these controls use the active theme. The layout adds
+CSS for the primary colour (buttons, links, focus rings, the attention count) and the selected navigation item's faint fill, for light and dark modes; every other container token (chat bubbles, chips, pills, labels) is pinned to the neutral palette. A colour that cannot
+reach WCAG AA text contrast (4.5:1) on the shell's surfaces in its mode is not
+used: light mode then keeps the shell default, dark mode uses a lighter shade of
+the same hue. Implementation: `src/lib/ui/accent.ts`.
 
 ## Draft then publish (engine API)
 

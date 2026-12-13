@@ -166,7 +166,7 @@ async function decide(approval: ApprovalView, approve: boolean) {
 
 @layer smrt.theme {
   h2 {
-    font-size: 1.125rem;
+    font-size: var(--smrt-typography-title-large-size);
   }
 }
 </style>

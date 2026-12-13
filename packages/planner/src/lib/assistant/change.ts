@@ -17,6 +17,7 @@ import {
   type ColorSchemeSetting,
   DENSITIES,
   normalizeHex,
+  THEME_PALETTES,
   THEME_PRESETS,
   type ThemeSetting,
 } from '../theme/theme.ts';
@@ -40,6 +41,8 @@ export interface SettingsPatch {
  */
 export interface ThemePatch {
   preset?: string;
+  /** A shipped palette id; kept across presets. */
+  palette?: string;
   /** `#rrggbb`. */
   primary?: string;
   colorScheme?: ColorSchemeSetting;
@@ -162,6 +165,7 @@ export function buildResponseSchema(
       type: 'object',
       properties: {
         preset: { enum: [...THEME_PRESETS] },
+        palette: { enum: [...THEME_PALETTES] },
         primary: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
         colorScheme: { enum: ['light', 'dark'] },
         borderRadius: { enum: [...BORDER_RADII] },
@@ -221,7 +225,7 @@ export function parseSettings(value: unknown): SettingsPatch {
   return out;
 }
 
-/** Keep only a known preset, a hex colour, light or dark and known radius, density and contrast values. */
+/** Keep only a known preset, a known palette, a hex colour, light or dark and known radius, density and contrast values. */
 export function parseThemePatch(value: unknown): ThemePatch {
   const out: ThemePatch = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -231,6 +235,12 @@ export function parseThemePatch(value: unknown): ThemePatch {
     THEME_PRESETS.includes(object.preset)
   ) {
     out.preset = object.preset;
+  }
+  if (
+    typeof object.palette === 'string' &&
+    THEME_PALETTES.includes(object.palette)
+  ) {
+    out.palette = object.palette;
   }
   const primary = normalizeHex(object.primary);
   if (primary) out.primary = primary;

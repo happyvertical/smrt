@@ -44,6 +44,7 @@ import {
 import { isSupportedTarget, type TargetTriple } from '../bundler/targets.js';
 import { parseStrictJson } from '../internal/strict-json.js';
 import {
+  APPLE_FOUNDATION_MODELS_BIN,
   INSTALLER_KINDS,
   MISSING_UPDATER_KEY_PLACEHOLDER,
   PRODUCT_ICON_DIR,
@@ -116,6 +117,14 @@ export interface BuildOptionsInput {
   readonly target?: string;
   /** Run the launch smoke against the bundle (host target only). */
   readonly smoke?: boolean;
+  /**
+   * Windows release split (smrt#5954). `record` leaves every binary Tauri
+   * would sign untouched and copies it to `signRelayDir`; `apply` replaces each
+   * with the signed counterpart from `signRelayDir`. Neither signs or reads a
+   * credential. Windows targets only; incompatible with `smoke`.
+   */
+  readonly signRelay?: 'record' | 'apply';
+  readonly signRelayDir?: string;
 }
 
 export interface BuildPlan {
@@ -124,6 +133,10 @@ export interface BuildPlan {
   readonly outDir: string;
   readonly target: TargetTriple;
   readonly smoke: boolean;
+  readonly signRelay?: {
+    readonly mode: 'record' | 'apply';
+    readonly dir: string;
+  };
 }
 
 /** Same mapping as the bundler's `hostTriple`, restricted to supported ones. */
@@ -161,6 +174,23 @@ export function createBuildPlan(
   if (smoke && target !== hostTriple) {
     throw new BuildError('smoke_needs_host_target', { field: 'smoke' });
   }
+  let signRelay: BuildPlan['signRelay'];
+  if (input.signRelay !== undefined || input.signRelayDir !== undefined) {
+    if (
+      (input.signRelay !== 'record' && input.signRelay !== 'apply') ||
+      typeof input.signRelayDir !== 'string' ||
+      input.signRelayDir.length === 0
+    ) {
+      throw new BuildError('invalid_option', { field: 'signRelay' });
+    }
+    if (!target.endsWith('-pc-windows-msvc') || smoke) {
+      throw new BuildError('invalid_option', { field: 'signRelay' });
+    }
+    signRelay = {
+      mode: input.signRelay,
+      dir: resolve(host.cwd, input.signRelayDir),
+    };
+  }
   return {
     // Absolute: the child processes run in a scratch directory, so a relative
     // path would resolve against the wrong place.
@@ -169,6 +199,7 @@ export function createBuildPlan(
     outDir: resolve(host.cwd, input.outDir),
     target,
     smoke,
+    ...(signRelay === undefined ? {} : { signRelay }),
   };
 }
 
@@ -207,6 +238,13 @@ export const TOOLCHAIN_ENV_ALLOWLIST: readonly string[] = Object.freeze([
   'PATH',
   'PATHEXT',
   'PKG_CONFIG_PATH',
+  // The launch smoke runs the wrapper and its Node sidecar with this
+  // environment. The sidecar's Windows custody check starts Windows PowerShell,
+  // which on a GitHub Windows runner needs the image's prepared module
+  // analysis cache: without it every cmdlet module load took 20 to 40 s and
+  // overran the inspector's limit (smrt#6114, smrt#4955). A cache file path,
+  // never a secret.
+  'PSModuleAnalysisCachePath',
   'ProgramData',
   'ProgramFiles',
   'ProgramFiles(x86)',
@@ -376,6 +414,33 @@ export interface BuildResult {
 // The pipeline
 // ---------------------------------------------------------------------------
 
+/**
+ * After a relay pass, the relay recorded something (record) or applied every
+ * recorded binary exactly once (apply); anything else would ship a binary that
+ * was never signed.
+ */
+async function verifyRelay(
+  fs: BuildFs,
+  relay: { readonly mode: 'record' | 'apply'; readonly dir: string },
+  stage: BuildStage,
+): Promise<void> {
+  try {
+    const record = JSON.parse(
+      decode(await fs.readFile(join(relay.dir, 'record.json'), MAX_SMALL)),
+    ) as { entries?: unknown };
+    const total = Array.isArray(record.entries) ? record.entries.length : 0;
+    if (total === 0) throw new Error('empty');
+    if (relay.mode === 'apply') {
+      const state = JSON.parse(
+        decode(await fs.readFile(join(relay.dir, 'applied.json'), MAX_SMALL)),
+      ) as { applied?: unknown };
+      if (state.applied !== total) throw new Error('count');
+    }
+  } catch {
+    throw new BuildError('relay_failed', { stage });
+  }
+}
+
 export async function runBuild(
   plan: BuildPlan,
   seams: BuildSeams,
@@ -401,6 +466,15 @@ export async function runBuild(
       );
     } catch {
       throw new BuildError('app_invalid', { stage: current });
+    }
+    if (
+      config.cloudOrigin !== undefined &&
+      plan.target !== 'aarch64-apple-darwin'
+    ) {
+      throw new BuildError('app_invalid', {
+        stage: current,
+        field: 'cloudOrigin',
+      });
     }
     if (
       config.privateDocuments !== undefined &&
@@ -634,6 +708,31 @@ export async function runBuild(
       throw new BuildError('output_exists', { stage: current });
     }
 
+    // The relay directory: new or empty to record, a recorded set to apply.
+    if (plan.signRelay !== undefined) {
+      const relayKind = await fs.kind(plan.signRelay.dir);
+      if (plan.signRelay.mode === 'record') {
+        if (
+          relayKind === 'file' ||
+          relayKind === 'other' ||
+          (relayKind === 'dir' &&
+            (await fs.readdir(plan.signRelay.dir)).length > 0)
+        ) {
+          throw new BuildError('output_exists', {
+            stage: current,
+            field: 'signRelayDir',
+          });
+        }
+      } else if (
+        (await fs.kind(join(plan.signRelay.dir, 'record.json'))) !== 'file'
+      ) {
+        throw new BuildError('invalid_option', {
+          stage: current,
+          field: 'signRelayDir',
+        });
+      }
+    }
+
     // ---- materialize -----------------------------------------------------
     stage('materialize');
     const parent = join(plan.outDir, '..');
@@ -671,6 +770,40 @@ export async function runBuild(
 
     // ---- configure -------------------------------------------------------
     stage('configure');
+    const appleFoundationModels =
+      config.appleFoundationModels === true &&
+      plan.target === 'aarch64-apple-darwin';
+    if (appleFoundationModels) {
+      const output = `${APPLE_FOUNDATION_MODELS_BIN}-${plan.target}`;
+      const nativeOutput = join(scratch, output);
+      if ((await fs.kind(nativeOutput)) !== 'missing') {
+        throw new BuildError('bundle_invalid', { stage: current });
+      }
+      try {
+        const code = await seams.run({
+          command: 'xcrun',
+          args: [
+            '--sdk',
+            'macosx',
+            'swiftc',
+            '-parse-as-library',
+            '-target',
+            'arm64-apple-macosx26.0',
+            '-O',
+            'native/apple-foundation-models.swift',
+            '-o',
+            output,
+          ],
+          cwd: scratch,
+          env: childEnv,
+        });
+        if (code !== 0 || (await fs.kind(nativeOutput)) !== 'file') {
+          throw new Error('Swift bridge build failed');
+        }
+      } catch {
+        throw new BuildError('apple_bridge_build_failed', { stage: current });
+      }
+    }
     const iconNames: string[] = [];
     for (const icon of config.icons) {
       const name = posix.basename(icon);
@@ -699,22 +832,55 @@ export async function runBuild(
     const kind = installerKindFor(plan.target);
     const endpoint =
       kind.bundles === 'deb' ? undefined : config.updaterEndpoint;
+    const wrapperConfig = {
+      ...(config.theme === undefined
+        ? {}
+        : { windowMaterial: config.theme.windowMaterial }),
+      ...(appleFoundationModels ? { appleFoundationModels: true } : {}),
+      ...(config.cloudOrigin === undefined
+        ? {}
+        : { cloudOrigin: config.cloudOrigin }),
+      ...(config.privateDocuments === undefined
+        ? {}
+        : { privateDocuments: config.privateDocuments }),
+    };
     const overlay = {
       productName: report.product.displayName,
       identifier: report.product.bundleId,
       version: report.product.productVersion,
       bundle: {
         icon: iconNames.map((name) => `${PRODUCT_ICON_DIR}/${name}`),
-        externalBin: [sidecarName],
+        externalBin: [
+          sidecarName,
+          ...(appleFoundationModels ? [APPLE_FOUNDATION_MODELS_BIN] : []),
+        ],
         resources: { 'resources/': './' },
         createUpdaterArtifacts: false,
-      },
-      plugins: {
-        ...(config.privateDocuments === undefined
+        // Tauri calls this for every Windows binary it would sign; the relay
+        // only records or substitutes them (see wrapper/scripts/sign-relay.mjs).
+        ...(plan.signRelay === undefined
           ? {}
           : {
-              'smrt-desktop': { privateDocuments: config.privateDocuments },
+              windows: {
+                signCommand: {
+                  cmd: seams.nodePath,
+                  args: [
+                    join(scratch, 'scripts', 'sign-relay.mjs'),
+                    plan.signRelay.mode,
+                    plan.signRelay.dir,
+                    '%1',
+                  ],
+                },
+              },
             }),
+        ...(config.cloudOrigin === undefined
+          ? {}
+          : { macOS: { minimumSystemVersion: '14.0' } }),
+      },
+      plugins: {
+        ...(Object.keys(wrapperConfig).length === 0
+          ? {}
+          : { 'smrt-desktop': wrapperConfig }),
         updater: {
           pubkey: config.updaterPublicKey ?? MISSING_UPDATER_KEY_PLACEHOLDER,
           endpoints: endpoint === undefined ? [] : [endpoint],
@@ -731,13 +897,42 @@ export async function runBuild(
       throw new BuildError('io_failed', { stage: current });
     }
 
+    // Tauri signs only the executables it builds or generates, never the
+    // native addons and DLLs shipped as resources. Relay those first, in the
+    // same (sorted) order in both passes, so the installer signer sees them.
+    if (plan.signRelay !== undefined) {
+      const resourcePes = [...bundleBytes.keys()]
+        .filter(
+          (path) =>
+            path.startsWith('resources/') && /\.(?:node|dll|exe)$/i.test(path),
+        )
+        .sort();
+      for (const path of resourcePes) {
+        const relayCode = await seams.run({
+          command: seams.nodePath,
+          args: [
+            join(scratch, 'scripts', 'sign-relay.mjs'),
+            plan.signRelay.mode,
+            plan.signRelay.dir,
+            join(scratch, ...path.split('/')),
+          ],
+          cwd: scratch,
+          env: childEnv,
+        });
+        if (relayCode !== 0)
+          throw new BuildError('relay_failed', { stage: current });
+      }
+    }
+
     // ---- tauri_build -----------------------------------------------------
     stage('tauri_build');
     const buildCode = await seams.run({
       command: 'tauri',
       args: [
         'build',
-        '--no-sign',
+        // With the relay Tauri must call its signCommand; the relay signs
+        // nothing, so the output stays unsigned either way.
+        ...(plan.signRelay === undefined ? ['--no-sign'] : []),
         '--target',
         plan.target,
         '--config',
@@ -753,14 +948,36 @@ export async function runBuild(
     if (buildCode !== 0)
       throw new BuildError('tauri_failed', { stage: current });
 
+    if (plan.signRelay !== undefined) {
+      await verifyRelay(fs, plan.signRelay, current);
+    }
+
     // ---- smoke -----------------------------------------------------------
     if (plan.smoke) {
       stage('smoke');
+      const cloudSmoke =
+        config.cloudOrigin === undefined
+          ? undefined
+          : {
+              // Keep the process and named browser store away from the
+              // installed product and any concurrent smoke run.
+              identifier: `com.happyvertical.smoke.${posix.basename(scratch).slice(1)}`,
+              origin: config.cloudOrigin,
+            };
       const cargoCode = await seams.run({
         command: 'cargo',
         args: ['build', '--locked'],
         cwd: scratch,
-        env: childEnv,
+        env:
+          cloudSmoke === undefined
+            ? childEnv
+            : {
+                ...childEnv,
+                TAURI_CONFIG: JSON.stringify({
+                  identifier: cloudSmoke.identifier,
+                  plugins: { 'smrt-desktop': wrapperConfig },
+                }),
+              },
       });
       if (cargoCode !== 0)
         throw new BuildError('smoke_failed', { stage: current });
@@ -775,6 +992,14 @@ export async function runBuild(
           plan.bundleDir,
           '--triple',
           plan.target,
+          ...(cloudSmoke === undefined
+            ? []
+            : [
+                '--identifier',
+                cloudSmoke.identifier,
+                '--cloud-origin',
+                cloudSmoke.origin,
+              ]),
         ],
         cwd: scratch,
         env: childEnv,

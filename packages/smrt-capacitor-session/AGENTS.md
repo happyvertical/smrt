@@ -19,7 +19,8 @@ native-bearer stack, which has no WebView.
   flushed within one bridge hop instead of up to `POLL_MS` later (#5160).
 - `.../CookieFlushPolicy.java`: the pure change detector, tested without Android.
 - `.../AppLinkPolicy.java`: the pure allow check for opt-in VIEW link routing
-  (`plugins.SmrtSession.links`, #5361). Only a `server.url`-origin http(s) link whose path is
+  (`plugins.SmrtSession.links` prefixes, #5361, or `exactLinks` literal paths, #5978).
+  Only a `server.url`-origin http(s) link whose path is
   listed is loaded into the WebView (`handleOnNewIntent`); `test/AppLinkPolicyTest.java` covers it.
 - `.../SpentLinks.java`: SHA-256 digests of links whose page loaded, so a one-time link opens once
   even when Android rebuilds a killed activity from its original intent; `test/SpentLinksTest.java`.
@@ -41,7 +42,7 @@ native-bearer stack, which has no WebView.
   are flushed on pause/stop, not polled.
 - No credential, token or cookie value is read, stored or logged; the snapshot string stays in memory.
   The only thing stored is the SHA-256 of an already-opened (spent) link, in private preferences.
-- Link routing is off unless the shell lists path prefixes. The activity is exported, so the
+- Link routing is off unless the shell lists path prefixes or literal paths. The activity is exported, so the
   allow check is the security boundary: same origin as `server.url`, listed path only, no
   traversal. A link opens once (its digest is remembered when its page loads), and a launch
   from Recents is ignored.

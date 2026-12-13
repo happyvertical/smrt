@@ -297,6 +297,7 @@ impl Default for SupervisorConfig {
 pub type PhaseListener = Arc<dyn Fn(&Phase) + Send + Sync>;
 
 /// Everything the supervisor needs.
+#[derive(Clone)]
 pub struct SupervisorParams {
     /// Validated manifest.
     pub manifest: SidecarManifest,
@@ -403,6 +404,19 @@ impl Supervisor {
         if let Some(handle) = handle {
             let _ = handle.join();
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn shutdown_confirmed(&self) -> bool {
+        self.shutdown();
+        !guard(&self.core.control).wedged
+    }
+
+    /// Start a fresh supervisor only after a confirmed drain. Used when an
+    /// approved native update fails to replace the bundle.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn restart_stopped(&self) -> io::Result<Self> {
+        Self::start(self.core.params.clone())
     }
 
     /// Block until `predicate` holds for the phase or `timeout` elapses.

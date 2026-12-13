@@ -1,5 +1,172 @@
 # @happyvertical/smrt-app-runtime
 
+## 0.78.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.6
+  - @happyvertical/smrt-approvals@0.78.6
+  - @happyvertical/smrt-jobs@0.78.6
+  - @happyvertical/smrt-profiles@0.78.6
+  - @happyvertical/smrt-tenancy@0.78.6
+  - @happyvertical/smrt-users@0.78.6
+  - @happyvertical/smrt-config@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-approvals@0.78.5
+  - @happyvertical/smrt-jobs@0.78.5
+  - @happyvertical/smrt-profiles@0.78.5
+  - @happyvertical/smrt-tenancy@0.78.5
+  - @happyvertical/smrt-users@0.78.5
+  - @happyvertical/smrt-config@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.4
+  - @happyvertical/smrt-approvals@0.78.4
+  - @happyvertical/smrt-jobs@0.78.4
+  - @happyvertical/smrt-profiles@0.78.4
+  - @happyvertical/smrt-tenancy@0.78.4
+  - @happyvertical/smrt-users@0.78.4
+  - @happyvertical/smrt-config@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.3
+  - @happyvertical/smrt-approvals@0.78.3
+  - @happyvertical/smrt-jobs@0.78.3
+  - @happyvertical/smrt-profiles@0.78.3
+  - @happyvertical/smrt-tenancy@0.78.3
+  - @happyvertical/smrt-users@0.78.3
+  - @happyvertical/smrt-config@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.2
+  - @happyvertical/smrt-approvals@0.78.2
+  - @happyvertical/smrt-jobs@0.78.2
+  - @happyvertical/smrt-profiles@0.78.2
+  - @happyvertical/smrt-tenancy@0.78.2
+  - @happyvertical/smrt-users@0.78.2
+  - @happyvertical/smrt-config@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- ede4b9e: Fix the Windows launch smoke (smrt#6114): forward `PSModuleAnalysisCachePath` to the smoke's child environment so the sidecar's PowerShell ACL check no longer rebuilds the module analysis cache on every cmdlet (22 to 41 s measured on a Windows runner), and bound the inspector at 60 s instead of 10 s for first starts without a cache. Timeouts still refuse local storage.
+- @happyvertical/smrt-approvals@0.78.1
+  - @happyvertical/smrt-config@0.78.1
+  - @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-jobs@0.78.1
+  - @happyvertical/smrt-profiles@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-users@0.78.1
+
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-approvals@0.78.0
+  - @happyvertical/smrt-config@0.78.0
+  - @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-jobs@0.78.0
+  - @happyvertical/smrt-profiles@0.78.0
+  - @happyvertical/smrt-tenancy@0.78.0
+  - @happyvertical/smrt-users@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.9
+  - @happyvertical/smrt-approvals@0.77.9
+  - @happyvertical/smrt-jobs@0.77.9
+  - @happyvertical/smrt-profiles@0.77.9
+  - @happyvertical/smrt-tenancy@0.77.9
+  - @happyvertical/smrt-users@0.77.9
+  - @happyvertical/smrt-config@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.8
+  - @happyvertical/smrt-approvals@0.77.8
+  - @happyvertical/smrt-jobs@0.77.8
+  - @happyvertical/smrt-profiles@0.77.8
+  - @happyvertical/smrt-tenancy@0.77.8
+  - @happyvertical/smrt-users@0.77.8
+  - @happyvertical/smrt-config@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.7
+  - @happyvertical/smrt-approvals@0.77.7
+  - @happyvertical/smrt-jobs@0.77.7
+  - @happyvertical/smrt-profiles@0.77.7
+  - @happyvertical/smrt-tenancy@0.77.7
+  - @happyvertical/smrt-users@0.77.7
+  - @happyvertical/smrt-config@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.6
+  - @happyvertical/smrt-approvals@0.77.6
+  - @happyvertical/smrt-jobs@0.77.6
+  - @happyvertical/smrt-profiles@0.77.6
+  - @happyvertical/smrt-tenancy@0.77.6
+  - @happyvertical/smrt-users@0.77.6
+  - @happyvertical/smrt-config@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+  - @happyvertical/smrt-approvals@0.77.5
+  - @happyvertical/smrt-jobs@0.77.5
+  - @happyvertical/smrt-profiles@0.77.5
+  - @happyvertical/smrt-tenancy@0.77.5
+  - @happyvertical/smrt-users@0.77.5
+  - @happyvertical/smrt-config@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-approvals@0.77.4
+  - @happyvertical/smrt-config@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-profiles@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-users@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

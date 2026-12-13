@@ -167,6 +167,59 @@ describe('runBuild', () => {
     });
   });
 
+  it('compiles and bundles the opt-in Apple bridge only for Apple silicon', async () => {
+    const config = {
+      appleFoundationModels: true,
+      theme: { preset: 'glass', windowMaterial: 'auto' },
+    };
+    const fixture = createFixture({ config });
+    const { overlay } = await configuredBuild(fixture);
+    expect(overlay).toMatchObject({
+      bundle: {
+        externalBin: [
+          'binaries/demo-node',
+          'binaries/smrt-apple-foundation-models',
+        ],
+      },
+      plugins: {
+        'smrt-desktop': { appleFoundationModels: true, windowMaterial: 'auto' },
+      },
+    });
+    expect(
+      fixture.calls.find(({ command }) => command === 'xcrun')?.args,
+    ).toEqual([
+      '--sdk',
+      'macosx',
+      'swiftc',
+      '-parse-as-library',
+      '-target',
+      'arm64-apple-macosx26.0',
+      '-O',
+      'native/apple-foundation-models.swift',
+      '-o',
+      'binaries/smrt-apple-foundation-models-aarch64-apple-darwin',
+    ]);
+    const target = 'x86_64-apple-darwin';
+    const intel = createFixture({ config, target });
+    expect((await configuredBuild(intel, target)).overlay).toMatchObject({
+      bundle: { externalBin: ['binaries/demo-node'] },
+    });
+    expect(intel.calls.some(({ command }) => command === 'xcrun')).toBe(false);
+  });
+
+  it('fails an opt-in build if the Apple helper cannot be compiled', async () => {
+    const fixture = createFixture({ config: { appleFoundationModels: true } });
+    fixture.exit.xcrun = 1;
+    await expect(runBuild(plan(), fixture.seams)).rejects.toMatchObject({
+      code: 'apple_bridge_build_failed',
+    });
+    expect(
+      fixture.calls.some(
+        ({ command, args }) => command === 'tauri' && args[0] === 'build',
+      ),
+    ).toBe(false);
+  });
+
   it.each([
     ['aarch64-apple-darwin', 'app', 'Demo App.app'],
     ['x86_64-apple-darwin', 'app', 'Demo App.app'],
@@ -257,6 +310,20 @@ describe('runBuild', () => {
     ).toEqual({
       DISPLAY: ':99',
       XAUTHORITY: '/tmp/xvfb-run.1/Xauthority',
+      CARGO_TERM_COLOR: 'never',
+      CARGO_INCREMENTAL: '0',
+    });
+    // The Windows custody check in the smoke's sidecar needs the runner's
+    // PowerShell module analysis cache (smrt#6114); nothing else of
+    // PowerShell's environment is forwarded.
+    expect(
+      buildToolchainEnv({
+        PSModuleAnalysisCachePath: 'C:\\PSModuleAnalysisCachePath\\Cache',
+        PSModulePath: 'C:\\elsewhere',
+        NPM_TOKEN: 'x',
+      }),
+    ).toEqual({
+      PSModuleAnalysisCachePath: 'C:\\PSModuleAnalysisCachePath\\Cache',
       CARGO_TERM_COLOR: 'never',
       CARGO_INCREMENTAL: '0',
     });
@@ -461,6 +528,30 @@ it('propagates the public private document policy to the native wrapper', async 
   expect(policy).toEqual({ routes: ['/documents/:id/pdf'] });
 });
 
+it('propagates window material to the native build overlay', async () => {
+  const fixture = createFixture({
+    config: { theme: { preset: 'glass', windowMaterial: 'auto' } },
+  });
+  const originalRun = fixture.seams.run;
+  let material: unknown;
+  await runBuild(plan(), {
+    ...fixture.seams,
+    run: async (request) => {
+      if (request.command === 'tauri') {
+        const overlay = [...fixture.fs.files.entries()].find(([path]) =>
+          path.endsWith('tauri.build.json'),
+        );
+        if (overlay)
+          material = JSON.parse(new TextDecoder().decode(overlay[1])).plugins[
+            'smrt-desktop'
+          ].windowMaterial;
+      }
+      return originalRun(request);
+    },
+  });
+  expect(material).toBe('auto');
+});
+
 it('refuses private document policy on an unsupported native platform', async () => {
   const fixture = createFixture({
     config: { privateDocuments: { routes: ['/documents/:id/pdf'] } },
@@ -470,4 +561,216 @@ it('refuses private document policy on an unsupported native platform', async ()
       runBuild(plan({ target: 'x86_64-unknown-linux-gnu' }), fixture.seams),
     ),
   ).toBe('app_invalid');
+});
+
+describe('cloud window build', () => {
+  it.each([
+    undefined,
+    'https://releases.consumer.example/desktop/latest.json',
+  ])('builds the pinned cloud window with consumer updater endpoint %s', async (updaterEndpoint) => {
+    const cloudOrigin = 'https://work.example:8443';
+    const { pubkey: updaterPublicKey } = makeKey();
+    const fixture = createFixture({
+      config: {
+        cloudOrigin: `${cloudOrigin}/`,
+        updaterPublicKey,
+        updaterEndpoint,
+      },
+    });
+    const originalRun = fixture.seams.run;
+    let overlay: Record<string, unknown> | undefined;
+    await runBuild(plan({ smoke: true }), {
+      ...fixture.seams,
+      run: async (request) => {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          const file = fixture.fs.files.get(
+            join(request.cwd, 'tauri.build.json'),
+          );
+          expect(file).toBeDefined();
+          overlay = JSON.parse(new TextDecoder().decode(file));
+        }
+        return originalRun(request);
+      },
+    });
+    expect(overlay?.plugins).toEqual({
+      'smrt-desktop': { cloudOrigin },
+      updater: {
+        pubkey: updaterPublicKey,
+        endpoints: updaterEndpoint === undefined ? [] : [updaterEndpoint],
+      },
+    });
+    expect(overlay?.bundle).toMatchObject({
+      createUpdaterArtifacts: false,
+      macOS: { minimumSystemVersion: '14.0' },
+    });
+    expect(overlay).not.toHaveProperty('app');
+    const cargo = fixture.calls.find(
+      (c) => c.command === 'cargo' && c.args[0] === 'build',
+    );
+    const smokeConfig = JSON.parse(cargo?.env.TAURI_CONFIG ?? '');
+    expect(smokeConfig).toEqual({
+      identifier: expect.stringMatching(/^com\.happyvertical\.smoke\./),
+      plugins: { 'smrt-desktop': { cloudOrigin } },
+    });
+    expect(fixture.calls.at(-1)?.args.slice(-4)).toEqual([
+      '--identifier',
+      smokeConfig.identifier,
+      '--cloud-origin',
+      cloudOrigin,
+    ]);
+  });
+
+  it.each([
+    ['http://work.example', TARGET],
+    ['https://work.example', 'x86_64-unknown-linux-gnu'],
+  ])('rejects %s for %s before invoking native tooling', async (cloudOrigin, target) => {
+    const fixture = createFixture({ config: { cloudOrigin } });
+    expect(await code(runBuild(plan({ target }), fixture.seams))).toBe(
+      'app_invalid',
+    );
+    expect(fixture.calls).toEqual([]);
+  });
+});
+
+describe('the Windows sign relay (smrt#5954)', () => {
+  const WIN = 'x86_64-pc-windows-msvc' as TargetTriple;
+  const RELAY = '/work/relay';
+  const relayPlan = (mode: 'record' | 'apply', extra = {}) =>
+    plan({ target: WIN, signRelay: mode, signRelayDir: RELAY, ...extra });
+
+  it('is a Windows-only option that never combines with the smoke', () => {
+    expect(() => plan({ signRelay: 'record', signRelayDir: RELAY })).toThrow(
+      BuildError,
+    );
+    expect(() => plan({ target: WIN, signRelay: 'record' })).toThrow(
+      BuildError,
+    );
+    expect(() =>
+      plan({ target: WIN, signRelay: 'sign', signRelayDir: RELAY }),
+    ).toThrow(BuildError);
+    expect(() =>
+      createBuildPlan(
+        {
+          appDir: APP,
+          bundleDir: BUNDLE,
+          outDir: OUT,
+          smoke: true,
+          signRelay: 'record',
+          signRelayDir: RELAY,
+        },
+        { platform: 'win32', arch: 'x64', cwd: '/' },
+      ),
+    ).toThrow(BuildError);
+  });
+
+  it('routes every Tauri signing call to the relay and signs nothing itself', async () => {
+    const fixture = createFixture({ target: WIN });
+    let overlay: Record<string, unknown> = {};
+    const result = await runBuild(relayPlan('record'), {
+      ...fixture.seams,
+      async run(request) {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          overlay = JSON.parse(
+            new TextDecoder().decode(
+              fixture.fs.files.get(`${request.cwd}/tauri.build.json`),
+            ),
+          );
+          expect(request.args).not.toContain('--no-sign');
+          // what the relay would have left behind
+          fixture.fs.put(
+            `${RELAY}/record.json`,
+            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    });
+    expect(result.signed).toBe(false);
+    const signCommand = (
+      overlay.bundle as {
+        windows: { signCommand: { cmd: string; args: string[] } };
+      }
+    ).windows.signCommand;
+    expect(signCommand.args.slice(1)).toEqual(['record', RELAY, '%1']);
+    expect(signCommand.args[0]).toMatch(/scripts\/sign-relay\.mjs$/);
+    expect(JSON.stringify(overlay)).not.toMatch(/AZURE|secret|token/i);
+  });
+
+  it('relays the PE resources (native addons, DLLs) before Tauri builds', async () => {
+    const fixture = createFixture({
+      target: WIN,
+      extraResources: {
+        'resources/app/node_modules/@libsql/index.node': 'addon',
+        'resources/app/b.dll': 'dll',
+        'resources/app/readme.txt': 'text',
+      },
+    });
+    const calls: string[][] = [];
+    await runBuild(relayPlan('record'), {
+      ...fixture.seams,
+      async run(request) {
+        if (request.args[0]?.endsWith('sign-relay.mjs')) {
+          calls.push(request.args.slice(1));
+          return 0;
+        }
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          expect(calls).toHaveLength(2);
+          fixture.fs.put(
+            `${RELAY}/record.json`,
+            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    });
+    expect(
+      calls.map(([mode, dir, file]) => [mode, dir, file?.split('/').pop()]),
+    ).toEqual([
+      ['record', RELAY, 'b.dll'],
+      ['record', RELAY, 'index.node'],
+    ]);
+  });
+
+  it('fails closed when the relay recorded nothing', async () => {
+    const fixture = createFixture({ target: WIN });
+    expect(await code(runBuild(relayPlan('record'), fixture.seams))).toBe(
+      'relay_failed',
+    );
+  });
+
+  it('refuses a record directory that is not new or empty', async () => {
+    const fixture = createFixture({ target: WIN });
+    fixture.fs.put(`${RELAY}/old.json`, '{}');
+    expect(await code(runBuild(relayPlan('record'), fixture.seams))).toBe(
+      'output_exists',
+    );
+  });
+
+  it('applies only from a recorded set and only when every binary was applied', async () => {
+    const missing = createFixture({ target: WIN });
+    expect(await code(runBuild(relayPlan('apply'), missing.seams))).toBe(
+      'invalid_option',
+    );
+    const run = (applied: number) => {
+      const fixture = createFixture({ target: WIN });
+      fixture.fs.put(
+        `${RELAY}/record.json`,
+        JSON.stringify({ version: 1, entries: [{}, {}] }),
+      );
+      return runBuild(relayPlan('apply'), {
+        ...fixture.seams,
+        async run(request) {
+          if (request.command === 'tauri' && request.args[0] === 'build') {
+            fixture.fs.put(
+              `${RELAY}/applied.json`,
+              JSON.stringify({ applied }),
+            );
+          }
+          return fixture.seams.run(request);
+        },
+      });
+    };
+    expect((await run(2)).installers.length).toBeGreaterThan(0);
+    expect(await code(run(1))).toBe('relay_failed');
+  });
 });

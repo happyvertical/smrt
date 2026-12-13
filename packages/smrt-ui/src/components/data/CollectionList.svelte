@@ -216,8 +216,11 @@ function toggle(key: string | number) {
 @layer smrt.theme {
   li {
     border: var(--smrt-card-border, var(--smrt-hairline));
-    border-radius: var(--smrt-radius-medium);
-    background: var(--smrt-card-background, var(--smrt-color-surface));
+    border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
+    box-shadow: var(--smrt-panel-rim, var(--smrt-elevation-0));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
+    background: var(--smrt-fallback-panel-fill, var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-color-surface))));
     color: var(--smrt-color-on-surface);
   }
   li.smrt-collection-list__selected {
@@ -250,6 +253,9 @@ function toggle(key: string | number) {
   .smrt-collection-list__divided li {
     border: none;
     border-radius: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, none);
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, none);
     background: transparent;
   }
   .smrt-collection-list__divided li + li {
@@ -261,7 +267,7 @@ function toggle(key: string | number) {
   }
   .smrt-collection-list__gallery .smrt-collection-list__select, .smrt-collection-list__gallery .smrt-collection-list__actions {
     border-radius: var(--smrt-radius-full);
-    background: color-mix(in srgb, var(--smrt-color-surface) 82%, transparent);
+    background: var(--smrt-fallback-panel-fill, color-mix(in srgb, var(--smrt-color-surface) 82%, transparent));
   }
   .smrt-collection-list__status, .smrt-collection-list__empty {
     color: var(--smrt-color-on-surface-variant);

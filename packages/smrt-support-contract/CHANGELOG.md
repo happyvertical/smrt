@@ -1,5 +1,57 @@
 # @happyvertical/smrt-support-contract
 
+## 0.78.6
+
+No changes in this release.
+
+## 0.78.5
+
+No changes in this release.
+
+## 0.78.4
+
+No changes in this release.
+
+## 0.78.3
+
+No changes in this release.
+
+## 0.78.2
+
+No changes in this release.
+
+## 0.78.1
+
+No changes in this release.
+
+## 0.78.0
+
+No changes in this release.
+
+## 0.77.9
+
+No changes in this release.
+
+## 0.77.8
+
+No changes in this release.
+
+## 0.77.7
+
+No changes in this release.
+
+## 0.77.6
+
+No changes in this release.
+
+## 0.77.5
+
+No changes in this release.
+
+## 0.77.4
+
+No changes in this release.
+
 ## 0.77.3
 
 No changes in this release.

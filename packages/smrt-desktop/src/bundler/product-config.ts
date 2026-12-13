@@ -205,7 +205,18 @@ export interface PrivateDocumentsPolicy {
   readonly routes: readonly string[];
 }
 
+/** Native window preference; unsupported platforms always remain opaque. */
+export interface ProductTheme {
+  readonly preset?: string;
+  readonly palette?: string;
+  readonly scheme?: 'system' | 'light' | 'dark';
+  readonly windowMaterial: 'none' | 'auto' | 'vibrancy' | 'mica' | 'acrylic';
+}
+
 export interface ProductConfig {
+  /** Bundle the Apple Foundation Models helper for the macOS arm64 target. */
+  readonly appleFoundationModels?: boolean;
+  readonly cloudOrigin?: string;
   readonly privateDocuments?: PrivateDocumentsPolicy;
   readonly version: 1;
   readonly productId: string;
@@ -230,6 +241,21 @@ export interface ProductConfig {
   /** Public runtime assets copied to the bundled app root. */
   readonly runtimeFiles?: readonly string[];
   readonly maxSizeMB?: number;
+  /**
+   * The product accent colour for the app shell: one `#rrggbb` colour, plus an
+   * optional dark-mode variant. Restrained use only (primary buttons, links,
+   * focus rings, the selected nav item, the attention count); the shell checks
+   * contrast and ignores a colour that cannot read.
+   */
+  readonly accent?: string;
+  readonly accentDark?: string;
+  /** Default appearance; legacy preset strings remain accepted as shorthand. */
+  readonly theme?: ProductTheme;
+  /**
+   * The product's Help: a portable app-relative directory of Markdown chapters.
+   * Its files must be listed in `runtimeFiles` so they ship in the bundle.
+   */
+  readonly manual?: string;
   /**
    * Installer icons (`smrt desktop build`): portable app-relative paths to
    * `.png`, `.ico` or `.icns` files. Owner input; there is no default.
@@ -585,6 +611,61 @@ function parseAcknowledged(value: unknown): AcknowledgedImport[] {
   });
 }
 
+function parseTheme(value: unknown): ProductTheme | undefined {
+  if (value === undefined) return undefined;
+  // Retain the original preset-only product configuration.
+  const theme = typeof value === 'string' ? { preset: value } : value;
+  if (
+    !isRecord(theme) ||
+    !hasClosedKeys(theme, [], ['preset', 'palette', 'scheme', 'windowMaterial'])
+  )
+    bad('theme');
+  const allowed: Record<string, readonly string[]> = {
+    preset: ['smrt', 'material', 'studio', 'glass', 'happyvertical', 'native'],
+    palette: ['blue', 'violet', 'teal', 'green', 'orange', 'rose'],
+    scheme: ['system', 'light', 'dark'],
+    windowMaterial: ['none', 'auto', 'vibrancy', 'mica', 'acrylic'],
+  };
+  for (const [key, values] of Object.entries(allowed)) {
+    if (
+      theme[key] !== undefined &&
+      (typeof theme[key] !== 'string' || !values.includes(theme[key]))
+    )
+      bad(`theme.${key}`);
+  }
+  return {
+    ...theme,
+    windowMaterial: theme.windowMaterial ?? 'none',
+  } as ProductTheme;
+}
+
+function parseCloudOrigin(value: unknown): string {
+  if (typeof value !== 'string') bad('cloudOrigin');
+  const url = URL.parse(value);
+  if (
+    url === null ||
+    url.protocol !== 'https:' ||
+    url.port === '0' ||
+    (value !== url.origin && value !== `${url.origin}/`)
+  ) {
+    bad('cloudOrigin');
+  }
+  const labels = url.hostname.split('.');
+  const last = labels.at(-1);
+  if (
+    url.hostname.length > 253 ||
+    labels.length < 2 ||
+    last === 'localhost' ||
+    /^[0-9]+$/.test(last ?? '') ||
+    labels.some(
+      (label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+    )
+  ) {
+    bad('cloudOrigin');
+  }
+  return url.origin;
+}
+
 /**
  * Parse `smrt-desktop.json` text. Throws `BundleTreeError`:
  * `config_invalid_json`, `config_duplicate_keys`, `invalid_product_config`
@@ -616,11 +697,17 @@ export function parseProductConfig(text: string): ProductConfig {
       ['version', 'productId', 'bundleId', 'displayName'],
       [
         'bridge',
+        'appleFoundationModels',
+        'cloudOrigin',
         'privateDocuments',
         'sidecar',
         'features',
         'exclude',
         'runtimeFiles',
+        'accent',
+        'accentDark',
+        'theme',
+        'manual',
         'icons',
         'updaterPublicKey',
         'updaterEndpoint',
@@ -680,6 +767,30 @@ export function parseProductConfig(text: string): ProductConfig {
     maxSizeMB = record.maxSizeMB as number;
   }
 
+  const hexColor = /^#[0-9a-fA-F]{6}$/;
+  const theme = parseTheme(record.theme);
+  if (record.accent !== undefined && !hexColor.test(String(record.accent)))
+    bad('accent');
+  if (record.accentDark !== undefined) {
+    if (
+      record.accent === undefined ||
+      !hexColor.test(String(record.accentDark))
+    )
+      bad('accentDark');
+  }
+  if (
+    record.manual !== undefined &&
+    (!isPortablePath(record.manual) ||
+      !Array.isArray(record.runtimeFiles) ||
+      !record.runtimeFiles.some(
+        (file) =>
+          typeof file === 'string' &&
+          file.startsWith(`${record.manual as string}/`),
+      ))
+  ) {
+    bad('manual');
+  }
+
   const updaterEndpoint =
     record.updaterEndpoint === undefined
       ? undefined
@@ -691,6 +802,18 @@ export function parseProductConfig(text: string): ProductConfig {
           record.updaterPublicKey,
           updaterEndpoint !== undefined,
         );
+  const cloudOrigin =
+    record.cloudOrigin === undefined
+      ? undefined
+      : parseCloudOrigin(record.cloudOrigin);
+  const apple = record.appleFoundationModels;
+  if (apple !== undefined && typeof apple !== 'boolean') {
+    bad('appleFoundationModels');
+  }
+  if (cloudOrigin !== undefined && apple === true) bad('appleFoundationModels');
+  if (cloudOrigin !== undefined && record.privateDocuments !== undefined) {
+    bad('privateDocuments');
+  }
 
   const config: ProductConfig = {
     version: 1,
@@ -698,6 +821,8 @@ export function parseProductConfig(text: string): ProductConfig {
     bundleId: record.bundleId as string,
     displayName: record.displayName as string,
     ...(bridge === undefined ? {} : { bridge }),
+    ...(apple === undefined ? {} : { appleFoundationModels: apple }),
+    ...(cloudOrigin === undefined ? {} : { cloudOrigin }),
     ...(record.privateDocuments === undefined
       ? {}
       : { privateDocuments: parsePrivateDocuments(record.privateDocuments) }),
@@ -714,6 +839,12 @@ export function parseProductConfig(text: string): ProductConfig {
             isPortablePath,
           ),
         }),
+    ...(record.accent === undefined ? {} : { accent: record.accent as string }),
+    ...(record.accentDark === undefined
+      ? {}
+      : { accentDark: record.accentDark as string }),
+    ...(theme === undefined ? {} : { theme }),
+    ...(record.manual === undefined ? {} : { manual: record.manual as string }),
     ...(record.icons === undefined
       ? {}
       : {

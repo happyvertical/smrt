@@ -842,3 +842,37 @@ it('reopens the most recent thread with its history on load, even before the cha
     .filter((u) => /\/threads\/t/.test(u));
   expect(threadCalls).toEqual([expect.stringContaining('/threads/t2')]);
 });
+
+describe('the opening message (Start blank and chat)', () => {
+  const turnBodies = () =>
+    (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls
+      .filter(([url]) => String(url).includes('/turn'))
+      .map(([, init]) => JSON.parse(String(init?.body)).message);
+  afterEach(() =>
+    sessionStorage.removeItem('smrt-app-shell:assistant-kickoff'),
+  );
+
+  it('sends one opening message into an empty thread when the welcome step asked, once', async () => {
+    sessionStorage.setItem('smrt-app-shell:assistant-kickoff', '1');
+    stubTurn([{ type: 'text', delta: 'What would you like to build?' }]);
+    await open({}, /What would you like to build/);
+    expect(turnBodies()).toEqual([
+      "I'm starting with a blank app. Ask me what I want to build.",
+    ]);
+    expect(
+      sessionStorage.getItem('smrt-app-shell:assistant-kickoff'),
+    ).toBeNull();
+  });
+
+  it('sends nothing without the request, and never into an existing conversation', async () => {
+    stubTurn([], []);
+    await open();
+    expect(turnBodies()).toEqual([]);
+    sessionStorage.setItem('smrt-app-shell:assistant-kickoff', '1');
+    unmount(component);
+    container.remove();
+    stubTurn([], [{ id: '1', seq: 1, role: 'user', content: 'hi' }]);
+    await open({}, /hi/);
+    expect(turnBodies()).toEqual([]);
+  });
+});

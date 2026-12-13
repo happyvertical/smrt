@@ -36,6 +36,17 @@ export interface ConnectAiState {
   hosted?: boolean;
 }
 
+/** A local model server the onboarding step can offer (name and address only). */
+export interface ConnectAiLocalServer {
+  id: string;
+  /** Plain-text product name. Brand logos are a later, separate slot. */
+  label: string;
+  /** The server's own localhost address, shown next to its name. */
+  address: string;
+  /** It answered on its default address a moment ago. */
+  available: boolean;
+}
+
 /** Browser transport; keys and credentials are handled by inference settings, never this API. */
 export interface ConnectAiClient {
   state(signal?: AbortSignal): Promise<ConnectAiState>;
@@ -59,4 +70,14 @@ export interface ConnectAiClient {
     models?: { id: string; label: string }[];
   }>;
   chooseModel?(model: string | null, signal?: AbortSignal): Promise<void>;
+  /**
+   * Optional (desktop onboarding): the common local model servers, which of
+   * them answer, and which one is the saved local model server.
+   */
+  localServers?(signal?: AbortSignal): Promise<{
+    servers: ConnectAiLocalServer[];
+    active: string | null;
+  }>;
+  /** Optional: bind this local server and use it; rejects when it is not running. */
+  useLocalServer?(id: string, signal?: AbortSignal): Promise<void>;
 }

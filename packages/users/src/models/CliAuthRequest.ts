@@ -64,6 +64,10 @@ export class UsersCliAuthRequest extends SmrtObject {
   @field({ type: 'text' })
   status: CliAuthRequestStatus = 'pending';
 
+  /** Canonically encoded audience and device id for an opt-in grant. */
+  @field({ type: 'text', nullable: true })
+  enrollmentIntent: string | null = null;
+
   /** User id of the human who approved the request (set on approval). */
   @foreignKey('User', { nullable: true })
   userId: string | null = null;

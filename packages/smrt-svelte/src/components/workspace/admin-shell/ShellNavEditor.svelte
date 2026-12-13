@@ -711,9 +711,9 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
   .smrt-nav-editor__toolbar {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-medium);
-    background: var(--smrt-glass-surface-strong);
-    -webkit-backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
-    backdrop-filter: blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation));
+    background: var(--smrt-fallback-floating-fill, var(--smrt-glass-surface-strong));
+    -webkit-backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
+    backdrop-filter: var(--smrt-backdrop-filter-disabled, blur(var(--smrt-glass-blur)) saturate(var(--smrt-glass-saturation)));
     box-shadow: var(--smrt-elevation-3), var(--smrt-inset-highlight);
   }
   .smrt-nav-editor__row {

@@ -172,6 +172,16 @@ export const M = defineMessages({
   'ui.numeric_keypad.invalid_amount':
     'Enter an amount within the supported range.',
 
+  // display/Carousel.svelte
+  'ui.carousel.region': 'Carousel',
+  'ui.carousel.previous_slide': 'Previous slide',
+  'ui.carousel.next_slide': 'Next slide',
+  'ui.carousel.counter': '{current} / {total}',
+  'ui.carousel.slide_of': 'Slide {current} of {total}',
+  'ui.carousel.slides': 'Slides',
+  'ui.carousel.go_to_slide': 'Go to slide {slide} of {total}',
+  'ui.carousel.empty': 'No items to display',
+
   // display/DocumentViewer.svelte
   'ui.document_viewer.region': 'Document',
   'ui.document_viewer.pages': 'Pages',

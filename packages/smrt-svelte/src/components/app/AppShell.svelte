@@ -2,13 +2,14 @@
 import {
   type ColorScheme,
   type ContrastPreference,
+  type PaletteId,
+  type ThemeAppearance,
   type ThemeConfig,
   type ThemePreset,
   ThemeProvider,
 } from '@happyvertical/smrt-ui/themes';
 import '@happyvertical/smrt-ui/themes/styles/all.css';
 import '@happyvertical/smrt-ui/themes/styles/base.css';
-import '@happyvertical/smrt-ui/themes/styles/fonts.css';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
 import {
   createI18nContext,
@@ -92,6 +93,7 @@ import type {
   AppShellVoiceToggle,
   ShellSlotItem,
 } from './slot-item.js';
+import ThemeFonts from './ThemeFonts.svelte';
 import { runViewTransition } from './view-transition.js';
 
 interface Props {
@@ -232,6 +234,16 @@ interface Props {
   preset?: ThemePreset;
   /** Light, dark or system color scheme; the user's persisted choice wins. */
   colorScheme?: ColorScheme;
+  /**
+   * The app's default colour palette (`blue`, `violet`, `teal`, `green`,
+   * `orange`, `rose` or a registered custom id), passed to the ThemeProvider.
+   * It applies until the user picks one; the user's persisted pick wins.
+   */
+  palette?: PaletteId;
+  /** Host-saved appearance for the initial render. */
+  initialAppearance?: ThemeAppearance;
+  /** Optional host asset loader for the resolved preset's additional font stylesheet. */
+  loadThemeFontStylesheet?: (name: string) => Promise<unknown> | undefined;
   /** Corner radius scale passed to the ThemeProvider; the user's persisted choice wins. */
   borderRadius?: ThemeConfig['borderRadius'];
   /** Control target density passed to the ThemeProvider; the user's persisted choice wins. */
@@ -329,6 +341,11 @@ interface Props {
    * phone keeps the compact drawer opener bar when `phoneTabBar` is off.
    */
   header?: boolean;
+  /**
+   * Show the product name (the `item:brand` entry; default `true`). A host
+   * whose window title already carries the name turns it off.
+   */
+  brand?: boolean;
   /** Keyboard shortcuts; default follows `edgeToggles` (see `AdminShell`). */
   hotkeys?: boolean;
   /**
@@ -389,6 +406,9 @@ let {
   onlayoutchange,
   preset = 'smrt',
   colorScheme = 'system',
+  palette,
+  initialAppearance,
+  loadThemeFontStylesheet,
   borderRadius,
   density,
   contrast,
@@ -415,6 +435,7 @@ let {
   edgeToggles = false,
   sidebarFooterDivider = true,
   header = true,
+  brand = true,
   hotkeys,
   phoneTabBar = false,
   phoneDock,
@@ -480,12 +501,14 @@ const entries = $derived.by(() => {
     seen.add(entry.id);
     out.push(entry);
   };
-  add({
-    id: SHELL_BRAND_ITEM_ID,
-    label: t(M['ui.app_shell.brand_item']),
-    slot: 'header.start',
-    render: brandItem,
-  });
+  if (brand) {
+    add({
+      id: SHELL_BRAND_ITEM_ID,
+      label: t(M['ui.app_shell.brand_item']),
+      slot: 'header.start',
+      render: brandItem,
+    });
+  }
   for (const slot of SHELL_SLOTS) {
     const render = hostSlots?.[slot];
     if (render) {
@@ -1263,11 +1286,14 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
   <ThemeProvider
     {preset}
     {colorScheme}
+    {palette}
+    {initialAppearance}
     {borderRadius}
     {density}
     {contrast}
     persist={true}
   >
+    <ThemeFonts load={loadThemeFontStylesheet} />
     {#if !chrome}
       {@render children()}
     {:else}

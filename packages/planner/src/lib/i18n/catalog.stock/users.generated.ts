@@ -2955,7 +2955,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'users.models.UsersOAuthAuthorization.description',
       locale: 'en',
       template:
-        'A consent decision bound to a server-side session; never exposes its bearer.',
+        'OAuth consent tied to a server session or a durable tenant grant. Session credentials stay private.',
       packageName: '@happyvertical/smrt-users',
     },
     {
@@ -6207,7 +6207,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'users.models.UsersOAuthAuthorization.description',
       locale: 'es',
       template:
-        'Esta decisión de consentimiento, vinculada a una sesión del servidor, nunca expone la credencial de portador de esa sesión.',
+        'Consentimiento OAuth vinculado a una sesión del servidor o a una autorización duradera para una organización. Las credenciales de sesión se mantienen privadas.',
       packageName: '@happyvertical/smrt-users',
     },
     {

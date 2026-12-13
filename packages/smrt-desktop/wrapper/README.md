@@ -651,6 +651,14 @@ cargo test --locked
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
+- The unsigned macOS verification jobs run the installed updater fixture on
+  arm64 and Intel. With Node and the pinned Tauri CLI on PATH, run
+  `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.
+  It creates a disposable app and updater key, then exercises native
+  verification and replacement after transport. It checks that signed
+  wrong-product, wrong-CPU and newer-macOS packages leave the original
+  companion healthy. A compatible package replaces the app and relaunches with
+  its state intact.
 - `.github/workflows/desktop-wrapper.yml` runs the same three commands on Ubuntu
   for changes under `packages/smrt-desktop/wrapper/` only. It is path filtered
   and is not a required check. The build and release workflow is described
@@ -668,7 +676,7 @@ cargo test --locked
   empty data directory: ready origin in the log, window opened on origin plus
   `ownerClaimRoute`, health 200, data directory created, the owner link
   answering `403` without the launch secret (and for a wrong secret and a
-  foreign `Host`), no secret or token in the wrapper log, an orderly quit and no sidecar left. The local runtime now
+  foreign `Host`), `/setup` answering 200 with reopen guidance, a signed-out `/` that answers 200 with the same page check or redirects (302, 303 or 307) to exactly `/setup` as cookbook-template apps do (smrt#5764), no secret or token in the wrapper log, an orderly quit and no sidecar left. The local runtime now
   opens its database on Windows through `@happyvertical/sql`'s
   `windowsCustody.verify` (smrt#4837), so the Windows leg can pass, but no green
   `windows-latest` run is recorded yet; the Windows and Linux legs stay
@@ -721,6 +729,55 @@ Tauri's app_log_dir (`~/Library/Logs/<bundle-id>/supervisor.log` on macOS).
   kill via the shell plugin) were not compiled or run, and the GUI paths were
   only exercised on macOS (tray, window and quit were not inspected visually).
 
+### Cloud window verification
+
+The optional product `cloudOrigin` is read from the packaged
+`plugins.smrt-desktop.cloudOrigin` setting on Apple silicon. The installed
+bundle requires macOS 14 or later. Native startup independently checks the
+OS version and rejects an invalid origin or a statically created window.
+The cloud renderer has the separate `cloud` label and a persistent WebKit
+profile specific to the product bundle identifier and cloud origin. It
+loads the HTTPS page directly without the splash, sidecar URL, owner secret,
+or private document protocol. The companion's native health and restart
+path runs independently of that window.
+
+For a host-target debug launch, `smrt desktop build --smoke` builds with the
+same origin setting and supplies `--cloud-origin` to `scripts/launch-smoke.mjs`.
+The smoke verifies the window initialization log, loopback health, secret-free
+logs and the companion's exit after SIGTERM. An installed unsigned fixture
+can make the same checks by launching the executable in the generated
+`.app`. Confirm actual navigation separately using a controlled HTTPS
+origin and its redirect and popup pages. A test of local API isolation needs
+an authenticated local session created independently of the cloud WebView
+and a denial assertion for the cloud WebView.
+
+On Apple silicon with macOS 26.6.2, an unsigned fixture ran twice from its
+app bundle. It initialized the pinned window, supervised the loopback
+companion, denied unauthenticated and cloud-origin requests to fixture
+endpoints, and shut the companion down cleanly. A separate bundled WebKit
+probe reloaded a synthetic persistent cookie in a new process and found it
+absent in the default and a differently named data store.
+
+Tauri passes the profile ID to Wry through `data_store_identifier`. The native
+OS gate prevents Wry from falling back to the shared default WebKit store on
+older macOS releases.
+
+### Cloud tray lifecycle
+
+Close hides the cloud window and leaves the companion supervised. **Show
+Window** in the native tray restores and focuses that window when the
+companion is running, restarting, or unavailable. Reopening the app from
+the Dock also restores a hidden cloud window. The existing WebView keeps
+its cloud origin and browser profile.
+
+**Quit** in the tray or Cmd+Q starts the existing companion shutdown sequence.
+The wrapper waits for the supervisor before exiting. Repeated tray or
+keyboard quit requests share that shutdown. Show and restart requests are
+ignored during the drain. The wrapper does not register a launch-on-login item.
+
+Browser OIDC return links, real account session replay, startup preferences,
+and signed distribution and update trust have separate acceptance checks.
+
 For normal built apps, app-root cwd, optional quit-on-close, unsigned macOS
 archives and headless persistence smoke, see [built apps](../agents/built-apps.md).
 
@@ -740,3 +797,37 @@ unchanged. Trusted main-frame download anchors enter this preview flow. WebKit's
 download delegate remains absent, preserving its pre-request cancellation for
 all other download requests; destination callbacks cannot enforce origin before
 the response. Native popups without the guarded main-frame capability are denied.
+
+## Optional native window materials
+
+Product `theme.windowMaterial` is opt-in and defaults to `none`. `auto` selects
+AppKit UnderWindowBackground vibrancy on macOS 10.14+ or Mica on Windows 11
+22H2 (build 22621)+. Explicit `vibrancy`, `mica`, and `acrylic` apply only on
+their supported platform; Acrylic is never selected automatically. Linux,
+older/unknown versions, and native application failures remain opaque. Native
+decorations remain enabled. The local loopback window alone uses this path;
+the cloud window remains opaque. Mica is wallpaper-derived, not a live view
+through to other windows. Acrylic needs real-hardware drag/resize verification.
+
+NSVisualEffectView is public AppKit, but the locked Wry WKWebView transparency
+path uses the private `drawsBackground` selector. This option targets direct
+download builds; it is unsuitable for Mac App Store distribution without a
+separately audited public-API compositing path or an opaque build. The locked
+Tauri 2.12.5 no longer requires its legacy `macos-private-api` feature/config
+flag for this path. Signing and notarization are unchanged and need installed
+release verification; successful compilation proves neither acceptance nor
+notarization.
+
+The appearance bridge sets `data-window-material="vibrancy|mica|acrylic"` on
+`<html>` only after native application succeeds (absent for opaque windows),
+`data-os-reduced-transparency` for reduced transparency or high contrast, and
+`--smrt-os-accent` / `--smrt-os-accent-text` when known. The foreground is black
+or white, whichever has higher WCAG sRGB contrast (at least 4.5:1). macOS reads
+`controlAccentColor`; Windows reads `UISettings` Accent. AppKit display-options
+and system-color notifications, WinRT color/effects/contrast events, and Tauri
+appearance/focus events refresh the bridge. Failed settings/event interfaces
+fail closed to opaque. A later OS change can restore the opted-in material.
+The splash stays opaque, and reloads receive the latest state. Updates are
+main-thread, top-frame and exact-origin guarded against the verified readiness
+origin (or the configured cloud origin); no capability or IPC command is added.
+Cloud receives accent/accessibility metadata while staying opaque.

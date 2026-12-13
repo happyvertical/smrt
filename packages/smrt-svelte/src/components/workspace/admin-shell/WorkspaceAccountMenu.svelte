@@ -525,7 +525,7 @@ $effect(() => {
   .smrt-workspace-account-menu :global(.smrt-workspace-account-menu__trigger) {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-control-radius);
-    background: var(--smrt-surface-control);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-control));
     color: var(--smrt-color-on-surface);
     font: inherit;
     text-align: start;
@@ -543,7 +543,7 @@ $effect(() => {
   .smrt-workspace-account-menu__popover {
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-medium);
-    background: var(--smrt-surface-raised);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-surface-raised));
     box-shadow: var(--smrt-elevation-3), var(--smrt-inset-highlight);
   }
   .smrt-workspace-account-menu__header {

@@ -467,6 +467,7 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.bright_all_the_time_445aba': 'Claro en todo momento',
   'planner.copy.build_bdd254': 'Crear',
   'planner.copy.comfortable_459a23': 'Cómoda',
+  'planner.theme.density.compact': 'Compacta',
   'planner.copy.command_copied_35e1ed': 'Comando copiado.',
   'planner.copy.copied_8d525e': 'Copiado',
   'planner.copy.copying_is_not_available_here_the_text_is_selected_pres_30bd23':
@@ -959,6 +960,7 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.count_shell_items_1e3930': '{count} elementos de la aplicación',
   'planner.copy.brand_colour_color_3f9fe8': 'color de marca {color}',
   'planner.copy.preset_preset_3e735a': 'tema {preset}',
+  'planner.theme.palette_named': 'paleta {palette}',
   'planner.copy.scheme_scheme_c6ede0': 'esquema {scheme}',
   'planner.copy.font_font_ec2f67': 'fuente {font}',
   'planner.copy.radius_corners_401bb1': 'esquinas {radius}',
@@ -1252,6 +1254,8 @@ export const spanishMessages: Record<string, string> = {
     'Los precios no incluyen impuestos.',
   'cookbook.receipts.theme.brand': 'Tema: color de marca {color}.',
   'cookbook.receipts.theme.preset': 'Tema: {name}.',
+  'cookbook.receipts.theme.palette': 'Paleta: {name}.',
+  'cookbook.receipts.theme.palette_default': 'Paleta: predeterminada.',
   'cookbook.receipts.theme.scheme.light': 'Claro.',
   'cookbook.receipts.theme.scheme.dark': 'Oscuro.',
   'cookbook.receipts.settings.taxRounding.line':

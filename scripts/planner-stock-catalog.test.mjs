@@ -1,7 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectedStockOwners } from './planner-stock-catalog.mjs';
-import { snapshotSource } from './generate-planner-stock-catalog.mjs';
+import { plannerSnapshotOwners, selectedStockOwners } from './planner-stock-catalog.mjs';
+import { snapshotSelection, snapshotSource } from './generate-planner-stock-catalog.mjs';
+
+test('stock selection provenance survives release versions but detects a changed owner selection', async (context) => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const root = mkdtempSync(path.join(tmpdir(), 'smrt-stock-selection-'));
+  context.after(() => rmSync(root, { recursive: true }));
+  const catalogDirectory = path.join(root, 'packages/planner/src/lib/catalog');
+  mkdirSync(catalogDirectory, { recursive: true });
+  writeFileSync(path.join(root, 'packages/planner/package.json'), JSON.stringify({
+    name: '@happyvertical/smrt-planner',
+  }));
+
+  function selection(packages) {
+    writeFileSync(path.join(catalogDirectory, 'catalog.json'), JSON.stringify({ packages }));
+    return snapshotSelection(plannerSnapshotOwners(root));
+  }
+
+  const owner = '@happyvertical/smrt-a';
+  const initial = selection([{ packageName: owner, version: '0.78.5' }]);
+  assert.deepEqual(selection([{ packageName: owner, version: '0.78.6' }]), initial);
+  const changed = selection([
+    { packageName: owner, version: '0.78.6' },
+    { packageName: '@happyvertical/smrt-b', version: '0.78.6' },
+  ]);
+  assert.notEqual(changed.ownerSelectionSha256, initial.ownerSelectionSha256);
+});
 test('stock inventory accepts only exact selected canonical owners and rejects duplicates/self/foreign identities',()=>{
   assert.deepEqual(selectedStockOwners({packages:[{packageName:'@happyvertical/smrt-z'},{packageName:'@happyvertical/smrt-a'}]}),['@happyvertical/smrt-a','@happyvertical/smrt-z']);
   for(const names of [['@example/host'],['@happyvertical/smrt-planner'],['@happyvertical/smrt-a','@happyvertical/smrt-a']]) assert.throws(()=>selectedStockOwners({packages:names.map(packageName=>({packageName}))}));

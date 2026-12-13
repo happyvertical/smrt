@@ -242,6 +242,9 @@ it.each([
     h.owner,
     new Request('http://shell/api/shell/import', {
       method: 'POST',
+      headers: {
+        'x-file-name': encodeURIComponent('C:\\fakepath\\Orders 2026.xlsx'),
+      },
       body: (await (
         await getSpreadsheets({ type: 'xlsx' })
       ).write(fixture.workbook)) as BodyInit,
@@ -252,6 +255,14 @@ it.each([
   const current = await end();
   expect(current.state).toBe('done');
   expect(current.status).toBe('review');
+  // Progress is what the importer measured, never an estimate.
+  expect(current.fileName).toBe('Orders 2026.xlsx');
+  const records = size === 'realistic' ? 42 : 2;
+  expect(current.counts?.sheets).toBeGreaterThan(0);
+  expect(current.counts?.tables).toBe(current.plan?.tables.length);
+  expect(current.counts?.planned).toBe(current.counts?.loaded);
+  expect(current.counts?.loaded).toBeGreaterThanOrEqual(records);
+  expect(current.counts?.proved).toBe(current.counts?.tables);
   expect(current.proof?.ok).toBe(true);
   expect(current.plan?.engineNames?.tables.orders.model).toBe('Orders');
   expect(current.plan?.engineNames?.tables.orders.fields.customer).toBe(

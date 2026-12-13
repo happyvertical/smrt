@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-playbooks",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "description": "Layered playbook registry, app/tenant overrides, and plan resolution for SMRT agents",
   "type": "module",
   "main": "./dist/index.js",
@@ -51,7 +51,7 @@
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
     "vite": "8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "keywords": [
     "smrt",

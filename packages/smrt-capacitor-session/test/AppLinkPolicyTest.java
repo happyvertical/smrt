@@ -46,6 +46,61 @@ public final class AppLinkPolicyTest {
         check(AppLinkPolicy.accept("https://hearthed.org#proof=abc", server, root) != null, "a root link with an empty path is the root path");
         check(AppLinkPolicy.accept("https://hearthed.org/#proof=abc", server, root) != null, "a root link with a slash is the root path");
         check(AppLinkPolicy.accept("https://hearthed.org/a/../b", server, root) == null, "a traversal is refused under a root prefix too");
+        testExactLinks();
         System.out.println("AppLinkPolicyTest: ok");
+    }
+
+    private static void testExactLinks() {
+        String server = "https://work.example/";
+        String callback = "/auth/mobile/callback";
+        String link = "https://WORK.example:443" + callback + "?state=a%2Fb&return=%23%2E#proof=x%2F%2e";
+        List<String> exact = Collections.singletonList(callback);
+
+        check(link.equals(AppLinkPolicy.accept(link, server, null, exact)), "an exact callback preserves the original URL");
+        for (String path : Arrays.asList(callback + "/", callback + "/child", callback + "-old", "/Auth/mobile/callback",
+                "/auth//mobile/callback", "/auth/mobile/./callback", "/auth/mobile/x/../callback",
+                "/auth/mobile/%63allback", "/auth/mobile/callback%2fchild", "/auth/mobile/%2e%2e/callback",
+                "/auth/mobile/callback%5cchild", "/auth/mobile/callback%252fchild")) {
+            check(AppLinkPolicy.accept("https://work.example" + path, server, null, exact) == null,
+                    "a different or noncanonical raw path is refused: " + path);
+        }
+        for (String origin : Arrays.asList("http://work.example", "https://work.example:8443", "https://work.example:",
+                "https://work.example.attacker.test", "https://user@work.example", "https://@work.example",
+                "intent://work.example", "https://work.example:65536")) {
+            check(AppLinkPolicy.accept(origin + callback, server, null, exact) == null,
+                    "a different or malformed origin is refused: " + origin);
+        }
+        for (String badServer : Arrays.asList(null, "", "/auth", "https://user@work.example", "https://work.example:")) {
+            check(AppLinkPolicy.accept(link, badServer, null, exact) == null, "invalid exact server configuration is refused");
+        }
+        check(AppLinkPolicy.accept("https://work.example:65536" + callback, "https://work.example:65536", null, exact) == null,
+                "an out-of-range configured port does not authorize a link");
+        check(AppLinkPolicy.accept(link + " ", server, null, exact) == null, "a malformed exact URL is refused");
+        check(AppLinkPolicy.accept("https://work.example" + callback + "?proof=%bogus", server, null, exact) == null,
+                "malformed URL escapes are refused");
+        check(AppLinkPolicy.accept(link, server, null, Collections.emptyList()) == null, "empty exact list is a no-op");
+        check(AppLinkPolicy.accept(link, server, null, Arrays.asList(null, "", callback.substring(1), " " + callback,
+                callback + " ", callback + "?state=x", callback + "#fragment", "https://work.example" + callback,
+                "/auth/mobile/%63allback", "/auth/mobile/callback/..")) == null, "unusable exact entries are skipped");
+        check(AppLinkPolicy.accept("https://work.example/auth/mobile/%63allback", server, null,
+                Collections.singletonList("/auth/mobile/%63allback")) == null, "encoded entries cannot authorize encoded paths");
+        check(AppLinkPolicy.accept("https://work.example/auth/café", server, null,
+                Collections.singletonList("/auth/café")) == null, "a Unicode path requiring encoding is refused");
+        check(AppLinkPolicy.accept("https://work.example" + callback + "/..", server, null,
+                Collections.singletonList(callback + "/..")) == null, "traversal entries cannot authorize traversal paths");
+        check(AppLinkPolicy.accept("https://work.example" + callback + "/", server, null,
+                Collections.singletonList(callback + "/")) != null, "an explicitly listed trailing slash is literal");
+        check(AppLinkPolicy.accept("https://work.example/?state=x", server, null, Collections.singletonList("/")) != null,
+                "an explicitly listed root matches a slash");
+        check(AppLinkPolicy.accept("https://work.example?state=x", server, null, Collections.singletonList("/")) == null,
+                "an empty raw path does not match a listed slash");
+        check(AppLinkPolicy.accept("https://work.example/path", server, null, Collections.singletonList("/")) == null,
+                "exact root does not allow descendants");
+        check(AppLinkPolicy.accept("http://localhost:5173" + callback, "http://localhost:5173", null, exact) != null,
+                "a local server's configured scheme and non-default port are supported");
+        List<String> legacy = Collections.singletonList("/sign-in/");
+        check(link.equals(AppLinkPolicy.accept(link, server, legacy, exact)), "exact links add to legacy links");
+        check(AppLinkPolicy.accept("https://work.example/sign-in/email/abc", server, legacy, exact) != null,
+                "legacy prefixes still authorize descendants");
     }
 }

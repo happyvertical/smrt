@@ -48,6 +48,7 @@ type BundleOptionsInput =
 /** Everything the command touches outside its own logic. */
 export interface DesktopBundleIo {
   loadBundler(): Promise<BundlerModule>;
+  nodeArchiveTransfer?: import('@happyvertical/smrt-desktop/bundler').NodeArchiveTransfer;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -69,6 +70,8 @@ export interface DesktopBuildCliOptions {
   out?: string;
   target?: string;
   smoke?: boolean;
+  'sign-relay'?: string;
+  'sign-relay-dir'?: string;
   json?: boolean;
 }
 
@@ -244,6 +247,9 @@ export async function runDesktopBundle(
     const plan = await bundler.createBundlePlan(parsed.input);
     let step = 0;
     const seams = bundler.createBundleSeams({
+      ...(io.nodeArchiveTransfer === undefined
+        ? {}
+        : { nodeArchiveTransfer: io.nodeArchiveTransfer }),
       onStage: (stage) => {
         step += 1;
         if (!parsed.json) {
@@ -370,6 +376,12 @@ export async function runDesktopBuild(
         outDir: out,
         smoke: flag('smoke'),
         ...(target === undefined ? {} : { target }),
+        ...(text('sign-relay') === undefined
+          ? {}
+          : { signRelay: text('sign-relay') as 'record' | 'apply' }),
+        ...(text('sign-relay-dir') === undefined
+          ? {}
+          : { signRelayDir: text('sign-relay-dir') }),
       },
       { platform: process.platform, arch: process.arch, cwd: process.cwd() },
     );
@@ -432,6 +444,16 @@ export const desktopCommands: Record<string, CLICommand> = {
         description:
           'After the build, run the launch smoke against the bundle (host target only; on Linux run under xvfb-run -a)',
         default: false,
+      },
+      'sign-relay': {
+        type: 'string',
+        description:
+          'Windows release split: `record` leaves the binaries Tauri would sign untouched and copies them to --sign-relay-dir; `apply` puts the signed ones back before packaging. Signs nothing (the release workflow signs between the passes)',
+      },
+      'sign-relay-dir': {
+        type: 'string',
+        description:
+          'Directory the relay records into (new or empty) or applies from (with --sign-relay)',
       },
       json: {
         type: 'boolean',

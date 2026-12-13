@@ -1,4 +1,5 @@
 export * from './assistance-request-service.js';
+export * from './committed-participant-submissions.js';
 export * from './delivery-service.js';
 export * from './development-request-service.js';
 export * from './participant-development-request-service.js';

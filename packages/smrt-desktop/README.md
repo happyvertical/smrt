@@ -133,7 +133,8 @@ change on Windows leaves its old directory behind in the roaming profile.
 ### Supervisor-supplied environment
 
 `HOST`, `PORT`, `ORIGIN`, `SMRT_DATA_DIR`,
-`SMRT_DESKTOP_OWNER_LINK_SECRET` and `SMRT_DESKTOP_KEYCHAIN` are exported as
+`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`, and
+`SMRT_DESKTOP_APPLE_BRIDGE` are exported as
 `RESERVED_ENV_KEYS`. The
 supervisor sets `HOST=127.0.0.1`, `PORT` to the selected port,
 `ORIGIN=http://127.0.0.1:<port>`, `SMRT_DATA_DIR` to the absolute resolved data
@@ -324,6 +325,31 @@ for existing callers, with its original `unverified` provenance:
   every bundle that will be released or signed. Packaging and signing (item 4)
   can also call `assertVerifiedNodePin(report)` on an existing report.
 
+#### Build-only archive transfer
+
+`createBundleSeams({ nodeArchiveTransfer })` lets a build tool provide an
+archive transfer for an online cache miss. The transfer receives a fixed HTTPS
+URL, the committed SHA-256, the 128 MiB ceiling, a deadline, a strict
+no-redirect policy, and an attempt-specific private staging directory. It
+must enforce those transport restrictions and write the archive to the
+requested relative path. The bundler checks the staged bytes independently, places
+the file at the usual cache path atomically, and removes the staging
+directory, including any failed transfer state. It then reads the cache via
+the same bounded, no-follow file descriptor as an offline build and extracts
+from the exact bytes it verified. Cache hits, local archives, and offline
+misses skip the transfer.
+
+The installed CLI uses the built-in transfer. SDK adoption can be qualified
+through CLI I/O injection using a verified local `@happyvertical/files/download`
+pack. To enable it for distributed builds, pin the SDK release that exports the
+entry point and generate exact byte counts for each supported release file at
+pin-update time. Count the whole artifact under the existing size ceiling
+while streaming its SHA-256, and record the size only after the digest matches
+the release pin. Keep the SHA-256 and signature provenance as the authority
+and pass the recorded size, digest, deadline, and redirect policy to
+`downloadVerifiedFile` from the CLI. Keep SDK imports on the build side so the
+desktop package root and bundler can load with Node built-ins alone.
+
 ### Output
 
 ```
@@ -352,9 +378,11 @@ under `binaries/` or `resources/`, fails the bundle
 wrapper's Tauri configuration and builds with `tauri build --target <the same
 triple>`; to do it by hand, merge it and build. The sidecar manifest always carries
 `NODE_ENV=production`, empty `NODE_OPTIONS` and `NODE_PATH` (the wrapper passes
-the parent environment through) and `SMRT_APP_ID=<productId>`: the app runtime
+the parent environment through), `SMRT_APP_ID=<productId>` (the app runtime
 otherwise reads `package.json` from its working directory, which is the
-resource root and holds none. Because the sidecar is named per product, a
+resource root and holds none) and `SMRT_APP_SHELL_NAME=<displayName>` (the app
+shell shows it in the header and on Home instead of its placeholder). The
+build overlay's `productName` also becomes the main window's title. Because the sidecar is named per product, a
 `.deb` or `.rpm` never installs `/usr/bin/node`.
 
 ### Product configuration (`smrt-desktop.json`)
@@ -389,6 +417,29 @@ and out-of-grammar values are errors, and no error echoes a value):
 app-relative `.png`, `.ico` or `.icns` paths. `updaterPublicKey` is the
 base64 public half of the Tauri updater key. The runtime bundler validates
 these fields when present and leaves installer settings to the builder.
+
+`accent`, `accentDark` and `manual` configure the app shell. `accent` is one
+`#rrggbb` colour for primary buttons, links, focus rings, the selected nav item
+and the attention count; `accentDark` is an optional dark-mode variant (it needs
+`accent`). The bundler sets `SMRT_APP_SHELL_ACCENT` and
+`SMRT_APP_SHELL_ACCENT_DARK` for the sidecar; the shell keeps its neutral
+backgrounds, surfaces, text and borders and ignores a colour that cannot meet
+text contrast in its mode. `theme` configures the product defaults, for example
+`"theme": { "preset": "native", "palette": "blue", "scheme": "system", "windowMaterial": "auto" }`.
+Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
+palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
+`system`, `light`, `dark`. Owner appearance preferences take precedence.
+The bundler writes `SMRT_APP_SHELL_THEME`, `SMRT_APP_SHELL_THEME_PALETTE`,
+`SMRT_APP_SHELL_THEME_SCHEME`, and `SMRT_DESKTOP_WINDOW_MATERIAL` into the
+sidecar manifest. The legacy `"theme": "glass"` shorthand still parses.
+`windowMaterial` defaults to `none`; options are `none`, `auto`, `vibrancy`,
+`mica`, `acrylic`. The native wrapper receives the same preference in its
+build overlay. See the wrapper README for platform and distribution limits.
+
+`manual` is an app-relative directory of Markdown chapters (one `.md` file per
+chapter) that is the product's Help; list its files in `runtimeFiles` so they
+ship. The bundler sets `SMRT_APP_SHELL_MANUAL_DIR` relative to the sidecar's
+working directory. A product with no `manual` has no Help.
 
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
@@ -751,6 +802,30 @@ and read `measurements` in `bundle-report.json`. Per-OS rows from the CI matrix 
 Normal built apps, runtimeFiles, unsigned macOS packaging and headless smoke:
 [Built-app packaging](agents/built-apps.md).
 
+### Apple Foundation Models
+
+Local desktop products can set `"appleFoundationModels": true` in
+`smrt-desktop.json`. Building the Apple silicon installer with this option
+requires Swift and the macOS 26 or newer SDK. The builder compiles the Swift
+helper alongside the wrapper and Node in `Contents/MacOS`. The macOS release
+signing job signs the helper as nested code. The wrapper still runs on its
+normal minimum OS, and Intel Mac, Windows and Linux installers omit the helper.
+
+The wrapper supplies the helper's absolute installation path to the Node
+sidecar through its reserved `SMRT_DESKTOP_APPLE_BRIDGE` environment key.
+Trusted startup code imports `createAppleFoundationModelsProvider` from
+`@happyvertical/smrt-inference/local-apple` and exposes its named status and
+text operations behind local-owner authorization. The browser receives
+readiness and answer data through the host. The helper accepts a single
+bounded request through private pipes, starts a fresh system model session
+and exits after sending the result. Cancellation and deadlines terminate
+that process.
+
+The `apple-foundation-models` system target requires macOS 26 or later,
+Apple silicon, and an enabled and ready Apple Intelligence installation.
+macOS manages the model download and readiness. The provider reports setup,
+model availability, and Apple refusal separately and stays on device.
+
 ## Building an installer
 
 An app outside this repository builds its own installer from published
@@ -823,8 +898,29 @@ The consumer build clears updater settings from the wrapper template. It
 embeds the product key and either the one configured endpoint for macOS or
 Windows, or an empty endpoint list when the field is omitted or the target is
 Linux. Updater artifact generation stays off for unsigned builds. This
-configuration prepares the Tauri build plan. The installed updater client and
-signed multi-version verification are tracked in #5955.
+configuration enables **Check for Updates…** in the native macOS tray for an
+installed app. A check compares the current version with the HTTPS feed and
+asks before downloading an update. Update requests and redirects use HTTPS.
+The feed is limited to 1 MiB and the download to 256 MiB, including responses
+without a declared length. The updater verifies the package against the
+product’s key and signed version, then checks that its bundle identifier,
+version, and macOS executable match the installed app and its architecture.
+The declared bundle and executable deployment requirements must support the
+running macOS release. Malformed deployment metadata or a main entry point
+outside a file-backed executable segment rejects the update before shutdown.
+Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
+128 path components per entry, and 64 KiB per extended tar record.
+It stages path markers on the installation volume and reads at most 1 MiB of
+bundle metadata and 64 MiB of the main executable.
+The companion keeps running until these checks succeed. The updater then
+stops it, replaces the app bundle, and relaunches from the same location.
+
+Releases signed manually with the pinned Tauri CLI must use
+`signer sign --app-version` with the version announced by the feed. Leave the
+endpoint unset for apps without a feed. If a failed replacement cannot restore
+the previous macOS bundle, the tray disables update checks. Quit and manually
+reinstall the app from its normal distribution channel. Windows retains the
+build configuration for future client support.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
@@ -875,17 +971,71 @@ publishes, in these jobs:
 | `tools` | none | none | installs the caller's locked tree (`--ignore-scripts`) and hands the packaged release scripts, signing-tools lockfile and Node pin table to the environment jobs as an artifact; the environment jobs never install the caller's dependencies, so no caller-controlled code runs next to a secret |
 | `release-preflight` | `desktop-release` | all eight, one step, presence only | fail closed: the environment is protected (required reviewers, no admin bypass, deployment branch exactly the default branch; needs `actions: read`), every secret, a real `updaterPublicKey` in `smrt-desktop.json`, a non-empty `bridge_path`. Nothing builds until it passes |
 | `build` | none | none | bundle (`--require-verified-pins`) and unsigned installer per target; uploads the bundle and the unsigned output as artifact directories |
-| `sign` | `desktop-release` | three named steps | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
+| `sign` | `desktop-release` | three named steps (macOS and Linux) | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
 | `publish` | `desktop-release` | none (`contents: write`) | serialized by a `desktop-release-publish-<repo>` concurrency group (`cancel-in-progress: false`); needs every leg; verifies every updater signature against the committed key, writes the `desktop-latest` prerelease and `latest.json` in the CALLER's repository |
 
-The eight secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
 copied through as `.deb` (no code signing, no updater entry). Choose
 `x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
-unsigned NSIS installer. A release request containing that target fails during
-planning until the workflow supports Authenticode signing.
+unsigned NSIS installer.
+
+#### Windows releases (Authenticode through Azure Artifact Signing)
+
+Adding `x86_64-pc-windows-msvc` to a `release: true` call signs the Windows
+leg. It needs at least one macOS or Linux target alongside it, and a
+`@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
+`release-windows.mjs` (the `tools` job fails with "pin a version that signs
+Windows releases" otherwise; macOS and Linux releases never read them).
+
+Authentication is GitHub OIDC only; there is no client secret. Set these six
+secrets in the caller's `desktop-release` environment (all are required once
+Windows is a release target and the preflight names any that are missing):
+
+| Secret | Value |
+| --- | --- |
+| `AZURE_TENANT_ID` | Entra tenant of the signing app |
+| `AZURE_CLIENT_ID` | the app registration |
+| `AZURE_SUBSCRIPTION_ID` | subscription holding the signing account (for `azure/login`) |
+| `AZURE_SIGNING_ENDPOINT` | regional endpoint, for example `https://eus.codesigning.azure.net/` |
+| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account |
+| `AZURE_SIGNING_CERT_PROFILE` | the certificate profile (public trust) |
+
+In Azure the app needs a federated credential with subject
+`repo:<owner>/<repo>:environment:desktop-release` and the `Artifact Signing
+Certificate Profile Signer` role on the account or profile. Because the
+subject is bound to the environment, a job without it cannot sign even with
+`id-token: write`. The calling job must grant `id-token: write` (GitHub checks
+the caller's permissions even for skipped jobs, so every caller that picks up
+this workflow version adds it). The optional `windows_publisher` input pins a
+substring of the signer subject.
+
+NSIS packs the executables into the installer, so the Windows leg is four hops
+around the signing identity: `build` runs `smrt desktop build --sign-relay
+record`, which routes every binary Tauri would sign (app executable, sidecars
+that are not already signed, resource DLLs, NSIS plugins, uninstaller; not the finished installer, which `sign-windows` signs) through a
+`signCommand` that only copies it out; `sign-windows-binaries` signs exactly
+those files and checks each; `repack-windows` (no environment, no identity) runs
+`smrt desktop build --sign-relay apply` to package again with the signed files
+put back; `sign-windows` signs the installer, extracts it and requires `Valid`
+and timestamped on every executable inside (the Node sidecar keeps its own
+publisher signature) and a single signer for everything else, then signs the
+updater payload over those exact bytes. `publish` takes the Windows entry
+(`windows-x86_64`, `windows-x86_64-nsis`) into `latest.json` like the macOS one
+and still needs every target. The launch smoke runs on the unsigned pull
+request build; the release pass cannot combine it with the relay.
+
+The relay also carries what Tauri's `signCommand` never sees on its own: the
+`*.node` addons and DLLs shipped as resources (relayed before Tauri builds, in
+sorted order) and the NSIS uninstaller (handed over as a `*.tmp` PE by
+`!uninstfinalize`). Both are signed as `.dll`/`.exe` and put back by kind.
+
+Known limits: the extraction check fails closed on any other executable that is
+neither relayed nor signed, and the relay relies on Tauri calling its
+`signCommand` in the same order in both passes (the apply pass fails if the
+counts or kinds differ). Neither has run against a real certificate profile.
 
 What the caller commits: `smrt-desktop.json` with the product identity,
 `icons` and `updaterPublicKey` (the public half of the Tauri updater key; the
@@ -906,14 +1056,15 @@ on:
   pull_request:
   push:
     branches: [main]
-# The called workflow asks for contents: write (publish) and actions: read (the
-# environment check), and GitHub checks that against the caller even for runs
+# The called workflow asks for contents: write (publish), actions: read (the
+# environment check) and id-token: write (the Windows signing jobs), and GitHub checks that against the caller even for runs
 # that never release. Every job in the
 # called workflow narrows its own token again; pull requests from forks get a
 # read-only token regardless.
 permissions:
   contents: write   # publish
   actions: read     # the environment-protection check
+  id-token: write   # Windows signing (OIDC); required even if no Windows target
 concurrency:        # one release run at a time; never cancel one mid-publish
   group: desktop-${{ github.ref }}
   cancel-in-progress: false
@@ -973,6 +1124,47 @@ repository's own release workflow structure, never with real Apple
 credentials. A builder without `updaterPublicKey` writes an invalid
 placeholder key into the installer (never the wrapper's own key), which the
 release preflight rejects.
+
+### Cloud window (Apple silicon, macOS 14 or later)
+
+Set `cloudOrigin` in `smrt-desktop.json` to open a product's HTTPS UI while
+the wrapper supervises its bundled local companion.
+
+```json
+{
+  "cloudOrigin": "https://work.example"
+}
+```
+
+Use a canonical lower-case HTTPS DNS origin. A nondefault port and a single
+trailing slash are allowed. URLs with paths, queries, fragments, user
+information, wildcards, IP address literals or localhost names are rejected.
+Cloud mode is incompatible with `privateDocuments`. Omit `cloudOrigin` to
+open the loopback UI with its existing owner-link flow.
+
+The native wrapper starts the cloud window at the configured origin and applies
+the same scheme, host and port check to every subsequent navigation target.
+It denies popups, including same-origin popups. Reopening raises the existing
+window with its navigation policy in place. Cloud mode uses a persistent
+WebKit store specific to the product bundle identifier and cloud origin.
+WebKit retains eligible cookies across launches. Changing the bundle
+identifier or origin selects a different store.
+
+The cloud window receives no Tauri command permissions, native document
+protocol, companion owner link, launch secret or local session cookies.
+The companion still starts on loopback and the supervisor controls its health,
+restart and shutdown. Protect companion endpoints with the companion's own
+authentication and request-origin checks. The native navigation policy does
+not filter ordinary browser network requests to public endpoints.
+
+`smrt desktop build --smoke` checks that the unsigned wrapper initializes the
+configured window, supervises the companion on loopback and shuts it down
+without logging secrets. The window log records native initialization. A
+rendered HTTPS page, real navigation redirects and popups, authenticated
+companion requests from the renderer, browser OIDC return links,
+real account session replay across launches, tray lifecycle behavior and signed installers
+or updates each require their own installed validation. See the
+[wrapper verification guide](wrapper/README.md#cloud-window-verification).
 
 ### Private PDF windows and native Save (Darwin arm64)
 
@@ -1059,3 +1251,72 @@ with macOS `RENAME_EXCL`, which moves the temporary without replacing anything. 
 fails without replacing it. Direct symlink parent directories are refused.
 Cancellation writes nothing; invalid destinations and native failures display
 retry instructions. Open/preview/Save never approves or sends application data.
+
+## Opt-in local inference and model bank
+
+[Managed llama.cpp](agents/managed-llama.md) documents the optional Qwen4 pack,
+the pinned runtime, current qualification status, and sidecar integration.
+
+The installed Node sidecar owns managed model transfers, verification and
+storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
+The bank keeps its files under `model-bank-v1` in that directory, which belongs
+to the app and persists through installer updates. Run one sidecar for each
+data root, as the wrapper already does. Native execution belongs to a backend
+provider, which checks its own runtime provenance before use. Verifying a
+model pack checks its data files and supplies no executable authority.
+
+Apps declare a trusted `ModelBankCatalog` with `version: 1`. Each managed target
+has a stable ID and one selected source revision. A pack includes a canonical
+HTTPS origin, same-origin pinned source URLs, a license identifier and notice,
+minimum memory, a backend and optional platform and architecture constraints.
+Pin a byte length and SHA-256 for each file. Files use distinct portable
+basenames so an inference backend can find its adjacent shards. Publish a new
+revision when changing a pack or its license. Configure sources and the native
+backend in server code.
+
+Compose the bank with `createModelBank` from
+`@happyvertical/smrt-desktop/model-bank` in a Node entry point. A host that
+declares an SDK version exporting `@happyvertical/files/download` can pass
+`downloadVerifiedFile` as `downloadFile`. To display accurately classified
+integrity failures, pass `isDownloadIntegrityError` and check for
+`VerifiedDownloadError` with its `digest-mismatch` or `size-mismatch` code.
+`checkRuntime` reports whether the host can run the pack's backend. The bank
+also checks platform, installed memory and available disk space.
+
+Use the existing local owner context for any interface that invokes the bank.
+The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines
+named targets, readiness and the bounded text-provider interface. It can also
+describe a system-managed provider without adding model-bank storage or a
+download UI. Managed profiles expose the target ID, label, revision, notice,
+size, readiness and download progress. Local target IDs are independent of
+cloud tiers. The following operations are available to opted-in apps.
+
+- List status with `list()` or `status(targetId)`. Acknowledge the license with
+  `acknowledgeLicense(targetId, revision)` using the revision shown to the owner.
+- Call `install(targetId)` to start or explicitly retry. Poll `status` for
+  progress. Duplicate requests within the sidecar join the current install.
+  `cancel(targetId)` requests cancellation while the transfer is active.
+- After interruption or restart, retry reuses eligible partial transfers and
+  verified shards. The disk check credits complete verified files. An
+  unverified partial transfer can require additional free space before retry.
+  Only a fully verified directory becomes selectable. A digest mismatch or missing shard makes an installed pack unavailable and
+  eligible for repair by retrying.
+- Use `resolveInstalled(targetId, { expected, signal })` only inside the
+  trusted backend. It returns the verified absolute paths in manifest order.
+  Backends with separately compiled pins should supply `expected` to ensure
+  their pins match the bank's configured manifest. Stop a running backend
+  using the pack before calling `remove(targetId)`.
+- Removal retires the target's entire model data directory, including older
+  versions and incomplete transfers. The acknowledgment remains valid for
+  its original revision and exact license and file pins. Retrying a removal
+  also clears files retired by an interrupted removal.
+
+The trust boundary is the installed application and its private data
+directory. The bank checks directory components and file links before use.
+Processes running as the same operating-system user with write access to that
+directory are part of the trusted host. UI calls should forward only named
+target operations and their safe result fields. Keep source URLs,
+credentials, filesystem paths and raw provider failures on the server.
+
+For the fixture-backed installed-wrapper check, see the
+[generic desktop example](examples/generic-app/README.md).

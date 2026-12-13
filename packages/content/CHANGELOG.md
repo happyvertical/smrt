@@ -1,5 +1,236 @@
 # @happyvertical/smrt-content
 
+## 0.78.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.6
+  - @happyvertical/smrt-agents@0.78.6
+  - @happyvertical/smrt-assets@0.78.6
+  - @happyvertical/smrt-chat@0.78.6
+  - @happyvertical/smrt-facts@0.78.6
+  - @happyvertical/smrt-images@0.78.6
+  - @happyvertical/smrt-messages@0.78.6
+  - @happyvertical/smrt-profiles@0.78.6
+  - @happyvertical/smrt-prompts@0.78.6
+  - @happyvertical/smrt-tenancy@0.78.6
+  - @happyvertical/smrt-ui@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-agents@0.78.5
+  - @happyvertical/smrt-assets@0.78.5
+  - @happyvertical/smrt-chat@0.78.5
+  - @happyvertical/smrt-facts@0.78.5
+  - @happyvertical/smrt-images@0.78.5
+  - @happyvertical/smrt-messages@0.78.5
+  - @happyvertical/smrt-profiles@0.78.5
+  - @happyvertical/smrt-prompts@0.78.5
+  - @happyvertical/smrt-tenancy@0.78.5
+  - @happyvertical/smrt-ui@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.4
+  - @happyvertical/smrt-agents@0.78.4
+  - @happyvertical/smrt-assets@0.78.4
+  - @happyvertical/smrt-chat@0.78.4
+  - @happyvertical/smrt-facts@0.78.4
+  - @happyvertical/smrt-images@0.78.4
+  - @happyvertical/smrt-messages@0.78.4
+  - @happyvertical/smrt-profiles@0.78.4
+  - @happyvertical/smrt-prompts@0.78.4
+  - @happyvertical/smrt-tenancy@0.78.4
+  - @happyvertical/smrt-ui@0.78.4
+  - @happyvertical/smrt-types@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.3
+  - @happyvertical/smrt-agents@0.78.3
+  - @happyvertical/smrt-assets@0.78.3
+  - @happyvertical/smrt-chat@0.78.3
+  - @happyvertical/smrt-facts@0.78.3
+  - @happyvertical/smrt-images@0.78.3
+  - @happyvertical/smrt-messages@0.78.3
+  - @happyvertical/smrt-profiles@0.78.3
+  - @happyvertical/smrt-prompts@0.78.3
+  - @happyvertical/smrt-tenancy@0.78.3
+  - @happyvertical/smrt-ui@0.78.3
+  - @happyvertical/smrt-types@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.2
+  - @happyvertical/smrt-agents@0.78.2
+  - @happyvertical/smrt-assets@0.78.2
+  - @happyvertical/smrt-chat@0.78.2
+  - @happyvertical/smrt-facts@0.78.2
+  - @happyvertical/smrt-images@0.78.2
+  - @happyvertical/smrt-messages@0.78.2
+  - @happyvertical/smrt-profiles@0.78.2
+  - @happyvertical/smrt-prompts@0.78.2
+  - @happyvertical/smrt-tenancy@0.78.2
+  - @happyvertical/smrt-ui@0.78.2
+  - @happyvertical/smrt-types@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-chat@0.78.1
+  - @happyvertical/smrt-agents@0.78.1
+  - @happyvertical/smrt-assets@0.78.1
+  - @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-facts@0.78.1
+  - @happyvertical/smrt-images@0.78.1
+  - @happyvertical/smrt-messages@0.78.1
+  - @happyvertical/smrt-profiles@0.78.1
+  - @happyvertical/smrt-prompts@0.78.1
+  - @happyvertical/smrt-ui@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-types@0.78.1
+
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-agents@0.78.0
+  - @happyvertical/smrt-assets@0.78.0
+  - @happyvertical/smrt-chat@0.78.0
+  - @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-facts@0.78.0
+  - @happyvertical/smrt-images@0.78.0
+  - @happyvertical/smrt-messages@0.78.0
+  - @happyvertical/smrt-profiles@0.78.0
+  - @happyvertical/smrt-prompts@0.78.0
+  - @happyvertical/smrt-ui@0.78.0
+  - @happyvertical/smrt-tenancy@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.9
+  - @happyvertical/smrt-agents@0.77.9
+  - @happyvertical/smrt-assets@0.77.9
+  - @happyvertical/smrt-chat@0.77.9
+  - @happyvertical/smrt-facts@0.77.9
+  - @happyvertical/smrt-images@0.77.9
+  - @happyvertical/smrt-messages@0.77.9
+  - @happyvertical/smrt-profiles@0.77.9
+  - @happyvertical/smrt-prompts@0.77.9
+  - @happyvertical/smrt-tenancy@0.77.9
+  - @happyvertical/smrt-ui@0.77.9
+  - @happyvertical/smrt-types@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.8
+  - @happyvertical/smrt-agents@0.77.8
+  - @happyvertical/smrt-assets@0.77.8
+  - @happyvertical/smrt-chat@0.77.8
+  - @happyvertical/smrt-facts@0.77.8
+  - @happyvertical/smrt-images@0.77.8
+  - @happyvertical/smrt-messages@0.77.8
+  - @happyvertical/smrt-profiles@0.77.8
+  - @happyvertical/smrt-prompts@0.77.8
+  - @happyvertical/smrt-tenancy@0.77.8
+  - @happyvertical/smrt-ui@0.77.8
+  - @happyvertical/smrt-types@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.7
+  - @happyvertical/smrt-agents@0.77.7
+  - @happyvertical/smrt-assets@0.77.7
+  - @happyvertical/smrt-chat@0.77.7
+  - @happyvertical/smrt-facts@0.77.7
+  - @happyvertical/smrt-images@0.77.7
+  - @happyvertical/smrt-messages@0.77.7
+  - @happyvertical/smrt-profiles@0.77.7
+  - @happyvertical/smrt-prompts@0.77.7
+  - @happyvertical/smrt-tenancy@0.77.7
+  - @happyvertical/smrt-ui@0.77.7
+  - @happyvertical/smrt-types@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.6
+  - @happyvertical/smrt-agents@0.77.6
+  - @happyvertical/smrt-assets@0.77.6
+  - @happyvertical/smrt-chat@0.77.6
+  - @happyvertical/smrt-facts@0.77.6
+  - @happyvertical/smrt-images@0.77.6
+  - @happyvertical/smrt-messages@0.77.6
+  - @happyvertical/smrt-profiles@0.77.6
+  - @happyvertical/smrt-prompts@0.77.6
+  - @happyvertical/smrt-tenancy@0.77.6
+  - @happyvertical/smrt-ui@0.77.6
+  - @happyvertical/smrt-types@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+  - @happyvertical/smrt-agents@0.77.5
+  - @happyvertical/smrt-assets@0.77.5
+  - @happyvertical/smrt-chat@0.77.5
+  - @happyvertical/smrt-facts@0.77.5
+  - @happyvertical/smrt-images@0.77.5
+  - @happyvertical/smrt-messages@0.77.5
+  - @happyvertical/smrt-profiles@0.77.5
+  - @happyvertical/smrt-prompts@0.77.5
+  - @happyvertical/smrt-tenancy@0.77.5
+  - @happyvertical/smrt-ui@0.77.5
+  - @happyvertical/smrt-types@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-agents@0.77.4
+  - @happyvertical/smrt-assets@0.77.4
+  - @happyvertical/smrt-chat@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-facts@0.77.4
+  - @happyvertical/smrt-images@0.77.4
+  - @happyvertical/smrt-messages@0.77.4
+  - @happyvertical/smrt-profiles@0.77.4
+  - @happyvertical/smrt-prompts@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

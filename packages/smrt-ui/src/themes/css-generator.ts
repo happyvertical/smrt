@@ -5,10 +5,17 @@
  * Generates CSS variables for colors, typography, spacing, elevation, etc.
  */
 
-import { generateBaselineVariables } from './derive.js';
+import { SMRT_CASCADE_LAYERS_CSS } from '../styles/layers.js';
+import {
+  generateBaselineVariables,
+  generateDensityVariables,
+} from './derive.js';
+import { generateThemePaletteVariables } from './palette-tokens.js';
+import type { Palette } from './palettes.js';
 import { themes } from './registry.js';
 import {
   borderRadiusAliases,
+  colorTokenName,
   durationAliases,
   fontFamilyAliases,
   fontWeightTokens,
@@ -23,6 +30,7 @@ import type {
   ElevationScale,
   SpacingScale,
   Theme,
+  ThemeDensity,
   TypographyScale,
 } from './types.js';
 
@@ -34,6 +42,14 @@ export interface GenerateCSSOptions {
   prefix?: string;
   /** Include theme ID as data attribute selector */
   includeDataAttr?: boolean;
+  /**
+   * Render the role colours from this palette instead of the theme's own.
+   * Ignored for a theme with `fixedPalette`. Absent = the theme's own colours
+   * (the default, byte-identical to the output before palettes existed).
+   */
+  palette?: Palette;
+  /** Optional density override, applied after the preset geometry. */
+  density?: ThemeDensity;
 }
 
 /**
@@ -55,8 +71,7 @@ function generateColorVariables(
   for (const [key, value] of Object.entries(withInfo)) {
     if (value === undefined) continue;
     // Convert camelCase to kebab-case: primaryContainer -> primary-container
-    const cssKey = key.replace(/([A-Z])/g, '-$1').toLowerCase();
-    vars[`${prefix}-color-${cssKey}`] = value;
+    vars[colorTokenName(key, prefix)] = value;
   }
 
   return vars;
@@ -243,7 +258,7 @@ export function generateThemeVariables(
   isDark: boolean,
   options: GenerateCSSOptions = {},
 ): Record<string, string> {
-  const { prefix = '--smrt' } = options;
+  const { prefix = '--smrt', palette, density } = options;
   const colors = isDark ? theme.dark : theme.light;
   // Per-scheme elevation: dark uses `darkElevation` when the preset defines it,
   // so the JS generator and the static dark CSS stay in lockstep (#1586).
@@ -262,6 +277,20 @@ export function generateThemeVariables(
 
     // Colors
     ...generateColorVariables(colors, prefix),
+    // Only the CSS delivery pair is OS-dependent. Theme palettes stay concrete
+    // for tonal generation, glass tinting and static contrast tests.
+    ...(theme.systemAccent
+      ? {
+          [`${prefix}-color-primary`]: `var(--smrt-os-accent, var(${prefix}-system-accent, ${colors.primary}))`,
+          [`${prefix}-color-on-primary`]: `var(--smrt-os-accent-text, var(${prefix}-system-accent-text, ${colors.onPrimary}))`,
+        }
+      : {}),
+
+    // Palette role colours over the theme's own (same generator as the static
+    // palette stylesheet and the provider's runtime path)
+    ...(palette
+      ? generateThemePaletteVariables(theme, palette, isDark, prefix)
+      : {}),
 
     // Typography
     ...generateTypographyVariables(theme.typography, prefix),
@@ -288,6 +317,7 @@ export function generateThemeVariables(
     // control geometry, focus ring, native chrome, glass, scheme motion, font
     // features (#3865)
     ...generateBaselineVariables(theme, isDark, prefix),
+    ...(density ? generateDensityVariables(density, prefix) : {}),
   };
 }
 
@@ -316,8 +346,8 @@ export function generateThemeCSS(
   isDark: boolean,
   options: GenerateCSSOptions = {},
 ): string {
-  const { prefix = '--smrt', includeDataAttr = true } = options;
-  const variables = generateThemeVariables(theme, isDark, { prefix });
+  const { includeDataAttr = true } = options;
+  const variables = generateThemeVariables(theme, isDark, options);
   const varDeclarations = Object.entries(variables)
     .map(([key, value]) => `  ${key}: ${value};`)
     .join('\n');
@@ -335,12 +365,60 @@ export function generateThemeCSS(
  * @returns Complete CSS for all themes
  */
 export async function generateAllThemesCSS(): Promise<string> {
-  const cssParts: string[] = [];
+  const cssParts = [SMRT_CASCADE_LAYERS_CSS];
 
   for (const theme of Object.values<Theme>(themes)) {
     cssParts.push(generateThemeCSS(theme, false, { includeDataAttr: true }));
     cssParts.push(generateThemeCSS(theme, true, { includeDataAttr: true }));
+    cssParts.push(generateSystemAccentCSS(theme));
+    cssParts.push(generateCompactDensityCSS(theme));
   }
 
   return cssParts.join('\n\n');
+}
+
+/**
+ * CSS-only fallback aliases, defined for every preset and scheme. Keep these
+ * outside generateThemeVariables: an inline concrete alias would outrank the
+ * feature query on inline/custom providers. The primary pair references them
+ * but always retains a concrete fallback when no stylesheet is loaded.
+ */
+export function generateSystemAccentCSS(theme: Theme): string {
+  const blocks = (['light', 'dark'] as const).map((scheme) => {
+    const colors = theme[scheme];
+    const selector = `:where([data-theme="${theme.id}"][data-color-scheme="${scheme}"])`;
+    return `${selector} {
+  --smrt-system-accent: ${colors.primary};
+  --smrt-system-accent-text: ${colors.onPrimary};
+}`;
+  });
+  if (theme.systemAccent) {
+    // OS-selected colours cannot be statically contrast-tested. Only this
+    // primary/on-primary delivery pair is exempt; the concrete fallback and
+    // every other role continue through the unchanged contrast suites.
+    blocks.push(`@supports (color: AccentColor) and (color: AccentColorText) {
+  :where([data-theme="${theme.id}"]) {
+    --smrt-system-accent: AccentColor;
+    --smrt-system-accent-text: AccentColorText;
+  }
+}`);
+  }
+  // Unregistered custom properties have a guaranteed-invalid initial value,
+  // so var(..., fallback) still resolves the system/static colour. Define the
+  // bridge hooks only on :root: provider-local defaults would mask values
+  // inherited from the desktop bridge's inline <html> properties.
+  return `@layer smrt.theme {
+:root {
+  --smrt-os-accent: initial;
+  --smrt-os-accent-text: initial;
+}\n\n${blocks.join('\n\n')}
+}`;
+}
+
+/** Generate the opt-in compact rule shared by every preset. */
+export function generateCompactDensityCSS(theme: Theme): string {
+  const declarations = Object.entries(generateDensityVariables('compact'))
+    .map(([key, value]) => `  ${key}: ${value};`)
+    .join('\n');
+  return `[data-theme="${theme.id}"][data-density="compact"] {\n${declarations}\n}`;
 }

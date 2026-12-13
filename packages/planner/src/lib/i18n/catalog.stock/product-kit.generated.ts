@@ -250,6 +250,99 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Unknown status',
     },
     {
+      key: 'product_kit.voice.attached',
+      locale: 'en',
+      template: 'Voice note attached',
+    },
+    {
+      key: 'product_kit.voice.cancel',
+      locale: 'en',
+      template: 'Cancel microphone request',
+    },
+    {
+      key: 'product_kit.voice.capability_lost',
+      locale: 'en',
+      template:
+        'Audio attachments are unavailable with the current support connection. Remove the voice note to send.',
+    },
+    {
+      key: 'product_kit.voice.choose',
+      locale: 'en',
+      template: 'Choose audio file',
+    },
+    {
+      key: 'product_kit.voice.label',
+      locale: 'en',
+      template: 'Voice note (optional)',
+    },
+    {
+      key: 'product_kit.voice.preview',
+      locale: 'en',
+      template: 'Voice note preview',
+    },
+    {
+      key: 'product_kit.voice.record',
+      locale: 'en',
+      template: 'Record voice note (up to 60 seconds)',
+    },
+    {
+      key: 'product_kit.voice.recording_error',
+      locale: 'en',
+      template: 'Could not record audio. You can choose an audio file instead.',
+    },
+    {
+      key: 'product_kit.voice.remove',
+      locale: 'en',
+      template: 'Remove voice note',
+    },
+    {
+      key: 'product_kit.voice.reply_transcription_disclosure',
+      locale: 'en',
+      template:
+        'Work may transcribe attached audio and save the text in this support conversation.',
+    },
+    {
+      key: 'product_kit.voice.report_required',
+      locale: 'en',
+      template: 'Describe what happened or attach a voice note.',
+    },
+    {
+      key: 'product_kit.voice.report_transcription_disclosure',
+      locale: 'en',
+      template:
+        'Work may transcribe attached audio and save the text in your support case.',
+    },
+    {
+      key: 'product_kit.voice.size_limit',
+      locale: 'en',
+      template: 'Choose an audio file between 1 byte and 2 MiB.',
+    },
+    {
+      key: 'product_kit.voice.stop',
+      locale: 'en',
+      template: 'Stop recording',
+    },
+    {
+      key: 'product_kit.voice.transcribe',
+      locale: 'en',
+      template: 'Add transcript to draft',
+    },
+    {
+      key: 'product_kit.voice.transcribing',
+      locale: 'en',
+      template: 'Transcribing…',
+    },
+    {
+      key: 'product_kit.voice.transcription_error',
+      locale: 'en',
+      template: 'Could not transcribe the voice note. You can still send it.',
+    },
+    {
+      key: 'product_kit.voice.unsupported_type',
+      locale: 'en',
+      template: 'Choose a WebM, MP4, Ogg or WAV audio file.',
+    },
+    {
       key: 'product_kit.browser_error.not_found',
       locale: 'es',
       template: 'No se encontró la página',
@@ -495,6 +588,101 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'product_kit.status.unknown',
       locale: 'es',
       template: 'Estado desconocido',
+    },
+    {
+      key: 'product_kit.voice.attached',
+      locale: 'es',
+      template: 'Nota de voz adjunta',
+    },
+    {
+      key: 'product_kit.voice.cancel',
+      locale: 'es',
+      template: 'Cancelar solicitud de micrófono',
+    },
+    {
+      key: 'product_kit.voice.capability_lost',
+      locale: 'es',
+      template:
+        'La conexión de soporte actual no admite archivos de audio. Quita la nota de voz para enviar.',
+    },
+    {
+      key: 'product_kit.voice.choose',
+      locale: 'es',
+      template: 'Elegir archivo de audio',
+    },
+    {
+      key: 'product_kit.voice.label',
+      locale: 'es',
+      template: 'Nota de voz (opcional)',
+    },
+    {
+      key: 'product_kit.voice.preview',
+      locale: 'es',
+      template: 'Vista previa de la nota de voz',
+    },
+    {
+      key: 'product_kit.voice.record',
+      locale: 'es',
+      template: 'Grabar nota de voz (hasta 60 segundos)',
+    },
+    {
+      key: 'product_kit.voice.recording_error',
+      locale: 'es',
+      template:
+        'No se pudo grabar el audio. Puedes elegir un archivo de audio.',
+    },
+    {
+      key: 'product_kit.voice.remove',
+      locale: 'es',
+      template: 'Quitar nota de voz',
+    },
+    {
+      key: 'product_kit.voice.reply_transcription_disclosure',
+      locale: 'es',
+      template:
+        'Work puede transcribir el audio adjunto y guardar el texto en esta conversación de soporte.',
+    },
+    {
+      key: 'product_kit.voice.report_required',
+      locale: 'es',
+      template: 'Describe lo ocurrido o adjunta una nota de voz.',
+    },
+    {
+      key: 'product_kit.voice.report_transcription_disclosure',
+      locale: 'es',
+      template:
+        'Work puede transcribir el audio adjunto y guardar el texto en tu solicitud de soporte.',
+    },
+    {
+      key: 'product_kit.voice.size_limit',
+      locale: 'es',
+      template: 'Elige un archivo de audio de entre 1 byte y 2 MiB.',
+    },
+    {
+      key: 'product_kit.voice.stop',
+      locale: 'es',
+      template: 'Detener grabación',
+    },
+    {
+      key: 'product_kit.voice.transcribe',
+      locale: 'es',
+      template: 'Añadir transcripción al borrador',
+    },
+    {
+      key: 'product_kit.voice.transcribing',
+      locale: 'es',
+      template: 'Transcribiendo…',
+    },
+    {
+      key: 'product_kit.voice.transcription_error',
+      locale: 'es',
+      template:
+        'No se pudo transcribir la nota de voz. Puedes enviarla de todos modos.',
+    },
+    {
+      key: 'product_kit.voice.unsupported_type',
+      locale: 'es',
+      template: 'Elige un archivo de audio WebM, MP4, Ogg o WAV.',
     },
   ],
 };

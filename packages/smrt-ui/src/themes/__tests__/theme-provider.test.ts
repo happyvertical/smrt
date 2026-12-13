@@ -271,6 +271,20 @@ describe('ThemeProvider premium features (#3869)', () => {
     );
   });
 
+  it('restores compact density and applies it to the inline variables', async () => {
+    mockMedia([]);
+    localStorage.setItem('smrt-theme', JSON.stringify({ density: 'compact' }));
+    const { container } = render(ThemeProvider, {
+      props: { inlineVariables: true, children: child() },
+    });
+    await waitFor(() =>
+      expect(style(container)).toContain('--smrt-control-padding-scale: 0.5'),
+    );
+    expect(document.documentElement.getAttribute('data-density')).toBe(
+      'compact',
+    );
+  });
+
   it('emits the derived primary set with a matching on-primary', () => {
     mockMedia([]);
     const { container } = render(ThemeProvider, {

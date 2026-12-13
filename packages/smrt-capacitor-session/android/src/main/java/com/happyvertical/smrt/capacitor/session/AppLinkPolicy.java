@@ -7,12 +7,10 @@ import java.util.Locale;
  * Decides whether an incoming VIEW link may be loaded into the WebView (#5361).
  * Pure Java so it is tested without Android.
  *
- * A link is accepted only when the host opted in with path prefixes
- * ({@code plugins.SmrtSession.links}), the link is http(s) with no user info,
- * its origin equals the origin of Capacitor's {@code server.url}, and its
- * normalized path is a listed prefix or lies under one at a segment boundary.
- * The activity is exported, so anything else (another origin, another path,
- * a traversal) is refused rather than steering the WebView.
+ * A link is accepted on the configured server origin when its path matches a
+ * prefix in {@code plugins.SmrtSession.links} or a literal path in
+ * {@code plugins.SmrtSession.exactLinks}. These checks apply even when an
+ * explicit intent reaches the activity without going through its App Link filters.
  */
 final class AppLinkPolicy {
 
@@ -37,7 +35,7 @@ final class AppLinkPolicy {
             return null;
         }
         try {
-            return URI.create(url.trim());
+            return URI.create(url);
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -66,8 +64,8 @@ final class AppLinkPolicy {
         if (prefixes == null) {
             return null;
         }
-        URI uri = parse(link);
-        URI server = parse(serverUrl);
+        URI uri = parse(link == null ? null : link.trim());
+        URI server = parse(serverUrl == null ? null : serverUrl.trim());
         String linkOrigin = origin(uri);
         if (linkOrigin == null || uri.getRawUserInfo() != null || !linkOrigin.equals(origin(server))) {
             return null;
@@ -81,14 +79,7 @@ final class AppLinkPolicy {
         if (lower.contains("%2f") || lower.contains("%5c") || lower.contains("%2e") || rawPath.contains("\\")) {
             return null;
         }
-        // Any "." or ".." segment is refused outright, not resolved.
-        String path = rawPath;
-        String normalized = uri.normalize().getRawPath();
-        if (normalized == null || normalized.isEmpty()) {
-            normalized = "/";
-        }
-        if (!path.equals(normalized) || path.contains("/../") || path.endsWith("/..")
-                || path.contains("/./") || path.endsWith("/.")) {
+        if (!stablePath(uri, rawPath)) {
             return null;
         }
         for (String raw : prefixes) {
@@ -96,10 +87,57 @@ final class AppLinkPolicy {
             if (p == null) {
                 continue;
             }
-            if (p.equals("/") || path.equals(p) || path.startsWith(p + "/")) {
+            if (p.equals("/") || rawPath.equals(p) || rawPath.startsWith(p + "/")) {
                 return link.trim();
             }
         }
         return null;
+    }
+
+    /** Match either allowlist. Existing prefix entries still permit descendants. */
+    static String accept(String link, String serverUrl, Iterable<String> prefixes, Iterable<String> exactLinks) {
+        String exact = acceptExact(link, serverUrl, exactLinks);
+        return exact != null ? exact : accept(link, serverUrl, prefixes);
+    }
+
+    private static String acceptExact(String link, String serverUrl, Iterable<String> exactLinks) {
+        if (exactLinks == null) {
+            return null;
+        }
+        URI uri = parse(link);
+        String linkOrigin = exactOrigin(uri);
+        if (linkOrigin == null || !linkOrigin.equals(exactOrigin(parse(serverUrl)))) {
+            return null;
+        }
+        String path = uri.getRawPath();
+        // Percent escapes and Unicode could be interpreted differently by the WebView or server.
+        if (!path.startsWith("/") || path.contains("%") || path.chars().anyMatch(ch -> ch > 127)
+                || !stablePath(uri, path)) {
+            return null;
+        }
+        for (String exactPath : exactLinks) {
+            if (path.equals(exactPath)) {
+                return link;
+            }
+        }
+        return null;
+    }
+
+    private static String exactOrigin(URI uri) {
+        String origin = origin(uri);
+        if (origin == null || uri.getRawUserInfo() != null || uri.getPort() > 65535 || uri.getRawAuthority().endsWith(":")) {
+            return null;
+        }
+        return origin;
+    }
+
+    private static boolean stablePath(URI uri, String path) {
+        String normalized = uri.normalize().getRawPath();
+        if (normalized == null || normalized.isEmpty()) {
+            normalized = "/";
+        }
+        // Any "." or ".." segment is refused outright, even if normalize() leaves it.
+        return path.equals(normalized) && !path.contains("/../") && !path.endsWith("/..")
+                && !path.contains("/./") && !path.endsWith("/.");
     }
 }

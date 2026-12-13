@@ -1,0 +1,68 @@
+/** Browser-safe contract. A target ID is independent of cloud tier selection. */
+export interface LocalInferenceTarget {
+  id: string;
+  label: string;
+  kind: 'managed' | 'system';
+}
+
+export type LocalInferenceReason =
+  | 'unsupported-platform'
+  | 'unsupported-os'
+  | 'unsupported-hardware'
+  | 'apple-intelligence-disabled'
+  | 'model-not-ready'
+  | 'os-refusal'
+  | 'unsupported-backend'
+  | 'insufficient-memory'
+  | 'insufficient-disk'
+  | 'license-required'
+  | 'runtime-unavailable'
+  | 'integrity-failure'
+  | 'transfer-failed'
+  | 'storage-unavailable'
+  | 'interrupted';
+
+export interface LocalInferenceReadiness {
+  state:
+    | 'ready'
+    | 'unavailable'
+    | 'not-installed'
+    | 'installing'
+    | 'license-required'
+    | 'incompatible'
+    | 'insufficient-disk'
+    | 'cancelled'
+    | 'failed';
+  reason?: LocalInferenceReason;
+  progress?: { bytesWritten: number; expectedBytes: number };
+}
+
+export interface LocalInferenceAvailability {
+  target: LocalInferenceTarget;
+  readiness: LocalInferenceReadiness;
+}
+
+export interface LocalInferenceProvider {
+  readonly target: LocalInferenceTarget;
+  status(): Promise<LocalInferenceAvailability>;
+}
+
+export interface LocalTextRequest {
+  system: string;
+  prompt: string;
+  maxOutputTokens: number;
+  signal?: AbortSignal;
+}
+
+export interface LocalTextProvider extends LocalInferenceProvider {
+  complete(input: LocalTextRequest): Promise<{ text: string }>;
+}
+
+export interface ManagedLocalInferenceAvailability
+  extends LocalInferenceAvailability {
+  model: {
+    revision: string;
+    license: { id: string; notice: string };
+    expectedBytes: number;
+  };
+}

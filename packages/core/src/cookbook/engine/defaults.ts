@@ -7,6 +7,19 @@ export const DEFAULT_THEME_PRESETS: readonly string[] = [
   'studio',
   'smrt',
   'happyvertical',
+  'native',
+];
+/**
+ * smrt-ui's shipped palettes (data, as above). A host that registers custom
+ * palettes passes them through `EngineCatalog.themePalettes`.
+ */
+export const DEFAULT_THEME_PALETTES: readonly string[] = [
+  'blue',
+  'violet',
+  'teal',
+  'green',
+  'orange',
+  'rose',
 ];
 export const DEFAULT_PRESET = 'smrt';
 export const DEFAULT_COLOR_SCHEME = 'system';

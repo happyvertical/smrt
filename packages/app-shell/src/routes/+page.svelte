@@ -26,11 +26,11 @@ const models = $derived(Object.entries(description?.models ?? {}));
 const hello = $derived(greeting(data.session.user));
 </script>
 
-<svelte:head><title>{description?.name ?? shellT(ShellM["app_shell.page.my_app"])}</title></svelte:head>
+<svelte:head><title>{description?.name ?? data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellHome">
   {#if !data.session.authenticated}
-    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.my_app"])}</h1></header>
+    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</h1></header>
     <div class="smrt-app-shell__card" data-smrt-part="panel">
       <p><strong>{shellT(ShellM["app_shell.page.you_are_signed_out"])}</strong></p>
       {#if data.hosted}
@@ -60,7 +60,7 @@ const hello = $derived(greeting(data.session.user));
       {/if}
     </div>
   {:else if !description}
-    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.my_app"])}</h1></header>
+    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</h1></header>
     <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status" data-smrt-part="status">
       {shellT(ShellM["app_shell.page.only_the_owner_of_this_app_can_see_its_data"])}
     </p>

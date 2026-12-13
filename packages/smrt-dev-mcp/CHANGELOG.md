@@ -1,5 +1,96 @@
 # @happyvertical/smrt-dev-mcp
 
+## 0.78.6
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.4
+  - @happyvertical/smrt-types@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.3
+  - @happyvertical/smrt-types@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.2
+  - @happyvertical/smrt-types@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.1
+  - @happyvertical/smrt-types@0.78.1
+
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.77.9
+  - @happyvertical/smrt-types@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.77.8
+  - @happyvertical/smrt-types@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.77.7
+  - @happyvertical/smrt-types@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.77.6
+  - @happyvertical/smrt-types@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.77.5
+  - @happyvertical/smrt-types@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

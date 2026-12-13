@@ -320,7 +320,7 @@ const hasActions = $derived(
     border-block-end: 0;
   }
   .smrt-activity-item--dismissed {
-    background: var(--smrt-color-surface-container-low);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container-low));
     border-radius: var(--smrt-radius-sm);
   }
   .smrt-activity-item__source {
@@ -329,7 +329,7 @@ const hasActions = $derived(
     font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-activity-item__context {
-    background: var(--smrt-color-surface-container);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container));
     color: var(--smrt-color-on-surface-variant);
     border: var(--smrt-hairline);
     border-color: var(--smrt-color-outline-variant);
@@ -361,7 +361,7 @@ const hasActions = $derived(
     font-variant-numeric: tabular-nums;
   }
   .smrt-activity-item__code {
-    background: var(--smrt-color-surface-container);
+    background: var(--smrt-fallback-floating-fill, var(--smrt-color-surface-container));
     color: var(--smrt-color-on-surface-variant);
     border-radius: var(--smrt-radius-sm);
     font-family: var(--smrt-font-family-mono);

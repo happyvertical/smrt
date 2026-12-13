@@ -274,6 +274,7 @@ export {
 } from './retention.js';
 export * from './services/CredentialDelegationService.js';
 export type * from './services/credential-delegation-types.js';
+export type { DeviceEnrollmentScope } from './services/device-enrollment.js';
 // Services
 export {
   ACCESS_REQUEST_CAPABILITIES,
@@ -561,6 +562,9 @@ export {
   SmrtOAuthAuthorizationStorage,
   type SmrtOAuthAuthorizationStorageOptions,
   type SmrtOAuthConsentScopes,
+  type SmrtOAuthDurableAccess,
+  type SmrtOAuthDurableAuthority,
+  type SmrtOAuthDurableConsentPolicy,
   type SmrtOAuthGrantSummary,
   type SwitchTenantResult,
   syncPermissionCatalog,

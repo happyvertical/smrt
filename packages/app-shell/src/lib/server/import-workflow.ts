@@ -143,6 +143,8 @@ interface Detail {
   reason?: ImportState['reason'];
   engine?: string;
   progress?: ImportState['progress'];
+  fileName?: string;
+  counts?: ImportState['counts'];
   /** Retry intent is durable before the workflow run/job is admitted. */
   retry?: { from: string; id: string };
 }
@@ -152,6 +154,28 @@ const details = (row: AppImport): Detail => {
   } catch {
     return {};
   }
+};
+/** The counts that describe the workbook itself, kept when a run starts over. */
+const workbookCounts = (row: AppImport): ImportState['counts'] => {
+  const { sheets, rows } = details(row).counts ?? {};
+  return { sheets, rows };
+};
+/** A file name for display: no path, no control characters, bounded. */
+const displayName = (raw: string | null): string | undefined => {
+  if (!raw) return undefined;
+  let name = raw;
+  try {
+    name = decodeURIComponent(raw);
+  } catch {
+    // Keep the raw header value.
+  }
+  name = [...name]
+    .filter((char) => char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127)
+    .join('')
+    .replace(/^.*[\\/]/, '')
+    .trim()
+    .slice(0, 120);
+  return name || undefined;
 };
 const principal = (owner: WorkflowRunOwner): Principal => ({
   id: owner.ownerId,
@@ -610,6 +634,14 @@ export function createShellImportService(options: ShellImportOptions) {
             row,
             {},
             {
+              counts: {
+                ...workbookCounts(row),
+                tables: plan.tables.length,
+                planned: Object.values(checked.facts.tables).reduce(
+                  (total, table) => total + table.planned,
+                  0,
+                ),
+              },
               plan,
               findings: checked.findings,
               reason: checked.ok
@@ -685,12 +717,44 @@ export function createShellImportService(options: ShellImportOptions) {
                     run,
                   }),
               );
+              // Real counts only: records the target accepted, tables read back.
+              let loadedRecords = 0;
+              let lastReport = 0;
+              const proved = new Set<string>();
+              const report = (patch: NonNullable<ImportState['counts']>) =>
+                save(row, {}, { counts: { ...details(row).counts, ...patch } });
+              await report({ loaded: 0, proved: undefined });
               const proofTarget = {
                 ...target,
+                load: async (batch: Parameters<typeof target.load>[0]) => {
+                  const result = await target.load(batch);
+                  loadedRecords += result.loaded;
+                  if (Date.now() - lastReport > 400) {
+                    lastReport = Date.now();
+                    await report({ loaded: loadedRecords });
+                  }
+                  return result;
+                },
                 count: async (table: string) => {
                   await ensureActive();
-                  await save(row, { stage: 'proving' });
-                  return target.count(table);
+                  const first = proved.size === 0;
+                  await save(
+                    row,
+                    { stage: 'proving' },
+                    first
+                      ? {
+                          counts: {
+                            ...details(row).counts,
+                            loaded: loadedRecords,
+                            proved: 0,
+                          },
+                        }
+                      : undefined,
+                  );
+                  const total = await target.count(table);
+                  proved.add(table);
+                  await report({ proved: proved.size });
+                  return total;
                 },
               };
               const proof = await runImport({
@@ -1262,6 +1326,14 @@ export function createShellImportService(options: ShellImportOptions) {
           detail: JSON.stringify({
             origin: new URL(request.url).origin,
             progress: [{ stage: 'reading', at: Date.now() }],
+            fileName: displayName(request.headers.get('x-file-name')),
+            counts: {
+              sheets: book.sheets.length,
+              rows: book.sheets.reduce(
+                (total, sheet) => total + Array.from(sheet.cells.rows()).length,
+                0,
+              ),
+            },
           }),
         });
         await row.save();
@@ -1380,6 +1452,7 @@ export function createShellImportService(options: ShellImportOptions) {
               proof: undefined,
               plan: undefined,
               progress: [{ stage: 'planning', at: Date.now() }],
+              counts: workbookCounts(row),
             },
           );
           await admitRetry(row, owner);

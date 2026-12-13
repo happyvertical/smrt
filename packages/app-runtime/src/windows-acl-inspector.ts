@@ -91,7 +91,14 @@ export const POWERSHELL_INSPECTOR_ARGV: readonly string[] = Object.freeze([
   Buffer.from(POWERSHELL_INSPECTOR_SCRIPT, 'utf16le').toString('base64'),
 ]);
 
-const INSPECTOR_TIMEOUT_MS = 10_000;
+/**
+ * Windows PowerShell rebuilds its module analysis cache when it has none (a
+ * fresh profile, a first start). Measured on a GitHub Windows runner that is
+ * 8 s with a prepared cache for the first start and 22 to 41 s without one;
+ * 10 s refused local storage on those machines (smrt#6114). The limit stays a
+ * hard bound and every timeout is still a refusal.
+ */
+const INSPECTOR_TIMEOUT_MS = 60_000;
 const INSPECTOR_MAX_BUFFER = 256 * 1024;
 const MAX_INSPECTED_PATHS = 64;
 /** The only inherited variables the inspector needs; never `PATH`. */

@@ -10,6 +10,7 @@ export default createPackageConfig('inference', {
     'provider-settings',
     // Registration-free: the browser screen and a host's CLI load this.
     'provider-settings/operations',
+    'local-apple',
     { name: 'agent-cli/test-support', source: 'src/agent-cli/test-support.ts' },
   ],
   svelte: 'svelte',

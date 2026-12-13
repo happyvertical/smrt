@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-projects",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "smrtJsdoc": "strict",
   "description": "Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework",
   "type": "module",
@@ -72,7 +72,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
-    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/project-governance.test.ts src/__tests__/project-specification.test.ts src/__tests__/participant-development-request-service.test.ts"
+    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/project-governance.test.ts src/__tests__/project-specification.test.ts src/__tests__/participant-development-request-service.test.ts src/__tests__/committed-participant-submissions.test.ts"
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",
@@ -109,7 +109,7 @@
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
     "vite": "8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "keywords": [
     "ai",

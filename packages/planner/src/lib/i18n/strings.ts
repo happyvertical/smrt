@@ -452,6 +452,7 @@ export const M = defineMessages({
   'planner.copy.bright_all_the_time_445aba': 'Bright all the time',
   'planner.copy.build_bdd254': 'Build',
   'planner.copy.comfortable_459a23': 'Comfortable',
+  'planner.theme.density.compact': 'Compact',
   'planner.copy.command_copied_35e1ed': 'Command copied.',
   'planner.copy.copied_8d525e': 'Copied',
   'planner.copy.copying_is_not_available_here_the_text_is_selected_pres_30bd23':
@@ -930,6 +931,7 @@ export const M = defineMessages({
   'planner.copy.count_shell_items_1e3930': '{count} shell items',
   'planner.copy.brand_colour_color_3f9fe8': 'brand colour {color}',
   'planner.copy.preset_preset_3e735a': '{preset} preset',
+  'planner.theme.palette_named': '{palette} palette',
   'planner.copy.scheme_scheme_c6ede0': '{scheme} scheme',
   'planner.copy.font_font_ec2f67': '{font} font',
   'planner.copy.radius_corners_401bb1': '{radius} corners',

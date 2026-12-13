@@ -1,5 +1,90 @@
 # @happyvertical/smrt-desktop
 
+## 0.78.6
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- ede4b9e: Fix the Windows launch smoke (smrt#6114): forward `PSModuleAnalysisCachePath` to the smoke's child environment so the sidecar's PowerShell ACL check no longer rebuilds the module analysis cache on every cmdlet (22 to 41 s measured on a Windows runner), and bound the inspector at 60 s instead of 10 s for first starts without a cache. Timeouts still refuse local storage.
+- Updated dependencies [ede4b9e]
+  - @happyvertical/smrt-app-runtime@0.78.1
+
+## 0.78.0
+
+### Minor Changes
+
+- c6af8fa: Consumer desktop releases can sign Windows x64 installers and executables with Authenticode through Azure Artifact Signing (GitHub OIDC, no client secret). `smrt desktop build` gains `--sign-relay record|apply` and `--sign-relay-dir`, which route every binary Tauri would sign through a relay so the reusable workflow can sign them in a separate job and package the NSIS installer again; the package ships `sign-relay.mjs` and `release-windows.mjs`. Callers of `desktop-consumer-build.yml` must grant `id-token: write`.
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- @happyvertical/smrt-app-runtime@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- ea6ba83: Show the product's own name in packaged desktop apps: the window title now follows the build overlay's `productName`, and the bundler sets `SMRT_APP_SHELL_NAME` from the product `displayName` so the app shell header and Home show it instead of "My app".
+- @happyvertical/smrt-app-runtime@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

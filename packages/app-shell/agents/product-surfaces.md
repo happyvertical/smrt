@@ -1,0 +1,64 @@
+# Attention, Help and product accent
+
+Three product-facing surfaces of the shell. Their user-facing contracts are in the
+README ("Needs your attention", "Help and `manual_search`", "Product accent").
+
+## Attention (`@happyvertical/smrt-attention`)
+
+- `src/lib/server/attention.ts`: sources are approvals waiting for a decision and
+  changes waiting to apply. The scope (tenant, `human` recipient) is built from
+  the verified owner principal only (`ownerOf` in `GET /api/shell/attention`).
+- Every source calls `assertOwner()` inside `runAs(owner)` and compares the
+  scope with that owner before returning a row. A recipient match alone never
+  authorizes a record. A new source must do the same.
+- Any failing source rejects the whole read. The layout turns that into
+  `attention: { ok: false }`: the page says "unavailable", the header link and
+  menu badge show no count. Never render a failed read as an empty queue.
+- Owner only: staff and signed-out visitors get `attention: null` from the layout.
+
+## Help (`@happyvertical/smrt-manual`)
+
+- `src/lib/server/manual.ts`: chapters come from `SMRT_APP_SHELL_MANUAL_DIR`
+  (regular `.md` files only, at most 64, 256 KiB each). No chapters means no
+  `/help`, no menu entry and no `manual_search`: do not register anything from
+  an empty manual.
+- `manual_search` is added in `catalog.ts` only with a manual and the owner is
+  re-checked on every execution (`isOwner` bound to the calling principal). The
+  assistant instruction is appended by `composeSystemPrompt`.
+- Help routes call `ownerOf` before reading chapter data.
+- `local-help-provider.ts` publishes the host selection through a process-local
+  registry slot. Trusted product code registers the default and any alternate providers before importing
+  `./start` or `./embed`. Browser code calls the JSON Help route.
+- `local-help.ts` owns the explicit question operation shared by that route and
+  the ordinary owner MCP endpoint. Target discovery only reads process-local
+  registration. Each request resolves an explicit target or the default. A
+  qualification block refuses the selected provider before a status probe, and
+  an unavailable target never causes another provider to run. The service
+  checks the owner and local profile before
+  looking up Help evidence. It only invokes the selected local provider after
+  the lexical evidence check. The model selects passage numbers. The server
+  builds all excerpts and links from actual retrieved sections. The ordinary
+  assistant and workbook planning catalogs have no access to this operation.
+
+## Product theme and owner look
+
+- `src/lib/ui/theme.ts`: `SMRT_APP_SHELL_THEME` parsing (unknown -> `smrt` + warning),
+  and `resolveAppearance` (saved owner choice over product default). Layout load
+  returns `appearance`; the layout passes the saved choice to both `AppShell`
+  and `themeScript`. The browser cache is optional. Do not edit preset token
+  values here.
+- `src/lib/server/appearance.ts`: owner-only `GET`/`PUT /api/shell/appearance`,
+  stored as `theme` / `colorScheme` in the assistant preferences kind.
+
+## Product accent
+
+- `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from
+  `SMRT_APP_SHELL_ACCENT[_DARK]`. Output is CSS under
+  `:root[data-color-scheme=...]`: `--smrt-color-primary`, `-on-primary` and
+  `--smrt-app-shell-action`; the global container pair is pinned to neutral shell
+  tokens and only `.smrt-tenant-nav` (the selected item) and Help's chapter list
+  read the accent fill (`--smrt-app-shell-accent-container`). Do not tint backgrounds, surfaces, text or
+  borders, and add no second colour or palette.
+- A colour that cannot reach 4.5:1 on the shell's light surfaces is dropped in
+  light mode; dark mode derives a lighter shade. Only validated hex reaches the
+  `<style>` the layout writes.

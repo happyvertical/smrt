@@ -1,5 +1,93 @@
 # @happyvertical/smrt-gnode
 
+## 0.78.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.78.1
+
+## 0.78.0
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

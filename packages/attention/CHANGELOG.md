@@ -1,0 +1,37 @@
+# @happyvertical/smrt-attention
+
+## 0.78.6
+
+No changes in this release.
+
+## 0.78.5
+
+No changes in this release.
+
+## 0.78.4
+
+No changes in this release.
+
+## 0.78.3
+
+No changes in this release.
+
+## 0.78.2
+
+No changes in this release.
+
+## 0.78.1
+
+No changes in this release.
+
+## 0.78.0
+
+No changes in this release.
+
+## 0.77.9
+
+No changes in this release.
+
+## 0.77.8
+
+No changes in this release.

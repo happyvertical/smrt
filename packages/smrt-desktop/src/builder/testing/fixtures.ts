@@ -119,6 +119,7 @@ export function createFixture(
     cargoVersion?: string;
     reportTarget?: string;
     target?: TargetTriple;
+    extraResources?: Record<string, string>;
   } = {},
 ): Fixture {
   const fs = new FakeFs();
@@ -144,6 +145,7 @@ export function createFixture(
   const files: Record<string, string> = {
     [sidecar]: 'node-binary',
     'resources/sidecar-manifest.json': '{}',
+    ...overrides.extraResources,
   };
   for (const [path, content] of Object.entries(files)) {
     fs.put(`${bundle}/${path}`, content);
@@ -191,8 +193,13 @@ export function createFixture(
   fs.put(`${pkg}/wrapper/frontend/index.html`, '<html></html>');
   fs.put(`${pkg}/wrapper/icons/icon.png`, 'x');
   fs.put(`${pkg}/wrapper/src/main.rs`, 'fn main() {}');
+  fs.put(
+    `${pkg}/wrapper/native/apple-foundation-models.swift`,
+    'import FoundationModels',
+  );
   fs.put(`${pkg}/wrapper/scripts/launch-smoke.mjs`, '//');
   fs.put(`${pkg}/wrapper/scripts/smoke-support.mjs`, '//');
+  fs.put(`${pkg}/wrapper/scripts/sign-relay.mjs`, '//');
 
   const calls: ChildRequest[] = [];
   const stages: string[] = [];
@@ -225,6 +232,12 @@ export function createFixture(
     async run(request) {
       calls.push(request);
       const code = fixture.exit[request.command] ?? 0;
+      if (request.command === 'xcrun' && code === 0) {
+        fs.put(
+          join(request.cwd, request.args.at(-1) as string),
+          'Swift binary',
+        );
+      }
       if (request.command === 'tauri' && code === 0 && fixture.produce) {
         const installer = windows
           ? 'nsis/Demo App-setup.exe'

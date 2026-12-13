@@ -22,6 +22,7 @@ import { SessionCollection } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import { ServicePrincipalError } from '../models/User.js';
+import { DEVICE_ENROLLMENT_MINT } from '../services/device-enrollment.js';
 import { ServicePrincipalService } from '../services/ServicePrincipalService.js';
 import { withPrincipalPermissionContext } from '../services/SessionPermissionContext.js';
 import { SessionService } from '../services/SessionService.js';
@@ -514,6 +515,19 @@ describe('ServicePrincipalService (#5245)', () => {
           authMethod: 'oidc',
         }),
       ).rejects.toThrow('never hold a session');
+      await expect(
+        (await SessionCollection.create({ db })).createSession({
+          [DEVICE_ENROLLMENT_MINT]: {
+            audience: 'example:executor',
+            deviceId: 'desktop',
+            membershipId: created.membershipId,
+            tenantId,
+            userId: created.userId,
+          },
+          tenantId,
+          userId: created.userId,
+        }),
+      ).rejects.toBeInstanceOf(ServicePrincipalError);
       await expect(
         (
           await UsersCliAuthRequestCollection.create({ db })

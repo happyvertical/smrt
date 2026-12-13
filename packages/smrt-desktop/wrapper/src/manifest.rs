@@ -19,13 +19,14 @@ use serde::Deserialize;
 pub const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
 
 /// Environment names the supervisor owns (compared case-insensitively).
-pub const RESERVED_ENV_KEYS: [&str; 6] = [
+pub const RESERVED_ENV_KEYS: [&str; 7] = [
     "HOST",
     "PORT",
     "ORIGIN",
     "SMRT_DATA_DIR",
     "SMRT_DESKTOP_OWNER_LINK_SECRET",
     "SMRT_DESKTOP_KEYCHAIN",
+    "SMRT_DESKTOP_APPLE_BRIDGE",
 ];
 
 const WINDOWS_DEVICE_STEMS: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
@@ -788,6 +789,8 @@ mod tests {
             "smrt_desktop_owner_link_secret",
             "SMRT_DESKTOP_KEYCHAIN",
             "smrt_desktop_keychain",
+            "SMRT_DESKTOP_APPLE_BRIDGE",
+            "smrt_desktop_apple_bridge",
         ] {
             let json = with("env", &format!("{{\"{key}\":\"v\"}}"));
             assert!(

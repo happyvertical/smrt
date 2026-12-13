@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-assets-local",
-  "version": "0.77.3",
+  "version": "0.78.6",
   "description": "Local image metadata and variant processor for SMRT assets",
   "type": "module",
   "main": "./dist/index.js",
@@ -32,7 +32,7 @@
     "@happyvertical/sql": "catalog:",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

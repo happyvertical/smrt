@@ -58,10 +58,11 @@ and runs Tauri `build --no-sign --bundles app -- --locked`. Tauri CLI must be on
 PATH (use the version pinned by desktop-release.yml). The archive step reuses the
 release pipeline's macOS `ditto` zip tool. The output includes a local `.app` and
 `*-unsigned.zip`; no signing/updater credentials are supplied or generated.
-`--close-behavior quit` sets the wrapper's `plugins.smrt-desktop.closeBehavior`;
-its default remains `hide` for existing tray apps. Quit drains the same supervisor
-as Cmd+Q. Single instance, free loopback port, launch-secret handoff and process
-group shutdown reuse the existing wrapper. Data remains in app_local_data_dir;
+`--close-behavior quit` selects quit-on-close for a loopback window. Closing
+a cloud window hides it and keeps the companion active. **Show Window**
+restores it from the native tray. Tray **Quit** and Cmd+Q both drain the
+supervisor before exit. Single instance, free loopback port, launch-secret
+handoff and process-group shutdown reuse the existing wrapper. Data remains in app_local_data_dir;
 logs now use Tauri app_log_dir (macOS `~/Library/Logs/<bundle-id>/supervisor.log`).
 
 Signing is still the separate existing release-preflight/release workflow.
@@ -74,6 +75,11 @@ certificate-backed validation (existing release gap). Local unsigned packaging
 does not establish notarization, distribution signing or updater readiness.
 
 ## Smoke and measurement
+
+The wrapper launch smoke ends the owned Windows process tree on failure as
+well as on normal quit, and waits for the wrapper before removing temporary
+files. Its diagnostics report the redacted smoke failure before any cleanup
+errors. A cleanup error alone still fails the smoke.
 
 `launch-smoke.mjs --sidecar-only --bundle <dir> --triple <host-triple>
 --list-route <REST-list> --data-parent <private-output-dir> [--record-route <route>

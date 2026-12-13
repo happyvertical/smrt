@@ -53,6 +53,64 @@ by the SDK. Grant revocation POST has the same origin check and takes `grantId`.
 All account/consent responses use private, no-store. No handler authenticates a
 session from OAuth client identity or accepts a browser-submitted user/tenant.
 
+## Durable tenant consent (#6182)
+
+Set `durableConsent` when constructing the authorization service and call
+`approveDurable(server, parsedRequest, sessionId)` only from a trusted host consent
+handler. The handler must verify browser session ownership and same-origin/CSRF
+protection, parse the OAuth request through the SDK, and require a separate,
+explicit approval for continued access to the named tenant and requested scopes.
+The host must explain the absolute expiry, how to revoke the grant, and that
+switching tenants and ordinary browser logout leave this grant active. For the
+consent screen, use the current browser's verified direct tenant membership and
+the exact configured resource and scope set. Submit the explicit durable
+decision to the host handler. The generic SvelteKit handler continues to issue
+session-bound grants for other clients.
+
+Configure `allowedGrants` with entries of `{ clientId, resource, scopes }`.
+Each entry permits one exact pinned client and audience and one exact set of
+scopes. A client ID listed in this policy is reserved for durable consent across
+all resources. The standard consent preview, approval, code exchange, refresh,
+and live access check refuse its session-bound grants, including grants issued
+before the client was listed. Use a different client ID for session-bound
+consent. All requested scopes must be currently held. A refresh can narrow
+scopes but cannot add them. Set `lifetimeSeconds` from 1 through 2,592,000
+(30 days). The expiry is fixed at approval, and refresh never extends it.
+Existing consent rows keep their session-bound behavior after migration.
+
+Approval requires an active canonical person in an unlayered, unrestricted
+password, passkey, magic-link or OIDC session with an active direct membership
+in the current tenant. The stored grant carries immutable subject, tenant and
+membership identifiers and a consent-time permission snapshot for each mapped
+scope. The grant carries no browser session credential.
+
+Supply a trusted, live `resolveAuthorityVersion({ subject, tenantId, membershipId })`
+that reads a durable generation for that exact authority binding. Missing,
+blank, or unavailable versions deny. The host must change the generation
+before or atomically with membership removal, suspension and reinstatement
+(including use of the same membership row), tenant or user disablement and
+reactivation, password recovery, and other security-wide revocations.
+Generations must never be reused, and routine record `updatedAt` values must
+not serve as generations.
+A host without these lifecycle guarantees should leave durable consent disabled.
+
+Use `service.identity` in the SDK server, including its code exchange and
+refresh paths. After verifying signature, audience, expiry and token revocation
+with `server.verifyAccessToken(token, resource)`, call
+`service.validateDurableAccessTokenClaims(payload)` for this flow. It returns
+`{ grantId, subject, tenantId, clientId, resource, scopes, permissions, expiresAt }`
+or null. Use only its tenant and permissions when authorizing resource
+operations. The existing session validator rejects durable claims. Durable
+validation checks the live user, tenant, exact active direct membership, host
+generation, resource and scope policy, current RBAC and consent revocation.
+It returns a scoped authorization and carries no session or login authority.
+
+Call `listGrants` and `revokeGrant` from the same person's account settings,
+including after they switch to another company. Durable grant summaries include
+`durableExpiresAt`. Owner revocation, SDK refresh revocation and refresh
+replay invalidate the entire grant, including its existing access tokens at
+live validation.
+
 ## Client ID Metadata Documents (#5081)
 
 Opt-in, off by default, like `dynamicClientRegistration`. The SDK server
@@ -134,6 +192,8 @@ pnpm --filter @happyvertical/smrt-users typecheck
 | Scope narrowing (#5110) | Held subset in grant, token `scope`, consent data; full holder gets all; strict option refuses | Nothing held `access_denied`; refresh expansion `invalid_scope`; revoked grant | Role holding fewer permissions than requested | SDK `approve` with narrowed request | Integration |
 | Consent snapshot / tenant | Original mapped scope | Later permission mapping expansion; inactive tenant | Owner × current tenant | Stored upper bound plus live permission checks | Integration |
 | Layered session / expiry | Parent and child valid | Parent destroyed or child expired | Person session on device parent | Existing session controls | Integration |
+| Explicit durable consent (#6182) | Active person in first-class browser session and exact allowlist grants current direct company authority | Missing policy/epoch, wrong client/resource/scope, ambient or layered session, or wrong company/person deny | Named client and browser subject in two companies | SDK code and refresh plus canonical RBAC and host live authority version | Integration |
+| Durable lifecycle (#6182) | Tenant switch and ordinary logout preserve original company authority; refresh preserves expiry | Permission loss, authority replacement or generation change, expiry, owner revoke and refresh replay deny | Original subject, foreign subject, and two company memberships | Active row checks and SQLite/PostgreSQL grant persistence | Integration |
 | Consent route | Same-origin explicit approval | Missing/foreign Origin, denial, revoked session | Browser session / untrusted POST | Fetch request and SDK parsing | Route + DB |
 
 This is new functionality, so a base-regression comparison is N/A: base has no

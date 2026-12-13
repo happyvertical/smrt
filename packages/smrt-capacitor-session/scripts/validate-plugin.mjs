@@ -156,6 +156,8 @@ if (process.argv.includes('--test')) {
       execFileSync(
         'javac',
         [
+          '-encoding',
+          'UTF-8',
           '-d',
           out,
           join(PKG, JAVA, 'CookieFlushPolicy.java'),

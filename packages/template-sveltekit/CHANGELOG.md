@@ -1,5 +1,304 @@
 # @happyvertical/smrt-template-sveltekit
 
+## 0.78.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.6
+  - @happyvertical/smrt-agents@0.78.6
+  - @happyvertical/smrt-app-cli@0.78.6
+  - @happyvertical/smrt-app-runtime@0.78.6
+  - @happyvertical/smrt-chat@0.78.6
+  - @happyvertical/smrt-inference@0.78.6
+  - @happyvertical/smrt-jobs@0.78.6
+  - @happyvertical/smrt-preferences@0.78.6
+  - @happyvertical/smrt-prompts@0.78.6
+  - @happyvertical/smrt-app-mcp@0.78.6
+  - @happyvertical/smrt-desktop@0.78.6
+  - @happyvertical/smrt-svelte@0.78.6
+  - @happyvertical/smrt-tenancy@0.78.6
+  - @happyvertical/smrt-users@0.78.6
+  - @happyvertical/smrt-workflows@0.78.6
+  - @happyvertical/smrt-ui@0.78.6
+  - @happyvertical/smrt-types@0.78.6
+
+## 0.78.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.5
+  - @happyvertical/smrt-agents@0.78.5
+  - @happyvertical/smrt-app-cli@0.78.5
+  - @happyvertical/smrt-app-runtime@0.78.5
+  - @happyvertical/smrt-chat@0.78.5
+  - @happyvertical/smrt-inference@0.78.5
+  - @happyvertical/smrt-jobs@0.78.5
+  - @happyvertical/smrt-preferences@0.78.5
+  - @happyvertical/smrt-prompts@0.78.5
+  - @happyvertical/smrt-app-mcp@0.78.5
+  - @happyvertical/smrt-desktop@0.78.5
+  - @happyvertical/smrt-svelte@0.78.5
+  - @happyvertical/smrt-tenancy@0.78.5
+  - @happyvertical/smrt-users@0.78.5
+  - @happyvertical/smrt-workflows@0.78.5
+  - @happyvertical/smrt-ui@0.78.5
+  - @happyvertical/smrt-types@0.78.5
+
+## 0.78.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.4
+  - @happyvertical/smrt-agents@0.78.4
+  - @happyvertical/smrt-app-cli@0.78.4
+  - @happyvertical/smrt-app-runtime@0.78.4
+  - @happyvertical/smrt-chat@0.78.4
+  - @happyvertical/smrt-inference@0.78.4
+  - @happyvertical/smrt-jobs@0.78.4
+  - @happyvertical/smrt-preferences@0.78.4
+  - @happyvertical/smrt-prompts@0.78.4
+  - @happyvertical/smrt-app-mcp@0.78.4
+  - @happyvertical/smrt-desktop@0.78.4
+  - @happyvertical/smrt-svelte@0.78.4
+  - @happyvertical/smrt-tenancy@0.78.4
+  - @happyvertical/smrt-users@0.78.4
+  - @happyvertical/smrt-workflows@0.78.4
+  - @happyvertical/smrt-ui@0.78.4
+  - @happyvertical/smrt-types@0.78.4
+
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.3
+  - @happyvertical/smrt-agents@0.78.3
+  - @happyvertical/smrt-app-cli@0.78.3
+  - @happyvertical/smrt-app-runtime@0.78.3
+  - @happyvertical/smrt-chat@0.78.3
+  - @happyvertical/smrt-inference@0.78.3
+  - @happyvertical/smrt-jobs@0.78.3
+  - @happyvertical/smrt-preferences@0.78.3
+  - @happyvertical/smrt-prompts@0.78.3
+  - @happyvertical/smrt-app-mcp@0.78.3
+  - @happyvertical/smrt-desktop@0.78.3
+  - @happyvertical/smrt-svelte@0.78.3
+  - @happyvertical/smrt-tenancy@0.78.3
+  - @happyvertical/smrt-users@0.78.3
+  - @happyvertical/smrt-workflows@0.78.3
+  - @happyvertical/smrt-ui@0.78.3
+  - @happyvertical/smrt-types@0.78.3
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.2
+  - @happyvertical/smrt-agents@0.78.2
+  - @happyvertical/smrt-app-cli@0.78.2
+  - @happyvertical/smrt-app-runtime@0.78.2
+  - @happyvertical/smrt-chat@0.78.2
+  - @happyvertical/smrt-inference@0.78.2
+  - @happyvertical/smrt-jobs@0.78.2
+  - @happyvertical/smrt-preferences@0.78.2
+  - @happyvertical/smrt-prompts@0.78.2
+  - @happyvertical/smrt-app-mcp@0.78.2
+  - @happyvertical/smrt-desktop@0.78.2
+  - @happyvertical/smrt-svelte@0.78.2
+  - @happyvertical/smrt-tenancy@0.78.2
+  - @happyvertical/smrt-users@0.78.2
+  - @happyvertical/smrt-workflows@0.78.2
+  - @happyvertical/smrt-ui@0.78.2
+  - @happyvertical/smrt-types@0.78.2
+
+## 0.78.1
+
+### Patch Changes
+
+- Updated dependencies [ede4b9e]
+  - @happyvertical/smrt-desktop@0.78.1
+  - @happyvertical/smrt-app-runtime@0.78.1
+  - @happyvertical/smrt-chat@0.78.1
+  - @happyvertical/smrt-svelte@0.78.1
+  - @happyvertical/smrt-preferences@0.78.1
+  - @happyvertical/smrt-agents@0.78.1
+  - @happyvertical/smrt-app-cli@0.78.1
+  - @happyvertical/smrt-core@0.78.1
+  - @happyvertical/smrt-inference@0.78.1
+  - @happyvertical/smrt-jobs@0.78.1
+  - @happyvertical/smrt-prompts@0.78.1
+  - @happyvertical/smrt-app-mcp@0.78.1
+  - @happyvertical/smrt-ui@0.78.1
+  - @happyvertical/smrt-tenancy@0.78.1
+  - @happyvertical/smrt-types@0.78.1
+  - @happyvertical/smrt-users@0.78.1
+  - @happyvertical/smrt-workflows@0.78.1
+
+## 0.78.0
+
+### Patch Changes
+
+- Updated dependencies [c6af8fa]
+  - @happyvertical/smrt-desktop@0.78.0
+  - @happyvertical/smrt-agents@0.78.0
+  - @happyvertical/smrt-app-cli@0.78.0
+  - @happyvertical/smrt-app-runtime@0.78.0
+  - @happyvertical/smrt-chat@0.78.0
+  - @happyvertical/smrt-core@0.78.0
+  - @happyvertical/smrt-inference@0.78.0
+  - @happyvertical/smrt-jobs@0.78.0
+  - @happyvertical/smrt-preferences@0.78.0
+  - @happyvertical/smrt-prompts@0.78.0
+  - @happyvertical/smrt-app-mcp@0.78.0
+  - @happyvertical/smrt-svelte@0.78.0
+  - @happyvertical/smrt-ui@0.78.0
+  - @happyvertical/smrt-tenancy@0.78.0
+  - @happyvertical/smrt-types@0.78.0
+  - @happyvertical/smrt-users@0.78.0
+  - @happyvertical/smrt-workflows@0.78.0
+
+## 0.77.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.9
+  - @happyvertical/smrt-agents@0.77.9
+  - @happyvertical/smrt-app-cli@0.77.9
+  - @happyvertical/smrt-app-runtime@0.77.9
+  - @happyvertical/smrt-chat@0.77.9
+  - @happyvertical/smrt-inference@0.77.9
+  - @happyvertical/smrt-jobs@0.77.9
+  - @happyvertical/smrt-preferences@0.77.9
+  - @happyvertical/smrt-prompts@0.77.9
+  - @happyvertical/smrt-app-mcp@0.77.9
+  - @happyvertical/smrt-desktop@0.77.9
+  - @happyvertical/smrt-svelte@0.77.9
+  - @happyvertical/smrt-tenancy@0.77.9
+  - @happyvertical/smrt-users@0.77.9
+  - @happyvertical/smrt-workflows@0.77.9
+  - @happyvertical/smrt-ui@0.77.9
+  - @happyvertical/smrt-types@0.77.9
+
+## 0.77.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.8
+  - @happyvertical/smrt-agents@0.77.8
+  - @happyvertical/smrt-app-cli@0.77.8
+  - @happyvertical/smrt-app-runtime@0.77.8
+  - @happyvertical/smrt-chat@0.77.8
+  - @happyvertical/smrt-inference@0.77.8
+  - @happyvertical/smrt-jobs@0.77.8
+  - @happyvertical/smrt-preferences@0.77.8
+  - @happyvertical/smrt-prompts@0.77.8
+  - @happyvertical/smrt-app-mcp@0.77.8
+  - @happyvertical/smrt-desktop@0.77.8
+  - @happyvertical/smrt-svelte@0.77.8
+  - @happyvertical/smrt-tenancy@0.77.8
+  - @happyvertical/smrt-users@0.77.8
+  - @happyvertical/smrt-workflows@0.77.8
+  - @happyvertical/smrt-ui@0.77.8
+  - @happyvertical/smrt-types@0.77.8
+
+## 0.77.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.7
+  - @happyvertical/smrt-agents@0.77.7
+  - @happyvertical/smrt-app-cli@0.77.7
+  - @happyvertical/smrt-app-runtime@0.77.7
+  - @happyvertical/smrt-chat@0.77.7
+  - @happyvertical/smrt-inference@0.77.7
+  - @happyvertical/smrt-jobs@0.77.7
+  - @happyvertical/smrt-preferences@0.77.7
+  - @happyvertical/smrt-prompts@0.77.7
+  - @happyvertical/smrt-app-mcp@0.77.7
+  - @happyvertical/smrt-desktop@0.77.7
+  - @happyvertical/smrt-svelte@0.77.7
+  - @happyvertical/smrt-tenancy@0.77.7
+  - @happyvertical/smrt-users@0.77.7
+  - @happyvertical/smrt-workflows@0.77.7
+  - @happyvertical/smrt-ui@0.77.7
+  - @happyvertical/smrt-types@0.77.7
+
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.6
+  - @happyvertical/smrt-agents@0.77.6
+  - @happyvertical/smrt-app-cli@0.77.6
+  - @happyvertical/smrt-app-runtime@0.77.6
+  - @happyvertical/smrt-chat@0.77.6
+  - @happyvertical/smrt-inference@0.77.6
+  - @happyvertical/smrt-jobs@0.77.6
+  - @happyvertical/smrt-preferences@0.77.6
+  - @happyvertical/smrt-prompts@0.77.6
+  - @happyvertical/smrt-app-mcp@0.77.6
+  - @happyvertical/smrt-desktop@0.77.6
+  - @happyvertical/smrt-svelte@0.77.6
+  - @happyvertical/smrt-tenancy@0.77.6
+  - @happyvertical/smrt-users@0.77.6
+  - @happyvertical/smrt-workflows@0.77.6
+  - @happyvertical/smrt-ui@0.77.6
+  - @happyvertical/smrt-types@0.77.6
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.77.5
+  - @happyvertical/smrt-agents@0.77.5
+  - @happyvertical/smrt-app-cli@0.77.5
+  - @happyvertical/smrt-app-runtime@0.77.5
+  - @happyvertical/smrt-chat@0.77.5
+  - @happyvertical/smrt-inference@0.77.5
+  - @happyvertical/smrt-jobs@0.77.5
+  - @happyvertical/smrt-preferences@0.77.5
+  - @happyvertical/smrt-prompts@0.77.5
+  - @happyvertical/smrt-app-mcp@0.77.5
+  - @happyvertical/smrt-desktop@0.77.5
+  - @happyvertical/smrt-svelte@0.77.5
+  - @happyvertical/smrt-tenancy@0.77.5
+  - @happyvertical/smrt-users@0.77.5
+  - @happyvertical/smrt-workflows@0.77.5
+  - @happyvertical/smrt-ui@0.77.5
+  - @happyvertical/smrt-types@0.77.5
+
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies [ea6ba83]
+  - @happyvertical/smrt-desktop@0.77.4
+  - @happyvertical/smrt-agents@0.77.4
+  - @happyvertical/smrt-app-cli@0.77.4
+  - @happyvertical/smrt-app-runtime@0.77.4
+  - @happyvertical/smrt-chat@0.77.4
+  - @happyvertical/smrt-core@0.77.4
+  - @happyvertical/smrt-inference@0.77.4
+  - @happyvertical/smrt-jobs@0.77.4
+  - @happyvertical/smrt-preferences@0.77.4
+  - @happyvertical/smrt-prompts@0.77.4
+  - @happyvertical/smrt-app-mcp@0.77.4
+  - @happyvertical/smrt-svelte@0.77.4
+  - @happyvertical/smrt-ui@0.77.4
+  - @happyvertical/smrt-tenancy@0.77.4
+  - @happyvertical/smrt-types@0.77.4
+  - @happyvertical/smrt-users@0.77.4
+  - @happyvertical/smrt-workflows@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

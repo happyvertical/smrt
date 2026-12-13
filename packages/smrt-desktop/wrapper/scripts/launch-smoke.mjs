@@ -38,9 +38,9 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import http from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -134,6 +134,20 @@ export function tokenFromSetupLocation(location) {
   if (typeof location !== 'string') return null;
   const match = /^\/setup\?token=([A-Za-z0-9_%.~-]{16,})$/.exec(location);
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * Whether a signed-out `/` answered the one redirect a cookbook-template app
+ * gives before an owner exists: a same-origin redirect to exactly `/setup`
+ * (smrt#5764). Anything else, including an absolute URL, another path, or a
+ * `/setup?token=` Location (which would leak the one-time token to a visitor
+ * with no session), is not it.
+ */
+export function isSetupRedirect(response) {
+  return (
+    [302, 303, 307].includes(response?.status) &&
+    response.headers?.location === '/setup'
+  );
 }
 
 /** Replace every occurrence of each secret, so a message is safe to print. */
@@ -334,6 +348,7 @@ function parseArgs(argv) {
     else if (flag === '--timeout-ms') options.timeoutMs = Number(value());
     else if (flag === '--keep') options.keep = true;
     else if (flag === '--identifier') options.identifier = value();
+    else if (flag === '--cloud-origin') options.cloudOrigin = value();
     else if (flag === '--sidecar-only') options.sidecarOnly = true;
     else if (flag === '--list-route') options.listRoute = value();
     else if (flag === '--record-route') options.recordRoute = value();
@@ -409,6 +424,66 @@ async function waitFor(check, timeoutMs, what, pollMs = 500) {
   }
 }
 
+// Wait for the owned child before releasing files it may still hold.
+export async function stopSmokeWrapper(child, {
+  windows, force = false, run = spawnSync, wait = waitFor,
+}) {
+  if (!child?.pid) return;
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+  if (exited()) return;
+  let taskkillFailure;
+  if (windows) {
+    const { error, status, signal } = run('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      timeout: 10_000,
+      windowsHide: true,
+    });
+    if (error || status !== 0) {
+      taskkillFailure = error?.code ?? status ?? signal ?? 'unknown';
+    }
+  } else {
+    child.kill(force ? 'SIGKILL' : 'SIGTERM');
+  }
+  // A taskkill warning does not establish whether the owned wrapper exited.
+  // The normal quit path audits leftover bundle processes after this wait.
+  try {
+    await wait(exited, 30_000, 'the wrapper to exit');
+  } catch (error) {
+    if (taskkillFailure === undefined) throw error;
+    throw new Error(`could not terminate the wrapper process tree (taskkill: ${taskkillFailure})`, { cause: error });
+  }
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// Keep operations and cleanup failures in order, including across nested cleanup.
+export async function withSmokeCleanup(run, steps) {
+  const failures = [];
+  let result;
+  try {
+    result = await run();
+  } catch (error) {
+    failures.push(error);
+  }
+  for (const [name, action] of steps) {
+    try {
+      await action();
+    } catch (error) {
+      failures.push(new Error(`cleanup (${name}): ${errorMessage(error)}`, { cause: error }));
+    }
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, errorMessage(failures[0]));
+  return result;
+}
+
+export function smokeFailureMessages(error) {
+  return error instanceof AggregateError
+    ? error.errors.flatMap(smokeFailureMessages)
+    : [redact(errorMessage(error), [])];
+}
+
 function readIfExists(path) {
   try {
     return readFileSync(path, 'utf8');
@@ -423,6 +498,16 @@ function directoryHasFiles(dir) {
   } catch {
     return false;
   }
+}
+
+async function verifyModelBankSmoke(manifest, dataDirectory, phase, timeoutMs) {
+  if (!manifest.args.includes('app/model-bank-smoke.mjs')) return;
+  const marker = join(dataDirectory, 'model-bank-smoke-result.json');
+  await waitFor(() => {
+    try { return JSON.parse(readIfExists(marker)).phase === phase; }
+    catch { return false; }
+  }, timeoutMs, `the model bank fixture to report ${phase}`);
+  console.log(`model bank fixture: ${phase}`);
 }
 
 /** Exercise the actual manifest/executable without a display or vendor calls. */
@@ -466,6 +551,10 @@ export async function smokeSidecar(options) {
         return (await seams.health(`${origin}${manifest.healthRoute}`, 500)) === 200;
       }, options.timeoutMs ?? 120000, 'packaged sidecar health', 20);
       const firstHttpMs = seams.now() - started;
+      await verifyModelBankSmoke(
+        manifest, data, run === 0 ? 'installed' : 'removed-after-restart',
+        options.timeoutMs ?? 120000,
+      );
       let tableCount;
       if (options.databaseFile) {
         const { DatabaseSync } = await import('node:sqlite');
@@ -540,11 +629,12 @@ export async function smokeSidecar(options) {
     }
   } catch (error) {
     failure = error;
-  } finally {
-    if (child) await stopMeasuredProcess(child, seams, 10000);
-    if (!options.keep) rmSync(scratch, REMOVE);
   }
-  if (failure) throw failure;
+  const cleanup = [['packaged sidecar', () => child && stopMeasuredProcess(child, seams, 10000)]];
+  if (!options.keep) cleanup.push(['sidecar scratch directory', () => rm(scratch, REMOVE)]);
+  await withSmokeCleanup(() => {
+    if (failure !== undefined) throw failure;
+  }, cleanup);
   const result = { target: options.triple, runs: results, cleanShutdown: true, persistedRecord: Boolean(recordId), firstWindowMs: null };
   if (options.report) writeFileSync(options.report, `${JSON.stringify(result, null, 2)}\n`);
   console.log(JSON.stringify(result, null, 2));
@@ -580,17 +670,7 @@ async function main() {
   const stage = realpathSync(mkdtempSync(join(tmpdir(), 'smrt-launch-smoke-')));
   const plan = stagePlan({ productId, triple: options.triple, windows });
   const runDir = join(stage, ...STAGE_RUN_DIR);
-  mkdirSync(runDir, { recursive: true });
-  writeFileSync(join(runDir, CARGO_LOCK), '');
   const wrapperExe = join(runDir, `smrt-desktop-wrapper${windows ? '.exe' : ''}`);
-  copyFileSync(resolve(options.wrapper), wrapperExe);
-  cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
-  copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
-  if (!windows) {
-    // Artifact transfer drops permission bits.
-    chmodSync(wrapperExe, 0o755);
-    chmodSync(join(runDir, plan.sidecarTo), 0o755);
-  }
 
   const logRoot = appLogDir({ platform: process.platform, env: process.env, home: homedir(), identifier });
   const logPath = join(logRoot, 'supervisor.log');
@@ -599,6 +679,16 @@ async function main() {
   let child;
   let failure;
   try {
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(join(runDir, CARGO_LOCK), '');
+    copyFileSync(resolve(options.wrapper), wrapperExe);
+    cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
+    copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
+    if (!windows) {
+      // Artifact transfer drops permission bits.
+      chmodSync(wrapperExe, 0o755);
+      chmodSync(join(runDir, plan.sidecarTo), 0o755);
+    }
     child = spawn(wrapperExe, [], {
       cwd: runDir,
       env: { ...process.env, RUST_BACKTRACE: '1' },
@@ -610,96 +700,111 @@ async function main() {
     createInterface({ input: child.stderr }).on('line', (line) => {
       stderrTail = boundedTail(`${stderrTail}${redact(line, secrets)}\n`, 4000);
     });
+    let spawnError;
+    child.on('error', (error) => { spawnError = error; });
     let exited = null;
     child.on('exit', (code, signal) => {
       exited = { code, signal };
     });
 
     const origin = await waitFor(() => {
+      if (spawnError) throw spawnError;
       if (exited) throw new Error('the wrapper exited before the sidecar was ready');
       return parseReadyOrigin(readIfExists(logPath));
     }, options.timeoutMs, 'the sidecar to report ready in the wrapper log');
     console.log('sidecar ready on the loopback origin');
 
-    const window = await waitFor(
-      () => parseWindowLine(readIfExists(logPath)),
-      30_000,
-      'the window line in the wrapper log',
-    );
-    const expectedRoute = manifest.ownerClaimRoute;
-    if (window.origin !== origin || window.route !== expectedRoute) {
-      throw new Error('the window did not open on origin + ownerClaimRoute');
-    }
-    console.log(`window opened on origin + ${expectedRoute}`);
-
     const health = await get(origin, manifest.healthRoute);
     if (health.status !== 200) throw new Error(`health answered ${health.status}`);
-    console.log('health: 200 from a first run on an empty data directory');
+    console.log('health: 200 from the companion');
 
-    const dataDir = join(dataRoot, manifest.dataDirectory);
-    if (!directoryHasFiles(dataDir)) {
-      throw new Error('the data directory is empty: the app created nothing');
-    }
-    console.log('data directory created and not empty');
-
-    // This script is not the wrapper window, so it has no launch secret: the
-    // owner link must refuse it, whatever else about the request is valid.
-    const link = await get(origin, expectedRoute);
-    if (link.status !== 403 || link.headers.location || link.body !== '') {
-      throw new Error(
-        `the owner link without the launch secret answered ${link.status}, expected an empty 403`,
+    if (options.cloudOrigin) {
+      const expectedLine = `window mode=cloud origin=${options.cloudOrigin}`;
+      await waitFor(
+        () => readIfExists(logPath).split(/\r?\n/).some((line) => line.endsWith(` ${expectedLine}`)),
+        30_000,
+        'the cloud window initialization line in the wrapper log',
       );
+      if (parseWindowLine(readIfExists(logPath))) {
+        throw new Error('cloud mode opened a loopback owner window');
+      }
+      console.log('cloud window initialized at the configured HTTPS origin');
+    } else {
+      const window = await waitFor(
+        () => parseWindowLine(readIfExists(logPath)),
+        30_000,
+        'the window line in the wrapper log',
+      );
+      const expectedRoute = manifest.ownerClaimRoute;
+      if (window.origin !== origin || window.route !== expectedRoute) {
+        throw new Error('the window did not open on origin + ownerClaimRoute');
+      }
+      console.log(`window opened on origin + ${expectedRoute}`);
+
+      const dataDir = join(dataRoot, manifest.dataDirectory);
+      if (!directoryHasFiles(dataDir)) {
+        throw new Error('the data directory is empty: the app created nothing');
+      }
+      console.log('data directory created and not empty');
+      await verifyModelBankSmoke(manifest, dataDir, 'installed', options.timeoutMs);
+
+      // This script is not the wrapper window, so it has no launch secret: the
+      // owner link must refuse it, whatever else about the request is valid.
+      const link = await get(origin, expectedRoute);
+      if (link.status !== 403 || link.headers.location || link.body !== '') {
+        throw new Error(
+          `the owner link without the launch secret answered ${link.status}, expected an empty 403`,
+        );
+      }
+      console.log('owner link: 403 without the launch secret');
+
+      const wrong = await get(origin, `${expectedRoute}?launch=${'0'.repeat(64)}`);
+      if (wrong.status !== 403 || wrong.headers.location || wrong.body !== '') {
+        throw new Error(`a wrong launch secret got ${wrong.status} from the owner link`);
+      }
+      console.log('owner link: 403 for a wrong launch secret');
+
+      const foreign = await get(origin, expectedRoute, { host: 'evil.example' });
+      if (foreign.status !== 403) {
+        throw new Error(`a foreign Host got ${foreign.status} from the owner link`);
+      }
+      console.log('owner link: 403 for a foreign Host');
+
+      // The window signs the owner in on its own (the owner link creates the
+      // owner and a session; a person never fills in a form), so a visitor
+      // without a session sees no owner form and no terminal command, only the
+      // "quit and reopen" wording. This script has no session, so it can only
+      // observe those two pages, not the signed-in shell.
+      const setup = await get(origin, '/setup');
+      if (setup.status !== 200) throw new Error(`/setup answered ${setup.status}`);
+      assertDesktopPage(setup.body, { setup: true });
+      console.log('setup page: 200, no owner form and no terminal command');
+
+      // A cookbook-template app sends a signed-out `/` to `/setup`, which was
+      // just checked above; an app that answers 200 must pass the same page
+      // check. Either way nothing may show a terminal command (smrt#5764).
+      const home = await get(origin, '/');
+      if (isSetupRedirect(home)) {
+        console.log('home page: redirects to /setup, which was checked above');
+      } else if (home.status === 200) {
+        assertDesktopPage(home.body);
+        console.log('home page: 200, no terminal command');
+      } else {
+        throw new Error(
+          `/ answered ${home.status}${home.headers.location ? ` to ${home.headers.location}` : ''}: expected 200 or a redirect to /setup, and no terminal command under the desktop wrapper`,
+        );
+      }
     }
-    console.log('owner link: 403 without the launch secret');
-
-    const wrong = await get(origin, `${expectedRoute}?launch=${'0'.repeat(64)}`);
-    if (wrong.status !== 403 || wrong.headers.location || wrong.body !== '') {
-      throw new Error(`a wrong launch secret got ${wrong.status} from the owner link`);
-    }
-    console.log('owner link: 403 for a wrong launch secret');
-
-    const foreign = await get(origin, expectedRoute, { host: 'evil.example' });
-    if (foreign.status !== 403) {
-      throw new Error(`a foreign Host got ${foreign.status} from the owner link`);
-    }
-    console.log('owner link: 403 for a foreign Host');
-
-    // The window signs the owner in on its own (the owner link creates the
-    // owner and a session; a person never fills in a form), so a visitor
-    // without a session sees no owner form and no terminal command, only the
-    // "quit and reopen" wording. This script has no session, so it can only
-    // observe those two pages, not the signed-in shell.
-    const setup = await get(origin, '/setup');
-    if (setup.status !== 200) throw new Error(`/setup answered ${setup.status}`);
-    assertDesktopPage(setup.body, { setup: true });
-    console.log('setup page: 200, no owner form and no terminal command');
-
-    const home = await get(origin, '/');
-    if (home.status !== 200) {
-      throw new Error(`/ answered ${home.status} or shows a terminal command under the desktop wrapper`);
-    }
-    assertDesktopPage(home.body);
-    console.log('home page: 200, no terminal command');
-
     const log = readIfExists(logPath);
-    if (
-      containsLaunchSecretShape(log) ||
-      /launch=|token=/.test(log) ||
-      !/window origin=http:\/\/127\.0\.0\.1:\d{1,5} route=\//.test(log)
-    ) {
-      throw new Error('the wrapper log holds a secret or lacks the origin+route line');
+    if (containsLaunchSecretShape(log) || /launch=|token=/.test(log)) {
+      throw new Error('the wrapper log holds a secret');
     }
-    console.log('wrapper log shows origin + route and holds no secret');
+    console.log('wrapper log holds no secret');
 
     // Quit. POSIX: the signal the wrapper turns into an orderly quit. Windows
     // has no portable graceful signal for a GUI process, so the tree is ended
     // and only "nothing left running" is checked there.
-    if (windows) {
-      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
-    } else {
-      child.kill('SIGTERM');
-    }
-    await waitFor(() => exited, 30_000, 'the wrapper to exit');
+    await stopSmokeWrapper(child, { windows });
     if (!windows && exited.code !== 0) {
       throw new Error(`the wrapper exited with ${exited.code ?? exited.signal} after SIGTERM`);
     }
@@ -726,29 +831,33 @@ async function main() {
     if (stderrTail) {
       console.error(`--- wrapper stderr ---\n${redact(stderrTail, secrets)}`);
     }
-  } finally {
-    if (child && child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL');
-    }
-    if (!options.keep) {
-      rmSync(stage, REMOVE);
-      rmSync(dataRoot, REMOVE);
-      rmSync(logRoot, REMOVE);
-    }
   }
-  if (failure) {
-    console.error(`launch-smoke: ${redact(failure.message, secrets)}`);
-    process.exit(1);
+
+  const cleanup = [['wrapper process', () => stopSmokeWrapper(child, { windows, force: true })]];
+  if (!options.keep) {
+    cleanup.push(
+      ['staged bundle', () => rm(stage, REMOVE)],
+      ['app data directory', () => rm(dataRoot, REMOVE)],
+      ['app log directory', () => rm(logRoot, REMOVE)],
+    );
   }
-  console.log(`launch-smoke: ok (${basename(stage)})`);
+  return withSmokeCleanup(() => {
+    if (failure !== undefined) throw failure;
+    return basename(stage);
+  }, cleanup);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // The wrapper derives OS data/log paths too, before it starts its sidecar.
   // Even --keep never retains the temporary home or one-time owner links.
-  const disposeTestHome = installIsolatedHome();
-  main().finally(disposeTestHome).catch((error) => {
-    console.error(`launch-smoke: ${error.message}`);
+  let disposeTestHome;
+  withSmokeCleanup(async () => {
+    disposeTestHome = installIsolatedHome();
+    return main();
+  }, [['isolated home', () => disposeTestHome?.()]]).then((result) => {
+    if (typeof result === 'string') console.log(`launch-smoke: ok (${result})`);
+  }).catch((error) => {
+    for (const message of smokeFailureMessages(error)) console.error(`launch-smoke: ${message}`);
     process.exit(1);
   });
 }

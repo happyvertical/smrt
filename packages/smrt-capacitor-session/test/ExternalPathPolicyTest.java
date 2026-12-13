@@ -14,7 +14,7 @@ public final class ExternalPathPolicyTest {
     }
 
     private static boolean outside(String url, List<String> external, List<String> links) {
-        return ExternalPathPolicy.opensOutside(url, "https://hearthed.org", external, links);
+        return ExternalPathPolicy.opensOutside(url, "https://hearthed.org", external, links, null);
     }
 
     public static void main(String[] args) {
@@ -34,7 +34,18 @@ public final class ExternalPathPolicyTest {
         check(!outside("https://hearthed.org/sign-in/email/complete#proof=x", Collections.singletonList("/"), links),
                 "a path the shell also lists in links stays");
         check(!outside(apk, external, Arrays.asList("/download")), "links wins over external");
-        check(!ExternalPathPolicy.opensOutside(apk, null, external, links), "no server.url: nothing leaves");
+        check(!ExternalPathPolicy.opensOutside(apk, null, external, links, null), "no server.url: nothing leaves");
+
+        String server = "https://work.example";
+        String callback = "/auth/mobile/callback";
+        List<String> externalAuth = Collections.singletonList("/auth");
+        List<String> exact = Collections.singletonList(callback);
+        check(!ExternalPathPolicy.opensOutside(server + callback + "?state=x#proof=y", server, externalAuth, null, exact),
+                "an exact callback covered by an external prefix stays in the WebView");
+        check(ExternalPathPolicy.opensOutside(server + callback + "/child", server, externalAuth, null, exact),
+                "a child of an exact callback follows the external rule");
+        check(ExternalPathPolicy.opensOutside(server + callback, server, externalAuth, null,
+                Collections.singletonList(callback + " ")), "an invalid exact entry does not suppress the external rule");
         System.out.println("ExternalPathPolicyTest: ok");
     }
 }

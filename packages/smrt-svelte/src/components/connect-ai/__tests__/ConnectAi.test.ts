@@ -528,3 +528,99 @@ describe.each([
     );
   });
 });
+
+describe('onboarding: ChatGPT, a local model or an API key', () => {
+  const servers = [
+    {
+      id: 'ollama',
+      label: 'Ollama',
+      address: 'localhost:11434',
+      available: true,
+    },
+    {
+      id: 'lemonade',
+      label: 'Lemonade',
+      address: 'localhost:13305',
+      available: false,
+    },
+  ];
+  function simpleClient(info: ConnectAiState, found = servers) {
+    const api = client(info);
+    api.localServers = vi.fn(async () => ({ servers: found, active: null }));
+    api.useLocalServer = vi.fn(async () => {});
+    return api;
+  }
+  const show = (api: ConnectAiClient) =>
+    render(ConnectAi, {
+      props: {
+        client: api,
+        apiKeyHref: '/settings/inference?from=welcome',
+        presentation: 'compact',
+      },
+    });
+
+  it('shows only the three choices: no CLI rows, no trust paragraph, no status line', async () => {
+    const { container } = show(simpleClient(state()));
+    const button = await screen.findByRole('button', {
+      name: 'Continue with ChatGPT',
+    });
+    expect(button).toHaveAttribute('data-oai-siwc-button');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(
+      await screen.findByRole('button', { name: /Ollama\s+localhost:11434/ }),
+    ).toBeInTheDocument();
+    // Only what is detected shows: Lemonade is not running here.
+    expect(screen.queryByRole('button', { name: /Lemonade/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Use an API key' }),
+    ).toHaveAttribute('href', '/settings/inference?from=welcome');
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/Claude Code|Codex|Nothing connected yet/);
+    expect(container.querySelector('details')).toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
+  it('a local button binds that server', async () => {
+    const info = state();
+    const api = simpleClient(info);
+    const user = userEvent.setup();
+    show(api);
+    await user.click(
+      await screen.findByRole('button', { name: /Ollama\s+localhost:11434/ }),
+    );
+    expect(api.useLocalServer).toHaveBeenCalledWith(
+      'ollama',
+      expect.any(AbortSignal),
+    );
+    expect(await screen.findByText('Using Ollama.')).toBeInTheDocument();
+  });
+
+  it('with nothing detected the Local Models section is hidden', async () => {
+    show(
+      simpleClient(
+        state(),
+        servers.map((server) => ({ ...server, available: false })),
+      ),
+    );
+    await screen.findByRole('button', { name: 'Continue with ChatGPT' });
+    expect(screen.queryByText('Local Models')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ollama/ })).toBeNull();
+  });
+
+  it('the ChatGPT button starts the existing sign-in', async () => {
+    const api = simpleClient(state());
+    const user = userEvent.setup();
+    show(api);
+    await user.click(
+      await screen.findByRole('button', { name: 'Continue with ChatGPT' }),
+    );
+    expect(api.startChatGPT).toHaveBeenCalled();
+  });
+
+  it('keeps the full list for a host that cannot list local servers', async () => {
+    const api = client(state());
+    const { container } = show(api);
+    expect(await screen.findByText('Claude Code')).toBeInTheDocument();
+    expect(container.querySelector('[data-oai-siwc-button]')).toBeNull();
+  });
+});

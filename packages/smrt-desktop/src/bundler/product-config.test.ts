@@ -67,6 +67,77 @@ describe('parseProductConfig', () => {
     expect(Object.isFrozen(config.features.default)).toBe(true);
   });
 
+  it('accepts a product accent with a dark variant and a Help directory shipped as runtime files', () => {
+    const config = parse({
+      accent: '#0b6a5a',
+      accentDark: '#6fd9be',
+      manual: 'help',
+      runtimeFiles: ['help/start.md'],
+    });
+    expect(config).toMatchObject({
+      accent: '#0b6a5a',
+      accentDark: '#6fd9be',
+      manual: 'help',
+    });
+    expect(parse(null).accent).toBeUndefined();
+  });
+
+  it('accepts a built-in theme preset as the product default and refuses any other name', () => {
+    expect(parse({ theme: 'material' }).theme).toEqual({
+      preset: 'material',
+      windowMaterial: 'none',
+    });
+    expect(parse(null).theme).toBeUndefined();
+    for (const bad of ['neon', 'Material', '', 3, null])
+      expect(() => parse({ theme: bad })).toThrow();
+  });
+
+  it('validates structured appearance and defaults to an opaque window', () => {
+    expect(parse({ theme: {} }).theme).toEqual({ windowMaterial: 'none' });
+    for (const windowMaterial of [
+      'none',
+      'auto',
+      'vibrancy',
+      'mica',
+      'acrylic',
+    ]) {
+      const theme = {
+        preset: 'native',
+        palette: 'teal',
+        scheme: 'dark',
+        windowMaterial,
+      };
+      expect(parse({ theme }).theme).toEqual(theme);
+      expect(Object.isFrozen(parse({ theme }).theme)).toBe(true);
+    }
+    for (const theme of [
+      [],
+      null,
+      1,
+      { unknown: true },
+      { preset: 'nope' },
+      { palette: 'nope' },
+      { scheme: 'auto' },
+      { windowMaterial: 'blur' },
+      { preset: 3 },
+    ]) {
+      expect(() => parse({ theme })).toThrow();
+    }
+  });
+
+  it('refuses a malformed accent, a dark accent alone, and a manual that does not ship', () => {
+    for (const bad of [
+      { accent: 'teal' },
+      { accent: '#0b6' },
+      { accent: '#0b6a5a', accentDark: 'rgb(1,2,3)' },
+      { accentDark: '#6fd9be' },
+      { manual: 'help' },
+      { manual: 'help', runtimeFiles: ['other/start.md'] },
+      { manual: '../help', runtimeFiles: ['../help/start.md'] },
+    ])
+      expect(failure(() => parse(bad)).code).toBe('config_invalid_field');
+  });
+
   it('accepts the minimal document and fills defaults', () => {
     const config = parseProductConfig(
       JSON.stringify({
@@ -774,4 +845,95 @@ it('matches the shared TypeScript/Rust canonical private document route cases', 
     expect(() => parse({ privateDocuments: { routes: [route] } })).toThrow(
       BundleTreeError,
     );
+});
+
+describe('appleFoundationModels', () => {
+  it('is opt-in for local products', () => {
+    expect(parse(null).appleFoundationModels).toBeUndefined();
+    expect(parse({ appleFoundationModels: false }).appleFoundationModels).toBe(
+      false,
+    );
+    expect(parse({ appleFoundationModels: true }).appleFoundationModels).toBe(
+      true,
+    );
+    expect(
+      failure(() => parse({ appleFoundationModels: 'true' })),
+    ).toMatchObject({
+      field: 'appleFoundationModels',
+    });
+    expect(
+      failure(() =>
+        parse({
+          appleFoundationModels: true,
+          cloudOrigin: 'https://work.example',
+        }),
+      ),
+    ).toMatchObject({
+      field: 'appleFoundationModels',
+    });
+  });
+});
+
+describe('cloudOrigin', () => {
+  it('leaves local mode as the default and normalizes an optional trailing slash', () => {
+    expect(parse(null).cloudOrigin).toBeUndefined();
+    expect(parse({ cloudOrigin: 'https://work.example/' }).cloudOrigin).toBe(
+      'https://work.example',
+    );
+    expect(
+      parse({ cloudOrigin: 'https://work.example:8443' }).cloudOrigin,
+    ).toBe('https://work.example:8443');
+  });
+
+  it.each([
+    null,
+    { url: 'https://work.example' },
+    'http://work.example',
+    'https://WORK.example',
+    'https://work.example:443',
+    'https://work.example:0',
+    'https://work.example/path',
+    'https://work.example/other/..',
+    'https://work.example?',
+    'https://work.example#',
+    'https://user:password@work.example',
+    'https://@work.example',
+    'https://work.example ',
+    'https://*.work.example',
+    'https://work.example.',
+    'https://local',
+    'https://work.localhost',
+    'https://127.0.0.1',
+    'https://[::1]',
+  ])('rejects an invalid origin (%j)', (cloudOrigin) => {
+    expect(failure(() => parse({ cloudOrigin }))).toMatchObject({
+      code: 'config_invalid_field',
+      field: 'cloudOrigin',
+    });
+  });
+
+  it('rejects duplicate origins and local private document capabilities', () => {
+    const text = JSON.stringify({
+      ...valid,
+      cloudOrigin: 'https://work.example',
+    });
+    expect(
+      failure(() =>
+        parseProductConfig(
+          text.replace(/}$/, ',"cloudOrigin":"https://other.example"}'),
+        ),
+      ),
+    ).toMatchObject({ code: 'config_duplicate_keys' });
+    expect(
+      failure(() =>
+        parse({
+          cloudOrigin: 'https://work.example',
+          privateDocuments: { routes: ['/documents/:id/pdf'] },
+        }),
+      ),
+    ).toMatchObject({
+      code: 'config_invalid_field',
+      field: 'privateDocuments',
+    });
+  });
 });

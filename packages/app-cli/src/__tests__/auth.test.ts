@@ -15,7 +15,12 @@ import {
   runAuthSessions,
   runAuthStatus,
 } from '../commands/auth.js';
-import { type CliConfigContext, getStoredToken, saveAuth } from '../config.js';
+import {
+  type CliConfigContext,
+  getStoredToken,
+  requestJson,
+  saveAuth,
+} from '../config.js';
 
 function buf() {
   const chunks: Buffer[] = [];
@@ -353,5 +358,90 @@ describe('auth sessions (#6027)', () => {
     const fetchMock = await signedIn({});
     await expect(run(args)).rejects.toThrow('Usage');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('runAuthLogin start request — CSRF guard', () => {
+  it('posts auth start with a JSON content type and body, and surfaces a plain-text 403 body', async () => {
+    const realFetch = global.fetch;
+    const seen: Array<{ url: string; init?: RequestInit }> = [];
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      seen.push({ url, init });
+      const headers = new Headers(init?.headers);
+      if (headers.get('content-type') !== 'application/json' || !init?.body) {
+        return new Response('Cross-site POST form submissions are forbidden', {
+          status: 403,
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          deviceCode: 'dc_1',
+          expiresAt: new Date(Date.now() - 1000).toISOString(),
+          interval: 1,
+          userCode: 'WG-XYZ',
+          verificationUrl: 'https://example.test/cli',
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } },
+      );
+    }) as any;
+    try {
+      await runAuthLogin(
+        {
+          context,
+          stdout: buf() as any,
+          stderr: buf() as any,
+          noOpenDefault: true,
+          sleepMs: () => Promise.resolve(),
+        },
+        [],
+      ).catch(() => undefined);
+    } finally {
+      global.fetch = realFetch;
+    }
+    const start = seen.find((c) => c.url.endsWith('/api/cli/auth/start'));
+    expect(new Headers(start?.init?.headers).get('content-type')).toBe(
+      'application/json',
+    );
+    expect(start?.init?.method).toBe('POST');
+    expect(start?.init?.body).toBe('{}');
+  });
+
+  it('puts a plain-text error body in the HTTP error message', async () => {
+    const realFetch = global.fetch;
+    global.fetch = vi.fn(
+      async () =>
+        new Response('Cross-site POST form submissions are forbidden', {
+          status: 403,
+        }),
+    ) as any;
+    try {
+      await expect(
+        requestJson(context, '/x', { method: 'POST' }, { auth: false }),
+      ).rejects.toThrow(
+        /HTTP 403: Cross-site POST form submissions are forbidden/,
+      );
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  it('keeps the plain-text body even when statusText is set', async () => {
+    const realFetch = global.fetch;
+    global.fetch = vi.fn(
+      async () =>
+        new Response('Cross-site POST form submissions are forbidden', {
+          status: 403,
+          statusText: 'Forbidden',
+        }),
+    ) as any;
+    try {
+      await expect(
+        requestJson(context, '/x', { method: 'POST' }, { auth: false }),
+      ).rejects.toThrow(
+        /HTTP 403: Cross-site POST form submissions are forbidden/,
+      );
+    } finally {
+      global.fetch = realFetch;
+    }
   });
 });

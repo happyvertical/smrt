@@ -74,6 +74,7 @@ export {
   type ResetPinInput,
   type SetPinInput,
 } from './DeviceCredentialService.js';
+export type { DeviceEnrollmentScope } from './device-enrollment.js';
 export {
   applyGuestCeiling,
   assertGuestRuntimeActive,
@@ -150,6 +151,9 @@ export {
   SmrtOAuthAuthorizationService,
   type SmrtOAuthAuthorizationServiceOptions,
   type SmrtOAuthConsentScopes,
+  type SmrtOAuthDurableAccess,
+  type SmrtOAuthDurableAuthority,
+  type SmrtOAuthDurableConsentPolicy,
   type SmrtOAuthGrantSummary,
 } from './OAuthAuthorizationService.js';
 export {

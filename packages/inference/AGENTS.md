@@ -39,6 +39,11 @@ provisioning and the spend gate (#4759, #4760). App-author guide:
   real credentials ([agents/engines.md](agents/engines.md)).
 - `./gate` (Node-only, #4760): the hosted spend gate and kill switch
   (below). `browser-safe.test.ts` keeps it off the root graph.
+- `./local-apple` (desktop Node host only, #6131):
+  `createAppleFoundationModelsProvider()` exposes the macOS-managed system
+  target's typed readiness and bounded text completions over the wrapper's
+  private native helper. It runs independently of the tier resolver.
+  [Desktop setup](../smrt-desktop/README.md#apple-foundation-models).
 
 ## Per-user and per-tenant bindings (#4756)
 

@@ -49,10 +49,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * the web app needs no call. `flush()` is exposed for a page that wants a
  * deterministic flush right after it sets a cookie.
  *
- * <p>Opt-in link routing (#5361): when {@code plugins.SmrtSession.links} lists
- * path prefixes, a VIEW link that reaches the activity (an Android App Link the
- * host declares, such as an emailed sign-in link) is loaded into this WebView
- * when its origin is {@code server.url}'s and its path is listed, so the sign-in
+ * <p>Opt-in link routing (#5361, #5978): a VIEW link that reaches the activity is
+ * loaded into this WebView when its origin is {@code server.url}'s and its path
+ * matches {@code plugins.SmrtSession.links} (prefixes) or
+ * {@code plugins.SmrtSession.exactLinks} (literal paths), so the sign-in
  * completes in the app's own cookie jar instead of a browser. See
  * {@link AppLinkPolicy}. A link is opened once: when its page has loaded, its
  * SHA-256 is remembered ({@link SpentLinks}) and the same link is never loaded
@@ -126,7 +126,8 @@ public class SmrtSessionPlugin extends Plugin {
         String[] links = getConfig().getArray("links");
         String serverUrl = getBridge().getConfig() == null ? null : getBridge().getConfig().getServerUrl();
         String url = AppLinkPolicy.accept(
-            intent.getData().toString(), serverUrl, links == null ? null : Arrays.asList(links));
+            intent.getData().toString(), serverUrl, links == null ? null : Arrays.asList(links),
+            exactLinks());
         if (url == null) {
             return;
         }
@@ -163,7 +164,8 @@ public class SmrtSessionPlugin extends Plugin {
         }
         String[] links = getConfig().getArray("links");
         if (!ExternalPathPolicy.opensOutside(url.toString(), getBridge().getConfig().getServerUrl(),
-                Arrays.asList(external), links == null ? null : Arrays.asList(links))) {
+                Arrays.asList(external), links == null ? null : Arrays.asList(links),
+                exactLinks())) {
             return null;
         }
         Intent view = new Intent(Intent.ACTION_VIEW, url);
@@ -175,6 +177,16 @@ public class SmrtSessionPlugin extends Plugin {
             Logger.warn(getLogTag(), "no app to open an external path");
         }
         return true;
+    }
+
+    private List<String> exactLinks() {
+        try {
+            String[] paths = getConfig().getArray("exactLinks");
+            return paths == null ? null : Arrays.asList(paths);
+        } catch (ClassCastException e) {
+            // Capacitor's getArray casts each item to String. Ignore a malformed list.
+            return null;
+        }
     }
 
     private SharedPreferences linkPrefs() {

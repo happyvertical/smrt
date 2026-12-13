@@ -73,6 +73,7 @@ import {
   isCrudToolAction,
   isFrameworkLifecycleMethod,
   normalizeCustomActionFailure,
+  readMethodDecoratorConfig,
   resolveCustomActionMetadata,
   SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY,
   type ToolEffect,
@@ -818,7 +819,9 @@ export class MCPGeneratorImpl {
     );
     return {
       name: `${lowerName}_${methodName}`.toLowerCase(),
-      description: `Execute ${methodName} action on ${objectName}`,
+      description:
+        readMethodDecoratorConfig(methodDef)?.description ??
+        `Execute ${methodName} action on ${objectName}`,
       inputSchema: this.buildInputSchema(
         registryKey,
         methodName,

@@ -7,12 +7,12 @@ import { libraryCookbooks } from '../../library/index.ts';
 import { recipes } from '../../recipes/index.ts';
 import { SETTING_TARGETS } from '../../settings/app-settings.ts';
 import { CURRENCY_CODES } from '../../settings/currencies.ts';
-import { THEME_PRESETS } from '../../theme/theme.ts';
+import { THEME_PALETTES, THEME_PRESETS } from '../../theme/theme.ts';
 
 /**
  * The planner's own data as the engine's catalog: the recipes (the published
  * packages' plus the planner-local `forms`), every catalog model, the library
- * cookbooks, the smrt-ui presets and the currencies. The engine bundles none of
+ * cookbooks, the smrt-ui presets and palettes and the currencies. The engine bundles none of
  * it; a host with a different catalog builds its own `EngineCatalog`.
  */
 export function buildEngineCatalog(): EngineCatalog {
@@ -40,6 +40,7 @@ export function buildEngineCatalog(): EngineCatalog {
       document: cookbook.document as never,
     })),
     themePresets: THEME_PRESETS,
+    themePalettes: THEME_PALETTES,
     currencies: [...CURRENCY_CODES],
     settingTargets: SETTING_TARGETS,
   };

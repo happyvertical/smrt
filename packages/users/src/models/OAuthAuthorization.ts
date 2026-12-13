@@ -157,7 +157,7 @@ export class UsersOAuthAccessTokenRevocation extends SmrtObject {
   @field({ type: 'datetime', indexed: true }) expiresAt = new Date();
 }
 
-/** A consent decision bound to a server-side session; never exposes its bearer. */
+/** OAuth consent tied to a server session or a durable tenant grant. Session credentials stay private. */
 @smrt({
   tableName: 'users_oauth_authorizations',
   sensitive: true,
@@ -174,6 +174,43 @@ export class UsersOAuthAuthorization extends SmrtObject {
   permissionCeiling = '[]';
   @field({ nullable: true }) resource: string | null = null;
   @field({ type: 'datetime', nullable: true }) revokedAt: Date | null = null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  durableMembershipId: string | null = null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  durableAuthorityVersion: string | null = null;
+  @field({ type: 'datetime', nullable: true, sensitive: true })
+  durableExpiresAt: Date | null = null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  durableScopePermissions: string | null = null;
+
+  hasDurableAuthority(): boolean {
+    return (
+      this.durableMembershipId != null ||
+      this.durableAuthorityVersion != null ||
+      this.durableExpiresAt != null ||
+      this.durableScopePermissions != null
+    );
+  }
+  getDurableScopePermissions(scope: string): string[] | null {
+    if (!this.durableScopePermissions) return null;
+    try {
+      const map: unknown = JSON.parse(this.durableScopePermissions);
+      if (
+        !map ||
+        typeof map !== 'object' ||
+        Array.isArray(map) ||
+        !Object.hasOwn(map, scope)
+      )
+        return null;
+      const permissions = (map as Record<string, unknown>)[scope];
+      return Array.isArray(permissions) &&
+        permissions.every((permission) => typeof permission === 'string')
+        ? permissions
+        : null;
+    } catch {
+      return null;
+    }
+  }
   getPermissionCeiling(): string[] {
     return stringArray(this.permissionCeiling);
   }

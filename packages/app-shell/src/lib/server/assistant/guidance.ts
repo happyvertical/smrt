@@ -7,6 +7,7 @@ import {
   resolvePrompt,
 } from '@happyvertical/smrt-prompts';
 import guidance from '../../assistant/guidance/system.md?raw';
+import { manualInstruction } from '../manual.ts';
 import { LIVE_MODE, type ModeContext } from './scope.ts';
 
 /** The registered key of the assistant's system prompt (#5005). */
@@ -50,7 +51,11 @@ export function composeSystemPrompt(
   text: string,
   mode: ModeContext = LIVE_MODE,
 ): string {
-  return `${text.trim()}\n\n## Where you are working right now\n\n${modeLine(mode)}`;
+  // A product that ships Help also gives the assistant its `manual_search`.
+  const help = manualInstruction();
+  return `${text.trim()}\n\n## Where you are working right now\n\n${modeLine(mode)}${
+    help ? `\n\n## Help\n\n${help}` : ''
+  }`;
 }
 
 /** The system prompt every assistant turn starts from, with the mode line for `mode`. */

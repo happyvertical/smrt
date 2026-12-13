@@ -43,7 +43,11 @@ import { onDestroy, onMount, tick, untrack } from 'svelte';
 import ApprovalCard from '#lib/components/ApprovalCard.svelte';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import type { OwnerProfile } from '#lib/ui/format.js';
-import { ASSISTANT_STATUS_EVENT } from '#lib/ui/layout.js';
+import {
+  ASSISTANT_KICKOFF_EVENT,
+  ASSISTANT_STATUS_EVENT,
+  takeAssistantKickoff,
+} from '#lib/ui/layout.js';
 import { createLocalizedReports } from '#lib/ui/reports.js';
 import type { ApprovalView, ChangesState } from '#lib/ui/types.js';
 import { createLocalizedAssistantClient } from './client.js';
@@ -162,8 +166,17 @@ onMount(() => {
  * reload, #5608). Runs once the load succeeds; a failed load tries again at
  * the next open. A chat the owner already started here is never replaced.
  */
-async function reopenLatest() {
-  if (loadedOnce || loading) return;
+let reopening: Promise<void> | null = null;
+function reopenLatest(): Promise<void> {
+  // A second caller (the open effect while the mount's load runs) waits for
+  // the same load, so nothing acts on a thread that has not arrived yet.
+  if (loadedOnce) return Promise.resolve();
+  reopening ??= loadLatest().finally(() => {
+    reopening = null;
+  });
+  return reopening;
+}
+async function loadLatest() {
   loading = true;
   const epoch = chatEpoch;
   try {
@@ -193,10 +206,28 @@ async function reopenLatest() {
 
 onMount(() => void reopenLatest());
 
+// The welcome step "Start blank and chat" asks the assistant to open the
+// conversation: one localized opening message into an empty thread, so the
+// assistant's first reply asks what the owner wants to build. Never into an
+// existing conversation, never while a turn runs or the assistant is unavailable.
+async function kickoff() {
+  if (!open) return;
+  if (dock.running || dock.items.length > 0) return;
+  if (dock.availability === 'unavailable') return;
+  if (!takeAssistantKickoff()) return;
+  await submit(shellT(ShellM['app_shell.assistant_panel.kickoff_message']));
+}
+onMount(() => {
+  const ask = () => void activate(false);
+  window.addEventListener(ASSISTANT_KICKOFF_EVENT, ask);
+  return () => window.removeEventListener(ASSISTANT_KICKOFF_EVENT, ask);
+});
+
 async function activate(focus: boolean) {
   await refreshStatus();
   await reopenLatest();
   await tick();
+  void kickoff();
   if (focus) field?.focus();
   scrollDown();
 }
@@ -530,7 +561,8 @@ onDestroy(() => controller?.abort());
     height: 0.35rem;
   }
   /* Fills the docked column the layout gives it; the column owns the edge,
-  width and resizing. */
+  width and resizing. Surface roles retain alpha in translucent presets;
+  the dock owns the backdrop treatment, so these nested regions need no blur. */
   .smrt-assistant-panel__panel {
     display: flex;
     flex-direction: column;
@@ -731,16 +763,17 @@ onDestroy(() => controller?.abort());
   @keyframes smrt-assistant-pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .smrt-assistant-panel__dots i { animation: none; } }
   /* Fills the docked column the layout gives it; the column owns the edge,
-  width and resizing. */
+  width and resizing. Surface roles retain alpha in translucent presets;
+  the dock owns the backdrop treatment, so these nested regions need no blur. */
   .smrt-assistant-panel__panel {
-    background: var(--smrt-color-surface);
+    background: var(--smrt-surface-panel);
     color: var(--smrt-color-on-surface, inherit);
   }
   .smrt-assistant-panel__bar {
     border-block-end: var(--smrt-hairline);
   }
   .smrt-assistant-panel__bar h2 {
-    font-size: 1rem;
+    font-size: var(--smrt-typography-title-medium-size);
   }
   .smrt-assistant-panel__msg {
     border-radius: var(--smrt-radius-md, 0.5rem);
@@ -767,26 +800,26 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__more {
     color: var(--smrt-color-primary);
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__result {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-surface-raised, transparent);
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-raised);
   }
   .smrt-assistant-panel__result-h {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--smrt-typography-body-medium-size);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__result-f {
     border-block-start: var(--smrt-hairline);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__block {
     border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-md, 0.5rem);
-    background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
+    border-radius: var(--smrt-radius-medium);
+    background: var(--smrt-surface-control);
   }
   .smrt-assistant-panel__count,
   .smrt-assistant-panel__q {
@@ -797,10 +830,14 @@ onDestroy(() => controller?.abort());
   .smrt-assistant-panel__steps,
   .smrt-assistant-panel__steplist {
     color: var(--smrt-color-on-surface-variant);
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__steps:hover {
-    background: var(--smrt-color-surface-container, rgb(128 128 128 / 0.1));
+    background: color-mix(
+      in srgb,
+      currentColor calc(var(--smrt-state-hover) * 100%),
+      transparent
+    );
     border-radius: var(--smrt-radius-md, 0.5rem);
   }
   .smrt-assistant-panel__steplist {
@@ -817,21 +854,21 @@ onDestroy(() => controller?.abort());
   }
   .smrt-assistant-panel__markdown :global(table) {
     border-collapse: collapse;
-    font-size: 0.9em;
+    font-size: var(--smrt-typography-body-small-size);
   }
   .smrt-assistant-panel__markdown :global(:is(th, td)) {
     border: 1px solid var(--smrt-color-outline-variant, currentColor);
     text-align: start;
   }
   .smrt-assistant-panel__markdown :global(th) {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__block-h {
-    font-weight: 600;
+    font-weight: var(--smrt-typography-weight-semibold);
   }
   .smrt-assistant-panel__count,
   .smrt-assistant-panel__q {
-    font-size: 0.8125rem;
+    font-size: var(--smrt-typography-body-small-size);
   }
 }
 </style>

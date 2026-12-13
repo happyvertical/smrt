@@ -36,6 +36,8 @@ export interface CookbookValidateOptions {
   recipes?: Iterable<string>;
   /** Built-in or host-registered theme preset ids. */
   themePresets?: Iterable<string>;
+  /** Built-in or host-registered theme palette ids. */
+  themePalettes?: Iterable<string>;
   /** Manifest-derived ids the cookbook layout may reference. */
   layout?: {
     sections?: Iterable<string>;
@@ -88,7 +90,7 @@ const SURFACES = new Set(['api', 'mcp', 'cli']);
 const SCHEMES = new Set(['light', 'dark', 'system']);
 const THEME_ENUMS = {
   borderRadius: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
-  density: ['comfortable', 'touch'],
+  density: ['comfortable', 'compact', 'touch'],
   contrast: ['auto', 'standard', 'more'],
 } as const;
 const SHELL_SLOT_VALUES = [
@@ -414,6 +416,17 @@ function checkTheme(value: unknown, diagnostics: CookbookDiagnostic[]) {
       'invalid_type',
       'theme.preset',
       'theme.preset must be a string',
+    );
+  }
+  if (
+    value.palette !== undefined &&
+    (typeof value.palette !== 'string' || !value.palette)
+  ) {
+    error(
+      diagnostics,
+      'invalid_type',
+      'theme.palette',
+      'theme.palette must be a non-empty string',
     );
   }
   if (
@@ -853,6 +866,24 @@ export function validateCookbook(
         'unknown_theme_preset',
         'theme.preset',
         `Unknown theme preset "${input.theme.preset}".`,
+      );
+    }
+  }
+
+  if (
+    isObject(input.theme) &&
+    typeof input.theme.palette === 'string' &&
+    input.theme.palette
+  ) {
+    const palettes = options.themePalettes
+      ? new Set(options.themePalettes)
+      : undefined;
+    if (palettes && !palettes.has(input.theme.palette)) {
+      error(
+        diagnostics,
+        'unknown_theme_palette',
+        'theme.palette',
+        `Unknown theme palette "${input.theme.palette}".`,
       );
     }
   }

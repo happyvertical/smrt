@@ -218,14 +218,51 @@ const BRIDGE_ENTRY = 'bridge/smrt-mcp-bridge.mjs';
  * are emptied because the wrapper passes the parent's environment through.
  * `SMRT_APP_ID` fixes the application identity: the runtime otherwise reads
  * `package.json` from its working directory, which is the resource root and
- * holds none (the app's lives under `app/`).
+ * holds none (the app's lives under `app/`). `SMRT_APP_SHELL_NAME` carries the
+ * product's display name so the app shell shows it, not its placeholder.
  */
-function sidecarEnv(productId: string): Record<string, string> {
+function sidecarEnv(
+  productId: string,
+  displayName: string,
+  shell: BundlePlan['shell'],
+  workingDirectory: 'app' | undefined,
+): Record<string, string> {
   return {
     NODE_ENV: 'production',
     NODE_OPTIONS: '',
     NODE_PATH: '',
     SMRT_APP_ID: productId,
+    SMRT_APP_SHELL_NAME: displayName,
+    // The app shell's product accent (it checks contrast and may ignore it).
+    ...(shell?.accent === undefined
+      ? {}
+      : { SMRT_APP_SHELL_ACCENT: shell.accent }),
+    ...(shell?.accentDark === undefined
+      ? {}
+      : { SMRT_APP_SHELL_ACCENT_DARK: shell.accentDark }),
+    // The product's default theme preset (an owner's saved choice wins).
+    ...(shell?.theme === undefined
+      ? {}
+      : {
+          ...(shell.theme.preset === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME: shell.theme.preset }),
+          ...(shell.theme.palette === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_PALETTE: shell.theme.palette }),
+          ...(shell.theme.scheme === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_SCHEME: shell.theme.scheme }),
+          SMRT_DESKTOP_WINDOW_MATERIAL: shell.theme.windowMaterial,
+        }),
+    // The product's Help chapters, relative to the sidecar's working directory
+    // (the resource root unless `workingDirectory` is `app`).
+    ...(shell?.manual === undefined
+      ? {}
+      : {
+          SMRT_APP_SHELL_MANUAL_DIR:
+            workingDirectory === 'app' ? shell.manual : `app/${shell.manual}`,
+        }),
   };
 }
 
@@ -1286,7 +1323,12 @@ export async function runBundle(
         : { workingDirectory: plan.sidecar.workingDirectory }),
       healthRoute: plan.sidecar.healthRoute,
       dataDirectory: plan.sidecar.dataDirectory,
-      env: sidecarEnv(plan.product.productId),
+      env: sidecarEnv(
+        plan.product.productId,
+        plan.product.displayName,
+        plan.shell,
+        plan.sidecar.workingDirectory,
+      ),
       ...(plan.sidecar.ownerClaimRoute === undefined
         ? {}
         : { ownerClaimRoute: plan.sidecar.ownerClaimRoute }),

@@ -39,9 +39,9 @@ const auth = createHostedMcpResourceAuth({ profile: 'local', runtime });
 
 function mount(
   resolve: Parameters<typeof createShellMcpServer>[0],
-  tools?: 'none',
+  options?: Parameters<typeof createShellMcpServer>[1],
 ) {
-  return mountMcpRoute(createShellMcpServer(resolve, { tools }), {
+  return mountMcpRoute(createShellMcpServer(resolve, options), {
     checkOrigin: true,
     resolvePrincipal: principalFromSessionLocals,
     auth,
@@ -51,9 +51,9 @@ function mount(
 
 type Handler = ReturnType<typeof mount>;
 const handlers: Record<'live' | 'assistant' | 'import-plan', Handler> = {
-  live: mount(() => scopeFor('live')),
+  live: mount(() => scopeFor('live'), { localHelp: true }),
   assistant: mount((principal) => assistantScope(principal)),
-  'import-plan': mount(() => scopeFor('live'), 'none'),
+  'import-plan': mount(() => scopeFor('live'), { tools: 'none' }),
 };
 
 export const POST: RequestHandler = (event) => {

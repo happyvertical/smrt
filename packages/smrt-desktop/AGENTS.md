@@ -90,3 +90,8 @@ From this directory, run `npm run build`, `npm run typecheck`, and
 `smrt test src`.
 
 Normal built-app packaging: [agents/built-apps.md](agents/built-apps.md).
+
+Local inference contract types in `src/local-inference` are browser-safe. The
+Node-only `./model-bank` entry owns curated pack state under `SMRT_DATA_DIR`
+in the installed sidecar. Keep SDK transfer injection and backend authority
+outside the root and bundler entries. See [local inference](README.md#opt-in-local-inference-and-model-bank).

@@ -71,7 +71,13 @@ export async function runAuthLogin(
   const start = await requestJson<AuthStartResponse>(
     options.context,
     '/api/cli/auth/start',
-    { method: 'POST' },
+    // A bodiless POST has no content type, and the server's CSRF guard rejects
+    // it as a cross-site form post (HTTP 403), so send an explicit JSON body.
+    {
+      body: '{}',
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    },
     { auth: false, serverUrl: targetServer },
   );
 

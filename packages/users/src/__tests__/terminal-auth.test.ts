@@ -25,6 +25,8 @@ import {
 } from '../services/TerminalAuthService.js';
 import { joinTenant } from './join-tenant.js';
 
+import { exerciseDeviceEnrollment } from './terminal-enrollment-fixture.js';
+
 describe('TerminalAuthService', () => {
   let dbPath: string;
   let service: TerminalAuthService;
@@ -63,6 +65,10 @@ describe('TerminalAuthService', () => {
         console.warn(`Test cleanup warning: failed to remove ${dbPath}:`, err);
       }
     }
+  });
+
+  it('only grants the exact approved device enrollment scope', async () => {
+    await exerciseDeviceEnrollment({ db: { type: 'sqlite', url: dbPath } });
   });
 
   it('uses a package-prefixed table name for cli auth records', () => {

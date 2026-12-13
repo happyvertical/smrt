@@ -26,6 +26,9 @@ export function applyCookbookTheme(theme: ResolvedCookbookTheme): ThemePreset {
       registerTheme({
         ...createThemeFromColor(brand.primary, theme.preset, 'Brand colour', {
           ...(font ? { fontFamily: font } : {}),
+          // The brand colour is the person's explicit choice: a palette
+          // (`theme.palette`) must not repaint it.
+          fixedPalette: true,
         }),
         nameKey: 'ui.cookbook.brand_colour',
       });

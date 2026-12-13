@@ -12,6 +12,33 @@ use std::path::{Path, PathBuf};
 
 use crate::manifest::SidecarManifest;
 
+/// Read the actual running macOS version for updater deployment checks.
+#[cfg(target_os = "macos")]
+pub(crate) fn macos_product_version() -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct SystemVersion {
+        #[serde(rename = "ProductVersion")]
+        product_version: String,
+    }
+
+    // Compatibility mode can redirect both kern.osproductversion and
+    // SystemVersion.plist to report 10.16. The platform alias bypasses that
+    // redirect. Where it is absent, accept only the modern version range;
+    // the desktop sidecar on both architectures requires macOS 13.5 or later.
+    [
+        "/System/Library/CoreServices/.SystemVersionPlatform.plist",
+        "/System/Library/CoreServices/SystemVersion.plist",
+    ]
+    .into_iter()
+    .find_map(|path| {
+        let version = plist::from_file::<_, SystemVersion>(path)
+            .ok()?
+            .product_version;
+        let major = version.split('.').next()?.parse::<u16>().ok()?;
+        (major >= 11).then_some(version)
+    })
+}
+
 /// The reserved environment name that carries the launch secret to the sidecar.
 pub const OWNER_LINK_SECRET_ENV: &str = "SMRT_DESKTOP_OWNER_LINK_SECRET";
 

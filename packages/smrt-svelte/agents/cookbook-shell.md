@@ -75,6 +75,10 @@ sample data source are not part of it.
   `validateCookbook` is where it is rejected). A brand colour becomes the preset
   id `cookbook-brand-<hex>[-<font>]`; the colour/font pair is encoded in the id
   because `ThemeProvider` looks a registered theme up once per id.
+  `palette` (an id; independent of the preset and a brand colour) passes through
+  as `AppShell`'s `palette`, the app default: a user's own pick still wins, and an
+  id the provider does not know renders as its default palette. It takes
+  precedence over a `palette` the host passes to `CookbookApp`.
   `borderRadius`, `density` and `contrast` pass through (also leniently: an
   unknown value is dropped) to `AppShell`'s props of the same names, which hand
   them to `ThemeProvider`. As with `preset` and `colorScheme`, a user's persisted

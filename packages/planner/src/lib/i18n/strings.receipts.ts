@@ -25,6 +25,8 @@ export const RECEIPT_MESSAGES = defineMessages({
   'cookbook.receipts.import_recipe': 'Imported {count} recipe.',
   'cookbook.receipts.theme.brand': 'Theme: brand colour {color}.',
   'cookbook.receipts.theme.preset': 'Theme: {name}.',
+  'cookbook.receipts.theme.palette': 'Palette: {name}.',
+  'cookbook.receipts.theme.palette_default': 'Palette: default.',
   'cookbook.receipts.theme.scheme.light': 'Light.',
   'cookbook.receipts.theme.scheme.dark': 'Dark.',
   'cookbook.receipts.settings.taxRounding.line': 'Line tax rounding.',

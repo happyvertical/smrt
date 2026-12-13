@@ -161,6 +161,15 @@ describe('resolveCookbookTheme', () => {
     });
   });
 
+  it('registers a brand colour theme that a palette cannot repaint', () => {
+    const id = applyCookbookTheme({
+      preset: 'cookbook-brand-123456',
+      colorScheme: 'light',
+      brand: { primary: '#123456' },
+    });
+    expect(getTheme(id).fixedPalette).toBe(true);
+  });
+
   it('does not apply stored custom CSS while resolving the visible theme', () => {
     expect(
       resolveCookbookTheme({
