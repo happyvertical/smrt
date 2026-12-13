@@ -37,6 +37,7 @@ import { hostOwner } from '../../test/engine-principal.ts';
 import { ModelAccessGrant } from '../objects/ModelAccessGrant.ts';
 import { reportWords } from '../ui/reports.ts';
 import { runCommand } from './builder.ts';
+import { dispatchTool } from './catalog.ts';
 import { publish } from './events.ts';
 import { hostFor } from './host.ts';
 import { createShellMcpServer } from './mcp-server.ts';
@@ -552,7 +553,7 @@ describe('MCP as staff', () => {
   it('lists only the granted record tools, no shell or builder tool, no delete', async () => {
     const names = (await toolsFor(staff)).map((t) => t.name).sort();
     expect(names).toEqual(
-      ['chore_count', 'chore_get', 'chore_list'].filter((n) =>
+      ['chore_count', 'chore_get', 'chore_list', 'chore_search'].filter((n) =>
         names.includes(n),
       ),
     );
@@ -578,6 +579,43 @@ describe('MCP as staff', () => {
       await server.listTools({ principal: mcp(staff) } as never)
     ).map((t) => t.name);
     expect(listed).toEqual(names);
+  });
+
+  it('searches only granted models and rechecks grants after discovery', async () => {
+    const server = createShellMcpServer();
+    const tool = await authorizeCall(staff, 'chore_search');
+    const args = { query: 'mop' };
+    const path = (model: string) =>
+      `/api/shell/records/${model}?search=1&q=mop`;
+    const rest = (model: string) =>
+      recordsGET(ev(staff, path(model), { params: { model } }));
+    const fromMcp = () =>
+      server.callTool({
+        name: 'chore_search',
+        arguments: args,
+        principal: mcp(staff),
+      } as never);
+    const result = await rest('Chore');
+    expect(result.status).toBe(200);
+    const body = await result.json();
+    expect(body).toMatchObject({ total: 1, rows: [{ id: chore }], page: 1 });
+    expect((await fromMcp()).structuredContent).toEqual(body);
+    expect((await rest('Secret')).status).toBe(403);
+    await expect(authorizeCall(staff, 'secret_search')).rejects.toMatchObject({
+      status: 403,
+    });
+    await withNoGrants(async () => {
+      expect((await rest('Chore')).status).toBe(403);
+      await expect(fromMcp()).rejects.toMatchObject({ status: 403 });
+      expect(await dispatchTool(mcp(staff) as never, tool, args)).toMatchObject(
+        {
+          isError: true,
+          structuredContent: {
+            error: 'Record search is unavailable to this caller.',
+          },
+        },
+      );
+    });
   });
 
   it('dispatches as the staff principal: granted reads work, everything else is refused', async () => {

@@ -4563,6 +4563,53 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'yet',
     },
     {
+      key: 'app_shell.record_search.browse_limit',
+      locale: 'en',
+      template:
+        'Browse shows up to 500 records. Search covers all records you can read.',
+    },
+    {
+      key: 'app_shell.record_search.choose',
+      locale: 'en',
+      template: 'Choose a value',
+    },
+    {
+      key: 'app_shell.record_search.clear',
+      locale: 'en',
+      template: 'Clear search',
+    },
+    {
+      key: 'app_shell.record_search.failed',
+      locale: 'en',
+      template:
+        'Could not complete the search. Try a narrower search or try again.',
+    },
+    {
+      key: 'app_shell.record_search.field',
+      locale: 'en',
+      template: 'Search field',
+    },
+    {
+      key: 'app_shell.record_search.invalid',
+      locale: 'en',
+      template: 'Choose a searchable field and enter a valid value.',
+    },
+    {
+      key: 'app_shell.record_search.no_matches',
+      locale: 'en',
+      template: 'No records match this search.',
+    },
+    {
+      key: 'app_shell.record_search.query',
+      locale: 'en',
+      template: 'Search value',
+    },
+    {
+      key: 'app_shell.record_search.submit',
+      locale: 'en',
+      template: 'Search all records',
+    },
+    {
       key: 'app_shell.recordform.delete_this_41c868',
       locale: 'en',
       template: 'Delete this {singular}?',

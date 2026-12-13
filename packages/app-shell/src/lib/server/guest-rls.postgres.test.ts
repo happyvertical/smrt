@@ -374,6 +374,25 @@ describe.each(
     }
   });
 
+  it('allows legacy guest browse but refuses explicit exact search', async () => {
+    const route = (query: string) =>
+      recordsGET(
+        guestReq(slugA, `/api/shell/records/Catalog${query}`, {
+          params: { model: 'Catalog' },
+        }),
+      );
+    const browse = await route('');
+    expect(browse.status).toBe(200);
+    expect(await browse.json()).toMatchObject({
+      records: [{ title: 'Ann Public' }],
+    });
+    const refused = await route('?search=1&q=Ann');
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({
+      error: 'Record search is unavailable to this caller.',
+    });
+  });
+
   it('proves two-tenant guest isolation and create-only INSERT with NO SELECT policy match on PostgreSQL', async () => {
     // 1. Ann's guest reads ONLY Ann's Catalog; Bob's guest reads ONLY Bob's Catalog
     const annCat = await appGET(
