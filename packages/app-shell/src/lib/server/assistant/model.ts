@@ -1,7 +1,7 @@
 // The model seam. The turn loop talks to an `AssistantModel`; production wraps
 // an `@happyvertical/ai` client built from the configured API key (config.ts),
 // tests inject a stub through the factory so nothing ever reaches a network.
-import type { AIClient, AIClientOptions } from '@happyvertical/ai';
+import type { AIClient } from '@happyvertical/ai';
 import {
   type AiRunContext,
   createTrackedAiClient,
@@ -21,9 +21,8 @@ import { getShellDb } from '../host.ts';
 import type { Principal } from '../owner.ts';
 import type { AssistantConfigOptions } from './config.ts';
 import {
-  assertApiKeyOptions,
-  resolveAssistantOptions,
   resolveChatGPTAssistantModel,
+  resolveTrackedAssistantOptions,
 } from './config.ts';
 import { resolveAssistantPrompt } from './guidance.ts';
 
@@ -90,16 +89,17 @@ export function createAiModelFactory(
         settingsHref: CHATGPT_SETTINGS_HREF,
       });
     }
-    const options = await resolveAssistantOptions(principal, config);
-    assertApiKeyOptions(options);
     const db = await getShellDb();
-    // The tier is already bound in `options`; the thread is stored in
-    // shell.db, so no transcript copy is made.
+    const options = await resolveTrackedAssistantOptions(principal, config, {
+      db,
+      className: 'AppShellAssistant',
+    });
+    // The thread is stored in shell.db, so no transcript copy is made.
     const tracked = createTrackedAiClient({
       db,
       tenantId: principal.tenantId,
       className: 'AppShellAssistant',
-      ai: options as AIClientOptions,
+      ...options,
       transcript: false,
     });
     const send = async (

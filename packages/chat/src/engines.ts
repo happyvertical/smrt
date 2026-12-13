@@ -39,6 +39,7 @@ import {
   type DescribeAssistantTool,
   describeAssistantTool,
 } from './tool-summary.js';
+import { bindAssistantAI } from './turn-tracking.js';
 
 /** All credentials, working directories and MCP authority are bound by the host per turn. */
 export type AgentCliChatBinding = Pick<
@@ -306,7 +307,7 @@ export async function createChatGPTAssistantAI(
       await options.recordExecution?.(recorded);
     },
   }).catch(safeFailure);
-  return {
+  const ai: Awaited<ReturnType<typeof createChatGPTAssistantAI>> = {
     getEngineExecution: () => execution,
     async chat(messages, request) {
       const reply = await model
@@ -320,7 +321,9 @@ export async function createChatGPTAssistantAI(
         .catch(safeFailure);
       return {
         content: reply.text,
-        ...(execution?.model ? { model: execution.model } : {}),
+        ...((reply.model ?? execution?.requestedModel)
+          ? { model: reply.model ?? execution?.requestedModel }
+          : {}),
         ...(reply.raw ? { toolCalls: reply.raw } : {}),
         finishReason: reply.toolCalls.length ? 'tool_calls' : 'stop',
         ...(reply.totalTokens !== undefined
@@ -335,6 +338,12 @@ export async function createChatGPTAssistantAI(
       };
     },
   };
+  return bindAssistantAI(ai, {
+    label: {
+      provider: 'chatgpt',
+      ...(options.model ? { model: options.model } : {}),
+    },
+  });
 }
 
 /** Per-authenticated-request engine selection, suitable for spreading into mountAssistantRoutes. */
@@ -364,7 +373,14 @@ export function createInferenceAssistantAdapters(options: {
   api?: Exclude<MountAssistantRoutesOptions['ai'], undefined>;
 }): Pick<MountAssistantRoutesOptions, 'resolveTurnDriver' | 'ai'> {
   type Context = Parameters<typeof options.binding>[0];
-  const selected = new WeakMap<Request, Promise<InferenceEngineId>>();
+  const selected = new WeakMap<
+    Request,
+    {
+      principal: Context['principal'];
+      selection: Context['selection'];
+      engine: Promise<InferenceEngineId>;
+    }
+  >();
   const resolve = async (context: Context) => {
     const engine =
       context.selection?.engine ?? (await options.binding(context)) ?? 'api';
@@ -393,13 +409,22 @@ export function createInferenceAssistantAdapters(options: {
     return engine;
   };
   const select = (context: Context) => {
-    if (context.selection) return resolve(context);
-    let pending = selected.get(context.event.request);
-    if (!pending) {
-      pending = resolve(context);
-      selected.set(context.event.request, pending);
+    const request = context.event.request;
+    const existing = selected.get(request);
+    if (
+      existing &&
+      existing.principal === context.principal &&
+      existing.selection === context.selection
+    ) {
+      return existing.engine;
     }
-    return pending;
+    const engine = resolve(context);
+    selected.set(request, {
+      principal: context.principal,
+      selection: context.selection,
+      engine,
+    });
+    return engine;
   };
   return {
     async resolveTurnDriver(context) {

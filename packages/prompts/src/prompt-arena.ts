@@ -4,6 +4,7 @@ import {
   isDatabaseTransactionActive,
   recordAiEvaluation,
   SmrtClass,
+  type TrackedAiClientBinding,
   type TrackedAiClientOptions,
   withAiRunTransaction,
 } from '@happyvertical/smrt-core';
@@ -121,6 +122,10 @@ export class PromptArenaError extends Error {
 const UsageReader = class extends SmrtClass {
   ready() {
     return this.initialize();
+  }
+
+  configuredClient() {
+    return this._ai;
   }
 };
 
@@ -305,14 +310,31 @@ export class PromptArenaService {
     const fixedOptions = promptMessageOptions(baseline.ai, {
       routeTier: false,
     });
+    const { ai, label } = this.options;
+    const suppliedClient =
+      ai && 'embed' in ai && typeof ai.embed === 'function'
+        ? (ai as TrackedAiClientBinding['ai'])
+        : undefined;
+    // Initialize legacy option objects with the existing configuration and
+    // environment rules. The reader's SDK usage sink shares the run database,
+    // so SDK events for tracked calls join the run's settlement.
+    const reader = new UsageReader({
+      db: this.options.db,
+      ...(ai && !suppliedClient ? { ai, _className: 'TrackedAiClient' } : {}),
+    });
+    await reader.ready();
+    const comparisonClient =
+      suppliedClient ?? (ai && reader.configuredClient());
+    if (ai && !comparisonClient) {
+      throw new PromptArenaError('Comparison provider is unavailable', 503);
+    }
     const tracked = createTrackedAiClient({
       db: this.options.db,
       tenantId: scope.tenantId,
-      ai: this.options.ai,
-      label: this.options.label,
+      ...(comparisonClient
+        ? { binding: { ai: comparisonClient, label } }
+        : { label }),
     });
-    const reader = new UsageReader({ db: this.options.db });
-    await reader.ready();
     for (const input of inputs) {
       const pair: Pair = {
         id: crypto.randomUUID(),
@@ -349,8 +371,9 @@ export class PromptArenaService {
             });
             execution.runId = run.run.id;
             try {
+              const call = trackedPromptCall(prompt);
               const inner = await tracked.client(
-                { ...trackedPromptCall(prompt), tier: undefined },
+                comparisonClient ? call : { ...call, tier: undefined },
                 { runContext: run.context },
               );
               const settings = {

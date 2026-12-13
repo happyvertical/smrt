@@ -2,13 +2,18 @@
 // prompt, its model calls go through core's tracked client on the shell
 // database, and each turn is a `turn` run with usage rows and events.
 
-import { createTrackedAiClient } from '@happyvertical/smrt-core';
+import {
+  createTrackedAiClient,
+  getInferenceResolver,
+  type InferenceResolver,
+  setInferenceResolver,
+} from '@happyvertical/smrt-core';
 import {
   PromptRegistry,
   resolvePrompt,
   trackedPromptCall,
 } from '@happyvertical/smrt-prompts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hostOwner } from '../../../test/engine-principal.ts';
 import type { TurnEvent } from '../../assistant/events.ts';
 import { ApprovalCollection } from '../../objects/Approval.ts';
@@ -34,6 +39,23 @@ import {
 import { call, drive, say } from './test-helpers.ts';
 import { createThread } from './threads.ts';
 import { runTurn } from './turn.ts';
+import '@happyvertical/smrt-inference';
+
+const providerSend = vi.hoisted(() => vi.fn());
+vi.mock('@happyvertical/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@happyvertical/ai')>()),
+  getAI: async (options: Record<string, unknown>) => ({
+    async chat() {
+      await providerSend(options);
+      return {
+        content: 'test reply',
+        finishReason: 'stop',
+        model: 'chain-model',
+        usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 },
+      };
+    },
+  }),
+}));
 
 let h: ShellHarness;
 beforeAll(async () => {
@@ -154,6 +176,53 @@ describe('the production factory (#5005)', () => {
       env: { ANTHROPIC_API_KEY: 'sk-test-key' },
     })({ principal: h.owner });
     expect(isTrackedAssistantModel(model)).toBe(true);
+  });
+
+  it('routes a configured chain through its candidate instead of binding the base client', async () => {
+    const originalResolver = getInferenceResolver();
+    const resolve = vi.fn<InferenceResolver['resolve']>(() => ({
+      via: 'resolver',
+      tierResolved: 'good',
+      target: {
+        candidates: [
+          {
+            provider: 'openai',
+            model: 'chain-model',
+            apiKey: 'test-chain-key',
+            baseUrl: 'https://api.openai.com/v1',
+          },
+        ],
+      },
+    }));
+    setInferenceResolver({ resolve });
+    providerSend.mockClear();
+    try {
+      const model = await createAiModelFactory({
+        env: { ANTHROPIC_API_KEY: 'test-base-key' },
+      })({ principal: h.owner });
+      const request = {
+        messages: [{ role: 'user' as const, content: 'test prompt' }],
+        tools: [],
+        maxTokens: 10,
+        signal: new AbortController().signal,
+        onText() {},
+      };
+      await expect(
+        runAs(h.owner, () => model.complete(request)),
+      ).resolves.toMatchObject({
+        text: 'test reply',
+      });
+      expect(resolve).toHaveBeenCalledTimes(2);
+      expect(providerSend).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: 'openai',
+          defaultModel: 'chain-model',
+          apiKey: 'test-chain-key',
+        }),
+      );
+    } finally {
+      setInferenceResolver(originalResolver);
+    }
   });
 });
 

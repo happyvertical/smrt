@@ -19,7 +19,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { AIClient } from '@happyvertical/ai';
+import type { AIClient, AIInterface } from '@happyvertical/ai';
 import {
   type AiRunBudget,
   type AiRunCallHandle,
@@ -36,7 +36,7 @@ import {
   stopAiRun,
   stopAiRunForChild,
   type TrackedAiClient,
-  type TrackedAiClientOptions,
+  type TrackedAiClientBinding,
   type TrackedPromptCall,
 } from '@happyvertical/smrt-core';
 import {
@@ -172,15 +172,41 @@ export function chatAssistantSystemText(
     : prompt.text;
 }
 
+type AssistantAiProvenance = Omit<TrackedAiClientBinding, 'ai'>;
+const assistantAiProvenance = new WeakMap<object, AssistantAiProvenance>();
+
+/**
+ * Opt a request-owned assistant client into explicit tracking. The host must
+ * first authorize the connection for the authenticated principal and supply
+ * only safe attribution. Reusing a legacy client requires no opt-in.
+ */
+export function bindAssistantAI<T extends Pick<AIInterface, 'chat'>>(
+  ai: T,
+  provenance: AssistantAiProvenance,
+): T {
+  if (assistantAiProvenance.has(ai)) {
+    throw new Error('The assistant client already has explicit provenance.');
+  }
+  assistantAiProvenance.set(ai, {
+    ...(provenance.label ? { label: { ...provenance.label } } : {}),
+    ...(provenance.source ? { source: provenance.source } : {}),
+  });
+  return ai;
+}
+
+export function getAssistantAiProvenance(
+  ai: object,
+): AssistantAiProvenance | undefined {
+  return assistantAiProvenance.get(ai);
+}
+
 /**
  * The turn's chat client as a tracked client's provider: core takes a client
  * object that has `embed`, which a chat-only client lacks.
  */
-export function chatClientForTracking(
-  ai: object,
-): NonNullable<TrackedAiClientOptions['ai']> {
+export function chatClientForTracking(ai: object): AIClient {
   if (typeof (ai as { embed?: unknown }).embed === 'function') {
-    return ai as NonNullable<TrackedAiClientOptions['ai']>;
+    return ai as AIClient;
   }
   return new Proxy(ai, {
     get(target, property, receiver) {
@@ -192,7 +218,7 @@ export function chatClientForTracking(
       const value = Reflect.get(target, property, receiver);
       return typeof value === 'function' ? value.bind(target) : value;
     },
-  }) as NonNullable<TrackedAiClientOptions['ai']>;
+  }) as AIClient;
 }
 
 /**

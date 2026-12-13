@@ -13,7 +13,6 @@ import {
 } from '@happyvertical/smrt-chat/engines';
 import {
   createTrackedAiClient,
-  DEFAULT_INFERENCE_TIER,
   InferenceUnavailableError,
   type TrackedAiClient,
 } from '@happyvertical/smrt-core';
@@ -30,8 +29,8 @@ import type { ImportPlanFailureReason } from '../ui/import.ts';
 import { cliStatus } from './agent-cli/service.ts';
 import {
   AssistantNotConfiguredError,
-  resolveAssistantOptions,
   resolveChatGPTAssistantModel,
+  resolveTrackedAssistantOptions,
 } from './assistant/config.ts';
 import { assistantEngine, statusFor } from './assistant/engine.ts';
 import { productionAgent } from './assistant/routes.ts';
@@ -253,25 +252,23 @@ export function createImportAssistant(
           className: 'AppShellImport',
           transcript: false,
           ...(engine === 'api'
-            ? { ai: await resolveAssistantOptions(owner, { tier: 'best' }) }
+            ? await resolveTrackedAssistantOptions(
+                owner,
+                { tier: 'best' },
+                {
+                  db: options.db,
+                  className: 'AppShellImport',
+                },
+              )
             : ai
               ? {
-                  ai: chatClientForTracking(ai),
-                  // The owner's ChatGPT plan was resolved above. Keep that bound
-                  // client when attaching tracking for the prompt's tier.
-                  inference: {
-                    resolve: ({ tier }) => ({
-                      tierResolved:
-                        tier === 'auto' ? DEFAULT_INFERENCE_TIER : tier,
-                      target: {},
-                      via: 'resolver',
-                    }),
+                  binding: {
+                    ai: chatClientForTracking(ai),
+                    label: { provider: 'chatgpt', ...(model ? { model } : {}) },
+                    source: 'byo',
                   },
                 }
-              : {}),
-          ...(engine !== 'api'
-            ? { label: { provider: engine, ...(model ? { model } : {}) } }
-            : {}),
+              : { label: { provider: engine, ...(model ? { model } : {}) } }),
         });
       const turnDriver =
         engine === 'claude-code' || engine === 'codex'

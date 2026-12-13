@@ -22,6 +22,7 @@ import {
   field,
   resolveDatabase,
   SmrtObject,
+  setInferenceGate,
   setInferenceResolver,
   smrt,
   config as smrtConfig,
@@ -40,9 +41,11 @@ import {
   type AssistantTurnEvent,
   readAssistantTurnStream,
 } from './assistant-turn-events.js';
+import { createInferenceAssistantAdapters } from './engines.js';
 import {
   type AssistantMessageWire,
   type AssistantRoutes,
+  configuredAssistantAI,
   type MountAssistantRoutesOptions,
   mountAssistantRoutes,
 } from './sveltekit.js';
@@ -188,6 +191,9 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
   });
 
   afterEach(() => {
+    setInferenceGate(undefined);
+    setInferenceResolver(undefined);
+    smrtConfig.reset();
     vi.restoreAllMocks();
     clearRuntimeConfig();
     for (const key of AI_ENV) {
@@ -431,6 +437,367 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
   // ---- ai from smrt.config -------------------------------------------------
 
   describe('ai default', () => {
+    it.each([
+      'alternative',
+      'unavailable',
+      'unused during a configured plan fallback',
+    ] as const)('uses the selected ChatGPT plan when inference routing is %s', async (routing) => {
+      const fallback = routing === 'unused during a configured plan fallback';
+      const resolve = vi.fn(async () => {
+        if (routing === 'unavailable') throw new Error('resolver unavailable');
+        return {
+          tierResolved: 'best' as const,
+          target: { provider: 'openai', model: 'alternate-model' },
+          via: 'resolver' as const,
+        };
+      });
+      setInferenceResolver({ resolve });
+      const database = await resolveDatabase(db);
+      const query = async (sql: string) => (await database.query(sql)).rows;
+      const onExecution = vi.fn();
+      const store = {
+        read: async () => undefined,
+        write: vi.fn(async () => {}),
+      };
+      let beforeSend: Awaited<ReturnType<typeof query>> | undefined;
+      const chat = vi.fn(async () => {
+        beforeSend = await query(
+          `SELECT e.reservation, r.tenant_id
+             FROM _smrt_ai_run_events e JOIN _smrt_ai_runs r ON r.id = e.run_id
+            WHERE e.type = 'call'`,
+        );
+        return {
+          content: 'Plan response.',
+          ...(fallback ? {} : { model: 'plan-actual' }),
+          usage: { totalTokens: 13 },
+        };
+      });
+      const refuse = vi.fn(async () => {
+        throw Object.assign(new Error('model unavailable'), {
+          code: 'MODEL_NOT_AVAILABLE',
+        });
+      });
+      const clientOptions = vi.fn(async (options?: { model?: string }) => ({
+        type: 'chatgpt-plan',
+        defaultModel: options?.model,
+      }));
+      const createClient = vi.fn(async (options: Record<string, unknown>) => ({
+        chat:
+          fallback && options.defaultModel === 'plan-selected' ? refuse : chat,
+      }));
+      const planStatus = vi.fn(async () => ({
+        signedIn: true,
+        signingIn: false,
+      }));
+      const routes = mount({
+        ...createInferenceAssistantAdapters({
+          binding: async () => 'chatgpt',
+          status: async () => ({
+            cliStatus: vi.fn(),
+            chatgpt: { status: planStatus },
+            apiStatus: vi.fn(),
+          }),
+          cli: vi.fn(),
+          chatgpt: async () => ({
+            connection: { clientOptions },
+            toolNamespace: { name: 'test', description: 'Test tools' },
+            createClient,
+            ...(fallback
+              ? {
+                  fallback: {
+                    ownerId: ownerA.user.id,
+                    connectionKey: 'test-plan',
+                    nextModel: 'plan-fallback',
+                    store,
+                  },
+                }
+              : {}),
+          }),
+        }),
+        onExecution,
+        resolveSelection: async () => ({
+          engine: 'chatgpt',
+          tier: 'best',
+          model: 'plan-selected',
+        }),
+      });
+      const threadId = await createThread(routes, ownerA);
+      expect(
+        await events(await send(routes, threadId, ownerA, 'bound-chatgpt')),
+      ).toContainEqual(
+        expect.objectContaining({
+          type: 'done',
+          message: expect.objectContaining({ content: 'Plan response.' }),
+        }),
+      );
+      expect(planStatus).toHaveBeenCalledOnce();
+      expect(clientOptions).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'plan-selected' }),
+      );
+      expect(createClient).toHaveBeenCalledTimes(fallback ? 2 : 1);
+      expect(refuse).toHaveBeenCalledTimes(fallback ? 1 : 0);
+      if (fallback) {
+        expect(store.write).toHaveBeenCalledWith(
+          ownerA.user.id,
+          'chatgpt',
+          'plan-selected',
+          'test-plan',
+          'plan-fallback',
+        );
+        expect(onExecution).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            fallback: {
+              from: 'plan-selected',
+              to: 'plan-fallback',
+              reason: 'plan-model-refused',
+            },
+          }),
+        );
+      }
+      expect(chat).toHaveBeenCalledOnce();
+      expect(beforeSend).toEqual([
+        { reservation: 'reserved', tenant_id: ownerA.tenantId },
+      ]);
+      expect(resolve).not.toHaveBeenCalled();
+      expect(getAI).not.toHaveBeenCalled();
+      const usage = await query(
+        'SELECT id, run_id, tenant_id, provider, model, prompt_key, total_tokens FROM _smrt_ai_usage',
+      );
+      expect(usage).toEqual([
+        {
+          id: expect.any(String),
+          run_id: expect.any(String),
+          tenant_id: ownerA.tenantId,
+          provider: 'chatgpt',
+          model: fallback ? 'plan-fallback' : 'plan-actual',
+          prompt_key: 'chat.assistant.system',
+          total_tokens: 13,
+        },
+      ]);
+      expect(
+        await query(
+          "SELECT reservation, call_id, run_id FROM _smrt_ai_run_events WHERE type = 'call'",
+        ),
+      ).toEqual([
+        {
+          reservation: 'settled',
+          call_id: usage[0].id,
+          run_id: usage[0].run_id,
+        },
+      ]);
+    });
+
+    it('shares the configured API binding across template preflight, adapter and tracking', async () => {
+      const resolve = vi
+        .fn()
+        .mockResolvedValueOnce({
+          tierResolved: 'best',
+          target: {
+            provider: 'openai',
+            model: 'selected-api-model',
+            baseUrl: 'https://selected.test/v1',
+            apiKey: 'test-only',
+            source: 'byo',
+          },
+          via: 'resolver',
+        })
+        .mockRejectedValue(new Error('second resolution is unavailable'));
+      setInferenceResolver({ resolve });
+      const usage = { promptTokens: 8, completionTokens: 3, totalTokens: 11 };
+      const providerUsage = {
+        provider: 'openai',
+        model: 'answering-api-model',
+        operation: 'chat',
+        usage,
+      };
+      const handle = vi.fn();
+      smrtConfig({ usage: { handlers: [{ handle }] } });
+      const chat = vi.fn(
+        async (_messages: AIMessage[], options?: ChatOptions) => {
+          const sdkOptions = getAI.mock.calls[0]?.[0];
+          await sdkOptions.onUsage({
+            ...providerUsage,
+            tags: options?.usageTags,
+          });
+          return {
+            content: 'Authorized API response.',
+            finishReason: 'stop',
+            model: 'answering-api-model',
+            usage,
+          };
+        },
+      );
+      getAI.mockResolvedValue({ chat });
+      const routes = mount({
+        ...createInferenceAssistantAdapters({
+          binding: async () => 'api',
+          status: async (context) => ({
+            cliStatus: vi.fn(),
+            chatgpt: { status: vi.fn() },
+            apiStatus: async () => {
+              // The template host uses this public factory for its API preflight.
+              await configuredAssistantAI(context);
+              return { configured: true };
+            },
+          }),
+          cli: vi.fn(),
+          chatgpt: vi.fn(),
+        }),
+        resolveSelection: async () => ({ engine: 'api', tier: 'best' }),
+      });
+      const threadId = await createThread(routes, ownerA);
+      expect(
+        await events(await send(routes, threadId, ownerA, 'bound-api')),
+      ).toContainEqual(
+        expect.objectContaining({
+          type: 'done',
+          message: expect.objectContaining({
+            content: 'Authorized API response.',
+          }),
+        }),
+      );
+      expect(resolve).toHaveBeenCalledOnce();
+      expect(getAI).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          provider: 'openai',
+          model: 'selected-api-model',
+          baseUrl: 'https://selected.test/v1',
+        }),
+      );
+      expect(chat).toHaveBeenCalledOnce();
+      expect(handle).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining(providerUsage),
+      );
+      const database = await resolveDatabase(db);
+      const { rows } = await database.query(
+        'SELECT provider, model, total_tokens, tenant_id, tags FROM _smrt_ai_usage',
+      );
+      expect(rows).toEqual([
+        {
+          provider: 'openai',
+          model: 'answering-api-model',
+          total_tokens: 11,
+          tenant_id: ownerA.tenantId,
+          tags: expect.any(String),
+        },
+      ]);
+      expect(JSON.parse(String(rows[0]?.tags))).toMatchObject({
+        source: 'byo',
+      });
+    });
+
+    it('blocks and audits hosted API sends when the gate revokes prepared access', async () => {
+      const resolve = vi.fn(async () => ({
+        tierResolved: 'best' as const,
+        target: {
+          provider: 'openai',
+          model: 'hosted-model',
+          baseUrl: 'https://hosted.test/v1',
+          apiKey: 'test-only',
+          source: 'hosted' as const,
+        },
+        via: 'resolver' as const,
+      }));
+      const scopedUsers: Array<string | undefined> = [];
+      const check = vi
+        .fn<import('@happyvertical/smrt-core').InferenceGate['check']>()
+        .mockImplementationOnce(async () => {
+          scopedUsers.push(getCurrentTenant()?.userId);
+          return { action: 'allow' };
+        })
+        .mockImplementation(async () => {
+          scopedUsers.push(getCurrentTenant()?.userId);
+          return { action: 'block', details: { policy: 'disabled' } };
+        });
+      setInferenceResolver({ resolve });
+      setInferenceGate({ check });
+      const chat = vi.fn();
+      getAI.mockResolvedValue({ chat });
+      const routes = mountAssistantRoutes({
+        db,
+        audit: () => {},
+        onError: () => {},
+      });
+      const threadId = await createThread(routes, ownerA);
+      await expect(
+        events(await send(routes, threadId, ownerA, 'bound-hosted-denial')),
+      ).rejects.toThrow();
+      expect(resolve).toHaveBeenCalledOnce();
+      expect(getAI).toHaveBeenCalledOnce();
+      expect(chat).not.toHaveBeenCalled();
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(scopedUsers).toEqual([ownerA.user.id, ownerA.user.id]);
+      expect(check.mock.calls[1]?.[0]).toMatchObject({
+        tenantId: ownerA.tenantId,
+        target: { provider: 'openai', model: 'hosted-model', source: 'hosted' },
+      });
+      const database = await resolveDatabase(db);
+      const { rows } = await database.query(
+        'SELECT provider, model, operation, total_tokens, tenant_id, tags FROM _smrt_ai_usage',
+      );
+      expect(rows).toEqual([
+        {
+          provider: 'openai',
+          model: 'hosted-model',
+          operation: 'blocked',
+          total_tokens: 0,
+          tenant_id: ownerA.tenantId,
+          tags: expect.any(String),
+        },
+      ]);
+      expect(JSON.parse(String(rows[0]?.tags))).toMatchObject({
+        source: 'hosted',
+      });
+    });
+
+    it('still delegates an opaque custom API client to inference routing', async () => {
+      const resolve = vi.fn(async () => ({
+        tierResolved: 'best' as const,
+        target: {
+          provider: 'openai',
+          model: 'routed-api-model',
+          baseUrl: 'https://routed.test/v1',
+          apiKey: 'test-only',
+        },
+        via: 'resolver' as const,
+      }));
+      setInferenceResolver({ resolve });
+      const local = scriptedAI([text('Legacy client default.')]);
+      const routed = scriptedAI([text('Automatic route response.')]);
+      getAI.mockResolvedValue(routed);
+      const routes = mount(
+        createInferenceAssistantAdapters({
+          binding: async () => 'api',
+          status: async () => ({
+            cliStatus: vi.fn(),
+            chatgpt: { status: vi.fn() },
+            apiStatus: async () => ({ configured: true }),
+          }),
+          cli: vi.fn(),
+          chatgpt: vi.fn(),
+          api: local,
+        }),
+      );
+      const threadId = await createThread(routes, ownerA);
+      expect(
+        await events(await send(routes, threadId, ownerA, 'legacy-api')),
+      ).toContainEqual(
+        expect.objectContaining({
+          type: 'done',
+          message: expect.objectContaining({
+            content: 'Automatic route response.',
+          }),
+        }),
+      );
+      expect(resolve).toHaveBeenCalled();
+      expect(getAI).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'routed-api-model' }),
+      );
+      expect(local.offered).toHaveLength(0);
+      expect(routed.offered).toHaveLength(1);
+    });
+
     it('builds the client from the smrt.config ai block', async () => {
       setConfig({
         ai: {

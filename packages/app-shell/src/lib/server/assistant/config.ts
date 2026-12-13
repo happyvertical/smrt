@@ -8,6 +8,7 @@
 // read here only, handed to the provider SDK, and never logged or sent to a
 // browser. The resolver is registered at startup (`installShellInference`),
 // and a saved key invalidates its cache, so the next turn uses it.
+import type { AIClientOptions } from '@happyvertical/ai';
 import {
   type AIProviderClientOptions,
   toAIClientOptions,
@@ -18,8 +19,10 @@ import {
   INFERENCE_PRESETS,
   type InferenceResolver,
   type InferenceTierRequest,
+  inferenceTargetKind,
   resolveInference,
   resolveInferenceTarget,
+  type TrackedAiClientBinding,
 } from '@happyvertical/smrt-core';
 import {
   inferenceUnavailableMessage,
@@ -29,6 +32,7 @@ import {
   ChatGPTSignedOutError,
   inferenceKeyOrigin,
 } from '@happyvertical/smrt-inference/server';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import type { AssistantStatus } from '../../assistant/events.ts';
 import { CHATGPT_ASSISTANT_CLASS, CHATGPT_SETTINGS_HREF } from '../chatgpt.ts';
 import { shellProfile } from '../host.ts';
@@ -98,7 +102,7 @@ export interface AssistantConfigOptions {
   env?: Readonly<Record<string, string | undefined>>;
   /** Inference tier. Default `SMRT_APP_SHELL_ASSISTANT_TIER`, else the tier the assistant prompt declares. */
   tier?: InferenceTierRequest;
-  /** Tests: the resolver the ChatGPT engine asks, instead of the registered one. */
+  /** Tests: use this resolver in place of the registered one during preparation. */
   resolver?: InferenceResolver;
 }
 
@@ -139,12 +143,52 @@ export async function resolveAssistantOptions(
   principal: Principal,
   config: AssistantConfigOptions = {},
 ): Promise<Record<string, unknown>> {
-  // Hosted: the deployment's own key (config, environment) is the operator's,
-  // and hosted inference is not wired (#5194). Only a key the owner saved
-  // answers; with none the assistant is unavailable and says so. Leaving out
-  // `base` is not enough: an app `inference.tiers` binding that names a
-  // provider, or core's own provider-environment fill, would still run on the
-  // operator's key, so the resolved target is checked below.
+  return (await resolveApiTarget(principal, config)).options;
+}
+
+/** Prepare the owner's selected connection or the configured base for tier routing. */
+export async function resolveTrackedAssistantOptions(
+  principal: Principal,
+  config: AssistantConfigOptions,
+  usage: { db: DatabaseInterface; className: string },
+): Promise<{ binding: TrackedAiClientBinding } | { ai: AIClientOptions }> {
+  const { options, source, resolution, bound } = await resolveApiTarget(
+    principal,
+    config,
+    usage,
+  );
+  // Raw target preparation keeps the configured base for a chain or fusion.
+  // The tracked runtime still needs to execute that route's selection policy.
+  if (!bound && inferenceTargetKind(resolution.target) !== 'single')
+    return { ai: options as AIClientOptions };
+  const { getAI } = await import('@happyvertical/ai');
+  const ai = await getAI(options as AIClientOptions);
+  const provider = options.provider ?? options.type;
+  const model = options.model ?? options.defaultModel;
+  return {
+    binding: {
+      ai: ai as unknown as TrackedAiClientBinding['ai'],
+      ...(typeof provider === 'string'
+        ? {
+            label: {
+              provider,
+              ...(typeof model === 'string' ? { model } : {}),
+            },
+          }
+        : {}),
+      ...(source ? { source } : {}),
+    },
+  };
+}
+
+async function resolveApiTarget(
+  principal: Principal,
+  config: AssistantConfigOptions,
+  usage?: { db: DatabaseInterface; className: string },
+) {
+  // Cloud admits only an owner's saved key or a verified hosted binding.
+  // An app tier binding could still fill credentials from the environment
+  // without `base`, so check the resolved target before returning options.
   const hosted = (await shellProfile()) === 'cloud';
   const base = hosted ? undefined : baseOptions(config.env ?? process.env);
   const resolved = await runAs(principal, () =>
@@ -154,7 +198,13 @@ export async function resolveAssistantOptions(
       tenantId: principal.tenantId,
       className: 'AppShellAssistant',
       ...(config.resolver ? { resolver: config.resolver } : {}),
-      usage: { className: 'AppShellAssistant', tenantId: principal.tenantId },
+      // The SDK callback joins the tracked call by ID on the same database.
+      // Standalone calls are recorded directly.
+      usage: {
+        className: 'AppShellAssistant',
+        ...usage,
+        tenantId: principal.tenantId,
+      },
       // The thread is stored in shell.db: no second transcript copy.
       transcript: false,
     }),
@@ -162,7 +212,7 @@ export async function resolveAssistantOptions(
   assertApiKeyOptions(resolved.options);
   if (!resolved.options) throw new AssistantNotConfiguredError();
   if (hosted) await assertCloudTarget(resolved, principal.tenantId);
-  return resolved.options;
+  return { ...resolved, options: resolved.options };
 }
 
 /**

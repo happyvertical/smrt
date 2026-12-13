@@ -439,7 +439,9 @@ the tenant and database the work belongs to.
 client, and every tracked call carries a prompt key, resolved through
 `resolvePrompt` from `smrt-prompts`. A repository check fails when code makes a
 model call outside the tracked client. It has a short allow-list of
-exceptions, each with a written reason.
+exceptions, each with a written reason. A host that has already selected and
+authorized a provider can [bind its initialized client](./inference.md#tracking-a-client-the-host-has-selected)
+to the run without resolving inference a second time.
 
 **Runs need usage tracking.** Opening a run requires usage persistence (usage
 tracking) to be on for the run's database. When it is off, opening a run of

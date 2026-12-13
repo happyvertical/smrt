@@ -5,6 +5,7 @@
 // provider itself is a fake resolver (no network, no containers). NOT
 // exercised: PostgreSQL (the spend reader's tag matching and the required
 // tenancy reads are dialect-specific).
+import type { ChatOptions, UsageEvent } from '@happyvertical/ai';
 import {
   AiUsagePersistenceHandler,
   getAiUsageUserResolver,
@@ -13,6 +14,7 @@ import {
   InferenceUnavailableError,
   setAiUsageUserResolver,
   setInferenceGate,
+  transitionAiRun,
 } from '@happyvertical/smrt-core';
 import {
   FEATURE_INFERENCE_HOSTED,
@@ -39,6 +41,12 @@ import {
   assistantStatus,
   resolveAssistantOptions,
 } from './assistant/config.ts';
+import { resolveAssistantPrompt } from './assistant/guidance.ts';
+import {
+  type AssistantModel,
+  createAiModelFactory,
+  isTrackedAssistantModel,
+} from './assistant/model.ts';
 import {
   CLOUD_MASTER_KEY,
   type CloudHarness,
@@ -51,6 +59,34 @@ import {
   installHostedInferenceGate,
   resetHostedInference,
 } from './hosted-inference.ts';
+import { runAs } from './owner.ts';
+
+const providerSend = vi.hoisted(() => vi.fn());
+vi.mock('@happyvertical/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@happyvertical/ai')>()),
+  getAI: async (options: Record<string, unknown>) => ({
+    async chat(_messages: unknown, request: ChatOptions) {
+      await providerSend(options);
+      const usage = { promptTokens: 2, completionTokens: 1, totalTokens: 3 };
+      const onUsage = options.onUsage as (event: UsageEvent) => Promise<void>;
+      await onUsage({
+        provider: 'openai',
+        model: 'gpt-4o',
+        operation: 'chat',
+        duration: 1,
+        timestamp: new Date(),
+        usage,
+        tags: request.usageTags,
+      });
+      return {
+        content: 'test reply',
+        finishReason: 'stop',
+        model: 'gpt-4o',
+        usage,
+      };
+    },
+  }),
+}));
 
 const GATEWAY = 'https://gateway.example.test/v1';
 const HOSTED_KEY = 'sk-hosted-virtual-key-0123456789';
@@ -316,6 +352,132 @@ describe('the assistant in cloud', () => {
     });
     expect((status as { message: string }).message).toMatch(
       /could not be checked.*own API key/s,
+    );
+  });
+
+  it('rechecks a prepared hosted assistant per send and keeps a verified BYO key independent', async () => {
+    await install();
+    const pro = await plan([FEATURE_INFERENCE_HOSTED], 25_000_000);
+    const user = await h.newUser('bound-assistant@example.test');
+    const { ownerTenantFor } = await import('./accounts.ts');
+    const tenantId = await ownerTenantFor(h.db, {
+      id: user.id,
+      name: 'bound-assistant',
+    });
+    const owner = { id: user.id, tenantId };
+    await subscribe(tenantId, pro.id);
+    const resolve = vi.fn(hostedResolver().resolve);
+    const hosted = await runAs(owner, () =>
+      createAiModelFactory({ ...config, resolver: { resolve } })({
+        principal: owner,
+      }),
+    );
+    const request = {
+      messages: [{ role: 'user' as const, content: 'test prompt' }],
+      tools: [],
+      maxTokens: 10,
+      signal: new AbortController().signal,
+      onText() {},
+    };
+    const sendInRun = async (model: AssistantModel) => {
+      if (!isTrackedAssistantModel(model))
+        throw new Error('Expected a tracked API model');
+      const prompt = await resolveAssistantPrompt({ db: h.db, tenantId });
+      const { run, context } = await model.tracked.openRun({
+        type: 'turn',
+        definitionKey: 'app-shell.assistant.turn',
+        ownerId: owner.id,
+      });
+      await model.bind(prompt, context).complete(request);
+      await transitionAiRun(h.db, run.id, { from: 'running', to: 'done' });
+    };
+    providerSend.mockClear();
+    await runAs(owner, () => sendInRun(hosted));
+    expect(providerSend).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: 'openai',
+        apiKey: HOSTED_KEY,
+        baseUrl: GATEWAY,
+        defaultModel: 'gw-model',
+      }),
+    );
+    const killSwitch = new KillSwitchService({ db: h.db });
+    await killSwitch.set('inference.hosted.enabled', { enabled: false });
+    try {
+      await expect(
+        runAs(owner, () => hosted.complete(request)),
+      ).rejects.toMatchObject({
+        code: 'AI_UNAVAILABLE',
+        reason: 'entitlement',
+        entitlement: { policy: 'kill-switch' },
+      });
+      expect(providerSend).toHaveBeenCalledTimes(1);
+      expect(resolve).toHaveBeenCalledTimes(1);
+      const byo = await runAs(owner, () =>
+        createAiModelFactory({
+          ...config,
+          resolver: {
+            resolve: () => ({
+              tierResolved: 'good',
+              via: 'resolver',
+              target: {
+                provider: 'openai',
+                model: 'byo-model',
+                apiKey: 'test-owner-key',
+                baseUrl: 'https://api.openai.com/v1',
+                source: 'byo',
+              },
+            }),
+          },
+        })({ principal: owner }),
+      );
+      await runAs(owner, () => byo.complete(request));
+      expect(providerSend).toHaveBeenCalledTimes(2);
+      expect(providerSend).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          apiKey: 'test-owner-key',
+          baseUrl: 'https://api.openai.com/v1',
+        }),
+      );
+    } finally {
+      await killSwitch.set('inference.hosted.enabled', { enabled: true });
+    }
+    const usage = (
+      await h.db.query(
+        'SELECT provider, model, operation, tags, total_tokens, estimated_cost FROM _smrt_ai_usage WHERE tenant_id = ?',
+        tenantId,
+      )
+    ).rows.map(({ tags, ...row }) => ({
+      ...row,
+      tags: typeof tags === 'string' ? JSON.parse(tags) : tags,
+    }));
+    expect(usage).toHaveLength(3);
+    expect(usage).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          provider: 'openai',
+          model: 'gpt-4o',
+          operation: 'chat',
+          total_tokens: 3,
+          estimated_cost: expect.closeTo(0.000015, 10),
+          tags: expect.objectContaining({ source: 'hosted', userId: user.id }),
+        }),
+        expect.objectContaining({
+          provider: 'openai',
+          model: 'gw-model',
+          operation: 'blocked',
+          total_tokens: 0,
+          tags: expect.objectContaining({ source: 'hosted', userId: user.id }),
+        }),
+        expect.objectContaining({
+          provider: 'openai',
+          model: 'gpt-4o',
+          operation: 'chat',
+          total_tokens: 3,
+          estimated_cost: expect.closeTo(0.000015, 10),
+          tags: expect.objectContaining({ source: 'byo', userId: user.id }),
+        }),
+      ]),
     );
   });
 

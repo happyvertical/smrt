@@ -45,9 +45,13 @@ features/subscriptions/gate on SQLite, fake resolver), `hooks.server.test.ts`.
   (`getHostedGatewayConfig().baseUrl`). A hosted binding additionally requires
   the registered gate and the standard feature `FEATURE_INFERENCE_HOSTED`
   (`assertHostedInferenceEntitled`: plan grant source + overrides); otherwise it
-  is refused with core's entitlement `InferenceUnavailableError`. There is no
-  silent fallback to another key: a hosted binding that is refused says why.
-  The operator's environment key is still never used.
+  is refused with core's entitlement `InferenceUnavailableError`. API chat,
+  Changes review and workbook planning pass the approved connection and its
+  source to core as a tracked binding. Core checks hosted entitlement and
+  spend again before every bound send and records a blocked usage row for the
+  tenant on denial. A refusal reports the policy to the owner. The operator's
+  environment key is never used. ChatGPT chat and Changes review use their
+  direct sign-in model adapter. Agent CLI turns use external turn accounting.
 - **Messages.** `unavailableBody` names the policy: kill switch ("paused"), no
   plan ("not included in the current plan"), spend cap ("limit has been
   reached", with the reset date), gate error; the plan and cap messages point

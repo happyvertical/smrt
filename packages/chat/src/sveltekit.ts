@@ -46,8 +46,10 @@ import {
 } from './tool-summary.js';
 import {
   type AssistantTurnTracking,
+  bindAssistantAI,
   chatAssistantSystemText,
   chatClientForTracking,
+  getAssistantAiProvenance,
   resolveChatAssistantPrompt,
 } from './turn-tracking.js';
 /**
@@ -111,13 +113,15 @@ import {
   toAIClientOptions,
 } from '@happyvertical/smrt-config';
 import {
+  type AiUsageRecorder,
+  createAiUsageRecorder,
   createTrackedAiClient,
   ObjectRegistry,
   resolveDatabase,
   resolveInferenceTarget,
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
-import { withTenant } from '@happyvertical/smrt-tenancy';
+import { getCurrentTenant, withTenant } from '@happyvertical/smrt-tenancy';
 import {
   getCurrentSessionPermissionContext,
   getRequestScopedDatabase,
@@ -143,6 +147,7 @@ import type {
 } from './assistant-turn-driver.js';
 
 export type * from './assistant-turn-driver.js';
+export { bindAssistantAI } from './turn-tracking.js';
 
 import type { AssistantTurnEvent } from './assistant-turn-events.js';
 import { MAX_CHAT_STREAM_CONTENT_LENGTH } from './chat-stream.js';
@@ -398,7 +403,8 @@ export interface MountAssistantRoutesOptions {
    * throws (including `AIProviderNotConfiguredError` when nothing is
    * configured) answers 503 before anything is written; the error goes to
    * `onError` only. Passing `ai` explicitly as `undefined`/`null` is a mount
-   * error, not a fallback.
+   * error, not a fallback. A host returning a client it has already selected
+   * and authorized for this request can use {@link bindAssistantAI}.
    */
   ai?:
     | Pick<AIInterface, 'chat'>
@@ -774,6 +780,19 @@ async function resolveValue<T>(
 }
 
 let configLoad: Promise<unknown> | undefined;
+const configuredClients = new WeakMap<
+  Request,
+  {
+    principal: AssistantRequestContext['principal'];
+    selection: AssistantRequestContext['selection'];
+    client: Promise<AIInterface>;
+  }
+>();
+
+const routeConfiguredUsage = new WeakMap<
+  object,
+  (db: Awaited<ReturnType<typeof resolveDatabase>>) => void
+>();
 
 /**
  * The default AI factory: the principal's stored inference binding (a
@@ -786,7 +805,27 @@ let configLoad: Promise<unknown> | undefined;
  * reaches `config({ usage: { handlers } })`, not `_smrt_ai_usage`, because a
  * turn's request database does not outlive the turn.
  */
-export async function configuredAssistantAI(
+export function configuredAssistantAI(
+  context: AssistantRequestContext,
+): Promise<AIInterface> {
+  const request = context.event.request;
+  const existing = configuredClients.get(request);
+  if (
+    existing?.principal === context.principal &&
+    existing.selection === context.selection
+  ) {
+    return existing.client;
+  }
+  const client = prepareConfiguredAssistantAI(context);
+  configuredClients.set(request, {
+    principal: context.principal,
+    selection: context.selection,
+    client,
+  });
+  return client;
+}
+
+async function prepareConfiguredAssistantAI(
   context: AssistantRequestContext,
 ): Promise<AIInterface> {
   if (getConfig() === null) {
@@ -828,10 +867,43 @@ export async function configuredAssistantAI(
   // Imported per turn, as the dev routes do: mounting (and SvelteKit's
   // build-time route analysis) never loads a provider SDK.
   const { getAI } = await import('@happyvertical/ai');
-  return getAI({
+  const selectedModel = context.selection?.model;
+  const options = {
     ...resolved.options,
-    ...(context.selection?.model ? { model: context.selection.model } : {}),
+    ...(selectedModel
+      ? { model: selectedModel, defaultModel: selectedModel }
+      : {}),
+  };
+  if (!resolved.bound && !selectedModel) {
+    return getAI(options as Parameters<typeof getAI>[0]);
+  }
+
+  // These are the allowlisted identity fields of the resolved SDK options.
+  // Keep the actual credentialed client and carry only its safe attribution.
+  const provider = resolved.options.type ?? resolved.options.provider;
+  const model =
+    selectedModel ?? resolved.options.defaultModel ?? resolved.options.model;
+  const label =
+    typeof provider === 'string'
+      ? { provider, ...(typeof model === 'string' ? { model } : {}) }
+      : undefined;
+  let record = resolved.options.onUsage as AiUsageRecorder;
+  const ai = await getAI({
+    ...options,
+    onUsage: (event: unknown) => record(event),
   } as Parameters<typeof getAI>[0]);
+  routeConfiguredUsage.set(ai, (db) => {
+    // SDK events join the active call on the turn's database. The settled
+    // run then dispatches usage once, including to configured handlers.
+    record = createAiUsageRecorder({
+      db,
+      tenantId: principal.tenantId,
+      className: 'AssistantRoute',
+      aiConfig: label,
+      tags: resolved.usageTags,
+    });
+  });
+  return bindAssistantAI(ai, { label, source: resolved.source });
 }
 
 /**
@@ -1580,23 +1652,30 @@ export function mountAssistantRoutes(
     const { principal } = context;
     const database = await resolveDatabase(db);
     const step = internalRequests.get(context.event.request) ?? undefined;
+    const provenance = ai ? getAssistantAiProvenance(ai) : undefined;
+    const client = ai ? chatClientForTracking(ai) : undefined;
+    const binding =
+      provenance && client ? { ...provenance, ai: client } : undefined;
+    if (ai && binding) routeConfiguredUsage.get(ai)?.(database);
     const tracked = createTrackedAiClient({
       db: database,
       tenantId: principal.tenantId,
       className: 'AssistantRoute',
       // An external driver's turn makes no call through a client: the
       // engine's turn is recorded as one call of the run (#5005).
-      ...(ai ? { ai: chatClientForTracking(ai) } : {}),
-      // A host-built engine client (a ChatGPT plan) is recorded under its
-      // engine and the model its tier binding chose.
-      ...(selection && selection.engine !== 'api'
-        ? {
-            label: {
-              provider: selection.engine,
-              ...(selection.model ? { model: selection.model } : {}),
-            },
-          }
-        : {}),
+      ...(binding
+        ? { binding }
+        : {
+            ...(client ? { ai: client } : {}),
+            ...(selection && selection.engine !== 'api'
+              ? {
+                  label: {
+                    provider: selection.engine,
+                    ...(selection.model ? { model: selection.model } : {}),
+                  },
+                }
+              : {}),
+          }),
       transcript: false,
     });
     const threadId = String(thread.id);
@@ -2050,19 +2129,38 @@ export function mountAssistantRoutes(
   ): Promise<Response> => {
     const internalTurn = internalRequests.has(context.event.request);
     const transaction = requestTransaction();
+    const { principal } = context;
+    const hosted =
+      prepared.ai && getAssistantAiProvenance(prepared.ai)?.source === 'hosted';
+    const produce =
+      (turnChat: ChatService, turnSetup: TurnSetup) =>
+      (emit: (event: TurnEvent) => void) => {
+        const run = () => pump(start(turnChat, turnSetup))(emit);
+        if (!hosted) return run();
+        const current = getCurrentTenant();
+        if (
+          current?.tenantId === principal.tenantId &&
+          current.userId === principal.userId
+        ) {
+          return run();
+        }
+        return withTenant(
+          { tenantId: principal.tenantId, userId: principal.userId },
+          run,
+        );
+      };
     if (!transaction) {
-      const turn = detached(first, pump(start(chat, setup)));
+      const turn = detached(first, produce(chat, setup));
       void turn.settled.finally(turnEnded);
       return stream(turn.events, prepared.abort, internalTurn);
     }
     const isActive = transaction.isActive;
     if (!runtime || typeof isActive !== 'function') {
-      const turn = detached(first, pump(start(chat, setup)));
+      const turn = detached(first, produce(chat, setup));
       await turn.settled;
       turnEnded();
       return stream(turn.events, prepared.abort, internalTurn);
     }
-    const { principal } = context;
     // The request's authority, frozen before the response returns (an empty
     // set stays empty): the principal's snapshot, else the permissions the
     // request's RLS context published. Always the cap, so the turn runs with
@@ -2171,13 +2269,16 @@ export function mountAssistantRoutes(
             prepared,
             false,
           );
-          for await (const event of start(turnChat, turnSetupInLifetime)) {
+          await produce(
+            turnChat,
+            turnSetupInLifetime,
+          )((event) => {
             if (held.length > 0 || HELD_UNTIL_COMMIT.has(event.type)) {
               held.push(event);
             } else {
               emit(event);
             }
-          }
+          });
         });
         for (const event of held) emit(event);
       } catch (error) {

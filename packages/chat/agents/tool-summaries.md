@@ -23,7 +23,15 @@ api? })` returns `{ resolveTurnDriver, ai }` for `mountAssistantRoutes`. The hos
 reads the authenticated user's stored binding, never `requestContext`. Selection
 and status are cached only for that Request; missing binding selects the existing
 configured API factory. An unavailable/invalid selected engine refuses before
-writing and never falls back to another billing path.
+writing and never falls back to another billing path. The ChatGPT plan and
+a connection selected for the principal by the configured API factory carry
+their safe provenance to turn tracking. The tracked run uses that same client,
+including the per-send hosted authorization check when applicable. The host
+can opt its own authorized request-owned client in with `bindAssistantAI` from
+`@happyvertical/smrt-chat/sveltekit`. Opaque custom clients and unresolved API
+defaults retain their existing tier routing. A ChatGPT host can configure the
+plan adapter's same-provider model fallback; the turn reports the actual
+answering model and the existing fallback execution record.
 
 `createAgentCliTurnDriver({ tool, bind })` adapts `runAgentTurn`. `bind(context)`
 returns the host's MCP endpoint, token mint/revoke, private state directory,

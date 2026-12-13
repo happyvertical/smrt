@@ -108,6 +108,7 @@ import {
   inferenceUsageTags,
   lookupInferenceFusion as lookupInferenceFusionBinding,
   mergeInferenceConfigs,
+  resolveAutoTier,
   resolveInference as resolveInferenceBinding,
   resolveInferenceMode,
 } from './inference.js';
@@ -786,9 +787,12 @@ export class SmrtClass {
     }
   }
 
-  /**
-   * Initialize optional runtime services that are not required for plain ORM reads.
-   */
+  /** Whether runtime initialization may build the ordinary default client. */
+  protected get initializeConfiguredAi(): boolean {
+    return true;
+  }
+
+  /** Initialize optional services that are unnecessary for plain ORM reads. */
   protected async initializeRuntimeServices(): Promise<void> {
     if (this._runtimeServicesInitialized) {
       return;
@@ -814,9 +818,11 @@ export class SmrtClass {
         // resolver) is the lowest-priority declared source, above SMRT_AI_*.
         // Only a block that names a provider counts: a partial block (model,
         // baseUrl or apiKeyEnv alone) behaves exactly like an absent block.
-        const declaredBlock = getAIConfigBlock();
+        const useConfiguredAi = this.initializeConfiguredAi;
+        const declaredBlock = useConfiguredAi ? getAIConfigBlock() : undefined;
         const aiConfigBlock = declaredBlock?.provider ? declaredBlock : null;
         if (
+          useConfiguredAi &&
           !this._ai &&
           (this.options.ai ||
             globalConfig.ai ||
@@ -1302,6 +1308,41 @@ export class SmrtClass {
       this._aiTranscriptClients.set(key, wrapped);
     }
     return wrapped;
+  }
+
+  /** Track an authorized client directly, with its supplied attribution. */
+  protected boundAiRunClient(
+    client: AIClient,
+    target: InferenceTarget,
+    transcript: boolean | undefined,
+    secrets: () => string[],
+  ): AIClient {
+    return this.transcriptClient(
+      // Apply the bound scope around the provider, even when the host
+      // originally obtained it through its own transcript wrapper.
+      this.aiRunTracked(unwrapAiTranscriptClient(client), {
+        provider: target.provider ?? 'unknown',
+        model: target.model ?? 'unknown',
+      }),
+      transcript,
+      { provider: target.provider, model: target.model, secrets },
+    );
+  }
+
+  /** The hosted policy still applies to each send on a preselected client. */
+  protected async enforceBoundAiGate(
+    request: InferenceRequest,
+    target: InferenceTarget,
+  ): Promise<void> {
+    if (!isHostedInferenceTarget(target)) return;
+    await this.enforceHostedInferenceGate(request, {
+      target: { ...target },
+      tierResolved:
+        request.tier === 'auto'
+          ? resolveAutoTier(this.getInferenceConfig())
+          : request.tier,
+      via: 'resolver',
+    });
   }
 
   /**

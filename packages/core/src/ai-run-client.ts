@@ -44,6 +44,11 @@ export interface AiRunClientHooks {
 const TRACKED_METHODS = new Set(['message', 'chat', 'complete']);
 const TRACKED = Symbol.for('@happyvertical/smrt-core:aiRunTracked');
 
+/** A run-tracked client already belongs to another tracking scope. */
+export function isAiRunTrackedClient(client: object): boolean {
+  return (client as Record<symbol, unknown>)[TRACKED] === true;
+}
+
 type Options = Record<string, unknown> & {
   usageTags?: Record<string, string>;
 };
@@ -198,7 +203,7 @@ const wrappers = new WeakMap<object, WeakMap<AiRunClientHooks, object>>();
  */
 export function withAiRunTracking<T>(client: T, hooks: AiRunClientHooks): T {
   if (!client || typeof client !== 'object') return client;
-  if ((client as Record<symbol, unknown>)[TRACKED]) return client;
+  if (isAiRunTrackedClient(client)) return client;
   let byHooks = wrappers.get(client as object);
   const cached = byHooks?.get(hooks);
   if (cached) return cached as T;
