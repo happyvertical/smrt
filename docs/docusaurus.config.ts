@@ -1,6 +1,20 @@
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config } from '@docusaurus/types';
-import { themes as prismThemes } from 'prism-react-renderer';
+import { type PrismTheme, themes as prismThemes } from 'prism-react-renderer';
+
+// Code blocks in dark mode, on the charcoal-gold palette (brand/tokens.json).
+const charcoalCode: PrismTheme = {
+  plain: { color: '#d2c6ba', backgroundColor: '#211b18' },
+  styles: [
+    { types: ['comment', 'prolog'], style: { color: '#9c8f83', fontStyle: 'italic' } },
+    { types: ['keyword', 'operator', 'important'], style: { color: '#f2a817' } },
+    { types: ['function', 'class-name', 'tag', 'selector'], style: { color: '#f8cf7a' } },
+    { types: ['string', 'char', 'attr-value', 'inserted'], style: { color: '#b3c48f' } },
+    { types: ['number', 'boolean', 'constant', 'builtin', 'symbol'], style: { color: '#f0a07c' } },
+    { types: ['property', 'attr-name', 'variable', 'changed'], style: { color: '#e6c9a8' } },
+    { types: ['deleted'], style: { color: '#f28b74' } },
+  ],
+};
 
 const config: Config = {
   title: 'smrt framework',
@@ -90,8 +104,7 @@ const config: Config = {
       title: 'smrt',
       logo: {
         alt: '',
-        src: 'img/smrt-mark-light.svg',
-        srcDark: 'img/smrt-mark-dark.svg',
+        src: 'img/smrt-mark-small.svg',
       },
       items: [
         {
@@ -161,8 +174,11 @@ const config: Config = {
     },
 
     prism: {
-      theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      theme: {
+        ...prismThemes.github,
+        plain: { ...prismThemes.github.plain, backgroundColor: '#fcf6ea' },
+      },
+      darkTheme: charcoalCode,
       additionalLanguages: ['bash', 'json', 'typescript', 'javascript'],
     },
 

@@ -65,12 +65,34 @@ for (const scheme of ['light', 'dark']) {
   });
 }
 
-test('the glasses stand clear of the ground in every coloured logo', () => {
-  for (const scheme of ['light', 'dark']) {
-    const svg = read(`brand/logo/smrt-mark-${scheme}.svg`);
-    const strokes = [...svg.matchAll(/stroke="(#[0-9a-f]{6})"/g)].map((match) => match[1]);
-    const best = Math.max(...strokes.map((c) => contrast(rgb(c), rgb(tokens[scheme].bg))));
-    assert.ok(best >= 4.5, `${scheme} glasses are ${best.toFixed(2)}`);
+test('the ember line keeps the glasses clear of light and dark grounds', () => {
+  const { ember, glasses } = tokens.flame;
+  for (const [name, color] of [
+    ['black frame', glasses],
+    ...['light', 'dark'].flatMap((scheme) =>
+      ['bg', 'surface'].map((ground) => [`${scheme} ${ground}`, tokens[scheme][ground]]),
+    ),
+  ]) {
+    const ratio = contrast(rgb(ember), rgb(color));
+    assert.ok(ratio >= 3, `ember on ${name} is ${ratio.toFixed(2)}`);
+  }
+  // One drawing for both grounds, line first and black on top.
+  for (const file of ['smrt-mark', 'smrt-mark-small', 'smrt-lockup-light', 'smrt-lockup-dark']) {
+    const strokes = [...read(`brand/logo/${file}.svg`).matchAll(/stroke="(#[0-9a-f]{6})"/g)];
+    assert.deepEqual(strokes.map((match) => match[1]), [ember, glasses], file);
+  }
+});
+
+test('docs code blocks in dark mode are on the palette and readable', () => {
+  const config = read('docs/docusaurus.config.ts');
+  const theme = config.slice(config.indexOf('const charcoalCode'), config.indexOf('\n};'));
+  const ground = /backgroundColor: '([^']+)'/.exec(theme)[1];
+  assert.equal(ground, tokens.dark.surface);
+  const colors = [...theme.matchAll(/ color: '([^']+)'/g)].map((match) => match[1]);
+  assert.ok(colors.length >= 8);
+  for (const color of colors) {
+    const ratio = contrast(rgb(color), rgb(ground));
+    assert.ok(ratio >= 4.5, `${color} is ${ratio.toFixed(2)}`);
   }
 });
 

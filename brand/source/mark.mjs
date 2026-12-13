@@ -6,15 +6,14 @@ const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), '
 const outlines = read('./outlines.json');
 export const tokens = read('../tokens.json');
 
-export const CREAM = tokens.dark.heading;
-const { outer, inner, glasses } = tokens.flame;
+const { outer, inner, glasses, ember } = tokens.flame;
 
 const OUTER =
   'M64 5c-3 18-15 26-13 43-9-5-13-13-13-22C20 43 15 62 22 82c7 22 23 37 42 41 22-4 39-21 43-43 3-17-3-32-18-45 2 11 0 18-6 25C84 36 75 19 64 5Z';
 const INNER =
   'M64 45c-2 15-14 22-13 38-5-4-8-9-9-15-7 10-8 20-4 30 5 12 14 20 26 23 13-3 23-12 27-25 3-11 0-20-8-29 0 7-2 12-6 16 1-16-5-27-13-38Z';
 
-/** The glasses; `grow` widens every stroke, for an outline drawn underneath. */
+/** The glasses; `grow` changes every stroke's width, for an outline drawn underneath. */
 const frames = (stroke, { grow = 0 } = {}) =>
   `<g fill="none" stroke="${stroke}" stroke-linecap="round" stroke-linejoin="round">` +
   `<path stroke-width="${8 + grow}" d="M7 63c12-4 27-5 43-1M78 62c16-4 31-3 43 1"/>` +
@@ -24,17 +23,14 @@ const frames = (stroke, { grow = 0 } = {}) =>
 
 const flame = `<path fill="${outer}" d="${OUTER}"/><path fill="${inner}" d="${INNER}"/>`;
 
-/** How the glasses are drawn on dark grounds. Light grounds always use `plain`. */
-export const GLASSES = {
-  plain: () => flame + frames(glasses),
-  // A cream line around the black glasses.
-  outline: () => flame + frames(CREAM, { grow: 5 }) + frames(glasses),
-  // Cream glasses throughout.
-  cream: () => flame + frames(CREAM),
-};
+/**
+ * The mark in its 128 unit box: black glasses with an ember line all round, so the one drawing
+ * stands clear of light and dark grounds.
+ */
+export const mark = flame + frames(ember, { grow: 4 }) + frames(glasses, { grow: -1 });
 
-/** The mark in its 128 unit box. */
-export const mark = (scheme, { dark }) => GLASSES[scheme === 'dark' ? dark : 'plain']();
+/** For 32 px and below, where the ember line of `mark` blurs away: a heavier line and frame. */
+export const smallMark = flame + frames(ember, { grow: 8 }) + frames(glasses);
 
 /** One colour: a solid flame, with a gap that keeps the glasses clear of it. */
 export const monoMark = (color) =>
@@ -74,7 +70,7 @@ export const tileColors = (scheme) => {
 };
 
 /** Icon tile in a 100 unit box. `bleed` drops the corners and border. */
-export const tile = (scheme, { dark, bleed = false, flameScale = bleed ? 0.64 : 0.7 }) => {
+export const tile = (scheme, { art = mark, bleed = false, flameScale = bleed ? 0.64 : 0.7 } = {}) => {
   const { fill, border } = tileColors(scheme);
   const at = (100 - flameScale * 100) / 2;
   return (
@@ -82,7 +78,7 @@ export const tile = (scheme, { dark, bleed = false, flameScale = bleed ? 0.64 : 
     (bleed
       ? ''
       : `<rect x="2.5" y="2.5" width="95" height="95" rx="17.5" fill="none" stroke="${border}" stroke-width="5"/>`) +
-    `<g transform="translate(${at.toFixed(2)} ${at.toFixed(2)}) scale(${(flameScale * 0.78125).toFixed(5)})">${mark(scheme, { dark })}</g>`
+    `<g transform="translate(${at.toFixed(2)} ${at.toFixed(2)}) scale(${(flameScale * 0.78125).toFixed(5)})">${art}</g>`
   );
 };
 
@@ -95,22 +91,22 @@ const ground = (scheme, w, h) => {
   );
 };
 
-export const avatar = (scheme, { dark }) => {
+export const avatar = (scheme) => {
   const t = tokens[scheme];
   return svg(
     480,
     480,
     `${ground(scheme, 480, 480)}<circle cx="240" cy="240" r="176" fill="${t.surface}" fill-opacity="0.82" stroke="${t['card-border']}" stroke-width="2"/>` +
-      `<g transform="translate(120 120) scale(1.875)">${mark(scheme, { dark })}</g>`,
+      `<g transform="translate(120 120) scale(1.875)">${mark}</g>`,
   );
 };
 
-export const shareCard = (scheme, { dark, domain = 'domain' }) => {
+export const shareCard = (scheme, { domain = 'domain' } = {}) => {
   const t = tokens[scheme];
   return svg(
     1200,
     630,
-    `${ground(scheme, 1200, 630)}<g transform="translate(197.34 108) scale(1.953125)">${mark(scheme, { dark })}</g>` +
+    `${ground(scheme, 1200, 630)}<g transform="translate(197.34 108) scale(1.953125)">${mark}</g>` +
       words('wordmark', { x: 467.34, y: 308, size: 245, fill: t.heading }) +
       words('line', { x: 600, y: 478, size: 38, fill: t.text, anchor: 'middle' }) +
       words(domain, { x: 600, y: 552, size: 22, fill: t.muted, anchor: 'middle' }),

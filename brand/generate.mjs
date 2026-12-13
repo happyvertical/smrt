@@ -9,20 +9,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   avatar,
-  CREAM,
   LOCKUP,
   lockup,
   mark,
   monoMark,
   shareCard,
+  smallMark,
   svg,
   tile,
   tileColors,
   tokens,
 } from './source/mark.mjs';
-
-// How the glasses are drawn on dark grounds: 'cream' or 'outline' (see source/mark.mjs).
-const dark = 'cream';
 
 const brand = dirname(fileURLToPath(import.meta.url));
 const root = dirname(brand);
@@ -59,37 +56,44 @@ function ico(entries) {
   return Buffer.concat([header, ...entries.map((entry) => entry.data)]);
 }
 
-// --- Logo set. light is for light grounds, dark for dark ones; mono is black, mono-reversed white.
-const variants = {
-  light: [mark('light', { dark }), tokens.light.heading],
-  dark: [mark('dark', { dark }), CREAM],
+// --- Logo set. The mark is one drawing for every ground; only the wordmark's colour changes. mono is
+// black, mono-reversed white.
+const logo = async (name, markup, width) => {
+  write(join(brand, 'logo', `${name}.svg`), markup);
+  write(join(brand, 'logo', 'png', `${name}.png`), await png(markup, width));
+};
+const lockups = {
+  light: [mark, tokens.light.heading],
+  dark: [mark, tokens.dark.heading],
   mono: [monoMark('#000000'), '#000000'],
   'mono-reversed': [monoMark('#ffffff'), '#ffffff'],
 };
-for (const [name, [art, ink]] of Object.entries(variants)) {
-  const markSvg = svg(128, 128, art);
-  const lockupSvg = svg(LOCKUP.width, LOCKUP.height, lockup(art, ink));
-  write(join(brand, 'logo', `smrt-mark-${name}.svg`), markSvg);
-  write(join(brand, 'logo', `smrt-lockup-${name}.svg`), lockupSvg);
-  write(join(brand, 'logo', 'png', `smrt-mark-${name}.png`), await png(markSvg, 512));
-  write(join(brand, 'logo', 'png', `smrt-lockup-${name}.png`), await png(lockupSvg, 1452));
+for (const [name, [art, ink]] of Object.entries(lockups)) {
+  const markup = svg(LOCKUP.width, LOCKUP.height, lockup(art, ink));
+  await logo(`smrt-lockup-${name}`, markup, 1452);
+}
+await logo('smrt-mark', svg(128, 128, mark), 512);
+write(join(brand, 'logo', 'smrt-mark-small.svg'), svg(128, 128, smallMark));
+for (const name of ['mono', 'mono-reversed']) {
+  await logo(`smrt-mark-${name}`, svg(128, 128, lockups[name][0]), 512);
 }
 
-// --- Icons. The SVG favicon follows the viewer's scheme; fixed PNGs use the light tile, where the
-// flame is drawn exactly as the owner's original.
-const icon = (scheme) => svg(100, 100, tile(scheme, { dark }));
+// --- Icons. The SVG favicon follows the viewer's scheme; fixed PNGs use the light tile. Browser tabs
+// draw at 16 to 32 px, so the favicons use the small mark.
+const icon = (scheme, options) => svg(100, 100, tile(scheme, options));
+const tab = { art: smallMark };
 write(join(brand, 'icons', 'icon-light.svg'), icon('light'));
 write(join(brand, 'icons', 'icon-dark.svg'), icon('dark'));
 const favicon = svg(
   100,
   100,
   '<style>.d{display:none}@media(prefers-color-scheme:dark){.d{display:inline}.l{display:none}}</style>' +
-    `<g class="l">${tile('light', { dark })}</g><g class="d">${tile('dark', { dark })}</g>`,
+    `<g class="l">${tile('light', tab)}</g><g class="d">${tile('dark', tab)}</g>`,
 );
 write(join(brand, 'icons', 'favicon.svg'), favicon);
 const small = [];
 for (const size of [16, 32, 48]) {
-  const data = await png(icon('light'), size);
+  const data = await png(icon('light', size <= 32 ? tab : undefined), size);
   small.push({ size, data });
   write(join(brand, 'icons', `favicon-${size}.png`), data);
 }
@@ -97,17 +101,17 @@ write(join(brand, 'icons', 'favicon.ico'), ico(small));
 for (const size of [192, 512]) {
   write(join(brand, 'icons', `icon-${size}.png`), await png(icon('light'), size));
 }
-const bleed = (flameScale) => svg(100, 100, tile('light', { dark, bleed: true, flameScale }));
+const bleed = (flameScale) => svg(100, 100, tile('light', { bleed: true, flameScale }));
 write(join(brand, 'icons', 'apple-touch-icon.png'), await png(bleed(0.64), 180));
 // Maskable: the whole flame stays inside the safe circle (radius 40%).
 write(join(brand, 'icons', 'icon-maskable-512.png'), await png(bleed(0.56), 512));
 
 // --- Avatar and share cards.
 for (const scheme of ['light', 'dark']) {
-  write(join(brand, 'avatar', `smrt-avatar-${scheme}.svg`), avatar(scheme, { dark }));
-  write(join(brand, 'avatar', `smrt-avatar-${scheme}.png`), await png(avatar(scheme, { dark }), 1024));
-  write(join(brand, 'share', `smrt-og-${scheme}.svg`), shareCard(scheme, { dark }));
-  write(join(brand, 'share', `smrt-og-${scheme}.png`), await png(shareCard(scheme, { dark }), 1200));
+  write(join(brand, 'avatar', `smrt-avatar-${scheme}.svg`), avatar(scheme));
+  write(join(brand, 'avatar', `smrt-avatar-${scheme}.png`), await png(avatar(scheme), 1024));
+  write(join(brand, 'share', `smrt-og-${scheme}.svg`), shareCard(scheme));
+  write(join(brand, 'share', `smrt-og-${scheme}.png`), await png(shareCard(scheme), 1200));
 }
 
 // --- Palette as CSS variables.
@@ -131,8 +135,7 @@ const copies = {
   'icons/icon-192.png': join(docs, 'img', 'icon-192.png'),
   'icons/icon-512.png': join(docs, 'img', 'icon-512.png'),
   'icons/icon-maskable-512.png': join(docs, 'img', 'icon-maskable-512.png'),
-  'logo/smrt-mark-light.svg': join(docs, 'img', 'smrt-mark-light.svg'),
-  'logo/smrt-mark-dark.svg': join(docs, 'img', 'smrt-mark-dark.svg'),
+  'logo/smrt-mark-small.svg': join(docs, 'img', 'smrt-mark-small.svg'),
   'share/smrt-og-light.png': join(docs, 'img', 'smrt-social-card.png'),
 };
 for (const [from, to] of Object.entries(copies)) {
@@ -161,4 +164,4 @@ write(
 write(join(kitchen, 'icon.png'), await png(icon('light'), 128));
 write(join(kitchen, 'logo.png'), await png(icon('light'), 512));
 
-console.log(`smrt brand assets written (glasses on dark: ${dark})`);
+console.log('smrt brand assets written');

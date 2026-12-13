@@ -40,22 +40,21 @@ repository.
 
 | File | Use |
 | --- | --- |
-| `logo/smrt-lockup-{variant}.svg` | Flame and name. The default |
-| `logo/smrt-mark-{variant}.svg` | The flame alone, where the name is already nearby |
-| `logo/png/` | The same at 1452 px and 512 px wide, transparent |
+| `logo/smrt-lockup-{light,dark}.svg` | Flame and name, for light or dark grounds. The default |
+| `logo/smrt-mark.svg` | The flame alone, on any ground, where the name is already nearby |
+| `logo/smrt-mark-small.svg` | The flame at 32 px and below |
+| `logo/smrt-{lockup,mark}-mono.svg` | Black, for one-colour print |
+| `logo/smrt-{lockup,mark}-mono-reversed.svg` | White, for one colour on dark |
+| `logo/png/` | Lockups 1452 px wide, marks 512 px wide, transparent |
 
-| Variant | Ground |
-| --- | --- |
-| `light` | Light |
-| `dark` | Dark. The glasses are cream, because black ones disappear |
-| `mono` | Black, for one-colour print |
-| `mono-reversed` | White, for one colour on dark |
+The glasses are black with an ember line all round, so one flame works on light
+and dark. Only the wordmark changes colour. The small flame has a heavier line
+and frame, because the ember line blurs away at 16 px on dark.
 
 - Keep clear space of a quarter of the flame's height on every side.
-- Minimum height: 24 px for the lockup, 16 px for the flame. Below 24 px the
-  glasses close up.
+- Minimum height: 24 px for the lockup, 16 px for the small flame.
 - The flame keeps its orange and yellow in every theme. Do not recolour,
-  stretch, rotate or outline it, or put the light version on a dark ground.
+  stretch, rotate or outline it, or put the light lockup on a dark ground.
 - Do not retype the name. The wordmark is Space Grotesk 700 as outlines, so no
   font is needed.
 
@@ -86,7 +85,10 @@ variables.
 | `accent` | `#8a5300` | `#f2a817` |
 | `accent-soft` | `#8a5300` | `#f8cf7a` |
 
-The flame is `#e8502a` and `#f9bf2b`. It is art, not a text or button colour.
+The flame is `#e8502a` and `#f9bf2b`, with `#0d100d` frames and an ember
+`#c2410c` line. These are art, not text or button colours. The line is at least
+3.2:1 on every `bg` and `surface` above and 3.7:1 against the frames; WCAG asks
+3:1 for graphics.
 
 Lowest contrast of each text colour on `bg` and `surface` (WCAG AA is 4.5):
 
@@ -99,7 +101,7 @@ Lowest contrast of each text colour on `bg` and `surface` (WCAG AA is 4.5):
 | accent-soft | 5.4 | 11.5 |
 | button text on button | 7.7 | 7.6 |
 
-`scripts/brand-assets.test.mjs` keeps these at AA. The light button border is
+`scripts/brand-assets.test.mjs` checks all of these. The light button border is
 2.7:1 against the page, so never mark a button by its border alone.
 
 This palette is for smrt's own brand surfaces. It is not the default theme that
