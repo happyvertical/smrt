@@ -19,7 +19,6 @@ import {
   INFERENCE_PRESETS,
   type InferenceResolver,
   type InferenceTierRequest,
-  inferenceTargetKind,
   resolveInference,
   resolveInferenceTarget,
   type TrackedAiClientBinding,
@@ -152,15 +151,13 @@ export async function resolveTrackedAssistantOptions(
   config: AssistantConfigOptions,
   usage: { db: DatabaseInterface; className: string },
 ): Promise<{ binding: TrackedAiClientBinding } | { ai: AIClientOptions }> {
-  const { options, source, resolution, bound } = await resolveApiTarget(
+  const { options, source, bound } = await resolveApiTarget(
     principal,
     config,
     usage,
   );
-  // Raw target preparation keeps the configured base for a chain or fusion.
-  // The tracked runtime still needs to execute that route's selection policy.
-  if (!bound && inferenceTargetKind(resolution.target) !== 'single')
-    return { ai: options as AIClientOptions };
+  // The configured base is still eligible for prompt-specific tier routing.
+  if (!bound) return { ai: options as AIClientOptions };
   const { getAI } = await import('@happyvertical/ai');
   const ai = await getAI(options as AIClientOptions);
   const provider = options.provider ?? options.type;

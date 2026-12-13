@@ -18,11 +18,11 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   `chatgpt`, `claude-code`, `codex`) at `best`, using chat's public
   `runWorkflowStepTurn`. Each attempt opens a tool-free child turn, linked by
   a handoff; calls/usage roll into the workflow budget and retain its fence.
-  ChatGPT and API planning pass the owner's resolved connection as a core
-  tracked binding. The planning prompt still supplies usage tags and budgets.
-  A failed bound call returns to the import's recovery path without selecting
-  a second provider. A configured API chain or fusion runs through core's
-  tier routing. ChatGPT planning with no reported token count is uncosted.
+  ChatGPT planning and API planning with a selected target pass the owner's
+  connection as a core tracked binding. The planning prompt supplies usage
+  tags and budgets. A failed bound call returns to the import's recovery path.
+  An unbound API request uses core's prompt-specific tier routing with the
+  configured base. ChatGPT planning with no reported token count is uncosted.
   External CLI calls record reported tokens or uncosted reserved usage
   through the external turn tracker.
   CLI planning uses `/mcp?scope=import-plan`: empty catalog, all calls rejected

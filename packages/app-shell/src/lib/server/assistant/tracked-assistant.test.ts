@@ -178,6 +178,38 @@ describe('the production factory (#5005)', () => {
     expect(isTrackedAssistantModel(model)).toBe(true);
   });
 
+  it('honors a prompt-specific denial after preparing an unbound API base', async () => {
+    const originalResolver = getInferenceResolver();
+    const resolve = vi.fn<InferenceResolver['resolve']>(({ promptKey }) => ({
+      via: 'resolver',
+      tierResolved: 'good',
+      target: {},
+      ...(promptKey === ASSISTANT_PROMPT_KEY
+        ? { mode: 'off', unavailable: 'off' }
+        : {}),
+    }));
+    setInferenceResolver({ resolve });
+    providerSend.mockClear();
+    try {
+      await runAs(h.owner, async () => {
+        const model = await createAiModelFactory({
+          env: { ANTHROPIC_API_KEY: 'test-base-key' },
+        })({ principal: h.owner });
+        expect(resolve).toHaveBeenCalledTimes(1);
+        expect(resolve.mock.calls[0]?.[0].promptKey).toBeUndefined();
+        const { stop } = await drive({ principal: h.owner, model });
+        expect(providerSend).not.toHaveBeenCalled();
+        expect(stop).toBe('error');
+        expect(resolve).toHaveBeenLastCalledWith(
+          expect.objectContaining({ promptKey: ASSISTANT_PROMPT_KEY }),
+          expect.anything(),
+        );
+      });
+    } finally {
+      setInferenceResolver(originalResolver);
+    }
+  });
+
   it('routes a configured chain through its candidate instead of binding the base client', async () => {
     const originalResolver = getInferenceResolver();
     const resolve = vi.fn<InferenceResolver['resolve']>(() => ({
