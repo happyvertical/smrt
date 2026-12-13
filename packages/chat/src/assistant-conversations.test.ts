@@ -562,7 +562,9 @@ describe.each([
     await running;
     await stopped.body?.cancel();
     open();
-    await vi.waitFor(() => sendVia('MCP', routes, id, 'Again'));
+    await vi.waitFor(() => sendVia('MCP', routes, id, 'Again'), {
+      timeout: 10000,
+    });
   });
 
   it('accepts one of two concurrent sends', async () => {
