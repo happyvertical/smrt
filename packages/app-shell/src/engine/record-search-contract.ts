@@ -85,6 +85,19 @@ export function recordLabelFields(fields: Record<string, FieldDef>): string[] {
   ].map(([name]) => name);
 }
 
+export function defaultRecordSearchField(
+  fields: Record<string, FieldDef>,
+  names = Object.keys(fields),
+): string | undefined {
+  const options = names.filter(
+    (name) => Object.hasOwn(fields, name) && isRecordSearchField(fields[name]),
+  );
+  return (
+    recordLabelFields(fields).find((name) => options.includes(name)) ??
+    options[0]
+  );
+}
+
 export function displayRecordLabel(
   fields: Record<string, FieldDef>,
   record: SearchRecord,

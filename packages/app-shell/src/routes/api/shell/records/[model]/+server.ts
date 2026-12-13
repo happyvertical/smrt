@@ -28,11 +28,16 @@ import { hostFor } from '#lib/server/host.js';
 import {
   callerOf,
   guarded,
+  HttpError,
   ident,
   json,
   principalOfCaller,
   readJson,
 } from '#lib/server/http.js';
+import {
+  recordSearchFromUrl,
+  runRecordSearch,
+} from '#lib/server/record-search.js';
 import { orderRows } from '#lib/ui/columns.js';
 import { FILTER_SCAN_LIMIT, matchLink } from '#lib/ui/related.js';
 import type { RequestHandler } from './$types';
@@ -42,7 +47,23 @@ export const OPTIONS: RequestHandler = (event) => guestPreflight(event);
 export const GET: RequestHandler = guarded(async (event) => {
   const who = await callerOf(event, { allowGuest: true });
   const model = ident(event.params.model, 'model');
-  const field = event.url.searchParams.get('field');
+  const params = event.url.searchParams;
+  if (params.has('search')) {
+    if (who.kind === 'guest')
+      throw new HttpError(403, 'Record search is unavailable to this caller.');
+    const input = recordSearchFromUrl(params);
+    return json(
+      await runRecordSearch(
+        async () => {
+          const host = await hostFor('live');
+          return { host, caller: await principalOfCaller(who, host.def) };
+        },
+        model,
+        input,
+      ),
+    );
+  }
+  const field = params.get('field');
   if (who.kind === 'guest') {
     const limit = Math.min(
       GUEST_MAX_LIST_LIMIT,

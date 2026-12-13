@@ -1,9 +1,12 @@
 // Related records: the records route filtered by a link field.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../lib/objects/App.ts';
 import { getHost } from '../lib/server/host.ts';
+import { createShellMcpServer } from '../lib/server/mcp-server.ts';
 import { runAs } from '../lib/server/owner.ts';
+import { callTool, toolsFor } from '../lib/server/policy.ts';
+import { LIVE_SCOPE } from '../lib/server/target.ts';
 import {
   applyWaiting,
   openShell,
@@ -212,7 +215,8 @@ it('loads a URL-backed search in the real shell, without the capped browse fetch
         },
       } as never);
     };
-    expect(await load(params)).toMatchObject({
+    const page = await load(params);
+    expect(page).toMatchObject({
       rows: [{ title: 'Work %_job', number: 1, client: ada.id }],
       search: {
         total: 26,
@@ -222,11 +226,132 @@ it('loads a URL-backed search in the real shell, without the capped browse fetch
       filter: { field: 'client', id: ada.id },
       searchError: null,
     });
+    const restParams = new URLSearchParams(params);
+    restParams.set('search', '1');
+    const rest = () =>
+      recordsRoute.GET(event(h.owner, 'Dispatch', `?${restParams}`));
+    const server = createShellMcpServer();
+    const principal = { ...h.owner, kind: 'human', scopes: [] };
+    const invokeSearch = (args: Record<string, unknown>) =>
+      server.callTool({
+        name: 'dispatch_search',
+        arguments: args,
+        principal,
+      } as never);
+    const mcpArgs = {
+      query: '%_JOB',
+      field: 'title',
+      page: 2,
+      sort: { field: 'number', direction: 'desc' },
+      where: { field: 'client', id: ada.id },
+    };
+    expect(
+      (await server.listTools({ principal } as never)).find(
+        (tool) => tool.name === 'dispatch_search',
+      ),
+    ).toMatchObject({ annotations: { readOnlyHint: true } });
+    const secondPage = await rest();
+    expect(secondPage.status).toBe(200);
+    const result = await secondPage.json();
+    expect(result).toEqual({
+      rows: (page as { rows: unknown }).rows,
+      references: (page as { references: unknown }).references,
+      total: 26,
+      page: 2,
+    });
+    expect((await invokeSearch(mcpArgs)).structuredContent).toEqual(result);
+    expect(
+      (await callTool(h.owner, 'dispatch_search', mcpArgs)).structuredContent,
+    ).toEqual(result);
+    const defaults = await recordsRoute.GET(
+      event(h.owner, 'Dispatch', '?search=1&q=job'),
+    );
+    expect(defaults.status).toBe(200);
+    const firstPage = await defaults.json();
+    expect(firstPage).toMatchObject({ page: 1, total: 27 });
+    expect(firstPage.rows).toHaveLength(25);
+    expect((await invokeSearch({ query: 'job' })).structuredContent).toEqual(
+      firstPage,
+    );
+
+    for (const invalid of [
+      '?search=0&q=job',
+      '?search=1&search=1&q=job',
+      '?search=1&q=job&q=duplicate',
+      '?search=1&q=job&limit=2',
+      '?search=1&q=job&locale=en--US',
+      '?search=1&q=job&sort=title:bad',
+      '?search=1&q=job&where=title:wrong',
+      '?search=1&q=job&page=0',
+    ]) {
+      const refused = await recordsRoute.GET(
+        event(h.owner, 'Dispatch', invalid),
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({ error: 'Invalid record search.' });
+    }
+    for (const invalid of [
+      { query: 'job', limit: 2 },
+      { query: 'job', page: '2' },
+      { query: 'job', sort: { field: 'title', direction: 'desc', extra: 1 } },
+      { query: 'job', where: { field: 'title', id: 'wrong' } },
+    ]) {
+      expect(await invokeSearch(invalid)).toMatchObject({
+        isError: true,
+        structuredContent: { error: 'Invalid record search.' },
+      });
+    }
+    const failed = vi
+      .spyOn(host, 'searchRecords')
+      .mockRejectedValue(new Error('fixture driver diagnostics'));
+    try {
+      const response = await rest();
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        error: 'Could not complete the record search.',
+      });
+      expect(await invokeSearch(mcpArgs)).toMatchObject({
+        isError: true,
+        structuredContent: { error: 'Could not complete the record search.' },
+      });
+    } finally {
+      failed.mockRestore();
+    }
+
     params.set('searchField', 'constructor');
     expect(await load(params)).toMatchObject({
       rows: [],
       search: null,
       searchError: 'invalid',
     });
+    await host.execute(
+      owner,
+      {
+        type: 'addMethod',
+        model: 'Dispatch',
+        name: 'search',
+        method: { description: 'Existing custom search', code: 'return 1;' },
+      },
+      { author: 'test', approved: true },
+    );
+    const listed = await server.listTools({ principal } as never);
+    expect(
+      listed.find((tool) => tool.name === 'dispatch_search')?.description,
+    ).toBe('Execute search action on Dispatch');
+    expect(
+      listed.find((tool) => tool.name === 'dispatch_search_records'),
+    ).toMatchObject({ annotations: { readOnlyHint: true } });
+    expect(
+      (await callTool(h.owner, 'dispatch_search_records', mcpArgs))
+        .structuredContent,
+    ).toEqual(result);
+    const cardTools = await toolsFor(h.owner, {
+      ...LIVE_SCOPE,
+      reviseCardId: 'fixture',
+    });
+    expect(cardTools.map((tool) => tool.name)).toContain(
+      'dispatch_search_records',
+    );
+    expect(cardTools.map((tool) => tool.name)).not.toContain('dispatch_search');
   });
 });

@@ -115,6 +115,7 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `GET /api/shell/approvals?status=` | | `{ approvals: ApprovalView[], pending }`; `status` is `pending`, `approved`, `denied` or `failed` |
 | `POST /api/shell/approvals/<id>` | `{ approve: boolean }` | `{ id, status: 'approved'\|'denied'\|'failed', result?, error? }`; 404 unknown, 409 already decided |
 | `GET /api/shell/records/<Model>?limit=` | | `{ records: object[] }` |
+| `GET /api/shell/records/<Model>?search=1&q=<value>` | | Exact search page `{ rows, references, total, page }` with at most 25 rows. Optional `searchField`, one-based `page`, `sort=field:asc\|desc`, `where=field:id`, and `locale`. |
 | `GET /api/shell/records/<Model>?field=&equals=&limit=` | | The related records of one record: `{ records, total, truncated }` for the rows whose link field equals the id (`records` newest first by the model's main date field, else creation time, capped at `limit`; `total` counts matches among the first 1000 rows, `truncated` when that scan hit its limit). Owner only, one named copy; no new SQL |
 | `POST /api/shell/records/<Model>` | the record's fields | 201 the record |
 | `GET /PUT /api/shell/records/<Model>/<id>` | PUT: changed fields | the record |
@@ -138,6 +139,15 @@ as tie-breakers, followed by record ID. Reference columns sort by labels the
 caller can read and use the ID when there is no readable target. When search
 exceeds its runtime or ranking limits, the page shows an error and leaves the
 search available to retry.
+
+For REST search, use `search=1` with the search parameters above. The MCP
+catalog lists `<model>_search` for each app-owned model the caller can search.
+If a custom tool already uses that name, the search tool uses
+`<model>_search_records`. MCP accepts `query`, optional `field`, `page`, `locale`,
+`sort: { field, direction }`, and `where: { field, id }`. Both default to the
+visible label/text field when available, page 1, the model's default sort,
+and English collation. Both restrict search to the owner's or staff caller's
+readable records. Guests can still browse under their existing grants.
 
 The model page keeps its capped browse list and uses the shared DataTable for
 explicit searches. When updating the browse table under #6168, preserve the

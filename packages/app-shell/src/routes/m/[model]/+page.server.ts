@@ -14,10 +14,10 @@ import {
 } from '#lib/ui/record-search.js';
 import { parseLinkParam } from '#lib/ui/related.js';
 import {
+  defaultRecordSearchField,
   RECORD_SEARCH_QUERY_LENGTH,
   type RecordSearchInput,
   type RecordSearchResult,
-  recordLabelFields,
 } from '../../../engine/record-search-contract.ts';
 import type { PageServerLoad } from './$types';
 
@@ -35,11 +35,8 @@ export const load: PageServerLoad = async (event) => {
   // `?where=field:id` shows only the records linked to one other record.
   const link = parseLinkParam(url.searchParams.get('where'), info);
   const options = recordSearchOptions(info);
-  const preferred = recordLabelFields(info.fields).find((name) =>
-    options.some((option) => option.name === name),
-  );
-  const defaultField =
-    options.find((option) => option.name === preferred) ?? options[0];
+  const preferred = defaultRecordSearchField(info.fields, info.ownFields);
+  const defaultField = options.find((option) => option.name === preferred);
   const searchField = url.searchParams.get('searchField');
   const selected =
     searchField === null
