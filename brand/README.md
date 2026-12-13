@@ -32,7 +32,7 @@ claim speed, adoption or savings without a source.
 
 ## Address
 
-`smrt.happyvertical.com` is the address to print. `s-m-r-t.dev` forwards to it.
+`smrt.happyvertical.com` is the address to print, as the owner decided. `s-m-r-t.dev` forwards to it.
 `happyvertical.github.io/smrt/` hosts the reference docs built from this
 repository.
 
