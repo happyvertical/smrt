@@ -50,14 +50,18 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const PREPARED_ASSISTANT_BINDING = 'packages/app-shell/src/lib/server/assistant/config.ts';
+
 /**
- * Files (or, with a trailing `/`, directories) that may make a model call
- * outside the tracked client, each with its reason. Image generation and
+ * Files (or, with a trailing `/`, directories) with documented exceptions.
+ * The prepared assistant binding may construct a client only. Image generation and
  * vision are not text calls: the tracked client covers `chat`, `message`,
  * `complete` and `stream`, so the sites that only generate or read images are
  * listed until it covers them.
  */
 export const ALLOWED = {
+  [PREPARED_ASSISTANT_BINDING]:
+    "Constructs the owner's already-authorized SDK connection for explicit tracking. Model calls on this client go through the tracked client at the owning routes.",
   'packages/core/src/class.ts':
     "The tracked path itself: SmrtClass builds the provider clients (getAiClient, the decision client) that every tracked call goes through.",
   'packages/chat/src/sveltekit.ts':
@@ -603,11 +607,11 @@ export function evaluate(violations, allowed = ALLOWED) {
   const used = new Set();
   for (const [file, found] of violations) {
     const entry = allowedEntry(file, allowed);
-    if (entry) {
-      used.add(entry);
-      continue;
-    }
     for (const item of found) {
+      if (entry && (entry !== PREPARED_ASSISTANT_BINDING || item.kind === 'raw-client')) {
+        used.add(entry);
+        continue;
+      }
       errors.push(
         `${file}:${item.line} ${item.detail}. Model calls go through the tracked client (createTrackedAiClient, or a SmrtClass client from getAiClient / prepareAiOperation) and carry a prompt key from resolvePrompt; if this file is a real exception, add it to ALLOWED in scripts/check-tracked-ai-calls.mjs with its reason.`,
       );

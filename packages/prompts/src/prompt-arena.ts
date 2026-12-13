@@ -398,9 +398,11 @@ export class PromptArenaService {
             });
             execution.runId = run.run.id;
             try {
-              const call = trackedPromptCall(prompt);
               const inner = await tracked.client(
-                comparisonClient ? call : { ...call, tier: undefined },
+                {
+                  ...trackedPromptCall(prompt),
+                  ...(!comparisonClient ? { tier: undefined } : {}),
+                },
                 { runContext: run.context },
               );
               const settings = {

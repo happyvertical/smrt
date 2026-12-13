@@ -52,6 +52,23 @@ const ai = await getAI({ type: 'openai' });
   }
 });
 
+test('admits prepared-client construction but still rejects an untracked call there', () => {
+  const file = 'packages/app-shell/src/lib/server/assistant/config.ts';
+  const root = repo({
+    [file]: `import { getAI } from '@happyvertical/ai';
+const ai = await getAI(authorizedOptions);
+await ai.chat(messages, { promptKey: 'test.chat' });
+`,
+  });
+  try {
+    const errors = evaluate(scanRepository(root), { [file]: ALLOWED[file] });
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /on a client that did not come from the tracked path/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('fails a provider SDK import, static, dynamic or required', () => {
   for (const line of [
     "import OpenAI from 'openai';",
