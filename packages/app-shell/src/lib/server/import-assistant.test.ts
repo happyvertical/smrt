@@ -2,10 +2,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
+  AiRunClaimLostError,
+  AiRunStoppedError,
   createTrackedAiClient,
   getAiRun,
+  getInferenceResolver,
   getRunTrajectory,
   InferenceUnavailableError,
+  setInferenceResolver,
 } from '@happyvertical/smrt-core';
 import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import { resolvePrompt } from '@happyvertical/smrt-prompts';
@@ -21,13 +25,17 @@ import { importPlanPrompt } from './import-workflow.ts';
 import { installShellInference } from './inference.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import { mcpScopeKey } from './target.ts';
-import { openShell, type ShellHarness } from './test-support.ts';
+import {
+  openShell,
+  type ShellHarness,
+  TEST_MASTER_KEY,
+} from './test-support.ts';
 
-const sent = vi.hoisted(() => [] as Record<string, unknown>[]);
+const providerSend = vi.hoisted(() => vi.fn());
 vi.mock('@happyvertical/ai', () => ({
-  getAI: async () => ({
+  getAI: async (client: Record<string, unknown>) => ({
     async chat(_messages: unknown, options: Record<string, unknown>) {
-      sent.push(options);
+      await providerSend(client, options);
       return {
         content: JSON.stringify(businessWorkbook().plan),
         finishReason: 'stop',
@@ -35,16 +43,22 @@ vi.mock('@happyvertical/ai', () => ({
     },
   }),
 }));
+const secretMasterKey = vi.fn(async () => TEST_MASTER_KEY);
 let h: ShellHarness;
+let originalResolver: ReturnType<typeof getInferenceResolver>;
 beforeEach(async () => {
-  h = await openShell();
-  sent.length = 0;
+  originalResolver = getInferenceResolver();
+  secretMasterKey.mockReset();
+  providerSend.mockReset();
+  h = await openShell({ secretMasterKey });
 });
 afterEach(async () => {
   setChatGPTConnection(undefined);
+  setInferenceResolver(originalResolver);
+  vi.unstubAllEnvs();
   await h.close();
 });
-async function input() {
+async function input(budget: { maxCalls?: number } = {}) {
   const tracked = createTrackedAiClient({
     db: h.db,
     tenantId: h.owner.tenantId,
@@ -54,6 +68,7 @@ async function input() {
     type: 'workflow',
     definitionKey: 'app-shell.import',
     ownerId: h.owner.id,
+    budget,
   });
   return {
     prompt: await resolvePrompt(importPlanPrompt.key, {
@@ -88,7 +103,7 @@ async function usage(parentId: string) {
   ).toHaveLength(1);
   return (
     await h.db.query(
-      'SELECT provider, prompt_key, prompt_tokens, completion_tokens, total_tokens FROM _smrt_ai_usage WHERE run_id = ?',
+      'SELECT provider, model, prompt_key, prompt_tokens, completion_tokens, total_tokens FROM _smrt_ai_usage WHERE run_id = ?',
       child!.id,
     )
   ).rows[0];
@@ -158,34 +173,82 @@ function fakeConnection(signedIn = true): ChatGPTPlanConnection {
     status: async () => ({ signedIn, signingIn: false }),
     models: async () => [{ id: 'gpt-6-astra', label: 'Best' }],
     defaultModel: async () => 'gpt-6-astra',
-    clientOptions: async () => ({ type: 'chatgpt-plan' }),
+    clientOptions: async ({ model } = {}) => ({ type: 'chatgpt-plan', model }),
   };
 }
 
-it('uses the signed-in ChatGPT engine with no API key and records its uncosted answer', async () => {
-  const connection = fakeConnection();
-  setChatGPTConnection(connection);
+async function useChatGPT(chatgptModel?: string) {
+  setChatGPTConnection(fakeConnection());
   installShellInference();
   await asSettingsOwner(h.owner, () =>
-    assistantSettings().write({ engine: 'chatgpt' }),
+    assistantSettings().write({ engine: 'chatgpt', chatgptModel }),
   );
-  const assistant = createImportAssistant({ db: h.db, root: h.dir });
+  return createImportAssistant({ db: h.db, root: h.dir });
+}
+
+it('reserves and sends on the selected ChatGPT plan when the API key vault is unavailable', async () => {
+  vi.stubEnv('SMRT_SECRET_MASTER_KEY', undefined);
+  secretMasterKey.mockRejectedValueOnce(new Error('Test vault unavailable'));
+  const model = 'gpt-5.1';
+  const assistant = await useChatGPT(model);
   await assistant.ready(h.owner);
   const request = await input();
+  const parentId = request.parent.context.runId;
+  providerSend.mockImplementation(async () => {
+    const parent = await getRunTrajectory(h.db, parentId);
+    const handoff = parent?.entries.find(
+      ({ event }) => event?.type === 'handoff',
+    );
+    const childId = handoff?.event?.childRunId;
+    if (!childId) throw new Error('Expected a planning child run before send');
+    const child = await getRunTrajectory(h.db, childId);
+    expect(child?.entries.map(({ event }) => event)).toContainEqual(
+      expect.objectContaining({ type: 'call', reservation: 'reserved' }),
+    );
+  });
   expect(JSON.parse(await assistant.plan(h.owner, request))).toEqual(
     businessWorkbook().plan,
   );
-  expect(await usage(request.parent.context.runId)).toMatchObject({
+  expect(await usage(parentId)).toMatchObject({
     provider: 'chatgpt',
+    model,
     prompt_key: importPlanPrompt.key,
     total_tokens: null,
   });
-  expect(sent).toHaveLength(1);
-  expect(sent[0].tools ?? []).toEqual([]);
-  expect(
-    (await getAiRun(h.db, request.parent.context.runId))!
-      .inclusiveUncostedCalls,
-  ).toBe(1);
+  expect(secretMasterKey).not.toHaveBeenCalled();
+  expect(providerSend).toHaveBeenCalledExactlyOnceWith(
+    { type: 'chatgpt-plan', model },
+    expect.objectContaining({ tools: [] }),
+  );
+  expect((await getAiRun(h.db, parentId))?.inclusiveUncostedCalls).toBe(1);
+});
+
+it('blocks the bound ChatGPT client when the parent has no call budget', async () => {
+  const assistant = await useChatGPT();
+  const request = await input({ maxCalls: 0 });
+  await expect(assistant.plan(h.owner, request)).rejects.toBeInstanceOf(
+    AiRunStoppedError,
+  );
+  expect(providerSend).not.toHaveBeenCalled();
+  expect(await getAiRun(h.db, request.parent.context.runId)).toMatchObject({
+    status: 'stopped',
+    stopReason: 'max_calls',
+  });
+});
+
+it('blocks the bound ChatGPT client when the parent job loses its claim', async () => {
+  const assistant = await useChatGPT();
+  const request = await input();
+  await expect(
+    assistant.plan(h.owner, {
+      ...request,
+      parent: {
+        ...request.parent,
+        context: { ...request.parent.context, fence: async () => false },
+      },
+    }),
+  ).rejects.toBeInstanceOf(AiRunClaimLostError);
+  expect(providerSend).not.toHaveBeenCalled();
 });
 
 it('exposes an empty planning MCP catalog and rejects structural and record calls before dispatch', async () => {
@@ -203,12 +266,18 @@ it('exposes an empty planning MCP catalog and rejects structural and record call
 
 it('refuses a disconnected chosen engine with plain connection instructions', async () => {
   setChatGPTConnection(fakeConnection(false));
+  installShellInference();
   await asSettingsOwner(h.owner, () =>
     assistantSettings().write({ engine: 'chatgpt' }),
   );
-  await expect(
-    createImportAssistant({ db: h.db, root: h.dir }).ready(h.owner),
-  ).rejects.toThrow(/Sign in with ChatGPT/);
+  const assistant = createImportAssistant({ db: h.db, root: h.dir });
+  await expect(assistant.ready(h.owner)).rejects.toThrow(
+    /Sign in with ChatGPT/,
+  );
+  await expect(assistant.plan(h.owner, await input())).rejects.toThrow(
+    /Sign in with ChatGPT/,
+  );
+  expect(providerSend).not.toHaveBeenCalled();
 });
 
 it('keeps a typed timeout and revoked AI session distinct from ambiguous failures', () => {

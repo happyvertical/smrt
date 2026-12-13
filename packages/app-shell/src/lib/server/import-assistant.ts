@@ -13,6 +13,7 @@ import {
 } from '@happyvertical/smrt-chat/engines';
 import {
   createTrackedAiClient,
+  DEFAULT_INFERENCE_TIER,
   InferenceUnavailableError,
   type TrackedAiClient,
 } from '@happyvertical/smrt-core';
@@ -254,7 +255,19 @@ export function createImportAssistant(
           ...(engine === 'api'
             ? { ai: await resolveAssistantOptions(owner, { tier: 'best' }) }
             : ai
-              ? { ai: chatClientForTracking(ai) }
+              ? {
+                  ai: chatClientForTracking(ai),
+                  // The owner's ChatGPT plan was resolved above. Keep that bound
+                  // client when attaching tracking for the prompt's tier.
+                  inference: {
+                    resolve: ({ tier }) => ({
+                      tierResolved:
+                        tier === 'auto' ? DEFAULT_INFERENCE_TIER : tier,
+                      target: {},
+                      via: 'resolver',
+                    }),
+                  },
+                }
               : {}),
           ...(engine !== 'api'
             ? { label: { provider: engine, ...(model ? { model } : {}) } }

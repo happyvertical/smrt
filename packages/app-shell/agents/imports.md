@@ -19,7 +19,8 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   `runWorkflowStepTurn`. Each attempt opens a tool-free child turn, linked by
   a handoff; calls/usage roll into the workflow budget and retain its fence.
   CLI calls record reported tokens, otherwise uncosted reserved usage. ChatGPT
-  uses its sign-in client and is uncosted. No API-key fallback for these engines.
+  uses its already-resolved sign-in client for the tracked prompt and is
+  uncosted. No API-key fallback for these engines.
   CLI planning uses `/mcp?scope=import-plan`: empty catalog, all calls rejected
   before dispatch, protected invocation and a distinct expiring token holder
   per attempt. A late worker cannot revoke the next worker's token or run tools.
