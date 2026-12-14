@@ -380,6 +380,63 @@ describe('support surface', () => {
     expect(JSON.stringify(seen)).not.toContain('UElDVFVSRQ');
   });
 
+  it('omits report details from audit while delivering them to support', async () => {
+    const auditedInputs: Record<string, unknown>[] = [];
+    const { memory, surface } = host({
+      around: (call, run) => {
+        auditedInputs.push(call.input);
+        return run();
+      },
+    });
+    const submit = vi.spyOn(memory.client, 'submit');
+    const upload = vi.spyOn(memory.client, 'uploadAttachment');
+    const report = {
+      description: 'The record export is incomplete',
+      screenshot: { mimeType: 'image/png', base64: 'UElDVFVSRQ==' },
+      diagnostics: { context: { route: '/records/previous' } },
+      logExcerpt: 'The worker reached the export step',
+    };
+
+    await surface.invoke('report', ada, report);
+    expect(auditedInputs).toEqual([
+      {
+        description: report.description,
+        screenshot: '[omitted]',
+        diagnostics: '[omitted]',
+        logExcerpt: '[omitted]',
+      },
+    ]);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attachmentIds: [expect.any(String)],
+        description: report.description,
+        product: {
+          diagnostics: report.diagnostics,
+          logExcerpt: report.logExcerpt,
+        },
+      }),
+    );
+    expect(upload).toHaveBeenCalledExactlyOnceWith(
+      new TextEncoder().encode('PICTURE'),
+      expect.objectContaining({ contentType: report.screenshot.mimeType }),
+    );
+
+    await surface.invoke('report', ada, { description: report.description });
+    expect(auditedInputs[1]).toEqual({ description: report.description });
+
+    const unwrapped = host();
+    const unwrappedSubmit = vi.spyOn(unwrapped.memory.client, 'submit');
+    await unwrapped.surface.invoke('report', ada, report);
+    expect(unwrappedSubmit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        product: {
+          diagnostics: report.diagnostics,
+          logExcerpt: report.logExcerpt,
+        },
+      }),
+    );
+  });
+
   it('is absent when support is not configured', async () => {
     const surface = createSupportSurface({
       env: {},
