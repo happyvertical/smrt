@@ -65,7 +65,11 @@ type Grouping =
   | 'linked-differing-buyers'
   | 'customer-date';
 
-function fixture(grouping: Grouping, extraBuyers: string[] = []) {
+function fixture(
+  grouping: Grouping,
+  extraBuyers: string[] = [],
+  unitLabels: string[] = [],
+) {
   const receipts = grouping !== 'rows' && grouping !== 'customer-date';
   const date: Cell = { type: 'date', value: new Date('2025-12-11T00:00:00Z') };
   const book = createWorkbook([
@@ -115,8 +119,9 @@ function fixture(grouping: Grouping, extraBuyers: string[] = []) {
             'Receipt number',
             'Buyer name',
             'Day',
+            ...unitLabels,
           ],
-          ['A', 2, 5.25, '0001', 'Asha', date],
+          ['A', 2, 5.25, '0001', 'Asha', date, ...unitLabels.map(() => 'bag')],
           [
             'B',
             1,
@@ -124,8 +129,9 @@ function fixture(grouping: Grouping, extraBuyers: string[] = []) {
             '0001',
             grouping === 'linked-differing-buyers' ? 'Tariq' : 'Asha',
             date,
+            ...unitLabels.map(() => 'bunch'),
           ],
-          ['A', 1, 5.25, '0002', 'Isha', date],
+          ['A', 1, 5.25, '0002', 'Isha', date, ...unitLabels.map(() => 'bag')],
         ]),
     ...(grouping === 'linked'
       ? [
@@ -458,8 +464,8 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  async function stage(grouping: Grouping) {
-    const source = fixture(grouping);
+  async function stage(grouping: Grouping, unitLabels: string[] = []) {
+    const source = fixture(grouping, [], unitLabels);
     const { plan, design, proposal, book } = source;
     const saleHistory =
       grouping === 'customer-date'
@@ -550,8 +556,14 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
     'linked',
   ] as const)('materializes exact linked items from proved rows before the sale guard (grouping=%s)', async (grouping) => {
     const grouped = grouping !== 'rows';
+    const unitLabels =
+      grouping === 'inline'
+        ? ['Unit']
+        : grouping === 'linked'
+          ? ['Unit', 'UOM']
+          : [];
     const { projection, owner, target, commandLog, proposal, design, plan } =
-      await stage(grouping);
+      await stage(grouping, unitLabels);
     const {
       saleModel,
       lineModel,
@@ -597,6 +609,7 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
           model: lineModel,
           parentField: 'sale',
           subject: 'product',
+          ...(grouping === 'inline' ? { unit: 'unit' } : {}),
           quantity: 'quantity',
           unitPrice: 'unitPrice',
           amount: 'total',
@@ -644,9 +657,15 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
         'quantity',
         'unitPrice',
         'total',
+        ...(unitLabels.length ? ['unit'] : []),
+        ...(unitLabels.length > 1 ? ['uom'] : []),
       ],
       WORKBOOK_ROW,
     );
+    if (unitLabels.length)
+      expect(items.map(({ unit }) => unit)).toEqual(['bag', 'bunch', 'bag']);
+    if (unitLabels.length > 1)
+      expect(items.map(({ uom }) => uom)).toEqual(['bag', 'bunch', 'bag']);
     expect(
       items.map((row) => [row.sale, row.quantity, row.unitPrice, row.total]),
     ).toEqual([

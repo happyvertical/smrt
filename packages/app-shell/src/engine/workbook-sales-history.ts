@@ -319,6 +319,18 @@ export function composeWorkbookSalesHistory(
     lineFields,
     ({ column }) => column !== undefined && !itemOmissions.has(column),
   );
+  const itemUnits = history.fields.flatMap(({ key, label, type }) => {
+    if (
+      type !== 'text' ||
+      !/^(?:unit|uom|unit of measure(?:ment)?)$/i.test(
+        label.trim().replace(/\s+/g, ' '),
+      )
+    )
+      return [];
+    const field = itemContext.field(key);
+    return field ? [field] : [];
+  });
+  const unit = itemUnits.length === 1 ? itemUnits[0] : undefined;
   const postingCommand: NonNullable<
     WorkbookProposalComposition['postingCommand']
   > = {
@@ -368,6 +380,7 @@ export function composeWorkbookSalesHistory(
           model: lineModel,
           parentField: 'sale',
           subject: 'product',
+          ...(unit ? { unit } : {}),
           quantity: quantityField,
           unitPrice: priceField,
           amount: totalField,
