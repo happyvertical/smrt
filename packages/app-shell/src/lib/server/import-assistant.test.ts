@@ -39,23 +39,12 @@ import {
 } from './test-support.ts';
 
 const providerSend = vi.hoisted(() => vi.fn());
-const ollamaCapabilities = vi.hoisted(() => ({ forceLegacy: false }));
 vi.mock('@happyvertical/ai', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('@happyvertical/ai')>();
   return {
     ...sdk,
     async getAI(client: AIClientOptions) {
-      if (client.type === 'ollama') {
-        const ai = await sdk.getAI(client);
-        if (ollamaCapabilities.forceLegacy) {
-          const capabilities = await ai.getCapabilities();
-          vi.spyOn(ai, 'getCapabilities').mockImplementation(async () => ({
-            ...capabilities,
-            jsonSchema: false,
-          }));
-        }
-        return ai;
-      }
+      if (client.type === 'ollama') return sdk.getAI(client);
       return {
         async chat(_messages: unknown, options: Record<string, unknown>) {
           await providerSend(client, options);
@@ -82,7 +71,6 @@ let h: ShellHarness;
 let originalResolver: ReturnType<typeof getInferenceResolver>;
 beforeEach(async () => {
   originalResolver = getInferenceResolver();
-  ollamaCapabilities.forceLegacy = false;
   secretMasterKey.mockReset();
   providerSend.mockReset();
   h = await openShell({ secretMasterKey });
@@ -91,6 +79,7 @@ afterEach(async () => {
   setChatGPTConnection(undefined);
   setInferenceResolver(originalResolver);
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   await h.close();
 });
 async function input(budget: { maxCalls?: number } = {}) {
@@ -150,7 +139,6 @@ it.each([
   'current',
   'legacy',
 ] as const)('formats only opted-in bound Ollama calls with %s SDK capabilities and preserves limits and fences', async (capabilityMode) => {
-  ollamaCapabilities.forceLegacy = capabilityMode === 'legacy';
   const requests: Array<{ path?: string; body: Record<string, unknown> }> = [];
   const model = 'test-local:4b';
   const plan = JSON.stringify(businessWorkbook().plan);
@@ -187,6 +175,13 @@ it.each([
     );
   const raw = await sdk.getAI({ type: 'ollama', defaultModel: model, baseUrl });
   const capabilities = await raw.getCapabilities();
+  if (capabilityMode === 'legacy') {
+    // The bound client is instantiated by a lazy import during planning.
+    vi.spyOn(Object.getPrototypeOf(raw), 'getCapabilities').mockResolvedValue({
+      ...capabilities,
+      jsonSchema: false,
+    });
+  }
   const expectedFormat =
     capabilityMode === 'current' &&
     'jsonSchema' in capabilities &&
