@@ -1239,11 +1239,23 @@ export function createShellImportService(options: ShellImportOptions) {
       );
     }
   };
-  const reconcile = (row: AppImport, owner: Principal) =>
-    serializeWorkbookReview(owner, async () => {
+  const reconcile = async (row: AppImport, owner: Principal) => {
+    Object.assign(row, await get(row.id as string, owner));
+    if (!row.runId || details(row).revisionAdmission) return null;
+    const run = await readRun(row, owner);
+    // These observations don't release a hold or mutate a candidate. A paused
+    // job can still be unwinding a load that owns the Changes queue.
+    if (
+      row.status !== 'failed' &&
+      (run?.status === 'stopped' ||
+        (run?.status === 'running' && row.status !== 'paused'))
+    )
+      return run;
+    return serializeWorkbookReview(owner, async () => {
       Object.assign(row, await get(row.id as string, owner));
       return reconcileCurrent(row, owner);
     });
+  };
   const reconcileCurrent = async (row: AppImport, owner: Principal) => {
     if (details(row).revisionAdmission) return null;
     if (!row.runId) return null;
