@@ -46,6 +46,7 @@ export interface ModelInfo {
   extends: string | null;
   fields: Record<string, FieldDef>;
   ownFields: string[];
+  titleField?: string;
   methods: Record<string, MethodInfo>;
 }
 

@@ -261,6 +261,20 @@ describe('record titles, selects and singular labels', () => {
     ).toBe('Park loop');
   });
 
+  it('uses the configured visible product title in pickers, with a missing-value fallback', () => {
+    const product = {
+      fields: {
+        sku: { type: 'text' as const, label: 'Product ID' },
+        product: { type: 'text' as const, label: 'Product' },
+      },
+      titleField: 'product',
+    };
+    expect(
+      recordLabel(product, { id: 'p1', sku: 'A', product: 'Product A' }),
+    ).toBe('Product A');
+    expect(recordLabel(product, { id: 'p2', sku: 'B', product: '' })).toBe('B');
+  });
+
   it('sorts select options naturally by label', () => {
     const invoice = { fields: { number: { type: 'text' as const } } };
     const rows = ['INV-10', 'INV-8', 'INV-9', 'INV-1'].map(

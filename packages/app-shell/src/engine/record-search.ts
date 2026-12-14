@@ -254,7 +254,11 @@ export async function searchModelRecords(
     for (let i = 0; i < ids.length; i += BATCH) {
       checkBudget();
       for (const row of await referenceRows(target, ids.slice(i, i + BATCH))) {
-        const label = displayRecordLabel(targetFields, row);
+        const label = displayRecordLabel(
+          targetFields,
+          row,
+          targetModel?.titleField,
+        );
         rankBudget -= 96 + label.length * 2;
         checkBudget();
         labels.set(row.id, label);

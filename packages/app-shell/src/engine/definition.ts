@@ -696,6 +696,7 @@ export function describeApp(def: AppDefinition, version: number) {
       extends: md.extends ?? null,
       fields: { ...built, ...visible(md.fields) },
       ownFields: Object.keys(visible(md.fields)),
+      ...(md.titleField ? { titleField: md.titleField } : {}),
       methods: Object.fromEntries(
         Object.entries(md.methods ?? {}).map(([k, v]) => [
           k,
@@ -722,6 +723,7 @@ export interface DescribedModel {
   extends: string | null;
   fields: Record<string, FieldDef>;
   ownFields: string[];
+  titleField?: string;
   methods: Record<
     string,
     { description: string; params: Record<string, MethodParamDef> }
