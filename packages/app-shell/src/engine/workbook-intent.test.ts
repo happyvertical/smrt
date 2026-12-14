@@ -1,8 +1,14 @@
+import {
+  type Cell,
+  createSheet,
+  createWorkbook,
+} from '@happyvertical/spreadsheets';
 import { describe, expect, it } from 'vitest';
-import type {
-  WorkbookCatalog,
-  WorkbookCatalogColumn,
-  WorkbookCatalogRegion,
+import {
+  buildWorkbookCatalog,
+  type WorkbookCatalog,
+  type WorkbookCatalogColumn,
+  type WorkbookCatalogRegion,
 } from './workbook-catalog.ts';
 import {
   bindingVariables,
@@ -58,7 +64,10 @@ const stock = region('r1', 'Warehouse', [
 const sales = region('r2', 'Counter sales', [
   column('c3', 'Item code', 1),
   column('c4', 'Units', 2, { kind: 'integer' }),
-  column('c5', 'Price (CAD)', 3, { kind: 'number' }),
+  column('c5', 'Price (CAD)', 3, {
+    kind: 'number',
+    currencyFormat: '"CAD"0.00',
+  }),
   column('c6', 'Receipt number', 4),
   column('c7', 'Sale total (CAD)', 5, { kind: 'number', formulaCount: 9 }),
 ]);
@@ -145,7 +154,8 @@ describe('workbook intent', () => {
     const posting = saleDesign();
     const browsing: WorkbookIntent = {
       ...posting,
-      goal: 'Browse historical counter sales',
+      goal: 'Report on historical counter sales and disable future entries',
+      activities: posting.activities.slice(0, 1),
       sales: null,
       history: { region: sales.id, kind: 'rows' },
     };
@@ -164,6 +174,85 @@ describe('workbook intent', () => {
     expect(() =>
       validateWorkbookBindings(saleBindings(), catalog, browsing),
     ).toThrow(/supported by this design/);
+  });
+
+  it('exposes related equipment work without offering sales for linked integer measurements', () => {
+    const equipment = region('r1', 'Reçus', [
+      column('c1', 'Code matériel', 1, { unique: true }),
+      column('c2', 'Stock', 2, { kind: 'integer' }),
+    ]);
+    const interventions = region('r2', 'Ventes', [
+      column('c3', 'Code matériel', 1),
+      column('c4', 'Durée', 2, { kind: 'integer' }),
+      column('c5', 'Pression mesurée', 3, { kind: 'number' }),
+    ]);
+    const serviceCatalog = {
+      ...catalog,
+      regions: [equipment, interventions],
+      receiptGroups: [],
+    };
+    const evidence = JSON.parse(intentVariables(serviceCatalog).evidence);
+    expect(evidence.salesChoices).toEqual([]);
+    expect(evidence.links).toEqual([['r2', 'c3', 'r1', 'c1']]);
+    const design = saleDesign();
+    design.history = null;
+    expect(() => validateWorkbookIntent(design, serviceCatalog)).toThrow(
+      /workbook roles/,
+    );
+    design.goal = 'Consigner les inspections du matériel';
+    design.sales = null;
+    design.regions[1].role = 'related';
+    design.tasks[1] = {
+      key: 'consigner_inspection',
+      label: 'Consigner une inspection',
+      kind: 'related',
+      region: interventions.id,
+      parent: equipment.id,
+    };
+    expect(validateWorkbookIntent(design, serviceCatalog)).toEqual(design);
+  });
+
+  it('offers historical lines with saved line extensions and a separate whole stock balance', () => {
+    const balance = createSheet('Feuille sans titre');
+    const lines = createSheet('Données sauvegardées');
+    const populate = (
+      sheet: typeof balance,
+      startRow: number,
+      startColumn: number,
+      rows: (string | number | Cell)[][],
+    ) => {
+      rows.forEach((cells, y) => {
+        cells.forEach((value, x) => {
+          sheet.cells.set(
+            startRow + y,
+            startColumn + x,
+            typeof value === 'object'
+              ? value
+              : { type: typeof value === 'number' ? 'number' : 'text', value },
+          );
+        });
+      });
+    };
+    const total = (text: string, value: number): Cell => ({
+      type: 'number',
+      value,
+      formula: { text, dialect: 'excel-a1', functions: [], references: [] },
+    });
+    populate(balance, 3, 2, [
+      ['Code article', 'Désignation', 'Quantité disponible'],
+      ['A', 'Tasse', 10],
+      ['B', 'Pot', 6],
+    ]);
+    populate(lines, 5, 3, [
+      ['Nº de reçu', 'Code article', 'Prix unitaire', 'Qté', 'Montant'],
+      ['P01', 'A', 8, 2, total('F6*E6', 16)],
+      ['P01', 'B', 5, 1, total('=E7*$F7', 5)],
+      ['P02', 'A', 8, 1, total('F8*E8', 8)],
+    ]);
+    const actual = buildWorkbookCatalog(createWorkbook([lines, balance]), 100);
+    expect(JSON.parse(intentVariables(actual).evidence).salesChoices).toEqual([
+      { stockRegion: 'r2', historyRegion: 'r1' },
+    ]);
   });
 
   it('rejects unknown roles, unlisted evidence IDs and columns from another region', () => {
@@ -307,6 +396,55 @@ describe('workbook intent', () => {
     expect(() => validateWorkbookBindings(bindings, workbook, design)).toThrow(
       /distinct receipt ID/,
     );
+  });
+
+  it('keeps explicit receipt choices and rejects using the same repetition as the product link', () => {
+    const withProductGroups = {
+      ...catalog,
+      receiptGroups: [
+        ...catalog.receiptGroups,
+        { region: sales.id, receipt: 'c3', groups: 2, headerColumns: ['c3'] },
+      ],
+    };
+    const design = saleDesign();
+    expect(validateWorkbookIntent(design, withProductGroups)).toEqual(design);
+    expect(() =>
+      validateWorkbookIntent(design, withProductGroups, {
+        requireExplicitReceipt: true,
+      }),
+    ).toThrow(/original line receipt ID/);
+    design.history = { region: sales.id, kind: 'receipts', receipt: 'c3' };
+    expect(() => validateWorkbookIntent(design, withProductGroups)).toThrow(
+      /product link separate from the receipt ID/,
+    );
+    design.history = {
+      region: sales.id,
+      kind: 'receipts',
+      receipt: 'c6',
+      headerColumns: ['c6', 'c7'],
+    };
+    expect(() => validateWorkbookIntent(design, withProductGroups)).toThrow(
+      /stable header columns/,
+    );
+    design.history.headerColumns = ['c6'];
+    expect(validateWorkbookIntent(design, withProductGroups)).toEqual(design);
+    expect(
+      validateWorkbookBindings(saleBindings(), withProductGroups, design),
+    ).toEqual(saleBindings());
+    design.sales = null;
+    expect(() =>
+      validateWorkbookBindings(
+        {
+          version: 1,
+          lookups: [],
+          links: [],
+          sales: null,
+          history: { receipt: 'c3', headerColumns: ['c3'] },
+        },
+        withProductGroups,
+        design,
+      ),
+    ).toThrow(/receipt ID/);
   });
 
   it('projects compact evidence without source coordinates or formula text', () => {
