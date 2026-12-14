@@ -15,6 +15,7 @@ const { greeting } = $derived(
 );
 const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
 
+import { documentDrafts } from '#lib/ui/document-drafts.js';
 import { canOpenTask, taskHref } from '#lib/ui/experience.js';
 import { createLocalizedGreeting } from '#lib/ui/greeting.js';
 import { createLocalizedMenu, modelNavigation } from '#lib/ui/menu.js';
@@ -30,6 +31,16 @@ const navigation = $derived(modelNavigation(description));
 const tasks = $derived(
   description && experience
     ? experience.tasks.filter((task) => canOpenTask(description, task))
+    : [],
+);
+const drafts = $derived(
+  description
+    ? documentDrafts(description).filter(
+        (draft) =>
+          !tasks.some(
+            (task) => task.kind === 'create' && task.model === draft.model,
+          ),
+      )
     : [],
 );
 const appTitle = $derived(
@@ -128,6 +139,21 @@ const hello = $derived(greeting(data.session.user));
         </a>
       {/if}
     </header>
+
+    {#if drafts.length}
+      <ul class="smrt-app-shell__tiles" data-smrt-part="list">
+        {#each drafts as draft (draft.model)}
+          <li>
+            <a class="smrt-app-shell__tile smrt-app-shell-home__task" href={`${modelHref(draft.model)}/new`} data-smrt-part="link">
+              {shellT(ShellM[draft.label])}
+              {#if drafts.filter((candidate) => candidate.kind === draft.kind).length > 1}
+                <span class="smrt-app-shell__muted">{description.models[draft.model].label}</span>
+              {/if}
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     {#if models.length === 0 && description.staff}
       <div class="smrt-app-shell__empty" data-smrt-part="empty">

@@ -102,14 +102,18 @@ function contextFields(
     fields[id] = definition;
     attributes.push({ id, source: key, definition });
   }
-  return (values: Row): Row =>
-    Object.fromEntries(
-      attributes.map(({ id, source, definition }) => {
-        const typed = coerceValue(definition, values[source]);
-        if (!typed.ok) throw mismatch();
-        return [id, stored(typed.value)];
-      }),
-    );
+  return {
+    field: (source: string | undefined) =>
+      attributes.find((attribute) => attribute.source === source)?.id,
+    read: (values: Row): Row =>
+      Object.fromEntries(
+        attributes.map(({ id, source, definition }) => {
+          const typed = coerceValue(definition, values[source]);
+          if (!typed.ok) throw mismatch();
+          return [id, stored(typed.value)];
+        }),
+      ),
+  };
 }
 
 async function load(
@@ -279,6 +283,22 @@ export function composeWorkbookSalesHistory(
     headerTable && buyer && !headerTable.fields.some(isBuyer)
       ? contextFields(history, names, saleFields, (field) => field === buyer)
       : undefined;
+  const headerBuyers = headerTable?.fields.filter(isBuyer) ?? [];
+  const counterparty = headerTable
+    ? headerBuyers.length === 1
+      ? saleContext.field(headerBuyers[0].key)
+      : receiptBuyer?.field(buyer?.key)
+    : saleContext.field(buyer?.key);
+  const receiptReference =
+    headerTable?.lookupKey?.length === 1
+      ? saleContext.field(headerTable.lookupKey[0])
+      : undefined;
+  const reference =
+    receiptReference &&
+    receiptReference !== counterparty &&
+    saleFields[receiptReference]?.type === 'text'
+      ? receiptReference
+      : undefined;
   const headerColumns = headerTable?.source.distinct
     ? headerTable.fields.flatMap(({ column }) =>
         column === undefined ? [] : [column],
@@ -332,6 +352,27 @@ export function composeWorkbookSalesHistory(
       name: lineModel,
       label: 'Sale items',
       fields: lineFields,
+    },
+    {
+      type: 'defineTransaction',
+      definition: {
+        kind: 'sale',
+        model: saleModel,
+        header: {
+          date: 'date',
+          total: grossField,
+          ...(counterparty ? { counterparty } : {}),
+          ...(reference ? { reference } : {}),
+        },
+        lines: {
+          model: lineModel,
+          parentField: 'sale',
+          subject: 'product',
+          quantity: quantityField,
+          unitPrice: priceField,
+          amount: totalField,
+        },
+      },
     },
     {
       type: 'defineReport',
@@ -407,7 +448,7 @@ export function composeWorkbookSalesHistory(
           sales.set(key, {
             row: {
               ...lineage(headerTable.source.sheet, sourceRow, key),
-              ...saleContext(values),
+              ...saleContext.read(values),
               name: parts.map(String).join(' / '),
               [grossField]: 0,
             },
@@ -447,7 +488,7 @@ export function composeWorkbookSalesHistory(
             sales.set(key, {
               row: {
                 ...lineage(history.source.sheet, sourceRow),
-                ...saleContext(values),
+                ...saleContext.read(values),
                 ...(group ? { date: `${group.date}T00:00:00.000Z` } : {}),
                 name: `Sale ${sourceRow}`,
                 [grossField]: 0,
@@ -468,7 +509,7 @@ export function composeWorkbookSalesHistory(
           if (!Number.isSafeInteger(gross)) throw mismatch();
           parent.row[grossField] = gross;
           if (receiptBuyer) {
-            const value = receiptBuyer(values);
+            const value = receiptBuyer.read(values);
             if (!parent.items) parent.buyer = value;
             else if (!isDeepStrictEqual(parent.buyer, value))
               parent.buyer = undefined;
@@ -480,7 +521,7 @@ export function composeWorkbookSalesHistory(
               sourceRow,
               receipt ? key : undefined,
             ),
-            ...itemContext(values),
+            ...itemContext.read(values),
             sale: parent.row[WORKBOOK_LOOKUP],
             product: productLookup,
             [quantityField]: quantity,

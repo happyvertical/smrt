@@ -75,6 +75,57 @@ export const spanishMessages = {
     'No se pudo confirmar la solicitud de revisión. Comprueba el estado de la importación antes de reintentar.',
   'app_shell.command_summary.set_app_experience':
     'Configurar las tareas y la navegación de inicio',
+  'app_shell.document_draft.invoice': 'Preparar factura',
+  'app_shell.document_draft.purchase_order': 'Preparar orden de compra',
+  'app_shell.invoice_preparation.title': 'Preparar una factura',
+  'app_shell.invoice_preparation.back_to_sale': 'Volver a la venta',
+  'app_shell.invoice_preparation.sale_date': 'Fecha de venta',
+  'app_shell.invoice_preparation.sale_customer': 'Cliente de la venta',
+  'app_shell.invoice_preparation.missing': 'Sin registrar',
+  'app_shell.invoice_preparation.review_title':
+    'Datos de la factura por revisar',
+  'app_shell.invoice_preparation.review_fields':
+    'Confirma el cliente y la dirección de facturación, los datos de tu empresa, el número y la fecha de la factura y las condiciones de pago, los impuestos o descuentos que correspondan.',
+  'app_shell.invoice_preparation.transfer':
+    'Abre un borrador de factura, introduce los datos confirmados y añade las líneas usando la venta anterior como referencia.',
+  'app_shell.invoice_preparation.add_template':
+    'Añade la plantilla {template} desde Plantillas y aplica el cambio para habilitar los borradores de factura.',
+  'app_shell.invoice_preparation.incompatible_currency':
+    'Esta aplicación no tiene un editor de facturas con la moneda y los decimales de la venta ({currency}).',
+  'app_shell.invoice_preparation.currency_missing':
+    'Esta venta no tiene una moneda registrada para usar en un editor de facturas.',
+  'app_shell.invoice_preparation.templates': 'Abrir plantillas',
+  'app_shell.invoice_preparation.unavailable':
+    'Abre una venta guardada y accesible con todos los artículos para preparar una factura.',
+  'app_shell.invoice_preparation.draft': 'Borrador',
+  'app_shell.invoice_preparation.organization': 'Tu empresa',
+  'app_shell.invoice_preparation.organization_address':
+    'Dirección de tu empresa',
+  'app_shell.invoice_preparation.customer': 'Facturar a',
+  'app_shell.invoice_preparation.customer_address': 'Dirección de facturación',
+  'app_shell.invoice_preparation.reference': 'Número de factura',
+  'app_shell.invoice_preparation.invoice_date': 'Fecha de factura',
+  'app_shell.invoice_preparation.due_date': 'Fecha de vencimiento',
+  'app_shell.invoice_preparation.terms': 'Condiciones de pago',
+  'app_shell.invoice_preparation.tax': 'Impuesto',
+  'app_shell.invoice_preparation.discount': 'Descuento',
+  'app_shell.invoice_preparation.preview':
+    'Vista previa del borrador de factura',
+  'app_shell.invoice_preparation.edit_draft': 'Editar datos del borrador',
+  'app_shell.invoice_preparation.keep_records':
+    'Guardar un registro de la factura',
+  'app_shell.invoice_preparation.item_subtotal':
+    'Subtotal de los artículos de la venta',
+  'app_shell.invoice_preparation.source_items':
+    'La vista previa incluye todos los artículos de esta venta con sus precios registrados.',
+  'app_shell.invoice_preparation.amount_help':
+    'Introduce el impuesto y el descuento en {currency} y usa un punto para los decimales. Escribe cero cuando hayas confirmado que un importe no aplica. La vista previa muestra el total cuando introduces ambos.',
+  'app_shell.invoice_preparation.invalid_money':
+    'Para el impuesto y el descuento, introduce un importe no negativo con los decimales de la venta.',
+  'app_shell.invoice_preparation.invalid_date':
+    'Comprueba ambas fechas. La fecha de vencimiento debe ser igual o posterior a la fecha de factura.',
+  'app_shell.invoice_preparation.unsaved_preview':
+    'Los datos de la vista previa son temporales. Usa el editor de facturas para guardar un registro.',
   'app_shell.home.other_records': 'Otros registros',
   'app_shell.experience.choose_parent':
     'Elige un registro de {model} para continuar.',

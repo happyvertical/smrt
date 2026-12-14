@@ -356,6 +356,11 @@ export function createEngineImportTarget(
           }
           if (command.type === 'defineSalePosting')
             occupied.salePosting = command.definition;
+          if (command.type === 'defineTransaction')
+            occupied.transactions = [
+              ...(occupied.transactions ?? []),
+              command.definition,
+            ];
         }
         const [problem] = validate(occupied, existing);
         if (problem) throw new WorkbookDesignError('design', problem);

@@ -505,7 +505,12 @@ export function compileWorkbookDesign(
   if (new Set(tasks.map((task) => task.id)).size !== tasks.length)
     refuse('.tasks', 'The landing tasks need unique keys.');
   const goal = design.goal.trim();
-  const title = goal.length <= 100 ? goal : 'Workbook app';
+  const firstSentence = goal.match(/^.+?[.!?](?=\s)/)?.[0] ?? goal;
+  const prefix = firstSentence.slice(0, 99);
+  const title =
+    firstSentence.length <= 100
+      ? firstSentence
+      : `${prefix.replace(/\s+[^\s]*$/, '').trimEnd()}…`;
   return {
     title: previous?.title ?? title,
     description: goal,

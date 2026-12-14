@@ -335,6 +335,20 @@ it('compiles related and create tasks with allocated model and field identities'
   );
 });
 
+it('keeps a readable goal in the generated Home title when the full description is long', () => {
+  const { plan, design } = servicePlan();
+  design.goal =
+    'Track equipment service and routine inspections. Review overdue service work with the yard crew at the start of each month.';
+  const result = compileWorkbookDesign(
+    plan,
+    design,
+    importNames(plan, EMPTY_APP),
+    EMPTY_APP,
+  );
+  expect(result.title).toBe('Track equipment service and routine inspections.');
+  expect(result.description).toBe(design.goal);
+});
+
 it('bounds evidence and questions and refuses foreign bindings, duplicate tasks and unsupported actions', () => {
   const { plan, design } = servicePlan();
   expect(() =>

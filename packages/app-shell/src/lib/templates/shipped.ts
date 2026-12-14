@@ -3,7 +3,7 @@
 // common for everyday work: customers, invoices, quotes and jobs, stock and
 // suppliers, and appointments. Small on purpose: plain models and fields the
 // owner reshapes with the assistant afterwards. No records, no method code.
-import type { FieldDef } from '../../engine/index.ts';
+import type { FieldDef, TransactionBinding } from '../../engine/index.ts';
 import type { TemplateEntry } from './catalog.ts';
 
 const text = (label: string, required = false): FieldDef => ({
@@ -11,15 +11,16 @@ const text = (label: string, required = false): FieldDef => ({
   label,
   ...(required ? { required } : {}),
 });
-const money = (label: string): FieldDef => ({
+const money = (label: string, currency = 'USD'): FieldDef => ({
   type: 'money',
   label,
-  money: { currency: 'USD', scale: 2 },
+  money: { currency, scale: 2 },
 });
-const ref = (label: string, to: string): FieldDef => ({
+const ref = (label: string, to: string, required = false): FieldDef => ({
   type: 'reference',
   label,
   ref: to,
+  ...(required ? { required } : {}),
 });
 const choice = (label: string, choices: string[]): FieldDef => ({
   type: 'choice',
@@ -28,6 +29,7 @@ const choice = (label: string, choices: string[]): FieldDef => ({
 });
 const entry = (
   e: Omit<TemplateEntry, 'template'> & {
+    transactions?: TransactionBinding[];
     models: Record<
       string,
       { label: string; titleField: string; fields: Record<string, FieldDef> }
@@ -40,8 +42,161 @@ const entry = (
   icon: e.icon,
   template: {
     format: 1,
-    definition: { format: 1, name: e.name, recipes: [], models: e.models },
+    definition: {
+      format: 1,
+      name: e.name,
+      recipes: [],
+      models: e.models,
+      ...(e.transactions ? { transactions: e.transactions } : {}),
+    },
   },
+});
+
+const lineFields = (parent: string, label: string, currency: string) => ({
+  document: ref(label, parent, true),
+  description: text('Description', true),
+  unit: text('Unit'),
+  quantity: { type: 'number', label: 'Quantity', required: true } as const,
+  unitPrice: { ...money('Unit price', currency), required: true },
+  amount: money('Line amount', currency),
+});
+
+const documentFields = (currency: string) => ({
+  organization: text('Your organization'),
+  organizationAddress: text('Your address'),
+  counterpartyAddress: text('Billing address'),
+  terms: text('Terms'),
+  subtotal: money('Subtotal', currency),
+  tax: money('Tax', currency),
+  discount: money('Discount', currency),
+  total: money('Total', currency),
+});
+
+const documentHeader = {
+  reference: 'number',
+  status: 'status',
+  organization: 'organization',
+  organizationAddress: 'organizationAddress',
+  counterpartyAddress: 'counterpartyAddress',
+  terms: 'terms',
+  subtotal: 'subtotal',
+  tax: 'tax',
+  discount: 'discount',
+  total: 'total',
+} as const;
+
+const documentLines = {
+  parentField: 'document',
+  subject: 'description',
+  unit: 'unit',
+  quantity: 'quantity',
+  unitPrice: 'unitPrice',
+  amount: 'amount',
+} as const;
+
+const invoiceTemplate = (currency: 'USD' | 'CAD') =>
+  entry({
+    id: currency === 'USD' ? 'customers-invoices' : 'customers-invoices-cad',
+    name: `Customers and invoices (${currency})`,
+    description: 'Keep customers and prepare itemized invoices for print.',
+    icon: 'receipt',
+    models: {
+      Customer: {
+        label: 'Customers',
+        titleField: 'name',
+        fields: {
+          name: text('Name', true),
+          email: text('Email'),
+          phone: text('Phone'),
+          notes: text('Notes'),
+        },
+      },
+      Invoice: {
+        label: 'Invoices',
+        titleField: 'number',
+        fields: {
+          number: text('Invoice number'),
+          customer: ref('Customer', 'Customer'),
+          issued: { type: 'date', label: 'Invoice date' },
+          due: { type: 'date', label: 'Due date' },
+          status: {
+            ...choice('Status', ['Draft', 'Sent', 'Paid', 'Overdue']),
+            required: true,
+          },
+          ...documentFields(currency),
+        },
+      },
+      InvoiceLine: {
+        label: 'Invoice lines',
+        titleField: 'description',
+        fields: lineFields('Invoice', 'Invoice', currency),
+      },
+    },
+    transactions: [
+      {
+        kind: 'invoice',
+        model: 'Invoice',
+        header: {
+          ...documentHeader,
+          counterparty: 'customer',
+          date: 'issued',
+          dueDate: 'due',
+        },
+        lines: { ...documentLines, model: 'InvoiceLine' },
+      },
+    ],
+  });
+
+const purchaseOrderTemplate = entry({
+  id: 'supplier-purchase-orders',
+  name: 'Supplier purchase orders (CAD)',
+  description: 'Keep suppliers and prepare itemized purchase orders for print.',
+  icon: 'receipt',
+  models: {
+    Supplier: {
+      label: 'Suppliers',
+      titleField: 'name',
+      fields: {
+        name: text('Name', true),
+        email: text('Email'),
+        phone: text('Phone'),
+      },
+    },
+    PurchaseOrder: {
+      label: 'Purchase orders',
+      titleField: 'number',
+      fields: {
+        number: text('Purchase order number'),
+        supplier: ref('Supplier', 'Supplier'),
+        ordered: { type: 'date', label: 'Order date' },
+        delivery: { type: 'date', label: 'Delivery date' },
+        status: {
+          ...choice('Status', ['Draft', 'Ordered', 'Received', 'Cancelled']),
+          required: true,
+        },
+        ...documentFields('CAD'),
+        counterpartyAddress: text('Supplier address'),
+      },
+    },
+    PurchaseOrderLine: {
+      label: 'Purchase order lines',
+      titleField: 'description',
+      fields: lineFields('PurchaseOrder', 'Purchase order', 'CAD'),
+    },
+  },
+  transactions: [
+    {
+      kind: 'purchase-order',
+      model: 'PurchaseOrder',
+      header: {
+        ...documentHeader,
+        counterparty: 'supplier',
+        date: 'ordered',
+        dueDate: 'delivery',
+      },
+      lines: { ...documentLines, model: 'PurchaseOrderLine' },
+    },
+  ],
 });
 
 export const SHIPPED_TEMPLATES: TemplateEntry[] = [
@@ -64,36 +219,9 @@ export const SHIPPED_TEMPLATES: TemplateEntry[] = [
       },
     },
   }),
-  entry({
-    id: 'customers-invoices',
-    name: 'Customers and invoices',
-    description: 'Know who you bill, what you billed and what is unpaid.',
-    icon: 'receipt',
-    models: {
-      Customer: {
-        label: 'Customers',
-        titleField: 'name',
-        fields: {
-          name: text('Name', true),
-          email: text('Email'),
-          phone: text('Phone'),
-          notes: text('Notes'),
-        },
-      },
-      Invoice: {
-        label: 'Invoices',
-        titleField: 'number',
-        fields: {
-          number: text('Invoice number', true),
-          customer: ref('Customer', 'Customer'),
-          issued: { type: 'date', label: 'Issued' },
-          due: { type: 'date', label: 'Due' },
-          total: money('Total'),
-          status: choice('Status', ['Draft', 'Sent', 'Paid', 'Overdue']),
-        },
-      },
-    },
-  }),
+  invoiceTemplate('USD'),
+  invoiceTemplate('CAD'),
+  purchaseOrderTemplate,
   entry({
     id: 'jobs-quotes',
     name: 'Jobs and quotes',

@@ -16,9 +16,11 @@ let { data }: PageProps = $props();
 const description = $derived(data.description);
 const info = $derived(description?.models[data.model]);
 const caption = $derived(
-  shellT(ShellM['app_shell.model.create_record'], {
-    model: info?.label ?? data.model,
-  }),
+  data.documentDraft
+    ? shellT(ShellM[data.documentDraft])
+    : shellT(ShellM['app_shell.model.create_record'], {
+        model: info?.label ?? data.model,
+      }),
 );
 </script>
 
@@ -47,6 +49,7 @@ const caption = $derived(
         references={data.references}
         prefill={data.prefill}
         returnTo={data.returnTo}
+        openOnCreate={Boolean(data.documentDraft)}
       />
     {:else}
       <p class="smrt-app-shell__muted" role="status">

@@ -392,6 +392,21 @@ function composeLegacyWorkbookProposal(
         },
       },
     },
+    {
+      type: 'defineTransaction',
+      definition: {
+        kind: 'sale',
+        model: saleModel,
+        header: { date: 'date', total: gross },
+        lines: {
+          model: lineModel,
+          parentField: 'sale',
+          subject: 'product',
+          quantity: 'quantity',
+          unitPrice: 'unitPrice',
+        },
+      },
+    },
     revenueReport(
       supporting.reports.historical_revenue,
       'Historical revenue',

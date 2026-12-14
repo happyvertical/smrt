@@ -51,6 +51,8 @@ interface Props {
   prefill?: Record<string, string>;
   /** Where to go after a new record is saved; default its table. */
   returnTo?: string | null;
+  /** Open the saved record so the owner can add its related rows. */
+  openOnCreate?: boolean;
   locked?: boolean;
   /** An alternative document view for a mapped saved record. */
   readDetails?: Snippet;
@@ -67,6 +69,7 @@ let {
   referenceLinks = {},
   prefill = {},
   returnTo = null,
+  openOnCreate = false,
   locked = false,
   readDetails,
   editHeading,
@@ -158,7 +161,7 @@ async function save(event: SubmitEvent) {
       const id = result.data?.id;
       await goto(
         returnTo ??
-          (sale?.model === model && typeof id === 'string'
+          ((openOnCreate || sale?.model === model) && typeof id === 'string'
             ? `${list}/${encodeURIComponent(id)}`
             : list),
       );

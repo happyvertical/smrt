@@ -217,6 +217,26 @@ Home settings survive restart and portable backup and restore. An edit that
 would invalidate a saved task or navigation entry is refused with the affected
 task or model named.
 
+## Draft invoices and purchase orders
+
+Open Templates and add **Customers and invoices (CAD)**, **Customers and
+invoices (USD)**, or **Supplier purchase orders (CAD)**. Review and apply the
+change to add the document, counterparty and line models. Pick the currency
+that matches the amounts you enter. An app can use one of the two shipped
+invoice templates because they create the same models.
+
+From Home, choose **Draft invoice** or **Draft purchase order**. Save the
+header to open its detail, then add each item through the linked line editor.
+The header and items remain editable records. The printable document uses
+the fields entered on those records.
+
+From a complete saved sale, choose **Prepare invoice** to review the sale and
+enter missing invoice facts. The print preview takes its items and prices
+from that sale and calculates their exact subtotal. Enter tax and discount
+to include them in the preview total. The preview keeps entered details for
+the page visit. Use the separate invoice editor to keep a draft as an app
+record.
+
 ## Settings
 
 `/settings` is the section menu (`ShellSettingsPage`): Appearance, Account,

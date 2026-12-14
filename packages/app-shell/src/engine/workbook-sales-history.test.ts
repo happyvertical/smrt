@@ -563,17 +563,16 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
       sale: { model: saleModel, gross: 'gross' },
       line: { model: lineModel, sale: 'sale', product: 'product' },
     });
-    expect(commandLog.slice(0, 4).map(({ type }) => type)).toEqual([
+    expect(commandLog.slice(0, 7).map(({ type }) => type)).toEqual([
       'defineModel',
       'hideField',
       'defineModel',
+      'defineTransaction',
       'defineReport',
-    ]);
-    expect(commandLog.slice(4, 6).map(({ type }) => type)).toEqual([
       'loadRecords',
       'loadRecords',
     ]);
-    expect(commandLog.slice(6).every(({ type }) => type === 'hideField')).toBe(
+    expect(commandLog.slice(7).every(({ type }) => type === 'hideField')).toBe(
       true,
     );
     expect(draft.def.salePosting).toBeUndefined();
@@ -585,6 +584,25 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
     expect(draft.def.models[saleModel].fields[WORKBOOK_ROW].hidden).toBe(true);
     expect(draft.def.models[lineModel].fields[WORKBOOK_ROW].hidden).toBe(true);
     const buyer = grouping === 'linked' ? 'buyer' : 'buyerName';
+    expect(draft.def.transactions).toEqual([
+      expect.objectContaining({
+        kind: 'sale',
+        model: saleModel,
+        header: expect.objectContaining({
+          counterparty: buyer,
+          date: 'date',
+          total: 'gross',
+        }),
+        lines: {
+          model: lineModel,
+          parentField: 'sale',
+          subject: 'product',
+          quantity: 'quantity',
+          unitPrice: 'unitPrice',
+          amount: 'total',
+        },
+      }),
+    ]);
     const sales = await draft.readStoredRows(
       owner,
       saleModel,

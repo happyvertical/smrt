@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { callerOf, loadError } from '#lib/server/http.js';
+import { documentDrafts } from '#lib/ui/document-drafts.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import {
   loadRecords,
@@ -22,6 +23,9 @@ export const load: PageServerLoad = async (event) => {
   // `?with=field:id` starts the record linked to another one (Add on a
   // record page); finishing returns to that record.
   const link = parseLinkParam(url.searchParams.get('with'), info);
+  const draft = documentDrafts(description).find(
+    (document) => document.model === params.model,
+  );
   const posting = description.salePosting;
   const sale = posting?.sale.model === params.model;
   const saleOwner = sale && description.mode === 'live' && !description.staff;
@@ -46,7 +50,11 @@ export const load: PageServerLoad = async (event) => {
     addLater,
     canCreate: !sale || saleOwner,
     model: params.model,
-    prefill: link ? { [link.field]: link.id } : {},
+    documentDraft: draft?.label ?? null,
+    prefill: {
+      ...draft?.prefill,
+      ...(link ? { [link.field]: link.id } : {}),
+    },
     returnTo: link
       ? `${modelHref(link.ref)}/${encodeURIComponent(link.id)}`
       : null,

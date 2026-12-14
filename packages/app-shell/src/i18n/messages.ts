@@ -74,6 +74,52 @@ export const M = defineMessages({
     'Could not confirm the revision request. Check the import status before trying again.',
   'app_shell.command_summary.set_app_experience':
     'Set up Home tasks and navigation',
+  'app_shell.document_draft.invoice': 'Draft invoice',
+  'app_shell.document_draft.purchase_order': 'Draft purchase order',
+  'app_shell.invoice_preparation.title': 'Prepare an invoice',
+  'app_shell.invoice_preparation.back_to_sale': 'Back to sale',
+  'app_shell.invoice_preparation.sale_date': 'Sale date',
+  'app_shell.invoice_preparation.sale_customer': 'Sale customer',
+  'app_shell.invoice_preparation.missing': 'Not recorded',
+  'app_shell.invoice_preparation.review_title': 'Invoice details to review',
+  'app_shell.invoice_preparation.review_fields':
+    'Confirm the bill-to customer and address, your business details, invoice number and date, and any payment terms, taxes or discounts that apply.',
+  'app_shell.invoice_preparation.transfer':
+    'Open a draft invoice, enter the confirmed details, then add its lines using the sale above as a reference.',
+  'app_shell.invoice_preparation.add_template':
+    'Add the {template} template from Templates and apply the change to enable invoice drafts.',
+  'app_shell.invoice_preparation.incompatible_currency':
+    'This app has no invoice editor with the sale’s currency and decimal places ({currency}).',
+  'app_shell.invoice_preparation.currency_missing':
+    'This sale has no recorded currency to match to an invoice editor.',
+  'app_shell.invoice_preparation.templates': 'Open templates',
+  'app_shell.invoice_preparation.unavailable':
+    'Open a readable, saved sale with complete item details to prepare an invoice.',
+  'app_shell.invoice_preparation.draft': 'Draft',
+  'app_shell.invoice_preparation.organization': 'Your business',
+  'app_shell.invoice_preparation.organization_address': 'Your business address',
+  'app_shell.invoice_preparation.customer': 'Bill to',
+  'app_shell.invoice_preparation.customer_address': 'Billing address',
+  'app_shell.invoice_preparation.reference': 'Invoice number',
+  'app_shell.invoice_preparation.invoice_date': 'Invoice date',
+  'app_shell.invoice_preparation.due_date': 'Due date',
+  'app_shell.invoice_preparation.terms': 'Payment terms',
+  'app_shell.invoice_preparation.tax': 'Tax',
+  'app_shell.invoice_preparation.discount': 'Discount',
+  'app_shell.invoice_preparation.preview': 'Preview draft invoice',
+  'app_shell.invoice_preparation.edit_draft': 'Edit draft details',
+  'app_shell.invoice_preparation.keep_records': 'Keep an invoice record',
+  'app_shell.invoice_preparation.item_subtotal': 'Subtotal of sale items',
+  'app_shell.invoice_preparation.source_items':
+    'The preview includes all items from this sale at their recorded prices.',
+  'app_shell.invoice_preparation.amount_help':
+    'Enter tax and discount in {currency}, using a period for decimals. Enter zero when you have confirmed that an amount does not apply. The preview shows a total when both are entered.',
+  'app_shell.invoice_preparation.invalid_money':
+    'Use a nonnegative amount with the sale’s decimal places for tax and discount.',
+  'app_shell.invoice_preparation.invalid_date':
+    'Check both dates. The due date must fall on or after the invoice date.',
+  'app_shell.invoice_preparation.unsaved_preview':
+    'Preview details are temporary. Use the invoice editor to keep an app record.',
   'app_shell.home.other_records': 'Other records',
   'app_shell.experience.choose_parent':
     'Choose a record from {model} to continue.',
