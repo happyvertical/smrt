@@ -111,13 +111,16 @@ export async function listWorkbookRefreshSources(owner: Principal) {
       orderBy: 'created_at DESC',
       limit: 100,
     });
+    const eligible = rows.flatMap((row) => {
+      const mapping = approvedMapping(row, owner);
+      return mapping && row.id ? [{ id: row.id, mapping }] : [];
+    });
+    if (!eligible.length) return [];
     const live = await getHost();
     const versions = await getLiveStore();
     return (
       await Promise.all(
-        rows.map(async (row) => {
-          const mapping = approvedMapping(row, owner);
-          if (!mapping || !row.id) return;
+        eligible.map(async ({ id, mapping }) => {
           const original = await versions.get(mapping.publication.current);
           if (
             !original ||
@@ -130,7 +133,7 @@ export async function listWorkbookRefreshSources(owner: Principal) {
           );
           if (!history) return;
           return {
-            id: row.id,
+            id,
             label: history.label,
             sheet: history.source.sheet,
           };

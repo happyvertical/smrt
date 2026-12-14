@@ -100,7 +100,15 @@ export function assertWorkbookSalesAppend(
     input.sales.length + input.items.length > LOAD_LIMITS.rows ||
     Buffer.byteLength(JSON.stringify(input)) > LOAD_LIMITS.bytes ||
     !Number.isSafeInteger(input.revenue) ||
-    input.revenue < 0
+    input.revenue < 0 ||
+    !input.sourcePrefixes ||
+    !Object.keys(input.sourcePrefixes).length ||
+    Object.values(input.sourcePrefixes).some(
+      (prefix) =>
+        !Number.isSafeInteger(prefix?.endRow) ||
+        prefix.endRow < 1 ||
+        !sha.test(prefix.digest),
+    )
   )
     throw incompatible();
   return binding;
@@ -180,7 +188,14 @@ export async function runWorkbookSalesAppend(
   const stockTable = tableFor(stock.model, def.models[stock.model]);
   const sales = new Map<
     string,
-    { id: string; row: Row; gross: number; actual: number; count: number }
+    {
+      id: string;
+      row: Row;
+      gross: number;
+      actual: number;
+      count: number;
+      quantities: Map<string, number>;
+    }
   >();
   const saleIds = new Set<string>();
   for (const row of input.sales) {
@@ -194,7 +209,14 @@ export async function runWorkbookSalesAppend(
       row[sale.request] != null
     )
       throw incompatible();
-    sales.set(key, { id, row, gross, actual: 0, count: 0 });
+    sales.set(key, {
+      id,
+      row,
+      gross,
+      actual: 0,
+      count: 0,
+      quantities: new Map(),
+    });
     saleIds.add(id);
   }
 
@@ -237,7 +259,10 @@ export async function runWorkbookSalesAppend(
     )
       throw incompatible();
     parent.actual += quantity * price;
-    if (!Number.isSafeInteger(parent.actual)) throw incompatible();
+    const units = (parent.quantities.get(product) ?? 0) + quantity;
+    if (!Number.isSafeInteger(parent.actual) || !Number.isSafeInteger(units))
+      throw incompatible();
+    parent.quantities.set(product, units);
     if (!products.has(product)) {
       const match = await db.query(
         `SELECT id FROM ${quote(stockTable)} WHERE ${col(WORKBOOK_LOOKUP)} = ? LIMIT 2`,
@@ -275,8 +300,10 @@ export async function runWorkbookSalesAppend(
   if (prior.rows.length > LOAD_LIMITS.rows) throw incompatible();
   const itemCoordinates = new Set(items.map(({ group }) => group));
   const old = links.filter(([key]) => !itemCoordinates.has(key));
+  const addedSaleCoordinates = new Set(input.sales.map(workbookCoordinate));
   if (
     workbookLinksDigest(old) !== input.previousLinks ||
+    old.some(([, sale]) => addedSaleCoordinates.has(sale)) ||
     links.length - old.length !== (up ? 0 : items.length)
   )
     throw incompatible();

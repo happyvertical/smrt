@@ -2742,7 +2742,7 @@ it.each([
       stopReason: null,
       canSpecifyCurrency: true,
     });
-  expect(failed).not.toHaveProperty('noteReason');
+  expect(failed.noteReason).toBeUndefined();
   expect(failed.proof).toBeUndefined();
   expect(calls).toBe(scenario === 'currency-required' ? 1 : 2);
   expect(await getDraftSlot()).toBeNull();

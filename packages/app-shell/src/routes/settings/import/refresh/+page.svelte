@@ -1,4 +1,5 @@
 <script lang="ts">
+import { formatMoney } from '#lib/ui/money.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -16,10 +17,7 @@ let review = $state<{
 }>();
 let revenue = $derived(
   review
-    ? new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: review.currency,
-      }).format(review.revenue / 10 ** review.scale)
+    ? formatMoney(review.revenue, review.currency, undefined, review.scale)
     : '',
 );
 
