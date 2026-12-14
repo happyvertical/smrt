@@ -96,6 +96,22 @@ export const load: PageServerLoad = async (event) => {
     ),
     loadReferences(fetch, info.fields, description.models, description.mode),
   ]);
+  const posting = description.salePosting;
+  const saleId =
+    posting?.line.model === params.model ? record[posting.line.sale] : null;
+  const sale =
+    typeof saleId === 'string' && posting
+      ? await loadApi<RecordRow>(
+          fetch,
+          `/api/shell/records/${encodeURIComponent(posting.sale.model)}/${encodeURIComponent(saleId)}`,
+          description.mode,
+        )
+      : posting?.sale.model === params.model
+        ? record
+        : null;
+  const saleLocked = Boolean(
+    sale && posting && sale[posting.sale.gross] != null,
+  );
   // One level only: the records that link to this one, never theirs. The
   // routes check the owner and name the copy; counts come from the same
   // filtered records route the table uses.
@@ -138,6 +154,7 @@ export const load: PageServerLoad = async (event) => {
     ),
   );
   return {
+    saleLocked,
     model: params.model,
     record,
     references,

@@ -36,9 +36,19 @@ interface Props {
   related: RelatedData[];
   /** Records of the models the related tables' link cells point at. */
   references?: Record<string, RecordRow[]>;
+  lockedRelation?: { model: string; field: string };
 }
 
-let { model, description, record, related, references = {} }: Props = $props();
+let {
+  model,
+  description,
+  record,
+  related,
+  references = {},
+  lockedRelation,
+}: Props = $props();
+const canAdd = (model: string, field: string) =>
+  lockedRelation?.model !== model || lockedRelation.field !== field;
 
 const info = $derived(description.models[model]);
 const relations = $derived(reverseRelations(description.models, model));
@@ -134,9 +144,11 @@ function onTabKeys(event: KeyboardEvent) {
         </p>
       {/if}
       <div class="smrt-related__actions">
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
-          {shellT(ShellM["app_shell.related_records.add"])} {one}
-        </a>
+        {#if canAdd(rel.model, rel.field)}
+          <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
+            {shellT(ShellM["app_shell.related_records.add"])} {one}
+          </a>
+        {/if}
         {#if rows.length > 0}
           <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
             {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}
@@ -154,8 +166,10 @@ function onTabKeys(event: KeyboardEvent) {
       <ul class="smrt-related__empty" data-smrt-part="empty">
         {#each relations as rel (rel.key)}
           <li>
-            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span> ·
-            <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
+            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span>
+            {#if canAdd(rel.model, rel.field)}
+              · <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
+            {/if}
           </li>
         {/each}
       </ul>

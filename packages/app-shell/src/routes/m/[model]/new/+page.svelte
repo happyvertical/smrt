@@ -5,6 +5,7 @@ import { M as ShellM } from '../../../../i18n/messages.js';
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
+import ComposeSale from '#lib/components/ComposeSale.svelte';
 import RecordForm from '#lib/components/RecordForm.svelte';
 import { can } from '#lib/ui/access.js';
 import type { PageProps } from './$types';
@@ -27,7 +28,14 @@ const caption = $derived(
     <header class="smrt-app-shell__head">
       <h1>{caption}</h1>
     </header>
-    {#if can(description, data.model, 'create')}
+    {#if data.inventory && description.salePosting && can(description, data.model, 'create')}
+      <ComposeSale
+        posting={description.salePosting}
+        models={description.models}
+        inventory={data.inventory}
+        references={data.references}
+      />
+    {:else if can(description, data.model, 'create')}
       <RecordForm
         model={data.model}
         {description}

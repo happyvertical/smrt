@@ -1,7 +1,12 @@
 import { redirect } from '@sveltejs/kit';
 import { callerOf, loadError } from '#lib/server/http.js';
 import { DEPENDS } from '#lib/ui/events.js';
-import { loadReferences, needModel, needOwner } from '#lib/ui/load.js';
+import {
+  loadReferences,
+  loadRelated,
+  needModel,
+  needOwner,
+} from '#lib/ui/load.js';
 import { modelHref } from '#lib/ui/menu.js';
 import { parseLinkParam } from '#lib/ui/related.js';
 import type { PageServerLoad } from './$types';
@@ -17,7 +22,18 @@ export const load: PageServerLoad = async (event) => {
   // `?with=field:id` starts the record linked to another one (Add on a
   // record page); finishing returns to that record.
   const link = parseLinkParam(url.searchParams.get('with'), info);
+  const posting = description.salePosting;
+  const stock = posting?.stock.model;
+  const inventory =
+    stock &&
+    posting.sale.model === params.model &&
+    description.mode === 'live' &&
+    !description.staff &&
+    !link
+      ? await loadRelated(fetch, stock, 500, description.mode)
+      : null;
   return {
+    inventory,
     model: params.model,
     prefill: link ? { [link.field]: link.id } : {},
     returnTo: link

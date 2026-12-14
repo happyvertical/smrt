@@ -1,5 +1,25 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.sale.add_item': 'Añadir artículo',
+  'app_shell.sale.post': 'Registrar venta',
+  'app_shell.sale.posting': 'Registrando venta…',
+  'app_shell.sale.line': 'Artículo {number}',
+  'app_shell.sale.remove': 'Quitar artículo',
+  'app_shell.sale.total': 'Total de la venta',
+  'app_shell.sale.invalid':
+    'Elige un producto e introduce una cantidad entera positiva y un precio unitario positivo para cada artículo.',
+  'app_shell.sale.retry':
+    'La aplicación no pudo confirmar el resultado. Inténtalo de nuevo para comprobar y finalizar esta misma venta.',
+  'app_shell.sale.no_stock':
+    'Añade un producto a Existencias antes de registrar una venta.',
+  'app_shell.sale.stock_limit':
+    'Este selector muestra los primeros {count} productos.',
+  'app_shell.sale.posted': 'Venta registrada',
+  'app_shell.workbook_sales.title': 'Ventas e inventario',
+  'app_shell.workbook_sales.summary':
+    'La aplicación comenzará con {stock} registros de existencias y {history} filas de ventas históricas por un total de {total}.',
+  'app_shell.workbook_sales.posting':
+    'Las ventas históricas conservan los saldos de existencias del libro. Las ventas nuevas pueden incluir varios artículos y actualizan las existencias al registrarse.',
   'app_shell.record_search.field': 'Campo de búsqueda',
   'app_shell.record_search.query': 'Valor de búsqueda',
   'app_shell.record_search.choose': 'Elige un valor',

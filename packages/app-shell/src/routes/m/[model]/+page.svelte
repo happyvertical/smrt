@@ -79,6 +79,7 @@ const filterLabel = $derived(
     ? recordLabel(description?.models[filter.ref], filterTarget)
     : (filter?.id ?? ''),
 );
+const ownerSale = $derived(description?.salePosting?.sale.model === data.model);
 const newHref = $derived(
   filter
     ? prefilledNewHref(data.model, filter.field, filter.id)
@@ -99,7 +100,7 @@ const newHref = $derived(
           </p>
         {/if}
       </div>
-      {#if can(description, data.model, 'create')}
+      {#if can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
         <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={newHref}>
           {shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
         </a>

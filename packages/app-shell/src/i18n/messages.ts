@@ -1,5 +1,23 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.sale.add_item': 'Add item',
+  'app_shell.sale.post': 'Post sale',
+  'app_shell.sale.posting': 'Posting sale…',
+  'app_shell.sale.line': 'Item {number}',
+  'app_shell.sale.remove': 'Remove item',
+  'app_shell.sale.total': 'Sale total',
+  'app_shell.sale.invalid':
+    'Choose a product and enter a positive whole quantity and unit price for every item.',
+  'app_shell.sale.retry':
+    'The app could not confirm the result. Try again to check and finish this same sale.',
+  'app_shell.sale.no_stock': 'Add a product to Stock before posting a sale.',
+  'app_shell.sale.stock_limit': 'This picker shows the first {count} products.',
+  'app_shell.sale.posted': 'Posted sale',
+  'app_shell.workbook_sales.title': 'Sales and inventory',
+  'app_shell.workbook_sales.summary':
+    'The app will start with {stock} product stock records and {history} historical sales rows totaling {total}.',
+  'app_shell.workbook_sales.posting':
+    'Historical sales leave the workbook’s stock balances as provided. New sales can include several items and update stock when posted.',
   'app_shell.record_search.field': 'Search field',
   'app_shell.record_search.query': 'Search value',
   'app_shell.record_search.choose': 'Choose a value',

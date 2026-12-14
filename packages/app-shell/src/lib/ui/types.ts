@@ -138,6 +138,18 @@ export type AppReportResult = Omit<RuntimeReportResult, 'columns'> & {
   })[];
 };
 
+export interface SalePosting {
+  sale: { model: string; gross: string; request: string };
+  line: {
+    model: string;
+    sale: string;
+    product: string;
+    quantity: string;
+    unitPrice: string;
+  };
+  stock: { model: string; onHand: string };
+}
+
 export interface Description {
   mode: Target;
   draft: DraftInfo | null;
@@ -147,6 +159,7 @@ export interface Description {
   recipes: string[];
   models: Record<string, ModelInfo>;
   reports?: Record<string, ReportDef>;
+  salePosting?: SalePosting;
   pendingApprovals: number;
   /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
   staff?: boolean;

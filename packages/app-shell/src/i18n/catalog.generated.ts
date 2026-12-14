@@ -5063,6 +5063,63 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: ', where {conditions}',
     },
     {
+      key: 'app_shell.sale.add_item',
+      locale: 'en',
+      template: 'Add item',
+    },
+    {
+      key: 'app_shell.sale.invalid',
+      locale: 'en',
+      template:
+        'Choose a product and enter a positive whole quantity and unit price for every item.',
+    },
+    {
+      key: 'app_shell.sale.line',
+      locale: 'en',
+      template: 'Item {number}',
+    },
+    {
+      key: 'app_shell.sale.no_stock',
+      locale: 'en',
+      template: 'Add a product to Stock before posting a sale.',
+    },
+    {
+      key: 'app_shell.sale.post',
+      locale: 'en',
+      template: 'Post sale',
+    },
+    {
+      key: 'app_shell.sale.posted',
+      locale: 'en',
+      template: 'Posted sale',
+    },
+    {
+      key: 'app_shell.sale.posting',
+      locale: 'en',
+      template: 'Posting sale…',
+    },
+    {
+      key: 'app_shell.sale.remove',
+      locale: 'en',
+      template: 'Remove item',
+    },
+    {
+      key: 'app_shell.sale.retry',
+      locale: 'en',
+      template:
+        'The app could not confirm the result. Try again to check and finish this same sale.',
+    },
+    {
+      key: 'app_shell.sale.stock_limit',
+      locale: 'en',
+      template: 'This picker shows the first {count} products.',
+    },
+    {
+      key: 'app_shell.sale.total',
+      locale: 'en',
+      template: 'Sale total',
+    },
+    {
       key: 'app_shell.settings_client.the_app_could_not_be_reached_30fdcd',
       locale: 'en',
       template: 'The app could not be reached.',
@@ -5530,6 +5587,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.welcome.use_key_title',
       locale: 'en',
       template: 'Use an API key',
+    },
+    {
+      key: 'app_shell.workbook_sales.posting',
+      locale: 'en',
+      template:
+        'Historical sales leave the workbook’s stock balances as provided. New sales can include several items and update stock when posted.',
+    },
+    {
+      key: 'app_shell.workbook_sales.summary',
+      locale: 'en',
+      template:
+        'The app will start with {stock} product stock records and {history} historical sales rows totaling {total}.',
+    },
+    {
+      key: 'app_shell.workbook_sales.title',
+      locale: 'en',
+      template: 'Sales and inventory',
     },
   ],
 };

@@ -93,6 +93,18 @@ async function showAll(key: string) {
 }
 </script>
 <div data-smrt-component="AppShellImportReview" class="smrt-app-shell__page">
+  {#if current.proposal}
+    {@const proposal = current.proposal}
+    <section class="smrt-app-shell__card" data-smrt-part="panel">
+      <h2>{shellT(ShellM['app_shell.workbook_sales.title'])}</h2>
+      <p>{shellT(ShellM['app_shell.workbook_sales.summary'], {
+        stock: proposal.stock.rows,
+        history: proposal.history.rows,
+        total: importTotal(proposal.history.revenue, proposal.money),
+      })}</p>
+      <p>{shellT(ShellM['app_shell.workbook_sales.posting'])}</p>
+    </section>
+  {/if}
   {#each current.plan?.tables ?? [] as table (table.key)}
     {@const facts = current.proof?.facts.tables[table.key]}
     <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label={table.label}>

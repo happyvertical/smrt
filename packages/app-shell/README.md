@@ -846,8 +846,23 @@ with the resolved names retained in `plan.engineNames`. Hidden `workbookRow` and
 review and History. Year and identifier checks remain in the proof without being
 presented as useful totals.
 Only one import may run, and none starts while other changes wait (apply or
-discard them first). Importing into existing tables, saved mappings,
+discard them first). Importing into existing tables, mapping management,
 re-import and export are not included.
+
+For a supported local workbook that links historical sales rows to product
+stock by a stable key, the proposal can include editable Stock, Historical sales,
+Sales and Sale lines models. The checked review separates historical revenue
+from opening balances. Apply keeps a private, versioned record of the reviewed
+mapping. Historical sale rows stay independent and leave the workbook's on-hand
+values as supplied.
+
+Open **Sales → New** to add several items and **Post sale** together. This writes
+the sale and its line items and deducts stock in one operation. If an item would
+take stock below zero, the sale is refused and you can edit it. If the result
+could not be confirmed, try again in the same form to check and finish that same
+sale. Posted sales and their line items are read-only. Historical and posted
+revenue have separate reports. Workbooks without the required sales and stock
+evidence use the standard table-based import.
 
 The API accepts a raw binary workbook at `POST /api/shell/import`, returning
 `202 { id: <workflow run id> }`. `GET` returns `{ import: <current state> | null }`;

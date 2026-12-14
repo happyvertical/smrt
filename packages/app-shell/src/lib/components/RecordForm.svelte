@@ -50,6 +50,7 @@ interface Props {
   prefill?: Record<string, string>;
   /** Where to go after a new record is saved; default its table. */
   returnTo?: string | null;
+  locked?: boolean;
 }
 
 let {
@@ -60,19 +61,20 @@ let {
   referenceLinks = {},
   prefill = {},
   returnTo = null,
+  locked = false,
 }: Props = $props();
 
 const info = $derived(description.models[model]);
 const specs = $derived(formFields(info));
 const uid = `f-${Math.random().toString(36).slice(2, 8)}`;
 const editing = $derived(record !== null);
-const canUpdate = $derived(can(description, model, 'update'));
-const canDelete = $derived(can(description, model, 'delete'));
+const canUpdate = $derived(!locked && can(description, model, 'update'));
+const canDelete = $derived(!locked && can(description, model, 'delete'));
 const lookup = $derived(indexReferences(references));
 const singular = $derived(singularLabel(info.label).toLowerCase());
 // A saved record opens as a read view; Edit swaps in the form.
 let changing = $state(false);
-const reading = $derived(editing && !changing);
+const reading = $derived(editing && (locked || !changing));
 const shown = (def: (typeof info.fields)[string], value: unknown) =>
   cellText(def, value, description.models, lookup) || '—';
 

@@ -41,7 +41,25 @@ export interface ImportCounts {
   /** Tables read back and compared so far. */
   proved?: number;
 }
+export interface WorkbookProposalReview {
+  kind: 'salesAndStock';
+  stock: { table: string; onHand: string; rows: number };
+  history: {
+    table: string;
+    product: string;
+    quantity: string;
+    unitPrice: string;
+    total: string;
+    rows: number;
+    revenue: number;
+  };
+  money: { currency: string; scale: number };
+  saleModel: string;
+  lineModel: string;
+}
+
 export interface ImportState {
+  proposal?: WorkbookProposalReview;
   id: string;
   state: string;
   status: string;
