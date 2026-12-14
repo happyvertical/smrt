@@ -269,6 +269,46 @@ describe('workbook intent', () => {
     ]);
   });
 
+  it('uses a uniquely evidenced parent for a fresh create task in a related region', () => {
+    const design = saleDesign();
+    design.sales = null;
+    design.history = null;
+    design.regions[1].role = 'related';
+    design.tasks = [
+      {
+        key: 'new_entry',
+        label: 'Create new entry',
+        kind: 'create',
+        region: sales.id,
+      },
+    ];
+    expect(validateWorkbookIntent(design, catalog).tasks).toEqual(design.tasks);
+    expect(
+      validateWorkbookIntent(design, catalog, { resolveRelatedCreate: true })
+        .tasks,
+    ).toEqual([{ ...design.tasks[0], kind: 'related', parent: stock.id }]);
+
+    const secondParent = region('r3', 'Alternate catalog', [
+      column('c8', 'Alternate item code', 1, { unique: true }),
+    ]);
+    const ambiguous = {
+      ...catalog,
+      regions: [...catalog.regions, secondParent],
+      links: [
+        ...catalog.links,
+        { ...productLink, toRegion: secondParent.id, toColumn: 'c8' },
+      ],
+    };
+    design.regions.push({
+      region: secondParent.id,
+      role: 'reference',
+      visibility: 'supporting',
+    });
+    expect(() =>
+      validateWorkbookIntent(design, ambiguous, { resolveRelatedCreate: true }),
+    ).toThrow(/Choose a verified parent/);
+  });
+
   it('rejects unknown roles, unlisted evidence IDs and columns from another region', () => {
     const design = saleDesign();
     expect(() =>

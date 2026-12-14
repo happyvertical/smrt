@@ -24,6 +24,9 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   closed `WorkbookIntent` over a bounded workbook catalog. The owner's
   explicit revision note and prior accepted intent are passed separately.
   Activities distinguish workbook observations from inferred uses.
+  A create task on a region the design marked as related uses its single
+  verified parent region. If the evidence supports multiple parent regions,
+  the design must choose the parent explicitly.
   The separate Bind and load stage resolves exact bindings supported by the
   accepted intent and catalog. It calls the configured model when the workbook
   still requires a binding choice. Both paths validate the same catalog-specific

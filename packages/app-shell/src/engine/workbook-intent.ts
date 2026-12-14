@@ -474,7 +474,7 @@ function checkReportKeys(reports: NonNullable<WorkbookIntent['reports']>) {
 export function validateWorkbookIntent(
   input: unknown,
   catalog: WorkbookCatalog,
-  { requireExplicitReceipt = false } = {},
+  { requireExplicitReceipt = false, resolveRelatedCreate = false } = {},
 ): WorkbookIntent {
   const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
     workbookIntentSchema(catalog, {
@@ -482,23 +482,49 @@ export function validateWorkbookIntent(
       checkNonBlankText: true,
     }),
   );
-  const intent = validateShape(
+  const shaped = validateShape(
     input,
     accepts,
     'intent',
     'Choose supported workbook roles, tasks and evidence IDs.',
   );
   const regions = new Map(
-    intent.regions.map((region) => [region.region, region]),
+    shaped.regions.map((region) => [region.region, region]),
   );
   if (
     regions.size !== catalog.regions.length ||
-    !intent.regions.some(({ visibility }) => visibility === 'visible')
+    !shaped.regions.some(({ visibility }) => visibility === 'visible')
   ) {
     refuse(
       'intent.regions',
       'Assign each source region one role and make at least one region visible.',
     );
+  }
+  let intent = shaped;
+  if (resolveRelatedCreate) {
+    const parents = new Map(regionPairs(catalog.links));
+    intent = {
+      ...shaped,
+      tasks: shaped.tasks.map((task, index) => {
+        if (
+          task.kind !== 'create' ||
+          regions.get(task.region)?.role !== 'related'
+        ) {
+          return task;
+        }
+        // The design chose both a live create action and a related child role.
+        // Reuse that choice only when the source identifies one parent region.
+        const targets = [...(parents.get(task.region) ?? [])];
+        const [parent] = targets;
+        if (targets.length !== 1 || !parent) {
+          refuse(
+            `intent.tasks.${index}.parent`,
+            'Choose a verified parent for the related record entry.',
+          );
+        }
+        return { ...task, kind: 'related', parent };
+      }),
+    };
   }
 
   for (const [index, { evidence }] of intent.activities.entries()) {

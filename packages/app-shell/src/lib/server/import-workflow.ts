@@ -1466,6 +1466,7 @@ export function createShellImportService(options: ShellImportOptions) {
           const result = stageResponse(text, (value) =>
             validateWorkbookIntent(value, evidence.catalog, {
               requireExplicitReceipt: true,
+              resolveRelatedCreate: true,
             }),
           );
           if (result.problem)
