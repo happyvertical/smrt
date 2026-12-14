@@ -15,6 +15,8 @@ import {
   getRunTrajectory,
   type InferenceResolver,
   openAiRun,
+  readAiRunCheckpoint,
+  saveAiRunCheckpoint,
   setInferenceResolver,
   transitionAiRun,
 } from '@happyvertical/smrt-core';
@@ -29,6 +31,7 @@ import type {
   ImportPlan,
   PlanField,
 } from '@happyvertical/smrt-spreadsheets/import';
+import { isWorkflowCheckpointState } from '@happyvertical/smrt-workflows';
 import {
   createSheet,
   createWorkbook,
@@ -155,11 +158,12 @@ const hold = () =>
     release = resolve;
     wake();
   });
-const install = (allowLegacyPlans = true) =>
+const install = (workflow: 'legacy' | 'legacy-design' | 'staged' = 'legacy') =>
   createShellImportService({
     db: h.db,
     root: h.dir,
-    allowLegacyPlans: allowLegacyPlans || undefined,
+    allowLegacyPlans: workflow === 'legacy' ? true : undefined,
+    useLegacyDesignWorkflow: workflow === 'legacy-design' ? true : undefined,
     ready: async () => {},
     assistant: {
       engine: async () => testEngine,
@@ -1679,7 +1683,7 @@ function designedOrders(
 
 async function designedReview() {
   service.dispose();
-  service = install(false);
+  service = install('legacy-design');
   answer = () => designedOrders();
   await service.start(h.owner, await request());
   await worker();
@@ -1703,9 +1707,9 @@ async function digestToApply() {
   return state.digest;
 }
 
-it('requires a design on new uploads and repairs an otherwise valid legacy plan', async () => {
+it('keeps the historical one-step design contract and repairs a missing design', async () => {
   service.dispose();
-  service = install(false);
+  service = install('legacy-design');
   answer = (index) =>
     index === 0 ? businessWorkbook().plan : designedOrders();
   await service.start(h.owner, await request());
@@ -1877,6 +1881,8 @@ it('reopens a durable revision admission and retains the upload after a failed p
   expect((await getHost()).def.models).toEqual({});
 
   answer = () => designedOrders('Search customers');
+  const next = calls;
+  answer = (index) => (index === next ? stagedIntent : stagedBindings);
   await service.action(h.owner, 'revise', {
     id: failed.id,
     revision,
@@ -2263,3 +2269,320 @@ it('isolates an ordinary workflow lookup error to its import without logging det
     ok: true,
   });
 });
+
+const stagedIntent = {
+  version: 1,
+  goal: 'Find contact records',
+  activities: [
+    {
+      label: 'Keep contact email addresses',
+      status: 'observed',
+      evidence: [{ region: 'r1', column: 'r1c2' }],
+    },
+  ],
+  questions: [],
+  regions: [{ region: 'r1', role: 'primary', visibility: 'visible' }],
+  tasks: [
+    {
+      key: 'find_contacts',
+      label: 'Find contacts',
+      kind: 'browse',
+      region: 'r1',
+    },
+  ],
+  sales: null,
+  history: null,
+};
+const stagedBindings = {
+  version: 1,
+  lookups: [],
+  links: [],
+  sales: null,
+  history: null,
+};
+async function contactsRequest() {
+  const book = createWorkbook();
+  book.sheets.push(
+    sourceSheet('Contacts', [
+      ['Name', 'Email'],
+      ['Ada', 'ada@example.test'],
+      ['Grace', 'grace@example.test'],
+    ]),
+  );
+  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(book);
+  return new Request('http://shell/api/shell/import', {
+    method: 'POST',
+    body: bytes as BodyInit,
+  });
+}
+async function importRow() {
+  const rows = await (await AppImportCollection.create({ db: h.db })).list();
+  const row = rows.find(({ detail }) => JSON.parse(detail).workflow === 2);
+  if (!row) throw new Error('Missing staged import');
+  return row;
+}
+
+it('runs the two registered tool-free stages and seals the same proven Apply path for new uploads', async () => {
+  // Leave an actual legacy run in the same database as the staged run.
+  const legacy = await service.start(h.owner, await request());
+  await service.action(h.owner, 'cancel');
+  service.dispose();
+  service = install('staged');
+  testEngine = 'codex';
+  answer = async (index) => {
+    if (index === 0) return stagedIntent;
+    const row = await importRow();
+    expect(JSON.parse(row.detail).acceptedIntent).toMatchObject({
+      version: 1,
+      ownerId: h.owner.id,
+      tenantId: h.owner.tenantId,
+      importId: row.id,
+      runId: row.runId,
+      revision: expect.any(String),
+      sourceDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+      catalogDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+      origin: 'http://shell',
+      intent: stagedIntent,
+    });
+    return stagedBindings;
+  };
+  const started = await service.start(h.owner, await contactsRequest());
+  await worker();
+  const review = await end();
+  expect(review).toMatchObject({
+    plannerVersion: 2,
+    status: 'review',
+    revision: expect.any(String),
+    proof: { ok: true },
+    design: { design: { goal: stagedIntent.goal } },
+  });
+  expect(review.progress?.map((entry) => entry.stage)).toEqual([
+    'reading',
+    'designing',
+    'binding',
+    'checking',
+    'loading',
+    'proving',
+    'review',
+  ]);
+  expect(review).not.toHaveProperty('acceptedIntent');
+  expect(review).not.toHaveProperty('catalogDigest');
+  expect(review).not.toHaveProperty('origin');
+  expect(await getAiRun(h.db, legacy.id)).toMatchObject({
+    definitionKey: 'app-shell.import',
+    status: 'cancelled',
+  });
+  expect(await getAiRun(h.db, started.id)).toMatchObject({
+    definitionKey: 'app-shell.import.v2',
+    status: 'done',
+  });
+  expect(texts).toHaveLength(2);
+  expect(texts[0]).toContain('Design an app that helps the owner work');
+  expect(texts[0]).toContain('Owner request: null');
+  expect(texts[0]).not.toContain('headerColumns');
+  expect(texts[1]).toContain('Choose only the workbook bindings');
+  expect(texts[1]).toContain('Find contact records');
+  expect(offeredTools).toEqual([[], []]);
+  const run = await getRunTrajectory(h.db, started.id);
+  expect(
+    run?.entries.flatMap(({ event }) =>
+      event?.type === 'handoff' ? [event.name] : [],
+    ),
+  ).toEqual(['Design the app', 'Bind and load']);
+  expect(Object.keys((await getHost()).describe().models)).toEqual([]);
+  await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
+  expect((await getHost()).describe().models).toHaveProperty('Contacts');
+}, 90_000);
+
+it('replays a committed intent without another design call when the step checkpoint still says call', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = async (index) => {
+    if (index === 0) return stagedIntent;
+    if (index === 1) await hold();
+    return stagedBindings;
+  };
+  const started = await service.start(h.owner, await contactsRequest());
+  const first = await worker({ shutdownTimeout: 1, leaseTickMs: 10000 });
+  await until(async () => !!release);
+  const jobs = await SmrtJobCollection.create({ db: h.db });
+  const [prior] = await jobs.list({
+    where: { dedupeKey: started.id, status: 'running' },
+  });
+  const checkpoint = await readAiRunCheckpoint(h.db, started.id);
+  if (!checkpoint || !isWorkflowCheckpointState(checkpoint.state))
+    throw new Error('Missing workflow checkpoint');
+  expect(checkpoint.state.stepIndex).toBe(1);
+  // Recreate the persisted state on the crash boundary: the intent row
+  // committed successfully, but the workflow's call checkpoint did not.
+  await saveAiRunCheckpoint(h.db, started.id, {
+    expectedRevision: checkpoint.revision,
+    state: {
+      ...checkpoint.state,
+      stepIndex: 0,
+      phase: 'call',
+      outputs: [],
+      pending: null,
+    },
+  });
+  await first.stop();
+  unregisterLiveWorker(String(prior.workerId));
+  await (await SmrtWorkerCollection.create({ db: h.db })).expireWorker(
+    String(prior.workerId),
+  );
+  service.dispose();
+  service = install('staged');
+  await worker();
+  await service.recover();
+  expect((await end()).status).toBe('review');
+  expect(
+    texts.filter((text) => text.includes('Design an app that helps')),
+  ).toHaveLength(1);
+  expect(calls).toBe(3);
+  release?.();
+  await until(async () => first.activeJobCount() === 0);
+}, 60_000);
+
+it.each([
+  'ownerId',
+  'tenantId',
+  'origin',
+  'catalogDigest',
+  'sourceDigest',
+])('refuses a binding when its durable accepted intent names a different %s', async (field) => {
+  service.dispose();
+  service = install('staged');
+  answer = async (index) => {
+    if (index === 0) return stagedIntent;
+    await hold();
+    return stagedBindings;
+  };
+  await service.start(h.owner, await contactsRequest());
+  await worker();
+  await until(async () => !!release);
+  const row = await importRow();
+  const stored = JSON.parse(row.detail);
+  stored.acceptedIntent[field] = 'foreign-evidence';
+  row.detail = JSON.stringify(stored);
+  await row.save();
+  release?.();
+  expect(await end()).toMatchObject({ status: 'failed' });
+  expect(await service.current(h.owner)).not.toHaveProperty('proof');
+  expect(JSON.stringify(await service.current(h.owner))).not.toContain(
+    'foreign-evidence',
+  );
+  expect(await getDraftSlot()).toBeNull();
+}, 30_000);
+
+it('retains a refused binding, carries its design through retry, and makes owner clarification a fresh revision', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = (index) =>
+    index === 0 ? stagedIntent : { private: 'discard this invalid output' };
+  const started = await service.start(h.owner, await contactsRequest());
+  await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({
+    id: started.id,
+    reason: 'plan',
+    status: 'failed',
+    canRequestRevision: true,
+    revision: expect.any(String),
+    note: expect.stringContaining('which tables or fields belong together'),
+  });
+  const row = await importRow();
+  expect(existsSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toBe(true);
+  expect(
+    JSON.stringify(await readAiRunCheckpoint(h.db, started.id)),
+  ).not.toContain('discard this invalid output');
+  await service.action(h.owner, 'retry');
+  const again = await end();
+  expect(again.id).not.toBe(started.id);
+  expect(again).toMatchObject({
+    reason: 'plan',
+    canRequestRevision: true,
+    revision: failed.revision,
+  });
+  expect(
+    texts.filter((text) => text.includes('Design an app that helps')),
+  ).toHaveLength(1);
+
+  const next = calls;
+  answer = (index) => (index === next ? stagedIntent : stagedBindings);
+  const note = 'Rename the landing task Find contacts';
+  await expect(
+    service.action(h.owner, 'revise', {
+      id: started.id,
+      revision: failed.revision,
+      note,
+    }),
+  ).rejects.toMatchObject({ code: 'refused', details: { reason: 'changed' } });
+  await service.action(h.owner, 'revise', {
+    id: again.id,
+    revision: again.revision,
+    note,
+  });
+  expect((await end()).status).toBe('review');
+  expect(
+    texts.slice(-2).every((text) => text.includes(`Owner request: "${note}"`)),
+  ).toBe(true);
+}, 90_000);
+
+it('allows an owner to clarify a design refusal before an app candidate exists', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = () => ({ arbitrary: 'opaque model output' });
+  await service.start(h.owner, await contactsRequest());
+  await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({
+    reason: 'plan',
+    canRequestRevision: true,
+    design: undefined,
+    note: expect.stringContaining('Describe what you want to do'),
+  });
+  const next = calls;
+  answer = (index) => (index === next ? stagedIntent : stagedBindings);
+  await service.action(h.owner, 'revise', {
+    id: failed.id,
+    revision: failed.revision,
+    note: 'Keep names and email addresses for contact search',
+  });
+  expect(await end()).toMatchObject({ status: 'review', proof: { ok: true } });
+  expect(texts[next]).toContain('Previous validated design: null');
+}, 60_000);
+
+it('stops a staged binding, fences revision while paused, and resumes its accepted design', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = async (index) => {
+    if (index === 0) return stagedIntent;
+    if (index === 1) await hold();
+    return stagedBindings;
+  };
+  const started = await service.start(h.owner, await contactsRequest());
+  const runner = await worker();
+  await until(async () => !!release);
+  const inProgress = await service.current(h.owner);
+  expect(inProgress).toMatchObject({ status: 'running', step: 'binding' });
+  await service.action(h.owner, 'stop');
+  expect(await service.current(h.owner)).toMatchObject({
+    state: 'stopped',
+    status: 'paused',
+    step: 'binding',
+  });
+  await expect(
+    service.action(h.owner, 'revise', {
+      id: started.id,
+      revision: inProgress?.revision,
+      note: 'Keep the original contact fields',
+    }),
+  ).rejects.toMatchObject({ code: 'refused' });
+  release?.();
+  await until(async () => runner.activeJobCount() === 0);
+  await service.action(h.owner, 'resume');
+  expect((await end()).status).toBe('review');
+  expect(
+    texts.filter((text) => text.includes('Design an app that helps')),
+  ).toHaveLength(1);
+}, 60_000);

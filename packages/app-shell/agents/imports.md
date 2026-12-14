@@ -4,8 +4,9 @@
 `GET` polls; `POST /api/shell/import/stop|resume|retry|cancel|discard` controls the
 current owner's import. All routes use `ownerOf` (same-origin for writes).
 `POST /api/shell/import/revise` accepts JSON `{ id, revision, note }` from the
-owner's design review. The `id` is the displayed workflow run, `revision` is
-its workbook review identity, and `note` is 1–2,000 characters after trimming.
+owner's design review or a failed v2 import with `canRequestRevision: true`.
+The `id` is the displayed workflow run, `revision` is its workbook candidate
+identity, and `note` is 1–2,000 characters after trimming.
 The response is `{ ok: true }` when planning has been queued or a 409 with
 `reason: 'changed'` when that review has since changed.
 `GET /api/shell/import/preview?table=<plan key>&limit=` reads only its review draft,
@@ -17,9 +18,30 @@ an explicit ceiling. The separate provisional cell ceiling defaults to the
 spreadsheet package's 250,000; `/settings/import` saves an integer in
 1,000..2,000,000 through smrt-preferences. JSON route limits do not apply to bytes.
 
-- `src/lib/server/import-workflow.ts` defines `app-shell.import` and the
-  registered `best` prompt `app-shell.import.plan`. The step is Plan and load;
-  `import-assistant.ts` binds the owner's `assistant` preference (`api`,
+- New uploads use the `app-shell.import.v2` workflow. Its registered `best`
+  prompts are `app-shell.import.design` (Design the app) and
+  `app-shell.import.bindings` (Bind and load). The first stage accepts the
+  closed `WorkbookIntent` over a bounded workbook catalog. The owner's
+  explicit revision note and prior accepted intent are passed separately.
+  Activities distinguish workbook observations from inferred uses.
+  The second stage accepts the closed `WorkbookBindings` and lowers the
+  selected catalog IDs into the existing plan and design. The exact spreadsheet
+  checks, read-back proof and owner Apply gate remain in use. A refused stage
+  keeps the workbook and offers Try again or an owner clarification.
+- The import row stores the accepted intent before the workflow records its
+  call checkpoint. The private envelope pins its format, owner, tenant, import,
+  run, revision, origin, XLSX SHA-256 and catalog SHA-256. Each stage revalidates
+  this identity and the recovered intent before using it. The first checkpoint
+  carries only an acceptance marker. Restart after a committed design reuses it,
+  including when the call checkpoint still points to Design the app. A retry
+  can carry the completed design forward under the new run ID. An owner
+  revision retires that candidate and runs both stages again. Polling omits
+  the private envelope, workbook catalog and owner notes.
+- Legacy rows keep `app-shell.import`, its registered `best` prompt
+  `app-shell.import.plan`, and its single Plan and load step even when revised.
+  Both definitions are registered and recovered at startup. No checkpoints
+  move between definitions and already approved receipts retain their format.
+- `import-assistant.ts` binds the owner's `assistant` preference (`api`,
   `chatgpt`, `claude-code`, `codex`) at `best`, using chat's public
   `runWorkflowStepTurn`. Each attempt opens a tool-free child turn, linked by
   a handoff; calls/usage roll into the workflow budget and retain its fence.
@@ -43,20 +65,24 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   The runtime state-root origin file supplies the current desktop address;
   the upload origin is retained privately in the existing import JSON as the
   development fallback across job recovery.
-  The mapping schema belongs to spreadsheets, and `validatePlan` remains the
+  The mapping schema belongs to spreadsheets, and `validatePlan` is the
   semantic authority for mappings. The shell validates the design companion.
-  `checkPlan` errors repeat at most three times with bounded
-  finding codes/locations, then fail `check_failed`. No approval hold.
-- Input is `import:<id>`; `readInput` reads the owner/tenant-scoped `AppImport`
-  and private file. Model input is SDK `profileWorkbook`, names, tables,
-  validations, up to five sample rows, three profile samples and 100 formula
-  examples per sheet. Facts over 120,000 characters are refused, never silently
-  shortened into a partial plan. No whole workbook is sent to a model.
+  Legacy checks can request up to three repeats. Each v2 stage allows one
+  repeat and caps output at 2,500 tokens for design or 4,000 for bindings.
+  Repair information is bounded to host-authored diagnostics and finding
+  locations. There is no workflow approval hold.
+- Input is `import:<id>` or `import:<id>:<revision>`. The host reads the
+  owner/tenant-scoped `AppImport` and private file. Model input for v2 is bounded
+  catalog evidence, including source region and column IDs, workbook labels,
+  typed coverage, a few examples and evidenced links. The legacy prompt gets the
+  SDK profile, names, tables, validations and bounded samples. Neither receives
+  workbook bytes.
 - `AppImport` is a new shell model with no generated API/MCP/CLI surface. Its
   JSON detail holds the plan (including currency/scale), findings and proof;
   bytes are private `imports/<id>.xlsx` (directory 0700, files 0600). Cleanup
-  runs on workbook/app failure, cancellation, discard and publish, and reconciles
-  missed draft events after restart. Engine failures retain input for explicit
+  runs on cancellation, discard and publish, and reconciles missed draft events
+  after restart. Legacy workbook/app failures may drop unusable input; v2
+  preserves the upload until it is discarded, replaced or applied. Engine failures retain input for explicit
   retry (a new run; attempt key saved before admission). Recovery reads the
   saved attempt only through the owner's workflow kit (tenant, owner and
   definition scoped), never by bare run id; an attempt id that names anyone
@@ -81,11 +107,9 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   A failed commit leaves no receipt. The journal preserves it across a restart
   even when the batch status or workbook cleanup still needs reconciliation.
   Older waiting imports without source descriptors can still publish.
-- A new upload requires a design. Saved jobs from before that requirement
-  can still finish with their original mapping contract. The design must pass
-  its bounded workbook bindings during planning,
-  before the target can create an app. Owner revision uses the retained XLSX,
-  prior validated design and owner note in a fresh, tracked, tool-free run.
+- The design must pass its bounded workbook bindings before the target creates
+  an app. Owner revision uses the retained XLSX and owner note in a fresh,
+  tracked, tool-free run, with the prior validated design when one exists.
   Revision admission and Apply serialize on the Changes queue. Admission
   records a new revision before retiring its superseded draft and scheduling
   inference. Startup can resume that saved admission. An older run, old
@@ -175,9 +199,9 @@ rejected upload.
 All run under package `test` on Node 26/in-process SQLite or Svelte 5/jsdom.
 New capability: no bug-fix base comparison; browser visual QA belongs to integration.
 
-Planning guidance and recursive expression schema come from smrt-spreadsheets.
-Repair prompts include bounded validator messages, paths, fragments and rules;
-check events keep only code/path/message. A refused plan is distinct from an
+Legacy planning guidance and recursive expression schema come from
+smrt-spreadsheets. Legacy repairs include bounded validator messages, paths,
+fragments and rules. Check events keep only code/path/message. A refused plan is distinct from an
 unavailable engine and retries the retained upload without a settings detour.
 Unrepresentable formulas map as plain cached-value columns; review lists them
 under “Formulas not translated”. A proposed translation still must pass proof.
@@ -228,12 +252,13 @@ the runtime migration/readiness guard remains fail-closed and routes retry lazil
 
 ## Sales and stock workbook proposal
 
-The app-shell planning envelope accepts an optional `salesAndStock` proposal
-with explicit table and field bindings. Its guide describes the small portions
-of the simple products, inventory stock and commerce sales recipes that the
-shell can turn into editable models, reports and a Post action. The ordinary
-spreadsheet plan grammar still owns source selectors, coercion, key matching
-and generic imports. Contact workbooks use that ordinary mapping.
+The v2 designer can select stock-backed sales in `WorkbookIntent` and bind
+stock and history columns in `WorkbookBindings`. The host lowers them into a
+`salesAndStock` proposal with explicit table and field bindings. The older
+planning envelope can supply that proposal directly. The shell projects the
+supported parts of the products, inventory stock and commerce sales recipes
+as editable models, reports and a Post action. The spreadsheet plan owns source
+selectors, coercion and key matching for every import.
 
 The proposed stock table imports the opening balance by product key.
 Historical lines link to those same products by the declared lookup key.
