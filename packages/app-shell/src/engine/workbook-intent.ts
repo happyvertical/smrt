@@ -182,6 +182,42 @@ function salesLinks(catalog: WorkbookCatalog) {
   });
 }
 
+function receiptOptions(
+  catalog: WorkbookCatalog,
+  { stockRegion, historyRegion }: NonNullable<WorkbookIntent['sales']>,
+  productLinks: WorkbookCatalogLink[],
+) {
+  const productColumns = new Set(
+    productLinks
+      .filter(
+        ({ fromRegion, toRegion }) =>
+          fromRegion === historyRegion && toRegion === stockRegion,
+      )
+      .map(({ fromColumn }) => fromColumn),
+  );
+  return {
+    inlineReceiptIds: catalog.receiptGroups
+      .filter(
+        ({ region, receipt }) =>
+          region === historyRegion && !productColumns.has(receipt),
+      )
+      .map(({ receipt }) => receipt),
+    linkedReceiptIds: [
+      ...new Set(
+        catalog.links
+          .filter(
+            ({ fromRegion, toRegion, fromColumn }) =>
+              fromRegion === historyRegion &&
+              toRegion !== historyRegion &&
+              toRegion !== stockRegion &&
+              !productColumns.has(fromColumn),
+          )
+          .map(({ fromColumn }) => fromColumn),
+      ),
+    ],
+  };
+}
+
 const version = { const: 1 };
 const absent = { type: 'null' };
 const key = { type: 'string', pattern: PLAN_KEY_PATTERN.source };
@@ -424,7 +460,10 @@ export function workbookBindingsSchema(
       : absent,
     history: receipts
       ? object({
-          receipt: ids(receiptIds),
+          receipt:
+            receipts.receipt === undefined
+              ? ids(receiptIds)
+              : { const: receipts.receipt },
           headerColumns: list(
             ids(headerColumns.map(({ id }) => id)),
             1,
@@ -471,10 +510,45 @@ function checkReportKeys(reports: NonNullable<WorkbookIntent['reports']>) {
   }
 }
 
+function withDeclaredHistoryRoles(intent: WorkbookIntent): WorkbookIntent {
+  const declared = new Set<string>();
+  if (intent.sales) declared.add(intent.sales.historyRegion);
+  if (intent.history) declared.add(intent.history.region);
+  const headerRegion =
+    intent.history?.kind === 'receipts'
+      ? intent.history.headerRegion
+      : undefined;
+  if (headerRegion) declared.add(headerRegion);
+  if (intent.sales && declared.has(intent.sales.stockRegion))
+    refuse(
+      headerRegion === intent.sales.stockRegion
+        ? 'intent.history.headerRegion'
+        : 'intent.history.region',
+      'Choose separate regions for stock and history.',
+    );
+  for (const [index, task] of intent.tasks.entries()) {
+    if (declared.has(task.region) && task.kind !== 'browse')
+      refuse(
+        `intent.tasks.${index}.kind`,
+        'Use a browse task for this historical region. Choose a live region for new entries.',
+      );
+  }
+  return {
+    ...intent,
+    regions: intent.regions.map((region) =>
+      declared.has(region.region) ? { ...region, role: 'history' } : region,
+    ),
+  };
+}
+
 export function validateWorkbookIntent(
   input: unknown,
   catalog: WorkbookCatalog,
-  { requireExplicitReceipt = false, resolveRelatedCreate = false } = {},
+  {
+    requireExplicitReceipt = false,
+    resolveRelatedCreate = false,
+    resolveHistoryRole = false,
+  } = {},
 ): WorkbookIntent {
   const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
     workbookIntentSchema(catalog, {
@@ -488,11 +562,9 @@ export function validateWorkbookIntent(
     'intent',
     'Choose supported workbook roles, tasks and evidence IDs.',
   );
-  const regions = new Map(
-    shaped.regions.map((region) => [region.region, region]),
-  );
   if (
-    regions.size !== catalog.regions.length ||
+    new Set(shaped.regions.map(({ region }) => region)).size !==
+      catalog.regions.length ||
     !shaped.regions.some(({ visibility }) => visibility === 'visible')
   ) {
     refuse(
@@ -500,12 +572,15 @@ export function validateWorkbookIntent(
       'Assign each source region one role and make at least one region visible.',
     );
   }
-  let intent = shaped;
+  let intent = resolveHistoryRole ? withDeclaredHistoryRoles(shaped) : shaped;
+  const regions = new Map(
+    intent.regions.map((region) => [region.region, region]),
+  );
   if (resolveRelatedCreate) {
     const parents = new Map(regionPairs(catalog.links));
     intent = {
-      ...shaped,
-      tasks: shaped.tasks.map((task, index) => {
+      ...intent,
+      tasks: intent.tasks.map((task, index) => {
         if (
           task.kind !== 'create' ||
           regions.get(task.region)?.role !== 'related'
@@ -565,8 +640,27 @@ export function validateWorkbookIntent(
   ) {
     refuse('intent.history.region', 'Choose a region with the history role.');
   }
+  const productLinks = intent.sales ? salesLinks(catalog) : [];
   if (intent.history?.kind === 'receipts') {
     const { region, headerRegion, receipt, headerColumns } = intent.history;
+    if (
+      requireExplicitReceipt &&
+      intent.sales?.historyRegion === region &&
+      receipt !== undefined
+    ) {
+      const { inlineReceiptIds, linkedReceiptIds } = receiptOptions(
+        catalog,
+        intent.sales,
+        productLinks,
+      );
+      if (
+        !(headerRegion ? linkedReceiptIds : inlineReceiptIds).includes(receipt)
+      )
+        refuse(
+          'intent.history.receipt',
+          'Use a receipt ID separate from the stock product links, or keep the historical rows separate.',
+        );
+    }
     const group = catalog.receiptGroups.find(
       (group) => group.region === region && group.receipt === receipt,
     );
@@ -619,7 +713,7 @@ export function validateWorkbookIntent(
       (stockRole !== 'primary' && stockRole !== 'reference') ||
       regions.get(historyRegion)?.role !== 'history' ||
       (intent.history && intent.history.region !== historyRegion) ||
-      !salesLinks(catalog).some(
+      !productLinks.some(
         ({ fromRegion, toRegion, fromColumn }) =>
           fromRegion === historyRegion &&
           toRegion === stockRegion &&
@@ -818,8 +912,8 @@ Use these field names in one JSON object. A question mark means the field can be
 function intentGuide(related: boolean, sales: boolean, receipts: boolean) {
   return `Name the owner's day-to-day work in their requested language or the workbook's language. Use workbook terms and name each task for a distinct outcome. Recommend future work where evidence supports it, and mark assumptions inferred. For an archive or report-only request, use browse tasks and sales:null.
 Assign every region once and make at least one visible. Primary is the main work, related is ongoing work under a parent, history preserves past records, and reference supports lookups. Ground activities in actual region and column IDs. Ask only questions that affect the design.
-Prioritize the next useful action. Use create for independent entries and browse for history and reference. Task and report keys are distinct lowercase identifiers with underscores.${related ? ' Use a related task for ongoing work within a parent. Choose its exact {region,parent} from taskParents and give the child a related role. Omit parent on create and browse.' : ''}
-${sales ? 'Choose sales:null unless the owner workflow supports future sales, whole stock balances, prior sold lines and known currency. Select the exact pair from salesChoices. For sales, give the stock region a primary or reference role and the sold lines a history role. The app adds the sale entry and revenue reports. Ask about ambiguous business meaning or currency.\n' : ''}For history, choose a region with the history role. Use null if no separate history is useful.${receipts ? ' Receipts need a genuine transaction ID and stable header details. Select the line receipt ID from receiptGroups for inline grouping and include it in headerColumns alongside stable header fields. For headers in a separate history region, choose an exact listed link [lineRegion,lineColumn,headerRegion,headerColumn]. Use lineColumn as receipt, include headerRegion and omit headerColumns. Keep per-line details on the lines. Choose rows when the business meaning is unclear or likely header details conflict, and ask about the conflict.' : ''}
+Prioritize the next useful action. Use create for independent entries on a primary region. For history and reference, choose browse. Task and report keys are distinct lowercase identifiers with underscores.${related ? ' Use a related task for ongoing work within a parent. Choose its exact {region,parent} from taskParents and give the child a related role. Omit parent on create and browse.' : ''}
+${sales ? 'Choose sales:null unless the owner workflow supports future sales, whole stock balances, prior sold lines and known currency. Select stockRegion and historyRegion from one salesChoices entry. For sales, give the stock region a primary or reference role and the sold lines a history role. For that pair, use only its inlineReceiptIds or linkedReceiptIds when choosing a receipt. If neither list has a genuine receipt ID, use rows. The sales setup adds its own sale entry and revenue reports. Ask about ambiguous business meaning or currency.\n' : ''}For history, choose a region with the history role. Use null if no separate history is useful.${receipts ? ' Receipts need a genuine transaction ID and stable header details. Select the line receipt ID from receiptGroups for inline grouping and include it in headerColumns alongside stable header fields. For headers in a separate history region, choose an exact listed link [lineRegion,lineColumn,headerRegion,headerColumn]. Use lineColumn as receipt, include headerRegion and omit headerColumns. For sales, the header region must be separate from stock. Keep per-line details on the lines. Choose rows when the business meaning is unclear or likely header details conflict, and ask about the conflict.' : ''}
 Reports are optional. Omit field to count rows. Include a numeric field ID to sum; any groupBy column must come from the same region.`;
 }
 
@@ -862,9 +956,13 @@ export function intentVariables(catalog: WorkbookCatalog) {
   const taskParents = regionPairs(catalog.links).flatMap(([region, parents]) =>
     [...parents].map((parent) => ({ region, parent })),
   );
-  const salesChoices = regionPairs(salesLinks(catalog)).flatMap(
+  const productLinks = salesLinks(catalog);
+  const salesChoices = regionPairs(productLinks).flatMap(
     ([historyRegion, stockRegions]) =>
-      [...stockRegions].map((stockRegion) => ({ stockRegion, historyRegion })),
+      [...stockRegions].map((stockRegion) => {
+        const pair = { stockRegion, historyRegion };
+        return { ...pair, ...receiptOptions(catalog, pair, productLinks) };
+      }),
   );
   const related = taskParents.length > 0;
   const sales = salesChoices.length > 0;
