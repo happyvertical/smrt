@@ -1,6 +1,8 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
   'app_shell.workbook_design.title': 'Aplicación propuesta',
+  'app_shell.workbook_design.designing': 'Diseñando tu aplicación',
+  'app_shell.workbook_design.binding': 'Asignando datos del libro de cálculo',
   'app_shell.workbook_design.previous':
     'Esta es tu propuesta anterior. La aplicación revisada aún debe pasar las comprobaciones.',
   'app_shell.workbook_design.activities': 'Lo que entendió el asistente',

@@ -63,6 +63,9 @@ export interface ImportState {
   proposal?: WorkbookProposalReview;
   design?: WorkbookDesignReview;
   revision?: string;
+  canRequestRevision?: true;
+  /** New runs track app design and source mapping separately. */
+  plannerVersion?: 2;
   id: string;
   state: string;
   status: string;
@@ -126,6 +129,8 @@ export function createLocalizedImport(
   const importStages: Record<string, string> = {
     reading: shellTranslate('app_shell.import.reading_the_workbook_150216'),
     planning: shellTranslate('app_shell.import.planning_the_import_fc1dbf'),
+    designing: shellTranslate('app_shell.workbook_design.designing'),
+    binding: shellTranslate('app_shell.workbook_design.binding'),
     checking: shellTranslate('app_shell.import.checking_the_plan_7d4291'),
     loading: shellTranslate('app_shell.import.loading_your_data_110af8'),
     proving: shellTranslate('app_shell.import.proving_the_loaded_data_6f0f4f'),

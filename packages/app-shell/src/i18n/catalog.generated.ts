@@ -5629,9 +5629,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'What the assistant understood',
     },
     {
+      key: 'app_shell.workbook_design.binding',
+      locale: 'en',
+      template: 'Mapping workbook data',
+    },
+    {
       key: 'app_shell.workbook_design.data',
       locale: 'en',
       template: 'How your data is organized',
+    },
+    {
+      key: 'app_shell.workbook_design.designing',
+      locale: 'en',
+      template: 'Designing your app',
     },
     {
       key: 'app_shell.workbook_design.inferred',

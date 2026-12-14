@@ -846,15 +846,15 @@ tools; reported usage counts toward the import budget, and calls without usage
 are recorded as uncosted. The model returns a plan; only the workflow's checked
 load can change the draft.
 
-The `app-shell.import` background workflow uses bounded workbook evidence to
-propose what the app should help people do and how to bring in the data. Review
-shows what the assistant observed, what it inferred, the proposed tasks, and
-open questions. The workflow checks the mapping, loads a fresh draft, and
-proves row counts, source-column sums, and calculated fields against cached
-workbook values. Progress shows Reading,
-Planning, Checking, Loading and Proving. Stop saves resumable work; Cancel ends
-it. Interrupted work resumes on startup. A budget stop offers a bounded Resume.
-Planning shows elapsed time; completed stages remain visible between polls.
+The background workflow for new uploads first designs an app from bounded
+workbook evidence. A separate mapping stage binds the accepted design to
+workbook regions and columns. The workflow checks the mapping, loads a fresh
+draft, and proves row counts, source-column sums, and calculated fields against
+cached workbook values. Review shows what the assistant observed, what it
+inferred, the proposed tasks, and open questions. The progress display shows
+elapsed time during design and mapping. Stop saves resumable work, Cancel ends
+it, and interrupted work resumes on startup. A budget stop offers a bounded
+Resume.
 An engine failure names the engine and links to Assistant settings. **Try again**
 reuses the private upload with a new workflow run, including after a restart.
 A refused plan explains where the assistant stumbled and offers the same saved-file
@@ -868,8 +868,9 @@ kept as saved values; those fields do not recalculate. Use **Ask for a revision*
 to give the assistant feedback and rebuild the staged app from the saved
 workbook. Any previous approval is stale once a revision is accepted. Review the
 new app and its proof before applying. Only the owner's Apply can change live
-data. **Discard import**
-removes the draft and stored workbook. Failed proof also removes its draft.
+data. When a new import cannot produce a supported design or mapping, you can
+clarify what you need using the saved workbook. **Discard import** removes the
+draft and stored workbook. Failed proof also removes its draft.
 Models keep readable names such as `Customers` and `Orders`; plan fields become
 camelCase (`orderNo`, `unitPrice`, `qty`). Name collisions use numeric suffixes,
 with the resolved names retained in `plan.engineNames`. Hidden `workbookRow` and

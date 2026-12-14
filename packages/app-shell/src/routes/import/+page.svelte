@@ -49,7 +49,7 @@ const active = $derived(
 const review = $derived(current?.status === 'review');
 const canRevise = $derived(
   current?.revision &&
-    current.design &&
+    (current.canRequestRevision || current.design) &&
     (review || current.status === 'failed'),
 );
 // The import's changes wait like any others: Apply is the same digest-pinned
@@ -193,6 +193,7 @@ async function upload(file: File | undefined) {
         body.error ??
           shellT(ShellM['app_shell.page.the_import_could_not_start']),
       );
+    revisionNote = '';
     await refresh();
   } catch (cause) {
     error =

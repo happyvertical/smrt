@@ -627,6 +627,73 @@ it.each([
   expect(document.body.textContent).toContain('Resume import');
   expect(document.body.textContent).not.toContain('findings below');
 });
+it('allows clarification after a new planner refuses a workbook design before review', async () => {
+  const current: ImportState = {
+    ...ready(),
+    plannerVersion: 2,
+    revision: 'first-attempt',
+    canRequestRevision: true,
+    status: 'failed',
+    state: 'failed',
+    step: 'binding',
+    reason: 'plan',
+    proof: undefined,
+    plan: undefined,
+    design: undefined,
+  };
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  expect(
+    document.querySelector('label[for="workbook-revision"]')?.textContent,
+  ).toBe('Ask for a revision');
+  expect(document.body.textContent).toContain('Try again');
+  expect(document.body.textContent).not.toContain('Apply the import');
+});
+it('shows measured elapsed time separately for designing and mapping', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
+  const began = Date.now();
+  const current: ImportState = {
+    ...ready(),
+    plannerVersion: 2,
+    state: 'running',
+    status: 'running',
+    step: 'designing',
+    progress: [{ stage: 'designing', at: began }],
+    proof: undefined,
+    plan: undefined,
+  };
+  let next = current;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ import: next })),
+  );
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  const active = () => document.querySelector('[aria-current="step"]');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(active()?.textContent).toContain('Designing your app');
+  expect(active()?.textContent).toContain('2 seconds elapsed');
+  expect(active()?.textContent).not.toContain('Mapping workbook data');
+
+  next = {
+    ...current,
+    step: 'binding',
+    progress: [
+      { stage: 'designing', at: began },
+      { stage: 'binding', at: Date.now() },
+    ],
+  };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(active()?.textContent).toContain('Mapping workbook data');
+  expect(active()?.textContent).toContain('1 second elapsed');
+  expect(document.body.textContent).not.toContain('AI is planning the import');
+});
 it('polls each reported stage and identifies AI planning with elapsed time', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
