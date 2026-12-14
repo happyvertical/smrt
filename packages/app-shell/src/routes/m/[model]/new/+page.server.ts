@@ -2,8 +2,8 @@ import { redirect } from '@sveltejs/kit';
 import { callerOf, loadError } from '#lib/server/http.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import {
+  loadRecords,
   loadReferences,
-  loadRelated,
   needModel,
   needOwner,
 } from '#lib/ui/load.js';
@@ -26,12 +26,23 @@ export const load: PageServerLoad = async (event) => {
   const sale = posting?.sale.model === params.model;
   const saleOwner = sale && description.mode === 'live' && !description.staff;
   const addLater = saleOwner && url.searchParams.get('items') === 'later';
-  const inventory =
+  const productLimit = 500;
+  const products =
     posting && saleOwner && !link && !addLater
-      ? await loadRelated(fetch, posting.stock.model, 500, description.mode)
+      ? await loadRecords(
+          fetch,
+          posting.stock.model,
+          productLimit + 1,
+          description.mode,
+        )
       : null;
   return {
-    inventory,
+    inventory: products
+      ? {
+          records: products.slice(0, productLimit),
+          truncated: products.length > productLimit,
+        }
+      : null,
     addLater,
     canCreate: !sale || saleOwner,
     model: params.model,

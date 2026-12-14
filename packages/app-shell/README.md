@@ -856,8 +856,10 @@ from opening balances. Apply keeps a private, versioned record of the reviewed
 mapping. Historical sale rows stay independent and leave the workbook's on-hand
 values as supplied.
 
-Open **Sales → New** to add several items and **Post sale** together. This writes
-the sale and its line items and deducts stock in one operation. If an item would
+Open **Sales → New** to add several items and **Post sale** together, or select **Add items later** to save the sale and enter items from
+its related list. Posting writes the sale total and deducts stock in one
+operation. When posting from the new-sale form, it also creates the sale and
+its line items together. If an item would
 take stock below zero, the sale is refused and you can edit it. If the result
 could not be confirmed, try again in the same form to check and finish that same
 sale. Posted sales and their line items are read-only. Historical and posted
