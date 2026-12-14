@@ -20,6 +20,7 @@ import {
   WORKBOOK_ROW,
 } from './import-names.ts';
 import type { EnginePrincipal } from './principal.ts';
+import type { WorkbookCatalogCaption } from './workbook-catalog.ts';
 import {
   prepareWorkbookProposal,
   splitWorkbookProposal,
@@ -84,6 +85,7 @@ export interface WorkbookDesignReview {
   design: WorkbookDesign;
   experience: AppExperience;
   history: HistoryProof;
+  sourceCaptions?: WorkbookCatalogCaption[];
 }
 
 const key = { type: 'string', pattern: PLAN_KEY_PATTERN.source };

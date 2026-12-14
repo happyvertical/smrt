@@ -48,10 +48,16 @@ export interface WorkbookCatalogLink {
   toColumn: string;
 }
 
+export interface WorkbookCatalogCaption {
+  sheet: string;
+  range: string;
+}
+
 export interface WorkbookCatalog {
   version: 1;
   regions: WorkbookCatalogRegion[];
   links: WorkbookCatalogLink[];
+  captions?: WorkbookCatalogCaption[];
   receiptGroups: {
     region: string;
     receipt: string;
@@ -263,7 +269,7 @@ export function buildWorkbookCatalog(
     }
     for (const [
       index,
-      { box, label: sourceLabel, hasHeader, summaryRows },
+      { box, label: sourceLabel, hasHeader, explicit, summaryRows },
     ] of boxes.entries()) {
       charge(
         boxes.length +
@@ -273,10 +279,38 @@ export function buildWorkbookCatalog(
         throw new WorkbookCatalogError(
           `Source regions on “${name}” overlap. Separate the tables before importing.`,
         );
-      if (!hasHeader)
+      if (!hasHeader) {
+        const { row, col } = box.start;
+        // A detached caption is a plain-text island above all table data, with
+        // a blank row in between. Every other source box is checked normally.
+        if (
+          !explicit &&
+          row === box.end.row &&
+          col === box.end.col &&
+          boxes.every(
+            (other) => other.box === box || other.box.start.row > row + 1,
+          ) &&
+          boxes.some(
+            (other) =>
+              other.hasHeader &&
+              other.box.end.row > other.box.start.row &&
+              col <= other.box.end.col,
+          )
+        ) {
+          const cell = sheet.cells.get(row, col);
+          if (cell?.type === 'text' && !cell.formula && occupied(cell)) {
+            catalog.captions ??= [];
+            catalog.captions.push({
+              sheet: name,
+              range: rangeAddress(box),
+            });
+            continue;
+          }
+        }
         throw new WorkbookCatalogError(
           `The source at “${name}” ${rangeAddress(box)} needs a clear first row of column headings.`,
         );
+      }
       if (
         catalog.regions.length >= MAX_MODELS ||
         box.end.col - box.start.col + 1 > MAX_FIELDS - 2

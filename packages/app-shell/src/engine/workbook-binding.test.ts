@@ -16,7 +16,11 @@ import {
   WorkbookCatalogError,
 } from './workbook-catalog.ts';
 import { prepareWorkbookDesign } from './workbook-design.ts';
-import type { WorkbookBindings, WorkbookIntent } from './workbook-intent.ts';
+import {
+  intentVariables,
+  type WorkbookBindings,
+  type WorkbookIntent,
+} from './workbook-intent.ts';
 
 const formula = {
   text: 'A5*E5',
@@ -577,5 +581,66 @@ describe('workbook catalog and binding', () => {
     expect(
       [...planLoad(result.plan, totals).batches()][0].records,
     ).toHaveLength(3);
+  });
+
+  it('tracks only the coordinates of a detached title above an independent table', () => {
+    const title = 'Private review heading';
+    const book = createWorkbook([
+      sheet('Entretiens', [
+        [title],
+        [],
+        [],
+        [null, null, null, 'Étiquette', 'Action'],
+        [null, null, null, 'L-002', 'Révision'],
+        [null, null, null, 'L-004', 'Inspection'],
+      ]),
+    ]);
+    const catalog = buildWorkbookCatalog(book, 1000);
+    expect(catalog.captions).toEqual([{ sheet: 'Entretiens', range: 'A1:A1' }]);
+    expect(JSON.stringify(catalog)).not.toContain(title);
+    expect(intentVariables(catalog).evidence).not.toContain(title);
+    const intent = intentFor(catalog);
+    const { plan } = lowerWorkbookBindings(catalog, intent, emptyBindings);
+    expect(plan.tables[0].source.range).toBe('D4:E6');
+    expect(checkPlan(plan, book).ok).toBe(true);
+    const [loaded] = [...planLoad(plan, book).batches()];
+    expect(loaded.records.map(({ sourceRow }) => sourceRow)).toEqual([5, 6]);
+  });
+
+  it.each([
+    ['standalone text', [['Note']]],
+    ['below a table', [['Name', 'Count'], ['First', 1], [], ['Note']]],
+    [
+      'on the table header row',
+      [
+        ['Note', null, 'Name', 'Count'],
+        [null, null, 'First', 1],
+      ],
+    ],
+    [
+      'a two-cell key-value row',
+      [['Note', 'Value'], [], [], ['Name', 'Count'], ['First', 1]],
+    ],
+    [
+      'without a blank row',
+      [['Note'], [null, 'Name', 'Count'], [null, 'First', 1]],
+    ],
+    [
+      'a computed title',
+      [
+        [{ type: 'text', value: 'Note', formula }],
+        [],
+        [],
+        ['Name', 'Count'],
+        ['First', 1],
+      ],
+    ],
+  ] satisfies [
+    string,
+    (string | number | null | Cell)[][],
+  ][])('refuses to exclude %s as a caption', (_name, rows) => {
+    expect(() =>
+      buildWorkbookCatalog(createWorkbook([sheet('Source', rows)]), 1000),
+    ).toThrow(WorkbookCatalogError);
   });
 });
