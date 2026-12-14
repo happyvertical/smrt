@@ -2622,14 +2622,29 @@ it('retains a selected operation with failed binding verification without fallin
 it.each([
   'currency-required',
   'currency-conflict',
-] as const)('reports %s for retained sales data and only accepts a missing currency declaration', async (planningFailure) => {
+  'currency-needs-model',
+] as const)('handles %s for a retained sales import', async (scenario) => {
+  const needsModel = scenario === 'currency-needs-model';
+  const planningFailure = needsModel ? 'currency-required' : scenario;
+  let connected = true;
   service.dispose();
-  service = install('staged');
-  const stock = sourceSheet('Stock', [
-    ['SKU', 'Available'],
-    ['A', 10],
-    ['B', 6],
-  ]);
+  service = install('staged', async () => {
+    if (!connected) throw new Error('Assistant unavailable');
+  });
+  const stock = sourceSheet(
+    'Stock',
+    needsModel
+      ? [
+          ['SKU', 'Available', 'Reorder level'],
+          ['A', 10, 3],
+          ['B', 6, 2],
+        ]
+      : [
+          ['SKU', 'Available'],
+          ['A', 10],
+          ['B', 6],
+        ],
+  );
   const lines = sourceSheet('History', [
     [
       'SKU',
@@ -2730,6 +2745,48 @@ it.each([
     return;
   }
   expect(failed).toMatchObject({ canSpecifyCurrency: true });
+  if (needsModel) {
+    const initialModel = answer;
+    connected = false;
+    await expect(
+      service.action(h.owner, 'revise', input),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('Connect your assistant'),
+    });
+    expect(await service.current(h.owner)).toMatchObject({
+      id: input.id,
+      revision: input.revision,
+    });
+    expect(calls).toBe(2);
+    connected = true;
+    answer = () => {
+      throw new Error('Assistant disconnected before binding');
+    };
+    await service.action(h.owner, 'revise', input);
+    const unavailable = await end();
+    expect(unavailable).toMatchObject({ status: 'failed', reason: 'engine' });
+    connected = false;
+    await expect(service.action(h.owner, 'retry')).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('Connect your assistant'),
+    });
+    expect(await service.current(h.owner)).toMatchObject({
+      id: unavailable.id,
+    });
+    const refusedCalls = calls;
+    connected = true;
+    answer = initialModel;
+    await service.action(h.owner, 'retry');
+    expect(await end()).toMatchObject({
+      status: 'review',
+      proof: { ok: true },
+      proposal: { money: { currency: 'CAD' } },
+    });
+    expect(calls).toBe(refusedCalls + 1);
+    expect(readFileSync(source)).toEqual(Buffer.from(bytes));
+    return;
+  }
   await expect(service.action(h.member, 'revise', input)).rejects.toMatchObject(
     { status: 403 },
   );
@@ -2754,6 +2811,7 @@ it.each([
     status: 409,
   });
   writeFileSync(source, bytes);
+  connected = false;
   await service.action(h.owner, 'revise', input);
   const admitted = await service.current(h.owner);
   expect(admitted?.revision).not.toBe(input.revision);

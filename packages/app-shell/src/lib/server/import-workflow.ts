@@ -2601,6 +2601,16 @@ export function createShellImportService(options: ShellImportOptions) {
       );
     }
   };
+  async function requireRevisionAssistant(owner: Principal) {
+    try {
+      await (options.ready ?? assistant.ready)(owner);
+    } catch {
+      throw new HttpError(
+        409,
+        'Connect your assistant in Settings → Assistant before revising this workbook.',
+      );
+    }
+  }
   const reviseReviewed = async (
     owner: Principal,
     input: Record<string, unknown>,
@@ -2654,16 +2664,7 @@ export function createShellImportService(options: ShellImportOptions) {
         409,
         'Workbook imports need AI usage tracking. Turn it on before importing.',
       );
-    if (!choice && !currency && !setup) {
-      try {
-        await (options.ready ?? assistant.ready)(owner);
-      } catch {
-        throw new HttpError(
-          409,
-          'Connect your assistant in Settings → Assistant before revising this workbook.',
-        );
-      }
-    }
+    if (!choice && !currency && !setup) await requireRevisionAssistant(owner);
 
     const row = await serializeWorkbookReview(owner, async () => {
       const row = await latest(owner);
@@ -2762,6 +2763,12 @@ export function createShellImportService(options: ShellImportOptions) {
           throw reviewAgain();
         }
         if (!intent.sales) throw reviewAgain();
+        if (
+          !resolveVerifiedWorkbookBindings(evidence.catalog, intent, {
+            ownerCurrency: currency.currency,
+          })
+        )
+          await requireRevisionAssistant(owner);
         const { runId: _runId, ...bound } = accepted;
         revisionInput = {
           currency: currency.currency,
@@ -3231,12 +3238,24 @@ export function createShellImportService(options: ShellImportOptions) {
               409,
               'Workbook imports need AI usage tracking. Turn it on before importing.',
             );
-          if (!revisionInput?.choice && !revisionInput?.currency)
+          let evidence: Awaited<ReturnType<typeof stageBook>> | undefined;
+          if (revisionInput?.currency !== undefined) {
+            evidence = await stageBook(row);
+            const intent = checkedIntent(row, revisionInput.forced, evidence);
+            if (
+              !resolveVerifiedWorkbookBindings(evidence.catalog, intent, {
+                ownerCurrency: revisionInput.currency,
+              })
+            )
+              await requireRevisionAssistant(owner);
+          } else if (!revisionInput?.choice) {
             await (options.ready ?? assistant.ready)(owner);
-          await readWorkbook(
-            await readFile(file(row.id as string)),
-            row.maxCells,
-          );
+          }
+          if (!evidence)
+            await readWorkbook(
+              await readFile(file(row.id as string)),
+              row.maxCells,
+            );
           const attempt = randomUUID();
           const from = row.runId;
           const accepted = detail.acceptedIntent;
@@ -3245,7 +3264,7 @@ export function createShellImportService(options: ShellImportOptions) {
             : undefined;
           let operationChoices: OperationChoice[] | undefined;
           if (detail.workflow === 2 && nextAccepted) {
-            const evidence = await stageBook(row);
+            evidence ??= await stageBook(row);
             acceptedIntent(row, from, evidence);
             operationChoices = operationCandidates(nextAccepted, evidence).map(
               ({ choice }) => choice,
