@@ -69,10 +69,6 @@ export interface WorkbookBindings {
   history: { receipt: string; headerColumns: string[] } | null;
 }
 
-function text(maxLength: number) {
-  return { type: 'string', minLength: 1, maxLength, pattern: '\\S' };
-}
-
 function object(properties: Record<string, unknown>, optional: string[] = []) {
   return {
     type: 'object',
@@ -188,7 +184,6 @@ function salesLinks(catalog: WorkbookCatalog) {
 
 const version = { const: 1 };
 const absent = { type: 'null' };
-const label = text(100);
 const key = { type: 'string', pattern: PLAN_KEY_PATTERN.source };
 
 function regionPairs(links: WorkbookCatalogLink[]) {
@@ -249,8 +244,17 @@ function receiptSchemas(catalog: WorkbookCatalog) {
 
 export function workbookIntentSchema(
   catalog: WorkbookCatalog,
-  { requireExplicitReceipt = true } = {},
+  { requireExplicitReceipt = true, checkNonBlankText = false } = {},
 ) {
+  // The host enforces nonblank text. Older Ollama grammar converters reject
+  // the unanchored regular expression, so the wire schema uses length bounds.
+  const text = (maxLength: number) => ({
+    type: 'string',
+    minLength: 1,
+    maxLength,
+    ...(checkNonBlankText ? { pattern: '\\S' } : {}),
+  });
+  const label = text(100);
   const region = ids(catalog.regions.map(({ id }) => id));
   const allColumns = catalog.regions.flatMap(({ columns }) => columns);
   const column = ids(allColumns.map(({ id }) => id));
@@ -491,7 +495,10 @@ export function validateWorkbookIntent(
   { requireExplicitReceipt = false } = {},
 ): WorkbookIntent {
   const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
-    workbookIntentSchema(catalog, { requireExplicitReceipt }),
+    workbookIntentSchema(catalog, {
+      requireExplicitReceipt,
+      checkNonBlankText: true,
+    }),
   );
   const intent = validateShape(
     input,

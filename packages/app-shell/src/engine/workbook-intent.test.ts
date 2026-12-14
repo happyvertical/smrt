@@ -152,6 +152,18 @@ function saleBindings(): WorkbookBindings {
 }
 
 describe('workbook intent', () => {
+  it('keeps portable length checks on the wire and rejects blank design text on the host', () => {
+    const wire = workbookIntentSchema(catalog);
+    expect(wire.properties.goal).toEqual({
+      type: 'string',
+      minLength: 1,
+      maxLength: 500,
+    });
+    expect(() =>
+      validateWorkbookIntent({ ...saleDesign(), goal: ' \n ' }, catalog),
+    ).toThrow(expect.objectContaining({ path: 'intent.goal' }));
+  });
+
   it('allows different goals and capability choices over the same evidence', () => {
     const posting = saleDesign();
     const browsing: WorkbookIntent = {
