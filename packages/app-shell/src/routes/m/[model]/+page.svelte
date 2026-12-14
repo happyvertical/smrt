@@ -145,19 +145,19 @@ const newHref = $derived(
 
 {#snippet fieldPicker()}
   {#if !picker && fieldOptions.length}
-    <div class="record-field-picker">
+    <div class="smrt-app-shell__record-field-picker">
       <Popover
         label={shellT(ShellM['app_shell.page.fields'])}
         placement="bottom-end"
         bind:open={fieldsOpen}
       >
         {#snippet trigger()}
-          <span class="record-field-picker__label">
+          <span class="smrt-app-shell__record-field-picker__label">
             {shellT(ShellM['app_shell.page.fields'])}
             <Icon name="chevron-down" size={18} />
           </span>
         {/snippet}
-        <div class="record-field-picker__options">
+        <div class="smrt-app-shell__record-field-picker__options">
           {#each fieldOptions as { name, label } (name)}
             <Checkbox
               {label}
@@ -207,7 +207,7 @@ const newHref = $derived(
       </p>
     {/if}
     {#if (searchForm && searchOptions.length) || (!picker && fieldOptions.length)}
-      <div class="record-toolbar">
+      <div class="smrt-app-shell__record-toolbar">
         {#if searchForm && searchOptions.length}
           {#key JSON.stringify([data.model, searchForm.field, searchForm.query])}
             <RecordSearchForm
@@ -226,7 +226,7 @@ const newHref = $derived(
         {/if}
       </div>
       {#if searchForm && searchOptions.length && !search && !data.searchError}
-        <p class="smrt-app-shell__muted record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
+        <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
     {/if}
     {#if data.searchError}
@@ -253,7 +253,7 @@ const newHref = $derived(
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .record-toolbar {
+  .smrt-app-shell__record-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -261,22 +261,22 @@ const newHref = $derived(
     margin-block: var(--smrt-spacing-sm);
   }
 
-  .record-field-picker {
+  .smrt-app-shell__record-field-picker {
     margin-inline-start: auto;
     --smrt-popover-panel-padding: var(--smrt-spacing-sm);
   }
 
-  .record-field-picker :global(button[data-smrt-part='trigger']) {
+  .smrt-app-shell__record-field-picker :global(button[data-smrt-part='trigger']) {
     min-block-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
   }
 
-  .record-field-picker__label {
+  .smrt-app-shell__record-field-picker__label {
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-xs);
   }
 
-  .record-field-picker__options {
+  .smrt-app-shell__record-field-picker__options {
     display: grid;
     max-block-size: min(50vh, 20rem);
     overflow-y: auto;
@@ -284,12 +284,12 @@ const newHref = $derived(
     margin-block-end: var(--smrt-spacing-xs);
   }
 
-  .record-field-picker__options :global([data-smrt-component='Checkbox']) {
+  .smrt-app-shell__record-field-picker__options :global([data-smrt-component='Checkbox']) {
     --smrt-control-hit-size: 2rem;
     min-block-size: max(2rem, var(--smrt-control-target-min));
   }
 
-  .record-search-note {
+  .smrt-app-shell__record-search-note {
     margin-block: var(--smrt-spacing-sm) var(--smrt-spacing-md);
   }
 }

@@ -170,7 +170,7 @@ function submit(event: SubmitEvent) {
   <p>{t(M['app_shell.workbook_decisions.rows_preview'], { rows: number.format(sourceRows) })}</p>
 
   {#if strategy === 'customer-date'}
-    <div class="decision-fields">
+    <div class="smrt-app-shell__decision-fields">
       <label for="{id}-buyer">{t(M['app_shell.workbook_decisions.buyer_column'])}</label>
       <select id="{id}-buyer" value={buyerColumn} onchange={(event) => chooseBuyer(event.currentTarget.value)} disabled={busy}>
         {#each options.buyerColumns as column (column.id)}
@@ -224,7 +224,7 @@ function submit(event: SubmitEvent) {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   fieldset,
-  .decision-fields {
+  .smrt-app-shell__decision-fields {
     display: grid;
     justify-items: start;
     gap: var(--smrt-spacing-2, 0.5rem);

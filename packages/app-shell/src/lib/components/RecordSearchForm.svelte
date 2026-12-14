@@ -79,7 +79,7 @@ const selectedField = $derived(
       />
     {/if}
   {/key}
-  <div class="record-search__actions">
+  <div class="smrt-app-shell__record-search__actions">
     <Button type="submit">
       <Icon name="search" size={18} />
       {t(M['app_shell.record_search.submit'])}
@@ -125,7 +125,7 @@ const selectedField = $derived(
     max-inline-size: 100%;
   }
 
-  .record-search__actions {
+  .smrt-app-shell__record-search__actions {
     display: flex;
     flex: 1 1 auto;
     flex-wrap: wrap;
