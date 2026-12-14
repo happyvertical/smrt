@@ -168,13 +168,20 @@ export const load: PageServerLoad = async (event) => {
           .catch(() => []);
         const { fields, titleField } = description.models[model];
         const labelFields = recordLabelFields(fields, titleField);
-        const labels = products.map((product) => ({
-          id: product.id,
-          ...Object.fromEntries(
-            labelFields.map((field) => [field, product[field]]),
-          ),
-        }));
-        return [model, [...rows, ...labels]] as const;
+        const labels: RecordRow[] = products.flatMap((product) =>
+          typeof product.id === 'string'
+            ? [
+                {
+                  id: product.id,
+                  ...Object.fromEntries(
+                    labelFields.map((field) => [field, product[field]]),
+                  ),
+                },
+              ]
+            : [],
+        );
+        const withLabels = [...rows, ...labels];
+        return [model, withLabels] as const;
       }),
     ),
   );
