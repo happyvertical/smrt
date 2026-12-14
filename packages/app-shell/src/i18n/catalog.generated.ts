@@ -5659,6 +5659,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'From the workbook',
     },
     {
+      key: 'app_shell.workbook_design.operation_choices',
+      locale: 'en',
+      template: 'Tasks you can add',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_help',
+      locale: 'en',
+      template: 'Choose a task to rebuild the proposal for review.',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_related',
+      locale: 'en',
+      template: 'Add {source} to {target}',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_sale',
+      locale: 'en',
+      template: 'Record a sale',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_sale_sources',
+      locale: 'en',
+      template: 'Set up future sales using {source} and {target}.',
+    },
+    {
       key: 'app_shell.workbook_design.previous',
       locale: 'en',
       template:
@@ -5674,6 +5699,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The workbook supports {headers} historical receipts with {lines} items.',
+    },
+    {
+      key: 'app_shell.workbook_design.revising',
+      locale: 'en',
+      template: 'Rebuilding the proposal…',
     },
     {
       key: 'app_shell.workbook_design.revision_changed',

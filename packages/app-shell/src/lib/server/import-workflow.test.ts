@@ -2639,9 +2639,9 @@ it('offers safe operations during clarification of an accepted design', async ()
     status: 'failed',
     reason: 'plan',
     canRequestRevision: true,
-    proof: undefined,
     operationChoices: [expect.objectContaining({ kind: 'related' })],
   });
+  expect(failed.proof).toBeUndefined();
   const [operation] = failed.operationChoices ?? [];
   const callsBeforeChoice = calls;
   await service.action(h.owner, 'revise', {
