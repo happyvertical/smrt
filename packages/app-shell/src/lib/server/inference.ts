@@ -9,6 +9,7 @@
 // Owner only: every helper runs through `asOwner` (the same shell.db lookup as
 // every other route) before a body is read; a member or a stranger is refused.
 import {
+  CUSTOMIZE_INFERENCE_PERMISSION,
   createInferencePreferences,
   createInferenceSettingsController,
   createInferenceSettingsHost,
@@ -218,12 +219,22 @@ function withoutServerProbesInCloud(
       if (!selectedKeylessLocalServer(defaults)) return saved;
       // A successful explicit key save selects the credential-backed path.
       // Keep the previous keyless choice if the vault write itself failed.
-      return inner.saveDefaults(session, {
-        ...defaults,
-        mode: 'byo',
-        provider: change.provider,
-        baseUrl: change.baseUrl,
-      });
+      const owner = currentPrincipal();
+      if (
+        !owner ||
+        owner.id !== session.userId ||
+        owner.tenantId !== session.tenantId ||
+        !(await isOwner(owner))
+      )
+        return saved;
+      return runAs({ ...owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] }, () =>
+        inner.saveDefaults(session, {
+          ...defaults,
+          mode: 'byo',
+          provider: change.provider,
+          baseUrl: change.baseUrl,
+        }),
+      );
     },
     async testConnection(session, input) {
       if ((await shellProfile()) === 'cloud') return { ...NO_PROBES };
