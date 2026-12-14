@@ -21,6 +21,12 @@ export const M = defineMessages({
     'The proposal changed. Review the latest version, then send your revision again.',
   'app_shell.workbook_design.revision_failed':
     'Could not confirm the revision request. Check the import status before trying again.',
+  'app_shell.command_summary.set_app_experience':
+    'Set up Home tasks and navigation',
+  'app_shell.home.other_records': 'Other records',
+  'app_shell.experience.choose_parent':
+    'Choose a record from {model} to continue.',
+  'app_shell.experience.choose_record': 'Choose {record}',
   'app_shell.sale.add_later': 'Add items later',
   'app_shell.sale.add_now': 'Add items now',
   'app_shell.sale.draft_hint':

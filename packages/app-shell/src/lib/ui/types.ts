@@ -3,8 +3,9 @@ import type {
   RuntimeReportResult,
   RuntimeReportSpec,
 } from '@happyvertical/smrt-reports/svelte';
+import type { AppExperience } from '../../engine/definition.ts';
 // Shapes of the shell's JSON routes (see README.md). Kept as plain types so
-// client code never imports the engine or server modules.
+// client code never loads the engine or server modules.
 
 export type FieldType =
   | 'text'
@@ -161,6 +162,7 @@ export interface Description {
   models: Record<string, ModelInfo>;
   reports?: Record<string, ReportDef>;
   salePosting?: SalePosting;
+  experience?: AppExperience;
   pendingApprovals: number;
   /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
   staff?: boolean;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMenu, userMenuItems } from './menu.ts';
+import { buildMenu, modelNavigation, userMenuItems } from './menu.ts';
 import type { ModelInfo } from './types.ts';
 
 const model = (label: string) => ({ label }) as ModelInfo;
@@ -11,6 +11,31 @@ describe('menu', () => {
     });
     expect(items.map((i) => i.label)).toEqual(['Home', 'Chores', 'A B']);
     expect(items[2].href).toBe('/m/A%20B');
+  });
+
+  it('shows primary models in configured order and preserves unlisted models', () => {
+    const description = {
+      models: {
+        Asset: model('Assets'),
+        Service: model('Service'),
+        Contact: model('Contacts'),
+      },
+      experience: {
+        title: 'Operations',
+        navigation: [
+          { model: 'Contact', visible: true },
+          { model: 'Service', visible: false },
+          { model: 'Missing', visible: true },
+        ],
+        tasks: [],
+      },
+    };
+    expect(buildMenu(description).map((item) => item.href)).toEqual([
+      '/',
+      '/m/Contact',
+      '/m/Asset',
+    ]);
+    expect(modelNavigation(description).secondary).toEqual(['Service']);
   });
 
   it('keeps Approvals and History out of the side menu', () => {

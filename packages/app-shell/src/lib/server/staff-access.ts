@@ -8,6 +8,7 @@ import {
   type EnginePrincipal,
   tableFor,
 } from '../../engine/index.ts';
+import { canOpenTask } from '../ui/experience.ts';
 import type { Description, ModelInfo } from '../ui/types.ts';
 import type { ShellEvent } from './events.ts';
 import { hostFor } from './host.ts';
@@ -112,6 +113,25 @@ export async function staffDescription(
       } as never,
     };
   }
+  const experience = full.experience && {
+    // Free-form overview copy may name unshared data.
+    title: full.name,
+    navigation: full.experience.navigation.filter(({ model }) =>
+      readable.has(model),
+    ),
+    tasks: full.experience.tasks.filter((task) =>
+      canOpenTask(
+        {
+          mode: 'live',
+          staff: true,
+          access,
+          models,
+          salePosting: full.salePosting,
+        },
+        task,
+      ),
+    ),
+  };
   return {
     staff: true,
     access,
@@ -123,6 +143,7 @@ export async function staffDescription(
     recipes: [],
     models,
     reports,
+    ...(experience ? { experience } : {}),
     pendingApprovals: 0,
   };
 }

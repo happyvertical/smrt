@@ -5,6 +5,7 @@ import type { LoadRecordsCommand } from './data-migrations.ts';
 // approval gate (a preview only advises).
 import type {
   AppDefinition,
+  AppExperience,
   FieldDef,
   MethodDef,
   SalePostingDef,
@@ -19,6 +20,7 @@ export type Command =
   | ExtractModelCommand
   | LoadRecordsCommand
   | { type: 'defineSalePosting'; definition: SalePostingDef }
+  | { type: 'setAppExperience'; experience: AppExperience }
   | { type: 'defineReport'; name: string; definition: ReportDef }
   | { type: 'renameReport'; from: string; to: string }
   | { type: 'removeReport'; name: string }
@@ -141,6 +143,7 @@ export function isRiskyCommand(cmd: Command): boolean {
  */
 export const STRUCTURAL_COMMANDS: Readonly<Record<CommandType, boolean>> = {
   defineSalePosting: true,
+  setAppExperience: true,
   defineReport: true,
   renameReport: true,
   removeReport: true,

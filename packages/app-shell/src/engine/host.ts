@@ -1679,6 +1679,14 @@ export class AppHost extends EventEmitter {
         a.plan.risky = true;
         return a;
       }
+      case 'setAppExperience': {
+        if (!cmd.experience)
+          throw new EngineError('A Home experience is required.');
+        const d = this.clone();
+        d.experience = structuredClone(cmd.experience);
+        this.assertValid(d);
+        return change('set up Home tasks and navigation', d);
+      }
       case 'defineSalePosting': {
         if (this.database.kind !== 'sqlite')
           throw new EngineError(
@@ -1827,6 +1835,7 @@ export class AppHost extends EventEmitter {
           throw new EngineError(`${cmd.model}.${cmd.field} is already hidden`);
         const d = this.clone();
         d.models[cmd.model].fields[cmd.field].hidden = true;
+        this.assertValid(d);
         return change(`hide ${cmd.model}.${cmd.field}`, d);
       }
       case 'renameField': {

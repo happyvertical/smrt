@@ -21,6 +21,12 @@ export const spanishMessages = {
     'La propuesta cambió. Revisa la última versión y vuelve a enviar tu solicitud.',
   'app_shell.workbook_design.revision_failed':
     'No se pudo confirmar la solicitud de revisión. Comprueba el estado de la importación antes de reintentar.',
+  'app_shell.command_summary.set_app_experience':
+    'Configurar las tareas y la navegación de inicio',
+  'app_shell.home.other_records': 'Otros registros',
+  'app_shell.experience.choose_parent':
+    'Elige un registro de {model} para continuar.',
+  'app_shell.experience.choose_record': 'Elegir {record}',
   'app_shell.sale.add_later': 'Añadir artículos más tarde',
   'app_shell.sale.add_now': 'Añadir artículos ahora',
   'app_shell.sale.draft_hint':

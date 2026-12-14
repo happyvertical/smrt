@@ -33,9 +33,13 @@ import {
 } from '../../routes/api/shell/reports/[name]/+server.ts';
 import { GET as reportCsv } from '../../routes/api/shell/reports/[name]/csv/+server.ts';
 import { load as modelPage } from '../../routes/m/[model]/+page.server.ts';
+import { load as newRecordPage } from '../../routes/m/[model]/new/+page.server.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { ModelAccessGrant } from '../objects/ModelAccessGrant.ts';
+import { taskHref } from '../ui/experience.ts';
+import { prefilledNewHref } from '../ui/related.ts';
 import { reportWords } from '../ui/reports.ts';
+import type { Description } from '../ui/types.ts';
 import { runCommand } from './builder.ts';
 import { dispatchTool } from './catalog.ts';
 import { publish } from './events.ts';
@@ -113,7 +117,10 @@ beforeAll(async () => {
       {
         type: 'defineModel',
         name: 'Secret',
-        fields: { note: { type: 'text' } },
+        fields: {
+          note: { type: 'text' },
+          chore: { type: 'reference', ref: 'Chore' },
+        },
       },
       h.owner,
       'live',
@@ -131,6 +138,37 @@ beforeAll(async () => {
         h.owner,
         'live',
       );
+    await runCommand(
+      {
+        type: 'setAppExperience',
+        experience: {
+          title: 'Secret operations',
+          description: 'Cover Secret and chores',
+          navigation: [
+            { model: 'Chore', visible: true },
+            { model: 'Secret', visible: false },
+          ],
+          tasks: [
+            {
+              id: 'find',
+              kind: 'browse',
+              model: 'Chore',
+              label: 'Find chores',
+            },
+            { id: 'add', kind: 'create', model: 'Chore', label: 'Add a chore' },
+            {
+              id: 'secret',
+              kind: 'related',
+              model: 'Secret',
+              parentModel: 'Chore',
+              parentField: 'chore',
+              label: 'Log a Secret',
+            },
+          ],
+        },
+      },
+      h.owner,
+    );
   });
   await applyWaiting(h.owner);
   const host = await hostFor('live');
@@ -678,6 +716,74 @@ describe('the staff view of the app', () => {
     expect(d.pendingApprovals).toBe(0);
     expect(Object.keys(d.reports ?? {})).toEqual(['chores']);
     expect(JSON.stringify(d)).not.toMatch(/Secret|plans/);
+  });
+
+  it('projects tasks by record grants and sends a valid related task through the parent picker and Add form', async () => {
+    const readOnly = await staffDescription(staff);
+    expect(readOnly.experience?.tasks.map(taskHref)).toEqual(['/m/Chore']);
+    expect(readOnly.experience?.navigation).toEqual([
+      { model: 'Chore', visible: true },
+    ]);
+
+    await runAs(h.owner, () => ModelAccessGrant.grant('Chore', 'create'));
+    try {
+      const writing = await staffDescription(staff);
+      expect(writing.experience?.tasks.map(taskHref)).toEqual([
+        '/m/Chore',
+        '/m/Chore/new',
+      ]);
+    } finally {
+      await runAs(h.owner, () => ModelAccessGrant.revoke('Chore', 'create'));
+    }
+
+    const ownerDescription = (await (
+      await describeGET(ev(h.owner, '/api/shell/describe'))
+    ).json()) as Description;
+    const task = ownerDescription.experience?.tasks.find(
+      (item) => item.kind === 'related',
+    );
+    expect(task).toBeDefined();
+    if (!task) throw new Error('missing related task in description');
+    const path = taskHref(task);
+    const event = (
+      who: Principal,
+      pathname: string,
+      model: string,
+      description: Description,
+    ) => ({
+      ...(ev(who, pathname, { params: { model } }) as object),
+      depends: () => {},
+      parent: async () => ({ description }),
+      fetch: async (input: string) => {
+        const url = new URL(input, 'http://localhost');
+        const name = url.pathname.split('/').at(-1) ?? '';
+        return recordsGET(rec(who, name));
+      },
+    });
+    await expect(
+      modelPage(event(staff, path, 'Chore', readOnly) as never),
+    ).resolves.toMatchObject({
+      picker: null,
+    });
+    await expect(
+      modelPage(event(h.owner, path, 'Chore', ownerDescription) as never),
+    ).resolves.toMatchObject({
+      picker: { id: 'secret', parentField: 'chore' },
+      persistent: { task: 'secret' },
+    });
+    const add = prefilledNewHref('Secret', 'chore', chore);
+    await expect(
+      newRecordPage(event(h.owner, add, 'Secret', ownerDescription) as never),
+    ).resolves.toMatchObject({
+      prefill: { chore },
+      returnTo: `/m/Chore/${chore}`,
+    });
+    await expect(
+      newRecordPage(event(staff, add, 'Secret', readOnly) as never),
+    ).rejects.toMatchObject({
+      status: 303,
+      location: '/',
+    });
   });
 
   it('a staff member with no grants sees nothing', async () => {

@@ -8,6 +8,7 @@ import {
   type DataTableViewState,
 } from '@happyvertical/smrt-ui/data';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import type { AppExperienceTask } from '../../engine/definition.ts';
 import { RECORD_SEARCH_PAGE_SIZE } from '../../engine/record-search-contract.ts';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -28,6 +29,7 @@ import { createLocalizedColumns } from '#lib/ui/columns.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { prefilledNewHref } from '#lib/ui/related.js';
 import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -40,6 +42,7 @@ interface Props {
   /** Records of referenced models, to show their labels. */
   references?: Record<string, RecordRow[]>;
   search?: { page: number; total: number; sort?: DataTableSortRule };
+  picker?: Extract<AppExperienceTask, { kind: 'related' }> | null;
   onSearchViewChange?: (page: number, sort?: DataTableSortRule) => void;
 }
 
@@ -49,6 +52,7 @@ let {
   rows,
   references = {},
   search,
+  picker,
   onSearchViewChange,
 }: Props = $props();
 
@@ -103,9 +107,9 @@ function sort(name: string) {
 const lookup = $derived(indexReferences(references));
 const methods = $derived(Object.entries(info.methods));
 const base = $derived(modelHref(model));
-const canCreate = $derived(can(description, model, 'create'));
-const canUpdate = $derived(can(description, model, 'update'));
-const canDelete = $derived(can(description, model, 'delete'));
+const canCreate = $derived(!picker && can(description, model, 'create'));
+const canUpdate = $derived(!picker && can(description, model, 'update'));
+const canDelete = $derived(!picker && can(description, model, 'delete'));
 
 const recordColumnId = '$record';
 const actionsColumnId = '$actions';
@@ -117,7 +121,7 @@ const searchColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
   }));
   if (!fields.length)
     fields.push({ id: recordColumnId, label: singularLabel(info.label) });
-  if (canUpdate || canDelete) {
+  if (picker || canUpdate || canDelete) {
     fields.push({
       id: actionsColumnId,
       label: shellT(ShellM['app_shell.record_list.actions']),
@@ -159,7 +163,9 @@ function changeSearchTable(
 }
 
 function recordHref(row: RecordRow) {
-  return `${base}/${encodeURIComponent(row.id)}`;
+  return picker
+    ? prefilledNewHref(picker.model, picker.parentField, row.id)
+    : `${base}/${encodeURIComponent(row.id)}`;
 }
 
 let target: RecordRow | null = $state(null);
@@ -192,13 +198,21 @@ async function confirmDelete() {
 </script>
 
 {#snippet recordLink(row: RecordRow, text?: string)}
-  <a class="smrt-app-shell__link" href={recordHref(row)} data-smrt-part="link">
+  {#if picker}
     {text || recordLabel(info, row)}
-  </a>
+  {:else}
+    <a class="smrt-app-shell__link" href={recordHref(row)} data-smrt-part="link">
+      {text || recordLabel(info, row)}
+    </a>
+  {/if}
 {/snippet}
 
 {#snippet rowActions(row: RecordRow)}
-  {#if canUpdate}
+  {#if picker}
+    <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={recordHref(row)} data-smrt-part="trigger">
+      {shellT(ShellM['app_shell.experience.choose_record'], { record: recordLabel(info, row) })}
+    </a>
+  {:else if canUpdate}
   <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={recordHref(row)} data-smrt-part="trigger">
     {shellT(ShellM["app_shell.record_list.edit"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
   </a>
@@ -304,7 +318,7 @@ async function confirmDelete() {
   </div>
 {/if}
 
-{#if methods.length}
+{#if !picker && methods.length}
   <section class="smrt-record-list__methods" aria-label={shellT(ShellM["app_shell.recordlist.actions_for_90b2bf"], { value1: info.label })} data-smrt-part="actions">
     <h2>{shellT(ShellM["app_shell.record_list.actions"])}</h2>
     {#each methods as [name, method] (name)}

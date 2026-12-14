@@ -43,6 +43,10 @@ const SAMPLES: Record<CommandType, Command> = {
     rows: [],
     mode: 'insert',
   },
+  setAppExperience: {
+    type: 'setAppExperience',
+    experience: { title: 'Home', navigation: [], tasks: [] },
+  },
   defineSalePosting: {
     type: 'defineSalePosting',
     definition: {

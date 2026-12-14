@@ -1,5 +1,28 @@
 import { modelIcons } from './model-icon.ts';
 import type { Description } from './types.ts';
+/** Classified navigation, keeping the configured order before unlisted models. */
+export function modelNavigation(
+  description: Pick<Description, 'models' | 'experience'> | null,
+) {
+  const models = description?.models ?? {};
+  const navigation = new Map(
+    description?.experience?.navigation.map(({ model, visible }) => [
+      model,
+      visible,
+    ]),
+  );
+  const names = [
+    ...Array.from(navigation.keys()).filter((model) =>
+      Object.hasOwn(models, model),
+    ),
+    ...Object.keys(models).filter((model) => !navigation.has(model)),
+  ];
+  return {
+    primary: names.filter((model) => navigation.get(model) !== false),
+    secondary: names.filter((model) => navigation.get(model) === false),
+  };
+}
+
 export interface MenuItem {
   id: string;
   href: string;
@@ -29,7 +52,7 @@ export function createLocalizedMenu(
     return `/m/${encodeURIComponent(model)}`;
   }
   function buildMenu(
-    description: Pick<Description, 'models' | 'reports'> | null,
+    description: Pick<Description, 'models' | 'reports' | 'experience'> | null,
   ): MenuItem[] {
     const items: MenuItem[] = [
       {
@@ -40,11 +63,11 @@ export function createLocalizedMenu(
       },
     ];
     const icons = modelIcons(description?.models ?? {});
-    for (const [name, model] of Object.entries(description?.models ?? {}))
+    for (const name of modelNavigation(description).primary)
       items.push({
         id: `model:${name}`,
         href: modelHref(name),
-        label: model.label || name,
+        label: description?.models[name]?.label || name,
         icon: icons[name],
       });
     const reports = Object.entries(description?.reports ?? {});

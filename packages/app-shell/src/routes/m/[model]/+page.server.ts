@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { hostFor } from '#lib/server/host.js';
 import { callerOf, loadError, principalOfCaller } from '#lib/server/http.js';
 import { DEPENDS } from '#lib/ui/events.js';
+import { parentPickerTask } from '#lib/ui/experience.js';
 import {
   loadRecords,
   loadReferences,
@@ -32,6 +33,11 @@ export const load: PageServerLoad = async (event) => {
   const description = needOwner(page.description);
   if (!Object.hasOwn(description.models, params.model)) redirect(303, '/');
   const info = needModel(description, params.model);
+  const picker = parentPickerTask(
+    description,
+    params.model,
+    url.searchParams.get('task'),
+  );
   // `?where=field:id` shows only the records linked to one other record.
   const link = parseLinkParam(url.searchParams.get('where'), info);
   const options = recordSearchOptions(info);
@@ -54,7 +60,8 @@ export const load: PageServerLoad = async (event) => {
     model: params.model,
     filter: link,
     pathname: url.pathname,
-    persistent,
+    picker,
+    persistent: picker ? { ...persistent, task: picker.id } : persistent,
   };
   const searchForm = defaultField
     ? {

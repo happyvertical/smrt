@@ -195,6 +195,20 @@ or an outside MCP client) can approve its own call. The risky ones
 - `callTool(principal, name, args, scope?)`: authorize and run on the copies `scope` names (default: live). A risky call returns a `PendingApproval`.
 - `Principal = { id, tenantId, scopes? }`; get one from the request with `principalFromLocals(locals)` (`owner.ts`).
 
+## Workbook-designed Home
+
+A designed workbook can install a Home title, task links and navigation as part
+of the same versioned definition as its records. Create and browse tasks open
+the existing new-record and searchable record-list pages. A related task
+opens a searchable parent picker and starts the same prefilled form as Add
+on the parent record. Secondary models are available under **Other records**.
+This placement does not change what a caller can access. Staff see only tasks
+supported by their record grants.
+
+Home settings survive restart and portable backup and restore. An edit that
+would invalidate a saved task or navigation entry is refused with the affected
+task or model named.
+
 ## Settings
 
 `/settings` is the section menu (`ShellSettingsPage`): Appearance, Account,

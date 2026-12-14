@@ -15,18 +15,28 @@ const { greeting } = $derived(
 );
 const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
 
+import { canOpenTask, taskHref } from '#lib/ui/experience.js';
 import { createLocalizedGreeting } from '#lib/ui/greeting.js';
-import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { createLocalizedMenu, modelNavigation } from '#lib/ui/menu.js';
+import type { Description } from '#lib/ui/types.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
 
 const description = $derived(data.description);
 const models = $derived(Object.entries(description?.models ?? {}));
+const experience = $derived(description?.experience);
+const navigation = $derived(modelNavigation(description));
+const tasks = $derived(
+  description && experience
+    ? experience.tasks.filter((task) => canOpenTask(description, task))
+    : [],
+);
+const title = $derived(experience?.title ?? description?.name);
 const hello = $derived(greeting(data.session.user));
 </script>
 
-<svelte:head><title>{description?.name ?? data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</title></svelte:head>
+<svelte:head><title>{title ?? data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellHome">
   {#if !data.session.authenticated}
@@ -67,8 +77,12 @@ const hello = $derived(greeting(data.session.user));
   {:else}
     <header class="smrt-app-shell__head" data-smrt-part="header">
       <div>
-        <h1>{description.name}</h1>
-        <p class="smrt-app-shell__sub">{hello}</p>
+        <h1>{title}</h1>
+        {#if experience?.description}
+          <p class="smrt-app-shell__sub">{experience.description}</p>
+        {:else if !experience}
+          <p class="smrt-app-shell__sub">{hello}</p>
+        {/if}
       </div>
       {#if description.pendingApprovals > 0}
         <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/approvals" data-smrt-part="trigger">
@@ -93,6 +107,29 @@ const hello = $derived(greeting(data.session.user));
           {shellT(ShellM["app_shell.page.ask_the_assistant_to_build_something_for_example_track_my_chores_with_a_due"])}
         </p>
       </div>
+    {:else if experience}
+      {#if tasks.length}
+        <ul class="smrt-app-shell__tiles" data-smrt-part="list">
+          {#each tasks as task (task.id)}
+            <li>
+              <a class="smrt-app-shell__tile smrt-app-shell-home__task" href={taskHref(task)} data-smrt-part="link">
+                {task.label}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if !tasks.length && navigation.primary.length}
+        <nav aria-label={shellT(ShellM['app_shell.page.your_data'])}>
+          {@render modelLinks(navigation.primary, description)}
+        </nav>
+      {/if}
+      {#if navigation.secondary.length}
+        <details class="smrt-app-shell__card">
+          <summary>{shellT(ShellM['app_shell.home.other_records'])}</summary>
+          {@render modelLinks(navigation.secondary, description)}
+        </details>
+      {/if}
     {:else}
       <h2 class="smrt-app-shell-home__sr-only" data-smrt-part="label">{shellT(ShellM["app_shell.page.your_data"])}</h2>
       <ul class="smrt-app-shell__tiles" data-smrt-part="list">
@@ -113,6 +150,14 @@ const hello = $derived(greeting(data.session.user));
   {/if}
 </div>
 
+{#snippet modelLinks(names: string[], app: Description)}
+  <ul class="smrt-app-shell-home__models">
+    {#each names as model (model)}
+      <li><a class="smrt-app-shell__link" href={modelHref(model)}>{app.models[model].label}</a></li>
+    {/each}
+  </ul>
+{/snippet}
+
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 
@@ -124,6 +169,19 @@ const hello = $derived(greeting(data.session.user));
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .smrt-app-shell-home__models {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-sm, 0.5rem) var(--smrt-spacing-lg, 1rem);
+    padding: 0;
+    list-style: none;
+  }
+  .smrt-app-shell-home__task {
+    display: flex;
+    align-items: center;
+    min-block-size: 4rem;
+    font-weight: var(--smrt-typography-title-medium-weight, 600);
   }
   .smrt-app-shell__tile span {
     display: block;

@@ -33,6 +33,7 @@ let { data }: PageProps = $props();
 
 const description = $derived(data.description);
 const info = $derived(description?.models[data.model]);
+const picker = $derived(data.picker);
 const filter = $derived(data.filter);
 const searchForm = $derived(data.searchForm);
 const searchOptions = $derived(info ? recordSearchOptions(info) : []);
@@ -87,20 +88,22 @@ const newHref = $derived(
 );
 </script>
 
-<svelte:head><title>{info?.label ?? data.model}</title></svelte:head>
+<svelte:head><title>{picker?.label ?? info?.label ?? data.model}</title></svelte:head>
 
 {#if description && info}
   <div class="smrt-app-shell__page">
     <header class="smrt-app-shell__head">
       <div>
-        <h1>{info.label}</h1>
-        {#if !data.searchError}
+        <h1>{picker?.label ?? info.label}</h1>
+        {#if picker}
+          <p class="smrt-app-shell__sub">{shellT(ShellM['app_shell.experience.choose_parent'], { model: info.label })}</p>
+        {:else if !data.searchError}
           <p class="smrt-app-shell__sub">
             {interfaceCount(search?.total ?? data.rows.length, 'record', shellT, shellI18n.locale)}
           </p>
         {/if}
       </div>
-      {#if can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
+      {#if !picker && can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
         <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={newHref}>
           {shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
         </a>
@@ -115,12 +118,14 @@ const newHref = $derived(
         <a class="smrt-app-shell__link" href={recordSearchHref(pathname, searchParams, { where: null })} data-smrt-part="link">{shellT(ShellM["app_shell.page.show_all"])}</a>
       </p>
     {/if}
-    <details class="smrt-app-shell__card"><summary>{shellT(ShellM["app_shell.page.fields"])}</summary><dl>
-      {#each Object.entries(info.fields) as [name, field] (name)}
-        <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.calculated"])}</small>{/if}</dt>
-        <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
-      {/each}
-    </dl></details>
+    {#if !picker}
+      <details class="smrt-app-shell__card"><summary>{shellT(ShellM["app_shell.page.fields"])}</summary><dl>
+        {#each Object.entries(info.fields) as [name, field] (name)}
+          <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.calculated"])}</small>{/if}</dt>
+          <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
+        {/each}
+      </dl></details>
+    {/if}
     {#if searchForm && searchOptions.length}
       {#key JSON.stringify([data.model, searchForm.field, searchForm.query])}
         <RecordSearchForm
@@ -148,6 +153,7 @@ const newHref = $derived(
         rows={data.rows}
         references={data.references}
         {search}
+        {picker}
         onSearchViewChange={changeSearchView}
       />
     {/if}

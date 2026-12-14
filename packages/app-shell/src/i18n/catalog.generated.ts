@@ -1299,6 +1299,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{value1} report: {reportName}',
     },
     {
+      key: 'app_shell.command_summary.set_app_experience',
+      locale: 'en',
+      template: 'Set up Home tasks and navigation',
+    },
+    {
       key: 'app_shell.command_summary.set_up_38331c',
       locale: 'en',
       template: 'Set up {value1}',
@@ -1657,6 +1662,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.events.undone',
       locale: 'en',
       template: 'Undone. Your app is as it was.',
+    },
+    {
+      key: 'app_shell.experience.choose_parent',
+      locale: 'en',
+      template: 'Choose a record from {model} to continue.',
+    },
+    {
+      key: 'app_shell.experience.choose_record',
+      locale: 'en',
+      template: 'Choose {record}',
     },
     {
       key: 'app_shell.field_input.choose',
@@ -2083,6 +2098,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Open this app from your desktop app to sign in. On a first run, {setupLink} from this computer.',
+    },
+    {
+      key: 'app_shell.home.other_records',
+      locale: 'en',
+      template: 'Other records',
     },
     {
       key: 'app_shell.home.pending_approval_one',

@@ -36,6 +36,8 @@ export {
 } from './data-migrations.ts';
 export {
   type AppDefinition,
+  type AppExperience,
+  type AppExperienceTask,
   builtInFields,
   coerceValue,
   convertValue,
