@@ -181,10 +181,14 @@ const hello = $derived(greeting(data.session.user));
     display: flex;
     align-items: center;
     min-block-size: 4rem;
-    font-weight: var(--smrt-typography-title-medium-weight, 600);
   }
   .smrt-app-shell__tile span {
     display: block;
+  }
+}
+@layer smrt.theme {
+  .smrt-app-shell-home__task {
+    font-weight: var(--smrt-typography-title-medium-weight, 600);
   }
 }
 </style>
