@@ -416,6 +416,97 @@ describe('workbook intent', () => {
     });
   });
 
+  it.each([
+    { region: sales.id, kind: 'receipts' },
+    { region: sales.id, kind: 'receipts', receipt: 'c4' },
+    {
+      region: sales.id,
+      kind: 'receipts',
+      receipt: 'c6',
+      headerColumns: ['c5'],
+    },
+    {
+      region: sales.id,
+      kind: 'receipts',
+      receipt: 'c6',
+      headerRegion: stock.id,
+    },
+    'receipts',
+  ])('keeps separate sales rows for invalid fresh history %j', (history) => {
+    const proposal = { ...saleDesign(), history };
+    const strict = { requireExplicitReceipt: true };
+    expect(() => validateWorkbookIntent(proposal, catalog, strict)).toThrow(
+      expect.objectContaining({
+        path: expect.stringMatching(/^intent\.history(?:\.|$)/),
+      }),
+    );
+    expect(
+      validateWorkbookIntent(proposal, catalog, {
+        ...strict,
+        preferVerifiedSaleReceipts: true,
+      }),
+    ).toEqual({
+      ...proposal,
+      history: { kind: 'rows', region: sales.id },
+    });
+    expect(proposal.history).toBe(history);
+  });
+
+  it('validates the entire fresh sales design again after repairing history', () => {
+    const proposal = {
+      ...saleDesign(),
+      history: { kind: 'receipts', region: sales.id, receipt: 'unknown' },
+    };
+    const fresh = {
+      requireExplicitReceipt: true,
+      preferVerifiedSaleReceipts: true,
+    };
+    const duplicateTask = {
+      ...proposal,
+      tasks: [proposal.tasks[0], proposal.tasks[0]],
+    };
+    expect(() => validateWorkbookIntent(duplicateTask, catalog, fresh)).toThrow(
+      expect.objectContaining({ path: 'intent.tasks.1.key' }),
+    );
+    const badRole = {
+      ...proposal,
+      regions: [
+        { ...proposal.regions[0], role: 'related' },
+        proposal.regions[1],
+      ],
+    };
+    expect(() => validateWorkbookIntent(badRole, catalog, fresh)).toThrow(
+      expect.objectContaining({ path: 'intent.sales' }),
+    );
+    for (const invalid of [
+      { ...proposal, sales: null },
+      {
+        ...proposal,
+        sales: { stockRegion: sales.id, historyRegion: stock.id },
+      },
+      { ...proposal, buyer: 'unsupported' },
+    ]) {
+      expect(() => validateWorkbookIntent(invalid, catalog, fresh)).toThrow();
+    }
+    expect(() =>
+      validateWorkbookIntent(proposal, { ...catalog, links: [] }, fresh),
+    ).toThrow();
+  });
+
+  it('preserves null history and still requires the history field in a fresh sales design', () => {
+    const { history: _history, ...proposal } = saleDesign();
+    const fresh = {
+      requireExplicitReceipt: true,
+      preferVerifiedSaleReceipts: true,
+    };
+    expect(
+      validateWorkbookIntent({ ...proposal, history: null }, catalog, fresh),
+    ).toEqual({ ...proposal, history: null });
+    expect(() => validateWorkbookIntent(proposal, catalog, fresh)).toThrow(
+      expect.objectContaining({ path: 'intent' }),
+    );
+  });
+
   it('rejects fresh write and stock conflicts instead of changing the proposed workflow', () => {
     const design = saleDesign();
     design.regions[1].role = 'related';

@@ -821,23 +821,82 @@ function withDedicatedSaleTask(
   return { ...intent, tasks };
 }
 
+interface WorkbookIntentValidationOptions {
+  requireExplicitReceipt?: boolean;
+  resolveRelatedCreate?: boolean;
+  resolveHistoryRole?: boolean;
+  resolveSalesTask?: boolean;
+  preferVerifiedSaleReceipts?: boolean;
+}
+
+function salesRowsFallback(input: unknown, catalog: WorkbookCatalog) {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !Object.hasOwn(input, 'history') ||
+    !('history' in input) ||
+    input.history == null ||
+    !('sales' in input)
+  )
+    return;
+  const { sales } = input;
+  if (
+    !sales ||
+    typeof sales !== 'object' ||
+    !('stockRegion' in sales) ||
+    !('historyRegion' in sales)
+  )
+    return;
+  const { stockRegion, historyRegion } = sales;
+  if (
+    !salesLinks(catalog).some(
+      ({ fromRegion, toRegion }) =>
+        fromRegion === historyRegion && toRegion === stockRegion,
+    )
+  )
+    return;
+  return { ...input, history: { kind: 'rows', region: historyRegion } };
+}
+
 export function validateWorkbookIntent(
   input: unknown,
   catalog: WorkbookCatalog,
+  options: WorkbookIntentValidationOptions = {},
+): WorkbookIntent {
+  const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
+    workbookIntentSchema(catalog, {
+      requireExplicitReceipt: options.requireExplicitReceipt ?? false,
+      checkNonBlankText: true,
+    }),
+  );
+  try {
+    return checkWorkbookIntent(input, catalog, accepts, options);
+  } catch (error) {
+    if (
+      !options.preferVerifiedSaleReceipts ||
+      !(error instanceof WorkbookIntentError) ||
+      (error.path !== 'intent.history' &&
+        !error.path.startsWith('intent.history.'))
+    )
+      throw error;
+    const fallback = salesRowsFallback(input, catalog);
+    if (!fallback) throw error;
+    return checkWorkbookIntent(fallback, catalog, accepts, options);
+  }
+}
+
+function checkWorkbookIntent(
+  input: unknown,
+  catalog: WorkbookCatalog,
+  accepts: ValidateFunction<WorkbookIntent>,
   {
     requireExplicitReceipt = false,
     resolveRelatedCreate = false,
     resolveHistoryRole = false,
     resolveSalesTask = false,
     preferVerifiedSaleReceipts = false,
-  } = {},
+  }: WorkbookIntentValidationOptions,
 ): WorkbookIntent {
-  const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
-    workbookIntentSchema(catalog, {
-      requireExplicitReceipt,
-      checkNonBlankText: true,
-    }),
-  );
   const shaped = validateShape(
     input,
     accepts,

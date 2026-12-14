@@ -21,11 +21,13 @@ import {
 import { modelHref } from '#lib/ui/menu.js';
 import {
   columnReferenceModels,
-  relatedColumns,
+  relatedColumnsFor,
   reverseRelations,
+  saleItemRelation,
   TAB_ROWS,
 } from '#lib/ui/related.js';
 import type { Description, ModelInfo, RecordRow } from '#lib/ui/types.js';
+import { recordLabelFields } from '../../../../engine/record-search-contract.js';
 import type { PageServerLoad } from './$types';
 
 function isProfileSegment(value: unknown): value is string {
@@ -133,24 +135,47 @@ export const load: PageServerLoad = async (event) => {
   ]);
   // Labels for the link cells those tables show (never this model's own).
   const labelModels = new Set<string>();
+  const saleProducts = new Set<string>();
   relations.forEach((r, i) => {
     if (related[i].records.length === 0) return;
+    const line = saleItemRelation(posting, params.model, r);
+    if (line)
+      for (const item of related[i].records) {
+        const id = item[line.product];
+        if (isProfileSegment(id)) saleProducts.add(id);
+      }
     for (const m of columnReferenceModels(
-      relatedColumns(description.models[r.model], r.field),
+      relatedColumnsFor(description, params.model, r),
     ))
       if (Object.hasOwn(description.models, m)) labelModels.add(m);
   });
   const relatedReferences = Object.fromEntries(
     await Promise.all(
-      [...labelModels].map(
-        async (m) =>
-          [
-            m,
-            m in references
-              ? references[m]
-              : await loadRecords(fetch, m, 500, description.mode),
-          ] as const,
-      ),
+      [...labelModels].map(async (model) => {
+        const rows = Object.hasOwn(references, model)
+          ? references[model]
+          : await loadRecords(fetch, model, 500, description.mode);
+        if (model !== posting?.stock.model || !saleProducts.size)
+          return [model, rows] as const;
+        const loaded = new Set(rows.map(({ id }) => id));
+        const missing = [...saleProducts].filter((id) => !loaded.has(id));
+        if (!missing.length) return [model, rows] as const;
+        const host = await hostFor(description.mode);
+        const principal = await principalOfCaller(who, host.def);
+        // Products on the shown items can fall outside the bounded picker list.
+        const products = await host
+          .listByIds(principal, model, missing)
+          .catch(() => []);
+        const { fields, titleField } = description.models[model];
+        const labelFields = recordLabelFields(fields, titleField);
+        const labels = products.map((product) => ({
+          id: product.id,
+          ...Object.fromEntries(
+            labelFields.map((field) => [field, product[field]]),
+          ),
+        }));
+        return [model, [...rows, ...labels]] as const;
+      }),
     ),
   );
   return {

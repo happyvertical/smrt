@@ -102,6 +102,111 @@ function related(
 }
 
 describe('related records', () => {
+  it('identifies historical and newly posted sale items by product in the Sale details', async () => {
+    const info = shop();
+    const money = {
+      type: 'money',
+      money: { currency: 'CAD', scale: 2 },
+    } as const;
+    info.models = {
+      Sale: {
+        ...info.models.Order,
+        className: 'Sale',
+        label: 'Sales',
+        fields: {},
+      },
+      SaleItem: {
+        ...info.models.Order,
+        className: 'SaleItem',
+        label: 'Sale items',
+        fields: {
+          sale: { type: 'reference', ref: 'Sale' },
+          unit: { type: 'text' },
+          product: { type: 'reference', ref: 'Stock' },
+          quantity: { type: 'number' },
+          unitPrice: money,
+          lineTotal: money,
+        },
+      },
+      Stock: {
+        ...info.models.Customer,
+        className: 'Stock',
+        label: 'Inventory',
+      },
+    };
+    info.salePosting = {
+      sale: { model: 'Sale', gross: 'gross', request: 'request' },
+      line: {
+        model: 'SaleItem',
+        sale: 'sale',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+      },
+      stock: { model: 'Stock', onHand: 'onHand' },
+    };
+    component = mount(RelatedRecords, {
+      target: container,
+      props: {
+        model: 'Sale',
+        description: info,
+        record: { id: 'sale1' },
+        related: [
+          {
+            key: 'SaleItem.sale',
+            total: 2,
+            truncated: false,
+            records: [
+              {
+                id: 'historical',
+                sale: 'sale1',
+                unit: 'dozen',
+                product: 'p1',
+                quantity: 6,
+                unitPrice: 750,
+                lineTotal: 4500,
+              },
+              {
+                id: 'posted',
+                sale: 'sale1',
+                product: 'p2',
+                quantity: 2,
+                unitPrice: 500,
+                lineTotal: 1000,
+              },
+            ],
+          },
+        ],
+        references: {
+          Stock: [
+            { id: 'p1', name: 'Pears' },
+            { id: 'p2', name: 'Beans' },
+          ],
+        },
+      },
+    });
+    await tick();
+    expect(
+      [...container.querySelectorAll('th')].map((cell) =>
+        cell.textContent?.trim(),
+      ),
+    ).toEqual(['Product', 'Quantity', 'Unit price', 'Line total']);
+    const links = [
+      ...container.querySelectorAll<HTMLAnchorElement>(
+        'tbody td:first-child a',
+      ),
+    ];
+    expect(
+      links.map((link) => [
+        link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Pears', '/m/SaleItem/historical'],
+      ['Beans', '/m/SaleItem/posted'],
+    ]);
+  });
+
   it('hides the link-back column, adds Total and Status, and sorts newest first', async () => {
     related(orders);
     await tick();

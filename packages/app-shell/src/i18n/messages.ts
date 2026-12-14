@@ -15,7 +15,7 @@ export const M = defineMessages({
   'app_shell.workbook_design.currency_submit': 'Confirm currency',
   'app_shell.workbook_design.sale_setup_title': 'Set up sales',
   'app_shell.workbook_design.sale_setup_help':
-    'Historical sales stay as separate rows and retain the workbook’s stock balances. After you review and apply the proposal, posting a new sale deducts its items from stock.',
+    'Each workbook sales line is preserved individually. Opening stock comes from your workbook. After you review and apply the proposal, posting a new sale deducts its items from stock.',
   'app_shell.workbook_design.sale_setup_pair': 'Sales and stock tables',
   'app_shell.workbook_design.sale_setup_pair_name': '{source} with {target}',
   'app_shell.workbook_design.sale_setup_pick_pair':

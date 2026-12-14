@@ -22,7 +22,7 @@ import {
   filteredHref,
   prefilledNewHref,
   type RelatedData,
-  relatedColumns,
+  relatedColumnsFor,
   reverseRelations,
 } from '#lib/ui/related.js';
 import type { Description, RecordRow } from '#lib/ui/types.js';
@@ -107,7 +107,7 @@ function onTabKeys(event: KeyboardEvent) {
   {#if rel && relInfo}
     {@const loaded = data.get(key)}
     {@const rows = orderRows(relInfo, loaded?.records ?? [])}
-    {@const columns = relatedColumns(relInfo, rel.field)}
+    {@const columns = relatedColumnsFor(description, model, rel)}
     {@const lower = relInfo.label.toLowerCase()}
     {@const one = singularLabel(relInfo.label).toLowerCase()}
     <div class="smrt-related__panel" data-smrt-part="body">

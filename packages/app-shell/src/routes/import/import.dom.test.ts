@@ -163,12 +163,34 @@ it.each([
   ['receipts', 'Verified receipt identifiers group workbook rows'],
 ] as const)('shows one proved Sales review with %s grouping and separate source evidence', async (grouping, groupingText) => {
   const current = ready();
-  if (!current.plan) throw new Error('Review fixture has no plan');
+  if (!current.plan || !current.proof)
+    throw new Error('Review fixture has no proved plan');
   current.plan = {
     ...current.plan,
     tables: current.plan.tables.map((table) =>
       table.key === 'orders'
-        ? { ...table, label: 'Historical Sales Log' }
+        ? {
+            ...table,
+            label: 'Historical Sales Log',
+            fields: [
+              ...table.fields.map((field) =>
+                field.key === 'total'
+                  ? { ...field, label: 'Importe de la hoja' }
+                  : field,
+              ),
+              {
+                key: 'recomputed',
+                label: 'Revenue when recomputed',
+                type: 'money',
+                money: { currency: 'CAD', scale: 2 },
+                calculated: {
+                  op: 'mul',
+                  left: { col: 'price' },
+                  right: { col: 'quantity' },
+                },
+              },
+            ],
+          }
         : table,
     ),
     reports: [
@@ -184,6 +206,7 @@ it.each([
       },
     ],
   };
+  current.proof.facts.sums.orders.recomputed = 5250;
   current.proposal = {
     kind: 'salesAndStock',
     stock: { table: 'products', onHand: 'units', rows: 2 },
@@ -192,7 +215,7 @@ it.each([
       product: 'product',
       quantity: 'quantity',
       unitPrice: 'unitPrice',
-      total: 'total',
+      total: 'recomputed',
       rows: 2,
       revenue: 5250,
     },
@@ -264,6 +287,10 @@ it.each([
   expect(evidence.textContent).toContain('Historical revenue report');
   expect(evidence.textContent).not.toContain('Customer count');
   expect(document.body.textContent).toContain('Customer count');
+  expect(history?.textContent).toContain('Importe de la hoja');
+  expect(history?.textContent).toContain('Quantity: 5');
+  expect(history?.textContent).not.toContain('Revenue when recomputed');
+  expect(history?.textContent).not.toMatch(/\d+\.\d{2} CAD/);
   expect(send).not.toHaveBeenCalledWith(
     expect.stringContaining('table=orders'),
   );
@@ -1180,7 +1207,9 @@ it.each([
   const submit = form?.querySelector('button');
   if (!pair || !balance || !currency || !form || !submit)
     throw new Error('Sales setup form did not render');
-  expect(form.textContent).toContain('Historical sales stay as separate rows');
+  expect(form.textContent).toContain(
+    'Each workbook sales line is preserved individually.',
+  );
   expect(form.textContent).toContain('Wholesale History with Warehouse');
   expect(submit.disabled).toBe(true);
   expect(balance.disabled).toBe(true);

@@ -4,7 +4,7 @@ import { parseRecordLink } from '../../engine/record-search-contract.ts';
 import { type Column, mainDateField, referencedModels } from './columns.ts';
 import { fieldLabel } from './fields.ts';
 import { modelHref } from './menu.ts';
-import type { ModelInfo, RecordRow } from './types.ts';
+import type { Description, ModelInfo, RecordRow } from './types.ts';
 
 /** One reverse relation: `model.field` points at the record's model. */
 export interface Relation {
@@ -130,6 +130,46 @@ export function relatedColumns(
     .slice(0, Math.max(0, max))
     .sort((a, b) => (a === title ? -1 : b === title ? 1 : a.order - b.order))
     .map(({ name, label, def }) => ({ name, label, def }));
+}
+
+export function saleItemRelation(
+  posting: Description['salePosting'],
+  target: string,
+  relation: Pick<Relation, 'model' | 'field'>,
+) {
+  return posting?.sale.model === target &&
+    posting.line.model === relation.model &&
+    posting.line.sale === relation.field
+    ? posting.line
+    : undefined;
+}
+
+export function relatedColumnsFor(
+  description: Pick<Description, 'models' | 'salePosting'>,
+  target: string,
+  relation: Pick<Relation, 'model' | 'field'>,
+): Column[] {
+  const info = description.models[relation.model];
+  const columns = relatedColumns(info, relation.field);
+  const line = saleItemRelation(description.salePosting, target, relation);
+  if (!line) return columns;
+  // A sale item is identified by its product. Ancillary sheet text (such as
+  // a unit of measure) should not displace it or the amounts.
+  const primary = [line.product, line.quantity, line.unitPrice].flatMap(
+    (name) => {
+      const def = info.fields[name];
+      return def && !def.hidden
+        ? [{ name, label: fieldLabel(name, def), def }]
+        : [];
+    },
+  );
+  const names = new Set(primary.map(({ name }) => name));
+  const rest = columns.filter(({ name }) => !names.has(name));
+  return [
+    ...primary,
+    ...rest.filter(({ def }) => def.type === 'money'),
+    ...rest.filter(({ def }) => def.type !== 'money'),
+  ].slice(0, TAB_COLUMNS);
 }
 
 /** Models whose records label the reference cells of these columns. */

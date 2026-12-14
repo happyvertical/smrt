@@ -167,16 +167,21 @@ async function showAll(key: string) {
 {/snippet}
 {#snippet workbookTable(table: PlanTable)}
   {@const facts = current.proof?.facts.tables[table.key]}
+  {@const salesSource = sourceKeys.has(table.key)}
+  {@const history = salesSource ? current.proposal?.history : undefined}
+  {@const fields = table.key === history?.table
+    ? table.fields.filter((field) => field.key !== history.total || field.column !== undefined || field.cachedColumn !== undefined)
+    : table.fields}
   <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label={table.label}>
     <h2>{table.label}</h2>
     <p>{table.source.sheet} · {table.source.range}</p>
     {#if facts}<p>{facts.read} {shellT(ShellM["app_shell.import_review.rows_read"])} {facts.skipped} {shellT(ShellM["app_shell.import_review.skipped"])} {current.proof?.loaded[table.key] ?? 0} {shellT(ShellM["app_shell.import_review.loaded"])}</p>{/if}
-    <p data-smrt-part="hint">{#if current.proof?.ok}<span>{shellT(ShellM["app_shell.import_review.totals_match"])}</span> · {/if}<span>{shellT(ShellM[table.fields.length===1?'app_shell.import.columns_one':'app_shell.import.columns_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(table.fields.length)})}</span></p>
-    {#if table.fields.length}
+    <p data-smrt-part="hint">{#if current.proof?.ok}<span>{shellT(ShellM["app_shell.import_review.totals_match"])}</span> · {/if}<span>{shellT(ShellM[fields.length===1?'app_shell.import.columns_one':'app_shell.import.columns_other'],{count:number.format(fields.length)})}</span></p>
+    {#if fields.length}
       {@const have = rows[table.key] ?? []}
       {@const loaded = current.proof?.loaded[table.key] ?? have.length}
       {@const shown = expanded[table.key] ? have : have.slice(0, IMPORT_PREVIEW_ROWS)}
-      {@render rowPreview(table.label, table.key, shown, table.fields, table)}
+      {@render rowPreview(table.label, table.key, shown, fields, { ...table, fields })}
       {#if have.length}<p data-smrt-part="hint">{shellT(ShellM["app_shell.import_review.showing"])} {shown.length} {shellT(ShellM["app_shell.import_review.of"])} {loaded} {shellT(ShellM["app_shell.import_review.rows"])}
         {#if !expanded[table.key] && loaded > shown.length} · <button type="button" onclick={() => showAll(table.key)}>{shellT(ShellM["app_shell.import_review.show_all"])} {loaded} {shellT(ShellM["app_shell.import_review.rows"])}</button>{/if}
         {#if expanded[table.key] && loaded > IMPORT_PREVIEW_MAX} {shellT(ShellM["app_shell.import_review.the_first"])} {IMPORT_PREVIEW_MAX} {shellT(ShellM["app_shell.import_review.are_shown"])}{/if}</p>{/if}
@@ -184,6 +189,7 @@ async function showAll(key: string) {
     {#if current.proof}
       {@const totals = Object.entries(current.proof.facts.sums[table.key] ?? {}).flatMap(([field, total]) => {
         const definition = table.fields.find((f) => f.key === field);
+        if (salesSource && definition?.type === 'money') return [];
         return definition && (definition.type !== 'integer' || /^(qty|quantity|units|count)$/.test(definition.key))
           ? [`${fieldLabel(current.plan, table.key, field)}: ${importTotal(total, definition.money)}`]
           : [];

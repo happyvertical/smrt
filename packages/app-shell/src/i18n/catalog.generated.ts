@@ -5797,7 +5797,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_design.sale_setup_help',
       locale: 'en',
       template:
-        'Historical sales stay as separate rows and retain the workbook’s stock balances. After you review and apply the proposal, posting a new sale deducts its items from stock.',
+        'Each workbook sales line is preserved individually. Opening stock comes from your workbook. After you review and apply the proposal, posting a new sale deducts its items from stock.',
     },
     {
       key: 'app_shell.workbook_design.sale_setup_pair',

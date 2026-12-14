@@ -16,7 +16,7 @@ export const spanishMessages = {
   'app_shell.workbook_design.currency_submit': 'Confirmar moneda',
   'app_shell.workbook_design.sale_setup_title': 'Configurar ventas',
   'app_shell.workbook_design.sale_setup_help':
-    'Las ventas históricas se conservan como filas separadas y se mantienen los saldos de existencias del libro. Una vez que revises y apliques la propuesta, contabilizar una venta nueva deducirá sus artículos de las existencias.',
+    'Cada fila de ventas del libro se conserva por separado. Las existencias iniciales se toman del libro. Una vez que revises y apliques la propuesta, contabilizar una venta nueva deducirá sus artículos de las existencias.',
   'app_shell.workbook_design.sale_setup_pair': 'Tablas de ventas y existencias',
   'app_shell.workbook_design.sale_setup_pair_name': '{source} con {target}',
   'app_shell.workbook_design.sale_setup_pick_pair':
