@@ -40,8 +40,8 @@ Svelte 5 apps can pass `{chapters, currentChapterId, label}` to
 as the page's `h1`. The supplied chapter objects contain the package's
 escaped, link-validated HTML. Pass chapter objects from `getChapter`.
 
-When `label` is omitted, `ManualNavigation` uses the active SMRT i18n snapshot
-and falls back to the English accessible name. Include `messageCatalog` from
+When `label` is omitted, `ManualNavigation` uses the app's active locale and
+falls back to the English accessible name. Include `messageCatalog` from
 `@happyvertical/smrt-manual/i18n/catalog` in your app's inventory to ship the
 English and Spanish defaults. Pass a `label` to supply your own accessible name.
 
