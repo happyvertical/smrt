@@ -39,6 +39,7 @@ import {
   runAs,
   type ShellHarness,
 } from '../lib/server/test-support.ts';
+import { readTransactionDocument } from '../lib/server/transactions.ts';
 import { load as loadLayout } from './+layout.server.ts';
 import { POST as applyRoute } from './api/shell/changes/apply/+server.ts';
 import { POST as createRecord } from './api/shell/records/[model]/+server.ts';
@@ -243,6 +244,7 @@ it.each([
       status: 'Draft',
     });
     const linked = await newRecord(line, `?with=document:${draft.id}`);
+    if (!linked) throw new Error('Expected related draft creation data');
     expect(linked).toMatchObject({
       documentDraft: null,
       prefill: { document: draft.id },
@@ -254,7 +256,6 @@ it.each([
       unit: 'case',
       quantity: 3,
       unitPrice: 2450,
-      amount: 7350,
     });
     const invalid = await createRecord(
       recordRequest('POST', line, undefined, {
@@ -286,8 +287,30 @@ it.each([
     ).toMatchObject({
       document: draft.id,
       description: fixture.subject,
-      amount: 7350,
       unitPrice: 2450,
+    });
+    expect(
+      await readTransactionDocument(
+        host,
+        { kind: 'owner', principal: owner },
+        model,
+        draft.id,
+      ),
+    ).toMatchObject({
+      kind,
+      printable: true,
+      issues: [],
+      lines: [
+        {
+          id: item.id,
+          quantity: 3,
+          amount: { currency: 'CAD', amountMinor: '7350', scale: 2 },
+        },
+      ],
+      totals: {
+        subtotal: { currency: 'CAD', amountMinor: '7350', scale: 2 },
+        total: { currency: 'CAD', amountMinor: '7350', scale: 2 },
+      },
     });
   } finally {
     await shell.close();

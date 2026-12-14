@@ -95,9 +95,12 @@ it('renders an exact document and paper controls without automatically printing'
   );
   expect(target.textContent).toContain('Not recorded');
   expect(
-    target.querySelector('.transaction-print__total dd')?.textContent,
+    target.querySelector('.smrt-app-shell__transaction-print__total dd')
+      ?.textContent,
   ).toBe('CAD\u00a090,071,992,547,409.91');
-  expect(target.querySelector('.transaction-print__total')).not.toBeNull();
+  expect(
+    target.querySelector('.smrt-app-shell__transaction-print__total'),
+  ).not.toBeNull();
   expect(target.querySelector('button')?.textContent).toBe('Print or save PDF');
   target.querySelector('button')?.click();
   expect(print).not.toHaveBeenCalled();

@@ -135,7 +135,7 @@ async function editDraft() {
 </svelte:head>
 
 {#if preview && prepared.document}
-  <div bind:this={previewRegion} tabindex="-1" class="smrt-invoice-preparation__preview">
+  <div bind:this={previewRegion} tabindex="-1" class="smrt-app-shell__invoice-preparation__preview">
     <TransactionPrint
       document={prepared.document}
       kind="invoice"
@@ -148,16 +148,16 @@ async function editDraft() {
     />
   </div>
 {:else}
-  <main class="smrt-invoice-preparation transaction-print__screen-only">
-    <div class="smrt-invoice-preparation__inner">
+  <main class="smrt-app-shell__invoice-preparation smrt-app-shell__transaction-print__screen-only">
+    <div class="smrt-app-shell__invoice-preparation__inner">
       <a href={backHref}>{t(M['app_shell.invoice_preparation.back_to_sale'])}</a>
       <header>
         <h1 bind:this={heading} tabindex="-1">{t(M['app_shell.invoice_preparation.title'])}</h1>
         <p>{t(M['app_shell.invoice_preparation.review_fields'])}</p>
       </header>
-      <div class="smrt-invoice-preparation__card">
+      <div class="smrt-app-shell__invoice-preparation__card">
         <h2>{sale.title}</h2>
-        <dl class="smrt-invoice-preparation__facts">
+        <dl class="smrt-app-shell__invoice-preparation__facts">
           <dt>{t(M['app_shell.invoice_preparation.sale_date'])}</dt>
           <dd>{sale.header.date ?? t(M['app_shell.invoice_preparation.missing'])}</dd>
           <dt>{t(M['app_shell.invoice_preparation.sale_customer'])}</dt>
@@ -169,14 +169,14 @@ async function editDraft() {
         </dl>
         <p>{t(M['app_shell.invoice_preparation.source_items'])}</p>
       </div>
-      <form class="smrt-invoice-preparation__card" onsubmit={openPreview}>
+      <form class="smrt-app-shell__invoice-preparation__card" onsubmit={openPreview}>
         <h2>{t(M['app_shell.invoice_preparation.review_title'])}</h2>
         {#if sourceAmount}
           <p id="invoice-draft-amount-help">{t(M['app_shell.invoice_preparation.amount_help'], { currency: sourceAmount.currency })}</p>
         {/if}
-        <div class="smrt-invoice-preparation__fields">
+        <div class="smrt-app-shell__invoice-preparation__fields">
           {#each fields as field (field.key)}
-            <div class="smrt-invoice-preparation__field">
+            <div class="smrt-app-shell__invoice-preparation__field">
               <label for={`invoice-draft-${field.id}`}>{t(field.message)}</label>
               {#if field.type === 'textarea'}
                 <textarea id={`invoice-draft-${field.id}`} rows="2" maxlength="500" bind:value={facts[field.key]}></textarea>
@@ -198,15 +198,15 @@ async function editDraft() {
         {#if submitted && prepared.problem}
           <p role="alert">{t(problemKeys[prepared.problem])}</p>
         {/if}
-        <button type="submit" class="smrt-invoice-preparation__submit">{t(M['app_shell.invoice_preparation.preview'])}</button>
+        <button type="submit" class="smrt-app-shell__invoice-preparation__submit">{t(M['app_shell.invoice_preparation.preview'])}</button>
         <p>{t(M['app_shell.invoice_preparation.unsaved_preview'])}</p>
       </form>
-      <section class="smrt-invoice-preparation__card">
+      <section class="smrt-app-shell__invoice-preparation__card">
         <h2>{t(M['app_shell.invoice_preparation.keep_records'])}</h2>
         {#if invoices.length}
           <p>{t(M['app_shell.invoice_preparation.transfer'])}</p>
           {#each invoices as invoice (invoice.model)}
-            <a class="smrt-invoice-preparation__link" href={`${modelHref(invoice.model)}/new`}>
+            <a class="smrt-app-shell__invoice-preparation__link" href={`${modelHref(invoice.model)}/new`}>
               {invoices.length === 1 ? t(M['app_shell.document_draft.invoice']) : invoice.label}
             </a>
           {/each}
@@ -226,7 +226,7 @@ async function editDraft() {
 {/if}
 
 <style>
-.smrt-invoice-preparation {
+.smrt-app-shell__invoice-preparation {
   min-block-size: 100dvh;
   padding: 1rem 0.8rem 2rem;
   background: #e9efed;
@@ -234,54 +234,54 @@ async function editDraft() {
   color-scheme: light;
   font: 1rem / 1.5 system-ui, sans-serif;
 }
-.smrt-invoice-preparation__inner {
+.smrt-app-shell__invoice-preparation__inner {
   max-inline-size: 44rem;
   margin-inline: auto;
 }
-.smrt-invoice-preparation__inner header {
+.smrt-app-shell__invoice-preparation__inner header {
   margin-block: 1rem;
 }
-.smrt-invoice-preparation :is(h1, h2, p) {
+.smrt-app-shell__invoice-preparation :is(h1, h2, p) {
   margin: 0 0 0.65em;
 }
-.smrt-invoice-preparation h1 {
+.smrt-app-shell__invoice-preparation h1 {
   font-size: clamp(1.6rem, 4vw, 2.2rem);
 }
-.smrt-invoice-preparation h2 {
+.smrt-app-shell__invoice-preparation h2 {
   font-size: 1.2rem;
 }
-.smrt-invoice-preparation a {
+.smrt-app-shell__invoice-preparation a {
   color: #264d46;
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
-.smrt-invoice-preparation__card {
+.smrt-app-shell__invoice-preparation__card {
   padding: clamp(0.8rem, 3vw, 1.35rem);
   margin-block-end: 0.8rem;
   background: white;
   border: 1px solid #a7b6b3;
   border-radius: 0.5rem;
 }
-.smrt-invoice-preparation__facts {
+.smrt-app-shell__invoice-preparation__facts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.25em 0.75em;
 }
-.smrt-invoice-preparation__facts dd {
+.smrt-app-shell__invoice-preparation__facts dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.smrt-invoice-preparation__fields {
+.smrt-app-shell__invoice-preparation__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem 1rem;
   margin-block-end: 1rem;
 }
-.smrt-invoice-preparation__field label {
+.smrt-app-shell__invoice-preparation__field label {
   display: block;
   font-weight: 600;
 }
-.smrt-invoice-preparation__field :is(input, textarea) {
+.smrt-app-shell__invoice-preparation__field :is(input, textarea) {
   inline-size: 100%;
   min-block-size: 2.75rem;
   padding: 0.4em 0.55em;
@@ -292,10 +292,10 @@ async function editDraft() {
   font: inherit;
   box-sizing: border-box;
 }
-.smrt-invoice-preparation__field textarea {
+.smrt-app-shell__invoice-preparation__field textarea {
   resize: vertical;
 }
-.smrt-invoice-preparation__submit {
+.smrt-app-shell__invoice-preparation__submit {
   margin-block: 0.25rem 0.55rem;
   padding: 0.65em 0.85em;
   border: 1px solid transparent;
@@ -305,19 +305,19 @@ async function editDraft() {
   font: inherit;
   cursor: pointer;
 }
-.smrt-invoice-preparation__link + .smrt-invoice-preparation__link {
+.smrt-app-shell__invoice-preparation__link + .smrt-app-shell__invoice-preparation__link {
   margin-inline-start: 0.75rem;
 }
-.smrt-invoice-preparation__preview:focus {
+.smrt-app-shell__invoice-preparation__preview:focus {
   outline: none;
 }
 @media (max-width: 30rem) {
-  .smrt-invoice-preparation__fields {
+  .smrt-app-shell__invoice-preparation__fields {
     grid-template-columns: 1fr;
   }
 }
 @media print {
-  .smrt-invoice-preparation {
+  .smrt-app-shell__invoice-preparation {
     display: none;
   }
 }

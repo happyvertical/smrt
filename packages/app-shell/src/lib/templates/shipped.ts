@@ -58,7 +58,6 @@ const lineFields = (parent: string, label: string, currency: string) => ({
   unit: text('Unit'),
   quantity: { type: 'number', label: 'Quantity', required: true } as const,
   unitPrice: { ...money('Unit price', currency), required: true },
-  amount: money('Line amount', currency),
 });
 
 const documentFields = (currency: string) => ({
@@ -66,7 +65,6 @@ const documentFields = (currency: string) => ({
   organizationAddress: text('Your address'),
   counterpartyAddress: text('Billing address'),
   terms: text('Terms'),
-  subtotal: money('Subtotal', currency),
   tax: money('Tax', currency),
   discount: money('Discount', currency),
   total: money('Total', currency),
@@ -79,7 +77,6 @@ const documentHeader = {
   organizationAddress: 'organizationAddress',
   counterpartyAddress: 'counterpartyAddress',
   terms: 'terms',
-  subtotal: 'subtotal',
   tax: 'tax',
   discount: 'discount',
   total: 'total',
@@ -91,7 +88,6 @@ const documentLines = {
   unit: 'unit',
   quantity: 'quantity',
   unitPrice: 'unitPrice',
-  amount: 'amount',
 } as const;
 
 const invoiceTemplate = (currency: 'USD' | 'CAD') =>

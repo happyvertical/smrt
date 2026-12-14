@@ -139,7 +139,7 @@ async function postSavedSale() {
       {/if}
     {/snippet}
     {#if transaction}
-      <a class="smrt-app-shell__link transaction-back" href={listHref}>
+      <a class="smrt-app-shell__link smrt-app-shell__transaction-back" href={listHref}>
         <span aria-hidden="true">←</span> {t(M['app_shell.transaction_detail.back'], { model: modelLabel })}
       </a>
     {:else}
@@ -183,7 +183,7 @@ async function postSavedSale() {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .transaction-back {
+  .smrt-app-shell__transaction-back {
     display: inline-flex;
     align-items: center;
     gap: var(--smrt-spacing-xs, 0.25rem);

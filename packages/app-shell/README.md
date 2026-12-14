@@ -236,8 +236,10 @@ invoice templates because they create the same models.
 
 From Home, choose **Draft invoice** or **Draft purchase order**. Save the
 header to open its detail, then add each item through the linked line editor.
-The header and items remain editable records. The printable document uses
-the fields entered on those records.
+The header and items remain editable records. The printable document
+calculates line amounts and the subtotal from the saved quantities and unit
+prices. Enter the document total and any applicable tax or discount on the
+header.
 
 From a complete saved sale, choose **Prepare invoice** to review the sale and
 enter missing invoice facts. The print preview takes its items and prices

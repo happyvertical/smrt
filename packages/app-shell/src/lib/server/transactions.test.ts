@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AppDefinition, FieldDef } from '../../engine/definition.ts';
+import type {
+  AppDefinition,
+  FieldDef,
+  TransactionBinding,
+} from '../../engine/definition.ts';
 import { PermissionDeniedError } from '../../engine/errors.ts';
 import { slugFor } from '../../engine/permissions.ts';
 import { enginePrincipal } from '../../engine/principal.ts';
@@ -40,7 +44,7 @@ const line = {
 
 type Row = Record<string, unknown>;
 
-function fixture() {
+function fixture(kind: TransactionBinding['kind'] = 'purchase-order') {
   const def: AppDefinition = {
     format: 1,
     name: 'Farm',
@@ -85,7 +89,7 @@ function fixture() {
     transactions: [
       {
         model: 'Consignment',
-        kind: 'purchase-order',
+        kind,
         header: {
           organization: 'seller',
           counterparty: 'client',
@@ -297,10 +301,74 @@ describe('authorized transaction document', () => {
       printable: true,
     });
     expect(zero?.totals.tax).toBeUndefined();
-    const noTotal = { ...stored, bill: null };
+    const noTotal = { ...stored, bill: null, state: 'Open' };
     host.get.mockResolvedValue(noTotal);
     expect(await read()).toMatchObject({
       issues: ['total-unavailable'],
+      printable: false,
+    });
+  });
+
+  it.each([
+    'invoice',
+    'purchase-order',
+  ] as const)('prints an explicitly stored draft %s with complete exact lines and unrecorded header facts', async (kind) => {
+    const { host, read, grant } = fixture(kind);
+    grant('Consignment', 'ConsignmentEntry', 'Catalog');
+    host.get.mockResolvedValue({
+      ...header,
+      state: '  dRaFt ',
+      seller: null,
+      client: null,
+      created: null,
+      code: null,
+      base: null,
+      tax: null,
+      bill: null,
+    });
+    const doc = await read();
+    expect(doc).toMatchObject({
+      kind,
+      header: { status: 'dRaFt' },
+      totals: { subtotal: { amountMinor: '300', currency: 'CAD' } },
+      issues: [],
+      printable: true,
+    });
+    expect(doc?.header).toEqual({ status: 'dRaFt' });
+    expect(doc?.totals.total).toBeUndefined();
+    expect(doc?.totals.tax).toBeUndefined();
+  });
+
+  it('blocks a stored draft when the recorded counterparty cannot be read', async () => {
+    const { host, read, grant } = fixture('invoice');
+    grant('Consignment', 'ConsignmentEntry', 'Catalog');
+    host.get.mockResolvedValue({ ...header, bill: null });
+    const doc = await read();
+    expect(doc).toMatchObject({
+      header: { status: 'Draft' },
+      lines: [{ subject: 'Layer feed' }],
+      issues: ['missing-header-details'],
+      printable: false,
+    });
+    expect(doc?.header.counterparty).toBeUndefined();
+    expect(JSON.stringify(doc)).not.toContain('buyer-1');
+  });
+
+  it.each([
+    'order',
+    'invoice',
+    'purchase-order',
+  ] as const)('keeps missing header and total blocking for an ineligible %s', async (kind) => {
+    const { host, read, grant } = fixture(kind);
+    grant('Consignment', 'ConsignmentEntry', 'Contact', 'Catalog');
+    host.get.mockResolvedValue({
+      ...header,
+      state: kind === 'order' ? 'Draft' : 'Open',
+      client: null,
+      bill: null,
+    });
+    expect(await read()).toMatchObject({
+      issues: ['missing-header-details', 'total-unavailable'],
       printable: false,
     });
   });

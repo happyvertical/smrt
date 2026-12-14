@@ -239,6 +239,9 @@ bounded foreign-key read. Other relation tabs retain the browse preview.
 
 A protected sale uses its stored total and engine posting state. Historical
 workbook data and newly posted sales use the same read path. A stored zero is
-a present amount, and absent tax stays absent. Unavailable lines, overflow,
-missing facts and inconsistent totals appear as issues and block printing.
-Ordinary record pages retain their CRUD and reverse-relation views.
+a present amount, and absent tax stays absent. An explicitly recorded draft
+invoice or purchase order can print with unrecorded header details and total
+when its lines are complete. The draft shows a subtotal from those lines
+when none was saved. Unavailable lines or parties, overflow and inconsistent
+amounts block printing. Ordinary record pages retain their CRUD and
+reverse-relation views.

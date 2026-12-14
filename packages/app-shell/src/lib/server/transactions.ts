@@ -239,6 +239,7 @@ function compareTotals(
   totals: TransactionDocument['totals'],
   lines: TransactionDocumentLine[],
   issues: Set<TransactionDocumentIssue>,
+  canDeriveSubtotal: boolean,
 ) {
   if (!lines.length || lines.some(({ amount }) => !amount)) return;
   const summed = lines.reduce(
@@ -248,7 +249,7 @@ function compareTotals(
   const firstAmount = lines[0].amount;
   if (
     !totals.subtotal &&
-    !binding.header.subtotal &&
+    canDeriveSubtotal &&
     firstAmount &&
     (binding.kind !== 'sale' || totals.tax || totals.discount)
   ) {
@@ -336,16 +337,20 @@ export async function readTransactionDocument(
   if (host.def !== def) return null;
 
   const header: TransactionDocument['header'] = {};
+  let partyUnavailable = false;
   for (const role of TEXT_ROLES) {
     const key = binding.header[role];
+    const field = visibleField(headerFields, key);
     const value = boundValue(headerFields, row, key);
-    const { label } = documentLabel(
-      references,
-      def,
-      visibleField(headerFields, key),
-      value,
-    );
+    const { label } = documentLabel(references, def, field, value);
     if (label !== undefined) header[role] = label;
+    else if (
+      (role === 'counterparty' || role === 'organization') &&
+      field?.type === 'reference' &&
+      value != null &&
+      value !== ''
+    )
+      partyUnavailable = true;
   }
   for (const role of DATE_ROLES) {
     const date = calendarDate(
@@ -353,14 +358,19 @@ export async function readTransactionDocument(
     );
     if (date !== undefined) header[role] = date;
   }
+  const storedDraft =
+    (binding.kind === 'invoice' || binding.kind === 'purchase-order') &&
+    header.status?.trim().toLowerCase() === 'draft';
   if (
-    binding.kind !== 'sale' &&
-    !(
-      header.organization &&
-      header.counterparty &&
-      header.date &&
-      header.reference
-    )
+    (storedDraft && partyUnavailable) ||
+    (!storedDraft &&
+      binding.kind !== 'sale' &&
+      !(
+        header.organization &&
+        header.counterparty &&
+        header.date &&
+        header.reference
+      ))
   )
     issues.add('missing-header-details');
 
@@ -425,15 +435,20 @@ export async function readTransactionDocument(
     );
     if (amount !== undefined) totals[role] = amount;
   }
+  const totalAbsent =
+    boundValue(headerFields, row, binding.header.total) == null;
+  const subtotalAbsent =
+    boundValue(headerFields, row, binding.header.subtotal) == null;
+  const canDeriveSubtotal =
+    !binding.header.subtotal || (storedDraft && subtotalAbsent);
   if (
-    !totals.total ||
+    (!totals.total && !(storedDraft && totalAbsent)) ||
     (protectedSale && (!postingState || postingState === 'draft'))
   )
     issues.add('total-unavailable');
-  if (binding.header.subtotal && !totals.subtotal)
-    issues.add('missing-amounts');
+  if (!totals.subtotal && !canDeriveSubtotal) issues.add('missing-amounts');
   if (lines.length === exactLines.length)
-    compareTotals(binding, totals, lines, issues);
+    compareTotals(binding, totals, lines, issues, canDeriveSubtotal);
 
   return {
     model,
