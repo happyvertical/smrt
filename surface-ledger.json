@@ -2504,6 +2504,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-manual#./i18n/catalog",
+    "issue": 6162,
+    "nearest": [
+      "@happyvertical/smrt-manual#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Manual owns its navigation messages. Consumers need a pure, package-owned message-data export before the optional Svelte renderer or any lazy route loads."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-manual#./i18n/catalogs",
+    "issue": 6162,
+    "nearest": [
+      "@happyvertical/smrt-manual#.",
+      "@happyvertical/smrt-ui#./i18n/catalogs"
+    ],
+    "reason": "Host composition needs Manual's deterministic package catalog closure without importing the parser or renderer. The existing root and UI aggregate do not supply Manual's package-owned catalog."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-manual#./svelte",
     "issue": 6094,
     "nearest": [
