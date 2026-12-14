@@ -138,6 +138,7 @@ import {
   validateRestoredSales,
 } from './sale-posting.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
+import { runWorkbookSalesAppend } from './workbook-refresh-records.ts';
 import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
@@ -407,7 +408,12 @@ export class AppRuntime {
             this.caps?.rowsCapped &&
             migration?.direction === 'up' &&
             steps.some((s) =>
-              ['loadRecords', 'extractModel', 'mergeRecords'].includes(s.op),
+              [
+                'loadRecords',
+                'extractModel',
+                'mergeRecords',
+                'appendWorkbookSales',
+              ].includes(s.op),
             );
           const before = grows ? await this.caps?.counts(tx, true) : undefined;
           for (const step of ordered) {
@@ -792,6 +798,14 @@ export class AppRuntime {
     const now = new Date().toISOString();
     const up = m.direction === 'up';
     switch (step.op) {
+      case 'appendWorkbookSales':
+        if (this.database.kind !== 'sqlite')
+          throw new AppError(
+            'Workbook sales refresh is available only in a local app.',
+          );
+        await runWorkbookSalesAppend(tx, this.def, step.seed, up);
+        done.push(`-- ${up ? 'append' : 'undo'} workbook sales refresh`);
+        break;
       case 'initializeWorkbookSalePosting':
         // Guard installation verifies this marker after schema planning.
         break;

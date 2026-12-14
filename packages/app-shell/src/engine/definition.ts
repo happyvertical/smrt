@@ -17,6 +17,8 @@ import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
 import { type SalePostingDef, validSalePosting } from './sale-posting.ts';
 
+import type { WorkbookSalesAppend } from './workbook-refresh-records.ts';
+
 export type { SalePostingDef } from './sale-posting.ts';
 
 /**
@@ -917,6 +919,7 @@ export interface WorkbookSaleSeed {
  */
 export type Step =
   | { op: 'initializeWorkbookSalePosting'; seed: WorkbookSaleSeed }
+  | { op: 'appendWorkbookSales'; seed: WorkbookSalesAppend }
   | { op: 'mergeRecords'; command: MergeRecordsCommand }
   | {
       op: 'extractModel';

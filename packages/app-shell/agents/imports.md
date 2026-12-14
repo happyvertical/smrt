@@ -361,3 +361,27 @@ version, the digest of the exact XLSX bytes, the final canonical mapping and
 selected header schema signatures for publication. The review projection
 contains the workbook and engine role keys, counts and independently checked
 historical total. The owner still applies all chosen cards through Changes.
+
+## Refresh approved workbook sales
+
+On desktop, the owner can open **Settings → Import → Refresh workbook sales**,
+select an approved workbook with a saved ETL, and upload its updated XLSX. The
+server checks the published mapping, original cell values and formula caches,
+column layout, currency, and the saved grouping decisions. Add new rows below
+each original sales range. A new line for an already imported receipt or
+customer-and-date group requires fresh review. Editing, removing or reordering
+rows, changing stock source data, or changing mapped columns requires a new
+import review. A compatible workbook with the same rows is already current.
+
+The refresh stages only new protected Sales and Sale Items. Its preview shows
+the added revenue and counts. The owner applies it through Changes. Live
+stock and manually recorded sales are preserved. The workbook prefix
+checkpoint follows the app's published history, including undo. Refresh does
+not need an assistant or retain the uploaded file.
+
+`GET /api/shell/import/refresh` lists eligible owner-specific sources.
+`POST /api/shell/import/refresh?source=<approved import id>` takes raw XLSX
+bytes, bounded by the existing import limits. It either returns
+`{ status: 'unchanged' }` or stages a draft and returns
+`{ status: 'review', draftId, sales, items, revenue, currency, scale }`.
+`revenue` is in integer minor units.

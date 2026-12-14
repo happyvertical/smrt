@@ -434,6 +434,18 @@ export async function postStoredSale(
       throw new AppError('A product does not have enough stock for this sale.');
     await writeStock(product, onHand - quantity);
   }
+  await finalizeStoredSale(db, sale, id, gross, fingerprint);
+  return { id, gross, alreadyPosted: false };
+}
+
+/** Finalize a checked open sale on its caller's SQLite write transaction. */
+export async function finalizeStoredSale(
+  db: DatabaseInterface,
+  sale: SalePostingDef['sale'],
+  id: string,
+  gross: number,
+  fingerprint?: string,
+): Promise<void> {
   // An operation-only write capability in the existing engine metadata table.
   // The marker is set and removed in the same transaction as the stock and
   // gross writes. An error or crash cannot leave the guard open.
@@ -449,5 +461,17 @@ export async function postStoredSale(
   if (update.rowCount !== 1)
     throw new AppError('The sale changed while it was being posted.');
   await db.query('DELETE FROM _app_meta WHERE key = ?', [WRITE_KEY]);
-  return { id, gross, alreadyPosted: false };
+}
+
+/** The refresh inverse removes only its deterministic rows; guard DDL rolls
+ * back with any failed delete. Use only on the migration transaction. */
+export async function withoutRefreshDeleteGuards(
+  db: DatabaseInterface,
+  binding: SalePostingDef,
+  remove: () => Promise<void>,
+): Promise<void> {
+  for (const name of ['header_delete', 'line_delete'])
+    await db.query(`DROP TRIGGER IF EXISTS ${TRIGGER_PREFIX}${name}`);
+  await remove();
+  await syncSaleGuards(db, binding);
 }

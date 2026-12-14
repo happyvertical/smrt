@@ -164,6 +164,10 @@ import {
 import type { SalePostingResult } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
+import {
+  assertWorkbookSalesAppend,
+  type WorkbookSalesAppend,
+} from './workbook-refresh-records.ts';
 import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
 import type { BootInfo, WorkerOp } from './worker-protocol.ts';
 
@@ -310,7 +314,7 @@ export type PublishStage =
   | 'committed';
 
 export interface PublishDataStep {
-  op: 'loadRecords' | 'extractModel' | 'mergeRecords';
+  op: 'loadRecords' | 'extractModel' | 'mergeRecords' | 'appendWorkbookSales';
   model: string;
   mode?: 'insert' | 'upsert';
   counts: Record<string, unknown>;
@@ -1535,6 +1539,38 @@ export class AppHost extends EventEmitter {
     });
   }
 
+  /** Stage an already proved workbook append inside a private local draft. */
+  appendWorkbookSales(
+    principal: EnginePrincipal,
+    input: WorkbookSalesAppend,
+    author: string,
+  ): Promise<ChangeResult> {
+    try {
+      requireOwnerPrincipal(principal, this.tenantId);
+      if (!this.draft || this.database.kind !== 'sqlite' || !author)
+        throw new EngineError(
+          'Workbook sales refresh needs a local working copy.',
+          'refused',
+        );
+      assertWorkbookSalesAppend(this.def, input);
+      input = structuredClone(input);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return this.run(async () => {
+      await this.drainInflight();
+      assertWorkbookSalesAppend(this.def, input);
+      const sales = input.sales.length;
+      const items = input.items.length;
+      return this.applyChange(
+        this.clone(),
+        `Refresh workbook: ${sales} new ${sales === 1 ? 'sale' : 'sales'}, ${items} ${items === 1 ? 'item' : 'items'}`,
+        author,
+        [{ op: 'appendWorkbookSales', seed: input }],
+      );
+    });
+  }
+
   /** Internal: the held import coordinator and its card replay may bind verified history. */
   initializeWorkbookSalePosting(
     principal: EnginePrincipal,
@@ -2453,6 +2489,15 @@ export class AppHost extends EventEmitter {
       .reduce((n, c) => n + c.replaced, 0);
     return (rec.migration?.steps ?? []).flatMap<Record<string, unknown>>(
       (step) => {
+        if (step.op === 'appendWorkbookSales') {
+          return [
+            {
+              kind: 'appendWorkbookSales',
+              inserted: step.seed.sales.length + step.seed.items.length,
+              modelLabel: 'Workbook sales',
+            },
+          ];
+        }
         if (
           step.op === 'loadRecords' ||
           step.op === 'extractModel' ||
@@ -3718,6 +3763,24 @@ export class AppHost extends EventEmitter {
             await before.retire();
           }
         }
+        for (const step of steps) {
+          if (step.op !== 'appendWorkbookSales') continue;
+          const model = rec.definition.salePosting?.sale.model;
+          if (!model)
+            throw new EngineError(
+              'Workbook sales refresh needs the approved sales mapping.',
+            );
+          impacts.push({
+            op: step.op,
+            model,
+            mode: 'insert',
+            counts: {
+              sales: step.seed.sales.length,
+              items: step.seed.items.length,
+              revenue: step.seed.revenue,
+            },
+          });
+        }
         dataSteps.push(impacts);
         const w = new AppWorker(this.workerUrl, {
           tenantId: this.tenantId,
@@ -3814,7 +3877,10 @@ export class AppHost extends EventEmitter {
           draftVersion: rec.version,
           author: rec.author,
           summary: rec.summary,
-          steps: rec.migration?.steps ?? [],
+          steps:
+            rec.migration?.steps.filter(
+              (step) => step.op !== 'appendWorkbookSales',
+            ) ?? [],
           statements: r.boots[i].statements,
           dataSteps: r.dataSteps[i],
         })),
@@ -3916,7 +3982,12 @@ export class AppHost extends EventEmitter {
     if (
       !chain.versions.some((rec) =>
         rec.migration?.steps.some((step) =>
-          ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op),
+          [
+            'loadRecords',
+            'extractModel',
+            'mergeRecords',
+            'appendWorkbookSales',
+          ].includes(step.op),
         ),
       ) &&
       digest !== opts.expect

@@ -355,11 +355,15 @@ async function syncOpaqueCards(
       source: batch.status === 'held' ? 'import' : 'api',
       commands: '[]',
       draftVersions: JSON.stringify([rec.version]),
-      summary: versionSummary(
-        rec.summary,
-        records.get(rec.parent ?? -1)?.definition,
-        rec.definition,
-      ),
+      summary: rec.migration?.steps.some(
+        (step) => step.op === 'appendWorkbookSales',
+      )
+        ? rec.summary
+        : versionSummary(
+            rec.summary,
+            records.get(rec.parent ?? -1)?.definition,
+            rec.definition,
+          ),
       status: 'active',
       revision: 1,
       opaque: true,
