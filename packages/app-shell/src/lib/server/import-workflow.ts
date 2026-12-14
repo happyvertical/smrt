@@ -98,6 +98,7 @@ import {
   type WorkbookProposal,
   WorkbookProposalError,
 } from '../../engine/workbook-proposal.ts';
+import { M as ShellM } from '../../i18n/messages.js';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { type AppImport, AppImportCollection } from '../objects/AppImport.ts';
 import { type ImportState, safeImportPlanFailure } from '../ui/import.ts';
@@ -1742,6 +1743,16 @@ export function createShellImportService(options: ShellImportOptions) {
             );
             mapping = prepareWorkbookDesign(lowered.plan, lowered.design);
           } catch (error) {
+            if (
+              error instanceof WorkbookBindingError &&
+              error.path === 'source.currency'
+            )
+              return refuseStage(
+                row,
+                'binding',
+                ShellM['app_shell.workbook_design.currency_missing'],
+                { repeat: false, workbook: true },
+              );
             if (
               error instanceof WorkbookBindingError &&
               ['source.cells', 'source.formulas'].includes(error.path)

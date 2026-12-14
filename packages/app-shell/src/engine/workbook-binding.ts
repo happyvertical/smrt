@@ -118,6 +118,13 @@ function moneyEvidence(
   return { column, codes, marked: formatted || codes.size > 0 };
 }
 
+function currencyScale(currency: string): number | undefined {
+  return new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency,
+  }).resolvedOptions().maximumFractionDigits;
+}
+
 function measureValue(
   cell: Parameters<typeof coerceCell>[0],
   field: PlanField,
@@ -182,10 +189,7 @@ function resolveSales(
   const currencies = new Set(marked.flatMap(({ codes }) => [...codes]));
   if (currencies.size !== 1 || marked.length > 2) return null;
   const [currency] = currencies;
-  const scale = new Intl.NumberFormat('en', {
-    style: 'currency',
-    currency,
-  }).resolvedOptions().maximumFractionDigits;
+  const scale = currencyScale(currency);
   if (scale === undefined || scale > 6) return null;
   const money = { currency, scale };
   const quantities = evidence.flatMap(({ column, marked }) => {
@@ -646,7 +650,36 @@ export function lowerWorkbookBindings(
       );
     const stockTable = tableFor(stock.id, 'intent.sales');
     const historyTable = tableFor(history.id, 'intent.sales');
-    const money = { currency: selected.currency, scale: selected.scale };
+    const amountIds = [
+      selected.unitPrice,
+      ...(selected.total ? [selected.total] : []),
+    ];
+    const currencies = new Set(
+      amountIds.flatMap((id) => [
+        ...moneyEvidence(
+          catalog,
+          column(history, id, 'bindings.sales.currency'),
+        ).codes,
+      ]),
+    );
+    if (currencies.size !== 1)
+      refuse(
+        'source.currency',
+        'Use one explicit currency code on the source sales amounts.',
+      );
+    const [currency] = currencies;
+    if (selected.currency !== currency)
+      refuse(
+        'bindings.sales.currency',
+        'Use the currency identified in the workbook sales amounts.',
+      );
+    const scale = currencyScale(currency);
+    if (scale === undefined || scale !== selected.scale)
+      refuse(
+        'bindings.sales.scale',
+        'Use the standard number of decimal places for the workbook currency.',
+      );
+    const money = { currency, scale };
     const salesColumns = new Set([
       selected.product,
       selected.quantity,

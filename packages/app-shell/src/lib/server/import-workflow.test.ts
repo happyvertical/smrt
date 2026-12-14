@@ -2619,6 +2619,98 @@ it('retains a selected operation with failed binding verification without fallin
   expect((await getHost()).def.models).toEqual({});
 }, 90_000);
 
+it('keeps ambiguous dollar-denominated sales unpublished with workbook correction guidance', async () => {
+  service.dispose();
+  service = install('staged');
+  const stock = sourceSheet('Stock', [
+    ['SKU', 'Available'],
+    ['A', 10],
+    ['B', 6],
+  ]);
+  const lines = sourceSheet('History', [
+    ['SKU', 'Units', 'Rate'],
+    ['A', 2, 5],
+    ['B', 1, 8],
+    ['A', 1, 5],
+  ]);
+  for (const [row, value] of [
+    [2, 5],
+    [3, 8],
+    [4, 5],
+  ]) {
+    lines.cells.set(row, 3, {
+      type: 'number',
+      value,
+      formatKind: 'currency',
+      numberFormat: '$0.00',
+    });
+  }
+  const book = createWorkbook([stock, lines]);
+  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(book);
+  const intent = {
+    ...stagedIntent,
+    goal: 'Record sales against opening stock',
+    activities: [
+      {
+        label: 'Record sales',
+        status: 'inferred',
+        evidence: [{ region: 'r2' }],
+      },
+    ],
+    regions: [
+      ...stagedIntent.regions,
+      { region: 'r2', role: 'history', visibility: 'visible' },
+    ],
+    sales: { stockRegion: 'r1', historyRegion: 'r2' },
+    history: { kind: 'rows', region: 'r2' },
+  };
+  answer = (index) =>
+    index === 0
+      ? intent
+      : {
+          ...stagedBindings,
+          lookups: [{ region: 'r1', column: 'r1c1' }],
+          links: [
+            {
+              fromRegion: 'r2',
+              fromColumn: 'r2c1',
+              toRegion: 'r1',
+              toColumn: 'r1c1',
+            },
+          ],
+          sales: {
+            onHand: 'r1c2',
+            product: 'r2c1',
+            quantity: 'r2c2',
+            unitPrice: 'r2c3',
+            currency: 'USD',
+            scale: 2,
+          },
+        };
+  await service.start(
+    h.owner,
+    new Request('http://shell/api/shell/import', {
+      method: 'POST',
+      body: bytes as BodyInit,
+    }),
+  );
+  await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({
+    status: 'failed',
+    reason: 'workbook',
+    note: 'app_shell.workbook_design.currency_missing',
+  });
+  expect(failed.proof).toBeUndefined();
+  expect(calls).toBe(2);
+  expect(await getDraftSlot()).toBeNull();
+  expect((await getHost()).def.models).toEqual({});
+  const row = await importRow();
+  expect(readFileSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toEqual(
+    Buffer.from(bytes),
+  );
+}, 60_000);
+
 it('offers safe operations during clarification of an accepted design', async () => {
   service.dispose();
   service = install('staged');

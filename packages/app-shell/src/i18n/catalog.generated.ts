@@ -5634,6 +5634,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Mapping workbook data',
     },
     {
+      key: 'app_shell.workbook_design.currency_missing',
+      locale: 'en',
+      template:
+        'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
+    },
+    {
       key: 'app_shell.workbook_design.data',
       locale: 'en',
       template: 'How your data is organized',

@@ -433,6 +433,49 @@ describe('workbook catalog and binding', () => {
     );
   });
 
+  it.each([
+    ['USD', 2, 'Use the currency identified'],
+    ['XYZ', 2, 'Use the currency identified'],
+    ['CAD', 4, 'Use the standard number of decimal places'],
+    ['CAD', 0, 'Use the standard number of decimal places'],
+  ] as const)('refuses model binding with an unsupported %s currency or %i scale', (currency, scale, message) => {
+    const { catalog, intent, bindings } = salesFixture();
+    const sales = bindings.sales;
+    if (!sales) throw new Error('Missing fixture sales binding');
+    expect(() =>
+      lowerWorkbookBindings(catalog, intent, {
+        ...bindings,
+        sales: { ...sales, currency, scale },
+      }),
+    ).toThrow(message);
+  });
+
+  it('will not turn a dollar symbol or inconsistent amount labels into a USD sale', () => {
+    const { book, intent, bindings } = salesFixture();
+    const ledger = book.sheets[1];
+    ledger.cells.set('E4', { type: 'text', value: 'Styckpris' });
+    for (const [row, value] of [
+      [5, 5],
+      [6, 8],
+      [7, 5],
+    ]) {
+      ledger.cells.set(row, 5, {
+        type: 'number',
+        value,
+        formatKind: 'currency',
+        numberFormat: '$0.00',
+      });
+    }
+    expect(() =>
+      lowerWorkbookBindings(buildWorkbookCatalog(book, 1000), intent, bindings),
+    ).toThrow('Use one explicit currency code');
+    ledger.cells.set('E4', { type: 'text', value: 'Styckpris (CAD)' });
+    ledger.cells.set('F4', { type: 'text', value: 'Belopp (USD)' });
+    expect(() =>
+      lowerWorkbookBindings(buildWorkbookCatalog(book, 1000), intent, bindings),
+    ).toThrow('Use one explicit currency code');
+  });
+
   it('requires an explicit currency and leaves ambiguous numeric assignments open', () => {
     const { book, intent } = salesFixture();
     const [stock, ledger] = book.sheets;

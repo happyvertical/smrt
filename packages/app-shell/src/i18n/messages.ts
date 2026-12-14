@@ -3,6 +3,8 @@ export const M = defineMessages({
   'app_shell.workbook_design.title': 'Proposed app',
   'app_shell.workbook_design.keep_history_rows':
     'Keep historical rows separate',
+  'app_shell.workbook_design.currency_missing':
+    'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
   'app_shell.workbook_design.operation_choices': 'Tasks you can add',
   'app_shell.workbook_design.operation_help':
     'Choose a task to rebuild the proposal for review.',

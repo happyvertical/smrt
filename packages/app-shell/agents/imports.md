@@ -275,7 +275,12 @@ Imported money retains `FieldDef.money { currency, scale }` in the versioned
 engine definition. Record display/forms and report cells/CSV use these units;
 report figures and chart readouts use the same host formatter. Missing metadata
 on older definitions keeps the existing USD/scale-2 default. No stored amount
-or proof total is converted to another currency or scale.
+or proof total is converted to another currency or scale. The staged workbook
+binder requires one explicit source ISO currency code for sales prices and
+amounts and the currency’s standard precision. A bare currency symbol cannot
+establish the code. If source currency cannot be verified, preserve the upload
+and ask the owner to label or format the original amount columns and upload a
+corrected workbook.
 
 Stop/resume status is saved only after the workflow transition succeeds.
 A done run with successful proof reconciles to review even from a stale paused
