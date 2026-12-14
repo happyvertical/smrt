@@ -147,6 +147,7 @@ describe.skipIf(onPglite)('local sale posting', () => {
       [a, 1, 500],
     ]);
     expect(host.describe().salePosting).toEqual(binding);
+    expect(await host.getSalePostingState(owner(), 'Sale', sale)).toBe('draft');
     expect(await host.postSale(owner(), sale)).toEqual({
       id: sale,
       gross: 1800,
@@ -154,6 +155,9 @@ describe.skipIf(onPglite)('local sale posting', () => {
     });
     expect(await stock(a)).toBe(8);
     expect(await stock(b)).toBe(5);
+    expect(await host.getSalePostingState(owner(), 'Sale', sale)).toBe(
+      'posted',
+    );
     expect(await host.postSale(owner(), sale)).toEqual({
       id: sale,
       gross: 1800,

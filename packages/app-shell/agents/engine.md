@@ -80,6 +80,23 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   heap itself is capped (`SANDBOX_HEAP_PAGES`, 128 MB): a memory bomb stops in
   ~0.2 s instead of allocating 2 GB.
 
+## Generated transactions
+
+Format 1 definitions can carry an optional `transactions` list. Each binding names
+a sale, order, invoice or purchase order header model and its line model.
+The line binding declares its exact parent reference, subject, quantity and unit
+price. Optional header and line roles use visible fields of the declared type.
+Every amount uses an explicit, matching currency and scale. The contract saves
+field roles and leaves status, accounting and document issuance to the saved
+data and the app's existing operations.
+
+`defineTransaction` is an approval-gated structural command. A transaction
+binding is included in templates and survives a field rename with the column.
+Field changes that invalidate the binding fail validation. The host's
+`listRelatedExact` read requires both model grants and a visible reference.
+It queries that exact relationship through the normal data lane, orders by
+creation time and ID, and reports when the caller's maximum omits saved rows.
+
 ## Method executors (#5780, decision on #5597)
 
 `src/engine/method-executor.ts`. The engine never imports QuickJS: `AppHost`

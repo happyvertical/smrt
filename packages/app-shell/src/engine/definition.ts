@@ -16,10 +16,15 @@ import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
 import { type SalePostingDef, validSalePosting } from './sale-posting.ts';
+import {
+  type TransactionBinding,
+  transactionProblem,
+} from './transaction-document.ts';
 
 import type { WorkbookSalesAppend } from './workbook-refresh-records.ts';
 
 export type { SalePostingDef } from './sale-posting.ts';
+export type { TransactionBinding } from './transaction-document.ts';
 
 /**
  * Checks a report spec for `validate`. The app worker never validates a
@@ -115,6 +120,7 @@ export interface AppDefinition {
   models: Record<string, ModelDef>;
   reports?: Record<string, ReportDef>;
   salePosting?: SalePostingDef;
+  transactions?: TransactionBinding[];
   experience?: AppExperience;
 }
 
@@ -743,6 +749,8 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
     errs.push(
       'Invalid sale posting binding. Use app-owned sale, sale line and stock models with matching money fields, references and quantity fields.',
     );
+  const invalidTransaction = transactionProblem(d);
+  if (invalidTransaction) errs.push(invalidTransaction);
   if (d.reports !== undefined) {
     if (!isObj(d.reports)) errs.push('reports must be an object');
     else
@@ -840,6 +848,7 @@ export function describeApp(def: AppDefinition, version: number) {
     models,
     reports: def.reports ?? {},
     ...(def.salePosting ? { salePosting: def.salePosting } : {}),
+    ...(def.transactions ? { transactions: def.transactions } : {}),
     ...(def.experience ? { experience: def.experience } : {}),
   };
 }

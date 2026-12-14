@@ -161,9 +161,10 @@ import {
   type ReportOptions,
   titleField,
 } from './reports.ts';
-import type { SalePostingResult } from './sale-posting.ts';
+import type { SalePostingResult, SalePostingState } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
+import { renameTransactionField } from './transaction-document.ts';
 import {
   assertWorkbookSalesAppend,
   type WorkbookSalesAppend,
@@ -1789,6 +1790,24 @@ export class AppHost extends EventEmitter {
           d,
         );
       }
+      case 'defineTransaction': {
+        const d = this.clone();
+        const binding = structuredClone(cmd.definition);
+        d.transactions ??= [];
+        const position = d.transactions.findIndex(
+          (current) => current.model === binding?.model,
+        );
+        if (position < 0) d.transactions.push(binding);
+        else d.transactions[position] = binding;
+        this.assertValid(d);
+        return change(
+          `define ${binding.kind} transaction for ${binding.model}`,
+          d,
+          {
+            preview: { definition: binding },
+          },
+        );
+      }
       case 'defineReport': {
         if (!isValidFieldName(cmd.name))
           throw new EngineError('invalid report name');
@@ -1947,6 +1966,7 @@ export class AppHost extends EventEmitter {
         if (d.models[cmd.model].titleField === cmd.from)
           d.models[cmd.model].titleField = cmd.to;
         rewriteReports(d, cmd.model, cmd.from, cmd.to);
+        renameTransactionField(d, cmd.model, cmd.from, cmd.to);
         this.assertValid(d);
         return change(`rename ${cmd.model}.${cmd.from} -> ${cmd.to}`, d, {
           steps: [
@@ -2773,7 +2793,14 @@ export class AppHost extends EventEmitter {
       plan: {
         summary: 'import template',
         risky,
-        preview: { models: Object.keys(def.models), methods, records: total },
+        preview: {
+          models: Object.keys(def.models),
+          methods,
+          records: total,
+          ...(def.transactions?.length
+            ? { transactions: def.transactions }
+            : {}),
+        },
       },
       apply: async (author) => {
         const r = await this.applyChange(def, 'import template', author);
@@ -4368,6 +4395,24 @@ export class AppHost extends EventEmitter {
     );
   }
 
+  /** Read a bounded set of rows by a declared child-to-parent reference. */
+  listRelatedExact(
+    principal: EnginePrincipal,
+    model: string,
+    parentField: string,
+    parentId: string,
+    max: number,
+  ) {
+    return this.onApp<{ rows: Row[]; overflow: boolean }>(
+      principal,
+      'listRelatedExact',
+      model,
+      parentField,
+      parentId,
+      max,
+    );
+  }
+
   list(principal: EnginePrincipal, model: string, limit = 200) {
     return this.onApp<Row[]>(principal, 'list', model, limit);
   }
@@ -4413,6 +4458,15 @@ export class AppHost extends EventEmitter {
     );
     this.emit('records', { model });
     return r;
+  }
+
+  getSalePostingState(principal: EnginePrincipal, model: string, id: string) {
+    return this.onApp<SalePostingState>(
+      principal,
+      'getSalePostingState',
+      model,
+      id,
+    );
   }
 
   async postSale(principal: EnginePrincipal, id: string) {

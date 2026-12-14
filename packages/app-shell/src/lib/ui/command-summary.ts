@@ -166,6 +166,18 @@ export function createLocalizedCommandSummary(
         );
       case 'setAppExperience':
         return shellTranslate('app_shell.command_summary.set_app_experience');
+      case 'defineTransaction': {
+        const definition = command.definition as { model?: string } | undefined;
+        const model = definition?.model;
+        const label =
+          model &&
+          (after?.models[model]?.label ??
+            before?.models[model]?.label ??
+            model);
+        return label
+          ? `Set up transaction details for ${label}`
+          : 'Set up transaction details';
+      }
       case 'defineSalePosting':
         return 'Set up sales and stock posting';
       case 'defineReport':

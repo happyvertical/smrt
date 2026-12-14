@@ -10,6 +10,7 @@ import type {
   MethodDef,
   SalePostingDef,
   Step,
+  TransactionBinding,
 } from './definition.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
@@ -20,6 +21,7 @@ export type Command =
   | ExtractModelCommand
   | LoadRecordsCommand
   | { type: 'defineSalePosting'; definition: SalePostingDef }
+  | { type: 'defineTransaction'; definition: TransactionBinding }
   | { type: 'setAppExperience'; experience: AppExperience }
   | { type: 'defineReport'; name: string; definition: ReportDef }
   | { type: 'renameReport'; from: string; to: string }
@@ -92,13 +94,14 @@ export interface Template {
 
 /**
  * Commands that must be approved. `importTemplate` is risky only when the
- * template carries method code (see {@link isRiskyCommand}); `undo` is risky
+ * template carries method code or transaction bindings (see {@link isRiskyCommand}); `undo` is risky
  * only when the stored version being undone has a `convertColumn` step, which
  * the host decides from the stored version (never from the caller), so it is
  * not in this set.
  */
 export const RISKY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
   'addMethod',
+  'defineTransaction',
   'removeField',
   'removeModel',
   'extractModel',
@@ -129,8 +132,11 @@ export function overwritesOnUndo(step: Step): boolean {
 export function isRiskyCommand(cmd: Command): boolean {
   if (RISKY_COMMANDS.has(cmd.type)) return true;
   if (cmd.type === 'importTemplate')
-    return Object.values(cmd.data?.definition?.models ?? {}).some(
-      (m) => Object.keys(m?.methods ?? {}).length > 0,
+    return (
+      !!cmd.data?.definition?.transactions?.length ||
+      Object.values(cmd.data?.definition?.models ?? {}).some(
+        (m) => Object.keys(m?.methods ?? {}).length > 0,
+      )
     );
   return false;
 }
@@ -143,6 +149,7 @@ export function isRiskyCommand(cmd: Command): boolean {
  */
 export const STRUCTURAL_COMMANDS: Readonly<Record<CommandType, boolean>> = {
   defineSalePosting: true,
+  defineTransaction: true,
   setAppExperience: true,
   defineReport: true,
   renameReport: true,

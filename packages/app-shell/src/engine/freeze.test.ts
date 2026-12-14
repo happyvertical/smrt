@@ -47,6 +47,21 @@ const SAMPLES: Record<CommandType, Command> = {
     type: 'setAppExperience',
     experience: { title: 'Home', navigation: [], tasks: [] },
   },
+  defineTransaction: {
+    type: 'defineTransaction',
+    definition: {
+      kind: 'sale',
+      model: 'Sale',
+      header: {},
+      lines: {
+        model: 'Line',
+        parentField: 'sale',
+        subject: 'product',
+        quantity: 'quantity',
+        unitPrice: 'price',
+      },
+    },
+  },
   defineSalePosting: {
     type: 'defineSalePosting',
     definition: {

@@ -68,6 +68,7 @@ export {
   type Step,
   snake,
   suggestFieldName,
+  type TransactionBinding,
   tableFor,
   USER_PKG,
   validate,

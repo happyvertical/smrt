@@ -191,6 +191,8 @@ it.skipIf(onPglite)(
         workbookLookup: item.workbookLookup,
       });
 
+      for (const field of Object.keys(lineage))
+        await run({ type: 'hideField', model: 'Sale', field });
       await seedBinding();
       expect(
         (await saved.draftChain()).versions.at(-1)?.migration?.steps,
@@ -202,6 +204,13 @@ it.skipIf(onPglite)(
         expect: preview.digest,
       });
       expect(live.def.salePosting).toEqual(definition);
+      expect(
+        await live.getSalePostingState(
+          hostOwner(live),
+          'Sale',
+          String(sold.id),
+        ),
+      ).toBe('historical');
       await expect(
         live.postSale(hostOwner(live), String(sold.id)),
       ).resolves.toEqual({ id: sold.id, gross: 700, alreadyPosted: true });

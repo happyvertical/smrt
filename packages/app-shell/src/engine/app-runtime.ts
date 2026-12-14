@@ -30,6 +30,8 @@ import type {
   SearchRecord,
 } from './record-search-contract.ts';
 
+import { relatedParentModel } from './transaction-document.ts';
+
 const DEFAULT_GUEST_MAX_STRING_LENGTH = 4_000;
 
 import {
@@ -133,6 +135,7 @@ import {
   readSaleHead,
   rewriteSaleSchemaField,
   type SalePostingResult,
+  type SalePostingState,
   saleDefinitionKey,
   syncSaleGuards,
   validateRestoredSales,
@@ -1708,6 +1711,41 @@ export class AppRuntime {
     );
   }
 
+  async listRelatedExact(
+    model: string,
+    parentField: string,
+    parentId: string,
+    max: number,
+  ): Promise<{ rows: Row[]; overflow: boolean }> {
+    const parent = relatedParentModel(this.def, model, parentField);
+    if (!parent)
+      throw new AppError('Related records need a visible reference field.');
+    if (
+      typeof parentId !== 'string' ||
+      !parentId ||
+      parentId.length > 255 ||
+      !Number.isInteger(max) ||
+      max < 1 ||
+      max > 1000
+    )
+      throw new AppError('Invalid parent ID or related-record limit.');
+
+    // Distinguish an empty transaction from a missing or invisible parent.
+    await this.get(parent, parentId);
+    const rows = await (await this.collection(model))
+      .list({
+        where: { [parentField]: parentId },
+        orderBy: ['created_at ASC', 'id ASC'],
+        limit: max + 1,
+        cache: false,
+      })
+      .catch((e: unknown) => this.unsafeRead(model, e, this.db));
+    return {
+      rows: rows.slice(0, max).map((row) => this.plain(model, row)),
+      overflow: rows.length > max,
+    };
+  }
+
   async list(model: string, limit = 200, db: Handle = this.db): Promise<Row[]> {
     const rows = await (await this.collection(model, db))
       .list({
@@ -2068,6 +2106,56 @@ export class AppRuntime {
     )[0];
     if (found) return String(found.id);
     return String((await types.create({ name: 'Person', slug: 'person' })).id);
+  }
+
+  /** Report only committed sale state and workbook origin, with no private values. */
+  async getSalePostingState(
+    model: string,
+    id: string,
+  ): Promise<SalePostingState> {
+    const sale = this.def.salePosting?.sale;
+    if (this.database.kind !== 'sqlite' || sale?.model !== model)
+      throw new AppError('Sale posting is unavailable for this model.');
+    if (typeof id !== 'string' || !id || id.length > 200)
+      throw new AppError('A sale id is required.');
+    const head = await readSaleHead(this.db, sale, id);
+    if (!head) throw new AppError('Sale not found.');
+    if (head.gross === null) return 'draft';
+    if (head.fingerprint !== null) return 'posted';
+
+    // A native sale posted from a draft can also lack a request fingerprint.
+    // Historical sales have protected, verified workbook lineage in addition.
+    const fields = this.def.models[model].fields;
+    if (
+      ![
+        WORKBOOK_LOOKUP,
+        WORKBOOK_SOURCE_DIGEST,
+        WORKBOOK_SOURCE_SHEET,
+        WORKBOOK_ROW,
+      ].every((field) => fields[field]?.hidden)
+    )
+      return 'posted';
+    const [origin] = (
+      await this.db.query(
+        `SELECT ${q(snake(WORKBOOK_LOOKUP))} AS lookup,
+        ${q(snake(WORKBOOK_SOURCE_DIGEST))} AS digest,
+        ${q(snake(WORKBOOK_SOURCE_SHEET))} AS sheet,
+        ${q(snake(WORKBOOK_ROW))} AS row_number
+        FROM ${q(tableFor(model))} WHERE id = ?`,
+        [id],
+      )
+    ).rows;
+    const { lookup, digest, sheet, row_number: rowNumber } = origin ?? {};
+    return typeof digest === 'string' &&
+      /^[0-9a-f]{64}$/.test(digest) &&
+      typeof sheet === 'string' &&
+      sheet.trim() &&
+      typeof rowNumber === 'number' &&
+      Number.isSafeInteger(rowNumber) &&
+      rowNumber > 0 &&
+      lookup === JSON.stringify([digest, sheet, rowNumber])
+      ? 'historical'
+      : 'posted';
   }
 
   /** The worker queue serializes all app calls, including ordinary record edits.

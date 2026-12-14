@@ -17,6 +17,8 @@ export interface SalePostingDef {
   stock: { model: string; onHand: string };
 }
 
+export type SalePostingState = 'historical' | 'posted' | 'draft';
+
 export interface SalePostingResult {
   id: string;
   gross: number;
