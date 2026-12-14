@@ -101,6 +101,7 @@ export interface ImportState {
   proof?: RunImportResult;
 }
 
+import { localizeStoredMessage } from '../../i18n/stored.js';
 import {
   englishTranslate,
   type InterfaceTranslator,
@@ -134,7 +135,9 @@ export function createLocalizedImport(
           return shellTranslate('app_shell.import.engine_unknown_failure');
       }
     }
-    return state.note;
+    return state.note === undefined
+      ? undefined
+      : localizeStoredMessage(state.note, shellTranslate);
   }
   const importStages: Record<string, string> = {
     reading: shellTranslate('app_shell.import.reading_the_workbook_150216'),

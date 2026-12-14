@@ -961,6 +961,26 @@ it('polls each reported stage and identifies AI planning with elapsed time', asy
   expect(document.body.textContent).not.toContain('MiB');
 });
 
+it('shows the localized currency correction and a file picker for a refused workbook', async () => {
+  const current: ImportState = {
+    ...ready(),
+    state: 'failed',
+    status: 'failed',
+    reason: 'workbook',
+    note: 'app_shell.workbook_design.currency_missing',
+    proof: undefined,
+  };
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  expect(document.body.textContent).toContain('Add an explicit currency code');
+  expect(document.body.textContent).toContain('Upload the corrected file');
+  expect(document.querySelector('input[type="file"]')).not.toBeNull();
+  expect(document.body.textContent).not.toContain('currency_missing');
+});
+
 it('offers a saved-file retry for a refused plan without blaming settings or showing validator paths', async () => {
   const current: ImportState = {
     ...ready(),
