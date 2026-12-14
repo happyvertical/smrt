@@ -326,7 +326,7 @@ describe('workbook sales setup', () => {
     ).toBeUndefined();
   });
 
-  it('protects unrelated history and reports while allowing a read-only sales source', () => {
+  it('preserves unrelated history and reports and replaces incompatible sales amount reports', () => {
     const { catalog, other, history, prior } = salesFixture();
     const unrelated: WorkbookIntent = {
       ...prior,
@@ -351,6 +351,12 @@ describe('workbook sales setup', () => {
       ...prior,
       reports: [
         {
+          key: 'count_other_records',
+          label: 'Count other records',
+          region: other.id,
+          operation: 'count',
+        },
+        {
           key: 'dispatch_amounts',
           label: 'Total dispatch amounts',
           region: history.id,
@@ -360,8 +366,9 @@ describe('workbook sales setup', () => {
       ],
     };
     expect(
-      resolveWorkbookSaleSetup(catalog, selectFirst(catalog, report), report),
-    ).toBeUndefined();
+      resolveWorkbookSaleSetup(catalog, selectFirst(catalog, report), report)
+        ?.intent.reports,
+    ).toEqual(report.reports?.slice(0, 1));
   });
 
   it('does not invent sales for unrelated contacts', () => {

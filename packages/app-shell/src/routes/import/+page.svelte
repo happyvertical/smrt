@@ -484,6 +484,8 @@ async function action(name: string) {
 </div>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
   .workbook-form {
     display: grid;
     justify-items: start;
@@ -508,4 +510,5 @@ async function action(name: string) {
   .workbook-form select {
     max-inline-size: 100%;
   }
+}
 </style>

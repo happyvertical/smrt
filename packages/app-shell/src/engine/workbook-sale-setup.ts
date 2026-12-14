@@ -220,18 +220,20 @@ export function resolveWorkbookSaleSetup(
     if (!proved?.sales) return;
     const { unitPrice, total } = proved.sales;
     const converted = new Set([unitPrice, total]);
-    if (
-      intent.reports?.some(
-        ({ region, field, groupBy }) =>
-          region === intent.sales?.historyRegion &&
-          ((field && converted.has(field)) ||
-            (groupBy && converted.has(groupBy))),
-      )
-    )
-      return;
-    const bindings = validateWorkbookBindings(proved, catalog, intent);
-    lowerWorkbookBindings(catalog, intent, bindings, options);
-    return { intent, bindings };
+    // Sales installs currency-aware revenue reports. Keep the other reports,
+    // but retire draft reports that would display minor units as raw amounts.
+    const reports = intent.reports?.filter(
+      ({ region, field, groupBy }) =>
+        region !== intent.sales?.historyRegion ||
+        !(
+          (field && converted.has(field)) ||
+          (groupBy && converted.has(groupBy))
+        ),
+    );
+    const setup = reports ? { ...intent, reports } : intent;
+    const bindings = validateWorkbookBindings(proved, catalog, setup);
+    lowerWorkbookBindings(catalog, setup, bindings, options);
+    return { intent: setup, bindings };
   } catch (error) {
     if (
       !(error instanceof WorkbookBindingError) &&
