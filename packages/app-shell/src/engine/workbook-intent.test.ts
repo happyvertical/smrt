@@ -319,7 +319,7 @@ describe('workbook intent', () => {
       {
         stockRegion: 'r2',
         historyRegion: 'r1',
-        inlineReceiptIds: ['r1c1', 'r1c3', 'r1c4'],
+        inlineReceiptIds: [],
         linkedReceiptIds: [],
       },
     ]);
@@ -779,13 +779,13 @@ describe('workbook intent', () => {
         stockRegion: stock.id,
         historyRegion: sales.id,
         inlineReceiptIds: [],
-        linkedReceiptIds: ['c6'],
+        linkedReceiptIds: [],
       },
       {
         stockRegion: altStock.id,
         historyRegion: sales.id,
-        inlineReceiptIds: ['c3'],
-        linkedReceiptIds: ['c3'],
+        inlineReceiptIds: [],
+        linkedReceiptIds: [],
       },
     ]);
     const grouped = {

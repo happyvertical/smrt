@@ -84,7 +84,51 @@ it('validates bounded task settings and exact references even when navigation is
   expect(invalid({ title: 'x'.repeat(101) })).not.toEqual([]);
 });
 
+it('keeps internal models out of Home navigation and Home tasks', () => {
+  const internal = {
+    model: 'Service',
+    visible: false,
+    internal: true,
+  } as const;
+  const withInternal = (
+    entry: AppExperience['navigation'][number],
+    tasks = experience.tasks.slice(0, 1),
+  ) =>
+    validate({
+      ...definition,
+      experience: {
+        ...experience,
+        navigation: [experience.navigation[0], entry],
+        tasks,
+      },
+    });
+  expect(withInternal(internal)).toEqual([]);
+  expect(withInternal({ ...internal, visible: true })[0]).toContain(
+    'must be hidden from Home navigation',
+  );
+  expect(withInternal(internal, experience.tasks)[0]).toContain(
+    'uses internal model "Service"',
+  );
+  expect(
+    validate({
+      ...definition,
+      experience: {
+        ...experience,
+        navigation: [{ model: 'Asset', visible: false, internal: true }],
+        tasks: experience.tasks.slice(1),
+      },
+    })[0],
+  ).toContain('opens internal parent model "Asset"');
+});
+
 it('replays, applies, reopens and restores the approved experience alongside records', async () => {
+  const withInternal: AppExperience = {
+    ...experience,
+    navigation: [
+      ...experience.navigation,
+      { model: 'ServiceSource', visible: false, internal: true },
+    ],
+  };
   const store = new MemoryVersionStore();
   const dataDir = join(root, 'live');
   const live = await AppHost.open(dataDir, { store });
@@ -101,7 +145,12 @@ it('replays, applies, reopens and restores the approved experience alongside rec
       name: 'Service',
       fields: definition.models.Service.fields,
     },
-    { type: 'setAppExperience', experience },
+    {
+      type: 'defineModel',
+      name: 'ServiceSource',
+      fields: { notes: { type: 'text' } },
+    },
+    { type: 'setAppExperience', experience: withInternal },
   ];
   const engine = createSqliteChangeEngine();
   try {
@@ -117,11 +166,11 @@ it('replays, applies, reopens and restores the approved experience alongside rec
     try {
       expect(rebuilt.blockers).toEqual([]);
       expect(live.describe().experience).toBeUndefined();
-      expect(rebuilt.draft.describe().experience).toEqual(experience);
+      expect(rebuilt.draft.describe().experience).toEqual(withInternal);
       const initial = await engine.checkBatch(actor, live, rebuilt.draft);
       expect(initial.ok).toBe(true);
       const revised = {
-        ...experience,
+        ...withInternal,
         tasks: experience.tasks.map((task) =>
           task.id === 'service'
             ? { ...task, label: 'Record maintenance' }
@@ -190,6 +239,7 @@ it('replays, applies, reopens and restores the approved experience alongside rec
 
   const reopened = await AppHost.open(dataDir, { store });
   const saved = reopened.describe().experience;
+  expect(saved?.navigation).toEqual(withInternal.navigation);
   expect(saved?.tasks[1].label).toBe('Record maintenance');
   const bundle = await exportUserApp({ dataDir, versions: await store.list() });
   await reopened.close();

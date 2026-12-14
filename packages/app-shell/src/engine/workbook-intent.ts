@@ -2,11 +2,15 @@
 import { PLAN_KEY_PATTERN } from '@happyvertical/smrt-spreadsheets/import';
 import { columnName } from '@happyvertical/spreadsheets';
 import { Ajv, type ValidateFunction } from 'ajv';
+import { MAX_SALE_LINES } from './sale-posting.ts';
 import {
   catalogColumnCells,
+  catalogColumnText,
+  catalogLargestReceiptGroup,
   type WorkbookCatalog,
   type WorkbookCatalogColumn,
   type WorkbookCatalogLink,
+  type WorkbookCatalogRegion,
 } from './workbook-catalog.ts';
 
 const roles = ['primary', 'related', 'history', 'reference'] as const;
@@ -200,11 +204,205 @@ export function salesLinks(catalog: WorkbookCatalog) {
   });
 }
 
+function evidenceLabel(label: string) {
+  return label
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+const receiptName =
+  '(?:receipts?|sales? orders?|orders?|invoices?|transactions?|recus?|commandes?|factures?|recibos?|facturas?|pedidos?|kvitto|kvittonummer|ordernummer|fakturanummer)';
+const identityLabel = new RegExp(
+  `^(?:${receiptName}(?: (?:id|no|number|code|numero|nummer))?|(?:id|no|numero|nummer)(?: (?:de|du))? ${receiptName})$`,
+);
+const dedicatedReceiptRegion = new RegExp(
+  `^(?:${receiptName}|bestallningar?|kvitton|ordrar)$`,
+);
+const genericIdentityLabel = /^(?:id|no|number|reference|numero|nummer)$/;
+const groupingDimensionLabel =
+  /^(?:(?:sale |sales |order )?(?:channel|venue|location|quantity|qty|units|mode|category)|(?:product|item|stock item|article|produit)(?: (?:id|name|code|number))?|sku)$/;
+const receiptSerial =
+  /^(?:rcpt|receipt|inv|invoice|order|txn|facture|recu|recibo|factura|pedido)[ -]?[0-9]{2,}$/i;
+const buyerLabel =
+  /^(?:(?:buyer|customer|purchaser|client|cliente|comprador|acheteur|kopare|kund)(?: (?:name|id|number|code|nom|nummer))?|(?:nom du|nombre del) client[e]?)$/;
+export const isWorkbookBuyerLabel = (label: string) =>
+  buyerLabel.test(evidenceLabel(label));
+const currencyLabel =
+  /^(?:currency(?: code)?|devise|code devise|moneda|codigo de moneda|valuta|valutakod|wahrung)$/;
+const dateLabel =
+  /^(?:(?:sale|sales|receipt|order|invoice|transaction) date|date(?: de (?:vente|transaction|facture|commande))?|fecha(?: de (?:venta|compra))?|datum)$/;
+
+function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().startsWith(value);
+}
+
+function receiptContext(column: WorkbookCatalogColumn) {
+  const label = evidenceLabel(column.label);
+  if (isWorkbookBuyerLabel(column.label)) return 'buyer';
+  if (currencyLabel.test(label)) return 'currency';
+  if (
+    column.kind === 'date' ||
+    dateLabel.test(label) ||
+    (column.kind === 'text' && column.examples.some(isCalendarDate))
+  )
+    return 'date';
+}
+
+function receiptProof(catalog: WorkbookCatalog) {
+  const known = new Map<string, ReturnType<typeof catalogColumnText>>();
+  // Cache full-column observations across both the source and header choices.
+  // In a wide catalog, leave uncertain candidates as rows once proof is bounded.
+  let remainingCells = 2_000_000;
+  const text = (
+    region: WorkbookCatalogRegion,
+    column: WorkbookCatalogColumn,
+  ) => {
+    if (!known.has(column.id)) {
+      remainingCells -= region.rows;
+      known.set(
+        column.id,
+        remainingCells >= 0 ? catalogColumnText(catalog, column.id) : undefined,
+      );
+    }
+    return known.get(column.id);
+  };
+  const eligibleKey = (column: WorkbookCatalogColumn) =>
+    column.complete &&
+    !column.formulaCount &&
+    !workbookMarkedAmount(column) &&
+    (column.kind === 'text' || column.kind === 'integer') &&
+    !receiptContext(column) &&
+    !groupingDimensionLabel.test(evidenceLabel(column.label));
+  const identity = (
+    region: WorkbookCatalogRegion,
+    column: WorkbookCatalogColumn,
+  ) =>
+    eligibleKey(column) &&
+    (identityLabel.test(evidenceLabel(column.label)) ||
+      (column.examples.length > 0 &&
+        column.examples.every((example) => receiptSerial.test(example)) &&
+        text(region, column)?.every(
+          (value) => typeof value === 'string' && receiptSerial.test(value),
+        ) === true));
+  const contexts = (region: WorkbookCatalogRegion) =>
+    region.columns.filter((column) => receiptContext(column) !== undefined);
+  const corroborates = (
+    region: WorkbookCatalogRegion,
+    column: WorkbookCatalogColumn,
+  ) => {
+    if (!column.complete || column.examples.length < 2) return false;
+    const role = receiptContext(column);
+    return (
+      role === 'buyer' ||
+      (role === 'date' &&
+        (column.kind === 'date' ||
+          (column.kind === 'text' &&
+            text(region, column)?.every(
+              (value) => typeof value === 'string' && isCalendarDate(value),
+            ) === true)))
+    );
+  };
+  const stable = (
+    context: WorkbookCatalogColumn[],
+    group: WorkbookCatalog['receiptGroups'][number] | undefined,
+  ) => context.every((column) => group?.headerColumns.includes(column.id));
+  const evidenceFor = (region: WorkbookCatalogRegion, receipt: string) =>
+    catalog.receiptGroups.find(
+      (group) => group.region === region.id && group.receipt === receipt,
+    );
+
+  const fitsSale = (receipt: WorkbookCatalogColumn) =>
+    receipt.unique ||
+    (catalogLargestReceiptGroup(catalog, receipt.id) ?? Infinity) <=
+      MAX_SALE_LINES;
+
+  return {
+    inline(region: WorkbookCatalogRegion, receipt: WorkbookCatalogColumn) {
+      const group = evidenceFor(region, receipt.id);
+      const context = contexts(region);
+      return (
+        !region.summaryRows?.length &&
+        group !== undefined &&
+        group.groups > 1 &&
+        fitsSale(receipt) &&
+        identity(region, receipt) &&
+        stable(context, group) &&
+        context.some((column) => corroborates(region, column))
+      );
+    },
+    linked(
+      region: WorkbookCatalogRegion,
+      receipt: WorkbookCatalogColumn,
+      header: WorkbookCatalogRegion,
+      key: WorkbookCatalogColumn,
+    ) {
+      const group = evidenceFor(region, receipt.id);
+      const lineContext = contexts(region);
+      if (
+        region.summaryRows?.length ||
+        header.summaryRows?.length ||
+        !eligibleKey(receipt) ||
+        !eligibleKey(key) ||
+        !fitsSale(receipt) ||
+        !key.unique ||
+        !(
+          identity(region, receipt) ||
+          identity(header, key) ||
+          (dedicatedReceiptRegion.test(evidenceLabel(header.label)) &&
+            genericIdentityLabel.test(evidenceLabel(key.label)))
+        ) ||
+        (receipt.unique ? region.rows : group?.groups) !== header.rows ||
+        (!receipt.unique && !stable(lineContext, group))
+      )
+        return false;
+
+      // An exact relationship also has to agree with each context field found
+      // on both sides. Missing values cannot contradict the other side.
+      const headerContext = contexts(header);
+      for (const source of lineContext) {
+        const matching = headerContext.filter(
+          (candidate) => receiptContext(candidate) === receiptContext(source),
+        );
+        if (!matching.length) continue;
+        const receiptKeys = text(region, receipt);
+        const headerKeys = text(header, key);
+        const sourceValues = text(region, source);
+        if (!receiptKeys || !headerKeys || !sourceValues) return false;
+        for (const target of matching) {
+          remainingCells -= region.rows + header.rows;
+          if (remainingCells < 0) return false;
+          const targetValues = text(header, target);
+          if (!targetValues) return false;
+          const byKey = new Map(
+            headerKeys.map((value, index) => [value, targetValues[index]]),
+          );
+          if (
+            receiptKeys.some((value, index) => {
+              const original = sourceValues[index];
+              const stored = byKey.get(value);
+              return original && stored && original !== stored;
+            })
+          )
+            return false;
+        }
+      }
+      return true;
+    },
+  };
+}
+
 function receiptOptions(
   catalog: WorkbookCatalog,
   { stockRegion, historyRegion }: NonNullable<WorkbookIntent['sales']>,
   productLinks: WorkbookCatalogLink[],
+  proof?: ReturnType<typeof receiptProof>,
 ) {
+  const history = catalog.regions.find(({ id }) => id === historyRegion);
   const productColumns = new Set(
     productLinks
       .filter(
@@ -215,25 +413,65 @@ function receiptOptions(
   );
   return {
     inlineReceiptIds: catalog.receiptGroups
-      .filter(
-        ({ region, receipt }) =>
-          region === historyRegion && !productColumns.has(receipt),
-      )
+      .filter(({ region, receipt }) => {
+        if (region !== historyRegion || productColumns.has(receipt))
+          return false;
+        if (!proof) return true;
+        const column = history?.columns.find(({ id }) => id === receipt);
+        return !!history && !!column && proof.inline(history, column);
+      })
       .map(({ receipt }) => receipt),
-    linkedReceiptIds: [
-      ...new Set(
-        catalog.links
-          .filter(
-            ({ fromRegion, toRegion, fromColumn }) =>
-              fromRegion === historyRegion &&
-              toRegion !== historyRegion &&
-              toRegion !== stockRegion &&
-              !productColumns.has(fromColumn),
-          )
-          .map(({ fromColumn }) => fromColumn),
-      ),
-    ],
+    linkedReceiptOptions: catalog.links.filter((link) => {
+      const { fromRegion, toRegion, fromColumn, toColumn } = link;
+      if (
+        fromRegion !== historyRegion ||
+        toRegion === historyRegion ||
+        toRegion === stockRegion ||
+        productColumns.has(fromColumn)
+      )
+        return false;
+      if (!proof) return true;
+      const header = catalog.regions.find(({ id }) => id === toRegion);
+      const receipt = history?.columns.find(({ id }) => id === fromColumn);
+      const key = header?.columns.find(({ id }) => id === toColumn);
+      return (
+        !!history &&
+        !!receipt &&
+        !!header &&
+        !!key &&
+        proof.linked(history, receipt, header, key)
+      );
+    }),
   };
+}
+
+function withVerifiedSaleReceiptHistory(
+  catalog: WorkbookCatalog,
+  intent: WorkbookIntent,
+): WorkbookIntent {
+  const { sales, history } = intent;
+  if (
+    !sales ||
+    history?.kind !== 'receipts' ||
+    history.region !== sales.historyRegion
+  )
+    return intent;
+  const { inlineReceiptIds, linkedReceiptOptions } = receiptOptions(
+    catalog,
+    sales,
+    salesLinks(catalog),
+    receiptProof(catalog),
+  );
+  const verified = history.headerRegion
+    ? linkedReceiptOptions.some(
+        ({ fromColumn, toRegion }) =>
+          fromColumn === history.receipt && toRegion === history.headerRegion,
+      )
+    : history.receipt !== undefined &&
+      inlineReceiptIds.includes(history.receipt);
+  return verified
+    ? intent
+    : { ...intent, history: { kind: 'rows', region: history.region } };
 }
 
 const version = { const: 1 };
@@ -591,6 +829,7 @@ export function validateWorkbookIntent(
     resolveRelatedCreate = false,
     resolveHistoryRole = false,
     resolveSalesTask = false,
+    preferVerifiedSaleReceipts = false,
   } = {},
 ): WorkbookIntent {
   const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
@@ -621,6 +860,8 @@ export function validateWorkbookIntent(
   let intent = resolveHistoryRole
     ? withDeclaredHistoryRoles(prepared)
     : prepared;
+  if (preferVerifiedSaleReceipts)
+    intent = withVerifiedSaleReceiptHistory(catalog, intent);
   const regions = new Map(
     intent.regions.map((region) => [region.region, region]),
   );
@@ -696,13 +937,18 @@ export function validateWorkbookIntent(
       intent.sales?.historyRegion === region &&
       receipt !== undefined
     ) {
-      const { inlineReceiptIds, linkedReceiptIds } = receiptOptions(
+      const { inlineReceiptIds, linkedReceiptOptions } = receiptOptions(
         catalog,
         intent.sales,
         productLinks,
       );
       if (
-        !(headerRegion ? linkedReceiptIds : inlineReceiptIds).includes(receipt)
+        headerRegion
+          ? !linkedReceiptOptions.some(
+              ({ fromColumn, toRegion }) =>
+                fromColumn === receipt && toRegion === headerRegion,
+            )
+          : !inlineReceiptIds.includes(receipt)
       )
         refuse(
           'intent.history.receipt',
@@ -1005,11 +1251,21 @@ export function intentVariables(catalog: WorkbookCatalog) {
     [...parents].map((parent) => ({ region, parent })),
   );
   const productLinks = salesLinks(catalog);
+  const proof = receiptProof(catalog);
   const salesChoices = regionPairs(productLinks).flatMap(
     ([historyRegion, stockRegions]) =>
       [...stockRegions].map((stockRegion) => {
         const pair = { stockRegion, historyRegion };
-        return { ...pair, ...receiptOptions(catalog, pair, productLinks) };
+        const { inlineReceiptIds, linkedReceiptOptions } = receiptOptions(
+          catalog,
+          pair,
+          productLinks,
+          proof,
+        );
+        const linkedReceiptIds = [
+          ...new Set(linkedReceiptOptions.map(({ fromColumn }) => fromColumn)),
+        ];
+        return { ...pair, inlineReceiptIds, linkedReceiptIds };
       }),
   );
   const related = taskParents.length > 0;

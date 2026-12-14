@@ -5,6 +5,7 @@ import {
   createWorkbook,
 } from '@happyvertical/spreadsheets';
 import { describe, expect, it } from 'vitest';
+import { MAX_SALE_LINES } from './sale-posting.ts';
 import {
   lowerWorkbookBindings,
   resolveVerifiedWorkbookBindings,
@@ -19,6 +20,7 @@ import {
 import { prepareWorkbookDesign } from './workbook-design.ts';
 import {
   intentVariables,
+  validateWorkbookIntent,
   type WorkbookBindings,
   type WorkbookIntent,
 } from './workbook-intent.ts';
@@ -214,6 +216,31 @@ function salesFixture({
   };
 }
 
+const freshSales = {
+  requireExplicitReceipt: true,
+  preferVerifiedSaleReceipts: true,
+};
+
+function setSavedColumn(
+  source: ReturnType<typeof createSheet>,
+  column: number,
+  title: string,
+  values: (string | number | Date)[],
+) {
+  source.cells.set(4, column, { type: 'text', value: title });
+  values.forEach((value, index) => {
+    source.cells.set(5 + index, column, {
+      type:
+        value instanceof Date
+          ? 'date'
+          : typeof value === 'number'
+            ? 'number'
+            : 'text',
+      value,
+    });
+  });
+}
+
 describe('workbook catalog and binding', () => {
   it.each([
     false,
@@ -247,6 +274,175 @@ describe('workbook catalog and binding', () => {
       [6, '0001', ['0001']],
       [7, '0002', ['0002']],
     ]);
+  });
+
+  it('verifies numeric receipt IDs against independent buyer evidence after renaming sources', () => {
+    const { book, intent, bindings, lines } = salesFixture();
+    const ledger = book.sheets[1];
+    book.sheets[0].name = 'Tab 17';
+    ledger.name = 'Tab 29';
+    setSavedColumn(ledger, 2, 'Numéro de reçu', [41001, 41001, 41002]);
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const proposed = validateWorkbookIntent(intent, catalog, freshSales);
+    expect(proposed.history).toEqual(intent.history);
+    expect(JSON.parse(intentVariables(catalog).evidence).salesChoices).toEqual([
+      {
+        stockRegion: intent.sales?.stockRegion,
+        historyRegion: intent.sales?.historyRegion,
+        inlineReceiptIds: [lines.columns[1].id],
+        linkedReceiptIds: [],
+      },
+    ]);
+    expect(resolveVerifiedWorkbookBindings(catalog, proposed)).toEqual(
+      bindings,
+    );
+    const { plan, design } = lowerWorkbookBindings(catalog, proposed, bindings);
+    expect(checkPlan(prepareWorkbookDesign(plan, design).plan, book).ok).toBe(
+      true,
+    );
+  });
+
+  it('recognizes explicit source receipt serials with independent dates under neutral headings', () => {
+    const { book, intent } = salesFixture();
+    const ledger = book.sheets[1];
+    setSavedColumn(ledger, 2, 'Recorded reference', [
+      'RCPT-100',
+      'RCPT-100',
+      'RCPT-220',
+    ]);
+    setSavedColumn(ledger, 3, 'Associated value', ['Ada', 'Ada', 'Lee']);
+    setSavedColumn(ledger, 7, 'Observed value', [
+      '2025-01-10',
+      '2025-01-10',
+      '2025-01-12',
+    ]);
+    expect(
+      validateWorkbookIntent(
+        intent,
+        buildWorkbookCatalog(book, 1000),
+        freshSales,
+      ).history,
+    ).toEqual(intent.history);
+  });
+
+  it('keeps every original row when a proposal uses a repeating dimension as a receipt', () => {
+    const { book, intent, bindings, lines } = salesFixture();
+    const ledger = book.sheets[1];
+    setSavedColumn(ledger, 7, 'Date de vente', [
+      '2025-01-10',
+      '2025-01-11',
+      '2025-01-11',
+    ]);
+    setSavedColumn(ledger, 8, 'Channel', ['Garage', 'Garage', 'Pop-up']);
+    setSavedColumn(ledger, 9, 'Venue', ['Depot', 'Annex', 'Annex']);
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const source = catalog.regions.find(({ id }) => id === lines.id);
+    if (!source) throw new Error('Missing source');
+    for (const index of [0, 3, 6, 7, 8]) {
+      const receipt = source.columns[index].id;
+      const proposed = validateWorkbookIntent(
+        {
+          ...intent,
+          history: {
+            kind: 'receipts',
+            region: lines.id,
+            receipt,
+            headerColumns: [receipt],
+          },
+        },
+        catalog,
+        freshSales,
+      );
+      expect(proposed.history).toEqual({ kind: 'rows', region: lines.id });
+      const { plan, design } = lowerWorkbookBindings(
+        catalog,
+        proposed,
+        { ...bindings, history: null },
+        { ownerCurrency: 'CAD' },
+      );
+      const proof = checkPlan(prepareWorkbookDesign(plan, design).plan, book);
+      expect(proof.ok).toBe(true);
+      expect(proof.facts.tables[source.key].planned).toBe(3);
+      expect(proof.facts.sums[source.key].belopp).toBe(2300);
+    }
+  });
+
+  it.each([
+    [
+      'Order date',
+      [new Date('2025-01-10'), new Date('2025-01-11'), new Date('2025-01-11')],
+    ],
+    ['Buyer name', ['Ada', 'Rae', 'Lee']],
+    ['Currency code', ['CAD', 'USD', 'CAD']],
+  ] as const)('checks omitted %s context across every line of each apparent receipt', (label, values) => {
+    const { book, intent, lines } = salesFixture();
+    const ledger = book.sheets[1];
+    setSavedColumn(ledger, 2, 'Receipt ID', [41001, 41001, 41002]);
+    setSavedColumn(ledger, 7, label, [...values]);
+    const catalog = buildWorkbookCatalog(book, 1000);
+    expect(validateWorkbookIntent(intent, catalog, freshSales).history).toEqual(
+      {
+        kind: 'rows',
+        region: lines.id,
+      },
+    );
+    expect(validateWorkbookIntent(intent, catalog).history).toEqual(
+      intent.history,
+    );
+  });
+
+  it('retains an exact dedicated receipt header subject to context agreement', () => {
+    const { book, intent, lines } = salesFixture({ separate: true });
+    const header = book.sheets[2];
+    header.cells.set('B1', { type: 'text', value: 'Buyer' });
+    expect(
+      validateWorkbookIntent(
+        intent,
+        buildWorkbookCatalog(book, 1000),
+        freshSales,
+      ).history,
+    ).toEqual(intent.history);
+    header.name = 'Tab 29';
+    header.cells.set('A1', { type: 'text', value: 'Numéro de reçu' });
+    expect(
+      validateWorkbookIntent(
+        intent,
+        buildWorkbookCatalog(book, 1000),
+        freshSales,
+      ).history,
+    ).toEqual(intent.history);
+    header.cells.set('B2', { type: 'text', value: 'Rae' });
+    expect(
+      validateWorkbookIntent(
+        intent,
+        buildWorkbookCatalog(book, 1000),
+        freshSales,
+      ).history,
+    ).toEqual({ kind: 'rows', region: lines.id });
+  });
+
+  it('retains every line when a source group exceeds the restore limit', () => {
+    const { book, intent, lines } = salesFixture();
+    const ledger = book.sheets[1];
+    ledger.cells.set('B4', { type: 'text', value: 'Receipt ID' });
+    for (let row = 8; row < 8 + MAX_SALE_LINES - 1; row++) {
+      [1, '0001', 'Ada', 'A', 5, 5].forEach((value, column) => {
+        ledger.cells.set(row, column + 1, {
+          type: typeof value === 'number' ? 'number' : 'text',
+          value,
+        });
+      });
+    }
+    const catalog = buildWorkbookCatalog(book, 10_000);
+    expect(catalog.regions.find(({ id }) => id === lines.id)?.rows).toBe(
+      MAX_SALE_LINES + 2,
+    );
+    expect(validateWorkbookIntent(intent, catalog, freshSales).history).toEqual(
+      {
+        kind: 'rows',
+        region: lines.id,
+      },
+    );
   });
 
   it('uses original receipt headers from a separate source once every header has a line', () => {

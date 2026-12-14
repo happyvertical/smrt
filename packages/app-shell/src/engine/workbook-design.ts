@@ -1,4 +1,5 @@
 /** The shell's bounded business design, resolved against an ordinary ImportPlan. */
+import { parseRuntimeReportSpec } from '@happyvertical/smrt-reports';
 import {
   type ImportPlan,
   type LoadBatch,
@@ -394,6 +395,7 @@ function validateBindings(plan: ImportPlan, design: WorkbookDesign): void {
 export function prepareWorkbookDesign(
   plan: ImportPlan,
   input: unknown,
+  { unifiedSales = false } = {},
 ): {
   plan: ImportPlan;
   design: WorkbookDesign;
@@ -408,9 +410,25 @@ export function prepareWorkbookDesign(
   }
   const design = structuredClone(input);
   validateBindings(plan, design);
-  return design.sales
-    ? { ...prepareWorkbookProposal(plan, design.sales), design }
-    : { plan, design };
+  if (!design.sales) return { plan, design };
+  if (!unifiedSales)
+    return { ...prepareWorkbookProposal(plan, design.sales), design };
+  const sources = new Set([design.sales.history.table]);
+  if (design.history.kind === 'receipts') sources.add(design.history.headers);
+  const prepared = prepareWorkbookProposal(
+    {
+      ...plan,
+      reports: plan.reports?.filter(
+        (report) => !sources.has(parseRuntimeReportSpec(report.spec).source),
+      ),
+    },
+    design.sales,
+  );
+  return {
+    plan: prepared.plan,
+    design,
+    proposal: { ...prepared.proposal, projection: 'unified-sale-v1' },
+  };
 }
 
 export function compileWorkbookDesign(
@@ -418,7 +436,11 @@ export function compileWorkbookDesign(
   design: WorkbookDesign,
   names: ImportNames,
   existing: AppDefinition,
-  sale?: { saleModel: string; lineModel: string },
+  sale?: {
+    saleModel: string;
+    lineModel: string;
+    sourceTables?: readonly string[];
+  },
 ): AppExperience {
   validateBindings(plan, design);
   if (Boolean(design.sales) !== Boolean(sale))
@@ -427,33 +449,51 @@ export function compileWorkbookDesign(
       'The compiled sales capability must match the reviewed workbook design.',
     );
   const previous = existing.experience;
+  const sourceTables = new Set(sale?.sourceTables);
   const navigation = [
     ...(previous?.navigation ?? []),
-    ...design.models.map((model) => ({
-      model: names.tables[model.table].model,
-      visible: model.visibility === 'visible',
-    })),
+    ...design.models.map((model) => {
+      const name = names.tables[model.table].model;
+      return sourceTables.has(model.table)
+        ? { model: name, visible: false, internal: true as const }
+        : { model: name, visible: model.visibility === 'visible' };
+    }),
   ];
-  const tasks: AppExperience['tasks'] = [
-    ...(previous?.tasks ?? []),
-    ...design.tasks.map((task): AppExperienceTask => {
-      const model = names.tables[task.table];
-      const base = { id: task.key, label: task.label, model: model.model };
-      if (task.kind !== 'related') return { ...base, kind: task.kind };
+  const tasks: AppExperienceTask[] = [...(previous?.tasks ?? [])];
+  let remappedSalesBrowse = false;
+  for (const task of design.tasks) {
+    if (sale && sourceTables.has(task.table)) {
+      if (!remappedSalesBrowse && task.kind === 'browse') {
+        remappedSalesBrowse = true;
+        tasks.push({
+          id: task.key,
+          label: 'Browse sales',
+          kind: 'browse',
+          model: sale.saleModel,
+        });
+      }
+      continue;
+    }
+    const model = names.tables[task.table];
+    const base = { id: task.key, label: task.label, model: model.model };
+    if (task.kind === 'related') {
       if (!task.parentTable || !task.parentField)
         refuse('.tasks', 'A related task needs a parent model and link field.');
-      return {
+      if (sourceTables.has(task.parentTable)) continue;
+      tasks.push({
         ...base,
         kind: 'related',
         parentModel: names.tables[task.parentTable].model,
         parentField: model.fields[task.parentField],
-      };
-    }),
-  ];
+      });
+    } else tasks.push({ ...base, kind: task.kind });
+  }
   if (sale) {
     navigation.push(
       { model: sale.saleModel, visible: true },
-      { model: sale.lineModel, visible: false },
+      sale.sourceTables
+        ? { model: sale.lineModel, visible: false, internal: true }
+        : { model: sale.lineModel, visible: false },
     );
     tasks.splice(previous?.tasks.length ?? 0, 0, {
       id: RECORD_SALE,

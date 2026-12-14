@@ -18,6 +18,7 @@ import {
   verifyUserApp,
 } from './index.ts';
 import { onPglite } from './pglite-env.ts';
+import { validateRestoredSales } from './sale-posting.ts';
 
 const store = new MemoryVersionStore();
 const dir = mkdtempSync(join(tmpdir(), 'smrt-sales-'));
@@ -303,6 +304,33 @@ describe.skipIf(onPglite)('local sale posting', () => {
     expect(await stock(a)).toBe(8);
     expect(await stock(b)).toBe(1);
     expect(await host.list(owner(), 'SaleLine')).toHaveLength(initialLines + 2);
+  });
+
+  it('restores a free historical item while keeping recorded sale validation strict', async () => {
+    const line = {
+      id: 'historical-sale',
+      gross: 0,
+      fingerprint: null,
+      line_id: 'historical-item',
+      product: 'product',
+      stock_id: 'product',
+      quantity: 2,
+      unitPrice: 0,
+    };
+    const restore = (row: Record<string, unknown>) =>
+      validateRestoredSales(
+        { query: async () => ({ rows: [row] }) } as unknown as Parameters<
+          typeof validateRestoredSales
+        >[0],
+        binding,
+      );
+    await expect(restore(line)).resolves.toBeUndefined();
+    await expect(restore({ ...line, gross: 50 })).rejects.toThrow(
+      'The backup has an inconsistent posted sale total.',
+    );
+    await expect(
+      restore({ ...line, fingerprint: 'a'.repeat(64) }),
+    ).rejects.toThrow('The backup has an invalid posted sale header.');
   });
 
   it('restores posted sales, their replay identity, and stock from a complete backup', async () => {

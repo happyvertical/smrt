@@ -323,11 +323,22 @@ selectors, coercion and key matching for every import.
 
 The proposed stock table imports the opening balance by product key.
 Historical lines link to those same products by the declared lookup key.
-Each line retains its source row, and added Sale and Sale line tables start
-empty. The held draft rechecks every opening balance, historical line amount
-and resolved product link against the typed source rows before sealing.
-Historical revenue and Posted revenue are separate saved reports using the
-workbook's currency and scale. The imported history has no stock effects.
+New v2 Sales proposals populate the same Sales and Sale Items used for future
+posting. The default is one sale and one item for each source row. Grouped
+sales require a verified receipt identity and consistent header evidence.
+The original source rows remain available as technical evidence, including
+unpromoted source fields. The app preserves the original row coordinate on
+each canonical item.
+
+The import checks the source workbook, seeds canonical sales inside the held
+draft, and verifies the resulting totals and product links before owner
+Apply. The historical records are already finalized when the posting guard
+becomes active, so they never update opening stock. Only a new sale posts
+stock using the existing transaction and duplicate protections. The unified
+Sales revenue report summarizes finalized canonical sales in the workbook's
+currency and scale. The protected review exposes canonical Sales and Sale
+Items alongside the source proof. Previously published apps and older
+proposal formats keep their existing layout.
 
 The proven proposal stores the supported recipe references by projection
 version, the digest of the exact XLSX bytes, the final canonical mapping and

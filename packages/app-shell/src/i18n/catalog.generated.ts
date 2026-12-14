@@ -5891,6 +5891,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Historical sales leave the workbook’s stock balances as provided. New sales can include several items and update stock when posted.',
     },
     {
+      key: 'app_shell.workbook_sales.source_evidence',
+      locale: 'en',
+      template: 'Workbook source evidence',
+    },
+    {
+      key: 'app_shell.workbook_sales.source_evidence_help',
+      locale: 'en',
+      template:
+        'See the worksheet rows and checks used to prove the imported sales.',
+    },
+    {
       key: 'app_shell.workbook_sales.summary',
       locale: 'en',
       template:
@@ -5900,6 +5911,38 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_sales.title',
       locale: 'en',
       template: 'Sales and inventory',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_items',
+      locale: 'en',
+      template: 'Sale items',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_receipts',
+      locale: 'en',
+      template:
+        'Verified receipt identifiers group workbook rows into sales with their items.',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_revenue',
+      locale: 'en',
+      template: 'Imported sales revenue: {total}',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_rows',
+      locale: 'en',
+      template:
+        'Each sales row in the workbook becomes one sale with one item.',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_title',
+      locale: 'en',
+      template: 'Sales',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_totals',
+      locale: 'en',
+      template: 'Sales imported: {sales} · Sale items imported: {items}',
     },
   ],
 };

@@ -102,6 +102,19 @@ export const spanishMessages = {
     'La aplicación comenzará con {stock} registros de existencias y {history} filas de ventas históricas por un total de {total}.',
   'app_shell.workbook_sales.posting':
     'Las ventas históricas conservan los saldos de existencias del libro. Las ventas nuevas pueden incluir varios artículos y actualizan las existencias al registrarse.',
+  'app_shell.workbook_sales.unified_title': 'Ventas',
+  'app_shell.workbook_sales.unified_items': 'Artículos de venta',
+  'app_shell.workbook_sales.unified_totals':
+    'Ventas importadas: {sales} · Artículos de venta importados: {items}',
+  'app_shell.workbook_sales.unified_revenue':
+    'Ingresos por ventas importadas: {total}',
+  'app_shell.workbook_sales.unified_rows':
+    'Cada fila de ventas del libro se convierte en una venta con un artículo.',
+  'app_shell.workbook_sales.unified_receipts':
+    'Los identificadores de recibo verificados agrupan las filas del libro en ventas con sus artículos.',
+  'app_shell.workbook_sales.source_evidence': 'Datos de origen del libro',
+  'app_shell.workbook_sales.source_evidence_help':
+    'Consulta las filas de las hojas y las comprobaciones que verificaron las ventas importadas.',
   'app_shell.record_search.field': 'Campo de búsqueda',
   'app_shell.record_search.query': 'Valor de búsqueda',
   'app_shell.record_search.choose': 'Elige un valor',

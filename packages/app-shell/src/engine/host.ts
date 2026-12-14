@@ -82,6 +82,7 @@ import {
   tableFor,
   toolNamesFor,
   validate,
+  type WorkbookSaleSeed,
 } from './definition.ts';
 import {
   fieldDependents,
@@ -1151,6 +1152,7 @@ export class AppHost extends EventEmitter {
             steps: migration.steps,
             direction: migration.direction === 'up' ? 'down' : 'up',
             version: migration.version,
+            reverse: true,
           }
         : undefined;
       try {
@@ -1533,6 +1535,63 @@ export class AppHost extends EventEmitter {
     });
   }
 
+  /** Internal: the held import coordinator and its card replay may bind verified history. */
+  initializeWorkbookSalePosting(
+    principal: EnginePrincipal,
+    definition: NonNullable<AppDefinition['salePosting']>,
+    seed: WorkbookSaleSeed,
+    author: string,
+  ): Promise<ChangeResult> {
+    const draft = this.draft;
+    try {
+      requireOwnerPrincipal(principal, this.tenantId);
+      if (!draft || this.database.kind !== 'sqlite' || !author)
+        throw new EngineError(
+          'Only a local workbook import draft can set up historical sales.',
+          'refused',
+        );
+      definition = structuredClone(definition);
+      seed = structuredClone(seed);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return this.run(async () => {
+      this.refuseIfFrozen({ type: 'defineSalePosting' });
+      await this.drainInflight();
+      const base = await this.store.get(draft.baseVersion);
+      const next = this.withSalePosting(definition);
+      if (
+        !base ||
+        Object.hasOwn(base.definition.models, definition.sale.model) ||
+        Object.hasOwn(base.definition.models, definition.line.model)
+      )
+        throw new EngineError(
+          'Historical sales need new sale and line tables.',
+        );
+      return this.applyChange(
+        next,
+        `set up sale posting for ${definition.sale.model}`,
+        author,
+        [{ op: 'initializeWorkbookSalePosting', seed }],
+      );
+    });
+  }
+
+  private withSalePosting(
+    definition: NonNullable<AppDefinition['salePosting']>,
+  ) {
+    if (this.database.kind !== 'sqlite')
+      throw new EngineError('Sale posting is available only in a local app.');
+    if (this.def.salePosting)
+      throw new EngineError('This app already has a sale posting setup.');
+    if (!definition)
+      throw new EngineError('A sale posting binding is required.');
+    const next = this.clone();
+    next.salePosting = definition;
+    this.assertValid(next);
+    return next;
+  }
+
   private clone(): AppDefinition {
     return structuredClone(this.def);
   }
@@ -1688,18 +1747,11 @@ export class AppHost extends EventEmitter {
         return change('set up Home tasks and navigation', d);
       }
       case 'defineSalePosting': {
-        if (this.database.kind !== 'sqlite')
-          throw new EngineError(
-            'Sale posting is available only in a local app.',
-          );
-        if (this.def.salePosting)
-          throw new EngineError('This app already has a sale posting setup.');
-        if (!cmd.definition)
-          throw new EngineError('A sale posting binding is required.');
-        const d = this.clone();
-        d.salePosting = cmd.definition;
-        this.assertValid(d);
-        return change(`set up sale posting for ${d.salePosting.sale.model}`, d);
+        const d = this.withSalePosting(cmd.definition);
+        return change(
+          `set up sale posting for ${cmd.definition.sale.model}`,
+          d,
+        );
       }
       case 'defineReport': {
         if (!isValidFieldName(cmd.name))

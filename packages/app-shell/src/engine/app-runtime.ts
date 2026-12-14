@@ -72,6 +72,7 @@ import {
   reservedMethodReason,
   restRouteAllowed,
   routeFor,
+  type SalePostingDef,
   type Step,
   snake,
   tableFor,
@@ -79,6 +80,7 @@ import {
   toRuntimeModel,
   USER_PKG,
   visible,
+  type WorkbookSaleSeed,
 } from './definition.ts';
 import { AppError, EngineError, PermissionDeniedError } from './errors.ts';
 import {
@@ -88,6 +90,12 @@ import {
   prepareExtract,
   undoExtract,
 } from './extract-model.ts';
+import {
+  WORKBOOK_LOOKUP,
+  WORKBOOK_ROW,
+  WORKBOOK_SOURCE_DIGEST,
+  WORKBOOK_SOURCE_SHEET,
+} from './import-bookkeeping.ts';
 import {
   applyMerge,
   type MergeRecordsCommand,
@@ -127,6 +135,7 @@ import {
   type SalePostingResult,
   saleDefinitionKey,
   syncSaleGuards,
+  validateRestoredSales,
 } from './sale-posting.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
 import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
@@ -319,15 +328,6 @@ export class AppRuntime {
         : undefined;
     const changedSale =
       saleDefinitionKey(previousSale) !== saleDefinitionKey(sale);
-    const prepareSaleChange = async (tx: Handle) => {
-      if (!previousSale || !changedSale) return;
-      // Acquire the SQLite write lock before checking for a posted result.
-      await syncSaleGuards(tx, undefined, previousSale);
-      if (await hasStoredSaleResult(tx, previousSale))
-        throw new AppError(
-          'The sale posting setup cannot change after a sale is posted.',
-        );
-    };
     // Undo (a downward migration) restores what the app already held, so it
     // is exempt (engine.md, per-app caps); only forward changes are held.
     if (this.caps && migration?.direction !== 'down')
@@ -336,6 +336,40 @@ export class AppRuntime {
         await this.storedModelCount(),
       );
     const steps = migration?.steps ?? [];
+    const seedStep = steps.find(
+      (step) => step.op === 'initializeWorkbookSalePosting',
+    );
+    const initialHistory =
+      migration?.direction === 'up' ? seedStep?.seed : undefined;
+    if (
+      migration?.direction === 'up' &&
+      seedStep &&
+      (!initialHistory || previousSale || !sale || steps.length !== 1)
+    )
+      throw new AppError('Invalid workbook sale initialization.');
+    const prepareSaleChange = async (tx: Handle) => {
+      if (!previousSale || !changedSale) return;
+      // Acquire the SQLite write lock before checking for a posted result.
+      await syncSaleGuards(tx, undefined, previousSale);
+      if (migration?.direction === 'down' && migration.reverse && seedStep) {
+        await this.validateWorkbookSaleSeed(tx, previousSale, seedStep.seed);
+      } else if (await hasStoredSaleResult(tx, previousSale))
+        throw new AppError(
+          'The sale posting setup cannot change after a sale is posted.',
+        );
+    };
+    const finishSaleChange = async (tx: Handle) => {
+      if (!changedSale) return;
+      if (sale) {
+        if (initialHistory)
+          await this.validateWorkbookSaleSeed(tx, sale, initialHistory);
+        else if (await hasStoredSaleResult(tx, sale))
+          throw new AppError(
+            'Sale posting needs empty gross and request fields.',
+          );
+      }
+      await syncSaleGuards(tx, sale);
+    };
     if (!steps.length) await this.checkColumns(this.db);
     // With steps the tables change first; planning happens inside the transaction.
     const needed =
@@ -398,13 +432,7 @@ export class AppRuntime {
           if (before) await this.caps?.checkGrowth(before, tx);
           await this.checkColumns(tx);
           statements.push(...(await this.plan(tx, true)));
-          if (sale && changedSale) {
-            if (await hasStoredSaleResult(tx, sale))
-              throw new AppError(
-                'Sale posting needs empty gross and request fields.',
-              );
-            await syncSaleGuards(tx, sale);
-          }
+          await finishSaleChange(tx);
           await this.applyPolicies(tx, true);
         }),
       );
@@ -416,11 +444,7 @@ export class AppRuntime {
     if (changedSale && !needed)
       await this.tx(async (tx) => {
         await prepareSaleChange(tx);
-        if (sale && (await hasStoredSaleResult(tx, sale)))
-          throw new AppError(
-            'Sale posting needs empty gross and request fields.',
-          );
-        await syncSaleGuards(tx, sale);
+        await finishSaleChange(tx);
       });
     for (const [k, v] of [
       ['version', String(this.version)],
@@ -676,6 +700,82 @@ export class AppRuntime {
     return h.tableExists(t);
   }
 
+  /** A terminal import bind only reads and verifies history, then boot installs its guards. */
+  private async validateWorkbookSaleSeed(
+    tx: Handle,
+    binding: SalePostingDef,
+    seed: WorkbookSaleSeed,
+  ): Promise<void> {
+    const badSeed = () =>
+      new AppError(
+        'The historical sales do not match the verified workbook import.',
+      );
+    const { sourceDigest, sales, lines } = seed;
+    if (
+      typeof sourceDigest !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(sourceDigest) ||
+      !Number.isSafeInteger(sales) ||
+      !Number.isSafeInteger(lines) ||
+      sales < 1 ||
+      lines < sales ||
+      lines >= Number.MAX_SAFE_INTEGER
+    )
+      throw badSeed();
+    const { sale, line } = binding;
+    const lineage = [
+      WORKBOOK_ROW,
+      WORKBOOK_LOOKUP,
+      WORKBOOK_SOURCE_DIGEST,
+      WORKBOOK_SOURCE_SHEET,
+    ]
+      .map((field) => q(snake(field)))
+      .join(', ');
+    const salesRows: Row[] = (
+      await tx.query(
+        `SELECT id, ${q(snake(sale.gross))} AS gross, ${q(snake(sale.request))} AS fingerprint,
+          ${lineage} FROM ${q(tableFor(sale.model, this.def.models[sale.model]))} LIMIT ?`,
+        [sales + 1],
+      )
+    ).rows;
+    const lineRows: Row[] = (
+      await tx.query(
+        `SELECT id, ${q(snake(line.sale))} AS sale_id, ${lineage}
+          FROM ${q(tableFor(line.model, this.def.models[line.model]))} LIMIT ?`,
+        [lines + 1],
+      )
+    ).rows;
+    if (salesRows.length !== sales || lineRows.length !== lines)
+      throw badSeed();
+    for (const rows of [salesRows, lineRows]) {
+      const lookups = new Set<string>();
+      for (const row of rows) {
+        const digest = row[snake(WORKBOOK_SOURCE_DIGEST)];
+        const sheet = row[snake(WORKBOOK_SOURCE_SHEET)];
+        const number = row[snake(WORKBOOK_ROW)];
+        const lookup = JSON.stringify([digest, sheet, number]);
+        if (
+          digest !== sourceDigest ||
+          typeof sheet !== 'string' ||
+          !sheet.trim() ||
+          typeof number !== 'number' ||
+          !Number.isSafeInteger(number) ||
+          number < 1 ||
+          row[snake(WORKBOOK_LOOKUP)] !== lookup ||
+          lookups.has(lookup)
+        )
+          throw badSeed();
+        lookups.add(lookup);
+      }
+    }
+    const saleIds = new Set(salesRows.map((row) => row.id));
+    if (
+      salesRows.some((row) => row.gross === null || row.fingerprint !== null) ||
+      lineRows.some((row) => !saleIds.has(row.sale_id))
+    )
+      throw badSeed();
+    await validateRestoredSales(tx, binding);
+  }
+
   // ---------- migration steps ----------
 
   /** Run one step up or down inside the boot transaction; returns what it did. */
@@ -692,6 +792,9 @@ export class AppRuntime {
     const now = new Date().toISOString();
     const up = m.direction === 'up';
     switch (step.op) {
+      case 'initializeWorkbookSalePosting':
+        // Guard installation verifies this marker after schema planning.
+        break;
       case 'mergeRecords':
         if (up) await applyMerge(this.def, tx, step.command, m.version);
         else

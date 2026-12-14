@@ -38,6 +38,7 @@ import {
   composeWorkbookProposal,
   type ProvenWorkbookProposal,
   type WorkbookProposal,
+  WorkbookProposalError,
 } from './workbook-proposal.ts';
 
 export { importFieldName, importModelName } from './import-names.ts';
@@ -123,6 +124,7 @@ function wholeResult(
 export type ImportCommandHook = (input: {
   command: Parameters<AppHost['execute']>[1];
   table?: string;
+  workbookSaleSeed?: { sourceDigest: string; sales: number; lines: number };
   run: () => Promise<unknown>;
 }) => Promise<unknown>;
 
@@ -143,11 +145,21 @@ export function createEngineImportTarget(
   onCommand?: ImportCommandHook,
   proposal?: WorkbookProposal,
   design?: WorkbookDesign,
+  sourceDigest?: string,
 ): EngineImportTarget {
   let plan: ImportPlan | undefined;
   let composition: ReturnType<typeof composeWorkbookProposal> | undefined;
   let experience: ReturnType<typeof compileWorkbookDesign> | undefined;
   let history: ReturnType<typeof observeWorkbookHistory> | undefined;
+  const unifiedSales = proposal?.projection === 'unified-sale-v1';
+  let sourceHistoryProved = false;
+  let projectionStarted = false;
+  let projectionProved = false;
+  const incompleteProjection = () =>
+    new WorkbookProposalError(
+      'proposal.history',
+      'The sales projection did not finish its workbook checks.',
+    );
   let sealed = false;
   let names: ImportNames = { tables: {}, reports: {} };
   const modelName = (key: string) => names.tables[key].model;
@@ -162,11 +174,16 @@ export function createEngineImportTarget(
   const run = async (
     command: Parameters<AppHost['execute']>[1],
     table?: string,
+    workbookSaleSeed?: { sourceDigest: string; sales: number; lines: number },
   ) => {
     await beforeCommand();
-    const execute = () =>
-      host.execute(caller(), command, { author: 'workbook import' });
-    return onCommand ? onCommand({ command, table, run: execute }) : execute();
+    const execute = () => {
+      if (workbookSaleSeed) throw incompleteProjection();
+      return host.execute(caller(), command, { author: 'workbook import' });
+    };
+    return onCommand
+      ? onCommand({ command, table, workbookSaleSeed, run: execute })
+      : execute();
   };
   const target: EngineImportTarget = {
     get names() {
@@ -298,11 +315,16 @@ export function createEngineImportTarget(
       if (proposal) {
         if (existing.salePosting)
           throw new EngineError('This app already has a sale posting setup.');
+        if (unifiedSales && (!design || !sourceDigest || !onCommand))
+          throw incompleteProjection();
         composition = composeWorkbookProposal(
           proposal,
           names,
           occupied,
           table(proposal.stock.table).lookupKey ?? [],
+          unifiedSales && design && sourceDigest
+            ? { plan, design, sourceDigest }
+            : undefined,
         );
       }
       if (design) {
@@ -316,7 +338,10 @@ export function createEngineImportTarget(
         history = observeWorkbookHistory(plan, design, names, proposal);
         // Check combined capacity and task bindings before replaying any command.
         occupied.experience = experience;
-        for (const command of composition?.commands ?? []) {
+        const commands = [...(composition?.commands ?? [])];
+        if (composition?.postingCommand)
+          commands.push(composition.postingCommand);
+        for (const command of commands) {
           if (command.type === 'defineModel')
             occupied.models[command.name] = {
               label: command.label,
@@ -424,7 +449,36 @@ export function createEngineImportTarget(
       return { loaded: rows.length };
     },
     async proveProposal() {
-      return composition?.prove(host, caller());
+      if (!unifiedSales) return composition?.prove(host, caller());
+      if (
+        !sourceHistoryProved ||
+        !composition?.materialize ||
+        !composition.postingCommand ||
+        !sourceDigest
+      )
+        throw incompleteProjection();
+      if (!projectionProved) {
+        // A partial projection must be rebuilt by the import's held-draft
+        // recovery. Never seed a partly materialized copy twice.
+        if (projectionStarted) throw incompleteProjection();
+        projectionStarted = true;
+        const seed = await composition.materialize(host, caller(), run);
+        await run(composition.postingCommand, undefined, {
+          ...seed,
+          sourceDigest,
+        });
+      }
+      if (
+        !isDeepStrictEqual(
+          host.def.salePosting,
+          composition.postingCommand.definition,
+        )
+      )
+        throw incompleteProjection();
+      const proven = await composition.prove(host, caller());
+      if (!proven.review.unifiedSales) throw incompleteProjection();
+      projectionProved = true;
+      return proven;
     },
     async proveDesign() {
       if (!design || !experience || !history) return;
@@ -433,14 +487,17 @@ export function createEngineImportTarget(
           'design',
           'The staged Home experience must match the compiled design.',
         );
+      const proved = await history.prove(host, caller());
+      sourceHistoryProved = true;
       return {
         design,
         experience,
-        history: await history.prove(host, caller()),
+        history: proved,
       };
     },
     async seal() {
       if (sealed || !plan) return;
+      if (unifiedSales && !projectionProved) throw incompleteProjection();
       for (const t of plan.tables)
         for (const field of [SOURCE_ROW, LOOKUP_KEY])
           await run(

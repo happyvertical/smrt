@@ -3,6 +3,8 @@
  * Owner-only current review draft; rows are a database-ordered workbook prefix
  * (NULL provenance last, then id). Labels are keyed by row id and engine field,
  * resolved only for returned links. Query input never names engine identifiers.
+ * Unified sales have two reserved aliases covering the verified canonical
+ * models on this exact draft.
  */
 
 import { getDraftSlot, hostFor } from '#lib/server/host.js';
@@ -15,6 +17,8 @@ import type { RecordRow } from '#lib/ui/types.js';
 import {
   WORKBOOK_LOOKUP,
   WORKBOOK_ROW,
+  WORKBOOK_SALE_ITEMS_PREVIEW,
+  WORKBOOK_SALES_PREVIEW,
 } from '../../../../../engine/import-bookkeeping.ts';
 import type { RequestHandler } from './$types';
 
@@ -32,7 +36,21 @@ export const GET: RequestHandler = guarded(async (event) => {
   const key = event.url.searchParams.get('table');
   const table = current.plan?.tables.find((table) => table.key === key);
   const names = table && current.plan?.engineNames?.tables[table.key];
-  if (!table || !names)
+  const saleKind =
+    key === WORKBOOK_SALES_PREVIEW
+      ? 'sale'
+      : key === WORKBOOK_SALE_ITEMS_PREVIEW
+        ? 'line'
+        : undefined;
+  const unified = saleKind && current.proposal?.unifiedSales;
+  const canonicalModel =
+    unified && current.proposal
+      ? saleKind === 'sale'
+        ? current.proposal.saleModel
+        : current.proposal.lineModel
+      : undefined;
+  const model = canonicalModel ?? names?.model;
+  if (!model)
     throw new HttpError(404, 'That table is not part of this workbook import.');
   const limit = Number(
     event.url.searchParams.get('limit') ?? IMPORT_PREVIEW_ROWS,
@@ -43,25 +61,34 @@ export const GET: RequestHandler = guarded(async (event) => {
       `Choose between 1 and ${IMPORT_PREVIEW_MAX} preview rows.`,
     );
   const host = await hostFor('draft');
-  const definition = host.def.models[names.model];
+  if (
+    canonicalModel &&
+    saleKind &&
+    (host.def.salePosting?.[saleKind].model !== canonicalModel ||
+      (await getDraftSlot())?.id !== current.draftId)
+  )
+    throw new HttpError(409, 'This sales preview is no longer available.');
+  const definition = host.def.models[model];
   if (!definition?.fields[WORKBOOK_ROW])
     throw new HttpError(
       409,
       'This workbook preview is no longer available. Start the import again to see them.',
     );
-  const fields = table.fields
-    .map((field) => names.fields[field.key])
-    .filter(
-      (name) =>
-        name !== WORKBOOK_ROW &&
-        name !== WORKBOOK_LOOKUP &&
-        definition?.fields[name] &&
-        !definition.fields[name].hidden,
-    );
+  const mappedFields = table?.fields.map((field) => names?.fields[field.key]);
+  const fields = (
+    canonicalModel ? Object.keys(definition.fields) : (mappedFields ?? [])
+  ).filter(
+    (name): name is string =>
+      !!name &&
+      name !== WORKBOOK_ROW &&
+      name !== WORKBOOK_LOOKUP &&
+      !!definition.fields[name] &&
+      !definition.fields[name].hidden,
+  );
   const caller = principalFor(owner, host.def);
   const stored = await host.readStoredRows(
     caller,
-    names.model,
+    model,
     ['id', ...fields],
     WORKBOOK_ROW,
     undefined,
@@ -123,5 +150,21 @@ export const GET: RequestHandler = guarded(async (event) => {
     }
     labels[String(row.id)] = cells;
   }
-  return json({ records, labels });
+  return json({
+    records,
+    labels,
+    ...(canonicalModel
+      ? {
+          fields: fields.map((key) => {
+            const { label, type, money } = definition.fields[key];
+            return {
+              key,
+              label: label || key,
+              type,
+              ...(money ? { money } : {}),
+            };
+          }),
+        }
+      : {}),
+  });
 });

@@ -13,7 +13,12 @@
 // adapter ignores.
 import { createHash } from 'node:crypto';
 import type { Command } from './commands.ts';
-import { type AppDefinition, type Step, validate } from './definition.ts';
+import {
+  type AppDefinition,
+  type Step,
+  validate,
+  type WorkbookSaleSeed,
+} from './definition.ts';
 import { CapacityError, EngineError } from './errors.ts';
 import type {
   AppHost,
@@ -45,6 +50,8 @@ export interface ChangeFence {
 export interface BatchCommand {
   key: string;
   command: Command;
+  /** Set only by server replay of a recorded, held workbook import card. */
+  workbookSaleSeed?: WorkbookSaleSeed;
 }
 
 export type BlockerCode =
@@ -389,15 +396,23 @@ export class SqliteChangeEngine implements ChangeEngine {
     const applied: RebuildResult['applied'] = [];
     const blockers: BatchBlocker[] = [];
     try {
-      for (const { key, command } of input.commands) {
+      for (const { key, command, workbookSaleSeed } of input.commands) {
         if (input.signal?.aborted)
           throw new EngineError('the rebuild was interrupted', 'refused');
         try {
           // The working copy approves its own risky changes (`autoApprove`,
           // draft hosts only), so no `approved` flag is passed here.
-          const r = (await draft.execute(principal, command, {
-            author: input.author,
-          })) as ChangeResult;
+          const r =
+            workbookSaleSeed && command.type === 'defineSalePosting'
+              ? await draft.initializeWorkbookSalePosting(
+                  principal,
+                  command.definition,
+                  workbookSaleSeed,
+                  input.author,
+                )
+              : ((await draft.execute(principal, command, {
+                  author: input.author,
+                })) as ChangeResult);
           applied.push({ key, version: r.version });
         } catch (e) {
           if (input.signal?.aborted) throw e;

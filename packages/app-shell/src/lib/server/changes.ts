@@ -15,6 +15,15 @@
 // owner's Undo click. Neither is reachable from a tool, `/mcp` or the assistant
 // (`invariants.test.ts`).
 import { createHash, randomUUID } from 'node:crypto';
+import type { BatchCommand } from '../../engine/change-engine.ts';
+import type { WorkbookSaleSeed } from '../../engine/definition.ts';
+import {
+  WORKBOOK_LOOKUP,
+  WORKBOOK_RECEIPT,
+  WORKBOOK_ROW,
+  WORKBOOK_SOURCE_DIGEST,
+  WORKBOOK_SOURCE_SHEET,
+} from '../../engine/import-bookkeeping.ts';
 import {
   type AppHost,
   type BatchBlocker,
@@ -198,7 +207,7 @@ export interface ChangesState {
 
 export interface CardInput {
   commands: Command[];
-  source: ChangeCardSource;
+  source: Exclude<ChangeCardSource, 'import'>;
   group?: string;
   /** One line for the card when its commands' own summaries would be noise. */
   summary?: string;
@@ -501,14 +510,33 @@ async function rebuild(
   }
   // An import's provenance hides replay after the LAST load: its tables look
   // each other up by a field the hide makes invisible (the order it ran in).
-  const commands: { key: string; command: Command }[] = [];
-  const hides: { key: string; command: Command }[] = [];
-  for (const card of active)
-    for (const command of readArray<Command>(card.commands))
-      (card.source === 'import' && command.type === 'hideField'
-        ? hides
-        : commands
-      ).push({ key: card.id as string, command });
+  const commands: BatchCommand[] = [];
+  const hides: BatchCommand[] = [];
+  for (const card of active) {
+    for (const { workbookSaleSeed, ...command } of readArray<StoredCommand>(
+      card.commands,
+    )) {
+      const replay: BatchCommand = { key: card.id as string, command };
+      if (
+        card.source === 'import' &&
+        command.type === 'hideField' &&
+        IMPORT_PROVENANCE.has(command.field)
+      ) {
+        hides.push(replay);
+        continue;
+      }
+      if (
+        card.source === 'import' &&
+        command.type === 'defineSalePosting' &&
+        workbookSaleSeed
+      ) {
+        // Restore the import order before validating the completed projection.
+        commands.push(...hides.splice(0));
+        replay.workbookSaleSeed = workbookSaleSeed;
+      }
+      commands.push(replay);
+    }
+  }
   commands.push(...hides);
   const outcome: { blockers: BatchBlocker[]; applied: Map<string, number[]> } =
     {
@@ -853,7 +881,10 @@ const isRevising = (comments: CardComment[]): boolean => {
 };
 
 /** A load's rows are data, not something the browser reads: the summary carries their count. */
-function withoutRows(command: Command): Command {
+function withoutRows({
+  workbookSaleSeed: _seed,
+  ...command
+}: StoredCommand): Command {
   return command.type === 'loadRecords' ? { ...command, rows: [] } : command;
 }
 
@@ -1178,7 +1209,13 @@ const importIndex = new Map<
   { next: number; tables: Map<string, string> }
 >();
 
-const IMPORT_HIDDEN = new Set(['workbookRow', 'workbookLookup']);
+const IMPORT_PROVENANCE = new Set([
+  WORKBOOK_ROW,
+  WORKBOOK_LOOKUP,
+  WORKBOOK_SOURCE_DIGEST,
+  WORKBOOK_SOURCE_SHEET,
+  WORKBOOK_RECEIPT,
+]);
 const rowWord = (n: number) => `${n} ${n === 1 ? 'record' : 'records'}`;
 
 /** Count from full workbook commands before rows are removed from the view. */
@@ -1187,11 +1224,11 @@ function workbookTableSummary(commands: Command[]) {
   if (first?.type !== 'defineModel') return undefined;
   const label = first.label ?? first.name;
   const fields = new Set(
-    Object.keys(first.fields ?? {}).filter((k) => !IMPORT_HIDDEN.has(k)),
+    Object.keys(first.fields ?? {}).filter((k) => !IMPORT_PROVENANCE.has(k)),
   );
   let rows = 0;
   for (const c of commands) {
-    if (c.type === 'addField' && !IMPORT_HIDDEN.has(c.field))
+    if (c.type === 'addField' && !IMPORT_PROVENANCE.has(c.field))
       fields.add(c.field);
     if (c.type === 'loadRecords') rows += c.rows.length;
   }
@@ -1210,15 +1247,28 @@ function importSummary(commands: Command[]): string {
   return `${label}: new table with ${f}${rows ? ` and ${rowWord(rows)}` : ''}`;
 }
 
-export interface ImportCommandInput {
+/** The proof is stored with the command on its import card, outside public command handling. */
+type StoredCommand = Command & { workbookSaleSeed?: WorkbookSaleSeed };
+
+export type ImportCommandInput = {
   /** The import's own working copy (its hold names the import). */
   host: AppHost;
   /** The import's group on /changes: one collapsible group per import. */
   group: string;
-  command: Command;
-  /** Runs `command` on `host`; recorded only if it succeeds. */
-  run: () => Promise<unknown>;
-}
+} & (
+  | {
+      command: Command;
+      /** Runs the command on the held copy. */
+      run: () => Promise<unknown>;
+      workbookSaleSeed?: never;
+    }
+  | {
+      command: Extract<Command, { type: 'defineSalePosting' }>;
+      workbookSaleSeed: WorkbookSaleSeed;
+      /** Recheck the running import's claim inside the changes queue. */
+      assertActive: () => Promise<void>;
+    }
+);
 
 /**
  * Run one command of a workbook import on its held working copy and record it
@@ -1239,7 +1289,7 @@ export function recordImportCommand(
           'refused',
         );
       const batch = await syncBatch(owner);
-      if (!batch || batch.status !== 'held' || batch.draftId !== slot.id)
+      if (batch?.status !== 'held' || batch.draftId !== slot.id)
         throw new EngineError(
           'the workbook import does not own these changes',
           'refused',
@@ -1254,9 +1304,31 @@ export function recordImportCommand(
         };
         importIndex.set(id, index);
       }
-      const { command } = input;
+      const { workbookSaleSeed: _embedded, ...command } =
+        input.command as StoredCommand;
       const prior = structuredClone(input.host.def);
-      const result = (await input.run()) as ChangeResult;
+      let result: ChangeResult;
+      if (input.workbookSaleSeed) {
+        if (
+          slot.holdReason !== 'workbook_import' ||
+          command.type !== 'defineSalePosting' ||
+          !input.group.startsWith('import:')
+        )
+          throw new EngineError(
+            'Only a held workbook import can bind historical sales.',
+            'refused',
+          );
+        await requireLocalProfile('Workbook import');
+        await input.assertActive();
+        result = await input.host.initializeWorkbookSalePosting(
+          principalFor(owner, input.host.def),
+          command.definition,
+          input.workbookSaleSeed,
+          owner.id,
+        );
+      } else {
+        result = (await input.run()) as ChangeResult;
+      }
       const model =
         command.type === 'defineModel'
           ? command.name
@@ -1283,7 +1355,10 @@ export function recordImportCommand(
         });
         created = true;
       }
-      const commands = [...readArray<Command>(card.commands), command];
+      const stored: StoredCommand = input.workbookSaleSeed
+        ? { ...command, workbookSaleSeed: input.workbookSaleSeed }
+        : command;
+      const commands = [...readArray<StoredCommand>(card.commands), stored];
       card.commands = JSON.stringify(commands);
       card.draftVersions = JSON.stringify([
         ...readArray<number>(card.draftVersions),
@@ -1366,6 +1441,11 @@ async function appendCard(
 ): Promise<WaitingResult> {
   if (!input.commands.length)
     throw new EngineError('a change needs a command', 'invalid');
+  if ((input.source as ChangeCardSource) === 'import')
+    throw new EngineError(
+      'Only the held workbook importer can create import cards.',
+      'refused',
+    );
   const batch = await ensureOpenBatch(owner);
   const cards = await cardsOf(batch.id as string);
   const hadActive = cards.some(isActive);

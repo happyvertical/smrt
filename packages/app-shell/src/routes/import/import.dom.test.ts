@@ -159,6 +159,122 @@ function ready(): ImportState {
   };
 }
 it.each([
+  ['rows', 'Each sales row in the workbook becomes one sale with one item.'],
+  ['receipts', 'Verified receipt identifiers group workbook rows'],
+] as const)('shows one proved Sales review with %s grouping and separate source evidence', async (grouping, groupingText) => {
+  const current = ready();
+  if (!current.plan) throw new Error('Review fixture has no plan');
+  current.plan = {
+    ...current.plan,
+    tables: current.plan.tables.map((table) =>
+      table.key === 'orders'
+        ? { ...table, label: 'Historical Sales Log' }
+        : table,
+    ),
+    reports: [
+      {
+        key: 'historyRevenue',
+        label: 'Historical revenue report',
+        spec: { source: 'orders' },
+      },
+      {
+        key: 'customers',
+        label: 'Customer count',
+        spec: { source: 'customers' },
+      },
+    ],
+  };
+  current.proposal = {
+    kind: 'salesAndStock',
+    stock: { table: 'products', onHand: 'units', rows: 2 },
+    history: {
+      table: 'orders',
+      product: 'product',
+      quantity: 'quantity',
+      unitPrice: 'unitPrice',
+      total: 'total',
+      rows: 2,
+      revenue: 5250,
+    },
+    money: { currency: 'CAD', scale: 2 },
+    saleModel: 'Sale',
+    lineModel: 'SaleItem',
+    unifiedSales: {
+      sales: grouping === 'rows' ? 2 : 1,
+      items: 2,
+      grouping,
+      sourceTables: ['orders'],
+    },
+  };
+  const send = vi.fn(async (url: string) => {
+    const table = new URL(url, 'http://localhost').searchParams.get('table');
+    if (table === '@sales')
+      return Response.json({
+        records: [{ id: 'sale', total: 3325 }],
+        labels: {},
+        fields: [
+          {
+            key: 'total',
+            label: 'Total',
+            type: 'money',
+            money: { currency: 'CAD', scale: 2 },
+          },
+        ],
+      });
+    if (table === '@sale-items')
+      return Response.json({
+        records: [{ id: 'line', product: 'private-product-id' }],
+        labels: { line: { product: 'Sample product' } },
+        fields: [{ key: 'product', label: 'Product', type: 'reference' }],
+      });
+    return Response.json({ records: [] });
+  });
+  vi.stubGlobal('fetch', send);
+  component = mount(ImportReview, {
+    target: document.body,
+    props: { current },
+  });
+  await tick();
+  const sale = document.querySelector('section[aria-label="Sales"]');
+  expect(sale?.textContent).toContain(groupingText);
+  expect(sale?.textContent).toContain(
+    `Sales imported: ${grouping === 'rows' ? 2 : 1} · Sale items imported: 2`,
+  );
+  expect(sale?.textContent).toContain('Imported sales revenue: 52.50 CAD');
+  expect(sale?.textContent).toContain('stock balances as provided');
+  expect(document.body.textContent).not.toContain('Sales and inventory');
+  await vi.waitFor(() => {
+    expect(
+      sale?.querySelector('table[aria-label="Sales row preview"]')?.textContent,
+    ).toContain('33.25 CAD');
+    expect(
+      sale?.querySelector('table[aria-label="Sale items row preview"]')
+        ?.textContent,
+    ).toContain('Sample product');
+  });
+  expect(document.body.textContent).not.toContain('private-product-id');
+
+  const history = document.querySelector(
+    'section[aria-label="Historical Sales Log"]',
+  );
+  const evidence = history?.closest<HTMLDetailsElement>('details');
+  if (!evidence) throw new Error('Source evidence is missing');
+  expect(evidence.open).toBe(false);
+  expect(evidence.textContent).toContain('Workbook source evidence');
+  expect(evidence.textContent).toContain('Historical revenue report');
+  expect(evidence.textContent).not.toContain('Customer count');
+  expect(document.body.textContent).toContain('Customer count');
+  expect(send).not.toHaveBeenCalledWith(
+    expect.stringContaining('table=orders'),
+  );
+  evidence.open = true;
+  evidence.dispatchEvent(new Event('toggle'));
+  await vi.waitFor(() =>
+    expect(send).toHaveBeenCalledWith(expect.stringContaining('table=orders')),
+  );
+});
+
+it.each([
   202, 409,
 ])('shows the latest proposal after a revision request returns %s', async (status) => {
   const current = {

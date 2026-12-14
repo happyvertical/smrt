@@ -389,6 +389,8 @@ interface Detail {
   /** Same-origin upload URL; fallback when development has no desktop origin file. */
   origin?: string;
   workflow?: 2;
+  /** Fixed at upload, so older in-progress designs retain their Sales layout. */
+  salesProjection?: 'unified-sale-v1';
   /** Bound to the exact bytes from upload through every retry and revision. */
   uploadedDigest?: string;
   acceptedIntent?: AcceptedIntent;
@@ -403,6 +405,8 @@ interface Detail {
   untranslatedFormulas?: ImportState['untranslatedFormulas'];
   plan?: ImportState['plan'];
   proposal?: ProvenWorkbookProposal;
+  /** New imports must commit the exact proven Sales projection and guard. */
+  unifiedSalesRequired?: true;
   /** Older uploads entered the workflow before a design was required. */
   designRequired?: true;
   design?: WorkbookDesignReview;
@@ -1034,6 +1038,8 @@ export function createShellImportService(options: ShellImportOptions) {
         feedback: undefined,
         planningFailure: undefined,
         proposal: undefined,
+        unifiedSalesRequired:
+          proposal?.projection === 'unified-sale-v1' ? true : undefined,
         design: undefined,
         sourceDigest: undefined,
         sourceSchemas: undefined,
@@ -1120,18 +1126,33 @@ export function createShellImportService(options: ShellImportOptions) {
             await save(row, {}, { plan: { ...plan, engineNames } });
           },
           // Every command is also a card of the changes waiting, one per table.
-          ({ command, run }) =>
-            recordImportCommand(importer, {
+          ({ command, run, workbookSaleSeed }) => {
+            const input = {
               host: importHost,
               group: `import:${row.id}`,
               command,
+            };
+            if (workbookSaleSeed) {
+              if (command.type !== 'defineSalePosting')
+                throw new Error('Workbook sales seed requires a posting guard');
+              return recordImportCommand(importer, {
+                ...input,
+                command,
+                workbookSaleSeed,
+                assertActive: ensureActive,
+              });
+            }
+            return recordImportCommand(importer, {
+              ...input,
               run: async () => {
                 await ensureActive();
                 return run();
               },
-            }),
+            });
+          },
           proposal,
           design,
+          v2 ? sourceDigest : undefined,
         );
         // Real counts only: records the target accepted, tables read back.
         let loadedRecords = 0;
@@ -1222,8 +1243,8 @@ export function createShellImportService(options: ShellImportOptions) {
           if (!revisionInput && !v2) await removeBytes(row);
           return { failure: 'The imported data did not pass its proof.' };
         }
-        const provenProposal = await target.proveProposal();
         const checkedDesign = await target.proveDesign();
+        const provenProposal = await target.proveProposal();
         const provenDesign =
           checkedDesign && mapping.sourceCaptions?.length
             ? { ...checkedDesign, sourceCaptions: mapping.sourceCaptions }
@@ -1735,6 +1756,8 @@ export function createShellImportService(options: ShellImportOptions) {
               resolveRelatedCreate: true,
               resolveHistoryRole: true,
               resolveSalesTask: true,
+              preferVerifiedSaleReceipts:
+                detail.salesProjection === 'unified-sale-v1',
             }),
           );
           if (result.problem)
@@ -1895,7 +1918,9 @@ export function createShellImportService(options: ShellImportOptions) {
                   operation?.saleSetup?.ownerCurrency ?? money?.currency,
               },
             );
-            mapping = prepareWorkbookDesign(lowered.plan, lowered.design);
+            mapping = prepareWorkbookDesign(lowered.plan, lowered.design, {
+              unifiedSales: details(row).salesProjection === 'unified-sale-v1',
+            });
           } catch (error) {
             if (
               error instanceof WorkbookBindingError &&
@@ -2869,6 +2894,7 @@ export function createShellImportService(options: ShellImportOptions) {
           sourceSchemas: undefined,
           design: undefined,
           proposal: undefined,
+          unifiedSalesRequired: undefined,
           proof: undefined,
           plan: undefined,
           findings: [],
@@ -3065,6 +3091,7 @@ export function createShellImportService(options: ShellImportOptions) {
           detail: JSON.stringify({
             origin: new URL(request.url).origin,
             workflow: newWorkflow ? 2 : undefined,
+            salesProjection: newWorkflow ? 'unified-sale-v1' : undefined,
             uploadedDigest: newWorkflow ? digest(bytes) : undefined,
             revision: newWorkflow ? randomUUID() : undefined,
             designRequired: options.useLegacyDesignWorkflow ? true : undefined,
@@ -3128,6 +3155,7 @@ export function createShellImportService(options: ShellImportOptions) {
       const {
         origin: _origin,
         workflow,
+        salesProjection: _salesProjection,
         uploadedDigest: _uploadedDigest,
         acceptedIntent: _acceptedIntent,
         operationChoices: _operationChoices,
@@ -3140,6 +3168,7 @@ export function createShellImportService(options: ShellImportOptions) {
         revisionInput,
         design,
         proposal,
+        unifiedSalesRequired: _unifiedSalesRequired,
         sourceDigest: _sourceDigest,
         sourceSchemas: _sourceSchemas,
         ...review

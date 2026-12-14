@@ -98,6 +98,18 @@ export const M = defineMessages({
     'The app will start with {stock} product stock records and {history} historical sales rows totaling {total}.',
   'app_shell.workbook_sales.posting':
     'Historical sales leave the workbook’s stock balances as provided. New sales can include several items and update stock when posted.',
+  'app_shell.workbook_sales.unified_title': 'Sales',
+  'app_shell.workbook_sales.unified_items': 'Sale items',
+  'app_shell.workbook_sales.unified_totals':
+    'Sales imported: {sales} · Sale items imported: {items}',
+  'app_shell.workbook_sales.unified_revenue': 'Imported sales revenue: {total}',
+  'app_shell.workbook_sales.unified_rows':
+    'Each sales row in the workbook becomes one sale with one item.',
+  'app_shell.workbook_sales.unified_receipts':
+    'Verified receipt identifiers group workbook rows into sales with their items.',
+  'app_shell.workbook_sales.source_evidence': 'Workbook source evidence',
+  'app_shell.workbook_sales.source_evidence_help':
+    'See the worksheet rows and checks used to prove the imported sales.',
   'app_shell.record_search.field': 'Search field',
   'app_shell.record_search.query': 'Search value',
   'app_shell.record_search.choose': 'Choose a value',

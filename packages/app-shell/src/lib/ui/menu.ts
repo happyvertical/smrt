@@ -6,20 +6,19 @@ export function modelNavigation(
 ) {
   const models = description?.models ?? {};
   const navigation = new Map(
-    description?.experience?.navigation.map(({ model, visible }) => [
-      model,
-      visible,
-    ]),
+    description?.experience?.navigation.map((entry) => [entry.model, entry]),
   );
   const names = [
-    ...Array.from(navigation.keys()).filter((model) =>
-      Object.hasOwn(models, model),
+    ...Array.from(navigation.values()).flatMap(({ model, internal }) =>
+      !internal && Object.hasOwn(models, model) ? [model] : [],
     ),
     ...Object.keys(models).filter((model) => !navigation.has(model)),
   ];
   return {
-    primary: names.filter((model) => navigation.get(model) !== false),
-    secondary: names.filter((model) => navigation.get(model) === false),
+    primary: names.filter((model) => navigation.get(model)?.visible !== false),
+    secondary: names.filter(
+      (model) => navigation.get(model)?.visible === false,
+    ),
   };
 }
 

@@ -13,12 +13,14 @@ describe('menu', () => {
     expect(items[2].href).toBe('/m/A%20B');
   });
 
-  it('shows primary models in configured order and preserves unlisted models', () => {
+  it('keeps ordinary supporting models and omits internal models from both lists', () => {
     const description = {
       models: {
         Asset: model('Assets'),
         Service: model('Service'),
         Contact: model('Contacts'),
+        SaleItem: model('Sale items'),
+        SalesSource: model('Workbook sales source'),
       },
       experience: {
         title: 'Operations',
@@ -26,6 +28,8 @@ describe('menu', () => {
           { model: 'Contact', visible: true },
           { model: 'Service', visible: false },
           { model: 'Missing', visible: true },
+          { model: 'SaleItem', visible: false, internal: true as const },
+          { model: 'SalesSource', visible: false, internal: true as const },
         ],
         tasks: [],
       },

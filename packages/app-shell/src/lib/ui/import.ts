@@ -66,6 +66,13 @@ export interface WorkbookProposalReview {
   money: { currency: string; scale: number };
   saleModel: string;
   lineModel: string;
+  unifiedSales?: {
+    sales: number;
+    items: number;
+    grouping: 'rows' | 'receipts';
+    /** Technical plan table keys, available as workbook source evidence. */
+    sourceTables: string[];
+  };
 }
 
 interface WorkbookOperationChoice {

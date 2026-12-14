@@ -19,6 +19,10 @@ import {
   WORKBOOK_ROW,
 } from './import-names.ts';
 import type { EnginePrincipal } from './principal.ts';
+import {
+  composeWorkbookSalesHistory,
+  type WorkbookSalesHistoryOptions,
+} from './workbook-sales-history.ts';
 
 const key = { type: 'string', pattern: PLAN_KEY_PATTERN.source };
 function object(properties: Record<string, unknown>, optional: string[] = []) {
@@ -70,6 +74,7 @@ export interface WorkbookProposalSelection {
 export interface WorkbookProposal extends WorkbookProposalSelection {
   history: WorkbookProposalSelection['history'] & { total: string };
   money: { currency: string; scale: number };
+  projection?: 'unified-sale-v1';
 }
 
 export interface WorkbookProposalReview extends WorkbookProposal {
@@ -77,6 +82,13 @@ export interface WorkbookProposalReview extends WorkbookProposal {
   history: WorkbookProposal['history'] & { rows: number; revenue: number };
   saleModel: string;
   lineModel: string;
+  unifiedSales?: {
+    sales: number;
+    items: number;
+    grouping: 'rows' | 'receipts';
+    sourceTables: string[];
+    revenueReport: string;
+  };
 }
 
 export interface WorkbookRecipeRef {
@@ -258,7 +270,8 @@ export function prepareWorkbookProposal(
   return {
     plan: validatePlan(next),
     proposal: {
-      ...selection,
+      kind: 'salesAndStock',
+      stock: selection.stock,
       history: { ...selection.history, total },
       money: price.money,
     },
@@ -299,7 +312,7 @@ function revenueReport(
  * The executable contribution uses app-owned models and normal replayable commands.
  * These are the roles this shell supports from the three canonical recipes.
  */
-export function composeWorkbookProposal(
+function composeLegacyWorkbookProposal(
   proposal: WorkbookProposal,
   names: ImportNames,
   occupied: AppDefinition,
@@ -527,4 +540,46 @@ export function composeWorkbookProposal(
       };
     },
   };
+}
+
+export type WorkbookProposalComposition = ReturnType<
+  typeof composeLegacyWorkbookProposal
+> & {
+  sourceTables?: string[];
+  revenueReport?: string;
+  postingCommand?: Extract<Command, { type: 'defineSalePosting' }>;
+  materialize?(
+    host: AppHost,
+    caller: EnginePrincipal,
+    run: (command: Command) => Promise<unknown>,
+  ): Promise<{ sales: number; lines: number }>;
+};
+
+export function composeWorkbookProposal(
+  proposal: WorkbookProposal,
+  names: ImportNames,
+  occupied: AppDefinition,
+  stockLookupKey: readonly string[],
+  options?: WorkbookSalesHistoryOptions,
+): WorkbookProposalComposition {
+  const source = composeLegacyWorkbookProposal(
+    proposal,
+    names,
+    occupied,
+    stockLookupKey,
+  );
+  if (options)
+    return composeWorkbookSalesHistory(
+      proposal,
+      names,
+      occupied,
+      source,
+      options,
+    );
+  if (proposal.projection)
+    throw new WorkbookProposalError(
+      'proposal.projection',
+      'Unified sales need the checked workbook design and source fingerprint.',
+    );
+  return source;
 }

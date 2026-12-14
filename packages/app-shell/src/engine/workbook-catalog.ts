@@ -77,6 +77,7 @@ type ColumnEvidence = {
   region: WorkbookCatalogRegion;
   column: WorkbookCatalogColumn;
   cells: (Cell | undefined)[];
+  maxReceiptGroupSize?: number;
 };
 const evidenceOf = new WeakMap<WorkbookCatalog, Map<string, ColumnEvidence>>();
 
@@ -189,6 +190,21 @@ function catalogValue(cell: Cell | undefined, type: ColumnKind) {
   const field: PlanField = { key: 'source', label: 'Source', type };
   const value = coerceCell(cell, field);
   return value.ok ? value.value : null;
+}
+
+/** Saved text uses the same coercion as relationship evidence, including source spelling. */
+export function catalogColumnText(catalog: WorkbookCatalog, column: string) {
+  return evidenceOf
+    .get(catalog)
+    ?.get(column)
+    ?.cells.map((cell) => catalogValue(cell, 'text'));
+}
+
+export function catalogLargestReceiptGroup(
+  catalog: WorkbookCatalog,
+  receipt: string,
+) {
+  return evidenceOf.get(catalog)?.get(receipt)?.maxReceiptGroupSize;
 }
 
 function labelOf(value: string, fallback: string): string {
@@ -411,7 +427,8 @@ export function buildWorkbookCatalog(
       new Set(cells.map((cell) => catalogValue(cell, 'text'))),
     ]),
   );
-  for (const { region, column, cells } of complete) {
+  for (const candidate of complete) {
+    const { region, column, cells } = candidate;
     if (!['text', 'integer'].includes(column.kind)) continue;
     const key = keysIn.get(column.id);
     if (!key) continue;
@@ -436,7 +453,16 @@ export function buildWorkbookCatalog(
         }
       }
     } else if (key.size < region.rows) {
-      const receiptKeys = cells.map((cell) => catalogValue(cell, column.kind));
+      const groups = new Map<unknown, number>();
+      let maxReceiptGroupSize = 0;
+      const receiptKeys = cells.map((cell) => {
+        const key = catalogValue(cell, column.kind);
+        const size = (groups.get(key) ?? 0) + 1;
+        groups.set(key, size);
+        maxReceiptGroupSize = Math.max(maxReceiptGroupSize, size);
+        return key;
+      });
+      candidate.maxReceiptGroupSize = maxReceiptGroupSize;
       // Compare saved typed values and their source spelling, including blanks.
       const headerColumns = region.columns
         .filter((candidate) => {

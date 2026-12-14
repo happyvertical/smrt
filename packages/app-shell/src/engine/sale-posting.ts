@@ -255,14 +255,14 @@ interface LineInput {
 }
 const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-const parseLine = (row: Row): LineInput => {
+const parseLine = (row: Row, allowFree = false): LineInput => {
   const { product, quantity, unitPrice } = row;
   if (
     typeof product !== 'string' ||
     !product ||
     product.length > 200 ||
     !positiveInteger(quantity) ||
-    !positiveInteger(unitPrice)
+    (!positiveInteger(unitPrice) && !(allowFree && unitPrice === 0))
   )
     throw new AppError(
       'Each sale line needs a product, a positive whole quantity and a positive price in minor units.',
@@ -326,13 +326,13 @@ export async function readSaleHead(
     | undefined;
 }
 
-function saleTotals(rows: Row[]) {
+function saleTotals(rows: Row[], allowFree = false) {
   if (!rows.length || rows.length > MAX_SALE_LINES)
     throw new AppError(`A sale needs 1 to ${MAX_SALE_LINES} saved sale lines.`);
   let gross = 0;
   const needs = new Map<string, number>();
   for (const row of rows) {
-    const { product, quantity, unitPrice } = parseLine(row);
+    const { product, quantity, unitPrice } = parseLine(row, allowFree);
     const needed = (needs.get(product) ?? 0) + quantity;
     gross += quantity * unitPrice;
     if (!Number.isSafeInteger(needed) || !Number.isSafeInteger(gross))
@@ -364,7 +364,12 @@ export async function validateRestoredSales(
   let current: Row | undefined;
   let lines: Row[] = [];
   const verifyTotal = () => {
-    if (current && saleTotals(lines).gross !== current.gross)
+    // Imported historical lines can represent free items, but new postings
+    // still require a positive unit price and use the existing fingerprint.
+    if (
+      current &&
+      saleTotals(lines, current.fingerprint === null).gross !== current.gross
+    )
       throw new AppError('The backup has an inconsistent posted sale total.');
   };
   for (const row of rows) {
@@ -375,7 +380,8 @@ export async function validateRestoredSales(
       if (
         typeof row.id !== 'string' ||
         !row.id ||
-        !positiveInteger(row.gross) ||
+        (!positiveInteger(row.gross) &&
+          !(row.fingerprint === null && row.gross === 0)) ||
         (row.fingerprint !== null &&
           (typeof row.fingerprint !== 'string' ||
             !/^[0-9a-f]{64}$/.test(row.fingerprint)))

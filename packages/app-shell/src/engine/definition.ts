@@ -101,7 +101,7 @@ export interface AppExperience {
   title: string;
   description?: string;
   /** Ordered presentation overrides. Unlisted models keep normal visibility. */
-  navigation: { model: string; visible: boolean }[];
+  navigation: { model: string; visible: boolean; internal?: true }[];
   tasks: AppExperienceTask[];
 }
 
@@ -453,10 +453,11 @@ function experienceProblem(def: AppDefinition): string | null {
     return `Home can have up to ${MAX_EXPERIENCE_TASKS} tasks.`;
 
   const navigation = new Set<string>();
+  const internal = new Set<string>();
   for (const entry of value.navigation) {
     if (
       !isObj(entry) ||
-      !onlyKeys(entry, ['model', 'visible']) ||
+      !onlyKeys(entry, ['model', 'visible', 'internal']) ||
       typeof entry.model !== 'string' ||
       !MODEL_NAME.test(entry.model) ||
       typeof entry.visible !== 'boolean'
@@ -466,6 +467,11 @@ function experienceProblem(def: AppDefinition): string | null {
       return `Home navigation uses model "${entry.model}", which is missing from the app.`;
     if (navigation.has(entry.model))
       return `Home navigation lists "${entry.model}" twice.`;
+    if (entry.internal !== undefined) {
+      if (entry.internal !== true || entry.visible)
+        return `Internal model "${entry.model}" must be hidden from Home navigation.`;
+      internal.add(entry.model);
+    }
     navigation.add(entry.model);
   }
 
@@ -488,6 +494,8 @@ function experienceProblem(def: AppDefinition): string | null {
     ids.add(task.id);
     if (!knownModel(task.model))
       return `${path} uses model "${task.model}", which is missing from the app.`;
+    if (internal.has(task.model))
+      return `${path} uses internal model "${task.model}".`;
     const keys = ['id', 'label', 'model', 'kind'];
     if (task.kind !== 'related') {
       if (!onlyKeys(task, keys)) return `${path} has unsupported settings.`;
@@ -500,6 +508,8 @@ function experienceProblem(def: AppDefinition): string | null {
       !isValidFieldName(task.parentField)
     )
       return `${path} needs an existing parent model and a link field.`;
+    if (internal.has(task.parentModel))
+      return `${path} opens internal parent model "${task.parentModel}".`;
     const fields = def.models[task.model]?.fields;
     const field =
       fields && Object.hasOwn(fields, task.parentField)
@@ -893,12 +903,20 @@ export function toRuntimeModel(
 
 // ---------- migrations ----------
 
+/** Proof supplied by the held workbook import when it binds preloaded history. */
+export interface WorkbookSaleSeed {
+  sourceDigest: string;
+  sales: number;
+  lines: number;
+}
+
 /**
  * One database step of a definition change that is not purely additive. Each
  * has an inverse, which undo runs. Additive changes (new tables and columns)
  * need no step: the app runtime adds what the definition lacks.
  */
 export type Step =
+  | { op: 'initializeWorkbookSalePosting'; seed: WorkbookSaleSeed }
   | { op: 'mergeRecords'; command: MergeRecordsCommand }
   | {
       op: 'extractModel';
@@ -952,7 +970,10 @@ export interface Migration {
    * write never landed can be rolled forward at the next open.
    */
   intent?: string;
-  /** With `intent`: this is the change's own reverse; it records `reversed` and clears `applied` instead. */
+  /**
+   * Rollback of a failed version write. With `intent` it records `reversed`
+   * and clears `applied` instead.
+   */
   reverse?: boolean;
 }
 

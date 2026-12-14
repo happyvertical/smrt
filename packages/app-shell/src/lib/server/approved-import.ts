@@ -11,6 +11,7 @@ import { snake, tableFor } from '../../engine/definition.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
 import type { PublishPreview, VersionRecord } from '../../engine/index.ts';
 import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
+import type { ProvenWorkbookProposal } from '../../engine/workbook-proposal.ts';
 import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
 import { AppImportCollection } from '../objects/AppImport.ts';
 import type { Principal } from './owner.ts';
@@ -53,7 +54,8 @@ interface ImportProofDetail {
   sourceSchemas?: Record<string, string>;
   proof?: { ok?: boolean };
   plan?: RetainedImportPlan;
-  proposal?: { recipeRefs?: WorkbookRecipeRef[] };
+  proposal?: Partial<ProvenWorkbookProposal>;
+  unifiedSalesRequired?: true;
   revision?: string;
   design?: WorkbookDesignReview;
 }
@@ -124,6 +126,97 @@ function approvedRecipes(
   );
 }
 
+function approvedSalesProjection(
+  review: ProvenWorkbookProposal['review'] | undefined,
+  names: NonNullable<RetainedImportPlan['engineNames']>,
+  applied: ReadonlyMap<ImportCard, VersionRecord[]>,
+  final: VersionRecord,
+) {
+  const sales = review?.unifiedSales;
+  if (review?.projection !== 'unified-sale-v1' || !sales) throw inconsistent();
+  const stock = names.tables[review.stock.table];
+  const staging = sales.sourceTables.map((key) => names.tables[key]?.model);
+  const cards = [...applied.keys()];
+  const versionOf = (card: ImportCard | undefined) =>
+    card ? applied.get(card)?.at(-1)?.version : undefined;
+  const seedOf = (model: string) => {
+    const card = cards.find((item) => item.model === model);
+    let rows = 0;
+    let loadedAt = 0;
+    for (const version of (card && applied.get(card)) || []) {
+      for (const step of version.migration?.steps ?? []) {
+        if (step.op === 'loadRecords' && step.command.model === model) {
+          rows += step.command.rows.length;
+          loadedAt = version.version;
+        }
+      }
+    }
+    return { rows, loadedAt, version: versionOf(card) };
+  };
+  const sale = seedOf(review.saleModel);
+  const line = seedOf(review.lineModel);
+  const postingVersion = versionOf(
+    cards.find(({ postingModel }) => postingModel === review.saleModel),
+  );
+  const reportVersion = versionOf(
+    cards.find(({ report }) => report === sales.revenueReport),
+  );
+  const posting = final.definition.salePosting;
+  const report = final.definition.reports?.[sales.revenueReport];
+  const navigation = final.definition.experience?.navigation ?? [];
+  if (
+    !stock ||
+    !cards.some(({ model }) => model === stock.model) ||
+    !cards.some(({ experience }) => experience) ||
+    !sales.sourceTables.includes(review.history.table) ||
+    staging.some(
+      (name) =>
+        !name ||
+        !cards.some(({ model }) => model === name) ||
+        !navigation.some(({ model, internal }) => model === name && internal),
+    ) ||
+    !navigation.some(
+      ({ model, visible }) => model === review.saleModel && visible,
+    ) ||
+    !navigation.some(
+      ({ model, internal }) => model === review.lineModel && internal,
+    ) ||
+    sale.version === undefined ||
+    line.version === undefined ||
+    postingVersion === undefined ||
+    reportVersion === undefined ||
+    !sale.loadedAt ||
+    !line.loadedAt ||
+    sale.rows !== sales.sales ||
+    line.rows !== sales.items ||
+    postingVersion <= Math.max(sale.loadedAt, line.loadedAt) ||
+    posting?.sale.model !== review.saleModel ||
+    posting.line.model !== review.lineModel ||
+    posting.stock.model !== stock.model ||
+    posting.stock.onHand !== stock.fields[review.stock.onHand] ||
+    report?.spec.source !== review.saleModel ||
+    !report.spec.measures.some(
+      ({ fn, field }) => fn === 'sum' && field === posting.sale.gross,
+    )
+  )
+    throw inconsistent();
+  return {
+    version: 1,
+    grouping: sales.grouping,
+    sourceTables: sales.sourceTables,
+    sales: sales.sales,
+    items: sales.items,
+    revenue: review.history.revenue,
+    money: review.money,
+    engine: {
+      sale: { model: review.saleModel, version: sale.version },
+      line: { model: review.lineModel, version: line.version },
+      posting: { version: postingVersion },
+      revenue: { report: sales.revenueReport, version: reportVersion },
+    },
+  };
+}
+
 /** Runs on the exact transaction that points the app to the committed versions. */
 export async function saveApprovedImports(
   db: DatabaseInterface,
@@ -134,9 +227,10 @@ export async function saveApprovedImports(
 ): Promise<void> {
   const { owner, batchId, generation, digest, engineDigest, versions } =
     publication;
+  const final = records.at(-1);
   if (
     versions.length !== records.length ||
-    records.at(-1)?.version !== current ||
+    final?.version !== current ||
     !versions.every(({ version }, i) => version === records[i].version)
   )
     throw inconsistent();
@@ -161,6 +255,7 @@ export async function saveApprovedImports(
       proof,
       plan,
       proposal,
+      unifiedSalesRequired,
       revision,
       design,
     } = JSON.parse(row.detail) as ImportProofDetail;
@@ -236,6 +331,10 @@ export async function saveApprovedImports(
       : undefined;
     const experience = experienceVersion?.definition.experience;
     if (experienceCard && (!design || !experience)) throw inconsistent();
+    const salesProjection =
+      unifiedSalesRequired || proposal?.review?.projection === 'unified-sale-v1'
+        ? approvedSalesProjection(proposal?.review, engineNames, applied, final)
+        : undefined;
     const mapping = JSON.stringify({
       format: 1,
       planVersion: checked.version,
@@ -245,12 +344,13 @@ export async function saveApprovedImports(
         design && {
           proposal: design.design,
           history: design.history,
-          experience: records.at(-1)?.definition.experience,
+          experience: final.definition.experience,
           cardId: experienceCard.id,
           version: experienceVersion?.version,
         },
       tables,
       reports,
+      salesProjection,
       recipeRefs: approvedRecipes(proposal?.recipeRefs, cards),
       publication: {
         draftId,
