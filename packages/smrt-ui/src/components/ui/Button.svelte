@@ -163,6 +163,7 @@ function handleClick(event: MouseEvent) {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-button__root {
+    --smrt-button-size-min: var(--smrt-control-height);
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
@@ -178,6 +179,7 @@ function handleClick(event: MouseEvent) {
     pointer-events: none;
   }
   .smrt-button__sm {
+    --smrt-button-size-min: var(--smrt-control-height-small);
     padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) var(--smrt-spacing-3);
   }
   .smrt-button__md {
@@ -214,9 +216,9 @@ function handleClick(event: MouseEvent) {
     cursor: not-allowed;
     pointer-events: none;
   }
-  @media (max-width: 48rem) {
+  @media (pointer: coarse) {
     .smrt-button__root {
-      min-block-size: 2.75rem;
+      --smrt-button-responsive-min: var(--smrt-compact-control-target-min);
     }
   }
   .smrt-button__root[data-density='touch'] {
@@ -226,11 +228,12 @@ function handleClick(event: MouseEvent) {
     --smrt-button-target-min: 0px;
   }
   .smrt-button__root {
-    min-height: max(var(--smrt-control-height), var(--smrt-button-target-min, var(--smrt-control-target-min)));
+    min-height: max(
+      var(--smrt-button-size-min),
+      var(--smrt-button-responsive-min, 0rem),
+      var(--smrt-button-target-min, var(--smrt-control-target-min))
+    );
     min-width: var(--smrt-button-target-min, var(--smrt-control-target-min));
-  }
-  .smrt-button__root.smrt-button__sm {
-    min-height: max(var(--smrt-control-height-small), var(--smrt-button-target-min, var(--smrt-control-target-min)));
   }
 }
 @layer smrt.theme {

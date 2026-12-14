@@ -292,8 +292,11 @@ export function generateBaselineVariables(
     [`${prefix}-control-weight`]: controls.weight,
     [`${prefix}-control-border`]: controls.border,
     [`${prefix}-control-padding-scale`]: '1',
+    [`${prefix}-compact-control-target-min`]: '0px',
     // Neutral table and shell geometry; components may consume these defaults
     // without knowing which density/preset selected them.
+    [`${prefix}-card-padding-scale`]: '1',
+    [`${prefix}-nav-item-size`]: '2.25rem',
     [`${prefix}-table-cell-padding-block`]: `var(${prefix}-spacing-3)`,
     [`${prefix}-table-row-min-height`]: '0px',
     [`${prefix}-shell-header-size`]: '3.5rem',
@@ -339,10 +342,16 @@ export function generateDensityVariables(
   prefix = '--smrt',
 ): Record<string, string> {
   if (density !== 'compact') return {};
-  return Object.fromEntries(
+  const variables = Object.fromEntries(
     Object.entries(compactDensityScale).map(([key, value]) => [
       `${prefix}-${key}`,
       value,
     ]),
   );
+  for (const role of ['body-large', 'body-medium']) {
+    const type = `${prefix}-typography-${role}`;
+    variables[`${type}-font`] =
+      `var(${type}-weight) var(${type}-size)/var(${type}-line-height) var(${type}-font-family)`;
+  }
+  return variables;
 }

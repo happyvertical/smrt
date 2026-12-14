@@ -817,6 +817,9 @@ $effect(() => {
     background-color: var(--smrt-color-background);
     font-family: var(--smrt-font-family);
   }
+  .smrt-theme-provider__root[data-density='compact']:not(.smrt-theme-provider__no-paint) {
+    font-size: var(--smrt-typography-body-large-size);
+  }
   .smrt-theme-provider__root.smrt-theme-provider__no-paint {
     color: inherit;
     background-color: transparent;

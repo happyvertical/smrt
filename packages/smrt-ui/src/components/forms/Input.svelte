@@ -233,9 +233,9 @@ export function getElement(): HTMLInputElement | null {
   .smrt-input__root:disabled {
     cursor: not-allowed;
   }
-  @media (max-width: 48rem) {
+  @media (pointer: coarse) {
     .smrt-input__root {
-      min-height: 2.75rem;
+      --smrt-input-responsive-min: var(--smrt-compact-control-target-min);
     }
   }
   .smrt-input__root[data-density='touch'] {
@@ -245,7 +245,11 @@ export function getElement(): HTMLInputElement | null {
     --smrt-input-target-min: 0px;
   }
   .smrt-input__root {
-    min-height: max(var(--smrt-control-height), var(--smrt-input-target-min, var(--smrt-control-target-min)));
+    min-height: max(
+      var(--smrt-control-height),
+      var(--smrt-input-responsive-min, 0rem),
+      var(--smrt-input-target-min, var(--smrt-control-target-min))
+    );
   }
 }
 @layer smrt.theme {
