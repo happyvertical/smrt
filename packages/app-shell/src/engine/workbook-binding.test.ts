@@ -460,6 +460,10 @@ describe('workbook catalog and binding', () => {
         path: 'source.currencyConflict',
       }),
     );
+    header.cells.set('C3', { type: 'text', value: ' usd ' });
+    expect(() => lower(intent.history)).toThrow(
+      expect.objectContaining({ path: 'source.currencyConflict' }),
+    );
     expect(lower(intent.history, false).design.history.kind).toBe('receipts');
     const separate = lower({ kind: 'rows', region: lines.id });
     expect(separate.design.history).toEqual({ kind: 'rows' });

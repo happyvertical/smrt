@@ -761,7 +761,9 @@ export function lowerWorkbookBindings(
               isWorkbookCurrencyLabel(label, { includeQualified: true }) &&
               catalogColumnCells(catalog, id).some((cell) => {
                 const code =
-                  typeof cell?.value === 'string' ? cell.value.trim() : '';
+                  typeof cell?.value === 'string'
+                    ? cell.value.trim().toUpperCase()
+                    : '';
                 return isWorkbookCurrencyCode(code) && code !== currency;
               }),
           ),
