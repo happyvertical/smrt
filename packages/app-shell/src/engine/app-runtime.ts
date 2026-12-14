@@ -123,6 +123,7 @@ import {
   parseSaleSubmission,
   postStoredSale,
   readSaleHead,
+  rewriteSaleSchemaField,
   type SalePostingResult,
   saleDefinitionKey,
   syncSaleGuards,
@@ -318,14 +319,15 @@ export class AppRuntime {
         : undefined;
     const changedSale =
       saleDefinitionKey(previousSale) !== saleDefinitionKey(sale);
-    if (
-      previousSale &&
-      changedSale &&
-      (await hasStoredSaleResult(this.db, previousSale))
-    )
-      throw new AppError(
-        'The sale posting setup cannot change after a sale is posted.',
-      );
+    const prepareSaleChange = async (tx: Handle) => {
+      if (!previousSale || !changedSale) return;
+      // Acquire the SQLite write lock before checking for a posted result.
+      await syncSaleGuards(tx, undefined, previousSale);
+      if (await hasStoredSaleResult(tx, previousSale))
+        throw new AppError(
+          'The sale posting setup cannot change after a sale is posted.',
+        );
+    };
     // Undo (a downward migration) restores what the app already held, so it
     // is exempt (engine.md, per-app caps); only forward changes are held.
     if (this.caps && migration?.direction !== 'down')
@@ -348,8 +350,7 @@ export class AppRuntime {
       );
       await this.tx(async (tx: Handle) =>
         withCallerOwnedDatabaseTransaction(tx, async () => {
-          if (previousSale && changedSale)
-            await syncSaleGuards(tx, undefined, previousSale);
+          await prepareSaleChange(tx);
           await this.backfillTenant(tx);
           await tx.query(this.dialect.archiveTableDDL);
           if (
@@ -375,10 +376,25 @@ export class AppRuntime {
               ['loadRecords', 'extractModel', 'mergeRecords'].includes(s.op),
             );
           const before = grows ? await this.caps?.counts(tx, true) : undefined;
-          for (const step of ordered)
-            statements.push(
-              ...(await this.runStep(tx, step, migration as Migration)),
-            );
+          for (const step of ordered) {
+            const run = () => this.runStep(tx, step, migration as Migration);
+            const rewrite =
+              previousSale &&
+              !changedSale &&
+              (step.op === 'convertColumn' ||
+                step.op === 'calculation' ||
+                (step.op === 'dropColumn' && migration?.direction === 'down'));
+            const sql = rewrite
+              ? await rewriteSaleSchemaField(
+                  tx,
+                  previousSale,
+                  step.table,
+                  step.column,
+                  run,
+                )
+              : await run();
+            statements.push(...sql);
+          }
           if (before) await this.caps?.checkGrowth(before, tx);
           await this.checkColumns(tx);
           statements.push(...(await this.plan(tx, true)));
@@ -399,11 +415,12 @@ export class AppRuntime {
     );
     if (changedSale && !needed)
       await this.tx(async (tx) => {
+        await prepareSaleChange(tx);
         if (sale && (await hasStoredSaleResult(tx, sale)))
           throw new AppError(
             'Sale posting needs empty gross and request fields.',
           );
-        await syncSaleGuards(tx, sale, previousSale);
+        await syncSaleGuards(tx, sale);
       });
     for (const [k, v] of [
       ['version', String(this.version)],
@@ -594,6 +611,17 @@ export class AppRuntime {
       if (run) for (const s of statements) await h.query(s);
       out.push(...statements);
       if (!run && statements.length) break; // enough to know there is work
+    }
+    const sale = this.def.salePosting?.sale;
+    if (sale && (run || !out.length)) {
+      const table = tableFor(sale.model);
+      const request = snake(sale.request);
+      // The request fingerprint is stored even when the model hides it.
+      if (!(await this.existingColumns(h, table))?.includes(request)) {
+        const sql = `ALTER TABLE ${q(table)} ADD COLUMN ${q(request)} TEXT`;
+        if (run) await h.query(sql);
+        out.push(sql);
+      }
     }
     return out;
   }

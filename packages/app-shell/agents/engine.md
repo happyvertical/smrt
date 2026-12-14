@@ -767,7 +767,11 @@ one bundle (`format: 2`), so a desktop app moves to a hosted one and back.
   draft side schemas.
 - **Import is idempotent and resumable.** SQLite: builds `<dataDir>.import-<digest>`,
   starts the engine on it, fills it, verifies counts and digests, then renames
-  `app.db` into place. PostgreSQL: the engine builds the empty tables in the
+  `app.db` into place. For local sale posting, the staged row transaction checks
+  posted totals against their lines and product references, then reinstalls the
+  sale guards before commit. The restored stock counts come from the backup.
+  Nonbinding field rewrites on posted sales use a scoped update-guard change
+  inside the schema transaction. PostgreSQL: the engine builds the empty tables in the
   host's schema (which the host provisioned, empty or holding only the empty
   tables of an interrupted import), then ONE transaction (holding the app claim)
   inserts every row, advances the `_archive` identity and verifies counts and

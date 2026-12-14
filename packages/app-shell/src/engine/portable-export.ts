@@ -26,6 +26,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { openAppDatabase } from './app-runtime.ts';
 import {
   type AppClaim,
@@ -66,6 +67,7 @@ import {
 import { EngineError } from './errors.ts';
 import { AppHost } from './host.ts';
 import { tenantFor } from './principal.ts';
+import { syncSaleGuards, validateRestoredSales } from './sale-posting.ts';
 import { MemoryVersionStore, type VersionRecord } from './store.ts';
 
 export type { ColumnFamily, PortableColumn } from './db/portable.ts';
@@ -385,6 +387,21 @@ function packTable(t: TableData): PortableUserAppTable {
   };
 }
 
+async function inSqliteDatabase<T>(
+  dataDir: string,
+  mode: 'read' | 'write',
+  fn: (tx: DatabaseInterface) => Promise<T>,
+): Promise<T> {
+  const h = await openAppDatabase(dataDir);
+  try {
+    // Foreign keys off needs to be outside the transaction.
+    if (mode === 'write') await sqlite.foreignKeysOff(h);
+    return await h.transaction(fn);
+  } finally {
+    await (h as { close?: () => Promise<void> }).close?.();
+  }
+}
+
 /** Run `fn` in one transaction on the app's database. */
 async function inDatabase<T>(
   dataDir: string,
@@ -400,16 +417,8 @@ async function inDatabase<T>(
    */
   claim?: AppClaim,
 ): Promise<T> {
-  if (database.kind === 'sqlite') {
-    const h = await openAppDatabase(dataDir);
-    try {
-      // Foreign keys off needs to be outside the transaction.
-      if (mode === 'write') await sqlite.foreignKeysOff(h);
-      return await h.transaction((tx: unknown) => fn(sqlitePortable(tx)));
-    } finally {
-      await (h as { close?: () => Promise<void> }).close?.();
-    }
-  }
+  if (database.kind === 'sqlite')
+    return inSqliteDatabase(dataDir, mode, (tx) => fn(sqlitePortable(tx)));
   assertDatabaseConfig(database);
   const work = async (tx: any) => {
     await scopeForPortable(tx, database.schema);
@@ -960,7 +969,17 @@ async function importSqlite(
     // The engine builds the current tables exactly as on any start; the rows
     // then go in on top.
     await startEngine(stage, SQLITE, bundle);
-    await inDatabase(stage, SQLITE, 'write', (db) => populate(db, bundle));
+    await inSqliteDatabase(stage, 'write', async (tx) => {
+      const sale = bundle.definition.salePosting;
+      if (sale) await syncSaleGuards(tx, undefined, sale);
+      await populate(sqlitePortable(tx), bundle);
+      if (sale) {
+        // Restore historical results from the snapshot without posting again.
+        // This transaction commits the rows and their guards together.
+        await validateRestoredSales(tx, sale);
+        await syncSaleGuards(tx, sale);
+      }
+    });
     await options.onPhase?.('staged');
     const staged = await verifyUserApp({ dataDir: stage, bundle });
     if (!staged.ok)

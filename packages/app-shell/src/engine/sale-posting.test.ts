@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
+import { openAppDatabase } from './app-runtime.ts';
 import {
   AppHost,
   appPermissionSlugs,
   type Command,
+  checkUserAppBundle,
   enginePrincipal,
+  exportUserApp,
+  importUserApp,
   MemoryVersionStore,
   type SalePostingDef,
+  verifyUserApp,
 } from './index.ts';
 import { onPglite } from './pglite-env.ts';
 
@@ -82,6 +87,7 @@ beforeAll(async () => {
       product: { type: 'reference', ref: 'Product', required: true },
       quantity: { type: 'integer', required: true },
       unitPrice: { type: 'money', required: true, money },
+      memo: { type: 'text' },
     },
   });
   if (onPglite) return;
@@ -297,5 +303,180 @@ describe.skipIf(onPglite)('local sale posting', () => {
     expect(await stock(a)).toBe(8);
     expect(await stock(b)).toBe(1);
     expect(await host.list(owner(), 'SaleLine')).toHaveLength(initialLines + 2);
+  });
+
+  it('restores posted sales, their replay identity, and stock from a complete backup', async () => {
+    const a = await createProduct(10);
+    const b = await createProduct(8);
+    const input = {
+      id: randomUUID(),
+      data: { name: 'Portable' },
+      lines: [
+        { product: a, quantity: 2, unitPrice: 500 },
+        { product: b, quantity: 1, unitPrice: 800 },
+      ],
+    };
+    const draft = await makeDraft([[a, 0, 500]]);
+    await host.createPostedSale(owner(), input);
+    const lines = (await host.list(owner(), 'SaleLine')).filter(
+      (line) => line.sale === input.id,
+    );
+    const versions = await store.list();
+    const bundle = JSON.parse(
+      JSON.stringify(await exportUserApp({ dataDir: dir, versions })),
+    );
+    const target = `${dir}-restore`;
+    const corrupt = `${dir}-invalid`;
+    try {
+      expect(await importUserApp({ dataDir: target, bundle })).toMatchObject({
+        status: 'imported',
+      });
+      expect((await verifyUserApp({ dataDir: target, bundle })).ok).toBe(true);
+      expect(await importUserApp({ dataDir: target, bundle })).toMatchObject({
+        status: 'already-imported',
+      });
+      const restored = await AppHost.open(target, { store });
+      try {
+        const principal = hostOwner(restored);
+        await expect(
+          restored.createPostedSale(principal, input),
+        ).resolves.toEqual({
+          id: input.id,
+          gross: 1800,
+          alreadyPosted: true,
+        });
+        await expect(
+          restored.createPostedSale(principal, {
+            ...input,
+            data: { name: 'Different' },
+          }),
+        ).rejects.toThrow(/different details/);
+        expect(await restored.get(principal, 'Product', a)).toMatchObject({
+          onHand: 8,
+        });
+        expect(await restored.get(principal, 'Product', b)).toMatchObject({
+          onHand: 7,
+        });
+        expect(await restored.get(principal, 'Sale', draft.sale)).toMatchObject(
+          { gross: null },
+        );
+        expect(
+          await restored.get(principal, 'SaleLine', draft.lines[0]),
+        ).toMatchObject({ quantity: 0 });
+        for (const line of lines)
+          expect(
+            await restored.get(principal, 'SaleLine', String(line.id)),
+          ).toEqual(line);
+        await expect(
+          restored.update(principal, 'Sale', input.id, { name: 'Changed' }),
+        ).rejects.toThrow(/read-only/);
+        await expect(
+          restored.update(principal, 'SaleLine', String(lines[0].id), {
+            memo: 'Changed',
+          }),
+        ).rejects.toThrow(/read-only/);
+        await expect(restored.remove(principal, 'Product', a)).rejects.toThrow(
+          /read-only/,
+        );
+      } finally {
+        await restored.close();
+      }
+
+      // A recomputed digest can establish consistency of the bundle bytes,
+      // but it cannot certify that a posted total agrees with its lines.
+      const db = await openAppDatabase(target);
+      try {
+        await db.query('DROP TRIGGER _app_sale_header_update');
+        await db.query('UPDATE u_sales SET gross = 1 WHERE id = ?', [input.id]);
+      } finally {
+        await db.close();
+      }
+      const inconsistent = await exportUserApp({ dataDir: target, versions });
+      expect(checkUserAppBundle(inconsistent)).toEqual([]);
+      await expect(
+        importUserApp({ dataDir: corrupt, bundle: inconsistent }),
+      ).rejects.toThrow(/posted sale total/i);
+      expect(existsSync(join(corrupt, 'app.db'))).toBe(false);
+      expect(await importUserApp({ dataDir: corrupt, bundle })).toMatchObject({
+        status: 'imported',
+      });
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+      rmSync(corrupt, { recursive: true, force: true });
+    }
+  });
+
+  it('applies and undoes nonbinding schema rewrites without opening posted rows to ordinary writes', async () => {
+    const product = await createProduct(5);
+    const {
+      sale,
+      lines: [line],
+    } = await makeDraft([[product, 2, 500]]);
+    await host.update(owner(), 'Sale', sale, { name: '123' });
+    await host.update(owner(), 'SaleLine', line, { memo: 'Old memo' });
+    await host.postSale(owner(), sale);
+
+    await execute({
+      type: 'changeFieldType',
+      model: 'Sale',
+      field: 'name',
+      to: { type: 'integer' },
+    });
+    expect(await host.get(owner(), 'Sale', sale)).toMatchObject({
+      name: 123,
+      gross: 1000,
+    });
+    await execute({ type: 'removeField', model: 'SaleLine', field: 'memo' });
+    await execute({ type: 'undo' });
+    expect(await host.get(owner(), 'SaleLine', line)).toMatchObject({
+      id: line,
+      sale,
+      product,
+      unitPrice: 500,
+      quantity: 2,
+      memo: 'Old memo',
+    });
+    const version = host.version;
+    await expect(
+      execute({
+        type: 'changeFieldType',
+        model: 'SaleLine',
+        field: 'quantity',
+        to: { type: 'number' },
+      }),
+    ).rejects.toThrow();
+    expect(host.version).toBe(version);
+
+    // Stop a trusted conversion after it archives values and adds its
+    // temporary column. The transaction must roll back the DDL and guards.
+    const db = await openAppDatabase(dir);
+    try {
+      await db.query(`CREATE TRIGGER force_sale_rewrite_failure
+        BEFORE UPDATE OF name__new ON u_sales
+        BEGIN SELECT RAISE(ABORT, 'forced sale rewrite failure'); END`);
+    } finally {
+      await db.close();
+    }
+    await expect(
+      execute({
+        type: 'changeFieldType',
+        model: 'Sale',
+        field: 'name',
+        to: { type: 'text' },
+      }),
+    ).rejects.toThrow(/forced sale rewrite failure/);
+    expect(host.version).toBe(version);
+    expect(await store.current()).toBe(version);
+    expect(await host.get(owner(), 'Sale', sale)).toMatchObject({
+      name: 123,
+      gross: 1000,
+    });
+    expect(await stock(product)).toBe(3);
+    await expect(
+      host.update(owner(), 'Sale', sale, { name: 234 }),
+    ).rejects.toThrow(/read-only/);
+    await expect(
+      host.update(owner(), 'SaleLine', line, { memo: 'New memo' }),
+    ).rejects.toThrow(/read-only/);
   });
 });

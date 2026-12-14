@@ -200,6 +200,42 @@ export async function syncSaleGuards(
   );
 }
 
+/** Engine schema steps can rewrite an unrelated field on a posted row.
+ * Run on the migration transaction's handle; leave all other guards in place. */
+export async function rewriteSaleSchemaField<T>(
+  db: DatabaseInterface,
+  binding: SalePostingDef,
+  tableName: string,
+  column: string,
+  rewrite: () => Promise<T>,
+): Promise<T> {
+  const { sale, line, stock } = binding;
+  const isHeader = tableName === tableFor(sale.model);
+  const isLine = tableName === tableFor(line.model);
+  const fields = isHeader
+    ? [sale.gross, sale.request]
+    : isLine
+      ? [line.sale, line.product, line.quantity, line.unitPrice]
+      : tableName === tableFor(stock.model)
+        ? [stock.onHand]
+        : [];
+  if (fields.some((name) => snake(name) === column)) {
+    if (await hasStoredSaleResult(db, binding))
+      throw new AppError(
+        'Fields used for sale posting cannot be rewritten after a sale is posted.',
+      );
+    return rewrite();
+  }
+  if (!isHeader && !isLine) return rewrite();
+
+  const name = isHeader ? 'header_update' : 'line_update';
+  await db.query(`DROP TRIGGER IF EXISTS ${TRIGGER_PREFIX}${name}`);
+  // On failure the migration rolls back, including the trigger drop.
+  const result = await rewrite();
+  await syncSaleGuards(db, binding);
+  return result;
+}
+
 export async function hasStoredSaleResult(
   db: DatabaseInterface,
   binding: SalePostingDef,
@@ -290,6 +326,75 @@ export async function readSaleHead(
     | undefined;
 }
 
+function saleTotals(rows: Row[]) {
+  if (!rows.length || rows.length > MAX_SALE_LINES)
+    throw new AppError(`A sale needs 1 to ${MAX_SALE_LINES} saved sale lines.`);
+  let gross = 0;
+  const needs = new Map<string, number>();
+  for (const row of rows) {
+    const { product, quantity, unitPrice } = parseLine(row);
+    const needed = (needs.get(product) ?? 0) + quantity;
+    gross += quantity * unitPrice;
+    if (!Number.isSafeInteger(needed) || !Number.isSafeInteger(gross))
+      throw new AppError(
+        'The sale total or product quantity exceeds the exact whole-number range.',
+      );
+    needs.set(product, needed);
+  }
+  return { gross, needs };
+}
+
+/** Validate the posted subset of a populated, isolated restore before publishing it. */
+export async function validateRestoredSales(
+  db: DatabaseInterface,
+  binding: SalePostingDef,
+): Promise<void> {
+  const { sale, line, stock } = binding;
+  const { rows } = await db.query(
+    `SELECT h.id AS id, h.${col(sale.gross)} AS gross,
+      h.${col(sale.request)} AS fingerprint, l.id AS line_id,
+      l.${col(line.product)} AS product, l.${col(line.quantity)} AS quantity,
+      l.${col(line.unitPrice)} AS "unitPrice", s.id AS stock_id
+     FROM ${table(sale.model)} h
+     LEFT JOIN ${table(line.model)} l ON l.${col(line.sale)} = h.id
+     LEFT JOIN ${table(stock.model)} s ON s.id = l.${col(line.product)}
+     WHERE h.${col(sale.gross)} IS NOT NULL OR NULLIF(h.${col(sale.request)}, '') IS NOT NULL
+     ORDER BY h.id`,
+  );
+  let current: Row | undefined;
+  let lines: Row[] = [];
+  const verifyTotal = () => {
+    if (current && saleTotals(lines).gross !== current.gross)
+      throw new AppError('The backup has an inconsistent posted sale total.');
+  };
+  for (const row of rows) {
+    if (!current || row.id !== current.id) {
+      verifyTotal();
+      current = row;
+      lines = [];
+      if (
+        typeof row.id !== 'string' ||
+        !row.id ||
+        !positiveInteger(row.gross) ||
+        (row.fingerprint !== null &&
+          (typeof row.fingerprint !== 'string' ||
+            !/^[0-9a-f]{64}$/.test(row.fingerprint)))
+      )
+        throw new AppError('The backup has an invalid posted sale header.');
+    }
+    if (typeof row.line_id !== 'string' || !row.line_id || !row.stock_id)
+      throw new AppError(
+        'The backup has a posted sale without saved lines or products.',
+      );
+    if (lines.length === MAX_SALE_LINES)
+      throw new AppError(
+        `A sale needs 1 to ${MAX_SALE_LINES} saved sale lines.`,
+      );
+    lines.push(row);
+  }
+  verifyTotal();
+}
+
 export async function postStoredSale(
   db: DatabaseInterface,
   binding: SalePostingDef,
@@ -304,20 +409,7 @@ export async function postStoredSale(
       WHERE ${col(line.sale)} = ? LIMIT ?`,
     [id, MAX_SALE_LINES + 1],
   );
-  if (!result.rows.length || result.rows.length > MAX_SALE_LINES)
-    throw new AppError(`A sale needs 1 to ${MAX_SALE_LINES} saved sale lines.`);
-  let gross = 0;
-  const needs = new Map<string, number>();
-  for (const row of result.rows) {
-    const { product, quantity, unitPrice } = parseLine(row);
-    const needed = (needs.get(product) ?? 0) + quantity;
-    gross += quantity * unitPrice;
-    if (!Number.isSafeInteger(needed) || !Number.isSafeInteger(gross))
-      throw new AppError(
-        'The sale total or product quantity exceeds the exact whole-number range.',
-      );
-    needs.set(product, needed);
-  }
+  const { gross, needs } = saleTotals(result.rows);
   for (const [product, quantity] of needs) {
     const read = await db.query(
       `SELECT ${col(stock.onHand)} AS quantity FROM ${table(stock.model)} WHERE id = ?`,
