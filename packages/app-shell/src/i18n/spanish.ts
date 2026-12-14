@@ -3,6 +3,14 @@ export const spanishMessages = {
   'app_shell.workbook_design.title': 'Aplicación propuesta',
   'app_shell.workbook_design.keep_history_rows':
     'Mantener separadas las filas históricas',
+  'app_shell.workbook_design.operation_choices': 'Tareas que puedes añadir',
+  'app_shell.workbook_design.operation_help':
+    'Elige una tarea para reconstruir la propuesta y revisarla.',
+  'app_shell.workbook_design.operation_sale': 'Registrar una venta',
+  'app_shell.workbook_design.operation_sale_sources':
+    'Configura las ventas futuras con {source} y {target}.',
+  'app_shell.workbook_design.operation_related': 'Añadir {source} a {target}',
+  'app_shell.workbook_design.revising': 'Reconstruyendo la propuesta…',
   'app_shell.workbook_design.designing': 'Diseñando tu aplicación',
   'app_shell.workbook_design.binding': 'Asignando datos del libro de cálculo',
   'app_shell.workbook_design.previous':

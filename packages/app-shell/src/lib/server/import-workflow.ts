@@ -90,6 +90,7 @@ import {
   workbookBindingsSchema,
   workbookIntentSchema,
 } from '../../engine/workbook-intent.ts';
+import { deriveWorkbookOperationChoices } from '../../engine/workbook-operation-choices.ts';
 import {
   type ProvenWorkbookProposal,
   prepareWorkbookProposal,
@@ -274,6 +275,16 @@ interface AcceptedIntent extends BoundIntent {
 }
 
 const keepHistoryRows = 'keep-history-rows';
+const operationChoicePattern = /^[a-f0-9]{64}$/;
+const operationRefusal =
+  'The selected operation could not be verified for this workbook. Your workbook is saved. Try again or describe the operation you want.';
+
+type OperationChoice = {
+  id: string;
+  kind: 'sale' | 'related';
+  sourceLabel: string;
+  targetLabel: string;
+};
 
 type RevisionInput = {
   sourceDigest: string;
@@ -281,8 +292,9 @@ type RevisionInput = {
 } & (
   | { note: string; intent?: WorkbookIntent; choice?: never }
   | {
-      choice: typeof keepHistoryRows;
+      choice: string;
       forced: BoundIntent;
+      bindingsDigest?: string;
       note?: never;
       intent?: never;
     }
@@ -295,6 +307,7 @@ interface Detail {
   /** Bound to the exact bytes from upload through every retry and revision. */
   uploadedDigest?: string;
   acceptedIntent?: AcceptedIntent;
+  operationChoices?: OperationChoice[];
   planningPhase?: PlanningPhase;
   findings?: Finding[];
   proof?: RunImportResult;
@@ -421,6 +434,11 @@ function safePlanningNote(detail: Detail): Pick<Detail, 'note' | 'noteReason'> {
           : safeImportPlanFailure(detail.noteReason),
     };
   if (detail.reason === 'plan') {
+    if (
+      detail.revisionInput?.choice &&
+      detail.revisionInput.choice !== keepHistoryRows
+    )
+      return { note: operationRefusal, noteReason: undefined };
     const formula = planRefusal('calculated');
     return {
       note:
@@ -1236,12 +1254,14 @@ export function createShellImportService(options: ShellImportOptions) {
     id: row.ownerId,
     tenantId: row.tenantId,
   });
-  const readV2Run = (database: DatabaseInterface, row: AppImport, id: string) =>
-    getAiRun(database, id, {
+  const v2Scope = (row: AppImport) =>
+    ({
       tenantId: row.tenantId,
       ownerId: row.ownerId,
       type: WORKFLOW_RUN_TYPE,
-    });
+    }) as const;
+  const readV2Run = (database: DatabaseInterface, row: AppImport, id: string) =>
+    getAiRun(database, id, v2Scope(row));
   async function stageBook(row: AppImport) {
     const bytes = await readFile(file(row.id as string));
     const sourceDigest = digest(bytes);
@@ -1300,6 +1320,54 @@ export function createShellImportService(options: ShellImportOptions) {
     return checkedIntent(row, accepted, evidence);
   }
 
+  function operationCandidates(
+    accepted: AcceptedIntent,
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+  ) {
+    // Discovery is optional. A workbook that cannot produce alternative safe
+    // operations must still take its ordinary design and binding path.
+    try {
+      return deriveWorkbookOperationChoices(
+        evidence.catalog,
+        accepted.intent,
+      ).map(({ key, kind, sourceLabel, targetLabel, intent }) => ({
+        choice: {
+          id: digest(JSON.stringify([accepted, key, kind, intent])),
+          kind,
+          sourceLabel,
+          targetLabel,
+        },
+        intent,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  function selectedOperation(row: AppImport) {
+    const revision = details(row).revisionInput;
+    return revision?.choice && revision.choice !== keepHistoryRows
+      ? revision
+      : undefined;
+  }
+
+  function verifiedOperationBindings(
+    row: AppImport,
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+    intent: WorkbookIntent,
+  ) {
+    const revision = selectedOperation(row);
+    if (!revision) return;
+    const forced = checkedIntent(row, revision.forced, evidence);
+    if (JSON.stringify(forced) !== JSON.stringify(intent)) return;
+    const bindings = resolveVerifiedWorkbookBindings(evidence.catalog, intent);
+    if (
+      bindings &&
+      digest(JSON.stringify(bindings)) === revision.bindingsDigest
+    )
+      return bindings;
+  }
+
   /** Commit before the call-phase checkpoint. A replay returns the same intent marker. */
   async function keepIntent(
     row: AppImport,
@@ -1307,6 +1375,24 @@ export function createShellImportService(options: ShellImportOptions) {
     evidence: Awaited<ReturnType<typeof stageBook>>,
     intent: WorkbookIntent,
   ) {
+    const before = details(row);
+    if (!before.revision || !before.origin)
+      throw new AiRunClaimLostError(context.runContext.runId);
+    const accepted: AcceptedIntent = {
+      version: 1,
+      ownerId: row.ownerId,
+      tenantId: row.tenantId,
+      importId: row.id as string,
+      runId: context.runContext.runId,
+      revision: before.revision,
+      origin: before.origin,
+      sourceDigest: evidence.sourceDigest,
+      catalogDigest: evidence.catalogDigest,
+      intent,
+    };
+    const operationChoices = operationCandidates(accepted, evidence).map(
+      ({ choice }) => choice,
+    );
     const commit = writes.then(() =>
       withAiRunTransaction(db, async ({ db: transaction }) => {
         context.signal.throwIfAborted();
@@ -1327,7 +1413,6 @@ export function createShellImportService(options: ShellImportOptions) {
           throw new AiRunClaimLostError(runId);
         if (run.status !== 'running') throw aiRunStoppedError(run);
         const current = details(fresh);
-        const before = details(row);
         if (
           fresh.ownerId !== row.ownerId ||
           fresh.tenantId !== row.tenantId ||
@@ -1342,19 +1427,13 @@ export function createShellImportService(options: ShellImportOptions) {
         )
           throw new AiRunClaimLostError(runId);
         if (acceptedIntent(fresh, runId, evidence)) return;
-        const accepted: AcceptedIntent = {
-          version: 1,
-          ownerId: row.ownerId,
-          tenantId: row.tenantId,
-          importId: row.id as string,
-          runId,
-          revision: current.revision,
-          origin: current.origin,
-          sourceDigest: evidence.sourceDigest,
-          catalogDigest: evidence.catalogDigest,
-          intent,
-        };
-        fresh.detail = JSON.stringify({ ...current, acceptedIntent: accepted });
+        fresh.detail = JSON.stringify({
+          ...current,
+          acceptedIntent: accepted,
+          operationChoices: operationChoices.length
+            ? operationChoices
+            : undefined,
+        });
         await fresh.save();
       }),
     );
@@ -1457,6 +1536,8 @@ export function createShellImportService(options: ShellImportOptions) {
       diagnostics: [issue],
     };
   }
+  const refuseOperation = (row: AppImport, phase: PlanningPhase) =>
+    refuseStage(row, phase, operationRefusal, { repeat: false });
   const stagedDefinition: WorkflowDefinition = {
     key: V2_WORKFLOW_KEY,
     version: '1',
@@ -1471,15 +1552,24 @@ export function createShellImportService(options: ShellImportOptions) {
         expectedOutputTokens: stageOutputBudget.design,
         execute: async (context) => {
           const { row } = await workerRow(context);
+          const operation = selectedOperation(row);
           let evidence: Awaited<ReturnType<typeof stageBook>>;
+          let intent: WorkbookIntent | undefined;
           try {
             evidence = await stageBook(row);
+            if (acceptedIntent(row, context.runId, evidence))
+              return { accepted: true };
+            if (operation)
+              intent = checkedIntent(row, operation.forced, evidence);
           } catch (error) {
+            if (operation) return { operationUnverified: true };
             if (!(error instanceof WorkbookCatalogError)) throw error;
             return { unsupported: true };
           }
-          if (acceptedIntent(row, context.runId, evidence))
+          if (intent) {
+            await keepIntent(row, context, evidence, intent);
             return { accepted: true };
+          }
           const detail = details(row);
           const prior = detail.revisionInput;
           if (prior?.choice === keepHistoryRows) {
@@ -1518,6 +1608,11 @@ export function createShellImportService(options: ShellImportOptions) {
         check: async (output, context) => {
           const { row } = await workerRow(context);
           if (
+            (output as { operationUnverified?: boolean } | null)
+              ?.operationUnverified
+          )
+            return refuseOperation(row, 'design');
+          if (
             (output as { unsupported?: boolean } | null)?.unsupported === true
           ) {
             const result = await refuseStage(
@@ -1529,8 +1624,13 @@ export function createShellImportService(options: ShellImportOptions) {
           }
           if ((output as { accepted?: boolean } | null)?.accepted !== true)
             return refuseStage(row, 'design', stageResponseDiagnostic(output));
-          if (!acceptedIntent(row, context.runId, await stageBook(row)))
-            throw new Error('The checked app design could not be recovered.');
+          try {
+            if (!acceptedIntent(row, context.runId, await stageBook(row)))
+              throw new Error('The checked app design could not be recovered.');
+          } catch (error) {
+            if (selectedOperation(row)) return refuseOperation(row, 'design');
+            throw error;
+          }
           return { note: 'The app design was saved for workbook binding.' };
         },
       },
@@ -1542,6 +1642,9 @@ export function createShellImportService(options: ShellImportOptions) {
         expectedOutputTokens: stageOutputBudget.binding,
         execute: async (context) => {
           const { row } = await workerRow(context);
+          // A selected operation is checked afresh on each replay, before
+          // lowering can begin. Its checkpoint needs only a host marker.
+          if (selectedOperation(row)) return { verified: true };
           const evidence = await stageBook(row);
           const intent = acceptedIntent(row, context.runId, evidence);
           if (!intent)
@@ -1583,15 +1686,33 @@ export function createShellImportService(options: ShellImportOptions) {
         },
         check: async (output, context) => {
           const { row, guard } = await workerRow(context);
-          const evidence = await stageBook(row);
-          const intent = acceptedIntent(row, context.runId, evidence);
-          if (!intent)
-            throw new Error('The checked app design is unavailable.');
-          const { bindings: binding, verified } =
+          const operation = selectedOperation(row);
+          const { bindings: proposed, verified } =
             (output as { bindings?: unknown; verified?: true } | null) ?? {};
+          let evidence: Awaited<ReturnType<typeof stageBook>>;
+          let intent: WorkbookIntent;
+          let binding: unknown;
+          try {
+            evidence = await stageBook(row);
+            const accepted = acceptedIntent(row, context.runId, evidence);
+            if (!accepted)
+              throw new Error('The checked app design is unavailable.');
+            intent = accepted;
+            binding = operation
+              ? verifiedOperationBindings(row, evidence, intent)
+              : proposed;
+          } catch (error) {
+            if (operation) return refuseOperation(row, 'binding');
+            throw error;
+          }
           if (!binding)
-            return refuseStage(row, 'binding', stageResponseDiagnostic(output));
-          if (verified === true && details(row).planningPhase !== 'binding')
+            return operation
+              ? refuseOperation(row, 'binding')
+              : refuseStage(row, 'binding', stageResponseDiagnostic(output));
+          if (
+            (operation || verified) &&
+            details(row).planningPhase !== 'binding'
+          )
             await save(
               row,
               { stage: 'binding' },
@@ -1642,7 +1763,7 @@ export function createShellImportService(options: ShellImportOptions) {
               row,
               'binding',
               'The selected fields do not satisfy the workbook’s binding rules.',
-              { repeat: !verified },
+              { repeat: !operation && !verified },
             );
           }
           const ensureActive = async () => {
@@ -1656,7 +1777,7 @@ export function createShellImportService(options: ShellImportOptions) {
             evidence.sourceDigest,
             { ...mapping, sourceCaptions: evidence.catalog.captions },
           );
-          if (verified && result.repeat)
+          if ((operation || verified) && result.repeat)
             return { ...result, failure: result.note };
           return result;
         },
@@ -1814,6 +1935,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 ...accepted,
                 runId: pending.from,
               },
+              operationChoices: undefined,
             }
           : {}),
         proof: undefined,
@@ -1927,7 +2049,11 @@ export function createShellImportService(options: ShellImportOptions) {
         await save(
           row,
           { status: draft.status, stage: draft.status },
-          { revisionInput: undefined, acceptedIntent: undefined },
+          {
+            revisionInput: undefined,
+            acceptedIntent: undefined,
+            operationChoices: undefined,
+          },
         );
         return run;
       }
@@ -2018,18 +2144,83 @@ export function createShellImportService(options: ShellImportOptions) {
     row.status === 'review' && detail.proof?.ok === true;
   const isRecoverablePlan = (row: AppImport, detail: Detail) =>
     row.status === 'failed' && detail.reason === 'plan';
-  function canKeepHistoryRows(row: AppImport, detail: Detail) {
+  function acceptedReviewIntent(row: AppImport, detail: Detail) {
     const accepted = detail.acceptedIntent;
-    return (
+    if (
       detail.workflow === 2 &&
       !detail.revisionAdmission &&
       !detail.retry &&
       (isProvenReview(row, detail) || isRecoverablePlan(row, detail)) &&
-      accepted !== undefined &&
+      accepted &&
       accepted.runId === row.runId &&
-      accepted.intent?.history?.kind === 'receipts' &&
       matchesIntentIdentity(row, accepted)
+    )
+      return accepted;
+  }
+  function canKeepHistoryRows(row: AppImport, detail: Detail) {
+    return (
+      acceptedReviewIntent(row, detail)?.intent?.history?.kind === 'receipts'
     );
+  }
+  async function operationReviewCheckpoint(row: AppImport, detail: Detail) {
+    const run = await readV2Run(db, row, row.runId);
+    const completed = row.status === 'review';
+    if (
+      run?.definitionKey !== V2_WORKFLOW_KEY ||
+      run.definitionVersion !== stagedDefinition.version ||
+      run.status !== (completed ? 'done' : 'failed')
+    )
+      return false;
+    const checkpoint = await readAiRunCheckpoint(db, row.runId, v2Scope(row));
+    const state = checkpoint?.state;
+    const inputRef = `import:${row.id}${detail.revisionInput ? `:${detail.revision}` : ''}`;
+    return (
+      checkpoint?.definitionVersion === stagedDefinition.version &&
+      isWorkflowCheckpointState(state) &&
+      state.inputRef === inputRef &&
+      state.stepIndex === 1 &&
+      (state.outputs[0] as { accepted?: boolean } | null)?.accepted === true &&
+      state.approval === null &&
+      !state.approvals &&
+      (!completed ||
+        (state.phase === 'check' &&
+          state.pending === null &&
+          state.outputs.length === 2))
+    );
+  }
+  async function reviewOperationChoices(row: AppImport, owner: Principal) {
+    const detail = details(row);
+    if (!detail.operationChoices?.length || !acceptedReviewIntent(row, detail))
+      return undefined;
+    // Read the exact candidate and its batch under the queue used by Apply
+    // and revision. A stale poll cannot advertise a superseded selection.
+    return serializeWorkbookReview(owner, async () => {
+      const current = await latest(owner);
+      if (!current || current.id !== row.id || current.runId !== row.runId)
+        return undefined;
+      const fresh = details(current);
+      if (
+        fresh.revision !== detail.revision ||
+        (fresh.sourceDigest && fresh.sourceDigest !== fresh.uploadedDigest) ||
+        !acceptedReviewIntent(current, fresh) ||
+        !(await operationReviewCheckpoint(current, fresh)) ||
+        (current.status === 'review' &&
+          !(await workbookReviewBatch(
+            owner,
+            current.id as string,
+            current.draftId,
+          )))
+      )
+        return undefined;
+      return fresh.operationChoices?.map(
+        ({ id, kind, sourceLabel, targetLabel }) => ({
+          id,
+          kind,
+          sourceLabel,
+          targetLabel,
+        }),
+      );
+    }).catch(() => undefined);
   }
   function historyRowsIntent(
     accepted: AcceptedIntent,
@@ -2099,20 +2290,22 @@ export function createShellImportService(options: ShellImportOptions) {
     owner: Principal,
     input: Record<string, unknown>,
   ) => {
+    const choice = typeof input.choice === 'string' ? input.choice : '';
     if (
       typeof input.id !== 'string' ||
       typeof input.revision !== 'string' ||
       Object.keys(input).length !== 3 ||
       Object.hasOwn(input, 'choice') === Object.hasOwn(input, 'note') ||
-      (Object.hasOwn(input, 'choice') && input.choice !== keepHistoryRows)
+      (Object.hasOwn(input, 'choice') &&
+        choice !== keepHistoryRows &&
+        !operationChoicePattern.test(choice))
     )
       throw new HttpError(
         400,
         'Choose the workbook review you want to revise.',
       );
-    const keepingRows = input.choice === keepHistoryRows;
     const note = typeof input.note === 'string' ? input.note.trim() : '';
-    if (!keepingRows && (!note || note.length > 2000))
+    if (!choice && (!note || note.length > 2000))
       throw new HttpError(
         400,
         'Describe the changes in 1 to 2,000 characters.',
@@ -2131,7 +2324,7 @@ export function createShellImportService(options: ShellImportOptions) {
         409,
         'Workbook imports need AI usage tracking. Turn it on before importing.',
       );
-    if (!keepingRows) {
+    if (!choice) {
       try {
         await (options.ready ?? assistant.ready)(owner);
       } catch {
@@ -2173,13 +2366,21 @@ export function createShellImportService(options: ShellImportOptions) {
         throw reviewAgain();
       const revision = randomUUID();
       let revisionInput: RevisionInput;
-      if (keepingRows) {
-        const accepted = detail.acceptedIntent;
-        if (!accepted || !canKeepHistoryRows(row, detail)) throw reviewAgain();
-        const run = await readV2Run(db, row, row.runId);
-        if (
-          run?.definitionKey !== V2_WORKFLOW_KEY ||
-          run.status !== (row.status === 'review' ? 'done' : 'failed')
+      if (choice) {
+        const accepted = acceptedReviewIntent(row, detail);
+        if (!accepted) throw reviewAgain();
+        const keepingRows = choice === keepHistoryRows;
+        if (keepingRows) {
+          if (!canKeepHistoryRows(row, detail)) throw reviewAgain();
+          const run = await readV2Run(db, row, row.runId);
+          if (
+            run?.definitionKey !== V2_WORKFLOW_KEY ||
+            run.status !== (row.status === 'review' ? 'done' : 'failed')
+          )
+            throw reviewAgain();
+        } else if (
+          !detail.operationChoices?.some(({ id }) => id === choice) ||
+          !(await operationReviewCheckpoint(row, detail))
         )
           throw reviewAgain();
         const evidence = await stageBook(row).catch(() => {
@@ -2190,15 +2391,44 @@ export function createShellImportService(options: ShellImportOptions) {
           accepted.catalogDigest !== evidence.catalogDigest
         )
           throw reviewAgain();
+        let intent: WorkbookIntent;
+        let bindingsDigest: string | undefined;
+        if (keepingRows) {
+          intent = historyRowsIntent(accepted, evidence);
+        } else {
+          const candidate = operationCandidates(accepted, evidence).find(
+            ({ choice: operation }) => operation.id === choice,
+          );
+          if (!candidate) throw reviewAgain();
+          try {
+            intent = validateWorkbookIntent(
+              candidate.intent,
+              evidence.catalog,
+              {
+                requireExplicitReceipt: true,
+              },
+            );
+          } catch (error) {
+            if (error instanceof WorkbookIntentError) throw reviewAgain();
+            throw error;
+          }
+          const bindings = resolveVerifiedWorkbookBindings(
+            evidence.catalog,
+            intent,
+          );
+          if (!bindings) throw reviewAgain();
+          bindingsDigest = digest(JSON.stringify(bindings));
+        }
         const { runId: _runId, ...bound } = accepted;
         revisionInput = {
-          choice: keepHistoryRows,
+          choice,
           sourceDigest: source,
           prior,
+          bindingsDigest,
           forced: {
             ...bound,
             revision,
-            intent: historyRowsIntent(accepted, evidence),
+            intent,
           },
         };
       } else {
@@ -2222,6 +2452,7 @@ export function createShellImportService(options: ShellImportOptions) {
           revisionInput,
           revisionAdmission: true,
           acceptedIntent: undefined,
+          operationChoices: undefined,
           planningPhase: undefined,
           sourceDigest: undefined,
           sourceSchemas: undefined,
@@ -2287,7 +2518,11 @@ export function createShellImportService(options: ShellImportOptions) {
         await save(
           current,
           { status: event.status, stage: event.status },
-          { revisionInput: undefined, acceptedIntent: undefined },
+          {
+            revisionInput: undefined,
+            acceptedIntent: undefined,
+            operationChoices: undefined,
+          },
         );
       });
     })().catch(() => {});
@@ -2483,6 +2718,7 @@ export function createShellImportService(options: ShellImportOptions) {
         workflow,
         uploadedDigest: _uploadedDigest,
         acceptedIntent: _acceptedIntent,
+        operationChoices: _operationChoices,
         planningPhase,
         retry,
         feedback: _feedback,
@@ -2495,6 +2731,7 @@ export function createShellImportService(options: ShellImportOptions) {
         sourceSchemas: _sourceSchemas,
         ...review
       } = detail;
+      const operationChoices = await reviewOperationChoices(row, owner);
       return {
         id: row.runId,
         state: row.status === 'failed' ? 'failed' : (run?.status ?? row.status),
@@ -2504,6 +2741,7 @@ export function createShellImportService(options: ShellImportOptions) {
         draftId: row.draftId || null,
         ...review,
         ...(workflow === 2 ? { plannerVersion: 2 as const } : {}),
+        ...(operationChoices?.length ? { operationChoices } : {}),
         ...(canKeepHistoryRows(row, detail) &&
         run?.status === (row.status === 'review' ? 'done' : 'failed')
           ? { canKeepHistoryRows: true as const }
@@ -2519,7 +2757,7 @@ export function createShellImportService(options: ShellImportOptions) {
           design ??
           (row.status === 'failed' ? revisionInput?.prior : undefined),
         proposal: proposal?.review,
-        ...safePlanningNote({ ...review, planningPhase }),
+        ...safePlanningNote({ ...review, planningPhase, revisionInput }),
         reason:
           run?.status === 'stopped'
             ? run.stopReason?.startsWith('max_')
@@ -2573,7 +2811,7 @@ export function createShellImportService(options: ShellImportOptions) {
               409,
               'Workbook imports need AI usage tracking. Turn it on before importing.',
             );
-          if (revisionInput?.choice !== keepHistoryRows)
+          if (!revisionInput?.choice)
             await (options.ready ?? assistant.ready)(owner);
           await readWorkbook(
             await readFile(file(row.id as string)),
@@ -2582,8 +2820,17 @@ export function createShellImportService(options: ShellImportOptions) {
           const attempt = randomUUID();
           const from = row.runId;
           const accepted = detail.acceptedIntent;
-          if (detail.workflow === 2 && accepted)
-            acceptedIntent(row, from, await stageBook(row));
+          const nextAccepted = accepted
+            ? { ...accepted, runId: attempt }
+            : undefined;
+          let operationChoices: OperationChoice[] | undefined;
+          if (detail.workflow === 2 && nextAccepted) {
+            const evidence = await stageBook(row);
+            acceptedIntent(row, from, evidence);
+            operationChoices = operationCandidates(nextAccepted, evidence).map(
+              ({ choice }) => choice,
+            );
+          }
           const stage = accepted ? 'binding' : planningStage(row);
           // Save the retry's identity before dispatch. Workflow retry owns the
           // checkpoint carry and retry_of_run_id; recovery admits a missed job.
@@ -2595,8 +2842,9 @@ export function createShellImportService(options: ShellImportOptions) {
               stage,
             },
             {
-              acceptedIntent: accepted
-                ? { ...accepted, runId: attempt }
+              acceptedIntent: nextAccepted,
+              operationChoices: operationChoices?.length
+                ? operationChoices
                 : undefined,
               retry: { from, id: attempt },
               reason: null,
@@ -2669,6 +2917,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 revisionInput: undefined,
                 revisionAdmission: undefined,
                 acceptedIntent: undefined,
+                operationChoices: undefined,
               },
             );
           });

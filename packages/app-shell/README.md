@@ -875,6 +875,9 @@ removes the draft and stored workbook. Failed proof also removes its draft.
 When a proposal groups historical receipts, **Keep historical rows separate**
 rebuilds it with each source row on its own. Review and apply the new proposal
 when the checks succeed.
+When **Tasks you can add** appears, you can choose a task supported by the
+current proposal's workbook data. This rebuilds the proposal for review before
+you separately apply it.
 Models keep readable names such as `Customers` and `Orders`; plan fields become
 camelCase (`orderNo`, `unitPrice`, `qty`). Name collisions use numeric suffixes,
 with the resolved names retained in `plan.engineNames`. Hidden `workbookRow` and

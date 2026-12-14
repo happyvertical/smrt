@@ -681,6 +681,164 @@ it('submits the explicit history choice for the current failed revision', async 
   expect(document.body.textContent).not.toContain('Apply the import');
 });
 
+const operationChoices = [
+  {
+    id: 'offered-sale',
+    kind: 'sale',
+    sourceLabel: 'Sales History',
+    targetLabel: 'Opening Stock',
+  },
+  {
+    id: 'offered-related',
+    kind: 'related',
+    sourceLabel: 'Inspections',
+    targetLabel: 'Equipment',
+  },
+] satisfies NonNullable<ImportState['operationChoices']>;
+
+it.each([
+  {
+    status: 'review',
+    selectedTitle: 'Record a sale',
+    choice: 'offered-sale',
+    responseStatus: 202,
+  },
+  {
+    status: 'failed',
+    selectedTitle: 'Add Inspections to Equipment',
+    choice: 'offered-related',
+    responseStatus: 409,
+  },
+])('submits only the selected task for the current $status revision', async ({
+  status,
+  selectedTitle,
+  choice,
+  responseStatus,
+}) => {
+  const current: ImportState = {
+    ...ready(),
+    plannerVersion: 2,
+    revision: 'first',
+    status,
+    ...(status === 'failed' && {
+      state: 'failed',
+      step: 'binding',
+      reason: 'plan',
+      proof: undefined,
+    }),
+    canRequestRevision: true,
+    canKeepHistoryRows: true,
+    operationChoices,
+  };
+  const next: ImportState = {
+    ...current,
+    revision: 'second',
+    state: 'running',
+    status: 'running',
+    step: 'binding',
+    proof: undefined,
+    operationChoices: undefined,
+  };
+  const pending = Promise.withResolvers<Response>();
+  const send = vi.fn(async (url: string, _init?: RequestInit) => {
+    if (url === '/api/shell/import/revise') return pending.promise;
+    if (url === '/api/shell/import') return Response.json({ import: next });
+    return Response.json({ records: [] });
+  });
+  vi.stubGlobal('fetch', send);
+  const { changes } = await import('../../test/changes-fixtures.ts');
+  component = mount(Page, {
+    target: document.body,
+    props: {
+      data: {
+        current,
+        ...(status === 'review' && { changes: changes() }),
+      } as never,
+      params: {},
+      form: null,
+    },
+  });
+  await tick();
+  const button = (title: string) =>
+    [...document.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent?.trim() === title,
+    );
+  const sale = button('Record a sale');
+  const related = button('Add Inspections to Equipment');
+  const selected = button(selectedTitle);
+  if (!sale || !related || !selected)
+    throw new Error('Task choices did not render');
+  const saleDescription = sale.getAttribute('aria-describedby');
+  expect(
+    saleDescription && document.getElementById(saleDescription)?.textContent,
+  ).toContain('Sales History and Opening Stock');
+  expect(document.body.textContent).toContain('Ask for a revision');
+  expect(button('Keep historical rows separate')).toBeDefined();
+  const apply = button('Apply 2 changes');
+  expect(apply?.disabled).toBe(status === 'review' ? false : undefined);
+
+  selected.focus();
+  selected.click();
+  await tick();
+  expect(document.activeElement).toBe(document.querySelector('h1'));
+  expect(document.body.textContent).toContain('Rebuilding the proposal');
+  expect(sale.disabled).toBe(true);
+  expect(related.disabled).toBe(true);
+  expect(apply?.disabled).toBe(status === 'review' ? true : undefined);
+  expect(document.querySelector('table[aria-label*="Orders"]')).not.toBeNull();
+  sale.click();
+  related.click();
+  apply?.click();
+  pending.resolve(
+    Response.json(responseStatus === 409 ? { reason: 'changed' } : {}, {
+      status: responseStatus,
+    }),
+  );
+
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain('Mapping workbook data');
+    expect(button('Record a sale')).toBeUndefined();
+    expect(button('Add Inspections to Equipment')).toBeUndefined();
+  });
+  if (responseStatus === 409)
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'The proposal changed.',
+    );
+  expect(send.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual(
+    [
+      [
+        '/api/shell/import/revise',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id: current.id, revision: 'first', choice }),
+        },
+      ],
+    ],
+  );
+});
+
+it.each([
+  { revision: 'unsupported', operationChoices: undefined },
+  { revision: undefined, operationChoices },
+])('keeps task choices out of a review without an eligible revision (%j)', async (eligibility) => {
+  const current = { ...ready(), ...eligibility };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ records: [] })),
+  );
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  expect(document.body.textContent).not.toContain('Tasks you can add');
+  expect(document.body.textContent).not.toContain('Record a sale');
+  expect(document.body.textContent).not.toContain(
+    'Add Inspections to Equipment',
+  );
+});
+
 it('allows clarification after a new planner refuses a workbook design before review', async () => {
   const current: ImportState = {
     ...ready(),

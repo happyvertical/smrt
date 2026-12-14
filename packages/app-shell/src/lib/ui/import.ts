@@ -59,12 +59,21 @@ export interface WorkbookProposalReview {
   lineModel: string;
 }
 
+interface WorkbookOperationChoice {
+  id: string;
+  kind: 'sale' | 'related';
+  sourceLabel: string;
+  targetLabel: string;
+}
+
 export interface ImportState {
   proposal?: WorkbookProposalReview;
   design?: WorkbookDesignReview;
   revision?: string;
   canRequestRevision?: true;
   canKeepHistoryRows?: true;
+  /** Choices offered for this exact revision. */
+  operationChoices?: WorkbookOperationChoice[];
   /** New runs track app design and source mapping separately. */
   plannerVersion?: 2;
   id: string;

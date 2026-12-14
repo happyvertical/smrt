@@ -31,6 +31,7 @@ import type {
   ImportPlan,
   PlanField,
 } from '@happyvertical/smrt-spreadsheets/import';
+import * as spreadsheetImport from '@happyvertical/smrt-spreadsheets/import';
 import { isWorkflowCheckpointState } from '@happyvertical/smrt-workflows';
 import {
   createSheet,
@@ -2339,6 +2340,7 @@ const relatedIntent = {
     },
   ],
 };
+const browseRelatedIntent = { ...relatedIntent, tasks: stagedIntent.tasks };
 const relatedBindings = {
   ...stagedBindings,
   lookups: [{ region: 'r1', column: 'r1c3' }],
@@ -2354,17 +2356,20 @@ const relatedBindings = {
 const contactsCaption = 'Confidential title above contacts';
 
 async function contactsRequest(
-  mode?: 'ambiguous-link' | 'bad-cell' | 'caption',
+  mode?: 'ambiguous-link' | 'verified-link' | 'bad-cell' | 'caption',
   receiptHistory = false,
 ) {
   const book = createWorkbook();
   const contacts =
-    mode === 'ambiguous-link'
-      ? sourceSheet('Contacts', [
-          ['Name', 'Email', 'Contact ID', 'External ID'],
-          ['Ada', 'ada@example.test', 'C100', 'C100'],
-          ['Grace', 'grace@example.test', 'C200', 'C200'],
-        ])
+    mode === 'ambiguous-link' || mode === 'verified-link'
+      ? sourceSheet(
+          'Contacts',
+          [
+            ['Name', 'Email', 'Contact ID', 'External ID'],
+            ['Ada', 'ada@example.test', 'C100', 'C100'],
+            ['Grace', 'grace@example.test', 'C200', 'C200'],
+          ].map((row) => (mode === 'verified-link' ? row.slice(0, 3) : row)),
+        )
       : sourceSheet(
           'Contacts',
           [
@@ -2375,7 +2380,7 @@ async function contactsRequest(
           mode === 'caption' ? { row: 6, col: 2 } : undefined,
         );
   book.sheets.push(contacts);
-  if (mode === 'ambiguous-link')
+  if (mode === 'ambiguous-link' || mode === 'verified-link')
     book.sheets.push(
       sourceSheet('Notes', [
         ['Contact ID', 'Note'],
@@ -2409,6 +2414,245 @@ async function importRow() {
   if (!row) throw new Error('Missing staged import');
   return row;
 }
+
+it('re-proves an owner-selected related operation and fences stale or foreign choices and Apply', async () => {
+  service.dispose();
+  const ready = vi.fn(async () => {});
+  service = install('staged', ready);
+  answer = () => browseRelatedIntent;
+  await service.start(h.owner, await contactsRequest('verified-link'));
+  const runner = await worker();
+  const review = await end();
+  expect(review).toMatchObject({
+    status: 'review',
+    design: { design: { tasks: [{ kind: 'browse' }] } },
+    operationChoices: [
+      {
+        id: expect.stringMatching(/^[a-f0-9]{64}$/),
+        kind: 'related',
+        sourceLabel: 'Notes',
+        targetLabel: 'Contacts',
+      },
+    ],
+  });
+  const [operation] = review.operationChoices ?? [];
+  expect(operation).toEqual({
+    id: expect.any(String),
+    kind: 'related',
+    sourceLabel: 'Notes',
+    targetLabel: 'Contacts',
+  });
+  const input = {
+    id: review.id,
+    revision: review.revision,
+    choice: operation.id,
+  };
+  const route = await import(
+    '../../routes/api/shell/import/[action]/+server.ts'
+  );
+  const post = (
+    owner: typeof h.owner,
+    origin = 'http://shell',
+    body: Record<string, unknown> = input,
+  ) => {
+    const url = new URL('http://shell/api/shell/import/revise');
+    return route.POST({
+      request: new Request(url, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      url,
+      locals: {
+        user: { id: owner.id },
+        tenantId: owner.tenantId,
+        permissions: [],
+      },
+      params: { action: 'revise' },
+    } as never);
+  };
+  expect((await post(h.member)).status).toBe(403);
+  expect((await post({ ...h.owner, tenantId: randomUUID() })).status).toBe(403);
+  expect((await post(h.owner, 'http://elsewhere')).status).toBe(403);
+  expect(
+    (await post(h.owner, 'http://shell', { ...input, note: 'Add notes' }))
+      .status,
+  ).toBe(400);
+  expect(
+    (
+      await post(h.owner, 'http://shell', {
+        ...input,
+        choice: browseRelatedIntent,
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (await post(h.owner, 'http://shell', { ...input, choice: '0'.repeat(64) }))
+      .status,
+  ).toBe(409);
+  expect(
+    (await post(h.owner, 'http://shell', { ...input, revision: randomUUID() }))
+      .status,
+  ).toBe(409);
+
+  const row = await importRow();
+  const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+  const bytes = readFileSync(source);
+  writeFileSync(source, Buffer.concat([bytes, Buffer.from('stale')]));
+  expect((await post(h.owner)).status).toBe(409);
+  writeFileSync(source, bytes);
+  const oldDigest = await digestToApply();
+  const oldApply = await runAs(h.owner, () =>
+    requestApply(oldDigest, h.owner.id),
+  );
+  await runner.stop();
+
+  const callsBeforeChoice = calls;
+  const readyCallsBeforeChoice = ready.mock.calls.length;
+  answer = () => {
+    throw new Error('A selected operation must not invoke a model');
+  };
+  expect((await post(h.owner)).status).toBe(200);
+  const admitted = await service.current(h.owner);
+  expect(admitted?.revision).not.toBe(review.revision);
+  expect(admitted).not.toHaveProperty('operationChoices');
+  expect(admitted).not.toHaveProperty('revisionInput');
+  expect(
+    await runAs(h.owner, () =>
+      decideApproval(oldApply.approvalId, true, h.owner),
+    ),
+  ).toMatchObject({
+    status: 'failed',
+  });
+  expect((await getHost()).def.models).toEqual({});
+
+  service.dispose();
+  service = install('staged', ready);
+  await service.recover();
+  await worker();
+  const revised = await end();
+  expect(revised).toMatchObject({
+    status: 'review',
+    revision: admitted?.revision,
+    proof: { ok: true },
+    design: {
+      design: {
+        tasks: expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'related',
+            table: 'notes',
+            parentTable: 'contacts',
+          }),
+        ]),
+      },
+    },
+  });
+  expect(revised.id).not.toBe(review.id);
+  expect(calls).toBe(callsBeforeChoice);
+  expect(ready).toHaveBeenCalledTimes(readyCallsBeforeChoice);
+  expect(existsSync(source)).toBe(true);
+  expect((await getHost()).def.models).toEqual({});
+  expect((await post(h.owner)).status).toBe(409);
+  expect(
+    (
+      await post(h.owner, 'http://shell', {
+        ...input,
+        id: revised.id,
+        revision: revised.revision,
+      })
+    ).status,
+  ).toBe(409);
+  const newDigest = await digestToApply();
+  expect(newDigest).not.toBe(oldDigest);
+  expect(await runAs(h.owner, () => applyOwnBatch(newDigest))).toMatchObject({
+    status: 'approved',
+  });
+}, 180_000);
+
+it('retains a selected operation with failed binding verification without falling back to a model', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = () => browseRelatedIntent;
+  await service.start(h.owner, await contactsRequest('verified-link'));
+  const runner = await worker();
+  const review = await end();
+  const [operation] = review.operationChoices ?? [];
+  expect(operation).toMatchObject({ kind: 'related' });
+  await runner.stop();
+  await service.action(h.owner, 'revise', {
+    id: review.id,
+    revision: review.revision,
+    choice: operation.id,
+  });
+  const row = await importRow();
+  const detail = JSON.parse(row.detail);
+  // Replaying a saved operation with a changed binding fingerprint must
+  // stop at the host check instead of asking the assistant to replace it.
+  detail.revisionInput.bindingsDigest = '0'.repeat(64);
+  row.detail = JSON.stringify(detail);
+  await row.save();
+  const callsBeforeChoice = calls;
+  const unavailable = vi.fn(async () => {
+    throw new Error('Assistant unavailable');
+  });
+  service.dispose();
+  service = install('staged', unavailable);
+  await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({
+    status: 'failed',
+    reason: 'plan',
+    note: expect.stringContaining(
+      'The selected operation could not be verified',
+    ),
+    canRequestRevision: true,
+  });
+  expect(failed).not.toHaveProperty('operationChoices');
+  expect(await getDraftSlot()).toBeNull();
+  expect(existsSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toBe(true);
+  await service.action(h.owner, 'retry');
+  const retried = await end();
+  expect(retried).toMatchObject({ status: 'failed', reason: 'plan' });
+  expect(retried.id).not.toBe(failed.id);
+  expect(calls).toBe(callsBeforeChoice);
+  expect(unavailable).not.toHaveBeenCalled();
+  expect((await getHost()).def.models).toEqual({});
+}, 90_000);
+
+it('offers safe operations during clarification of an accepted design', async () => {
+  service.dispose();
+  service = install('staged');
+  const checkPlan = spreadsheetImport.checkPlan;
+  // Simulate a single plan-stage refusal after the accepted design was
+  // committed. Use the real plan checker and SQLite proof for the revision.
+  vi.spyOn(spreadsheetImport, 'checkPlan').mockImplementationOnce(
+    (...args) => ({
+      ...checkPlan(...args),
+      ok: false,
+    }),
+  );
+  answer = () => browseRelatedIntent;
+  await service.start(h.owner, await contactsRequest('verified-link'));
+  await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({
+    status: 'failed',
+    reason: 'plan',
+    canRequestRevision: true,
+    proof: undefined,
+    operationChoices: [expect.objectContaining({ kind: 'related' })],
+  });
+  const [operation] = failed.operationChoices ?? [];
+  const callsBeforeChoice = calls;
+  await service.action(h.owner, 'revise', {
+    id: failed.id,
+    revision: failed.revision,
+    choice: operation.id,
+  });
+  expect(await end()).toMatchObject({ status: 'review', proof: { ok: true } });
+  expect(calls).toBe(callsBeforeChoice);
+  expect((await getHost()).def.models).toEqual({});
+}, 90_000);
 
 it('keeps receipt lines separate across restart and requires a fresh owner Apply', async () => {
   service.dispose();
@@ -2573,8 +2817,11 @@ it('checks the exact source for a failed receipt design and only calls for unres
   });
   expect((await getHost()).def.models).toEqual({});
   writeFileSync(file, bytes);
-  row.detail = JSON.stringify(stored);
-  await row.save();
+  // Polling the failed run may reconcile and save the row while the file
+  // is missing. Restore the fixture on the current optimistic revision.
+  const restored = await importRow();
+  restored.detail = JSON.stringify(stored);
+  await restored.save();
   const callsBeforeChoice = calls;
   answer = () => relatedBindings;
   await service.action(h.owner, 'revise', input);
@@ -2911,6 +3158,7 @@ it('allows an owner to clarify a design refusal before an app candidate exists',
     design: undefined,
     note: expect.stringContaining('Describe what you want to do'),
   });
+  expect(failed).not.toHaveProperty('operationChoices');
   const next = calls;
   answer = (index) => (index === next ? stagedIntent : stagedBindings);
   await service.action(h.owner, 'revise', {

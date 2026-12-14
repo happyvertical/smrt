@@ -10,6 +10,10 @@ identity, and `note` is 1–2,000 characters after trimming. A v2 response with
 `canKeepHistoryRows: true` also permits the exact body
 `{ id, revision, choice: 'keep-history-rows' }`. The choice is available for an
 accepted receipt design at owner review or after a recoverable planning failure.
+An eligible v2 review or recoverable binding failure may also return
+`operationChoices` with an opaque `id`, a `kind` of `sale` or `related`, and
+the source and target workbook labels. Submit exactly
+`{ id, revision, choice: operationId }` to select one of those choices.
 The response is `{ ok: true }` when planning has been queued or a 409 with
 `reason: 'changed'` when that review has since changed.
 `GET /api/shell/import/preview?table=<plan key>&limit=` reads only its review draft,
@@ -53,6 +57,16 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   model. Bind and load uses the usual resolver and requests model help only if
   an actual binding is unresolved. The new proof still requires owner Apply.
   Polling omits the private envelope, workbook catalog and owner notes.
+- Workbook operation choices come from bounded catalog evidence and the
+  accepted design. The server saves their public labels and run-scoped IDs
+  alongside that design. Before admitting one, it checks the owner, tenant,
+  run, revision, workflow checkpoint and waiting Changes batch. It reloads
+  the retained XLSX and re-derives the exact choice under the Changes queue.
+  The new revision saves the complete selected design and the verified binding
+  fingerprint privately. Design and binding for that choice use host checks
+  without another model call. If replay cannot verify the bindings, the
+  workbook remains available for retry or an owner note. The selected
+  operation still needs load, read-back proof, and a fresh owner Apply.
 - Legacy rows keep `app-shell.import`, its registered `best` prompt
   `app-shell.import.plan`, and its single Plan and load step even when revised.
   Both definitions are registered and recovered at startup. No checkpoints
@@ -213,7 +227,8 @@ refusal, hidden provenance, and 10,000-row load/publish rehearsal.
 `src/lib/server/import-workflow.test.ts` covers bound ChatGPT and API planning
 through the real background worker, scripted tracked calls, repeat,
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
-owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
+owner/tenant/origin route checks, operation choice replay and stale Apply, and
+settings. `routes/import/import.dom.test.ts`
 covers picker/refusals, progress/controls, label-only proof review and settings.
 `src/lib/server/approved-import.test.ts` checks the local publication
 transaction, card selection, ownership, rollback, retry and schema signatures.

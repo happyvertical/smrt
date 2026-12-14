@@ -3,6 +3,14 @@ export const M = defineMessages({
   'app_shell.workbook_design.title': 'Proposed app',
   'app_shell.workbook_design.keep_history_rows':
     'Keep historical rows separate',
+  'app_shell.workbook_design.operation_choices': 'Tasks you can add',
+  'app_shell.workbook_design.operation_help':
+    'Choose a task to rebuild the proposal for review.',
+  'app_shell.workbook_design.operation_sale': 'Record a sale',
+  'app_shell.workbook_design.operation_sale_sources':
+    'Set up future sales using {source} and {target}.',
+  'app_shell.workbook_design.operation_related': 'Add {source} to {target}',
+  'app_shell.workbook_design.revising': 'Rebuilding the proposal…',
   'app_shell.workbook_design.designing': 'Designing your app',
   'app_shell.workbook_design.binding': 'Mapping workbook data',
   'app_shell.workbook_design.previous':

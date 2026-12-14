@@ -24,7 +24,12 @@ import {
   prepareWorkbookDesign,
   type WorkbookDesign,
 } from './workbook-design.ts';
-import type { WorkbookBindings, WorkbookIntent } from './workbook-intent.ts';
+import {
+  isWorkbookCurrencyCode,
+  type WorkbookBindings,
+  type WorkbookIntent,
+  workbookLabelCurrencyCodes,
+} from './workbook-intent.ts';
 import { WorkbookProposalError } from './workbook-proposal.ts';
 
 export class WorkbookBindingError extends Error {
@@ -91,7 +96,6 @@ function appendReference(
   return field;
 }
 
-const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
 const maxSalesEvidenceWork = 2_000_000;
 
 function moneyEvidence(
@@ -99,11 +103,7 @@ function moneyEvidence(
   column: WorkbookCatalogColumn,
 ) {
   // A bare currency symbol (such as $) does not identify a currency.
-  const codes = new Set(
-    [...column.label.matchAll(/\(([A-Z]{3})\)|\[([A-Z]{3})\]/g)]
-      .map((match) => match[1] ?? match[2])
-      .filter((code) => currencyCodes.has(code)),
-  );
+  const codes = new Set(workbookLabelCurrencyCodes(column.label));
   let formatted = Boolean(column.currencyFormat);
   for (const cell of catalogColumnCells(catalog, column.id)) {
     if (cell?.formatKind !== 'currency') continue;
@@ -112,7 +112,7 @@ function moneyEvidence(
       /\[\$([A-Z]{3})(?=[-\]])|"([A-Z]{3})"/g,
     )) {
       const code = match[1] ?? match[2];
-      if (currencyCodes.has(code)) codes.add(code);
+      if (isWorkbookCurrencyCode(code)) codes.add(code);
     }
   }
   return { column, codes, marked: formatted || codes.size > 0 };

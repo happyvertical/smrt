@@ -25,6 +25,7 @@ import { goto, invalidate, invalidateAll } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
+const pageId = $props.id();
 let current = $state<ImportState | null | undefined>(
   untrack(() => data.current),
 );
@@ -40,6 +41,7 @@ let reading = $state(false);
 let dragging = $state(false);
 let revisionNote = $state('');
 let revising = $state(false);
+let pageTitle: HTMLHeadingElement;
 let latestStatusRead = 0;
 const active = $derived(
   current &&
@@ -51,6 +53,13 @@ const canRevise = $derived(
   current?.revision &&
     (current.canRequestRevision || current.design) &&
     (review || current.status === 'failed'),
+);
+const operationChoices = $derived(
+  current?.revision && (review || current.status === 'failed')
+    ? (current.operationChoices?.filter(
+        ({ kind }) => kind === 'sale' || kind === 'related',
+      ) ?? [])
+    : [],
 );
 // The import's changes wait like any others: Apply is the same digest-pinned
 // route as the Changes waiting page, using the one `changes` the layout loads.
@@ -112,15 +121,17 @@ async function revise(event: SubmitEvent) {
   if (!canRevise || !note || note.length > 2000) return;
   await requestRevision({ note });
 }
-async function requestRevision(
-  change: { note: string } | { choice: 'keep-history-rows' },
-) {
+async function requestRevision(change: { note: string } | { choice: string }) {
   if (
     !current?.revision ||
     busy ||
-    ('choice' in change && !current.canKeepHistoryRows)
+    ('choice' in change &&
+      (change.choice === 'keep-history-rows'
+        ? !current.canKeepHistoryRows
+        : !operationChoices.some(({ id }) => id === change.choice)))
   )
     return;
+  if ('choice' in change) pageTitle.focus();
   busy = true;
   revising = true;
   error = '';
@@ -246,12 +257,13 @@ async function action(name: string) {
 {/snippet}
 <svelte:head><title>{shellT(ShellM["app_shell.page.import_a_workbook"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
-  <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
+  <header class="smrt-app-shell__head" data-smrt-part="header"><h1 bind:this={pageTitle} tabindex="-1">{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
   {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(error,shellT)}</p>{/if}
-  {#if pollFailed || current === undefined}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(statusReadError,shellT)}</p>{/if}
+  {#if revising}<p role="status">{shellT(ShellM['app_shell.workbook_design.revising'])}</p>
+  {:else if pollFailed || current === undefined}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(statusReadError,shellT)}</p>{/if}
   {#if reading}<p role="status">{shellT(ShellM["app_shell.page.reading_the_workbook"])}</p>{/if}
   {#if current === undefined}
-    <a class="smrt-app-shell__btn" href="/import" data-sveltekit-reload>{shellT(ShellM["app_shell.page.try_again"])}</a>
+    {#if !revising}<a class="smrt-app-shell__btn" href="/import" data-sveltekit-reload>{shellT(ShellM["app_shell.page.try_again"])}</a>{/if}
   {:else if current && (active || review)}
     <ImportProgress {current}>
       {#snippet actions()}
@@ -295,6 +307,25 @@ async function action(name: string) {
   {#if current}
     {#key current.revision ?? current.id}
       <ImportReview {current}>
+        {#if operationChoices.length}
+          <section class="smrt-app-shell__card" aria-labelledby="{pageId}-operations" data-smrt-part="panel">
+            <h2 id="{pageId}-operations">{shellT(ShellM['app_shell.workbook_design.operation_choices'])}</h2>
+            <p>{shellT(ShellM['app_shell.workbook_design.operation_help'])}</p>
+            <ul>
+              {#each operationChoices as option, index (option.id)}
+                {@const labels = { source: option.sourceLabel, target: option.targetLabel }}
+                {@const sale = option.kind === 'sale'}
+                {@const descriptionId = `${pageId}-operation-${index}`}
+                <li>
+                  <button type="button" class="smrt-app-shell__btn" aria-describedby={sale ? descriptionId : undefined} disabled={busy} onclick={() => requestRevision({ choice: option.id })}>
+                    {sale ? shellT(ShellM['app_shell.workbook_design.operation_sale']) : shellT(ShellM['app_shell.workbook_design.operation_related'], labels)}
+                  </button>
+                  {#if sale}<p id={descriptionId}>{shellT(ShellM['app_shell.workbook_design.operation_sale_sources'], labels)}</p>{/if}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
         {#if canRevise}
           <form class="smrt-app-shell__card" onsubmit={revise}>
             <label class="smrt-app-shell__field" for="workbook-revision">{shellT(ShellM['app_shell.workbook_design.revision_label'])}</label>

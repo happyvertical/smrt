@@ -112,8 +112,26 @@ function lookup(column: WorkbookCatalogColumn) {
   return column.unique && identity(column);
 }
 
+const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+
+export function isWorkbookCurrencyCode(code: string): boolean {
+  return currencyCodes.has(code);
+}
+
+export function workbookLabelCurrencyCodes(label: string): string[] {
+  return [...label.matchAll(/\(([A-Z]{3})\)|\[([A-Z]{3})\]/g)]
+    .map((match) => match[1] ?? match[2])
+    .filter(isWorkbookCurrencyCode);
+}
+
+export function workbookMarkedAmount(column: WorkbookCatalogColumn): boolean {
+  return Boolean(
+    column.currencyFormat || workbookLabelCurrencyCodes(column.label).length,
+  );
+}
+
 function units(column: WorkbookCatalogColumn) {
-  return whole(column) && !column.currencyFormat;
+  return whole(column) && !workbookMarkedAmount(column);
 }
 
 const multiplication =
@@ -126,7 +144,7 @@ function historicalMeasures(catalog: WorkbookCatalog, region: string) {
   const source = columns(catalog, region);
   const numbers = source.filter(completeNumeric);
   const quantities = numbers.filter(units);
-  const amounts = numbers.filter(({ currencyFormat }) => currencyFormat);
+  const amounts = numbers.filter(workbookMarkedAmount);
   if (!quantities.length || amounts.length)
     return { quantities, amounts, extensions: [] };
   const byColumn = new Map(
