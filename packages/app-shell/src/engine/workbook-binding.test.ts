@@ -1,0 +1,474 @@
+import { checkPlan, planLoad } from '@happyvertical/smrt-spreadsheets/import';
+import {
+  type Cell,
+  createSheet,
+  createWorkbook,
+} from '@happyvertical/spreadsheets';
+import { describe, expect, it } from 'vitest';
+import {
+  lowerWorkbookBindings,
+  WorkbookBindingError,
+} from './workbook-binding.ts';
+import {
+  buildWorkbookCatalog,
+  type WorkbookCatalog,
+  WorkbookCatalogError,
+} from './workbook-catalog.ts';
+import { prepareWorkbookDesign } from './workbook-design.ts';
+import type { WorkbookBindings, WorkbookIntent } from './workbook-intent.ts';
+
+const formula = {
+  text: 'A5*E5',
+  dialect: 'excel-a1' as const,
+  functions: [],
+  references: [],
+};
+const emptyBindings: WorkbookBindings = {
+  version: 1,
+  lookups: [],
+  links: [],
+  sales: null,
+  history: null,
+};
+
+function sheet(
+  name: string,
+  rows: (string | number | null | Cell)[][],
+  start = 1,
+) {
+  const result = createSheet(name);
+  rows.forEach((values, y) => {
+    values.forEach((value, x) => {
+      if (value !== null)
+        result.cells.set(
+          start + y,
+          x + 1,
+          typeof value === 'object'
+            ? value
+            : {
+                value,
+                type: typeof value === 'number' ? 'number' : 'text',
+              },
+        );
+    });
+  });
+  return result;
+}
+
+function intentFor(catalog: WorkbookCatalog): WorkbookIntent {
+  return {
+    version: 1,
+    goal: 'Continue the workbook in an app',
+    questions: [],
+    activities: [
+      {
+        label: 'Review source records',
+        status: 'observed',
+        evidence: [{ region: catalog.regions[0].id }],
+      },
+    ],
+    regions: catalog.regions.map(({ id }) => ({
+      region: id,
+      role: 'primary',
+      visibility: 'visible',
+    })),
+    tasks: [
+      {
+        key: 'browse_source',
+        label: 'Browse source records',
+        kind: 'browse',
+        region: catalog.regions[0].id,
+      },
+    ],
+    history: null,
+    sales: null,
+  };
+}
+
+function salesFixture({
+  separate = false,
+  varyHeader = false,
+  blankFormula = false,
+  noReceiptRepeats = false,
+  reorder = false,
+  invalidAmount = false,
+} = {}) {
+  const stock = sheet(
+    'Uppsättning',
+    [
+      ['Artikel', 'Saldo'],
+      ['A', 10],
+      ['B', 6],
+    ],
+    2,
+  );
+  const totals: Cell[] = [
+    {
+      type: blankFormula ? 'empty' : 'number',
+      value: blankFormula ? null : invalidAmount ? 3 : 10,
+      formula,
+    },
+    { type: 'number', value: 8, formula },
+    { type: 'number', value: 5, formula },
+  ];
+  const ledger = sheet(
+    'Kvitton',
+    [
+      ['Mängd', 'Handling', 'Köpare', 'Varan', 'Styckpris (CAD)', 'Belopp'],
+      [2, '0001', 'Ada', 'A', 5, totals[0]],
+      [
+        1,
+        noReceiptRepeats ? '0003' : '0001',
+        varyHeader ? 'Lotta' : 'Ada',
+        'B',
+        8,
+        totals[1],
+      ],
+      [1, '0002', 'Lee', 'A', 5, totals[2]],
+    ],
+    4,
+  );
+  const headers = sheet('Beställningar', [
+    ['Nummer', 'Kontaktnamn'],
+    ['0001', 'Ada'],
+    ['0002', 'Lee'],
+  ]);
+  const sources = reorder ? [ledger, stock] : [stock, ledger];
+  if (separate) sources.push(headers);
+  const book = createWorkbook(sources);
+  const catalog = buildWorkbookCatalog(book, 1000);
+  const opening = catalog.regions.find(({ label }) => label === stock.name);
+  const lines = catalog.regions.find(({ label }) => label === ledger.name);
+  if (!opening || !lines) throw new Error('Missing sales fixture sources');
+  const receipts = catalog.regions.find(({ label }) => label === headers.name);
+  const [sku, onHand] = opening.columns;
+  const [quantity, receipt, customer, product, unitPrice, total] =
+    lines.columns;
+  const intent = intentFor(catalog);
+  intent.regions.forEach((entry) => {
+    if (entry.region !== opening.id) entry.role = 'history';
+  });
+  intent.sales = { stockRegion: opening.id, historyRegion: lines.id };
+  intent.history = {
+    region: lines.id,
+    kind: 'receipts',
+    ...(receipts ? { headerRegion: receipts.id } : {}),
+  };
+  const bindings: WorkbookBindings = {
+    version: 1,
+    lookups: [{ region: opening.id, column: sku.id }],
+    links: [
+      {
+        fromRegion: lines.id,
+        fromColumn: product.id,
+        toRegion: opening.id,
+        toColumn: sku.id,
+      },
+    ],
+    sales: {
+      onHand: onHand.id,
+      product: product.id,
+      quantity: quantity.id,
+      unitPrice: unitPrice.id,
+      total: total.id,
+      currency: 'CAD',
+      scale: 2,
+    },
+    history: {
+      receipt: receipt.id,
+      headerColumns: receipts
+        ? receipts.columns.map(({ id }) => id)
+        : [receipt.id, customer.id],
+    },
+  };
+  if (receipts) {
+    const headerKey = receipts.columns[0].id;
+    bindings.lookups.push({ region: receipts.id, column: headerKey });
+    bindings.links.push({
+      fromRegion: lines.id,
+      fromColumn: receipt.id,
+      toRegion: receipts.id,
+      toColumn: headerKey,
+    });
+  }
+  return {
+    book,
+    catalog,
+    intent,
+    bindings,
+    opening,
+    lines,
+    receipts,
+    receipt,
+    product,
+    total,
+  };
+}
+
+describe('workbook catalog and binding', () => {
+  it.each([
+    false,
+    true,
+  ])('lowers localized sales with retained calculated amounts and stock (reordered: %s)', (reorder) => {
+    const { book, catalog, intent, bindings, opening, lines, receipt, total } =
+      salesFixture({ reorder });
+    const lowered = lowerWorkbookBindings(catalog, intent, bindings);
+    const prepared = prepareWorkbookDesign(lowered.plan, lowered.design);
+    const proof = checkPlan(prepared.plan, book);
+    expect(proof.ok, JSON.stringify(proof.findings)).toBe(true);
+    expect(total).toMatchObject({ formulaCount: 3, uncachedFormulaCount: 0 });
+    expect(proof.facts.sums[opening.key].saldo).toBe(16);
+    expect(proof.facts.sums[lines.key].belopp).toBe(2300);
+    const history = lowered.design.history;
+    expect(history.kind).toBe('receipts');
+    if (history.kind !== 'receipts') return;
+    expect(proof.facts.tables[history.headers].planned).toBe(2);
+    const loaded = [...planLoad(prepared.plan, book).batches()].find(
+      (batch) => batch.table === lines.key,
+    )?.records;
+    expect(
+      loaded?.map(({ sourceRow, values, references }) => [
+        sourceRow,
+        values[receipt.key],
+        references[history.lineReceipt].key,
+      ]),
+    ).toEqual([
+      [5, '0001', ['0001']],
+      [6, '0001', ['0001']],
+      [7, '0002', ['0002']],
+    ]);
+  });
+
+  it('uses original receipt headers from a separate source once every header has a line', () => {
+    const { book, catalog, intent, bindings, receipts } = salesFixture({
+      separate: true,
+    });
+    const { plan, design } = lowerWorkbookBindings(catalog, intent, bindings);
+    const header = plan.tables.find(({ key }) => key === receipts?.key);
+    expect(header?.source).toEqual({
+      sheet: 'Beställningar',
+      range: 'A1:B3',
+      headerRow: 1,
+    });
+    expect(design.history).toMatchObject({
+      kind: 'receipts',
+      headers: header?.key,
+    });
+    expect(checkPlan(prepareWorkbookDesign(plan, design).plan, book).ok).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    [{ varyHeader: true }, 'attributes that agree'],
+    [{ noReceiptRepeats: true }, 'repeated source receipt ID'],
+    [{ blankFormula: true }, 'Save the formula results'],
+    [{ invalidAmount: true }, 'saved line total'],
+  ] as const)('refuses an unproved explicit sales design (%j)', (variant, reason) => {
+    const { catalog, intent, bindings } = salesFixture(variant);
+    expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
+      reason,
+    );
+  });
+
+  it('refuses a separate receipt header with no historical line', () => {
+    const { book, intent, bindings } = salesFixture({ separate: true });
+    book.sheets[2].cells.set('A4', { type: 'text', value: '0004' });
+    const catalog = buildWorkbookCatalog(book, 1000);
+    expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
+      'at least one verified line',
+    );
+  });
+
+  it('uses complete exact asset keys and compiles an add-related task without losing the source ID', () => {
+    const book = createWorkbook([
+      sheet('Appareils', [
+        ['Nom', 'Étiquette'],
+        ['Grue', 'L-002'],
+        ['Pompe', 'L-004'],
+      ]),
+      sheet('Entretiens', [
+        ['Étiquette du bien', 'Action', 'Coût'],
+        ['L-002', 'Révision', 41.5],
+        ['L-004', 'Inspection', 0],
+      ]),
+    ]);
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const [assets, jobs] = catalog.regions;
+    const intent = intentFor(catalog);
+    intent.regions[1].role = 'related';
+    intent.tasks.push({
+      key: 'add_service',
+      label: 'Add service',
+      kind: 'related',
+      region: jobs.id,
+      parent: assets.id,
+    });
+    const lookup = { region: assets.id, column: assets.columns[1].id };
+    const link = {
+      fromRegion: jobs.id,
+      fromColumn: jobs.columns[0].id,
+      toRegion: assets.id,
+      toColumn: lookup.column,
+    };
+    const bindings = { ...emptyBindings, lookups: [lookup], links: [link] };
+    const { plan, design } = lowerWorkbookBindings(catalog, intent, bindings);
+    const task = design.tasks.find(({ key }) => key === 'add_service');
+    expect(task?.parentField).toBe('etiquette_du_bien_link');
+    const loaded = [...planLoad(plan, book).batches()].find(
+      (batch) => batch.table === jobs.key,
+    )?.records;
+    expect(loaded?.[0]).toMatchObject({
+      values: { etiquette_du_bien: 'L-002', cout: 41.5 },
+      references: { etiquette_du_bien_link: { key: ['L-002'] } },
+    });
+    expect(checkPlan(plan, book).ok).toBe(true);
+    expect(() =>
+      lowerWorkbookBindings(catalog, intent, {
+        ...bindings,
+        links: [{ ...link, fromColumn: jobs.columns[1].id }],
+      }),
+    ).toThrow(WorkbookBindingError);
+  });
+
+  it('preserves contact rows and exact lexical identifiers without inferring sales, receipts, or deduplication', () => {
+    const book = createWorkbook([
+      sheet('連絡先', [
+        ['Name', 'Phone', 'Subscribed'],
+        ['Ren', '000072', { type: 'boolean', value: true }],
+        ['Ren', '000072', { type: 'boolean', value: true }],
+        ['Ada', '9999999999999999', null],
+      ]),
+    ]);
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const intent = intentFor(catalog);
+    const { plan, design } = lowerWorkbookBindings(
+      catalog,
+      intent,
+      emptyBindings,
+    );
+    const [result] = [...planLoad(plan, book).batches()];
+    expect(result.records.map(({ values }) => values.phone)).toEqual([
+      '000072',
+      '000072',
+      '9999999999999999',
+    ]);
+    expect(design.sales).toBeUndefined();
+    expect(design.history).toEqual({ kind: 'rows' });
+    expect(plan.reports).toBeUndefined();
+    expect(() =>
+      lowerWorkbookBindings(catalog, intent, {
+        ...emptyBindings,
+        lookups: [
+          {
+            region: catalog.regions[0].id,
+            column: catalog.regions[0].columns[1].id,
+          },
+        ],
+      }),
+    ).toThrow('complete, unique');
+  });
+
+  it('binds grouped money totals and source row counts to checked report specs', () => {
+    const { catalog, intent, bindings, opening, lines, product, total } =
+      salesFixture();
+    intent.reports = [
+      {
+        key: 'sale_totals',
+        label: 'Totals by product',
+        region: lines.id,
+        operation: 'sum',
+        field: total.id,
+        groupBy: product.id,
+      },
+      {
+        key: 'item_count',
+        label: 'Stock items',
+        region: opening.id,
+        operation: 'count',
+      },
+    ];
+    const lowered = lowerWorkbookBindings(catalog, intent, bindings);
+    expect(lowered.plan.reports).toMatchObject([
+      {
+        key: 'sale_totals',
+        spec: {
+          source: lines.key,
+          measures: [{ fn: 'sum', field: total.key }],
+          dimensions: [{ field: product.key }],
+        },
+      },
+      {
+        key: 'item_count',
+        spec: {
+          source: opening.key,
+          measures: [{ fn: 'count' }],
+          dimensions: [],
+        },
+      },
+    ]);
+    intent.reports[0].field = product.id;
+    expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
+      'sum report needs a numeric field',
+    );
+    intent.reports[0].field = total.id;
+    intent.reports[1].key = 'sale_totals';
+    expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
+      'unique key',
+    );
+  });
+
+  it('refuses ambiguous headers and does not omit a recognized workbook total row', () => {
+    expect(() =>
+      buildWorkbookCatalog(
+        createWorkbook([
+          sheet('No headers', [
+            [1, 2],
+            [3, 4],
+          ]),
+        ]),
+        1000,
+      ),
+    ).toThrow(WorkbookCatalogError);
+    const totals = createWorkbook([
+      sheet('Counts', [
+        ['Name', 'Count'],
+        ['First', 2],
+        ['Second', 3],
+        [
+          'Total',
+          {
+            type: 'number',
+            value: 5,
+            formula: {
+              ...formula,
+              text: 'SUM(B2:B3)',
+              functions: ['SUM'],
+              references: [
+                {
+                  range: { start: { row: 2, col: 2 }, end: { row: 3, col: 2 } },
+                  absolute: {
+                    startRow: false,
+                    startCol: false,
+                    endRow: false,
+                    endCol: false,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      ]),
+    ]);
+    const catalog = buildWorkbookCatalog(totals, 1000);
+    const result = lowerWorkbookBindings(
+      catalog,
+      intentFor(catalog),
+      emptyBindings,
+    );
+    expect(catalog.regions[0]).toMatchObject({ rows: 3, summaryRows: [4] });
+    expect(
+      [...planLoad(result.plan, totals).batches()][0].records,
+    ).toHaveLength(3);
+  });
+});
