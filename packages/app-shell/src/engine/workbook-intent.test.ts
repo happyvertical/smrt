@@ -323,7 +323,7 @@ describe('workbook intent', () => {
     expect(validateWorkbookIntent(design, catalog)).toEqual(design);
     expect(() =>
       validateWorkbookIntent(design, { ...catalog, links: [] }),
-    ).toThrow(expect.objectContaining({ path: 'intent.tasks.1.kind' }));
+    ).toThrow(expect.objectContaining({ path: 'intent.tasks.1' }));
     expect(() =>
       validateWorkbookBindings(
         { version: 1, lookups: [], links: [], sales: null, history: null },

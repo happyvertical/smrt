@@ -85,8 +85,6 @@ import {
   validateWorkbookBindings,
   validateWorkbookIntent,
   WORKBOOK_BINDINGS_GUIDE,
-  WORKBOOK_INTENT_GUIDE,
-  WORKBOOK_INTENT_SHAPE,
   type WorkbookIntent,
   WorkbookIntentError,
   workbookBindingsSchema,
@@ -1456,8 +1454,6 @@ export function createShellImportService(options: ShellImportOptions) {
           const schema = workbookIntentSchema(evidence.catalog);
           const text = await stageCall(row, context, 'design', schema, {
             ...intentVariables(evidence.catalog),
-            schema: WORKBOOK_INTENT_SHAPE,
-            guide: WORKBOOK_INTENT_GUIDE,
             ownerRequest: JSON.stringify(prior?.note ?? null),
             prior: JSON.stringify(
               prior?.intent ?? prior?.prior?.design ?? null,
