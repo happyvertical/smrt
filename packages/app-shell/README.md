@@ -889,12 +889,13 @@ discard them first). Importing into existing tables, mapping management,
 re-import and export are not included.
 
 For a supported local workbook that links historical sales rows to product
-stock by a stable key, the proposal can include editable Stock, Historical sales,
-Sales and Sale lines models. The checked review separates historical revenue
-from opening balances. Apply keeps a private, versioned record of the reviewed
-mapping. The app can group historical rows into receipts when the workbook's
-identifiers and header values support the grouping. Otherwise the history stays
-at row level. Imported history leaves the workbook's on-hand values as supplied.
+stock by a stable key, a new proposal can include Inventory, Sales and Sale
+items. Each historical source line becomes a protected sale with one item by
+default. The app groups items under one sale when the workbook supplies reliable
+receipt identifiers and consistent header values. Review shows the proposed
+history and opening balances before Apply. Apply retains the source evidence
+and a private, versioned copy of the reviewed mapping. Imported sales leave
+the workbook's on-hand values as supplied.
 
 Open **Sales → New** to add several items and **Post sale** together, or select **Add items later** to save the sale and enter items from
 its related list. Posting writes the sale total and deducts stock in one
@@ -902,9 +903,11 @@ operation. When posting from the new-sale form, it also creates the sale and
 its line items together. If an item would
 take stock below zero, the sale is refused and you can edit it. If the result
 could not be confirmed, try again in the same form to check and finish that same
-sale. Posted sales and their line items are read-only. Historical and posted
-revenue have separate reports. Workbooks without the required sales and stock
-evidence use the standard table-based import.
+sale. Posted sales and their line items are read-only. Sales details show the
+product on each item. The Sales revenue report includes imported and newly
+posted sales once each. Existing saved apps and imports keep their prior
+layout. Workbooks without the required sales and stock evidence use the
+standard table-based import.
 
 The API accepts a raw binary workbook at `POST /api/shell/import`, returning
 `202 { id: <workflow run id> }`. `GET` returns `{ import: <current state> | null }`;

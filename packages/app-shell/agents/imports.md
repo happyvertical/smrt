@@ -45,7 +45,13 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
 - New failures expose allowlisted host categories for the failed Design or Bind
   stage. Model/provider text is kept out of the projection. A direct write into
   the historical sales sheet is omitted when a fresh design already admits a
-  dedicated stock-backed sale task. Imported history stays read-only.
+  dedicated stock-backed sale task. Fresh unified Sales imports preserve every
+  verified source line in protected Sale and Sale Item records with its lineage.
+  Grouping requires verified receipt identifiers and consistent header values.
+  If only an offered history grouping cannot be validated for a supported Sales
+  pair, the design can be checked once more with separate rows. All other
+  validation, source reconciliation and owner Apply still run. Historical
+  records contribute to Sales revenue and leave opening stock unchanged.
 - **Set up sales** is offered for a recoverable failure or a browsable staged
   workbook when the catalog can support a stock-backed sales setup. The owner
   selects the opening balance field and confirms an ISO currency on the saved
