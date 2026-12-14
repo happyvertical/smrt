@@ -5,6 +5,7 @@ import {
   getTestDatabase,
   isDatabaseTransactionActive,
   listAiEvaluations,
+  setInferenceResolver,
   withCallerOwnedDatabaseTransaction,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
@@ -21,12 +22,22 @@ import {
   type PromptArenaExperimentView,
   type PromptArenaInput,
   type PromptArenaOperation,
+  type PromptArenaOptions,
   PromptArenaService,
 } from './prompt-arena.js';
 import { definePrompt, PromptRegistry } from './prompt-registry.js';
 import { resolvePrompt, withPromptOverrides } from './prompt-resolver.js';
 import { PromptSettingsService } from './prompt-settings.js';
 import { promptMessageOptions, trackedPromptCall } from './utils.js';
+
+const getAI = vi.hoisted(() => vi.fn());
+vi.mock('../../core/src/host.js', async (importOriginal) => {
+  const host = await importOriginal<typeof import('../../core/src/host.js')>();
+  return {
+    ...host,
+    importAI: async () => ({ ...(await host.importAI()), getAI }),
+  };
+});
 
 const sent: Array<Record<string, any>> = [];
 const failing = { value: false };
@@ -71,10 +82,12 @@ beforeEach(() => {
     ai: { profile: 'good', model: 'gpt-4o', temperature: 0.2, maxTokens: 50 },
     editable: { template: true },
   });
+  getAI.mockReset();
   sent.length = 0;
   failing.value = false;
 });
 afterEach(async () => {
+  setInferenceResolver(undefined);
   for (const db of databases.splice(0)) await db.close?.();
   PromptRegistry.clear();
   clearPromptCache();
@@ -85,7 +98,16 @@ afterEach(async () => {
 
 async function setup(
   engine: 'sqlite' | 'duckdb' | 'pglite' = 'sqlite',
-  options: { enabled?: boolean; allow?: boolean; promote?: boolean } = {},
+  options: {
+    enabled?: boolean;
+    allow?: boolean;
+    promote?: boolean;
+    comparison?: {
+      ai: PromptArenaOptions['ai'];
+      label?: PromptArenaOptions['label'];
+      message?: boolean;
+    };
+  } = {},
 ) {
   const db = await getTestDatabase({
     classes: ['PromptOverride'],
@@ -102,8 +124,10 @@ async function setup(
   );
   const service = new PromptArenaService({
     db,
-    ai,
-    label: { provider: 'openai', model: 'gpt-4o' },
+    ai: options.comparison ? options.comparison.ai : ai,
+    label: options.comparison
+      ? options.comparison.label
+      : { provider: 'openai', model: 'gpt-4o' },
     settings,
     enabled: options.enabled !== false,
     authorize,
@@ -132,6 +156,7 @@ async function setup(
         variables: data,
       });
       data.text = 'mutated locally';
+      if (options.comparison?.message) return client.message(prompt.text);
       const response = await client.chat(
         [{ role: 'user', content: prompt.text }],
         {
@@ -161,6 +186,95 @@ function pairOf(view: PromptArenaExperimentView) {
 function draftSide(view: PromptArenaExperimentView) {
   return pairOf(view).outputs.find(({ text }) => text?.includes('Draft'))!.side;
 }
+
+it('runs both variants on the configured comparison client when routing throws', async () => {
+  const resolve = vi.fn(async () => {
+    throw new Error('inference route must not be consulted');
+  });
+  setInferenceResolver({ resolve });
+  const { db, execute } = await setup();
+  const view = await context(caller, execute);
+  expect(pairOf(view).status).toBe('complete');
+  expect(resolve).not.toHaveBeenCalled();
+  expect(sent).toHaveLength(2);
+  expect(
+    rows(
+      await db.query(
+        'SELECT DISTINCT provider, model, total_tokens FROM _smrt_ai_usage',
+      ),
+    ),
+  ).toEqual([{ provider: 'openai', model: 'gpt-4o', total_tokens: 12 }]);
+});
+
+it('keeps the configured comparison provider when a legacy fallback label disagrees', async () => {
+  const { db, execute } = await setup('sqlite', {
+    comparison: {
+      ai: {
+        ...ai,
+        options: { type: 'openai', defaultModel: 'provider-default' },
+      },
+      label: { provider: 'anthropic', model: 'stale-model' },
+    },
+  });
+  expect(pairOf(await context(caller, execute)).status).toBe('complete');
+  expect(sent).toHaveLength(2);
+  expect(
+    rows(
+      await db.query(
+        'SELECT provider, model, total_tokens FROM _smrt_ai_usage',
+      ),
+    ),
+  ).toEqual([
+    { provider: 'openai', model: 'gpt-4o', total_tokens: 12 },
+    { provider: 'openai', model: 'gpt-4o', total_tokens: 12 },
+  ]);
+});
+
+it('initializes legacy provider options once and settles string-returning SDK calls', async () => {
+  const message = vi.fn(
+    async (text: string, options: Record<string, unknown>) => {
+      const sdk = getAI.mock.calls[0]?.[0];
+      await sdk.onUsage({
+        provider: 'openai',
+        model: options.model,
+        operation: 'message',
+        usage: { promptTokens: 6, completionTokens: 4, totalTokens: 10 },
+        tags: options.usageTags,
+      });
+      return `Output: ${text}`;
+    },
+  );
+  getAI.mockResolvedValue({ message });
+  const resolve = vi.fn(async () => {
+    throw new Error('inference route must not be consulted');
+  });
+  setInferenceResolver({ resolve });
+  const { db, execute } = await setup('sqlite', {
+    comparison: { ai: { type: 'openai' }, message: true },
+  });
+  const view = await context(caller, execute);
+  expect(pairOf(view).status).toBe('complete');
+  expect(resolve).not.toHaveBeenCalled();
+  expect(getAI).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ type: 'openai', onUsage: expect.any(Function) }),
+  );
+  expect(message.mock.calls).toEqual(
+    ['Current article', 'Draft article'].map((text) => [
+      text,
+      expect.objectContaining({
+        model: 'gpt-4o',
+        temperature: 0.2,
+        maxTokens: 50,
+      }),
+    ]),
+  );
+  expect(
+    rows(await db.query('SELECT model, total_tokens FROM _smrt_ai_usage')),
+  ).toEqual([
+    { model: 'gpt-4o', total_tokens: 10 },
+    { model: 'gpt-4o', total_tokens: 10 },
+  ]);
+});
 
 it.each([
   'sqlite',

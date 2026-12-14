@@ -52,6 +52,42 @@ const ai = await getAI({ type: 'openai' });
   }
 });
 
+test('admits prepared-client construction but still rejects an untracked call there', () => {
+  const file = 'packages/app-shell/src/lib/server/assistant/config.ts';
+  const root = repo({
+    [file]: `const { getAI } = await import('@happyvertical/ai');
+const ai = await getAI(authorizedOptions);
+await ai.chat(messages, { promptKey: 'test.chat' });
+`,
+  });
+  try {
+    const errors = evaluate(scanRepository(root), { [file]: ALLOWED[file] });
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /on a client that did not come from the tracked path/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects direct dispatch on a factory result in the prepared-binding module', () => {
+  const file = 'packages/app-shell/src/lib/server/assistant/config.ts';
+  for (const call of [
+    'await (await getAI(authorizedOptions)).chat(messages);',
+    'const response = await (await getAI(authorizedOptions))\n  .chat(messages);',
+  ]) {
+    const root = repo({
+      [file]: `const { getAI } = await import('@happyvertical/ai');\n${call}\n`,
+    });
+    try {
+      const errors = evaluate(scanRepository(root), { [file]: ALLOWED[file] });
+      assert.equal(errors.length, 1);
+      assert.match(errors[0], /builds a provider client with getAI/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test('fails a provider SDK import, static, dynamic or required', () => {
   for (const line of [
     "import OpenAI from 'openai';",

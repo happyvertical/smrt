@@ -1,16 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RateLimitError } from '@happyvertical/ai';
+import {
+  type ChatOptions,
+  RateLimitError,
+  type UsageEvent,
+} from '@happyvertical/ai';
 import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
   config,
   createTrackedAiClient,
   getAiRun,
+  getInferenceResolver,
   getRunTrajectory,
+  type InferenceResolver,
   openAiRun,
+  setInferenceResolver,
   transitionAiRun,
 } from '@happyvertical/smrt-core';
+import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import {
   SmrtJobCollection,
   SmrtWorkerCollection,
@@ -31,6 +39,7 @@ import {
 import { hostOwner } from '../../test/engine-principal.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { AppImport, AppImportCollection } from '../objects/AppImport.ts';
+import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
 import { applyOwnBatch } from './approvals.ts';
 import { runCommand } from './builder.ts';
 import {
@@ -39,6 +48,7 @@ import {
   removeChangeCard,
   restoreChangeCard,
 } from './changes.ts';
+import { CHATGPT_ASSISTANT_CLASS, setChatGPTConnection } from './chatgpt.ts';
 import {
   discardIfUnused,
   discardNow,
@@ -60,8 +70,19 @@ import {
   readUpload,
   workbookFacts,
 } from './import-workflow.ts';
+import { installShellInference } from './inference.ts';
 import { runAs } from './owner.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
+
+const providerSend = vi.hoisted(() => vi.fn());
+vi.mock('@happyvertical/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@happyvertical/ai')>()),
+  getAI: async (options: Record<string, unknown>) => ({
+    async chat(_messages: unknown, request: Record<string, unknown>) {
+      return providerSend(options, request);
+    },
+  }),
+}));
 
 let h: ShellHarness;
 let service: ReturnType<typeof createShellImportService>;
@@ -73,6 +94,7 @@ let testEngine: 'api' | 'codex';
 let offeredTools: unknown[][];
 let release: (() => void) | undefined;
 let stopWaking: () => void;
+let originalResolver: ReturnType<typeof getInferenceResolver>;
 const request = async (bad = false, badCache = false) =>
   new Request('http://shell/api/shell/import', {
     method: 'POST',
@@ -202,6 +224,8 @@ async function end() {
   return (await service.current(h.owner))!;
 }
 beforeEach(async () => {
+  originalResolver = getInferenceResolver();
+  providerSend.mockReset();
   h = await openShell();
   runners = [];
   calls = 0;
@@ -230,9 +254,144 @@ afterEach(async () => {
   for (const runner of runners) await runner.stop();
   service.dispose();
   config({ usage: { enabled: true, persist: true } });
+  setChatGPTConnection(undefined);
+  setInferenceResolver(originalResolver);
   await h.close();
   vi.restoreAllMocks();
 });
+
+it.each([
+  'chatgpt',
+  'api',
+] as const)('uses the selected %s connection throughout a real import job', async (engine) => {
+  const model = engine === 'chatgpt' ? 'gpt-5.1' : 'approved-api-model';
+  const clientOptions = vi.fn<ChatGPTPlanConnection['clientOptions']>(
+    async () => ({ type: 'chatgpt-plan', model }),
+  );
+  if (engine === 'chatgpt') {
+    setChatGPTConnection({
+      start: async () => ({ authorizationUrl: 'https://auth.openai.com/test' }),
+      cancel: async () => {},
+      signOut: async () => ({ remoteRevocationConfirmed: true }),
+      status: async () => ({ signedIn: true, signingIn: false }),
+      models: async () => [{ id: model, label: model }],
+      defaultModel: async () => model,
+      clientOptions,
+    });
+    installShellInference();
+  }
+  await asSettingsOwner(h.owner, () =>
+    assistantSettings().write({
+      engine,
+      ...(engine === 'chatgpt' ? { chatgptModel: model } : {}),
+    }),
+  );
+  const chatgptResolver = getInferenceResolver();
+  const resolve = vi.fn<InferenceResolver['resolve']>();
+  resolve.mockImplementation(async (request, context) => {
+    if (engine === 'chatgpt' && request.className === CHATGPT_ASSISTANT_CLASS)
+      return chatgptResolver?.resolve(request, context);
+    if (engine === 'api' && request.className === 'AppShellAssistant')
+      return {
+        tierResolved: 'best',
+        via: 'resolver',
+        target: {
+          provider: 'openai',
+          model,
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'test-authorized-import-key',
+          source: 'byo',
+        },
+      };
+    throw new Error('Generic inference unavailable');
+  });
+  setInferenceResolver({ resolve });
+  service.dispose();
+  service = createShellImportService({ db: h.db, root: h.dir });
+  const run = await service.start(h.owner, await request());
+  resolve.mockClear();
+  const childId = async () => {
+    const trajectory = await getRunTrajectory(h.db, run.id);
+    const handoff = trajectory?.entries.find(
+      ({ event }) => event?.type === 'handoff',
+    );
+    const id = handoff?.event?.childRunId;
+    if (!id) throw new Error('Expected a child turn for import planning');
+    return id;
+  };
+  providerSend.mockImplementation(async (options, request: ChatOptions) => {
+    const child = await getRunTrajectory(h.db, await childId());
+    expect(child?.entries.map(({ event }) => event)).toContainEqual(
+      expect.objectContaining({ type: 'call', reservation: 'reserved' }),
+    );
+    const usage = { promptTokens: 5, completionTokens: 3, totalTokens: 8 };
+    const onUsage = options.onUsage as
+      | ((event: UsageEvent) => Promise<void>)
+      | undefined;
+    await onUsage?.({
+      provider: 'openai',
+      model: 'actual-test-model',
+      operation: 'chat',
+      duration: 1,
+      timestamp: new Date(),
+      usage,
+      tags: request.usageTags,
+    });
+    return {
+      content: JSON.stringify(businessWorkbook().plan),
+      finishReason: 'stop',
+      model: 'actual-test-model',
+      usage,
+    };
+  });
+  await worker();
+  const current = await end();
+  expect(current).toMatchObject({ state: 'done', proof: { ok: true } });
+  expect(resolve).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      className:
+        engine === 'chatgpt' ? CHATGPT_ASSISTANT_CLASS : 'AppShellAssistant',
+      tenantId: h.owner.tenantId,
+    }),
+    expect.anything(),
+  );
+  expect(providerSend).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining(
+      engine === 'chatgpt'
+        ? { type: 'chatgpt-plan', model }
+        : {
+            type: 'openai',
+            defaultModel: model,
+            apiKey: 'test-authorized-import-key',
+          },
+    ),
+    expect.objectContaining(
+      engine === 'chatgpt' ? { tools: [] } : { toolChoice: 'none' },
+    ),
+  );
+  if (engine === 'chatgpt') expect(clientOptions).toHaveBeenCalledTimes(1);
+  expect(await getAiRun(h.db, run.id)).toMatchObject({ inclusiveCalls: 1 });
+  expect(
+    (
+      await h.db.query(
+        'SELECT provider, model, tenant_id, prompt_key, total_tokens, run_id FROM _smrt_ai_usage WHERE tenant_id = ? AND class_name = ?',
+        h.owner.tenantId,
+        'AppShellImport',
+      )
+    ).rows,
+  ).toEqual([
+    {
+      provider: engine === 'chatgpt' ? 'chatgpt' : 'openai',
+      model: 'actual-test-model',
+      tenant_id: h.owner.tenantId,
+      prompt_key: 'app-shell.import.plan',
+      total_tokens: 8,
+      run_id: await childId(),
+    },
+  ]);
+  await service.action(h.owner, 'discard');
+});
+
 it.each([
   'tiny',
   'realistic',

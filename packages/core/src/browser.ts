@@ -825,6 +825,7 @@ export {
   AiPromptKeyRequiredError,
   createTrackedAiClient,
   type TrackedAiClient,
+  type TrackedAiClientBinding,
   type TrackedAiClientOptions,
   type TrackedAiRun,
   type TrackedPromptCall,

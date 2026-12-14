@@ -43,6 +43,44 @@ These words mean one thing everywhere in the s-m-r-t docs.
 | **evaluation** | A judgment recorded later about a call or a run (a label such as `good` or `wrong`, a score), by a person, the app or a grader. It replaces the older "outcome". |
 | **transcript** | The stored, redacted text of a call, opt-in; one `_smrt_ai_transcripts` row. |
 
+### Tracking a client the host has selected
+
+Use the ordinary tracked client when the prompt's tier and the principal's
+settings should choose a route. A configured `ai` client is still the
+default for that route. When the host has already authorized and selected
+a client for this caller, pass it as an explicit binding instead.
+
+```ts
+const tracked = createTrackedAiClient({
+  db,
+  tenantId,
+  binding: {
+    ai: selectedClient,
+    label: { provider: selectedProvider, model: selectedModel },
+    source: 'byo',
+  },
+});
+const client = await tracked.client(trackedPromptCall(prompt), { runContext });
+```
+
+A binding keeps the prompt's identity and the run's budget, reservations,
+and usage records without resolving its tier again. The provider comes
+from the bound client, and a response can report the model that served the
+call. Pass operator-verified attribution and source. The host still owns
+authorization and model selection. The hosted inference gate checks
+each bound hosted request before it is sent. Any fallback stays with
+the component that owns the provider policy.
+
+| Caller | Where the route is selected |
+| --- | --- |
+| App-shell workbook import and its retries | The owner's selected assistant engine, before the tracked planning call. |
+| App-shell API-key assistant and review | The owner's verified single-provider binding. An unresolved chain remains on the normal routing path. |
+| App-shell ChatGPT assistant and review | The sign-in adapter selects and calls its own model. This path uses its existing direct transport. |
+| Shared SvelteKit assistant and its hosted workflow turns | The host's first verified provider selection. Caller-supplied defaults keep automatic routing unless the host supplies an explicit binding. |
+| Prompt comparison with a configured client | The comparison setup fixes the client for both prompt variants. |
+| Generic workflow jobs | Inference resolves each step's prompt profile. |
+| Local CLI engines | The external driver makes the call. The run records the external call. |
+
 ## 1. One provider
 
 Configure the one client as you always have: `SMRT_AI_PROVIDER`,

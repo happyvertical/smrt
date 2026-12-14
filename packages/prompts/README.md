@@ -220,12 +220,14 @@ The registered runner validates JSON input, then invokes the **same application
 method** used by ordinary traffic with the supplied tracked AI client. That
 method resolves its prompt normally. The arena opens a scoped override per
 variant and injects a client with one fixed host provider configuration and the
-baseline resolved model/parameters/effort. It deliberately bypasses inference
-tier routing, so a live binding or tier fallback cannot change the comparison's
-model. Model options (including tool/schema options, when needed) must live in
+baseline resolved model/parameters/effort. Tracking binds the supplied provider
+configuration or client directly so both variants use the intended comparison
+provider regardless of tier routing. An arena using the configured default
+continues to use that default. Model options (including tool/schema options, when needed) must live in
 the prompt's AI params: the injected client replaces call-site options with
-this snapshot, preserving only cancellation signals. A supplied client can set
-`label` for correct provider/model cost attribution, as in core's tracked client.
+this snapshot, preserving only cancellation signals. A supplied `label` fills in
+provider or model attribution when the comparison client lacks that information.
+An answering model reported by the provider takes precedence for usage.
 Runners must await their model calls and use the injected client; detached
 work, job queues and runners that secretly call another client are unsupported.
 The two variants receive independent copies of equivalent JSON input. The host

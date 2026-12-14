@@ -24,14 +24,17 @@
 
 import type { AIClient, AIClientOptions } from '@happyvertical/ai';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { isAiRunTrackedClient } from './ai-run-client.js';
 import { SmrtClass, type SmrtClassOptions } from './class.js';
 import type { AiUsageConfig } from './config.js';
-import type {
-  InferenceConfig,
-  InferenceLatency,
-  InferenceResolver,
-  InferenceTier,
-  InferenceTierRequest,
+import {
+  type InferenceConfig,
+  type InferenceLatency,
+  type InferenceResolver,
+  type InferenceTarget,
+  type InferenceTier,
+  type InferenceTierRequest,
+  isInferenceTargetSource,
 } from './inference.js';
 import { SmrtError } from './smrt-error.js';
 import { type AiRunContext, isAiRunContext } from './system/ai-run-calls.js';
@@ -54,6 +57,18 @@ export class AiPromptKeyRequiredError extends SmrtError {
   }
 }
 
+/**
+ * A provider connection already selected and authorized by the server.
+ * The tracked client sends through this connection without resolving a route.
+ */
+export interface TrackedAiClientBinding {
+  ai: AIClient;
+  /** Verified provider and model when the client does not expose them. */
+  label?: { provider: string; model?: string };
+  /** The source established during server-side selection and authorization. */
+  source?: InferenceTarget['source'];
+}
+
 /** What a tracked client is scoped to. */
 export interface TrackedAiClientOptions {
   /** The tenant's database: runs and usage rows are written here. */
@@ -62,7 +77,9 @@ export interface TrackedAiClientOptions {
   tenantId?: string | null;
   /** Recorded as the usage rows' class name. */
   className?: string;
-  /** The provider client (options, or a client the host already built). */
+  /** An authorized connection to use instead of automatic resolution. */
+  binding?: TrackedAiClientBinding;
+  /** The configured default for automatic routing. */
   ai?: AIClientOptions | AIClient;
   /**
    * What a client the host already built is recorded as on its calls' usage
@@ -124,6 +141,107 @@ export interface TrackedAiClient {
   ): Promise<AIClient>;
 }
 
+type BoundAi = {
+  client: AIClient;
+  target: InferenceTarget;
+  secrets: string[];
+};
+
+function bindingError(reason: string): TypeError {
+  return new TypeError(`createTrackedAiClient: ${reason}`);
+}
+
+function identityField(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw bindingError('binding identity fields must be nonempty strings');
+  }
+  return value.trim();
+}
+
+function matchingIdentity(
+  first: string | undefined,
+  second: string | undefined,
+): string | undefined {
+  if (first !== undefined && second !== undefined && first !== second) {
+    throw bindingError('conflicting bound provider or model attribution');
+  }
+  return first ?? second;
+}
+
+/** Capture the authorized client and its attribution before any async work. */
+function prepareBinding(options: TrackedAiClientOptions): BoundAi | undefined {
+  const binding = options.binding;
+  if (binding === undefined) return undefined;
+  if (
+    options.ai !== undefined ||
+    options.label !== undefined ||
+    options.inference !== undefined
+  ) {
+    throw bindingError(
+      'binding cannot be combined with ai, label or inference',
+    );
+  }
+  if (!binding || typeof binding !== 'object' || Array.isArray(binding)) {
+    throw bindingError('binding requires an initialized AI client');
+  }
+
+  const { ai, label, source } = binding;
+  if (!ai || typeof ai !== 'object' || Array.isArray(ai)) {
+    throw bindingError('binding requires an initialized AI client');
+  }
+  if (source !== undefined && !isInferenceTargetSource(source)) {
+    throw bindingError('invalid binding source');
+  }
+  if (
+    label !== undefined &&
+    (!label || typeof label !== 'object' || Array.isArray(label))
+  ) {
+    throw bindingError('invalid binding attribution');
+  }
+  const providerLabel = identityField(label?.provider);
+  const modelLabel = identityField(label?.model);
+  if (label !== undefined && providerLabel === undefined) {
+    throw bindingError('binding label must name a provider');
+  }
+
+  if (
+    ![...TRACKED_METHODS, 'textCompletion'].some(
+      (method) => typeof Reflect.get(ai, method) === 'function',
+    )
+  ) {
+    throw bindingError('binding requires an initialized AI client');
+  }
+  if (isAiRunTrackedClient(ai)) {
+    throw bindingError('an already tracked client cannot be bound');
+  }
+  const fields = ai.options as
+    | (AIClientOptions & {
+        provider?: string;
+        model?: string;
+        defaultModel?: string;
+      })
+    | undefined;
+  const provider = matchingIdentity(
+    identityField(fields?.type)?.toLowerCase(),
+    identityField(fields?.provider)?.toLowerCase(),
+  );
+  const model = matchingIdentity(
+    identityField(fields?.defaultModel),
+    identityField(fields?.model),
+  );
+  const key = fields?.apiKey;
+  return {
+    client: ai,
+    target: {
+      provider: matchingIdentity(provider, providerLabel?.toLowerCase()),
+      model: matchingIdentity(model, modelLabel),
+      source,
+    },
+    secrets: typeof key === 'string' && key ? [key] : [],
+  };
+}
+
 /**
  * The runtime that builds the tracked client. It is a helper, not a model: a
  * class expression, because the manifest scanner registers every class
@@ -132,16 +250,41 @@ export interface TrackedAiClient {
 const TrackedAiHost = class extends SmrtClass {
   readonly tenantId: string | null;
   private readonly transcript: boolean | undefined;
+  private readonly binding: BoundAi | undefined;
 
-  constructor(options: TrackedAiClientOptions) {
-    const { tenantId, className, transcript, label, ...rest } = options;
+  constructor(options: TrackedAiClientOptions, binding: BoundAi | undefined) {
+    const {
+      tenantId,
+      className,
+      transcript,
+      label,
+      binding: _binding,
+      ...rest
+    } = options;
     super({
       ...(rest as SmrtClassOptions),
       _className: className ?? 'TrackedAiClient',
     } as SmrtClassOptions);
+    this.binding = binding;
     this.tenantId = tenantId ?? null;
     this.transcript = transcript;
     if (label) this._aiClientLabel = { ...label };
+  }
+
+  protected override get initializeConfiguredAi(): boolean {
+    return this.binding === undefined;
+  }
+
+  async beforeSend(prompt: TrackedPromptCall, model?: unknown): Promise<void> {
+    const target = this.binding?.target;
+    if (target?.source !== 'hosted') return;
+    await this.enforceBoundAiGate(
+      { tier: prompt.tier ?? 'auto', promptKey: prompt.promptKey },
+      {
+        ...target,
+        ...(typeof model === 'string' && model ? { model } : {}),
+      },
+    );
   }
 
   ready(): Promise<this> {
@@ -153,6 +296,15 @@ const TrackedAiHost = class extends SmrtClass {
   }
 
   async tracked(prompt: TrackedPromptCall): Promise<AIClient> {
+    if (this.binding) {
+      const { client, target, secrets } = this.binding;
+      return this.boundAiRunClient(
+        client,
+        target,
+        this.transcript,
+        () => secrets,
+      );
+    }
     const client = await this.getAiClient(prompt.tier, {
       runTracking: true,
       promptKey: prompt.promptKey,
@@ -167,6 +319,26 @@ const TrackedAiHost = class extends SmrtClass {
 type TrackedAiHost = InstanceType<typeof TrackedAiHost>;
 
 const TRACKED_METHODS = new Set(['message', 'chat', 'complete', 'stream']);
+const OTHER_AI_METHODS = new Set([
+  'textCompletion',
+  'decide',
+  'embed',
+  'embedImage',
+  'describeImage',
+  'generateImage',
+  'submitVideoGenerationJob',
+  'getVideoGenerationJob',
+  'fetchVideoGenerationResult',
+  'cancelVideoGenerationJob',
+  'validateVideoGenerationAccess',
+  'countTokens',
+  'getModels',
+  'getCapabilities',
+  'synthesizeSpeech',
+  'cloneVoice',
+  'designVoice',
+  'getVoices',
+]);
 
 /**
  * Create the tracked client of one tenant and database. Cheap: nothing is
@@ -182,7 +354,8 @@ export function createTrackedAiClient(
   // changed afterwards, and validation, contexts and persistence must all
   // keep naming the database the host was built on.
   const db = options.db;
-  const host = new TrackedAiHost(options);
+  const binding = prepareBinding(options);
+  const host = new TrackedAiHost(options, binding);
   let ready: Promise<TrackedAiHost> | undefined;
   const initialized = () => {
     ready ??= host.ready().catch((error) => {
@@ -248,10 +421,11 @@ export function createTrackedAiClient(
       };
     },
     async client(prompt, callOptions = {}) {
+      const call = binding && prompt ? { ...prompt } : prompt;
       if (
-        !prompt ||
-        typeof prompt.promptKey !== 'string' ||
-        prompt.promptKey.trim() === ''
+        !call ||
+        typeof call.promptKey !== 'string' ||
+        call.promptKey.trim() === ''
       ) {
         throw new AiPromptKeyRequiredError();
       }
@@ -260,11 +434,11 @@ export function createTrackedAiClient(
           ? await inScope(callOptions.runContext)
           : undefined;
       await initialized();
-      const inner = await host.tracked(prompt);
+      const inner = await host.tracked(call);
       const tags: Record<string, string> = {
-        ...(prompt.usageTags ?? {}),
-        promptKey: prompt.promptKey,
-        ...(prompt.templateHash ? { templateHash: prompt.templateHash } : {}),
+        ...(call.usageTags ?? {}),
+        promptKey: call.promptKey,
+        ...(call.templateHash ? { templateHash: call.templateHash } : {}),
       };
       return new Proxy(inner as object, {
         get(target, property, receiver) {
@@ -272,7 +446,27 @@ export function createTrackedAiClient(
           if (typeof value !== 'function' || typeof property !== 'string') {
             return value;
           }
-          if (!TRACKED_METHODS.has(property)) return value.bind(target);
+          if (!TRACKED_METHODS.has(property)) {
+            if (
+              binding?.target.source === 'hosted' &&
+              property === 'streamSpeech'
+            ) {
+              return async function* (...args: unknown[]) {
+                await host.beforeSend(call);
+                yield* value.apply(target, args) as AsyncIterable<unknown>;
+              };
+            }
+            if (
+              binding?.target.source === 'hosted' &&
+              OTHER_AI_METHODS.has(property)
+            ) {
+              return async (...args: unknown[]) => {
+                await host.beforeSend(call);
+                return value.apply(target, args);
+              };
+            }
+            return value.bind(target);
+          }
           // The call's options are read once, into a plain copy, before
           // anything is checked: the run context that is checked is the
           // one forwarded, and a context the caller passed is never
@@ -313,7 +507,10 @@ export function createTrackedAiClient(
                     | Record<string, string>
                     | undefined) ?? {}),
                   // The prompt's key is not the call's to change.
-                  promptKey: prompt.promptKey,
+                  promptKey: call.promptKey,
+                  ...(binding?.target.source
+                    ? { source: binding.target.source }
+                    : {}),
                 },
                 ...(context ? { runContext: context } : {}),
               },
@@ -327,7 +524,8 @@ export function createTrackedAiClient(
           if (property === 'stream') {
             return (input: unknown, raw?: unknown, ...rest: unknown[]) => {
               const options = snapshot(raw);
-              if (!perCall(options)) return send(input, options, rest);
+              if (binding?.target.source !== 'hosted' && !perCall(options))
+                return send(input, options, rest);
               // Copied now: the stream body runs at its first read.
               const passed =
                 options.runContext !== null &&
@@ -335,7 +533,11 @@ export function createTrackedAiClient(
                   ? { ...options.runContext }
                   : options.runContext;
               return (async function* () {
-                const context = await inScope(passed);
+                const context = perCall(options)
+                  ? await inScope(passed)
+                  : runContext;
+                if (binding?.target.source === 'hosted')
+                  await host.beforeSend(call, options.model);
                 yield* send(
                   input,
                   options,
@@ -347,8 +549,11 @@ export function createTrackedAiClient(
           }
           return async (input: unknown, raw?: unknown, ...rest: unknown[]) => {
             const options = snapshot(raw);
-            if (!perCall(options)) return send(input, options, rest);
-            const context = await inScope(options.runContext);
+            const context = perCall(options)
+              ? await inScope(options.runContext)
+              : runContext;
+            if (binding?.target.source === 'hosted')
+              await host.beforeSend(call, options.model);
             return send(input, options, rest, context);
           };
         },

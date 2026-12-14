@@ -29,8 +29,8 @@ import type { ImportPlanFailureReason } from '../ui/import.ts';
 import { cliStatus } from './agent-cli/service.ts';
 import {
   AssistantNotConfiguredError,
-  resolveAssistantOptions,
   resolveChatGPTAssistantModel,
+  resolveTrackedAssistantOptions,
 } from './assistant/config.ts';
 import { assistantEngine, statusFor } from './assistant/engine.ts';
 import { productionAgent } from './assistant/routes.ts';
@@ -252,13 +252,23 @@ export function createImportAssistant(
           className: 'AppShellImport',
           transcript: false,
           ...(engine === 'api'
-            ? { ai: await resolveAssistantOptions(owner, { tier: 'best' }) }
+            ? await resolveTrackedAssistantOptions(
+                owner,
+                { tier: 'best' },
+                {
+                  db: options.db,
+                  className: 'AppShellImport',
+                },
+              )
             : ai
-              ? { ai: chatClientForTracking(ai) }
-              : {}),
-          ...(engine !== 'api'
-            ? { label: { provider: engine, ...(model ? { model } : {}) } }
-            : {}),
+              ? {
+                  binding: {
+                    ai: chatClientForTracking(ai),
+                    label: { provider: 'chatgpt', ...(model ? { model } : {}) },
+                    source: 'byo',
+                  },
+                }
+              : { label: { provider: engine, ...(model ? { model } : {}) } }),
         });
       const turnDriver =
         engine === 'claude-code' || engine === 'codex'

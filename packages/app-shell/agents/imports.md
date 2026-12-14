@@ -18,8 +18,13 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   `chatgpt`, `claude-code`, `codex`) at `best`, using chat's public
   `runWorkflowStepTurn`. Each attempt opens a tool-free child turn, linked by
   a handoff; calls/usage roll into the workflow budget and retain its fence.
-  CLI calls record reported tokens, otherwise uncosted reserved usage. ChatGPT
-  uses its sign-in client and is uncosted. No API-key fallback for these engines.
+  ChatGPT planning and API planning with a selected target pass the owner's
+  connection as a core tracked binding. The planning prompt supplies usage
+  tags and budgets. A failed bound call returns to the import's recovery path.
+  An unbound API request uses core's prompt-specific tier routing with the
+  configured base. ChatGPT planning with no reported token count is uncosted.
+  External CLI calls record reported tokens or uncosted reserved usage
+  through the external turn tracker.
   CLI planning uses `/mcp?scope=import-plan`: empty catalog, all calls rejected
   before dispatch, protected invocation and a distinct expiring token holder
   per attempt. A late worker cannot revoke the next worker's token or run tools.
@@ -117,7 +122,8 @@ Tests: `src/engine/import-target.test.ts` runs tiny and realistic (42 orders,
 eight customers, title block, text order numbers/year) generated business workbooks
 against both the SQLite reference and engine targets, batch rollback, formula
 refusal, hidden provenance, and 10,000-row load/publish rehearsal.
-`src/lib/server/import-workflow.test.ts` covers scripted tracked calls, repeat,
+`src/lib/server/import-workflow.test.ts` covers bound ChatGPT and API planning
+through the real background worker, scripted tracked calls, repeat,
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
 owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
 covers picker/refusals, progress/controls, label-only proof review and settings.

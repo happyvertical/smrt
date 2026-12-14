@@ -4,6 +4,7 @@ import {
   isDatabaseTransactionActive,
   recordAiEvaluation,
   SmrtClass,
+  type TrackedAiClientBinding,
   type TrackedAiClientOptions,
   withAiRunTransaction,
 } from '@happyvertical/smrt-core';
@@ -68,7 +69,7 @@ export interface PromptArenaOptions {
   db: DatabaseInterface;
   /** Server-owned provider configuration, shared by both variants. */
   ai: TrackedAiClientOptions['ai'];
-  /** Attribution for an already-constructed host client (as in core's tracked client). */
+  /** Fallback attribution for identity fields absent from the comparison client. */
   label?: TrackedAiClientOptions['label'];
   authorize?: (request: PromptArenaAccess) => boolean | Promise<boolean>;
   /** The existing independently authorized promotion write path. */
@@ -122,7 +123,38 @@ const UsageReader = class extends SmrtClass {
   ready() {
     return this.initialize();
   }
+
+  configuredClient() {
+    return this._ai;
+  }
 };
+
+function comparisonBinding(
+  ai: TrackedAiClientBinding['ai'],
+  label: TrackedAiClientBinding['label'],
+): TrackedAiClientBinding {
+  if (!label) return { ai };
+  const options = ai.options as
+    | {
+        type?: string;
+        provider?: string;
+        defaultModel?: string;
+        model?: string;
+      }
+    | undefined;
+  const provider = options?.type ?? options?.provider;
+  const model = options?.defaultModel ?? options?.model;
+  if (provider && (model || label.model === undefined)) return { ai };
+  return {
+    ai,
+    label: {
+      provider: provider ?? label.provider,
+      ...(model === undefined && label.model !== undefined
+        ? { model: label.model }
+        : {}),
+    },
+  };
+}
 
 type Usage = Awaited<ReturnType<SmrtClass['listAiUsage']>>;
 interface Execution {
@@ -305,14 +337,31 @@ export class PromptArenaService {
     const fixedOptions = promptMessageOptions(baseline.ai, {
       routeTier: false,
     });
+    const { ai, label } = this.options;
+    const suppliedClient =
+      ai && 'embed' in ai && typeof ai.embed === 'function'
+        ? (ai as TrackedAiClientBinding['ai'])
+        : undefined;
+    // Initialize legacy option objects with the existing configuration and
+    // environment rules. The reader's SDK usage sink shares the run database,
+    // so SDK events for tracked calls join the run's settlement.
+    const reader = new UsageReader({
+      db: this.options.db,
+      ...(ai && !suppliedClient ? { ai, _className: 'TrackedAiClient' } : {}),
+    });
+    await reader.ready();
+    const comparisonClient =
+      suppliedClient ?? (ai && reader.configuredClient());
+    if (ai && !comparisonClient) {
+      throw new PromptArenaError('Comparison provider is unavailable', 503);
+    }
     const tracked = createTrackedAiClient({
       db: this.options.db,
       tenantId: scope.tenantId,
-      ai: this.options.ai,
-      label: this.options.label,
+      ...(comparisonClient
+        ? { binding: comparisonBinding(comparisonClient, label) }
+        : { label }),
     });
-    const reader = new UsageReader({ db: this.options.db });
-    await reader.ready();
     for (const input of inputs) {
       const pair: Pair = {
         id: crypto.randomUUID(),
@@ -350,7 +399,10 @@ export class PromptArenaService {
             execution.runId = run.run.id;
             try {
               const inner = await tracked.client(
-                { ...trackedPromptCall(prompt), tier: undefined },
+                {
+                  ...trackedPromptCall(prompt),
+                  ...(!comparisonClient ? { tier: undefined } : {}),
+                },
                 { runContext: run.context },
               );
               const settings = {
