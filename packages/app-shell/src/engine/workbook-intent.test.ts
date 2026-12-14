@@ -622,6 +622,7 @@ describe('workbook intent', () => {
 
   it('allows bounded recurring reports and validates measures and grouping against the source', () => {
     const design = saleDesign();
+    design.history = { region: sales.id, kind: 'receipts', receipt: 'c6' };
     const units = {
       key: 'units_by_item',
       label: 'Units sold by item',
@@ -637,22 +638,28 @@ describe('workbook intent', () => {
       operation: 'count' as const,
     };
     design.reports = [units, count];
+    const acceptsWire = new Ajv({ strict: false }).compile(
+      workbookIntentSchema(catalog),
+    );
+    expect(acceptsWire(design)).toBe(true);
     expect(validateWorkbookIntent(design, catalog).reports).toEqual([
       units,
       count,
     ]);
-    design.reports = [{ ...units, field: 'c2' }];
-    expect(() => validateWorkbookIntent(design, catalog)).toThrow(
-      /numeric column in the report region/,
-    );
-    design.reports = [{ ...units, groupBy: 'c1' }];
-    expect(() => validateWorkbookIntent(design, catalog)).toThrow(
-      /grouping column in the report region/,
-    );
-    design.reports = [{ ...count, field: 'c2' }];
-    expect(() => validateWorkbookIntent(design, catalog)).toThrow(
-      /count its rows/,
-    );
+    const { field: _field, ...sumWithoutField } = units;
+    for (const invalid of [
+      { ...units, field: 'c2' },
+      { ...units, groupBy: 'c1' },
+      { ...count, field: 'c2' },
+      { ...units, field: 'c3' },
+      sumWithoutField,
+    ]) {
+      design.reports = [invalid];
+      expect(acceptsWire(design)).toBe(false);
+      expect(() => validateWorkbookIntent(design, catalog)).toThrow(
+        /supported workbook roles, tasks and evidence IDs/,
+      );
+    }
     design.reports = [units, units];
     expect(() => validateWorkbookIntent(design, catalog)).toThrow(
       /distinct report key/,
