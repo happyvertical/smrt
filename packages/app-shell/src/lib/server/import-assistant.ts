@@ -69,19 +69,32 @@ const TIMEOUT_CODES = new Set([
 
 const IMPORT_MAX_TOKENS = 32_768;
 const OLLAMA_IMPORT_DEFAULT_TOKENS = 4_096;
+type ImportResponseFormat = { name: string; schema: Record<string, unknown> };
 
-/** Ollama's native adapter in SDK 0.123 accepts a JSON object format. */
-function ollamaImportJson(ai: AIClient): AIClient {
-  const ollama = ai as AIClient & Pick<AIInterface, 'chat'>;
+function ollamaImportJson(
+  ai: AIClient,
+  format: ImportResponseFormat,
+): AIClient {
+  const ollama = ai as AIClient & Pick<AIInterface, 'chat' | 'getCapabilities'>;
   return new Proxy(ollama, {
     get(target, property, receiver) {
       if (property === 'chat') {
-        return (messages: AIMessage[], options?: ChatOptions) =>
-          target.chat(messages, {
+        return async (messages: AIMessage[], options?: ChatOptions) => {
+          const capabilities = await target
+            .getCapabilities?.()
+            .catch(() => undefined);
+          const nativeSchema =
+            capabilities &&
+            'jsonSchema' in capabilities &&
+            capabilities.jsonSchema === true;
+          return target.chat(messages, {
             ...options,
-            responseFormat: { type: 'json_object' },
+            responseFormat: nativeSchema
+              ? { type: 'json_schema', json_schema: format }
+              : { type: 'json_object' },
             reasoning: { maxTokens: 0 },
           });
+        };
       }
       const value = Reflect.get(target, property, receiver);
       return typeof value === 'function' ? value.bind(target) : value;
@@ -240,7 +253,7 @@ export function createImportAssistant(
         origin?: string;
         tracked?: TrackedAiClient;
         /** Opt in to provider formatting for a workflow-owned JSON schema. */
-        format?: { name: string; schema: Record<string, unknown> };
+        format?: ImportResponseFormat;
         /** Output limit of this workflow step, up to the import-wide ceiling. */
         maxTokens?: number;
       },
@@ -286,8 +299,9 @@ export function createImportAssistant(
           : undefined;
       // A bound Ollama client has one authorized target. Unbound API routes
       // still select their candidate through prompt-specific tier routing.
+      const format = input.format;
       const ollama =
-        input.format &&
+        format &&
         apiOptions &&
         'binding' in apiOptions &&
         apiOptions.binding.label?.provider.toLowerCase() === 'ollama'
@@ -312,8 +326,10 @@ export function createImportAssistant(
           tenantId: owner.tenantId,
           className: 'AppShellImport',
           transcript: false,
-          ...(ollama
-            ? { binding: { ...ollama, ai: ollamaImportJson(ollama.ai) } }
+          ...(ollama && format
+            ? {
+                binding: { ...ollama, ai: ollamaImportJson(ollama.ai, format) },
+              }
             : providerOptions),
         });
       const turnDriver =

@@ -39,12 +39,23 @@ import {
 } from './test-support.ts';
 
 const providerSend = vi.hoisted(() => vi.fn());
+const ollamaCapabilities = vi.hoisted(() => ({ forceLegacy: false }));
 vi.mock('@happyvertical/ai', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('@happyvertical/ai')>();
   return {
     ...sdk,
     async getAI(client: AIClientOptions) {
-      if (client.type === 'ollama') return sdk.getAI(client);
+      if (client.type === 'ollama') {
+        const ai = await sdk.getAI(client);
+        if (ollamaCapabilities.forceLegacy) {
+          const capabilities = await ai.getCapabilities();
+          vi.spyOn(ai, 'getCapabilities').mockImplementation(async () => ({
+            ...capabilities,
+            jsonSchema: false,
+          }));
+        }
+        return ai;
+      }
       return {
         async chat(_messages: unknown, options: Record<string, unknown>) {
           await providerSend(client, options);
@@ -57,12 +68,21 @@ vi.mock('@happyvertical/ai', async (importOriginal) => {
     },
   };
 });
-const format = { name: 'test_plan', schema: { type: 'object' } };
+const format = {
+  name: 'test_plan',
+  schema: {
+    type: 'object',
+    properties: { version: { const: 1 } },
+    required: ['version'],
+    additionalProperties: false,
+  },
+};
 const secretMasterKey = vi.fn(async () => TEST_MASTER_KEY);
 let h: ShellHarness;
 let originalResolver: ReturnType<typeof getInferenceResolver>;
 beforeEach(async () => {
   originalResolver = getInferenceResolver();
+  ollamaCapabilities.forceLegacy = false;
   secretMasterKey.mockReset();
   providerSend.mockReset();
   h = await openShell({ secretMasterKey });
@@ -126,7 +146,11 @@ async function usage(parentId: string) {
   ).rows[0];
 }
 
-it('formats only opted-in bound Ollama calls and preserves their limits, tracking, and failure fences', async () => {
+it.each([
+  'current',
+  'legacy',
+] as const)('formats only opted-in bound Ollama calls with %s SDK capabilities and preserves limits and fences', async (capabilityMode) => {
+  ollamaCapabilities.forceLegacy = capabilityMode === 'legacy';
   const requests: Array<{ path?: string; body: Record<string, unknown> }> = [];
   const model = 'test-local:4b';
   const plan = JSON.stringify(businessWorkbook().plan);
@@ -156,8 +180,21 @@ it('formats only opted-in bound Ollama calls and preserves their limits, trackin
   await once(server, 'listening');
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('No test port');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  const sdk =
+    await vi.importActual<typeof import('@happyvertical/ai')>(
+      '@happyvertical/ai',
+    );
+  const raw = await sdk.getAI({ type: 'ollama', defaultModel: model, baseUrl });
+  const capabilities = await raw.getCapabilities();
+  const expectedFormat =
+    capabilityMode === 'current' &&
+    'jsonSchema' in capabilities &&
+    capabilities.jsonSchema === true
+      ? format.schema
+      : 'json';
   vi.stubEnv('SMRT_AI_PROVIDER', 'ollama');
-  vi.stubEnv('SMRT_AI_BASE_URL', `http://127.0.0.1:${address.port}`);
+  vi.stubEnv('SMRT_AI_BASE_URL', baseUrl);
   vi.stubEnv('SMRT_AI_MODEL', model);
   installShellInference();
   await asSettingsOwner(h.owner, async () => {
@@ -183,7 +220,7 @@ it('formats only opted-in bound Ollama calls and preserves their limits, trackin
     path: '/api/chat',
     body: {
       model,
-      format: 'json',
+      format: expectedFormat,
       think: false,
       options: { num_predict: 2500 },
     },
@@ -207,7 +244,7 @@ it('formats only opted-in bound Ollama calls and preserves their limits, trackin
   ).rejects.toThrow('Provider refused the request');
   expect(requests).toHaveLength(3);
   expect(requests[2]?.body).toMatchObject({
-    format: 'json',
+    format: expectedFormat,
     options: { num_predict: 4096 },
   });
 

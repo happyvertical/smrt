@@ -55,10 +55,11 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   An unbound API request uses core's prompt-specific tier routing with the
   configured base. ChatGPT planning with no reported token count is uncosted.
   An explicit workflow format request on a bound Ollama API target uses the
-  SDK's native JSON object mode with thinking disabled and the step's output
-  limit. SDK 0.123.0 supports Ollama JSON object mode. The workflow still
-  validates the complete response schema. Other engines and unbound API
-  routes receive the workflow's JSON prompt as text.
+  SDK's native JSON Schema mode when the bound client reports `jsonSchema`.
+  Clients without that capability get JSON object mode. Both use the step's
+  output limit and disable thinking. The workflow validates the complete
+  response regardless of format. Other engines and unbound API routes
+  receive the workflow's JSON prompt as text.
   External CLI calls record reported tokens or uncosted reserved usage
   through the external turn tracker.
   CLI planning uses `/mcp?scope=import-plan`: empty catalog, all calls rejected
@@ -73,11 +74,14 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   semantic authority for mappings. The shell validates the design companion.
   Legacy checks can request up to three repeats. Each v2 stage allows one
   model repeat and caps output at 2,500 tokens for design or 4,000 for bindings.
-  The binding model sees a JSON result example and bounded workbook choices,
-  with the exact schema supplied through the typed format request. Stage replies
-  are checked against that schema in the workflow. A repair gets host-authored
-  diagnostics and bounded finding locations from its own stage. There is no
-  workflow approval hold.
+  The design model sees a compact response shape and bounded workbook choices.
+  Related tasks require an evidenced directed link between distinct regions.
+  Sales pairs and receipt IDs are limited to candidates from the catalog, with
+  the business choice left to the designer. The binding model gets a JSON
+  result example and bounded workbook choices. The typed format request carries
+  each stage's schema, and the workflow validates stage replies. A repair gets
+  host-authored diagnostics and bounded finding locations from its own stage.
+  There is no workflow approval hold.
 - Input is `import:<id>` or `import:<id>:<revision>`. The host reads the
   owner/tenant-scoped `AppImport` and private file. Model input for v2 is bounded
   catalog evidence, including source region and column IDs, workbook labels,

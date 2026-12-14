@@ -3,6 +3,7 @@ import {
   createSheet,
   createWorkbook,
 } from '@happyvertical/spreadsheets';
+import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 import {
   buildWorkbookCatalog,
@@ -17,6 +18,7 @@ import {
   validateWorkbookIntent,
   type WorkbookBindings,
   type WorkbookIntent,
+  workbookIntentSchema,
 } from './workbook-intent.ts';
 
 function column(
@@ -297,7 +299,8 @@ describe('workbook intent', () => {
 
   it('rejects writes to history and demands an evidenced link for related work', () => {
     const design = saleDesign();
-    design.tasks[1] = { ...design.tasks[1], kind: 'create' };
+    const { key, label, region } = design.tasks[1];
+    design.tasks[1] = { key, label, region, kind: 'create' };
     expect(() => validateWorkbookIntent(design, catalog)).toThrow(
       /support browse tasks/,
     );
@@ -308,7 +311,7 @@ describe('workbook intent', () => {
     expect(validateWorkbookIntent(design, catalog)).toEqual(design);
     expect(() =>
       validateWorkbookIntent(design, { ...catalog, links: [] }),
-    ).toThrow(/a parent region with evidence/);
+    ).toThrow(expect.objectContaining({ path: 'intent.tasks.1.kind' }));
     expect(() =>
       validateWorkbookBindings(
         { version: 1, lookups: [], links: [], sales: null, history: null },
@@ -316,6 +319,126 @@ describe('workbook intent', () => {
         design,
       ),
     ).toThrow(/parent link/);
+  });
+
+  it('offers only independent actions when there is no real parent, and admits exact directed parent pairs', () => {
+    const local = saleDesign();
+    local.regions = local.regions.slice(0, 1);
+    local.tasks = local.tasks.slice(0, 1);
+    local.activities = local.activities.slice(1);
+    local.sales = null;
+    local.history = null;
+    const selfOnly = {
+      ...catalog,
+      regions: [stock],
+      links: [{ ...productLink, fromRegion: stock.id, fromColumn: 'c2' }],
+      receiptGroups: [],
+    };
+    const accepts = new Ajv({ strict: false }).compile(
+      workbookIntentSchema(selfOnly),
+    );
+    expect(accepts(local)).toBe(true);
+    const task = local.tasks[0];
+    for (const wrong of [
+      { ...task, kind: 'related', parent: stock.id },
+      { ...task, kind: 'browse', parent: stock.id },
+      { ...task, kind: 'create', parent: stock.id },
+      { ...task, kind: 'create', region: 'forged' },
+      { ...task, kind: 'remove' },
+    ]) {
+      expect(accepts({ ...local, tasks: [wrong] })).toBe(false);
+    }
+    expect(JSON.parse(intentVariables(selfOnly).evidence).taskParents).toEqual(
+      [],
+    );
+
+    const design = saleDesign();
+    design.sales = null;
+    design.history = null;
+    design.regions[1].role = 'related';
+    const related = { ...design.tasks[1], kind: 'related', parent: stock.id };
+    const acceptsLinked = new Ajv({ strict: false }).compile(
+      workbookIntentSchema(catalog),
+    );
+    expect(acceptsLinked({ ...design, tasks: [related] })).toBe(true);
+    expect(JSON.parse(intentVariables(catalog).evidence).taskParents).toEqual([
+      { region: sales.id, parent: stock.id },
+    ]);
+    for (const wrong of [
+      { ...related, region: stock.id, parent: sales.id },
+      { ...related, parent: sales.id },
+      { ...related, parent: 'forged' },
+      { ...related, parent: undefined },
+    ]) {
+      expect(acceptsLinked({ ...design, tasks: [wrong] })).toBe(false);
+    }
+  });
+
+  it('limits sales and receipt choices to complete candidate tuples', () => {
+    const otherStock = region('r3', 'Stock ledger', [
+      column('c8', 'Stock code', 1, { unique: true }),
+      column('c9', 'Balance', 2, { kind: 'integer' }),
+    ]);
+    const otherSales = region('r4', 'Ledger history', [
+      column('c10', 'Stock code', 1),
+      column('c11', 'Quantity', 2, { kind: 'integer' }),
+      column('c12', 'Price', 3, {
+        kind: 'number',
+        currencyFormat: '0.00"CAD"',
+      }),
+    ]);
+    const workbook = {
+      ...catalog,
+      regions: [...catalog.regions, otherStock, otherSales],
+      links: [
+        ...catalog.links,
+        {
+          fromRegion: otherSales.id,
+          fromColumn: 'c10',
+          toRegion: otherStock.id,
+          toColumn: 'c8',
+        },
+      ],
+    };
+    const design = saleDesign();
+    design.regions.push(
+      { region: otherStock.id, role: 'reference', visibility: 'supporting' },
+      { region: otherSales.id, role: 'history', visibility: 'visible' },
+    );
+    const validHistory = {
+      region: sales.id,
+      kind: 'receipts',
+      receipt: 'c6',
+      headerColumns: ['c6'],
+    };
+    const accepts = new Ajv({ strict: false }).compile(
+      workbookIntentSchema(workbook),
+    );
+    expect(accepts({ ...design, history: validHistory })).toBe(true);
+    expect(accepts({ ...design, history: validHistory, sales: null })).toBe(
+      true,
+    );
+    expect(
+      accepts({
+        ...design,
+        history: validHistory,
+        sales: { stockRegion: otherStock.id, historyRegion: sales.id },
+      }),
+    ).toBe(false);
+    for (const wrong of [
+      { ...validHistory, region: otherSales.id },
+      { ...validHistory, receipt: 'c4' },
+      { ...validHistory, headerColumns: ['c5'] },
+      {
+        ...validHistory,
+        headerRegion: otherStock.id,
+        headerColumns: undefined,
+      },
+    ]) {
+      expect(accepts({ ...design, history: wrong })).toBe(false);
+    }
+    expect(accepts(design)).toBe(false);
+    expect(validateWorkbookIntent(design, workbook)).toEqual(design);
   });
 
   it('checks exact links, typed amounts, and consistent receipt headers', () => {
@@ -389,6 +512,25 @@ describe('workbook intent', () => {
     bindings.links.push(receiptLink);
     bindings.history = { receipt: 'c6', headerColumns: ['c8', 'c9'] };
     expect(validateWorkbookIntent(design, workbook)).toEqual(design);
+    const explicit = {
+      ...design,
+      history: { ...design.history, receipt: 'c6' },
+    };
+    expect(
+      validateWorkbookIntent(explicit, workbook, {
+        requireExplicitReceipt: true,
+      }),
+    ).toEqual(explicit);
+    expect(() =>
+      validateWorkbookIntent(
+        {
+          ...explicit,
+          history: { ...explicit.history, receipt: 'c3' },
+        },
+        workbook,
+        { requireExplicitReceipt: true },
+      ),
+    ).toThrow(/evidence IDs/);
     expect(validateWorkbookBindings(bindings, workbook, design)).toEqual(
       bindings,
     );
@@ -412,7 +554,7 @@ describe('workbook intent', () => {
       validateWorkbookIntent(design, withProductGroups, {
         requireExplicitReceipt: true,
       }),
-    ).toThrow(/original line receipt ID/);
+    ).toThrow(expect.objectContaining({ path: 'intent.history' }));
     design.history = { region: sales.id, kind: 'receipts', receipt: 'c3' };
     expect(() => validateWorkbookIntent(design, withProductGroups)).toThrow(
       /product link separate from the receipt ID/,
