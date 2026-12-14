@@ -163,6 +163,7 @@ function handleClick(event: MouseEvent) {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-button__root {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -180,7 +181,7 @@ function handleClick(event: MouseEvent) {
     padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) var(--smrt-spacing-3);
   }
   .smrt-button__md {
-    padding: calc(var(--smrt-spacing-3) * var(--smrt-control-padding-scale)) var(--smrt-spacing-4);
+    padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) var(--smrt-spacing-4);
   }
   .smrt-button__lg {
     padding: calc(var(--smrt-spacing-4) * var(--smrt-control-padding-scale)) var(--smrt-spacing-6);
@@ -264,7 +265,8 @@ function handleClick(event: MouseEvent) {
     font-size: var(--smrt-typography-body-medium-size);
   }
   .smrt-button__md {
-    font-size: var(--smrt-typography-body-large-size);
+    font-size: var(--smrt-typography-body-medium-size);
+    line-height: var(--smrt-typography-body-medium-line-height);
   }
   .smrt-button__lg {
     font-size: var(--smrt-typography-title-medium-size);
@@ -307,6 +309,11 @@ function handleClick(event: MouseEvent) {
   .smrt-button__root:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
+  }
+  @media (max-width: 48rem) {
+    .smrt-button__md {
+      font-size: max(var(--smrt-typography-body-medium-size), 16px);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .smrt-button__spinner {
