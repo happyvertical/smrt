@@ -141,10 +141,11 @@ export const spanishMessages = {
   'app_shell.workbook_sales.source_evidence': 'Datos de origen del libro',
   'app_shell.workbook_sales.source_evidence_help':
     'Consulta las filas de las hojas y las comprobaciones que verificaron las ventas importadas.',
+  'app_shell.record_list.reset_fields': 'Restablecer campos',
   'app_shell.record_search.field': 'Campo de búsqueda',
   'app_shell.record_search.query': 'Valor de búsqueda',
   'app_shell.record_search.choose': 'Elige un valor',
-  'app_shell.record_search.submit': 'Buscar en todos los registros',
+  'app_shell.record_search.submit': 'Buscar',
   'app_shell.record_search.clear': 'Borrar búsqueda',
   'app_shell.record_search.browse_limit':
     'La lista muestra hasta 500 registros. La búsqueda abarca todos los registros que puedes leer.',

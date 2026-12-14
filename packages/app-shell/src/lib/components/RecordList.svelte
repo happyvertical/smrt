@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import {
   createDataTableController,
   DataTable,
@@ -42,6 +43,7 @@ interface Props {
   /** Records of referenced models, to show their labels. */
   references?: Record<string, RecordRow[]>;
   search?: { page: number; total: number; sort?: DataTableSortRule };
+  visibleFields?: ReadonlySet<string>;
   picker?: Extract<AppExperienceTask, { kind: 'related' }> | null;
   onSearchViewChange?: (page: number, sort?: DataTableSortRule) => void;
 }
@@ -52,26 +54,34 @@ let {
   rows,
   references = {},
   search,
+  visibleFields,
   picker,
   onSearchViewChange,
 }: Props = $props();
 
 const info = $derived(description.models[model]);
-const columns = $derived(selectColumns(info));
-let sortField = $state<string | null>(null);
-let descending = $state(false);
-let sortedModel = $state<string | null>(null);
+const defaultColumns = $derived(selectColumns(info));
+const columns = $derived(
+  visibleFields
+    ? selectColumns(info, Infinity).filter((column) =>
+        visibleFields.has(column.name),
+      )
+    : defaultColumns,
+);
+let browseSort = $state<DataTableSortRule>();
+let sortedModel = $state<string>();
 $effect.pre(() => {
   if (sortedModel !== model) {
     sortedModel = model;
-    sortField = null;
-    descending = false;
+    browseSort = undefined;
   }
 });
+const activeSort = $derived(search ? search.sort : browseSort);
+const descending = $derived(activeSort?.direction === 'desc');
 const sorted = $derived.by(() => {
   const ordered = orderRows(info, rows);
-  if (!sortField || !info.fields[sortField]) return ordered;
-  const field = sortField;
+  const field = browseSort?.columnId;
+  if (!field || !info.fields[field]) return ordered;
   const def = info.fields[field];
   return ordered.sort((a, b) => {
     const x = a[field],
@@ -97,13 +107,6 @@ const sorted = $derived.by(() => {
     return descending ? -compared : compared;
   });
 });
-function sort(name: string) {
-  if (sortField === name) descending = !descending;
-  else {
-    sortField = name;
-    descending = false;
-  }
-}
 const lookup = $derived(indexReferences(references));
 const methods = $derived(Object.entries(info.methods));
 const base = $derived(modelHref(model));
@@ -113,11 +116,12 @@ const canDelete = $derived(!picker && can(description, model, 'delete'));
 
 const recordColumnId = '$record';
 const actionsColumnId = '$actions';
-const searchColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
+const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
   const fields: DataTableColumn<RecordRow>[] = columns.map((column) => ({
     id: column.name,
     label: column.label,
-    sortable: true,
+    sortable:
+      !search || defaultColumns.some((field) => field.name === column.name),
   }));
   if (!fields.length)
     fields.push({ id: recordColumnId, label: singularLabel(info.label) });
@@ -131,34 +135,34 @@ const searchColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
   return fields;
 });
 const initialTableState = createDataTableController().getState();
-const searchTableState = $derived({
+const tableState = $derived({
   ...initialTableState,
-  sorting: search?.sort ? [search.sort] : [],
+  sorting: activeSort ? [activeSort] : [],
   page: search?.page ?? 1,
-  pageSize: RECORD_SEARCH_PAGE_SIZE,
+  pageSize: search ? RECORD_SEARCH_PAGE_SIZE : null,
 });
-const searchSortedColumn = $derived(
-  columns.find((column) => column.name === search?.sort?.columnId),
+const sortedColumn = $derived(
+  selectColumns(info, Infinity).find(
+    (column) => column.name === activeSort?.columnId,
+  ),
 );
-const searchCaption = $derived(
+const tableCaption = $derived(
   `${info.label}, ${
-    searchSortedColumn
-      ? `${searchSortedColumn.label}, ${shellT(ShellM[search?.sort?.direction === 'desc' ? 'app_shell.table.descending' : 'app_shell.table.ascending'])}`
+    sortedColumn
+      ? `${sortedColumn.label}, ${shellT(ShellM[descending ? 'app_shell.table.descending' : 'app_shell.table.ascending'])}`
       : shellT(ShellM['app_shell.record_list.newest_first'])
   }`,
 );
 
-function changeSearchTable(
-  next: DataTableViewState,
-  command: DataTableCommand,
-) {
+function changeTable(next: DataTableViewState, command: DataTableCommand) {
   if (command.type === 'toggleSorting') {
     const requested = next.sorting.find(
       (rule) => rule.columnId === command.columnId,
     );
-    onSearchViewChange?.(1, requested);
-  } else if (command.type === 'setPage') {
-    onSearchViewChange?.(next.page, search?.sort);
+    if (search) onSearchViewChange?.(1, requested);
+    else browseSort = requested;
+  } else if (search && command.type === 'setPage') {
+    onSearchViewChange?.(next.page, search.sort);
   }
 }
 
@@ -209,25 +213,25 @@ async function confirmDelete() {
 
 {#snippet rowActions(row: RecordRow)}
   {#if picker}
-    <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={recordHref(row)} data-smrt-part="trigger">
+    <Button variant="secondary" size="sm" href={recordHref(row)} data-smrt-part="trigger">
       {shellT(ShellM['app_shell.experience.choose_record'], { record: recordLabel(info, row) })}
-    </a>
+    </Button>
   {:else if canUpdate}
-  <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={recordHref(row)} data-smrt-part="trigger">
-    {shellT(ShellM["app_shell.record_list.edit"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
-  </a>
+    <Button variant="secondary" size="sm" href={recordHref(row)} data-smrt-part="trigger">
+      {shellT(ShellM['app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
+    </Button>
   {/if}
   {#if canDelete}
-  <button
-    type="button"
-    class="smrt-app-shell__btn smrt-app-shell__btn-small smrt-app-shell__btn-danger"
+  <Button
+    variant="danger"
+    size="sm"
     onclick={() => {
       deleteError = '';
       target = row;
     }} data-smrt-part="trigger"
   >
-    {shellT(ShellM["app_shell.record_list.delete"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
-  </button>
+    {shellT(ShellM['app_shell.record_list.delete'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
+  </Button>
   {/if}
 {/snippet}
 
@@ -238,83 +242,48 @@ async function confirmDelete() {
   </p>
 {/if}
 
-{#if search}
-  {#if rows.length === 0}
-    <p role="status" data-smrt-part="empty">{shellT(ShellM['app_shell.record_search.no_matches'])}</p>
-  {:else}
-    <div class="smrt-record-search__table">
-      <DataTable
-        data={rows}
-        columns={searchColumns}
-        rowKey="id"
-        caption={searchCaption}
-        sortable
-        manualSorting
-        manualPagination
-        totalRows={search.total}
-        sortClearable={false}
-        state={searchTableState}
-        onStateChange={changeSearchTable}
-      >
-        {#snippet cell({ column, row })}
-          {#if column.id === actionsColumnId}
-            <div class="smrt-app-shell__row-actions" data-smrt-part="actions">
-              {@render rowActions(row)}
-            </div>
-          {:else if column.id === recordColumnId}
-            {@render recordLink(row)}
-          {:else}
-            {@const text = cellText(info.fields[column.id], row[column.id], description.models, lookup)}
-            {#if column.id === columns[0]?.name}
-              {@render recordLink(row, text)}
-            {:else}
-              {text}
-            {/if}
-          {/if}
-        {/snippet}
-      </DataTable>
-    </div>
-  {/if}
-{:else if sorted.length === 0}
+{#if search && rows.length === 0}
+  <p role="status" data-smrt-part="empty">{shellT(ShellM['app_shell.record_search.no_matches'])}</p>
+{:else if rows.length === 0}
   <div class="smrt-app-shell__empty" data-smrt-part="empty">
-    <p><strong>{shellT(ShellM["app_shell.record_list.empty"], { label: info.label })}</strong></p>
+    <p><strong>{shellT(ShellM['app_shell.record_list.empty'], { label: info.label })}</strong></p>
     {#if canCreate}
-      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.record_list.add_the_first_one_to_get_started"])}</p>
-      <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</a>
+      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM['app_shell.record_list.add_the_first_one_to_get_started'])}</p>
+      <Button href="{base}/new" data-smrt-part="trigger">{shellT(ShellM['app_shell.record_list.new'])} {singularLabel(info.label).toLowerCase()}</Button>
     {/if}
   </div>
 {:else}
-  <div class="smrt-app-shell__tablewrap" data-smrt-part="body">
-    <table class="smrt-app-shell__table" data-smrt-part="table">
-      <caption class="smrt-record-list__sr-only" data-smrt-part="label">{info.label}, {sortField ? `${columns.find((column) => column.name === sortField)?.label ?? sortField}, ${descending ? shellT(ShellM['app_shell.table.descending']) : shellT(ShellM['app_shell.table.ascending'])}` : shellT(ShellM["app_shell.record_list.newest_first"])}</caption>
-      <thead>
-        <tr>
-          {#each columns as col (col.name)}<th scope="col" aria-sort={sortField === col.name ? descending ? 'descending' : 'ascending' : 'none'}><button class="smrt-app-shell__btn smrt-app-shell__btn-small" data-smrt-part="trigger" onclick={() => sort(col.name)}>{col.label}</button></th>{/each}
-          <th scope="col" class="smrt-record-list__sr-only" data-smrt-part="label">{shellT(ShellM["app_shell.record_list.actions"])}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each sorted as row (row.id)}
-          <tr>
-            {#each columns as col, c (col.name)}
-              <td>
-                {#if c === 0}
-                  {@render recordLink(row, cellText(col.def, row[col.name], description.models, lookup))}
-                {:else}
-                  {cellText(col.def, row[col.name], description.models, lookup)}
-                {/if}
-              </td>
-            {/each}
-            {#if columns.length === 0}
-              <td>{@render recordLink(row)}</td>
-            {/if}
-            <td class="smrt-app-shell__row-actions" data-smrt-part="actions">
-              {@render rowActions(row)}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  <div class="smrt-record-list__table">
+    <DataTable
+      data={search ? rows : sorted}
+      columns={tableColumns}
+      rowKey="id"
+      caption={tableCaption}
+      sortable
+      manualSorting
+      manualPagination={Boolean(search)}
+      totalRows={search?.total}
+      sortClearable={false}
+      state={tableState}
+      onStateChange={changeTable}
+    >
+      {#snippet cell({ column, row })}
+        {#if column.id === actionsColumnId}
+          <div class="smrt-record-list__row-actions" data-smrt-part="actions">
+            {@render rowActions(row)}
+          </div>
+        {:else if column.id === recordColumnId}
+          {@render recordLink(row)}
+        {:else}
+          {@const text = cellText(info.fields[column.id], row[column.id], description.models, lookup)}
+          {#if column.id === columns[0]?.name}
+            {@render recordLink(row, text)}
+          {:else}
+            {text}
+          {/if}
+        {/if}
+      {/snippet}
+    </DataTable>
   </div>
 {/if}
 
@@ -350,16 +319,22 @@ async function confirmDelete() {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-record-search__table {
-    margin-block-start: var(--smrt-spacing-lg, 1rem);
+  .smrt-record-list__table :global([data-smrt-part='cell']),
+  .smrt-record-list__table :global([data-smrt-part='sort']) {
     overflow-wrap: normal;
+  }
+
+  .smrt-record-list__row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-xs);
   }
 
   .smrt-record-list__methods {
     margin-block-start: var(--smrt-spacing-xl, 1.5rem);
   }
   .smrt-record-list__sr-only,
-  .smrt-record-search__table :global(caption[data-smrt-part='caption']) {
+  .smrt-record-list__table :global(caption[data-smrt-part='caption']) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -367,8 +342,5 @@ async function confirmDelete() {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
-
-@layer smrt.theme {
 }
 </style>

@@ -21,6 +21,7 @@ let component: ReturnType<typeof mount>;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
 });
@@ -38,12 +39,13 @@ describe('record list search', () => {
       label: 'Orders',
       table: 'orders',
       className: 'Order',
-      ownFields: ['name', 'priority', 'customer', 'privateNotes'],
+      ownFields: ['name', 'priority', 'customer', 'privateNotes', 'status'],
       fields: {
         name: { type: 'text' },
         priority: { type: 'integer' },
         customer: { type: 'reference', ref: 'Customer' },
         privateNotes: { type: 'text', hidden: true },
+        status: { type: 'choice', choices: ['Open', 'Closed'] },
       },
     };
     component = mount(ModelPage, {
@@ -81,7 +83,21 @@ describe('record list search', () => {
       [...form.querySelectorAll('select[name="searchField"] option')].map(
         (option) => option.textContent,
       ),
-    ).toEqual(['Name', 'Priority']);
+    ).toEqual(['Name', 'Priority', 'Status']);
+    const searchField = form.querySelector<HTMLSelectElement>(
+      'select[name="searchField"]',
+    );
+    assert(searchField);
+    searchField.value = 'status';
+    searchField.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    const choice = form.querySelector<HTMLSelectElement>('select[name="q"]');
+    assert(choice);
+    expect(choice.required).toBe(true);
+    expect(choice.value).toBe('');
+    choice.value = 'Closed';
+    expect(new FormData(form).get('q')).toBe('Closed');
+    expect(new FormData(form).get('searchField')).toBe('status');
     expect(container.querySelector('header')?.textContent).toContain(
       '55 records',
     );
@@ -131,9 +147,7 @@ describe('record list search', () => {
       searchField: 'name',
       sort: 'priority:asc',
     });
-    const clear = [...container.querySelectorAll('a')].find(
-      (link) => link.textContent?.trim() === 'Clear search',
-    );
+    const clear = container.querySelector('a[aria-label="Clear search"]');
     expect(clear?.getAttribute('href')).toBe(
       '/m/Order?where=customer%3Acustomer1',
     );
@@ -168,7 +182,7 @@ describe('record list search', () => {
     );
   });
 
-  it('keeps the capped native table and local sorting when no search is active', async () => {
+  it('keeps capped browse results and local sorting in the shared table', async () => {
     component = mount(ModelPage, {
       target: container,
       props: {
@@ -190,11 +204,11 @@ describe('record list search', () => {
     });
     await tick();
 
-    const table = container.querySelector('table.smrt-app-shell__table');
+    const table = container.querySelector(
+      '[data-smrt-component="DataTable"] table',
+    );
     assert(table);
-    expect(
-      container.querySelector('[data-smrt-component="DataTable"]'),
-    ).toBeNull();
+    expect(table.querySelector('th[aria-sort]')).toBeNull();
     expect(container.querySelector('header')?.textContent).toContain(
       '2 records',
     );
@@ -209,8 +223,101 @@ describe('record list search', () => {
     expect(table.querySelector('tbody a')?.getAttribute('href')).toBe(
       '/m/Customer/ada',
     );
+    expect(
+      table.querySelector('th[aria-sort="ascending"]')?.textContent,
+    ).toContain('Name');
     expect(navigation.goto).not.toHaveBeenCalled();
   });
+});
+
+it('changes and resets visible fields without losing the record link or row actions', async () => {
+  const app = description('live');
+  app.models.Customer.fields = {
+    name: { type: 'text' },
+    company: { type: 'text' },
+    address: { type: 'text' },
+    email: { type: 'text' },
+    phone: { type: 'text' },
+    notes: { type: 'text' },
+    secret: { type: 'text', hidden: true },
+    metadata: { type: 'json' },
+  };
+  const props = {
+    data: {
+      description: app,
+      model: 'Customer',
+      rows: [
+        { id: 'ada', name: 'Ada', company: 'Example', notes: 'Wholesale' },
+      ],
+      references: {},
+    },
+  } as never;
+  component = mount(ModelPage, { target: container, props });
+  await tick();
+
+  const trigger = () => {
+    const button = container.querySelector<HTMLButtonElement>(
+      'button[aria-haspopup="dialog"]',
+    );
+    assert(button);
+    return button;
+  };
+  const checkbox = (field: string) =>
+    [...container.querySelectorAll('label')]
+      .find(
+        (label) =>
+          label.querySelector('[data-smrt-part=label]')?.textContent === field,
+      )
+      ?.querySelector('input');
+  const header = (name: string) =>
+    container.querySelector(`th[data-column-id="${name}"]`);
+  expect(header('notes')).toBeNull();
+  trigger().click();
+  await tick();
+  const menu = container.querySelector('[role="dialog"][aria-label="Fields"]');
+  assert(menu);
+  await vi.waitFor(() => expect(document.activeElement).toBe(menu));
+  expect(checkbox('Name')?.checked).toBe(true);
+  expect(checkbox('Notes')?.checked).toBe(false);
+  expect(checkbox('Secret')).toBeUndefined();
+  expect(checkbox('Metadata')).toBeUndefined();
+
+  checkbox('Name')?.click();
+  checkbox('Notes')?.click();
+  await tick();
+  expect(header('name')).toBeNull();
+  expect(header('notes')).not.toBeNull();
+  expect(container.querySelector('td a')?.getAttribute('href')).toBe(
+    '/m/Customer/ada',
+  );
+  expect(
+    container.querySelector('[data-column-id="$actions"] button')?.textContent,
+  ).toContain('Delete');
+
+  checkbox('Notes')?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+  );
+  await tick();
+  expect(trigger().getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(trigger());
+
+  await unmount(component);
+  component = mount(ModelPage, { target: container, props });
+  await tick();
+  expect(header('name')).toBeNull();
+  expect(header('notes')).not.toBeNull();
+  trigger().click();
+  await tick();
+  const reset = [
+    ...container.querySelectorAll<HTMLButtonElement>('button'),
+  ].find((button) => button.textContent?.trim() === 'Reset fields');
+  assert(reset);
+  reset.click();
+  await tick();
+  expect(checkbox('Name')?.checked).toBe(true);
+  expect(checkbox('Notes')?.checked).toBe(false);
+  expect(header('name')).not.toBeNull();
+  expect(header('notes')).toBeNull();
 });
 
 describe('record delete by copy', () => {

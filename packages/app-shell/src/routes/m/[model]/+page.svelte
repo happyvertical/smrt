@@ -1,25 +1,24 @@
 <script lang="ts">
+import { Button, Icon, Popover } from '@happyvertical/smrt-ui';
 import type { DataTableSortRule } from '@happyvertical/smrt-ui/data';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { Checkbox } from '@happyvertical/smrt-ui/forms';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { interfaceCount } from '../../../i18n/count.js';
 import { M as ShellM } from '../../../i18n/messages.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
-const { fieldLabel, recordLabel } = $derived(
+const { recordLabel } = $derived(
   createLocalizedFields(shellT, shellI18n.locale),
 );
 const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
-const { formulaWords } = $derived(
-  createLocalizedFormula(shellT, shellI18n.locale),
-);
 
 import RecordList from '#lib/components/RecordList.svelte';
 import RecordSearchForm from '#lib/components/RecordSearchForm.svelte';
 import { can } from '#lib/ui/access.js';
+import { selectColumns } from '#lib/ui/columns.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
-import { createLocalizedFormula } from '#lib/ui/formula.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import {
   recordSearchHref,
@@ -37,6 +36,60 @@ const picker = $derived(data.picker);
 const filter = $derived(data.filter);
 const searchForm = $derived(data.searchForm);
 const searchOptions = $derived(info ? recordSearchOptions(info) : []);
+const fieldOptions = $derived(info ? selectColumns(info, Infinity) : []);
+const defaultFields = $derived(
+  new Set(info ? selectColumns(info).map((field) => field.name) : []),
+);
+const fieldPreferenceKey = $derived(
+  `smrt-app-shell:record-fields:${data.session?.activeTenantId ?? ''}:${data.session?.user?.id ?? ''}:${data.model}`,
+);
+let overrides = $state.raw<Record<string, boolean>>({});
+let fieldsOpen = $state(false);
+$effect(() => {
+  const key = fieldPreferenceKey;
+  fieldsOpen = false;
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    overrides =
+      stored && typeof stored === 'object' && !Array.isArray(stored)
+        ? Object.fromEntries(
+            Object.entries(stored).filter(
+              ([, value]) => typeof value === 'boolean',
+            ),
+          )
+        : {};
+  } catch {
+    overrides = {};
+  }
+});
+const visibleFields = $derived(
+  new Set(
+    fieldOptions
+      .filter(({ name }) =>
+        Object.hasOwn(overrides, name)
+          ? overrides[name]
+          : defaultFields.has(name),
+      )
+      .map(({ name }) => name),
+  ),
+);
+
+function saveFields(next: Record<string, boolean>) {
+  overrides = next;
+  try {
+    if (Object.keys(next).length)
+      localStorage.setItem(fieldPreferenceKey, JSON.stringify(next));
+    else localStorage.removeItem(fieldPreferenceKey);
+  } catch {
+    // Keep the current view usable when browser storage is unavailable.
+  }
+}
+
+function toggleField(name: string, visible: boolean) {
+  const next = { ...overrides, [name]: visible };
+  if (visible === defaultFields.has(name)) delete next[name];
+  saveFields(next);
+}
 const search = $derived(
   data.search
     ? {
@@ -90,6 +143,41 @@ const newHref = $derived(
 
 <svelte:head><title>{picker?.label ?? info?.label ?? data.model}</title></svelte:head>
 
+{#snippet fieldPicker()}
+  {#if !picker && fieldOptions.length}
+    <div class="record-field-picker">
+      <Popover
+        label={shellT(ShellM['app_shell.page.fields'])}
+        placement="bottom-end"
+        bind:open={fieldsOpen}
+      >
+        {#snippet trigger()}
+          <span class="record-field-picker__label">
+            {shellT(ShellM['app_shell.page.fields'])}
+            <Icon name="chevron-down" size={18} />
+          </span>
+        {/snippet}
+        <div class="record-field-picker__options">
+          {#each fieldOptions as { name, label } (name)}
+            <Checkbox
+              {label}
+              checked={visibleFields.has(name)}
+              onchange={(event) => toggleField(name, event.currentTarget.checked)}
+            />
+          {/each}
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          onclick={() => saveFields({})}
+        >
+          {shellT(ShellM['app_shell.record_list.reset_fields'])}
+        </Button>
+      </Popover>
+    </div>
+  {/if}
+{/snippet}
+
 {#if description && info}
   <div class="smrt-app-shell__page">
     <header class="smrt-app-shell__head">
@@ -104,9 +192,9 @@ const newHref = $derived(
         {/if}
       </div>
       {#if !picker && can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={newHref}>
+        <Button href={newHref}>
           {shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
-        </a>
+        </Button>
       {/if}
     </header>
     {#if filter && info}
@@ -118,28 +206,27 @@ const newHref = $derived(
         <a class="smrt-app-shell__link" href={recordSearchHref(pathname, searchParams, { where: null })} data-smrt-part="link">{shellT(ShellM["app_shell.page.show_all"])}</a>
       </p>
     {/if}
-    {#if !picker}
-      <details class="smrt-app-shell__card"><summary>{shellT(ShellM["app_shell.page.fields"])}</summary><dl>
-        {#each Object.entries(info.fields) as [name, field] (name)}
-          <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.calculated"])}</small>{/if}</dt>
-          <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
-        {/each}
-      </dl></details>
-    {/if}
-    {#if searchForm && searchOptions.length}
-      {#key JSON.stringify([data.model, searchForm.field, searchForm.query])}
-        <RecordSearchForm
-          action={pathname}
-          options={searchOptions}
-          field={searchForm.field}
-          query={searchForm.query}
-          sort={searchForm.sort}
-          persistent={data.persistent}
-          clearHref={recordSearchHref(pathname, data.persistent, {})}
-        />
-      {/key}
-      {#if !search && !data.searchError}
-        <p class="smrt-app-shell__muted">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
+    {#if (searchForm && searchOptions.length) || (!picker && fieldOptions.length)}
+      <div class="record-toolbar">
+        {#if searchForm && searchOptions.length}
+          {#key JSON.stringify([data.model, searchForm.field, searchForm.query])}
+            <RecordSearchForm
+              action={pathname}
+              options={searchOptions}
+              field={searchForm.field}
+              query={searchForm.query}
+              sort={searchForm.sort}
+              persistent={data.persistent}
+              clearHref={recordSearchHref(pathname, data.persistent, {})}
+              tools={fieldPicker}
+            />
+          {/key}
+        {:else}
+          {@render fieldPicker()}
+        {/if}
+      </div>
+      {#if searchForm && searchOptions.length && !search && !data.searchError}
+        <p class="smrt-app-shell__muted record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
     {/if}
     {#if data.searchError}
@@ -153,9 +240,57 @@ const newHref = $derived(
         rows={data.rows}
         references={data.references}
         {search}
+        visibleFields={picker ? undefined : visibleFields}
         {picker}
         onSearchViewChange={changeSearchView}
       />
     {/if}
   </div>
 {/if}
+
+
+<style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .record-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-sm);
+    margin-block: var(--smrt-spacing-sm);
+  }
+
+  .record-field-picker {
+    margin-inline-start: auto;
+    --smrt-popover-panel-padding: var(--smrt-spacing-sm);
+  }
+
+  .record-field-picker :global(button[data-smrt-part='trigger']) {
+    min-block-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
+  }
+
+  .record-field-picker__label {
+    display: flex;
+    align-items: center;
+    gap: var(--smrt-spacing-xs);
+  }
+
+  .record-field-picker__options {
+    display: grid;
+    max-block-size: min(50vh, 20rem);
+    overflow-y: auto;
+    padding: var(--smrt-spacing-xs);
+    margin-block-end: var(--smrt-spacing-xs);
+  }
+
+  .record-field-picker__options :global([data-smrt-component='Checkbox']) {
+    --smrt-control-hit-size: 2rem;
+    min-block-size: max(2rem, var(--smrt-control-target-min));
+  }
+
+  .record-search-note {
+    margin-block: var(--smrt-spacing-sm) var(--smrt-spacing-md);
+  }
+}
+</style>

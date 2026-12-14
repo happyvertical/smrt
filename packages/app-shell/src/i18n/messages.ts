@@ -135,10 +135,11 @@ export const M = defineMessages({
   'app_shell.workbook_sales.source_evidence': 'Workbook source evidence',
   'app_shell.workbook_sales.source_evidence_help':
     'See the worksheet rows and checks used to prove the imported sales.',
+  'app_shell.record_list.reset_fields': 'Reset fields',
   'app_shell.record_search.field': 'Search field',
   'app_shell.record_search.query': 'Search value',
   'app_shell.record_search.choose': 'Choose a value',
-  'app_shell.record_search.submit': 'Search all records',
+  'app_shell.record_search.submit': 'Search',
   'app_shell.record_search.clear': 'Clear search',
   'app_shell.record_search.browse_limit':
     'Browse shows up to 500 records. Search covers all records you can read.',

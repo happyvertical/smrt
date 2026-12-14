@@ -4562,6 +4562,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '. Nothing is deleted yet.',
     },
     {
+      key: 'app_shell.record_list.reset_fields',
+      locale: 'en',
+      template: 'Reset fields',
+    },
+    {
       key: 'app_shell.record_list.review_it_on_the_approvals_page',
       locale: 'en',
       template: 'Review it on the Approvals page',
@@ -4627,7 +4632,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.record_search.submit',
       locale: 'en',
-      template: 'Search all records',
+      template: 'Search',
     },
     {
       key: 'app_shell.recordform.delete_this_41c868',

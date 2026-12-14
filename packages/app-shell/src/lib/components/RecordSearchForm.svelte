@@ -1,7 +1,8 @@
 <script lang="ts">
-import { Button } from '@happyvertical/smrt-ui';
+import { Button, Icon } from '@happyvertical/smrt-ui';
+import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { untrack } from 'svelte';
+import { type Snippet, untrack } from 'svelte';
 import { RECORD_SEARCH_QUERY_LENGTH } from '../../engine/record-search-contract.ts';
 import { M } from '../../i18n/messages.js';
 import type { recordSearchOptions } from '../ui/record-search.ts';
@@ -14,6 +15,7 @@ let {
   sort,
   persistent,
   clearHref,
+  tools,
 }: {
   action: string;
   options: ReturnType<typeof recordSearchOptions>;
@@ -22,6 +24,7 @@ let {
   sort: string;
   persistent: Record<string, string>;
   clearHref: string;
+  tools?: Snippet;
 } = $props();
 
 const { t } = useI18n();
@@ -38,40 +41,61 @@ const selectedField = $derived(
   {#if sort}
     <input type="hidden" name="sort" value={sort} />
   {/if}
-  <label>
-    {t(M['app_shell.record_search.field'])}
-    <select name="searchField" bind:value={selected}>
-      {#each options as option (option.name)}
-        <option value={option.name}>{option.label}</option>
-      {/each}
-    </select>
-  </label>
+  <Select
+    class="record-search__field"
+    aria-label={t(M['app_shell.record_search.field'])}
+    name="searchField"
+    bind:value={selected}
+  >
+    {#each options as option (option.name)}
+      <option value={option.name}>{option.label}</option>
+    {/each}
+  </Select>
   {#key selected}
-    <label>
-      {t(M['app_shell.record_search.query'])}
-      {#if selectedField?.def.type === 'choice'}
-        <select name="q" required value={selected === field ? query : ''}>
-          <option value="">{t(M['app_shell.record_search.choose'])}</option>
-          {#each selectedField.def.choices ?? [] as choice (choice)}
-            <option value={choice}>{choice}</option>
-          {/each}
-        </select>
-      {:else}
-        <input
-          type="search"
-          name="q"
-          maxlength={RECORD_SEARCH_QUERY_LENGTH}
-          inputmode={selectedField?.def.type === 'integer' ? 'numeric' : 'search'}
-          value={selected === field ? query : ''}
-          required
-        />
-      {/if}
-    </label>
+    {#if selectedField?.def.type === 'choice'}
+      <Select
+        class="record-search__query"
+        aria-label={t(M['app_shell.record_search.query'])}
+        name="q"
+        required
+        value={selected === field ? query : ''}
+      >
+        <option value="">{t(M['app_shell.record_search.choose'])}</option>
+        {#each selectedField.def.choices ?? [] as choice (choice)}
+          <option value={choice}>{choice}</option>
+        {/each}
+      </Select>
+    {:else}
+      <Input
+        class="record-search__query"
+        aria-label={t(M['app_shell.record_search.query'])}
+        placeholder={t(M['app_shell.record_search.query'])}
+        type="search"
+        name="q"
+        maxlength={RECORD_SEARCH_QUERY_LENGTH}
+        inputmode={selectedField?.def.type === 'integer' ? 'numeric' : 'search'}
+        value={selected === field ? query : ''}
+        required
+      />
+    {/if}
   {/key}
-  <Button type="submit">{t(M['app_shell.record_search.submit'])}</Button>
-  {#if query}
-    <Button href={clearHref} variant="secondary">{t(M['app_shell.record_search.clear'])}</Button>
-  {/if}
+  <div class="record-search__actions">
+    <Button type="submit">
+      <Icon name="search" size={18} />
+      {t(M['app_shell.record_search.submit'])}
+    </Button>
+    {#if query}
+      <Button
+        href={clearHref}
+        variant="secondary"
+        aria-label={t(M['app_shell.record_search.clear'])}
+        title={t(M['app_shell.record_search.clear'])}
+      >
+        <Icon name="close" size={18} />
+      </Button>
+    {/if}
+    {@render tools?.()}
+  </div>
 </form>
 
 <style>
@@ -80,13 +104,32 @@ const selectedField = $derived(
 @layer smrt.structure {
   .smrt-app-shell__record-search {
     display: flex;
+    flex: 1 1 100%;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: center;
     gap: var(--smrt-spacing-sm);
-    margin-block: var(--smrt-spacing-md);
+    min-inline-size: 0;
   }
-  label {
-    display: grid;
+
+  .smrt-app-shell__record-search :global(.record-search__field) {
+    flex: 1 1 8rem;
+    inline-size: auto;
+    min-inline-size: min(8rem, 100%);
+    max-inline-size: 100%;
+  }
+
+  .smrt-app-shell__record-search :global(.record-search__query) {
+    flex: 3 1 10rem;
+    inline-size: auto;
+    min-inline-size: min(10rem, 100%);
+    max-inline-size: 100%;
+  }
+
+  .record-search__actions {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--smrt-spacing-xs);
   }
 }

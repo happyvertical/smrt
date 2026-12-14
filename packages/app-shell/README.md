@@ -132,6 +132,12 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `GET /api/events` | | server-sent events |
 | `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
 
+On a generated record list, **Fields** controls which eligible columns appear.
+The first five are shown by default. Changes are saved in this browser per
+account and model, and **Reset fields** restores the defaults. Search still
+runs across the readable records for the selected search field, including
+fields hidden from the current table view.
+
 Record search accepts a literal substring for text, matched after NFC normalization
 and lowercasing. Accents remain significant, and `%` and `_` are ordinary
 characters. Choices match the selected value exactly. Integer queries match a
