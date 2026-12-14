@@ -1788,6 +1788,60 @@ export function createShellImportService(options: ShellImportOptions) {
   };
   const refuseOperation = (row: AppImport, phase: PlanningPhase) =>
     refuseStage(row, phase, operationRefusal, { repeat: false });
+
+  function needsOnlySalesCurrency(
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+    intent: WorkbookIntent,
+  ) {
+    if (!intent.sales) return false;
+    // Prove the other choices with a trial decimal scale. The trial currency
+    // never enters the run or its plan.
+    const trial = { ownerCurrency: 'CAD', unifiedSales: true };
+    const bindings = resolveVerifiedWorkbookBindings(
+      evidence.catalog,
+      intent,
+      trial,
+    );
+    if (!bindings) return false;
+    try {
+      const { plan, design } = lowerWorkbookBindings(
+        evidence.catalog,
+        intent,
+        bindings,
+        trial,
+      );
+      prepareWorkbookDesign(plan, design, trial);
+    } catch {
+      return false;
+    }
+    try {
+      lowerWorkbookBindings(evidence.catalog, intent, bindings, {
+        unifiedSales: true,
+      });
+    } catch (error) {
+      return (
+        error instanceof WorkbookBindingError &&
+        error.path === 'source.currency'
+      );
+    }
+    return false;
+  }
+
+  async function refuseCurrency(row: AppImport, conflict = false) {
+    if (row.stage !== 'binding') await save(row, { stage: 'binding' });
+    return refuseStage(
+      row,
+      'binding',
+      conflict
+        ? ShellM['app_shell.workbook_design.currency_conflict']
+        : ShellM['app_shell.workbook_design.currency_missing'],
+      {
+        repeat: false,
+        workbook: true,
+        planningFailure: conflict ? 'currency-conflict' : 'currency-required',
+      },
+    );
+  }
   const stagedDefinition: WorkflowDefinition = {
     key: V2_WORKFLOW_KEY,
     version: '1',
@@ -1919,6 +1973,12 @@ export function createShellImportService(options: ShellImportOptions) {
           );
           if (verified) return { bindings: verified, verified: true };
           const detail = details(row);
+          if (
+            detail.decisionVersion === 1 &&
+            !money &&
+            needsOnlySalesCurrency(evidence, intent)
+          )
+            return { currencyRequired: true };
           const schema = workbookBindingsSchema(evidence.catalog, intent);
           const text = await stageCall(row, context, 'binding', schema, {
             ...bindingVariables(evidence.catalog, intent),
@@ -1958,8 +2018,15 @@ export function createShellImportService(options: ShellImportOptions) {
           const { row, guard } = await workerRow(context);
           const operation = selectedOperation(row);
           const selectedHistory = saleHistoryRevision(row);
-          const { bindings: proposed, verified } =
-            (output as { bindings?: unknown; verified?: true } | null) ?? {};
+          const {
+            bindings: proposed,
+            verified,
+            currencyRequired,
+          } = (output as {
+            bindings?: unknown;
+            verified?: true;
+            currencyRequired?: true;
+          } | null) ?? {};
           let evidence: Awaited<ReturnType<typeof stageBook>>;
           let intent: WorkbookIntent;
           let binding: unknown;
@@ -1971,6 +2038,17 @@ export function createShellImportService(options: ShellImportOptions) {
               throw new Error('The checked app design is unavailable.');
             intent = accepted;
             money = checkedCurrencyRevision(row, evidence, intent);
+            if (currencyRequired) {
+              if (
+                details(row).decisionVersion === 1 &&
+                !money &&
+                !operation &&
+                !selectedHistory &&
+                needsOnlySalesCurrency(evidence, intent)
+              )
+                return refuseCurrency(row);
+              return refuseOperation(row, 'binding');
+            }
             if (selectedHistory) {
               const forced = checkedIntent(
                 row,
@@ -2082,20 +2160,9 @@ export function createShellImportService(options: ShellImportOptions) {
                 error.path,
               )
             )
-              return refuseStage(
+              return refuseCurrency(
                 row,
-                'binding',
-                error.path === 'source.currencyConflict'
-                  ? ShellM['app_shell.workbook_design.currency_conflict']
-                  : ShellM['app_shell.workbook_design.currency_missing'],
-                {
-                  repeat: false,
-                  workbook: true,
-                  planningFailure:
-                    error.path === 'source.currencyConflict'
-                      ? 'currency-conflict'
-                      : 'currency-required',
-                },
+                error.path === 'source.currencyConflict',
               );
             if (
               error instanceof WorkbookBindingError &&

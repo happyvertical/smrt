@@ -2689,29 +2689,33 @@ it.each([
     sales: { stockRegion: 'r1', historyRegion: 'r2' },
     history: { kind: 'rows', region: 'r2' },
   };
-  answer = (index) =>
-    index === 0
-      ? intent
-      : {
-          ...stagedBindings,
-          lookups: [{ region: 'r1', column: 'r1c1' }],
-          links: [
-            {
-              fromRegion: 'r2',
-              fromColumn: 'r2c1',
-              toRegion: 'r1',
-              toColumn: 'r1c1',
-            },
-          ],
-          sales: {
-            onHand: 'r1c2',
-            product: 'r2c1',
-            quantity: 'r2c2',
-            unitPrice: 'r2c3',
-            currency: 'USD',
-            scale: 2,
-          },
-        };
+  answer = (index) => {
+    if (index === 0) return intent;
+    if (scenario === 'currency-required')
+      throw new Error(
+        'An otherwise verified binding needs the owner’s currency',
+      );
+    return {
+      ...stagedBindings,
+      lookups: [{ region: 'r1', column: 'r1c1' }],
+      links: [
+        {
+          fromRegion: 'r2',
+          fromColumn: 'r2c1',
+          toRegion: 'r1',
+          toColumn: 'r1c1',
+        },
+      ],
+      sales: {
+        onHand: 'r1c2',
+        product: 'r2c1',
+        quantity: 'r2c2',
+        unitPrice: 'r2c3',
+        currency: 'USD',
+        scale: 2,
+      },
+    };
+  };
   const started = await service.start(
     h.owner,
     new Request('http://shell/api/shell/import', {
@@ -2740,7 +2744,7 @@ it.each([
     });
   expect(failed).not.toHaveProperty('noteReason');
   expect(failed.proof).toBeUndefined();
-  expect(calls).toBe(2);
+  expect(calls).toBe(scenario === 'currency-required' ? 1 : 2);
   expect(await getDraftSlot()).toBeNull();
   expect((await getHost()).def.models).toEqual({});
   const row = await importRow();
@@ -2860,7 +2864,7 @@ it.each([
       history: { rows: 3, revenue: 2300 },
     },
   });
-  expect(calls).toBe(2);
+  expect(calls).toBe(1);
   expect(revised).not.toHaveProperty('planningFailure');
   expect((await getHost()).def.models).toEqual({});
   expect(readFileSync(source)).toEqual(Buffer.from(bytes));
