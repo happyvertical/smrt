@@ -1,4 +1,5 @@
 /** Spreadsheet adapter over replayable engine commands. No shell or UI dependencies. */
+import { isDeepStrictEqual } from 'node:util';
 import type { GeneratedExpression } from '@happyvertical/smrt-core';
 import { parseRuntimeReportSpec } from '@happyvertical/smrt-reports';
 import {
@@ -26,6 +27,13 @@ import {
   WORKBOOK_ROW,
 } from './import-names.ts';
 import type { EnginePrincipal } from './principal.ts';
+import {
+  compileWorkbookDesign,
+  observeWorkbookHistory,
+  type WorkbookDesign,
+  WorkbookDesignError,
+  type WorkbookDesignReview,
+} from './workbook-design.ts';
 import {
   composeWorkbookProposal,
   type ProvenWorkbookProposal,
@@ -122,6 +130,7 @@ export interface EngineImportTarget extends ImportTarget {
   /** Hide provenance only after all loads; the owning host holds draft edits until proof. */
   seal(): Promise<void>;
   proveProposal(): Promise<ProvenWorkbookProposal | undefined>;
+  proveDesign(): Promise<WorkbookDesignReview | undefined>;
   readonly names: ImportNames;
 }
 
@@ -133,9 +142,12 @@ export function createEngineImportTarget(
   retainNames: (names: ImportNames) => Promise<void> = async () => {},
   onCommand?: ImportCommandHook,
   proposal?: WorkbookProposal,
+  design?: WorkbookDesign,
 ): EngineImportTarget {
   let plan: ImportPlan | undefined;
   let composition: ReturnType<typeof composeWorkbookProposal> | undefined;
+  let experience: ReturnType<typeof compileWorkbookDesign> | undefined;
+  let history: ReturnType<typeof observeWorkbookHistory> | undefined;
   let sealed = false;
   let names: ImportNames = { tables: {}, reports: {} };
   const modelName = (key: string) => names.tables[key].model;
@@ -278,6 +290,49 @@ export function createEngineImportTarget(
           spec,
         };
       }
+      const occupied: AppDefinition = {
+        ...existing,
+        models: { ...existing.models, ...next.models },
+        reports: { ...existing.reports, ...next.reports },
+      };
+      if (proposal) {
+        if (existing.salePosting)
+          throw new EngineError('This app already has a sale posting setup.');
+        composition = composeWorkbookProposal(
+          proposal,
+          names,
+          occupied,
+          table(proposal.stock.table).lookupKey ?? [],
+        );
+      }
+      if (design) {
+        experience = compileWorkbookDesign(
+          plan,
+          design,
+          names,
+          existing,
+          composition,
+        );
+        history = observeWorkbookHistory(plan, design, names, proposal);
+        // Check combined capacity and task bindings before replaying any command.
+        occupied.experience = experience;
+        for (const command of composition?.commands ?? []) {
+          if (command.type === 'defineModel')
+            occupied.models[command.name] = {
+              label: command.label,
+              titleField: command.titleField,
+              fields: command.fields ?? {},
+            };
+          if (command.type === 'defineReport') {
+            occupied.reports ??= {};
+            occupied.reports[command.name] = command.definition;
+          }
+          if (command.type === 'defineSalePosting')
+            occupied.salePosting = command.definition;
+        }
+        const [problem] = validate(occupied, existing);
+        if (problem) throw new WorkbookDesignError('design', problem);
+      }
       // Expressions and report shapes are preflighted before structure; the worker
       // compiles each report against its registered models before any row loads.
       await retainNames(structuredClone(names));
@@ -322,20 +377,14 @@ export function createEngineImportTarget(
       }
       for (const [name, definition] of Object.entries(next.reports ?? {}))
         await run({ type: 'defineReport', name, definition });
-      if (proposal) {
-        composition = composeWorkbookProposal(
-          proposal,
-          names,
-          host.def,
-          table(proposal.stock.table).lookupKey ?? [],
-        );
-        for (const command of composition.commands) await run(command);
-      }
+      for (const command of composition?.commands ?? []) await run(command);
+      if (experience) await run({ type: 'setAppExperience', experience });
     },
     async load(batch: LoadBatch) {
       if (sealed) throw new EngineImportError(batch.table);
       const t = table(batch.table);
       composition?.observe(batch);
+      history?.observe(batch);
       const references = Object.fromEntries(
         t.fields
           .filter((f) => f.reference)
@@ -376,6 +425,19 @@ export function createEngineImportTarget(
     },
     async proveProposal() {
       return composition?.prove(host, caller());
+    },
+    async proveDesign() {
+      if (!design || !experience || !history) return;
+      if (!isDeepStrictEqual(host.def.experience, experience))
+        throw new WorkbookDesignError(
+          'design',
+          'The staged Home experience must match the compiled design.',
+        );
+      return {
+        design,
+        experience,
+        history: await history.prove(host, caller()),
+      };
     },
     async seal() {
       if (sealed || !plan) return;

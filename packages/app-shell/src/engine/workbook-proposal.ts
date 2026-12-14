@@ -408,6 +408,8 @@ export function composeWorkbookProposal(
     );
   return {
     commands,
+    saleModel,
+    lineModel,
     observe(batch: LoadBatch) {
       if (batch.table === proposal.stock.table) {
         for (const { sourceRow, values } of batch.records) {
