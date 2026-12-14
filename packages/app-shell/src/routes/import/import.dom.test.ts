@@ -546,6 +546,7 @@ const historyOptions: NonNullable<ImportState['importDecisions']> = {
       {
         id: 'buyer',
         label: 'Customer or channel',
+        alwaysSeparateBuyers: ['Saturday Market', 'Farm Stand'],
         separateBuyers: [
           { key: 'wholesale', label: 'Wholesale account' },
           { key: 'counter', label: 'Counter account' },
@@ -656,6 +657,14 @@ it('previews only affirmatively selected buyers, then checks the revised policy 
   expect(decision.querySelector('[role="status"]')?.textContent).toContain(
     'Projected sales: 7 · Grouped sales: 0 · Individual rows: 7',
   );
+  expect(decision.textContent).toContain(
+    'Rows for Saturday Market and Farm Stand always stay separate because these labels describe sales channels.',
+  );
+  expect(
+    Array.from(decision.querySelectorAll('fieldset label')).some((label) =>
+      /Saturday Market|Farm Stand/.test(label.textContent ?? ''),
+    ),
+  ).toBe(false);
   expect(save.disabled).toBe(true);
   expect(apply.disabled).toBe(true);
   separate.click();

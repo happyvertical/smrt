@@ -125,7 +125,9 @@ export const M = defineMessages({
   'app_shell.workbook_decisions.date_column': 'Sale date column',
   'app_shell.workbook_decisions.exceptions': 'Customers to group',
   'app_shell.workbook_decisions.exceptions_help':
-    'Select a customer only if their rows on the same date belong to one order. Leave markets, other channels and possible split orders unchecked to keep those rows separate.',
+    'Select a customer only if their rows on the same date belong to one order. Leave customers unchecked if their same-day purchases may be separate orders.',
+  'app_shell.workbook_decisions.channel_exceptions':
+    'Rows for {channels} always stay separate because these labels describe sales channels.',
   'app_shell.workbook_decisions.group_preview':
     'Projected sales: {sales} · Grouped sales: {groups} · Individual rows: {rows}',
   'app_shell.workbook_decisions.group_examples': 'Examples from the workbook',

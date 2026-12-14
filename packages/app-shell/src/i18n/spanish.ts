@@ -130,7 +130,9 @@ export const spanishMessages = {
   'app_shell.workbook_decisions.date_column': 'Columna de la fecha de venta',
   'app_shell.workbook_decisions.exceptions': 'Clientes que se agruparán',
   'app_shell.workbook_decisions.exceptions_help':
-    'Selecciona un cliente solo si sus filas de la misma fecha pertenecen a un solo pedido. Deja sin marcar los mercados, otros canales y los posibles pedidos separados para conservar esas filas por separado.',
+    'Selecciona un cliente solo si sus filas de la misma fecha pertenecen a un solo pedido. Deja sin marcar a los clientes cuyas compras del mismo día puedan ser pedidos distintos.',
+  'app_shell.workbook_decisions.channel_exceptions':
+    'Las filas de {channels} se mantienen separadas porque estos nombres corresponden a canales de venta.',
   'app_shell.workbook_decisions.group_preview':
     'Ventas previstas: {sales} · Ventas agrupadas: {groups} · Filas individuales: {rows}',
   'app_shell.workbook_decisions.group_examples': 'Ejemplos del libro',

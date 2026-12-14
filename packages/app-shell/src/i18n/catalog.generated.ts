@@ -5634,6 +5634,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Customer column',
     },
     {
+      key: 'app_shell.workbook_decisions.channel_exceptions',
+      locale: 'en',
+      template:
+        'Rows for {channels} always stay separate because these labels describe sales channels.',
+    },
+    {
       key: 'app_shell.workbook_decisions.date_column',
       locale: 'en',
       template: 'Sale date column',
@@ -5647,7 +5653,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_decisions.exceptions_help',
       locale: 'en',
       template:
-        'Select a customer only if their rows on the same date belong to one order. Leave markets, other channels and possible split orders unchecked to keep those rows separate.',
+        'Select a customer only if their rows on the same date belong to one order. Leave customers unchecked if their same-day purchases may be separate orders.',
     },
     {
       key: 'app_shell.workbook_decisions.group_choice',

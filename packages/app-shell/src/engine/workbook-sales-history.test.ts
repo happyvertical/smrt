@@ -387,6 +387,39 @@ it('limits refresh grouping to originally approved buyers and keeps oversize gro
   });
 });
 
+it('keeps named market days and farm stands separate while offering ambiguous business labels', () => {
+  const source = fixture('customer-date', [
+    'Saturday Market',
+    'Saturday Market',
+    'Farm Stand',
+    'Farm Stand',
+    'Market Kitchen',
+    'Market Kitchen',
+    'Market Fresh Grocers',
+    'Market Fresh Grocers',
+  ]);
+  const { choice } = groupingInput(source, []);
+  expect(choice.buyerColumns[0].alwaysSeparateBuyers).toEqual([
+    "Farmers' Market",
+    'Saturday Market',
+    'Farm Stand',
+  ]);
+  expect(
+    choice.buyerColumns[0].separateBuyers.map(({ label }) => label),
+  ).toEqual([
+    'Asha',
+    'Patron #7',
+    'Lea',
+    'Market Kitchen',
+    'Market Fresh Grocers',
+  ]);
+  expect(choice.combinations[0].preview).toMatchObject({
+    sourceRows: 22,
+    groupedRows: 10,
+    separateRows: 12,
+  });
+});
+
 it('keeps buyers outside the offered name and count bounds separate', () => {
   const source = fixture(
     'customer-date',

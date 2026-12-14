@@ -48,6 +48,7 @@ export interface WorkbookImportDecisionOptions {
       id: string;
       label: string;
       separateBuyers: { key: string; label: string }[];
+      alwaysSeparateBuyers?: string[];
     }[];
     dateColumns: { id: string; label: string }[];
     combinations: {
@@ -111,7 +112,11 @@ function channelBuyer(label: string) {
   return (
     /^(?:market|farm stand|online(?: sale)?|web(?:site)?|retail|wholesale|walk[ -]in(?: customer)?|cash sale|point of sale|sales channel)$/.test(
       words,
-    ) || /(?:^| )farmers[’']? market$/.test(words)
+    ) ||
+    /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend) market$/.test(
+      words,
+    ) ||
+    /(?:^| )farmers[’']? market$/.test(words)
   );
 }
 
@@ -399,9 +404,19 @@ export function deriveWorkbookImportDecisions(
       sourceDigest,
     );
     if (!byDate.length) continue;
+    const channelLabels = new Set<string>();
+    for (const cell of catalogColumnCells(catalog, buyer.id)) {
+      const label = buyerText(cell);
+      if (label && label.length <= MAX_LABEL_LENGTH && channelBuyer(label))
+        channelLabels.add(label);
+      if (channelLabels.size >= MAX_BUYER_EXCEPTIONS) break;
+    }
     buyerColumns.push({
       id: buyer.id,
       label: buyer.label,
+      ...(channelLabels.size
+        ? { alwaysSeparateBuyers: [...channelLabels] }
+        : {}),
       separateBuyers: [...separateBuyers].map(([key, label]) => ({
         key,
         label,

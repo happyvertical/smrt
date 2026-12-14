@@ -26,6 +26,7 @@ let {
 const i18n = useI18n();
 const t = i18n.t;
 const number = $derived(new Intl.NumberFormat(i18n.locale));
+const list = $derived(new Intl.ListFormat(i18n.locale));
 const id = $props.id();
 // The review keys this form by revision. Polls for the same revision must
 // retain in-progress selections.
@@ -194,6 +195,9 @@ function submit(event: SubmitEvent) {
           </label>
         {/each}
       </fieldset>
+    {/if}
+    {#if buyer?.alwaysSeparateBuyers?.length}
+      <p>{t(M['app_shell.workbook_decisions.channel_exceptions'], { channels: list.format(buyer.alwaysSeparateBuyers) })}</p>
     {/if}
     {#if preview}
       <p role="status">{t(M['app_shell.workbook_decisions.group_preview'], {
