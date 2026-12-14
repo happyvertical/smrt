@@ -6,7 +6,10 @@ current owner's import. All routes use `ownerOf` (same-origin for writes).
 `POST /api/shell/import/revise` accepts JSON `{ id, revision, note }` from the
 owner's design review or a failed v2 import with `canRequestRevision: true`.
 The `id` is the displayed workflow run, `revision` is its workbook candidate
-identity, and `note` is 1–2,000 characters after trimming.
+identity, and `note` is 1–2,000 characters after trimming. A v2 response with
+`canKeepHistoryRows: true` also permits the exact body
+`{ id, revision, choice: 'keep-history-rows' }`. The choice is available for an
+accepted receipt design at owner review or after a recoverable planning failure.
 The response is `{ ok: true }` when planning has been queued or a 409 with
 `reason: 'changed'` when that review has since changed.
 `GET /api/shell/import/preview?table=<plan key>&limit=` reads only its review draft,
@@ -42,8 +45,14 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   carries only an acceptance marker. Restart after a committed design reuses it,
   including when the call checkpoint still points to Design the app. A retry
   can carry the completed design forward under the new run ID. An owner
-  revision retires that candidate and runs both stages again. Polling omits
-  the private envelope, workbook catalog and owner notes.
+  revision retires that candidate and runs both stages again. With the explicit
+  **Keep historical rows separate** choice, the server checks the current
+  accepted intent against the exact workbook and catalog in the Changes queue.
+  It saves a private intent for the new revision with that history region set
+  to original rows. Design revalidates and accepts it without contacting a
+  model. Bind and load uses the usual resolver and requests model help only if
+  an actual binding is unresolved. The new proof still requires owner Apply.
+  Polling omits the private envelope, workbook catalog and owner notes.
 - Legacy rows keep `app-shell.import`, its registered `best` prompt
   `app-shell.import.plan`, and its single Plan and load step even when revised.
   Both definitions are registered and recovered at startup. No checkpoints

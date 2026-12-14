@@ -257,18 +257,36 @@ function stageResponseDiagnostic(output: unknown) {
     : undefined;
 }
 
-interface AcceptedIntent {
+interface BoundIntent {
   version: 1;
   ownerId: string;
   tenantId: string;
   importId: string;
-  runId: string;
   revision: string;
   origin: string;
   sourceDigest: string;
   catalogDigest: string;
   intent: WorkbookIntent;
 }
+
+interface AcceptedIntent extends BoundIntent {
+  runId: string;
+}
+
+const keepHistoryRows = 'keep-history-rows';
+
+type RevisionInput = {
+  sourceDigest: string;
+  prior?: WorkbookDesignReview;
+} & (
+  | { note: string; intent?: WorkbookIntent; choice?: never }
+  | {
+      choice: typeof keepHistoryRows;
+      forced: BoundIntent;
+      note?: never;
+      intent?: never;
+    }
+);
 
 interface Detail {
   /** Same-origin upload URL; fallback when development has no desktop origin file. */
@@ -290,12 +308,7 @@ interface Detail {
   designRequired?: true;
   design?: WorkbookDesignReview;
   revision?: string;
-  revisionInput?: {
-    note: string;
-    prior?: WorkbookDesignReview;
-    intent?: WorkbookIntent;
-    sourceDigest: string;
-  };
+  revisionInput?: RevisionInput;
   /** Pending admission of a fresh workflow after retiring a superseded copy. */
   revisionAdmission?: true;
   sourceDigest?: string;
@@ -1245,28 +1258,46 @@ export function createShellImportService(options: ShellImportOptions) {
     };
   }
 
+  function matchesIntentIdentity(row: AppImport, bound: BoundIntent): boolean {
+    const { revision, origin, uploadedDigest } = details(row);
+    return (
+      bound.version === 1 &&
+      bound.ownerId === row.ownerId &&
+      bound.tenantId === row.tenantId &&
+      bound.importId === row.id &&
+      Boolean(revision && origin && uploadedDigest && bound.catalogDigest) &&
+      bound.revision === revision &&
+      bound.origin === origin &&
+      bound.sourceDigest === uploadedDigest
+    );
+  }
+
+  function checkedIntent(
+    row: AppImport,
+    bound: BoundIntent,
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+  ): WorkbookIntent {
+    if (
+      !matchesIntentIdentity(row, bound) ||
+      bound.sourceDigest !== evidence.sourceDigest ||
+      bound.catalogDigest !== evidence.catalogDigest
+    )
+      throw new Error('The design does not belong to this workbook revision.');
+    return validateWorkbookIntent(bound.intent, evidence.catalog);
+  }
+
   function acceptedIntent(
     row: AppImport,
     runId: string,
     evidence: Awaited<ReturnType<typeof stageBook>>,
   ): WorkbookIntent | undefined {
-    const { acceptedIntent: accepted, revision, origin } = details(row);
+    const { acceptedIntent: accepted } = details(row);
     if (!accepted) return undefined;
-    if (
-      accepted.version !== 1 ||
-      accepted.ownerId !== row.ownerId ||
-      accepted.tenantId !== row.tenantId ||
-      accepted.importId !== row.id ||
-      accepted.runId !== runId ||
-      accepted.revision !== revision ||
-      accepted.origin !== origin ||
-      accepted.sourceDigest !== evidence.sourceDigest ||
-      accepted.catalogDigest !== evidence.catalogDigest
-    )
+    if (accepted.runId !== runId)
       throw new Error(
         'The accepted design does not belong to this workbook run.',
       );
-    return validateWorkbookIntent(accepted.intent, evidence.catalog);
+    return checkedIntent(row, accepted, evidence);
   }
 
   /** Commit before the call-phase checkpoint. A replay returns the same intent marker. */
@@ -1451,6 +1482,15 @@ export function createShellImportService(options: ShellImportOptions) {
             return { accepted: true };
           const detail = details(row);
           const prior = detail.revisionInput;
+          if (prior?.choice === keepHistoryRows) {
+            const intent = checkedIntent(row, prior.forced, evidence);
+            if (intent.history?.kind !== 'rows')
+              throw new Error(
+                'The saved owner choice requires separate historical rows.',
+              );
+            await keepIntent(row, context, evidence, intent);
+            return { accepted: true };
+          }
           const schema = workbookIntentSchema(evidence.catalog);
           const text = await stageCall(row, context, 'design', schema, {
             ...intentVariables(evidence.catalog),
@@ -1467,6 +1507,7 @@ export function createShellImportService(options: ShellImportOptions) {
             validateWorkbookIntent(value, evidence.catalog, {
               requireExplicitReceipt: true,
               resolveRelatedCreate: true,
+              resolveHistoryRole: true,
             }),
           );
           if (result.problem)
@@ -1968,6 +2009,46 @@ export function createShellImportService(options: ShellImportOptions) {
       'refused',
       { reason: 'changed' },
     );
+  const savedWorkbookUnavailable = () =>
+    new HttpError(
+      409,
+      'The saved workbook is unavailable. Choose the workbook again.',
+    );
+  const isProvenReview = (row: AppImport, detail: Detail) =>
+    row.status === 'review' && detail.proof?.ok === true;
+  const isRecoverablePlan = (row: AppImport, detail: Detail) =>
+    row.status === 'failed' && detail.reason === 'plan';
+  function canKeepHistoryRows(row: AppImport, detail: Detail) {
+    const accepted = detail.acceptedIntent;
+    return (
+      detail.workflow === 2 &&
+      !detail.revisionAdmission &&
+      !detail.retry &&
+      (isProvenReview(row, detail) || isRecoverablePlan(row, detail)) &&
+      accepted !== undefined &&
+      accepted.runId === row.runId &&
+      accepted.intent?.history?.kind === 'receipts' &&
+      matchesIntentIdentity(row, accepted)
+    );
+  }
+  function historyRowsIntent(
+    accepted: AcceptedIntent,
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+  ): WorkbookIntent {
+    try {
+      const intent = validateWorkbookIntent(accepted.intent, evidence.catalog, {
+        requireExplicitReceipt: true,
+      });
+      if (intent.history?.kind !== 'receipts') throw reviewAgain();
+      return validateWorkbookIntent(
+        { ...intent, history: { kind: 'rows', region: intent.history.region } },
+        evidence.catalog,
+      );
+    } catch (error) {
+      if (error instanceof WorkbookIntentError) throw reviewAgain();
+      throw error;
+    }
+  }
   const retirePriorReview = async (row: AppImport, owner: Principal) => {
     if (!row.draftId) return;
     if ((await getDraftSlot())?.id === row.draftId) {
@@ -1981,7 +2062,7 @@ export function createShellImportService(options: ShellImportOptions) {
     }
     await save(row, { draftId: '' });
   };
-  // The owner's note and new revision are durable before any job can call a model.
+  // The owner's request and new revision are durable before any job can start.
   // Reopen the same admission key if the process stopped before recording its run.
   const admitRevision = async (row: AppImport, owner: Principal) => {
     const { revision, revisionAdmission } = details(row);
@@ -2021,37 +2102,27 @@ export function createShellImportService(options: ShellImportOptions) {
     if (
       typeof input.id !== 'string' ||
       typeof input.revision !== 'string' ||
-      Object.keys(input).length !== 3
+      Object.keys(input).length !== 3 ||
+      Object.hasOwn(input, 'choice') === Object.hasOwn(input, 'note') ||
+      (Object.hasOwn(input, 'choice') && input.choice !== keepHistoryRows)
     )
       throw new HttpError(
         400,
         'Choose the workbook review you want to revise.',
       );
+    const keepingRows = input.choice === keepHistoryRows;
     const note = typeof input.note === 'string' ? input.note.trim() : '';
-    if (!note || note.length > 2000)
+    if (!keepingRows && (!note || note.length > 2000))
       throw new HttpError(
         400,
         'Describe the changes in 1 to 2,000 characters.',
       );
     const current = await latest(owner);
     if (!current || current.runId !== input.id) throw reviewAgain();
-    const {
-      revision,
-      revisionAdmission,
-      design,
-      revisionInput,
-      sourceDigest,
-      uploadedDigest,
-      workflow,
-    } = details(current);
-    const prior = design ?? revisionInput?.prior;
-    const source =
-      sourceDigest ?? revisionInput?.sourceDigest ?? uploadedDigest;
+    const currentDetail = details(current);
     if (
-      revision !== input.revision ||
-      revisionAdmission ||
-      (!prior && workflow !== 2) ||
-      !source
+      currentDetail.revision !== input.revision ||
+      currentDetail.revisionAdmission
     )
       throw reviewAgain();
     const usage = config.toJSON().usage;
@@ -2060,35 +2131,38 @@ export function createShellImportService(options: ShellImportOptions) {
         409,
         'Workbook imports need AI usage tracking. Turn it on before importing.',
       );
-    try {
-      await (options.ready ?? assistant.ready)(owner);
-    } catch {
-      throw new HttpError(
-        409,
-        'Connect your assistant in Settings → Assistant before revising this workbook.',
-      );
+    if (!keepingRows) {
+      try {
+        await (options.ready ?? assistant.ready)(owner);
+      } catch {
+        throw new HttpError(
+          409,
+          'Connect your assistant in Settings → Assistant before revising this workbook.',
+        );
+      }
     }
-    const bytes = await readFile(file(current.id as string)).catch(() => null);
-    if (!bytes || createHash('sha256').update(bytes).digest('hex') !== source)
-      throw new HttpError(
-        409,
-        'The saved workbook is unavailable. Choose the workbook again.',
-      );
 
     const row = await serializeWorkbookReview(owner, async () => {
       const row = await latest(owner);
       if (!row || row.id !== current.id) throw reviewAgain();
       const detail = details(row);
+      const prior = detail.design ?? detail.revisionInput?.prior;
+      const source =
+        detail.sourceDigest ??
+        detail.revisionInput?.sourceDigest ??
+        detail.uploadedDigest;
       if (
         row.runId !== input.id ||
         detail.revision !== input.revision ||
         detail.revisionAdmission ||
+        !source ||
+        (!prior && detail.workflow !== 2) ||
         !(
-          (row.status === 'review' && detail.proof?.ok) ||
+          isProvenReview(row, detail) ||
           (row.status === 'failed' &&
             !detail.retry &&
             (detail.revisionInput ||
-              (detail.workflow === 2 && detail.reason === 'plan')))
+              (detail.workflow === 2 && isRecoverablePlan(row, detail))))
         )
       )
         throw reviewAgain();
@@ -2097,19 +2171,55 @@ export function createShellImportService(options: ShellImportOptions) {
         !(await workbookReviewBatch(owner, row.id as string, row.draftId))
       )
         throw reviewAgain();
-      // Capture the accepted intent from the exact retiring run. Corrupt or
-      // mismatched drafts cannot enter a revision's model context.
-      const intent =
-        detail.workflow === 2 && detail.acceptedIntent
-          ? acceptedIntent(row, row.runId, await stageBook(row))
-          : detail.revisionInput?.intent;
+      const revision = randomUUID();
+      let revisionInput: RevisionInput;
+      if (keepingRows) {
+        const accepted = detail.acceptedIntent;
+        if (!accepted || !canKeepHistoryRows(row, detail)) throw reviewAgain();
+        const run = await readV2Run(db, row, row.runId);
+        if (
+          run?.definitionKey !== V2_WORKFLOW_KEY ||
+          run.status !== (row.status === 'review' ? 'done' : 'failed')
+        )
+          throw reviewAgain();
+        const evidence = await stageBook(row).catch(() => {
+          throw savedWorkbookUnavailable();
+        });
+        if (
+          source !== evidence.sourceDigest ||
+          accepted.catalogDigest !== evidence.catalogDigest
+        )
+          throw reviewAgain();
+        const { runId: _runId, ...bound } = accepted;
+        revisionInput = {
+          choice: keepHistoryRows,
+          sourceDigest: source,
+          prior,
+          forced: {
+            ...bound,
+            revision,
+            intent: historyRowsIntent(accepted, evidence),
+          },
+        };
+      } else {
+        const bytes = await readFile(file(row.id as string)).catch(() => null);
+        if (!bytes || digest(bytes) !== source)
+          throw savedWorkbookUnavailable();
+        // Capture the accepted intent from the exact retiring run. Corrupt or
+        // mismatched drafts cannot enter a revision's model context.
+        const intent =
+          detail.workflow === 2 && detail.acceptedIntent
+            ? acceptedIntent(row, row.runId, await stageBook(row))
+            : detail.revisionInput?.intent;
+        revisionInput = { prior, intent, note, sourceDigest: source };
+      }
       const stage = planningStage(row);
       await save(
         row,
         { status: 'running', stage },
         {
-          revision: randomUUID(),
-          revisionInput: { prior, intent, note, sourceDigest: source },
+          revision,
+          revisionInput,
           revisionAdmission: true,
           acceptedIntent: undefined,
           planningPhase: undefined,
@@ -2367,6 +2477,7 @@ export function createShellImportService(options: ShellImportOptions) {
           return null;
         }),
       );
+      const detail = details(row);
       const {
         origin: _origin,
         workflow,
@@ -2383,7 +2494,7 @@ export function createShellImportService(options: ShellImportOptions) {
         sourceDigest: _sourceDigest,
         sourceSchemas: _sourceSchemas,
         ...review
-      } = details(row);
+      } = detail;
       return {
         id: row.runId,
         state: row.status === 'failed' ? 'failed' : (run?.status ?? row.status),
@@ -2393,6 +2504,10 @@ export function createShellImportService(options: ShellImportOptions) {
         draftId: row.draftId || null,
         ...review,
         ...(workflow === 2 ? { plannerVersion: 2 as const } : {}),
+        ...(canKeepHistoryRows(row, detail) &&
+        run?.status === (row.status === 'review' ? 'done' : 'failed')
+          ? { canKeepHistoryRows: true as const }
+          : {}),
         ...(workflow === 2 &&
         row.status === 'failed' &&
         review.reason === 'plan' &&
@@ -2434,7 +2549,7 @@ export function createShellImportService(options: ShellImportOptions) {
             row.status === 'failed' &&
             detail.workflow !== 2 &&
             revision &&
-            revisionInput
+            revisionInput?.note
           ) {
             await reviseReviewed(owner, {
               id: row.runId,
@@ -2458,7 +2573,8 @@ export function createShellImportService(options: ShellImportOptions) {
               409,
               'Workbook imports need AI usage tracking. Turn it on before importing.',
             );
-          await (options.ready ?? assistant.ready)(owner);
+          if (revisionInput?.choice !== keepHistoryRows)
+            await (options.ready ?? assistant.ready)(owner);
           await readWorkbook(
             await readFile(file(row.id as string)),
             row.maxCells,
