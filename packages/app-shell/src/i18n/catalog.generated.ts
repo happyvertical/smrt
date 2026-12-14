@@ -1634,6 +1634,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} items',
     },
     {
+      key: 'app_shell.document_draft.invoice',
+      locale: 'en',
+      template: 'Draft invoice',
+    },
+    {
+      key: 'app_shell.document_draft.purchase_order',
+      locale: 'en',
+      template: 'Draft purchase order',
+    },
+    {
       key: 'app_shell.events.applied',
       locale: 'en',
       template: 'Applied. Your app is live.',
@@ -2660,6 +2670,182 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.importreview.workbook_result_in_column_db69c3',
       locale: 'en',
       template: 'workbook result in column {value1} · {value2}',
+    },
+    {
+      key: 'app_shell.invoice_preparation.add_template',
+      locale: 'en',
+      template:
+        'Add the {template} template from Templates and apply the change to enable invoice drafts.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.amount_help',
+      locale: 'en',
+      template:
+        'Enter tax and discount in {currency}, using a period for decimals. Enter zero when you have confirmed that an amount does not apply. The preview shows a total when both are entered.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.back_to_sale',
+      locale: 'en',
+      template: 'Back to sale',
+    },
+    {
+      key: 'app_shell.invoice_preparation.currency_missing',
+      locale: 'en',
+      template:
+        'This sale has no recorded currency to match to an invoice editor.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.customer',
+      locale: 'en',
+      template: 'Bill to',
+    },
+    {
+      key: 'app_shell.invoice_preparation.customer_address',
+      locale: 'en',
+      template: 'Billing address',
+    },
+    {
+      key: 'app_shell.invoice_preparation.discount',
+      locale: 'en',
+      template: 'Discount',
+    },
+    {
+      key: 'app_shell.invoice_preparation.draft',
+      locale: 'en',
+      template: 'Draft',
+    },
+    {
+      key: 'app_shell.invoice_preparation.due_date',
+      locale: 'en',
+      template: 'Due date',
+    },
+    {
+      key: 'app_shell.invoice_preparation.edit_draft',
+      locale: 'en',
+      template: 'Edit draft details',
+    },
+    {
+      key: 'app_shell.invoice_preparation.incompatible_currency',
+      locale: 'en',
+      template:
+        'This app has no invoice editor with the sale’s currency and decimal places ({currency}).',
+    },
+    {
+      key: 'app_shell.invoice_preparation.invalid_date',
+      locale: 'en',
+      template:
+        'Check both dates. The due date must fall on or after the invoice date.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.invalid_money',
+      locale: 'en',
+      template:
+        'Use a nonnegative amount with the sale’s decimal places for tax and discount.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.invoice_date',
+      locale: 'en',
+      template: 'Invoice date',
+    },
+    {
+      key: 'app_shell.invoice_preparation.item_subtotal',
+      locale: 'en',
+      template: 'Subtotal of sale items',
+    },
+    {
+      key: 'app_shell.invoice_preparation.keep_records',
+      locale: 'en',
+      template: 'Keep an invoice record',
+    },
+    {
+      key: 'app_shell.invoice_preparation.missing',
+      locale: 'en',
+      template: 'Not recorded',
+    },
+    {
+      key: 'app_shell.invoice_preparation.organization',
+      locale: 'en',
+      template: 'Your business',
+    },
+    {
+      key: 'app_shell.invoice_preparation.organization_address',
+      locale: 'en',
+      template: 'Your business address',
+    },
+    {
+      key: 'app_shell.invoice_preparation.preview',
+      locale: 'en',
+      template: 'Preview draft invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.reference',
+      locale: 'en',
+      template: 'Invoice number',
+    },
+    {
+      key: 'app_shell.invoice_preparation.review_fields',
+      locale: 'en',
+      template:
+        'Confirm the bill-to customer and address, your business details, invoice number and date, and any payment terms, taxes or discounts that apply.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.review_title',
+      locale: 'en',
+      template: 'Invoice details to review',
+    },
+    {
+      key: 'app_shell.invoice_preparation.sale_customer',
+      locale: 'en',
+      template: 'Sale customer',
+    },
+    {
+      key: 'app_shell.invoice_preparation.sale_date',
+      locale: 'en',
+      template: 'Sale date',
+    },
+    {
+      key: 'app_shell.invoice_preparation.source_items',
+      locale: 'en',
+      template:
+        'The preview includes all items from this sale at their recorded prices.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'app_shell.invoice_preparation.templates',
+      locale: 'en',
+      template: 'Open templates',
+    },
+    {
+      key: 'app_shell.invoice_preparation.terms',
+      locale: 'en',
+      template: 'Payment terms',
+    },
+    {
+      key: 'app_shell.invoice_preparation.title',
+      locale: 'en',
+      template: 'Prepare an invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.transfer',
+      locale: 'en',
+      template:
+        'Open a draft invoice, enter the confirmed details, then add its lines using the sale above as a reference.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.unavailable',
+      locale: 'en',
+      template:
+        'Open a readable, saved sale with complete item details to prepare an invoice.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.unsaved_preview',
+      locale: 'en',
+      template:
+        'Preview details are temporary. Use the invoice editor to keep an app record.',
     },
     {
       key: 'app_shell.layout.applied_your_app_is_live',
@@ -5438,6 +5624,232 @@ export const messageCatalog: ApplicationMessageCatalog = {
     },
     {
       key: 'app_shell.transaction_detail.unit_price',
+      locale: 'en',
+      template: 'Unit price',
+    },
+    {
+      key: 'app_shell.transaction_print.a4',
+      locale: 'en',
+      template: 'A4',
+    },
+    {
+      key: 'app_shell.transaction_print.action',
+      locale: 'en',
+      template: 'Print or save PDF',
+    },
+    {
+      key: 'app_shell.transaction_print.amount',
+      locale: 'en',
+      template: 'Amount',
+    },
+    {
+      key: 'app_shell.transaction_print.archived',
+      locale: 'en',
+      template: 'Archived record',
+    },
+    {
+      key: 'app_shell.transaction_print.back',
+      locale: 'en',
+      template: 'Back to record',
+    },
+    {
+      key: 'app_shell.transaction_print.blocked',
+      locale: 'en',
+      template: 'This document is not ready to print',
+    },
+    {
+      key: 'app_shell.transaction_print.browser_failure',
+      locale: 'en',
+      template:
+        'This window could not open a print dialog. Use a supported browser signed in to the app.',
+    },
+    {
+      key: 'app_shell.transaction_print.buyer',
+      locale: 'en',
+      template: 'Buyer',
+    },
+    {
+      key: 'app_shell.transaction_print.currency-unavailable',
+      locale: 'en',
+      template: 'The currency is missing or ambiguous.',
+    },
+    {
+      key: 'app_shell.transaction_print.date',
+      locale: 'en',
+      template: 'Date',
+    },
+    {
+      key: 'app_shell.transaction_print.description',
+      locale: 'en',
+      template: 'Description',
+    },
+    {
+      key: 'app_shell.transaction_print.discount',
+      locale: 'en',
+      template: 'Discount',
+    },
+    {
+      key: 'app_shell.transaction_print.due',
+      locale: 'en',
+      template: 'Due date',
+    },
+    {
+      key: 'app_shell.transaction_print.from',
+      locale: 'en',
+      template: 'From',
+    },
+    {
+      key: 'app_shell.transaction_print.invoice',
+      locale: 'en',
+      template: 'Draft invoice',
+    },
+    {
+      key: 'app_shell.transaction_print.letter',
+      locale: 'en',
+      template: 'Letter',
+    },
+    {
+      key: 'app_shell.transaction_print.lines',
+      locale: 'en',
+      template: 'Transaction items',
+    },
+    {
+      key: 'app_shell.transaction_print.lines-unavailable',
+      locale: 'en',
+      template: 'The complete set of items is unavailable to your account.',
+    },
+    {
+      key: 'app_shell.transaction_print.missing',
+      locale: 'en',
+      template: 'Not recorded',
+    },
+    {
+      key: 'app_shell.transaction_print.missing-amounts',
+      locale: 'en',
+      template: 'Some items are missing valid amounts.',
+    },
+    {
+      key: 'app_shell.transaction_print.missing-header-details',
+      locale: 'en',
+      template: 'The record needs the parties, date and reference.',
+    },
+    {
+      key: 'app_shell.transaction_print.missing-line-details',
+      locale: 'en',
+      template: 'Some items are missing descriptions or quantities.',
+    },
+    {
+      key: 'app_shell.transaction_print.native_action',
+      locale: 'en',
+      template: 'Use File → Print (⌘P) if available in your desktop app.',
+    },
+    {
+      key: 'app_shell.transaction_print.no-lines',
+      locale: 'en',
+      template: 'Add the items to the record.',
+    },
+    {
+      key: 'app_shell.transaction_print.order',
+      locale: 'en',
+      template: 'Order',
+    },
+    {
+      key: 'app_shell.transaction_print.order_note',
+      locale: 'en',
+      template: 'Order record · Payment unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.paper',
+      locale: 'en',
+      template: 'Paper size',
+    },
+    {
+      key: 'app_shell.transaction_print.preview',
+      locale: 'en',
+      template: 'Print preview',
+    },
+    {
+      key: 'app_shell.transaction_print.purchase-order',
+      locale: 'en',
+      template: 'Draft purchase order',
+    },
+    {
+      key: 'app_shell.transaction_print.quantity',
+      locale: 'en',
+      template: 'Quantity',
+    },
+    {
+      key: 'app_shell.transaction_print.reference',
+      locale: 'en',
+      template: 'Reference',
+    },
+    {
+      key: 'app_shell.transaction_print.sale',
+      locale: 'en',
+      template: 'Sale summary',
+    },
+    {
+      key: 'app_shell.transaction_print.sale_note',
+      locale: 'en',
+      template: 'Sale record · Payment unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.status',
+      locale: 'en',
+      template: 'Record status',
+    },
+    {
+      key: 'app_shell.transaction_print.subtotal',
+      locale: 'en',
+      template: 'Subtotal',
+    },
+    {
+      key: 'app_shell.transaction_print.supplier',
+      locale: 'en',
+      template: 'Supplier',
+    },
+    {
+      key: 'app_shell.transaction_print.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'app_shell.transaction_print.terms',
+      locale: 'en',
+      template: 'Terms',
+    },
+    {
+      key: 'app_shell.transaction_print.to',
+      locale: 'en',
+      template: 'To',
+    },
+    {
+      key: 'app_shell.transaction_print.too-many-lines',
+      locale: 'en',
+      template: 'This transaction exceeds the print limit for items.',
+    },
+    {
+      key: 'app_shell.transaction_print.total',
+      locale: 'en',
+      template: 'Total',
+    },
+    {
+      key: 'app_shell.transaction_print.total-unavailable',
+      locale: 'en',
+      template: 'The record has no verified total.',
+    },
+    {
+      key: 'app_shell.transaction_print.totals-mismatch',
+      locale: 'en',
+      template: 'The recorded total and item amounts do not reconcile.',
+    },
+    {
+      key: 'app_shell.transaction_print.unavailable',
+      locale: 'en',
+      template: 'Transaction unavailable.',
+    },
+    {
+      key: 'app_shell.transaction_print.unit_price',
       locale: 'en',
       template: 'Unit price',
     },

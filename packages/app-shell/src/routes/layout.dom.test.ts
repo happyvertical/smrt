@@ -146,6 +146,19 @@ async function render(layoutData = data(), { fresh = false } = {}) {
 
 const q = <T extends Element = HTMLElement>(selector: string) =>
   container.querySelector<T>(selector);
+
+it('renders transaction print routes without app chrome or background fetches', async () => {
+  page.url = new URL('http://localhost/m/Order/known-id/print');
+  page.route = { id: '/m/[model]/[id]/print' };
+  await render();
+
+  expect(q('[data-testid="content"]')).not.toBeNull();
+  expect(q('#smrt-admin-shell-main')).toBeNull();
+  expect(q('[data-smrt-component="AssistantPanel"]')).toBeNull();
+  expect(q('.smrt-app-shell-layout__skip')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 const panel = () => q('[data-testid="admin-shell-panel"]');
 const footer = () => q('[data-slot="leftSidebar.footer"]');
 const assistantToggle = () =>

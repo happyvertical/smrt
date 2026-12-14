@@ -124,6 +124,7 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/sales` | `{ id, data, lines: [{ product, quantity, unitPrice }] }` | `{ id, gross, alreadyPosted }` for a new local sale posted in one transaction |
 | `GET /m/<Model>?searchField=<field>&q=<value>&page=<n>&sort=<field>:<direction>` | | Search readable records of an app-owned model, using a visible own text, choice, or integer field. Page and sort are optional. The list shows the exact total and up to 25 results per page. An existing `where` link filter also applies. |
 | `GET /m/<Model>?where=<field>:<id>` and `/m/<Model>/new?with=<field>:<id>` | | Pages: the table filtered to the records linked to one record, and a new-record form with that link field set (saving returns to the linked record). Only a visible link field and a plain id are honored |
+| `GET /m/<Model>/<id>/print?paper=a4\|letter` | | Authenticated print preview of a transaction record. The caller needs access to the record and its complete set of items. |
 | `/api/app/<route>` (any method; copy in the `x-shell-target` header) | as the app's REST | the app's generated REST (`/api/app/chores` is the app's `/api/chores`); `DELETE` answers **202** `PendingApproval`; only the app's own collection routes are served (`sync/apply`, `_changes`, `_events` and unknown collections are 404) |
 | `GET /reports`, `GET /reports/<name>` | | Saved report list and live result in the owner's saved copy; sidebar group appears when reports exist |
 | `GET /api/shell/reports/<name>` | | Bounded engine result; labels and reference destinations remain separate from raw ids |
@@ -155,6 +156,14 @@ quantities and positive prices in integer minor units. The total uses the
 same minor units. Reuse the sale UUID v4 and the same fields and lines for
 every retry of a one-submit sale. Posted headers and lines are read-only.
 Export the complete app backup to move posted sales and their stock together.
+
+The print preview accepts A4 or Letter and uses the browser’s print dialog to
+print or save a PDF. It can show a sale summary, an order, a draft invoice, or a
+draft purchase order where the app has a transaction binding and the record has
+the required details and reconciled amounts. The preview never issues a document,
+takes payment, or updates stock. An owner can prepare a draft invoice from a
+printable sale using the same preview. Draft edits stay on the page until the
+owner chooses a separate save action, if one is available.
 
 For REST search, use `search=1` with the search parameters above. The MCP
 catalog lists `<model>_search` for each app-owned model the caller can search.

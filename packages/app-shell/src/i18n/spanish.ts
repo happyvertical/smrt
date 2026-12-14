@@ -1,5 +1,63 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.transaction_print.preview': 'Vista previa de impresión',
+  'app_shell.transaction_print.back': 'Volver al registro',
+  'app_shell.transaction_print.action': 'Imprimir o guardar PDF',
+  'app_shell.transaction_print.paper': 'Tamaño de papel',
+  'app_shell.transaction_print.a4': 'A4',
+  'app_shell.transaction_print.letter': 'Carta',
+  'app_shell.transaction_print.unavailable': 'Transacción no disponible.',
+  'app_shell.transaction_print.blocked':
+    'Aún no se puede imprimir este documento',
+  'app_shell.transaction_print.browser_failure':
+    'Esta ventana no pudo abrir el cuadro de impresión. Inicia sesión en la aplicación desde un navegador compatible.',
+  'app_shell.transaction_print.native_action':
+    'Usa Archivo → Imprimir (⌘P) si está disponible en la aplicación de escritorio.',
+  'app_shell.transaction_print.sale': 'Resumen de venta',
+  'app_shell.transaction_print.order': 'Pedido',
+  'app_shell.transaction_print.invoice': 'Borrador de factura',
+  'app_shell.transaction_print.purchase-order': 'Borrador de orden de compra',
+  'app_shell.transaction_print.sale_note':
+    'Registro de venta · Pago sin verificar',
+  'app_shell.transaction_print.order_note':
+    'Registro de pedido · Pago sin verificar',
+  'app_shell.transaction_print.archived': 'Registro archivado',
+  'app_shell.transaction_print.reference': 'Referencia',
+  'app_shell.transaction_print.date': 'Fecha',
+  'app_shell.transaction_print.from': 'De',
+  'app_shell.transaction_print.to': 'Para',
+  'app_shell.transaction_print.buyer': 'Comprador',
+  'app_shell.transaction_print.supplier': 'Proveedor',
+  'app_shell.transaction_print.status': 'Estado del registro',
+  'app_shell.transaction_print.due': 'Fecha de vencimiento',
+  'app_shell.transaction_print.terms': 'Condiciones',
+  'app_shell.transaction_print.missing': 'Sin registrar',
+  'app_shell.transaction_print.description': 'Descripción',
+  'app_shell.transaction_print.lines': 'Partidas de la transacción',
+  'app_shell.transaction_print.quantity': 'Cantidad',
+  'app_shell.transaction_print.unit_price': 'Precio unitario',
+  'app_shell.transaction_print.amount': 'Importe',
+  'app_shell.transaction_print.subtotal': 'Subtotal',
+  'app_shell.transaction_print.tax': 'Impuestos',
+  'app_shell.transaction_print.discount': 'Descuento',
+  'app_shell.transaction_print.total': 'Total',
+  'app_shell.transaction_print.lines-unavailable':
+    'Tu cuenta no tiene acceso a la lista completa de partidas.',
+  'app_shell.transaction_print.too-many-lines':
+    'Esta transacción supera el límite de partidas para imprimir.',
+  'app_shell.transaction_print.no-lines': 'Añade las partidas al registro.',
+  'app_shell.transaction_print.missing-line-details':
+    'A algunas partidas les faltan descripciones o cantidades.',
+  'app_shell.transaction_print.missing-amounts':
+    'A algunas partidas les faltan importes válidos.',
+  'app_shell.transaction_print.currency-unavailable':
+    'La moneda falta o no está clara.',
+  'app_shell.transaction_print.total-unavailable':
+    'El registro no tiene un total verificado.',
+  'app_shell.transaction_print.totals-mismatch':
+    'El total registrado y los importes de las partidas no coinciden.',
+  'app_shell.transaction_print.missing-header-details':
+    'Faltan las partes, la fecha o la referencia en el registro.',
   'app_shell.workbook_design.title': 'Aplicación propuesta',
   'app_shell.workbook_design.keep_history_rows':
     'Mantener separadas las filas históricas',

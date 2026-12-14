@@ -32,6 +32,7 @@ import {
 import { LiveUpdates } from '#lib/ui/live.svelte.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import { createLocalizedSignOut } from '#lib/ui/sign-out.js';
+import { transactionPrintRoute } from '#lib/ui/transaction-print.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
@@ -150,6 +151,7 @@ const onboarding = $derived(
 const focused = $derived(
   page.route.id?.startsWith('/setup') || page.route.id?.startsWith('/welcome'),
 );
+const printing = $derived(page.route.id === transactionPrintRoute);
 const accountItems: WorkspaceAccountMenuItem[] = $derived.by(() => {
   if (!isOwner) return [];
   const items: WorkspaceAccountMenuItem[] = userMenuItems(
@@ -199,7 +201,7 @@ $effect(() => {
 
 // Live updates only make sense for the signed-in owner.
 $effect(() => {
-  if (isOwner || isStaff) live.start();
+  if (!printing && (isOwner || isStaff)) live.start();
   else live.stop();
 });
 // Toasts sit in the bottom corner of the page's own content region, so the
@@ -230,13 +232,18 @@ onMount(() => {
 {/snippet}
 
 <svelte:head>
+  {#if !printing}
   <!-- The product accent (config): validated hex only, built on the server. -->
   {@html accentStyleTag(data.accentCss)}
   <!-- The look (the owner's choice over the product's default theme), stamped
        before first paint: validated preset and scheme names only. -->
   {@html lookScript}
+  {/if}
 </svelte:head>
 
+{#if printing}
+  {@render children()}
+{:else}
 <a class="smrt-app-shell-layout__skip" href="#smrt-admin-shell-main">{shellT(ShellM["app_shell.layout.skip_to_main"])}</a>
 <AppShell
   i18n={data.i18n}
@@ -300,6 +307,7 @@ onMount(() => {
   {/if}
 </AppShell>
 <ToastViewport anchor={toastAnchor} />
+{/if}
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
