@@ -13,6 +13,9 @@ export const M = defineMessages({
   'app_shell.workbook_design.visible': 'Shown in navigation',
   'app_shell.workbook_design.supporting': 'Supporting data',
   'app_shell.workbook_design.questions': 'Questions to consider',
+  'app_shell.workbook_design.source_captions': 'Worksheet headings',
+  'app_shell.workbook_design.source_captions_help':
+    'These heading cells are above the data tables and will stay outside the import.',
   'app_shell.workbook_design.receipt_history':
     'The workbook supports {headers} historical receipts with {lines} items.',
   'app_shell.workbook_design.revision_label': 'Ask for a revision',

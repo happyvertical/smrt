@@ -193,6 +193,7 @@ it.each([
         ],
       },
       history: { kind: 'rows' },
+      sourceCaptions: [{ sheet: 'Customer Directory', range: 'A1:A1' }],
     },
   } satisfies ImportState;
   const rebuilt = {
@@ -220,6 +221,8 @@ it.each([
   expect(document.body.textContent).toContain('Proposed app');
   expect(document.body.textContent).toContain('Look up customers · Inferred');
   expect(document.body.textContent).toContain('Find customer');
+  expect(document.body.textContent).toContain('Worksheet headings');
+  expect(document.body.textContent).toContain('Customer Directory · A1:A1');
   const note =
     document.querySelector<HTMLTextAreaElement>('#workbook-revision');
   if (!note?.form) throw new Error('The revision form is missing');

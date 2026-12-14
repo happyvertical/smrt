@@ -96,7 +96,7 @@ async function showAll(key: string) {
 </script>
 <div data-smrt-component="AppShellImportReview" class="smrt-app-shell__page">
   {#if current.design && (current.status === 'review' || current.status === 'failed')}
-    {@const { design, experience, history } = current.design}
+    {@const { design, experience, history, sourceCaptions } = current.design}
     <section class="smrt-app-shell__card" data-smrt-part="panel">
       <h2>{shellT(ShellM['app_shell.workbook_design.title'])}</h2>
       {#if current.status === 'failed'}<p>{shellT(ShellM['app_shell.workbook_design.previous'])}</p>{/if}
@@ -123,6 +123,11 @@ async function showAll(key: string) {
       {#if design.questions.length}
         <h3>{shellT(ShellM['app_shell.workbook_design.questions'])}</h3>
         <ul>{#each design.questions as question}<li>{question}</li>{/each}</ul>
+      {/if}
+      {#if sourceCaptions?.length}
+        <h3>{shellT(ShellM['app_shell.workbook_design.source_captions'])}</h3>
+        <p>{shellT(ShellM['app_shell.workbook_design.source_captions_help'])}</p>
+        <ul>{#each sourceCaptions as caption}<li>{caption.sheet} · {caption.range}</li>{/each}</ul>
       {/if}
       {#if history.kind === 'receipts'}<p>{shellT(ShellM['app_shell.workbook_design.receipt_history'], { headers: history.headers, lines: history.lines })}</p>{/if}
     </section>

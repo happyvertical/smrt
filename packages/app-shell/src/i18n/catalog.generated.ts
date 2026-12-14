@@ -5699,6 +5699,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Rebuild proposal',
     },
     {
+      key: 'app_shell.workbook_design.source_captions',
+      locale: 'en',
+      template: 'Worksheet headings',
+    },
+    {
+      key: 'app_shell.workbook_design.source_captions_help',
+      locale: 'en',
+      template:
+        'These heading cells are above the data tables and will stay outside the import.',
+    },
+    {
       key: 'app_shell.workbook_design.supporting',
       locale: 'en',
       template: 'Supporting data',

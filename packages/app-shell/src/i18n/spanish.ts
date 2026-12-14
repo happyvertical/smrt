@@ -13,6 +13,9 @@ export const spanishMessages = {
   'app_shell.workbook_design.visible': 'En la navegación',
   'app_shell.workbook_design.supporting': 'Datos de apoyo',
   'app_shell.workbook_design.questions': 'Preguntas a considerar',
+  'app_shell.workbook_design.source_captions': 'Títulos de las hojas',
+  'app_shell.workbook_design.source_captions_help':
+    'Estas celdas de título están encima de las tablas de datos y quedarán fuera de la importación.',
   'app_shell.workbook_design.receipt_history':
     'El libro de cálculo respalda {headers} recibos históricos con {lines} artículos.',
   'app_shell.workbook_design.revision_label': 'Pedir una revisión',
