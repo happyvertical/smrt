@@ -531,7 +531,9 @@ it('refreshes the layout after digest-pinned Apply before announcing success', a
     expect: 'pinned',
     generation: 3,
   });
-  expect(goto).toHaveBeenCalledWith('/', { invalidateAll: true });
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/', { invalidateAll: true }),
+  );
   expect(apply.disabled).toBe(true);
   expect(announce).not.toHaveBeenCalled();
   navigation.resolve();
