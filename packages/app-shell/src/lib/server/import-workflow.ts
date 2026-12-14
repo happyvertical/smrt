@@ -900,6 +900,7 @@ export function createShellImportService(options: ShellImportOptions) {
       plan: ImportPlan;
       proposal?: WorkbookProposal;
       design?: WorkbookDesign;
+      sourceCaptions?: WorkbookDesignReview['sourceCaptions'];
     },
   ) {
     let { plan } = mapping;
@@ -1105,7 +1106,11 @@ export function createShellImportService(options: ShellImportOptions) {
           return { failure: 'The imported data did not pass its proof.' };
         }
         const provenProposal = await target.proveProposal();
-        const provenDesign = await target.proveDesign();
+        const checkedDesign = await target.proveDesign();
+        const provenDesign =
+          checkedDesign && mapping.sourceCaptions?.length
+            ? { ...checkedDesign, sourceCaptions: mapping.sourceCaptions }
+            : checkedDesign;
         await target.seal();
         await ensureActive();
         await save(
@@ -1600,7 +1605,7 @@ export function createShellImportService(options: ShellImportOptions) {
             ensureActive,
             evidence.book,
             evidence.sourceDigest,
-            mapping,
+            { ...mapping, sourceCaptions: evidence.catalog.captions },
           );
           if (verified && result.repeat)
             return { ...result, failure: result.note };

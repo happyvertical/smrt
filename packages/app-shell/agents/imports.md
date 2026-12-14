@@ -84,6 +84,9 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   typed coverage, a few examples and evidenced links. The legacy prompt gets the
   SDK profile, names, tables, validations and bounded samples. Neither receives
   workbook bytes.
+  An isolated caption outside a proved tabular source is excluded from the
+  catalog evidence sent to the model. Review discloses its sheet and address
+  after proof. The caption remains in the owner's saved workbook.
 - `AppImport` is a new shell model with no generated API/MCP/CLI surface. Its
   JSON detail holds the plan (including currency/scale), findings and proof;
   bytes are private `imports/<id>.xlsx` (directory 0700, files 0600). Cleanup

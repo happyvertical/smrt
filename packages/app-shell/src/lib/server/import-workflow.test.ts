@@ -276,11 +276,15 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function sourceSheet(name: string, rows: (string | number)[][]) {
+function sourceSheet(
+  name: string,
+  rows: (string | number)[][],
+  start = { row: 1, col: 1 },
+) {
   const sheet = createSheet(name);
   for (const [row, values] of rows.entries()) {
     for (const [col, value] of values.entries())
-      sheet.cells.set(row + 1, col + 1, {
+      sheet.cells.set(row + start.row, col + start.col, {
         value,
         type: typeof value === 'string' ? 'text' : 'number',
       });
@@ -2327,7 +2331,11 @@ const relatedBindings = {
     },
   ],
 };
-async function contactsRequest(mode?: 'ambiguous-link' | 'bad-cell') {
+const contactsCaption = 'Confidential title above contacts';
+
+async function contactsRequest(
+  mode?: 'ambiguous-link' | 'bad-cell' | 'caption',
+) {
   const book = createWorkbook();
   const contacts =
     mode === 'ambiguous-link'
@@ -2336,11 +2344,15 @@ async function contactsRequest(mode?: 'ambiguous-link' | 'bad-cell') {
           ['Ada', 'ada@example.test', 'C100', 'C100'],
           ['Grace', 'grace@example.test', 'C200', 'C200'],
         ])
-      : sourceSheet('Contacts', [
-          ['Name', 'Email'],
-          ['Ada', 'ada@example.test'],
-          ['Grace', 'grace@example.test'],
-        ]);
+      : sourceSheet(
+          'Contacts',
+          [
+            ['Name', 'Email'],
+            ['Ada', 'ada@example.test'],
+            ['Grace', 'grace@example.test'],
+          ],
+          mode === 'caption' ? { row: 6, col: 2 } : undefined,
+        );
   book.sheets.push(contacts);
   if (mode === 'ambiguous-link')
     book.sheets.push(
@@ -2353,6 +2365,8 @@ async function contactsRequest(mode?: 'ambiguous-link' | 'bad-cell') {
     );
   if (mode === 'bad-cell')
     contacts.cells.set(2, 2, { type: 'error', value: '#DIV/0!' });
+  if (mode === 'caption')
+    contacts.cells.set(1, 1, { type: 'text', value: contactsCaption });
   const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(book);
   return new Request('http://shell/api/shell/import', {
     method: 'POST',
@@ -2396,6 +2410,7 @@ it('tracks both stages and seals Contacts for owner Apply with only a design cal
   expect(review).not.toHaveProperty('acceptedIntent');
   expect(review).not.toHaveProperty('catalogDigest');
   expect(review).not.toHaveProperty('origin');
+  expect(review.design).not.toHaveProperty('sourceCaptions');
   expect(await getAiRun(h.db, legacy.id)).toMatchObject({
     definitionKey: 'app-shell.import',
     status: 'cancelled',
@@ -2434,6 +2449,26 @@ it('tracks both stages and seals Contacts for owner Apply with only a design cal
     ),
   ).toEqual(['Design the app', 'Bind and load']);
   expect(Object.keys((await getHost()).describe().models)).toEqual([]);
+  await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
+  expect((await getHost()).describe().models).toHaveProperty('Contacts');
+}, 90_000);
+
+it('discloses excluded caption locations after proof without exposing caption text', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = () => stagedIntent;
+  await service.start(h.owner, await contactsRequest('caption'));
+  await worker();
+  const review = await end();
+  expect(review).toMatchObject({
+    status: 'review',
+    proof: { ok: true },
+    counts: { loaded: 2 },
+    design: { sourceCaptions: [{ sheet: 'Contacts', range: 'A1:A1' }] },
+  });
+  expect(texts).toHaveLength(1);
+  expect(texts[0]).not.toContain(contactsCaption);
+  expect(JSON.stringify(review)).not.toContain(contactsCaption);
   await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
   expect((await getHost()).describe().models).toHaveProperty('Contacts');
 }, 90_000);
