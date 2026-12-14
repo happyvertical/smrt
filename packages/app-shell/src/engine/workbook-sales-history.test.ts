@@ -551,17 +551,15 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
   }
 
   it.each([
-    'rows',
-    'inline',
-    'linked',
-  ] as const)('materializes exact linked items from proved rows before the sale guard (grouping=%s)', async (grouping) => {
+    ['rows', []],
+    ['inline', []],
+    ['linked', ['Unit']],
+    ['linked', ['Unit', 'UOM']],
+  ] satisfies [
+    Grouping,
+    string[],
+  ][])('materializes exact linked items from proved rows before the sale guard (grouping=%s, unit labels=%j)', async (grouping, unitLabels) => {
     const grouped = grouping !== 'rows';
-    const unitLabels =
-      grouping === 'inline'
-        ? ['Unit']
-        : grouping === 'linked'
-          ? ['Unit', 'UOM']
-          : [];
     const { projection, owner, target, commandLog, proposal, design, plan } =
       await stage(grouping, unitLabels);
     const {
@@ -609,7 +607,7 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
           model: lineModel,
           parentField: 'sale',
           subject: 'product',
-          ...(grouping === 'inline' ? { unit: 'unit' } : {}),
+          ...(unitLabels.length === 1 ? { unit: 'unit' } : {}),
           quantity: 'quantity',
           unitPrice: 'unitPrice',
           amount: 'total',
