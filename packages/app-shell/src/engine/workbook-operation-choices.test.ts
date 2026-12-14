@@ -195,6 +195,26 @@ describe('workbook operation choices', () => {
     expect(plan.tables).toHaveLength(2);
   });
 
+  it.each([
+    'related',
+    'reference',
+  ] as const)('offers a verified sale when a browse-only design calls the source %s', (role) => {
+    const result = salesFixture();
+    const { catalog, intent, lines } = result;
+    intent.regions[1].role = role;
+    const [choice, ...others] = deriveWorkbookOperationChoices(catalog, intent);
+    expect(others).toEqual([]);
+    expect(choice).toMatchObject({
+      kind: 'sale',
+      intent: {
+        history: { kind: 'rows', region: lines.id },
+        regions: [intent.regions[0], { ...intent.regions[1], role: 'history' }],
+      },
+    });
+    expect(intent.regions[1].role).toBe(role);
+    expectChecked(result, choice.intent);
+  });
+
   it('preserves an explicitly selected and provable receipt grouping', () => {
     const result = salesFixture();
     const { catalog, intent, lines } = result;

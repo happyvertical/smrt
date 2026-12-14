@@ -201,8 +201,6 @@ export function deriveWorkbookOperationChoices(
       transactionRegions.has(source.region) &&
       !liveRegions.has(source.region) &&
       !liveRegions.has(target.region) &&
-      source.role !== 'related' &&
-      source.role !== 'reference' &&
       (target.role === 'primary' || target.role === 'reference') &&
       (!intent.history || intent.history.region === source.region)
     )
