@@ -371,7 +371,6 @@ async function confirmDelete() {
 
   .smrt-record-list__amount {
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 48rem) {
@@ -399,8 +398,8 @@ async function confirmDelete() {
 
     .smrt-record-list__transactions :global(th:not(.smrt-data-table__cell--sortable)) {
       position: absolute;
-      width: 1px;
-      height: 1px;
+      inline-size: 0;
+      block-size: 0;
       overflow: hidden;
       clip-path: inset(50%);
     }
@@ -437,6 +436,12 @@ async function confirmDelete() {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+@layer smrt.theme {
+  .smrt-record-list__amount {
+    font-variant-numeric: tabular-nums;
   }
 }
 </style>

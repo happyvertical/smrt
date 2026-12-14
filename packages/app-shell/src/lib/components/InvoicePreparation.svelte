@@ -226,99 +226,116 @@ async function editDraft() {
 {/if}
 
 <style>
-.smrt-app-shell__invoice-preparation {
-  min-block-size: 100dvh;
-  padding: 1rem 0.8rem 2rem;
-  background: #e9efed;
-  color: #192524;
-  color-scheme: light;
-  font: 1rem / 1.5 system-ui, sans-serif;
-}
-.smrt-app-shell__invoice-preparation__inner {
-  max-inline-size: 44rem;
-  margin-inline: auto;
-}
-.smrt-app-shell__invoice-preparation__inner header {
-  margin-block: 1rem;
-}
-.smrt-app-shell__invoice-preparation :is(h1, h2, p) {
-  margin: 0 0 0.65em;
-}
-.smrt-app-shell__invoice-preparation h1 {
-  font-size: clamp(1.6rem, 4vw, 2.2rem);
-}
-.smrt-app-shell__invoice-preparation h2 {
-  font-size: 1.2rem;
-}
-.smrt-app-shell__invoice-preparation a {
-  color: #264d46;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-.smrt-app-shell__invoice-preparation__card {
-  padding: clamp(0.8rem, 3vw, 1.35rem);
-  margin-block-end: 0.8rem;
-  background: white;
-  border: 1px solid #a7b6b3;
-  border-radius: 0.5rem;
-}
-.smrt-app-shell__invoice-preparation__facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.25em 0.75em;
-}
-.smrt-app-shell__invoice-preparation__facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.smrt-app-shell__invoice-preparation__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem 1rem;
-  margin-block-end: 1rem;
-}
-.smrt-app-shell__invoice-preparation__field label {
-  display: block;
-  font-weight: 600;
-}
-.smrt-app-shell__invoice-preparation__field :is(input, textarea) {
-  inline-size: 100%;
-  min-block-size: 2.75rem;
-  padding: 0.4em 0.55em;
-  border: 1px solid #6b807a;
-  border-radius: 0.3rem;
-  background: white;
-  color: #192524;
-  font: inherit;
-  box-sizing: border-box;
-}
-.smrt-app-shell__invoice-preparation__field textarea {
-  resize: vertical;
-}
-.smrt-app-shell__invoice-preparation__submit {
-  margin-block: 0.25rem 0.55rem;
-  padding: 0.65em 0.85em;
-  border: 1px solid transparent;
-  border-radius: 0.3rem;
-  background: #264d46;
-  color: white;
-  font: inherit;
-  cursor: pointer;
-}
-.smrt-app-shell__invoice-preparation__link + .smrt-app-shell__invoice-preparation__link {
-  margin-inline-start: 0.75rem;
-}
-.smrt-app-shell__invoice-preparation__preview:focus {
-  outline: none;
-}
-@media (max-width: 30rem) {
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .smrt-app-shell__invoice-preparation {
+    min-block-size: 100dvh;
+    padding: var(--smrt-spacing-lg, 1rem) var(--smrt-spacing-md, 0.75rem) var(--smrt-spacing-2xl, 2rem);
+  }
+  .smrt-app-shell__invoice-preparation__inner {
+    max-inline-size: 44rem;
+    margin-inline: auto;
+  }
+  .smrt-app-shell__invoice-preparation__inner header {
+    margin-block: var(--smrt-spacing-lg, 1rem);
+  }
+  .smrt-app-shell__invoice-preparation :is(h1, h2, p) {
+    margin: 0 0 var(--smrt-spacing-sm, 0.5rem);
+  }
+  .smrt-app-shell__invoice-preparation__card {
+    padding: clamp(var(--smrt-spacing-md, 0.75rem), 3vw, var(--smrt-spacing-xl, 1.5rem));
+    margin-block-end: var(--smrt-spacing-md, 0.75rem);
+  }
+  .smrt-app-shell__invoice-preparation__facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-md, 0.75rem);
+  }
+  .smrt-app-shell__invoice-preparation__facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
   .smrt-app-shell__invoice-preparation__fields {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--smrt-spacing-md, 0.75rem) var(--smrt-spacing-lg, 1rem);
+    margin-block-end: var(--smrt-spacing-lg, 1rem);
+  }
+  .smrt-app-shell__invoice-preparation__field label {
+    display: block;
+  }
+  .smrt-app-shell__invoice-preparation__field :is(input, textarea) {
+    inline-size: 100%;
+    min-block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-touch-target-min, 2.75rem));
+    padding: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
+    box-sizing: border-box;
+  }
+  .smrt-app-shell__invoice-preparation__field textarea {
+    resize: vertical;
+  }
+  .smrt-app-shell__invoice-preparation__submit {
+    min-block-size: var(--smrt-touch-target-min, 2.75rem);
+    margin-block: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
+    padding: var(--smrt-spacing-sm, 0.5rem) var(--smrt-spacing-md, 0.75rem);
+    cursor: pointer;
+  }
+  .smrt-app-shell__invoice-preparation__link + .smrt-app-shell__invoice-preparation__link {
+    margin-inline-start: var(--smrt-spacing-md, 0.75rem);
+  }
+  @media (max-width: 30rem) {
+    .smrt-app-shell__invoice-preparation__fields {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media print {
+    .smrt-app-shell__invoice-preparation {
+      display: none;
+    }
   }
 }
-@media print {
+
+@layer smrt.theme {
   .smrt-app-shell__invoice-preparation {
-    display: none;
+    background: var(--smrt-color-surface-container-low, Canvas);
+    color: var(--smrt-color-on-surface, CanvasText);
+    font: 1rem / 1.5 system-ui, sans-serif;
+  }
+  .smrt-app-shell__invoice-preparation h1 {
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+  }
+  .smrt-app-shell__invoice-preparation h2 {
+    font-size: 1.2rem;
+  }
+  .smrt-app-shell__invoice-preparation a {
+    color: var(--smrt-color-primary, LinkText);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  .smrt-app-shell__invoice-preparation__card {
+    background: var(--smrt-color-surface, Canvas);
+    border: thin solid var(--smrt-color-outline-variant, GrayText);
+    border-radius: var(--smrt-radius-md, 0.5rem);
+  }
+  .smrt-app-shell__invoice-preparation__field label {
+    font-weight: 600;
+  }
+  .smrt-app-shell__invoice-preparation__field :is(input, textarea) {
+    border: thin solid var(--smrt-color-outline, GrayText);
+    border-radius: var(--smrt-radius-sm, 0.25rem);
+    background: var(--smrt-color-surface, Field);
+    color: var(--smrt-color-on-surface, FieldText);
+    font: inherit;
+  }
+  .smrt-app-shell__invoice-preparation__submit {
+    border: thin solid transparent;
+    border-radius: var(--smrt-radius-sm, 0.25rem);
+    background: var(--smrt-color-primary, ButtonFace);
+    color: var(--smrt-color-on-primary, ButtonText);
+    font: inherit;
+  }
+  .smrt-app-shell__invoice-preparation__preview:focus {
+    outline: none;
   }
 }
 </style>

@@ -199,22 +199,15 @@ function quantity(value: number | undefined) {
     align-items: center;
     gap: var(--smrt-spacing-sm, 0.5rem);
     margin: var(--smrt-spacing-sm, 0.5rem) 0 0;
-    color: var(--smrt-color-on-surface-variant);
   }
   .smrt-app-shell__transaction-status {
-    border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-full, 100vmax);
     padding: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
-    font-size: var(--smrt-typography-body-small-size, 0.875rem);
   }
   .smrt-app-shell__transaction-facts {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: var(--smrt-spacing-md, 0.75rem);
     margin: 0 0 var(--smrt-spacing-lg, 1rem);
-  }
-  .smrt-app-shell__transaction-facts dt, .smrt-app-shell__transaction-subject small, .smrt-app-shell__transaction-note {
-    color: var(--smrt-color-on-surface-variant);
   }
   .smrt-app-shell__transaction-facts dd {
     margin: 0;
@@ -237,35 +230,21 @@ function quantity(value: number | undefined) {
   }
   .smrt-app-shell__transaction-items h2 {
     margin: 0;
-    font-size: var(--smrt-typography-title-large-size, 1.25rem);
   }
   .smrt-app-shell__transaction-table {
     overflow-x: auto;
   }
   .smrt-app-shell__transaction-lines {
     width: 100%;
-    border-collapse: collapse;
   }
   .smrt-app-shell__transaction-lines :is(th, td) {
     padding: var(--smrt-spacing-sm, 0.5rem) var(--smrt-transaction-cell-space);
-    border-block-end: var(--smrt-hairline);
-    vertical-align: top;
-    text-align: start;
-  }
-  .smrt-app-shell__transaction-lines thead {
-    color: var(--smrt-color-on-surface-variant);
-    font-size: var(--smrt-typography-body-small-size, 0.875rem);
-  }
-  .smrt-app-shell__transaction-lines .smrt-app-shell__transaction-number {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
   }
   .smrt-app-shell__transaction-lines td.smrt-app-shell__transaction-number {
     white-space: nowrap;
   }
   .smrt-app-shell__transaction-subject {
     width: 43%;
-    font-weight: normal;
   }
   .smrt-app-shell__transaction-subject small {
     display: block;
@@ -275,13 +254,11 @@ function quantity(value: number | undefined) {
     flex-wrap: wrap;
     gap: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-md, 0.75rem);
     margin-block-start: var(--smrt-spacing-xs, 0.25rem);
-    font-size: var(--smrt-typography-body-small-size, 0.875rem);
   }
   .smrt-app-shell__transaction-line-links a {
     display: inline-flex;
     align-items: center;
     min-block-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
-    text-underline-offset: 0.15em;
   }
   .smrt-app-shell__transaction-totals {
     width: min(100%, 22rem);
@@ -298,27 +275,14 @@ function quantity(value: number | undefined) {
   .smrt-app-shell__transaction-totals dd {
     margin: 0;
     margin-inline-start: auto;
-    text-align: end;
-    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
   .smrt-app-shell__transaction-totals .smrt-app-shell__transaction-primary {
-    border-block-start: var(--smrt-hairline-strong);
     padding-block-start: var(--smrt-spacing-sm, 0.5rem);
-    font-size: var(--smrt-typography-title-large-size, 1.25rem);
-    font-weight: 650;
   }
   .smrt-app-shell__transaction-note {
-    border-inline-start: var(--smrt-hairline-strong);
     margin: var(--smrt-spacing-lg, 1rem) 0 0;
     padding-inline-start: var(--smrt-spacing-sm, 0.5rem);
-    font-size: var(--smrt-typography-body-small-size, 0.875rem);
-  }
-
-  @media (max-width: 35rem) {
-    .smrt-app-shell__transaction-lines td.smrt-app-shell__transaction-number {
-      font-size: var(--smrt-typography-body-small-size, 0.875rem);
-    }
   }
 }
 
@@ -329,6 +293,64 @@ function quantity(value: number | undefined) {
       4vw,
       var(--smrt-typography-headline-medium-size, 2rem)
     );
+  }
+
+  .smrt-app-shell__transaction-meta {
+    color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-app-shell__transaction-status {
+    border: var(--smrt-hairline);
+    border-radius: var(--smrt-radius-full, 100vmax);
+    font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  }
+  .smrt-app-shell__transaction-facts dt, .smrt-app-shell__transaction-subject small, .smrt-app-shell__transaction-note {
+    color: var(--smrt-color-on-surface-variant);
+  }
+  .smrt-app-shell__transaction-items h2 {
+    font-size: var(--smrt-typography-title-large-size, 1.25rem);
+  }
+  .smrt-app-shell__transaction-lines {
+    border-collapse: collapse;
+  }
+  .smrt-app-shell__transaction-lines :is(th, td) {
+    border-block-end: var(--smrt-hairline);
+    vertical-align: top;
+    text-align: start;
+  }
+  .smrt-app-shell__transaction-lines thead {
+    color: var(--smrt-color-on-surface-variant);
+    font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  }
+  .smrt-app-shell__transaction-lines .smrt-app-shell__transaction-number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .smrt-app-shell__transaction-subject {
+    font-weight: normal;
+  }
+  .smrt-app-shell__transaction-line-links {
+    font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  }
+  .smrt-app-shell__transaction-line-links a {
+    text-underline-offset: 0.15em;
+  }
+  .smrt-app-shell__transaction-totals dd {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .smrt-app-shell__transaction-totals .smrt-app-shell__transaction-primary {
+    border-block-start: var(--smrt-hairline-strong);
+    font-size: var(--smrt-typography-title-large-size, 1.25rem);
+    font-weight: 650;
+  }
+  .smrt-app-shell__transaction-note {
+    border-inline-start: var(--smrt-hairline-strong);
+    font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  }
+  @media (max-width: 35rem) {
+    .smrt-app-shell__transaction-lines td.smrt-app-shell__transaction-number {
+      font-size: var(--smrt-typography-body-small-size, 0.875rem);
+    }
   }
 }
 </style>
