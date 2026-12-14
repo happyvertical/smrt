@@ -5117,6 +5117,17 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:AppApprovedImport",
+    "issue": 6233,
+    "nearest": [
+      "@happyvertical/smrt-app-shell:AppImport",
+      "@happyvertical/smrt-app-shell:AppDraft",
+      "@happyvertical/smrt-app-shell:AppVersion"
+    ],
+    "reason": "A private receipt of the workbook mapping and exact cards that published. Keeping the receipt separate from AppImport lets workflow progress, recovery and cleanup update staged state independently of the atomic live publication."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-app-shell:AppDraft",
     "grandfathered": true
   },

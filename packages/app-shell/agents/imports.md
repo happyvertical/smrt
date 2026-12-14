@@ -57,6 +57,19 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   or proving. Recovery discards only its recorded copy, then repeats the step.
   Proof failure discards it; successful proof seals hidden provenance, ends
   the workflow, then releases the hold. No live write path is added.
+- The proven import stages a SHA-256 digest of its exact XLSX bytes and
+  per-table header signatures. Apply writes one private `AppApprovedImport`
+  receipt for the source import in the live version transaction, alongside the
+  published draft journal. The receipt includes owner and tenant ids, mapping
+  format and plan version, source selectors, lookup keys, the resolved model,
+  field and report ids, and recipe references backed by published cards. Each
+  active import card is pinned to its revision and the versions it became, with
+  the batch generation and review/engine digests. Calculations and report
+  definitions can be looked up at their recorded app versions. The receipt
+  omits source records, literal option values, prompt inputs and credentials.
+  A failed commit leaves no receipt. The journal preserves it across a restart
+  even when the batch status or workbook cleanup still needs reconciliation.
+  Older waiting imports without source descriptors can still publish.
 - Changes waiting (#5207): `createEngineImportTarget`'s `onCommand` hook wraps
   its one `host.execute`; the workflow passes `recordImportCommand` (changes.ts),
   which runs the command on the held copy and records it on ITS TABLE's card
@@ -127,6 +140,8 @@ through the real background worker, scripted tracked calls, repeat,
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
 owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
 covers picker/refusals, progress/controls, label-only proof review and settings.
+`src/lib/server/approved-import.test.ts` checks the local publication
+transaction, card selection, ownership, rollback, retry and schema signatures.
 Welcome acknowledges the selected filename while onboarding and upload run.
 An accepted upload goes to `/import`, where the running planning step names
 the AI work. If navigation from Welcome fails, its recovery link opens the

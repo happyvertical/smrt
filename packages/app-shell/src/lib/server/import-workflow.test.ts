@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -37,6 +37,7 @@ import {
   importModelName,
 } from '../../engine/import-target.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
+import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { AppImport, AppImportCollection } from '../objects/AppImport.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
@@ -1164,7 +1165,11 @@ it('applies imported records only through the owner Apply, then removes the file
   await worker();
   await end();
   const before = await (await AppImportCollection.create({ db: h.db })).list();
-  const file = join(h.dir, 'imports', `${before[0].id}.xlsx`);
+  const id = before[0].id as string;
+  const file = join(h.dir, 'imports', `${id}.xlsx`);
+  const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
+  const receipts = await AppApprovedImportCollection.create({ db: h.db });
+  expect(await receipts.get(id)).toBeNull();
   await runAs(h.owner, () => changesState());
   await flushChecks(); // the debounced exact checks pin the digest
   const state = await runAs(h.owner, () => changesState());
@@ -1191,6 +1196,51 @@ it('applies imported records only through the owner Apply, then removes the file
   );
   expect(existsSync(file)).toBe(false);
   expect(await getDraftSlot()).toBeNull();
+  const mapping = (await receipts.get(id))?.mapping;
+  expect(JSON.parse(mapping ?? '{}')).toMatchObject({
+    source: { type: 'xlsx', digest },
+    tables: expect.arrayContaining([
+      expect.objectContaining({
+        key: 'orders',
+        schemaDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+        engine: {
+          model: importModelName('orders'),
+          table: 'u_orders',
+          version: expect.any(Number),
+        },
+      }),
+    ]),
+    reports: [
+      {
+        key: 'sales',
+        engine: { report: 'sales', version: expect.any(Number) },
+      },
+    ],
+    recipeRefs: [],
+    publication: {
+      generation: state.generation,
+      digest: state.digest,
+      current: (await getHost()).version,
+      cards: expect.arrayContaining(
+        state.cards.map(({ id, revision }) =>
+          expect.objectContaining({ id, revision }),
+        ),
+      ),
+    },
+  });
+  expect(mapping).not.toMatch(/ada@example.test|grace@example.test/);
+
+  for (const runner of runners) await runner.stop();
+  service.dispose();
+  await closeHost();
+  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+  service = install();
+  await service.recover();
+  await expect(
+    runAs(h.owner, () => applyOwnBatch(state.digest)),
+  ).rejects.toThrow('there are no changes waiting');
+  expect((await receipts.get(id))?.mapping).toBe(mapping);
+  expect(await receipts.list()).toHaveLength(1);
 }, 180_000);
 it('records the import as cards by table and keeps the review through a Remove and Put back', async () => {
   await service.start(h.owner, await request());

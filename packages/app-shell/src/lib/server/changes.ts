@@ -51,6 +51,7 @@ import {
   type PendingApproval,
   requestApproval,
 } from './approvals.ts';
+import type { ImportPublication } from './approved-import.ts';
 import {
   type CheckClock,
   type CheckScheduler,
@@ -64,7 +65,12 @@ import {
   startDraftWith,
 } from './drafts.ts';
 import { publish } from './events.ts';
-import { getDraftSlot, getHost, getShellDb } from './host.ts';
+import {
+  getDraftSlot,
+  getHost,
+  getShellDb,
+  requireLocalProfile,
+} from './host.ts';
 import {
   assertOwner,
   type Principal,
@@ -2542,6 +2548,54 @@ export function requestApply(
   })();
 }
 
+/** Pin each enacted import card to the approved rehearsal before entering publish. */
+async function importPublication(
+  action: ApplyAction,
+  owner: Principal,
+  check: BatchCheck,
+  active: ChangeCard[],
+): Promise<ImportPublication | undefined> {
+  const imports: ImportPublication['imports'] = new Map();
+  for (const card of active) {
+    if (card.source !== 'import' || !card.cardGroup.startsWith('import:'))
+      continue;
+    const id = card.cardGroup.slice('import:'.length);
+    const [command] = readArray<{
+      type: string;
+      name?: string;
+      definition?: { sale?: { model?: string } };
+    }>(card.commands);
+    const cards = imports.get(id) ?? [];
+    cards.push({
+      id: card.id as string,
+      revision: Number(card.revision),
+      draftVersions: readArray<number>(card.draftVersions),
+      model: command?.type === 'defineModel' ? command.name : undefined,
+      report: command?.type === 'defineReport' ? command.name : undefined,
+      postingModel:
+        command?.type === 'defineSalePosting'
+          ? command.definition?.sale?.model
+          : undefined,
+    });
+    imports.set(id, cards);
+  }
+  if (!imports.size) return;
+  await requireLocalProfile('Workbook import');
+  if (!check.preview || !check.engineDigest) throw REVIEW_AGAIN();
+  return {
+    owner,
+    batchId: action.batchId,
+    generation: action.generation,
+    digest: action.digest,
+    engineDigest: check.engineDigest,
+    versions: check.preview.versions.map(({ draftVersion, version }) => ({
+      draftVersion,
+      version,
+    })),
+    imports,
+  };
+}
+
 /**
  * Apply an APPROVED apply-batch. Called only from approvals.ts, which passes
  * the engine call (it owns the `approved` flag). Refuses unless the batch is
@@ -2576,7 +2630,16 @@ export function applyApproved(
       await assertCurrentWelcomeApply(owner, action.welcomeAttempt, active);
       scheduler.cancel(batch.id as string);
       const result = await publishApproved(
-        { draftId: action.draftId, digest: check.engineDigest as string },
+        {
+          draftId: action.draftId,
+          digest: check.engineDigest as string,
+          importPublication: await importPublication(
+            action,
+            owner,
+            check,
+            active,
+          ),
+        },
         publishWith,
       );
       batch.status = 'applied';

@@ -34,6 +34,10 @@ import {
   type AppVersion,
   AppVersionCollection,
 } from '../objects/AppVersion.ts';
+import {
+  type ImportPublication,
+  saveApprovedImports,
+} from './approved-import.ts';
 import { clearGrantsAcross, creationStamps } from './model-access.ts';
 import { bindAmbientShellScope, isPostgresHandle } from './shell-tenancy.ts';
 
@@ -136,6 +140,32 @@ async function markRowPurged(row: VersionRow | null): Promise<void> {
  */
 export interface PublishMark {
   draftId: string;
+  importPublication?: ImportPublication;
+}
+
+/** Write the draft journal and its import receipts on the version transaction. */
+async function recordPublication(
+  db: DatabaseInterface,
+  mark: PublishMark,
+  records: VersionRecord[],
+  current: number,
+): Promise<void> {
+  const draft = await (await AppDraftCollection.create({ db })).get(
+    mark.draftId,
+  );
+  if (draft?.status !== 'open') throw new Error('the draft is no longer open');
+  if (mark.importPublication)
+    await saveApprovedImports(
+      db,
+      mark.importPublication,
+      mark.draftId,
+      records,
+      current,
+    );
+  draft.status = 'published';
+  draft.endedAt = new Date().toISOString();
+  draft.publishedVersions = JSON.stringify(records.map((r) => r.version));
+  await draft.save();
 }
 
 export class ShellVersionStore implements VersionStore {
@@ -304,17 +334,7 @@ export class ShellVersionStore implements VersionStore {
       const txDb = tx as unknown as DatabaseInterface;
       for (const r of records) await this.insert(r, txDb);
       await this.point(current, txDb, records);
-      if (mark) {
-        const draft = await (await AppDraftCollection.create({ db: txDb })).get(
-          mark.draftId,
-        );
-        if (draft?.status !== 'open')
-          throw new Error('the draft is no longer open');
-        draft.status = 'published';
-        draft.endedAt = new Date().toISOString();
-        draft.publishedVersions = JSON.stringify(records.map((r) => r.version));
-        await draft.save();
-      }
+      if (mark) await recordPublication(txDb, mark, records, current);
     });
   }
 
@@ -335,6 +355,9 @@ export class ShellVersionStore implements VersionStore {
     return this.scoped(async () => {
       await bindClaimTx(this.db, this.tenantId, tx);
       const txDb = tx as DatabaseInterface;
+      const mark = markDraft ? this.publishing : null;
+      if (mark?.importPublication)
+        throw new Error('Workbook imports use the desktop publish store.');
       for (const r of records) await this.insert(r, txDb);
       const app = await this.appRow(txDb);
       const rec = await this.row(current, txDb);
@@ -365,18 +388,7 @@ export class ShellVersionStore implements VersionStore {
           `the stored current version is no longer ${expected ?? 'empty'}; nothing was written. Reopen the app.`,
           { expected },
         );
-      const mark = markDraft ? this.publishing : null;
-      if (mark) {
-        const draft = await (await AppDraftCollection.create({ db: txDb })).get(
-          mark.draftId,
-        );
-        if (draft?.status !== 'open')
-          throw new Error('the draft is no longer open');
-        draft.status = 'published';
-        draft.endedAt = new Date().toISOString();
-        draft.publishedVersions = JSON.stringify(records.map((r) => r.version));
-        await draft.save();
-      }
+      if (mark) await recordPublication(txDb, mark, records, current);
     });
   }
 

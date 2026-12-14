@@ -23,6 +23,7 @@ import { versionSummary } from '../ui/command-summary.ts';
 import type { ReportChange } from '../ui/reports.ts';
 import { reportChanges } from '../ui/reports.ts';
 import type { FieldDef } from '../ui/types.ts';
+import type { ImportPublication } from './approved-import.ts';
 import { publish } from './events.ts';
 import {
   type DraftSlot,
@@ -355,7 +356,11 @@ export async function previewDraft(): Promise<{
  * to (the engine compares the digest against the chain as it is now).
  */
 export function publishApproved(
-  action: { draftId: string; digest: string },
+  action: {
+    draftId: string;
+    digest: string;
+    importPublication?: ImportPublication;
+  },
   engine: (
     live: AppHost,
     draft: AppHost,
@@ -371,7 +376,10 @@ export function publishApproved(
       );
     const store = await getLiveStore();
     // The draft's `published` mark rides in the store commit's transaction.
-    store.publishing = { draftId: slot.id };
+    store.publishing = {
+      draftId: slot.id,
+      importPublication: action.importPublication,
+    };
     let result: PublishResult;
     try {
       result = await engine(live, host, {

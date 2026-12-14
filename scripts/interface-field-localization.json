@@ -66526,6 +66526,11 @@
     },
     {
       "package": "app-shell",
+      "objectRef": "@happyvertical/smrt-app-shell:AppApprovedImport",
+      "reason": "internal-object"
+    },
+    {
+      "package": "app-shell",
       "objectRef": "@happyvertical/smrt-app-shell:AppDraft",
       "field": "createdAt",
       "reason": "system-name"

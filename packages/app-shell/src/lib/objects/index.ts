@@ -1,4 +1,8 @@
 export { App, AppCollection } from './App.ts';
+export {
+  AppApprovedImport,
+  AppApprovedImportCollection,
+} from './AppApprovedImport.ts';
 export { AppDraft, AppDraftCollection } from './AppDraft.ts';
 export {
   AppDraftVersion,
