@@ -200,3 +200,26 @@ intent before/after admission rather than treating a rejected promise as a crash
 Recovery isolates every row (including missing runs/drafts), marks failures locally,
 and logs only constant wording. Import initialization cannot fail shell startup;
 the runtime migration/readiness guard remains fail-closed and routes retry lazily.
+
+## Sales and stock workbook proposal
+
+The app-shell planning envelope accepts an optional `salesAndStock` proposal
+with explicit table and field bindings. Its guide describes the small portions
+of the simple products, inventory stock and commerce sales recipes that the
+shell can turn into editable models, reports and a Post action. The ordinary
+spreadsheet plan grammar still owns source selectors, coercion, key matching
+and generic imports. Contact workbooks use that ordinary mapping.
+
+The proposed stock table imports the opening balance by product key.
+Historical lines link to those same products by the declared lookup key.
+Each line retains its source row, and added Sale and Sale line tables start
+empty. The held draft rechecks every opening balance, historical line amount
+and resolved product link against the typed source rows before sealing.
+Historical revenue and Posted revenue are separate saved reports using the
+workbook's currency and scale. The imported history has no stock effects.
+
+The proven proposal stores the supported recipe references by projection
+version, the digest of the exact XLSX bytes, the final canonical mapping and
+selected header schema signatures for publication. The review projection
+contains the workbook and engine role keys, counts and independently checked
+historical total. The owner still applies all chosen cards through Changes.

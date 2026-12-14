@@ -25,7 +25,15 @@ import {
   TaskRunner,
   unregisterLiveWorker,
 } from '@happyvertical/smrt-jobs';
-import { getSpreadsheets } from '@happyvertical/spreadsheets';
+import type {
+  ImportPlan,
+  PlanField,
+} from '@happyvertical/smrt-spreadsheets/import';
+import {
+  createSheet,
+  createWorkbook,
+  getSpreadsheets,
+} from '@happyvertical/spreadsheets';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   businessBytes,
@@ -259,6 +267,342 @@ afterEach(async () => {
   setInferenceResolver(originalResolver);
   await h.close();
   vi.restoreAllMocks();
+});
+
+function sourceSheet(name: string, rows: (string | number)[][]) {
+  const sheet = createSheet(name);
+  for (const [row, values] of rows.entries()) {
+    for (const [col, value] of values.entries())
+      sheet.cells.set(row + 1, col + 1, {
+        value,
+        type: typeof value === 'string' ? 'text' : 'number',
+      });
+  }
+  return sheet;
+}
+
+async function proposeWorkbook(
+  name: string,
+  workbook: ReturnType<typeof createWorkbook>,
+  reply: unknown,
+) {
+  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(workbook);
+  answer = () => reply;
+  await service.start(
+    h.owner,
+    new Request('http://shell/api/shell/import', {
+      method: 'POST',
+      headers: { 'x-file-name': name },
+      body: bytes as BodyInit,
+    }),
+  );
+  await worker();
+  return { current: await end(), bytes };
+}
+
+function stockAndRevenueFixture(
+  reordered: boolean,
+  duplicateKey = false,
+  wrongTotals = false,
+) {
+  const rearrange = (rows: (string | number)[][]) =>
+    reordered ? rows.map((row) => [...row].reverse()) : rows;
+  const stock = sourceSheet(
+    'Snapshot',
+    rearrange([
+      ['Product ID', 'Product', 'Stock on Hand'],
+      ['A', 'Alfalfa', 10],
+      [duplicateKey ? 'A' : 'B', 'Barley', 6],
+    ]),
+  );
+  const history = sourceSheet(
+    'Activity',
+    rearrange([
+      ['Product ID', 'Quantity', 'Unit Price', 'Line Total'],
+      ['A', 2, 5, wrongTotals ? 11 : 10],
+      ['B', 1, 8, wrongTotals ? 7 : 8],
+      ['A', 1, 5, 5],
+    ]),
+  );
+  const stockCol = (col: number) => (reordered ? 4 - col : col);
+  const historyCol = (col: number) => (reordered ? 5 - col : col);
+  const money = { currency: 'USD', scale: 2 };
+  const stockFields: PlanField[] = [
+    {
+      key: 'code',
+      label: 'Product ID',
+      type: 'text',
+      required: true,
+      column: stockCol(1),
+    },
+    {
+      key: 'display',
+      label: 'Product',
+      type: 'text',
+      required: true,
+      column: stockCol(2),
+    },
+    {
+      key: 'opening',
+      label: 'Stock on Hand',
+      type: 'integer',
+      required: true,
+      column: stockCol(3),
+    },
+  ];
+  const historyFields: PlanField[] = [
+    {
+      key: 'item',
+      label: 'Product',
+      type: 'reference',
+      required: true,
+      reference: { table: 'items', by: ['code'], columns: [historyCol(1)] },
+    },
+    {
+      key: 'quantity',
+      label: 'Quantity',
+      type: 'integer',
+      required: true,
+      column: historyCol(2),
+    },
+    {
+      key: 'price',
+      label: 'Unit Price',
+      type: 'money',
+      required: true,
+      column: historyCol(3),
+      money,
+    },
+    {
+      key: 'total',
+      label: 'Line Total',
+      type: 'money',
+      required: true,
+      column: historyCol(4),
+      money,
+    },
+  ];
+  // Exercise both a saved source total and a generated report amount. In the
+  // reordered variant we still preserve the workbook amount as its own field.
+  const plan: ImportPlan = {
+    version: 1,
+    tables: [
+      {
+        key: 'archive',
+        label: 'Historical lines',
+        source: { sheet: history.name, range: 'A1:D4', headerRow: 1 },
+        fields: historyFields,
+      },
+      {
+        key: 'items',
+        label: 'Stocked products',
+        source: { sheet: stock.name, range: 'A1:C3', headerRow: 1 },
+        fields: stockFields,
+        titleField: 'display',
+        lookupKey: ['code'],
+      },
+    ],
+  };
+  return {
+    workbook: createWorkbook(reordered ? [history, stock] : [stock, history]),
+    reply: {
+      ...plan,
+      proposal: {
+        kind: 'salesAndStock',
+        stock: { table: 'items', onHand: 'opening' },
+        history: {
+          table: 'archive',
+          product: 'item',
+          quantity: 'quantity',
+          unitPrice: 'price',
+          ...(reordered ? {} : { total: 'total' }),
+        },
+      },
+    },
+  };
+}
+
+it.each([
+  false,
+  true,
+])('proves stock and historical sales independently before owner review (reordered %s)', {
+  timeout: 120_000,
+}, async (reordered) => {
+  const { workbook, reply } = stockAndRevenueFixture(reordered);
+  const { current, bytes } = await proposeWorkbook(
+    reordered ? 'data.xlsx' : 'farm.xlsx',
+    workbook,
+    reply,
+  );
+  expect(current).toMatchObject({
+    state: 'done',
+    status: 'review',
+    proof: { ok: true, loaded: { items: 2, archive: 3 } },
+    proposal: {
+      kind: 'salesAndStock',
+      stock: { rows: 2 },
+      history: { rows: 3, revenue: 2300 },
+      saleModel: 'Sale',
+      lineModel: 'SaleLine',
+    },
+  });
+  expect(current.plan?.tables).toHaveLength(2);
+  const draft = await hostFor('draft');
+  const caller = hostOwner(draft);
+  const stock = await draft.list(caller, 'Items');
+  expect(
+    Object.fromEntries(stock.map((item) => [item.code, item.opening])),
+  ).toEqual({ A: 10, B: 6 });
+  expect(await draft.list(caller, 'Sale')).toHaveLength(0);
+  expect(await draft.list(caller, 'SaleLine')).toHaveLength(0);
+  expect(await draft.runReport(caller, 'historicalRevenue')).toMatchObject({
+    rows: [{ revenue: 2300 }],
+  });
+  expect(Object.keys((await getHost()).describe().models)).toEqual([]);
+  const rows = await runAs(h.owner, async () =>
+    (await AppImportCollection.create({ db: h.db })).list(),
+  );
+  const { sourceDigest, sourceSchemas, proposal } = JSON.parse(rows[0].detail);
+  expect(sourceDigest).toBe(createHash('sha256').update(bytes).digest('hex'));
+  expect(Object.keys(sourceSchemas).sort()).toEqual(['archive', 'items']);
+  expect(proposal.recipeRefs.map(({ id }: { id: string }) => id)).toEqual([
+    'products.simple',
+    'inventory.stock',
+    'commerce.sales',
+  ]);
+  expect(current).not.toHaveProperty('sourceDigest');
+  expect(current.proposal).not.toHaveProperty('recipeRefs');
+  if (!reordered) {
+    await runAs(h.owner, () => changesState());
+    await flushChecks();
+    const waiting = await runAs(h.owner, () => changesState());
+    expect(waiting.canApply).toBe(true);
+    expect(
+      await runAs(h.owner, () => applyOwnBatch(waiting.digest)),
+    ).toMatchObject({
+      status: 'approved',
+    });
+    const live = await getHost();
+    const owner = hostOwner(live);
+    const products = Object.fromEntries(
+      (await live.list(owner, 'Items')).map((item) => [item.code, item.id]),
+    );
+    const sale = await live.create(owner, 'Sale', { name: 'Counter sale' });
+    await live.create(owner, 'SaleLine', {
+      sale: sale.id,
+      product: products.A,
+      quantity: 2,
+      unitPrice: 500,
+    });
+    await live.create(owner, 'SaleLine', {
+      sale: sale.id,
+      product: products.B,
+      quantity: 1,
+      unitPrice: 800,
+    });
+    expect(await live.postSale(owner, String(sale.id))).toMatchObject({
+      gross: 1800,
+      alreadyPosted: false,
+    });
+    expect(await live.postSale(owner, String(sale.id))).toMatchObject({
+      gross: 1800,
+      alreadyPosted: true,
+    });
+    const postedStock = await live.list(owner, 'Items');
+    expect(
+      Object.fromEntries(postedStock.map((item) => [item.code, item.opening])),
+    ).toEqual({ A: 8, B: 5 });
+    expect(await live.runReport(owner, 'historicalRevenue')).toMatchObject({
+      rows: [{ revenue: 2300 }],
+    });
+    expect(await live.runReport(owner, 'postedRevenue')).toMatchObject({
+      rows: [{ revenue: 1800 }],
+    });
+  }
+});
+
+it('reports ambiguous product keys before creating a review copy', async () => {
+  const { workbook, reply } = stockAndRevenueFixture(false, true);
+  const { current } = await proposeWorkbook('snapshot.xlsx', workbook, reply);
+  expect(current).toMatchObject({
+    state: 'failed',
+    status: 'failed',
+    step: 'failed',
+  });
+  expect(current.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        code: 'lookup-key-not-unique',
+        table: 'items',
+      }),
+    ]),
+  );
+  expect(await getDraftSlot()).toBeFalsy();
+});
+
+it('rejects historical line totals that offset each other in the workbook sum', async () => {
+  const { workbook, reply } = stockAndRevenueFixture(false, false, true);
+  const { current } = await proposeWorkbook('book.xlsx', workbook, reply);
+  expect(current).toMatchObject({
+    state: 'failed',
+    status: 'failed',
+    reason: 'workbook',
+  });
+  expect(current.note).toContain('did not match their workbook rows');
+  expect(await getDraftSlot()).toBeFalsy();
+});
+
+it.each([
+  false,
+  true,
+])('proposes only contacts from a real workbook (reordered %s)', async (reordered) => {
+  const values = [
+    ['Contact ID', 'Name', 'Email'],
+    ['001', 'Ana', 'ana@example.test'],
+    ['002', 'Bev', 'bev@example.test'],
+    ['003', 'Cam', 'cam@example.test'],
+  ];
+  const sheet = sourceSheet(
+    'Directory',
+    reordered ? values.map((row) => row.toReversed()) : values,
+  );
+  const col = (column: number) => (reordered ? 4 - column : column);
+  const plan: ImportPlan = {
+    version: 1,
+    tables: [
+      {
+        key: 'contacts',
+        label: 'Contacts',
+        source: { sheet: sheet.name, range: 'A1:C4', headerRow: 1 },
+        lookupKey: ['code'],
+        titleField: 'name',
+        fields: [
+          {
+            key: 'code',
+            label: 'Contact ID',
+            type: 'text',
+            required: true,
+            column: col(1),
+          },
+          { key: 'name', label: 'Name', type: 'text', column: col(2) },
+          { key: 'email', label: 'Email', type: 'text', column: col(3) },
+        ],
+      },
+    ],
+  };
+  const { current } = await proposeWorkbook(
+    reordered ? 'entries.xlsx' : 'contacts.xlsx',
+    createWorkbook([sheet]),
+    plan,
+  );
+  expect(current).toMatchObject({
+    status: 'review',
+    proof: { ok: true, loaded: { contacts: 3 } },
+  });
+  expect(current.proposal).toBeUndefined();
+  const draft = await hostFor('draft');
+  expect(Object.keys(draft.describe().models)).toEqual(['Contacts']);
+  expect(draft.def.salePosting).toBeUndefined();
 });
 
 it.each([

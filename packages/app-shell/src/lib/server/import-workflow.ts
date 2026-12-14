@@ -1,5 +1,5 @@
 /** Host-owned import workflow. Driver, tracked calls, checkpoints and fencing are shared. */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   chmod,
   lstat,
@@ -25,7 +25,6 @@ import {
   checkPlan,
   type Finding,
   IMPORT_PLAN_GUIDE,
-  IMPORT_PLAN_SCHEMA,
   type ImportPlan,
   ImportPlanError,
   ImportRunError,
@@ -57,9 +56,19 @@ import {
   createEngineImportTarget,
   EngineImportError,
 } from '../../engine/index.ts';
+import {
+  type ProvenWorkbookProposal,
+  prepareWorkbookProposal,
+  splitWorkbookProposal,
+  WORKBOOK_PROPOSAL_GUIDE,
+  WORKBOOK_PROPOSAL_SCHEMA,
+  type WorkbookProposal,
+  WorkbookProposalError,
+} from '../../engine/workbook-proposal.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { type AppImport, AppImportCollection } from '../objects/AppImport.ts';
 import { type ImportState, safeImportPlanFailure } from '../ui/import.ts';
+import { workbookSourceSchemas } from './approved-import.ts';
 import { assistantEngine, engineLabel } from './assistant/engine.ts';
 import {
   recordImportCommand,
@@ -141,6 +150,9 @@ interface Detail {
   feedback?: WorkflowValidationIssue & { fragment: string; rule: string };
   untranslatedFormulas?: ImportState['untranslatedFormulas'];
   plan?: ImportState['plan'];
+  proposal?: ProvenWorkbookProposal;
+  sourceDigest?: string;
+  sourceSchemas?: Record<string, string>;
   reason?: ImportState['reason'];
   engine?: string;
   progress?: ImportState['progress'];
@@ -183,7 +195,7 @@ const principal = (owner: WorkflowRunOwner): Principal => ({
   tenantId: owner.tenantId ?? '',
 });
 const ajvCheck = new Ajv({ strict: false, allErrors: true }).compile(
-  IMPORT_PLAN_SCHEMA,
+  WORKBOOK_PROPOSAL_SCHEMA,
 );
 
 /** Validator details go to the model; only host wording and workbook labels go to the owner. */
@@ -465,7 +477,7 @@ export function createShellImportService(options: ShellImportOptions) {
       {
         name: 'Plan and load',
         promptKey: importPlanPrompt.key,
-        schema: IMPORT_PLAN_SCHEMA,
+        schema: WORKBOOK_PROPOSAL_SCHEMA,
         maxRepeats: 3,
         expectedOutputTokens: 32_768,
         execute: async (context) => {
@@ -536,8 +548,8 @@ export function createShellImportService(options: ShellImportOptions) {
           await save(row, { stage: 'planning' });
           const previous = details(row).findings ?? [];
           return {
-            schema: JSON.stringify(IMPORT_PLAN_SCHEMA),
-            guide: IMPORT_PLAN_GUIDE,
+            schema: JSON.stringify(WORKBOOK_PROPOSAL_SCHEMA),
+            guide: `${IMPORT_PLAN_GUIDE} ${WORKBOOK_PROPOSAL_GUIDE}`,
             facts: (context.input as { facts: string }).facts,
             findings: JSON.stringify({
               feedback: details(row).feedback,
@@ -599,10 +611,28 @@ export function createShellImportService(options: ShellImportOptions) {
               throw new Error('Import was stopped');
           };
           await ensureActive();
-          let plan: ReturnType<typeof validatePlan>;
+          let plan: ImportPlan;
+          let proposal: WorkbookProposal | undefined;
           try {
-            plan = validatePlan(output);
+            const { plan: input, selection } = splitWorkbookProposal(output);
+            plan = validatePlan(input);
+            if (selection)
+              ({ plan, proposal } = prepareWorkbookProposal(plan, selection));
           } catch (error) {
+            if (error instanceof WorkbookProposalError) {
+              await save(row, { stage: 'checking' }, { reason: 'plan' });
+              return {
+                repeat: true,
+                note: 'The app proposal needs supported workbook bindings.',
+                diagnostics: [
+                  {
+                    code: 'workbook-proposal',
+                    path: error.path,
+                    message: error.message,
+                  },
+                ],
+              };
+            }
             if (!(error instanceof ImportPlanError)) throw error;
             await save(
               row,
@@ -619,10 +649,9 @@ export function createShellImportService(options: ShellImportOptions) {
               diagnostics: [planFeedback(output, error)],
             };
           }
-          const book = await readWorkbook(
-            await readFile(file(row.id as string)),
-            row.maxCells,
-          );
+          const bytes = await readFile(file(row.id as string));
+          const book = await readWorkbook(bytes, row.maxCells);
+          const sourceDigest = createHash('sha256').update(bytes).digest('hex');
           await save(
             row,
             { stage: 'checking' },
@@ -631,6 +660,9 @@ export function createShellImportService(options: ShellImportOptions) {
               untranslatedFormulas: untranslatedFormulas(plan, book),
               findings: [],
               feedback: undefined,
+              proposal: undefined,
+              sourceDigest: undefined,
+              sourceSchemas: undefined,
               reason: null,
               note: undefined,
             },
@@ -721,6 +753,7 @@ export function createShellImportService(options: ShellImportOptions) {
                     command,
                     run,
                   }),
+                proposal,
               );
               // Real counts only: records the target accepted, tables read back.
               let loadedRecords = 0;
@@ -770,15 +803,6 @@ export function createShellImportService(options: ShellImportOptions) {
                 batchSize: 500,
               });
               await ensureActive();
-              await save(
-                row,
-                {},
-                {
-                  plan: { ...plan, engineNames: target.names },
-                  findings: proof.findings,
-                  proof,
-                },
-              );
               if (!proof.ok) {
                 await discardOwned(row);
                 const fallback = savedValueFallback(
@@ -822,9 +846,21 @@ export function createShellImportService(options: ShellImportOptions) {
                 await removeBytes(row);
                 return { failure: 'The imported data did not pass its proof.' };
               }
+              const provenProposal = await target.proveProposal();
               await target.seal();
               await ensureActive();
-              await save(row, { status: 'proven', stage: 'proving' });
+              await save(
+                row,
+                { status: 'proven', stage: 'proving' },
+                {
+                  plan: { ...plan, engineNames: target.names },
+                  findings: proof.findings,
+                  proof,
+                  proposal: provenProposal,
+                  sourceDigest,
+                  sourceSchemas: workbookSourceSchemas(plan, book),
+                },
+              );
               return {
                 complete: true,
                 note: 'The workbook data was loaded and proven. Nothing is in your app until you apply it.',
@@ -871,14 +907,16 @@ export function createShellImportService(options: ShellImportOptions) {
                 error instanceof EngineImportError &&
                 error.reason === 'table-exists'
                   ? 'These tables already exist. Importing into existing tables is not supported.'
-                  : error instanceof EngineImportError
-                    ? error.field
-                      ? `The calculation “${plan.tables.find((t) => t.key === error.table)?.fields.find((f) => f.key === error.field)?.label ?? 'Calculated field'}” in “${plan.tables.find((t) => t.key === error.table)?.label ?? 'Imported table'}” could not be built as a formula in this app, and its saved values could not be used instead. Nothing was added to your app.`
-                      : 'A table or report cannot be represented in this app. Revise the workbook and try again.'
-                    : error instanceof ImportRunError &&
-                        error.code === 'target-not-empty'
-                      ? 'These tables already exist. Importing into existing tables is not supported.'
-                      : 'The app could not load this workbook. Nothing was added to your app. Restart the app and try importing again.';
+                  : error instanceof WorkbookProposalError
+                    ? `${error.message} Review the workbook and try again.`
+                    : error instanceof EngineImportError
+                      ? error.field
+                        ? `The calculation “${plan.tables.find((t) => t.key === error.table)?.fields.find((f) => f.key === error.field)?.label ?? 'Calculated field'}” in “${plan.tables.find((t) => t.key === error.table)?.label ?? 'Imported table'}” could not be built as a formula in this app, and its saved values could not be used instead. Nothing was added to your app.`
+                        : 'A table or report cannot be represented in this app. Revise the workbook and try again.'
+                      : error instanceof ImportRunError &&
+                          error.code === 'target-not-empty'
+                        ? 'These tables already exist. Importing into existing tables is not supported.'
+                        : 'The app could not load this workbook. Nothing was added to your app. Restart the app and try importing again.';
               const detail = details(row);
               if (error instanceof EngineImportError && error.field)
                 detail.findings = [
@@ -902,7 +940,8 @@ export function createShellImportService(options: ShellImportOptions) {
                   ...detail,
                   reason:
                     error instanceof EngineImportError ||
-                    error instanceof ImportRunError
+                    error instanceof ImportRunError ||
+                    error instanceof WorkbookProposalError
                       ? 'workbook'
                       : 'app',
                   note,
@@ -971,7 +1010,7 @@ export function createShellImportService(options: ShellImportOptions) {
       validate: (_schema, output) => {
         if (ajvCheck(output)) return [];
         try {
-          validatePlan(output);
+          validatePlan(splitWorkbookProposal(output).plan);
         } catch (error) {
           if (error instanceof ImportPlanError)
             return [planFeedback(output, error)];
@@ -1137,7 +1176,7 @@ export function createShellImportService(options: ShellImportOptions) {
         if (checkpoint && isWorkflowCheckpointState(checkpoint.state)) {
           const output = checkpoint.state.invalid?.output;
           try {
-            validatePlan(output);
+            validatePlan(splitWorkbookProposal(output).plan);
           } catch (error) {
             if (error instanceof ImportPlanError) {
               detail.note = planRefusal(error.path);
@@ -1393,6 +1432,9 @@ export function createShellImportService(options: ShellImportOptions) {
         origin: _origin,
         retry: _retry,
         feedback: _feedback,
+        proposal,
+        sourceDigest: _sourceDigest,
+        sourceSchemas: _sourceSchemas,
         ...review
       } = details(row);
       return {
@@ -1403,6 +1445,7 @@ export function createShellImportService(options: ShellImportOptions) {
         stopReason: run?.stopReason ?? null,
         draftId: row.draftId || null,
         ...review,
+        proposal: proposal?.review,
         ...safePlanningNote(review),
         reason:
           run?.status === 'stopped'

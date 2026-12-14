@@ -26,6 +26,11 @@ import {
   WORKBOOK_ROW,
 } from './import-names.ts';
 import type { EnginePrincipal } from './principal.ts';
+import {
+  composeWorkbookProposal,
+  type ProvenWorkbookProposal,
+  type WorkbookProposal,
+} from './workbook-proposal.ts';
 
 export { importFieldName, importModelName } from './import-names.ts';
 
@@ -116,6 +121,7 @@ export type ImportCommandHook = (input: {
 export interface EngineImportTarget extends ImportTarget {
   /** Hide provenance only after all loads; the owning host holds draft edits until proof. */
   seal(): Promise<void>;
+  proveProposal(): Promise<ProvenWorkbookProposal | undefined>;
   readonly names: ImportNames;
 }
 
@@ -126,8 +132,10 @@ export function createEngineImportTarget(
   beforeCommand: () => Promise<void> = async () => {},
   retainNames: (names: ImportNames) => Promise<void> = async () => {},
   onCommand?: ImportCommandHook,
+  proposal?: WorkbookProposal,
 ): EngineImportTarget {
   let plan: ImportPlan | undefined;
+  let composition: ReturnType<typeof composeWorkbookProposal> | undefined;
   let sealed = false;
   let names: ImportNames = { tables: {}, reports: {} };
   const modelName = (key: string) => names.tables[key].model;
@@ -314,10 +322,20 @@ export function createEngineImportTarget(
       }
       for (const [name, definition] of Object.entries(next.reports ?? {}))
         await run({ type: 'defineReport', name, definition });
+      if (proposal) {
+        composition = composeWorkbookProposal(
+          proposal,
+          names,
+          host.def,
+          table(proposal.stock.table).lookupKey ?? [],
+        );
+        for (const command of composition.commands) await run(command);
+      }
     },
     async load(batch: LoadBatch) {
       if (sealed) throw new EngineImportError(batch.table);
       const t = table(batch.table);
+      composition?.observe(batch);
       const references = Object.fromEntries(
         t.fields
           .filter((f) => f.reference)
@@ -355,6 +373,9 @@ export function createEngineImportTarget(
         t.key,
       );
       return { loaded: rows.length };
+    },
+    async proveProposal() {
+      return composition?.prove(host, caller());
     },
     async seal() {
       if (sealed || !plan) return;

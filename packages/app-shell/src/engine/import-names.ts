@@ -52,7 +52,13 @@ function allocate(base: string, allowed: (name: string) => boolean): string {
 
 /** Plan order breaks ties; suffixes 2, 3, ... also fit inside the 40-character cap. */
 export function importNames(
-  plan: ImportPlan,
+  plan: {
+    tables: readonly {
+      key: string;
+      fields: readonly { key: string }[];
+    }[];
+    reports?: readonly { key: string }[];
+  },
   existing: AppDefinition,
 ): ImportNames {
   const occupied = new Set(
