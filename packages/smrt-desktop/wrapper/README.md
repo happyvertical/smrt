@@ -781,6 +781,22 @@ and signed distribution and update trust have separate acceptance checks.
 For normal built apps, app-root cwd, optional quit-on-close, unsigned macOS
 archives and headless persistence smoke, see [built apps](../agents/built-apps.md).
 
+## Printing transaction previews
+
+In the local desktop app on macOS 11 and later, open a generated transaction's
+print preview and choose **File → Print…** or press **Cmd+P**. The print sheet
+lets you select a printer, select paper size, save a PDF, or cancel. Match the
+sheet's paper size to the preview you selected. Apps on other desktop platforms
+can use the printable page's browser option.
+
+The menu action requires the focused main window to finish a full navigation
+to `/m/<model>/<id>/print` at the current ready loopback companion. App-shell
+preview links must use full navigations. The wrapper accepts only the optional
+`paper=a4|letter` and `draft=invoice` parameters, once each.
+The app server authorizes the page and all its record reads. Printing uses the
+rendered page and leaves transaction records and stock untouched. This action
+adds no webview command or capability.
+
 ## Private PDF host policy
 
 `plugins.smrt-desktop.privateDocuments` is generated from the product's public
