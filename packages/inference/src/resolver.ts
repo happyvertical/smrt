@@ -28,6 +28,7 @@ import {
   type InferenceResolverContext,
   type InferenceTarget,
   type InferenceTier,
+  inferenceTargetKind,
   isInferenceTargetSource,
   resolveAutoTier,
   setInferenceResolver,
@@ -98,6 +99,11 @@ export interface InferencePrincipal {
   userId?: string;
 }
 
+/** A trusted local host's explicit, credential-free inference preference. */
+export type LocalInferenceSelection =
+  | { mode: 'off' }
+  | { mode: 'local'; target?: InferenceTarget };
+
 /** Options for {@link createUserInferenceResolver}. */
 export interface UserInferenceResolverOptions {
   /** Database for a `SecretService` built on first use (when no `secrets`). */
@@ -123,6 +129,16 @@ export interface UserInferenceResolverOptions {
    * the ambient principal, read the way smrt-preferences reads it.
    */
   principal?: () => InferencePrincipal | undefined;
+  /**
+   * The verified local owner's preference, ahead of the vault-backed layers.
+   * The host must check ownership and build a concrete target pointing at its
+   * approved loopback endpoint, paired with the keyless `smrt-local`
+   * placeholder. Return no target for an incomplete local choice and
+   * `undefined` to use the usual stored layers.
+   */
+  readLocalSelection?: (
+    principal: InferencePrincipal,
+  ) => Promise<LocalInferenceSelection | undefined>;
   /**
    * Let a request for another tenant than the principal's (an object of
    * tenant B used by a principal of tenant A) read tenant B's stored config.
@@ -231,6 +247,41 @@ export function getAmbientInferencePrincipal(): InferencePrincipal | undefined {
   return userId
     ? { tenantId: sessionTenant, userId }
     : { tenantId: sessionTenant };
+}
+
+function localSelectionTarget(
+  selection: LocalInferenceSelection,
+): InferenceTarget | undefined {
+  const target = selection.mode === 'local' ? selection.target : undefined;
+  if (
+    !target ||
+    inferenceTargetKind(target) !== 'single' ||
+    !text(target.provider) ||
+    !text(target.model) ||
+    target.apiKey !== 'smrt-local' ||
+    typeof target.baseUrl !== 'string' ||
+    /[?#]/.test(target.baseUrl)
+  ) {
+    return undefined;
+  }
+  const url = URL.parse(target.baseUrl);
+  if (
+    !url ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.username ||
+    url.password
+  ) {
+    return undefined;
+  }
+  const { hostname } = url;
+  if (
+    hostname !== 'localhost' &&
+    hostname !== '[::1]' &&
+    !/^127\.\d+\.\d+\.\d+$/.test(hostname)
+  ) {
+    return undefined;
+  }
+  return { ...target, source: 'local' };
 }
 
 function isAbsentSecretError(error: unknown, name: string): boolean {
@@ -372,6 +423,16 @@ export function createUserInferenceResolver(
     return userId ? { tenantId, userId } : { tenantId };
   };
 
+  const readLocalSelection = (
+    request: InferenceModeRequest,
+    { tenantId, userId }: ReturnType<typeof identityFor>,
+  ) => {
+    if (!tenantId || !userId) return undefined;
+    if (request.userId !== undefined && request.userId !== userId)
+      return undefined;
+    return options.readLocalSelection?.({ tenantId, userId });
+  };
+
   const invalidate: UserInferenceResolver['invalidate'] = (scope) => {
     if (!scope?.tenantId) {
       cache.clear();
@@ -413,7 +474,27 @@ export function createUserInferenceResolver(
         request.tier === AUTO_TIER
           ? resolveAutoTier(context.config)
           : request.tier;
-      const { tenantId, userId } = identityFor(request);
+      const identity = identityFor(request);
+      const local = await readLocalSelection(request, identity);
+      if (local) {
+        const target = localSelectionTarget(local);
+        if (target) {
+          return {
+            tierResolved,
+            target,
+            via: 'resolver',
+            mode: 'local',
+          };
+        }
+        return {
+          tierResolved,
+          target: {},
+          via: 'resolver',
+          mode: 'off',
+          unavailable: local.mode === 'off' ? 'off' : 'unconfigured',
+        };
+      }
+      const { tenantId, userId } = identity;
       if (tenantId) {
         const layers = await getLayers(tenantId, userId);
         const chosen = explicitMode(layers);
@@ -473,7 +554,15 @@ export function createUserInferenceResolver(
     },
 
     async mode(request) {
-      const { tenantId, userId } = identityFor(request);
+      const identity = identityFor(request);
+      const local = await readLocalSelection(request, identity);
+      if (local) {
+        if (local.mode === 'off') return { mode: 'off', unavailable: 'off' };
+        return localSelectionTarget(local)
+          ? { mode: 'local' }
+          : { mode: 'off', unavailable: 'unconfigured' };
+      }
+      const { tenantId, userId } = identity;
       if (!tenantId) return undefined;
       const chosen = explicitMode(await getLayers(tenantId, userId));
       if (!chosen) return undefined;

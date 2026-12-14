@@ -142,3 +142,13 @@ adapter removes row data before thread persistence; reopened threads keep a
 plain summary and a validated saved-report link. Ad-hoc runs have no saved link.
 Tool chips retain shared credential/SQL/path/id guards; engine catalog adapters
 supply labels for reports, calculations, loads, extraction and merges.
+
+
+The local desktop owner can connect a discovered Ollama or Lemonade server from
+the welcome wizard without opening the credential vault. The route re-probes
+its fixed loopback endpoint and stores the detected model and endpoint as
+nonsecret inference preferences. The resolver binds that explicit local choice
+for the same authenticated owner. The transport placeholder is constructed
+only in memory for the fixed loopback endpoint. Hosted and saved-key
+connections use the existing paths. A previous incomplete preference save
+without a validated endpoint does not count as an active connection.
