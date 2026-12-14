@@ -73,7 +73,7 @@ export interface ShellLayoutCustomSection {
 
 /** A user's choice for one edge panel. */
 export interface ShellLayoutPanel {
-  /** `false` hides the edge; absent or `true` keeps it as configured. */
+  /** Overrides the host default for an available edge. */
   visible?: boolean;
   /** The state the edge starts in. */
   initial?: 'collapsed' | 'expanded';
@@ -548,11 +548,12 @@ export function applyShellLayoutPanel(
   base: ShellPanelDefaults[PanelEdge],
   panel: ShellLayoutPanel | undefined,
 ): ShellPanelDefaults[PanelEdge] {
-  if (!panel) return base;
-  // `false` and `initial: 'hidden'` mean the host has no such panel; a
-  // layout can hide a panel but never conjures one the host removed.
+  // `false` and `initial: 'hidden'` mean the host has no such panel.
   if (base === false || base?.initial === 'hidden') return base;
-  if (panel.visible === false) return false;
+  if ((panel?.visible ?? base?.visibleByDefault) === false) return false;
+  if (!panel) return base;
+  if (panel.visible === true && base?.visibleByDefault === false)
+    base = { ...base, visibleByDefault: true };
   if (panel.initial === 'collapsed' || panel.initial === 'expanded') {
     return { ...base, initial: panel.initial };
   }
@@ -803,16 +804,18 @@ export function setShellLayoutPanel(
   const current = normalizeShellLayout(layout ?? createShellLayout());
   if (!EDGES.includes(edge)) return current;
   const panel: ShellLayoutPanel = { ...(current.panels?.[edge] ?? {}) };
+  const base = defaults?.[edge];
   if ('visible' in patch) {
-    if (patch.visible === false) panel.visible = false;
-    else delete panel.visible;
+    const visibleByDefault = base === false || base?.visibleByDefault !== false;
+    if (patch.visible === undefined || patch.visible === visibleByDefault)
+      delete panel.visible;
+    else panel.visible = patch.visible;
   }
   if ('initial' in patch) {
     if (patch.initial === 'collapsed' || patch.initial === 'expanded') {
       panel.initial = patch.initial;
     } else delete panel.initial;
   }
-  const base = defaults?.[edge];
   if (
     panel.initial !== undefined &&
     base !== false &&

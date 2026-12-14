@@ -42,6 +42,11 @@ import { reportWords } from '../ui/reports.ts';
 import type { Description } from '../ui/types.ts';
 import { runCommand } from './builder.ts';
 import { dispatchTool } from './catalog.ts';
+import {
+  EMBED_SLOT,
+  type EmbedSlot,
+  registerEmbeddedDrain,
+} from './embed-slot.ts';
 import { publish } from './events.ts';
 import { hostFor } from './host.ts';
 import { createShellMcpServer } from './mcp-server.ts';
@@ -829,6 +834,61 @@ describe('the staff view of the app', () => {
     const outsider = await load(base(h.stranger));
     expect(outsider.i18n.locale).toBe(locale);
     expect(outsider.description).toBeNull();
+  });
+
+  it('only offers opted-in local owners desktop support outside plugins', async () => {
+    const load = (
+      who: Principal | null,
+      path = '/',
+      destination = 'document',
+    ) => {
+      const event = ev(who, path);
+      const headers = new Headers(event.request.headers);
+      headers.set('sec-fetch-dest', destination);
+      return layoutLoad({
+        ...event,
+        request: new Request(event.url, { headers }),
+        depends: () => {},
+        fetch: async (input: RequestInfo | URL) => {
+          const url = new URL(String(input), event.url);
+          if (url.pathname === '/api/shell/describe')
+            return describeGET(ev(who, '/api/shell/describe'));
+          return Response.json({}, { status: 404 });
+        },
+      } as Parameters<typeof layoutLoad>[0]);
+    };
+
+    expect(await load(h.owner, '/?desktopSupportMenu=true')).toMatchObject({
+      desktopSupportMenu: false,
+      hideFooterByDefault: false,
+    });
+
+    const globals = globalThis as Record<symbol, unknown>;
+    try {
+      registerEmbeddedDrain(async () => {
+        throw new Error('Unexpected drain');
+      });
+      const slot = globals[EMBED_SLOT] as EmbedSlot;
+      slot.enableDesktopSupportMenu({ hideFooterByDefault: true });
+      slot.enableDesktopSupportMenu();
+      expect(await load(h.owner)).toMatchObject({
+        desktopSupportMenu: true,
+        hideFooterByDefault: true,
+      });
+      expect(await load(h.owner, '/?embed=plugin')).toMatchObject({
+        embedded: true,
+        desktopSupportMenu: false,
+      });
+      expect(await load(h.owner, '/', 'iframe')).toMatchObject({
+        embedded: true,
+        desktopSupportMenu: false,
+      });
+      expect((await load(staff)).desktopSupportMenu).toBeFalsy();
+      expect((await load(h.stranger)).desktopSupportMenu).toBeFalsy();
+      expect((await load(null)).desktopSupportMenu).toBeFalsy();
+    } finally {
+      delete globals[EMBED_SLOT];
+    }
   });
 
   it.each([

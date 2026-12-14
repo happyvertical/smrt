@@ -3,7 +3,7 @@
 //
 // For a host that owns its HTTP listener, its signals and its exit: importing
 // this initialises the shell (the SvelteKit server and the runtime) WITHOUT
-// listening, and exports the request handler and the drain.
+// listening, and exports the request handler, the drain and a desktop menu opt-in.
 //
 //   import { handler, drain } from '@happyvertical/smrt-app-shell/embed';
 //   const server = http.createServer(handler);   // or app.use(handler)
@@ -15,7 +15,7 @@
 // the host set its own.
 process.env.BODY_SIZE_LIMIT ??= '__IMPORT_MAX_BYTES__';
 const { handler: shell } = await import('./handler.js');
-// `hooks.server.ts` publishes the drain from inside the server bundle (a
+// `hooks.server.ts` publishes the host controls from inside the server bundle (a
 // separate module instance from this file) under this registry symbol.
 const slot = globalThis[Symbol.for('@happyvertical/smrt-app-shell/embed')];
 if (!slot || typeof slot.drain !== 'function') {
@@ -42,3 +42,6 @@ export const handler = (req, res, next) =>
 
 /** The ordered drain; the same promise on every call. */
 export const drain = slot.drain;
+
+/** Opt in before serving requests. The local desktop host owns /_desktop/support. */
+export const enableDesktopSupportMenu = slot.enableDesktopSupportMenu;

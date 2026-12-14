@@ -1,6 +1,9 @@
 <script lang="ts">
 import { AppShell } from '@happyvertical/smrt-svelte/app';
-import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
+import type {
+  ShellNavItem,
+  WorkspaceAccountMenuItem,
+} from '@happyvertical/smrt-svelte/workspace';
 import { ToastViewport, toaster } from '@happyvertical/smrt-ui';
 import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { themeScript } from '@happyvertical/smrt-ui/themes';
@@ -129,19 +132,6 @@ const nav: ShellNavItem[] = $derived(
       }))
     : [],
 );
-const accountItems = $derived(
-  isOwner
-    ? userMenuItems(data.description?.pendingApprovals ?? 0, {
-        attention: attention
-          ? attention.ok
-            ? attention.count
-            : null
-          : undefined,
-        help: hasHelp,
-      })
-    : [],
-);
-
 // Voice mode is not available yet: nothing in the repository connects speech
 // in or out to the assistant, so the toggle says so instead of looking active.
 // A plugin view has no chat of its own: sidebar and content only. The server
@@ -160,6 +150,29 @@ const onboarding = $derived(
 const focused = $derived(
   page.route.id?.startsWith('/setup') || page.route.id?.startsWith('/welcome'),
 );
+const accountItems: WorkspaceAccountMenuItem[] = $derived.by(() => {
+  if (!isOwner) return [];
+  const items: WorkspaceAccountMenuItem[] = userMenuItems(
+    data.description?.pendingApprovals ?? 0,
+    {
+      attention: attention
+        ? attention.ok
+          ? attention.count
+          : null
+        : undefined,
+      help: hasHelp,
+    },
+  );
+  if (data.desktopSupportMenu && !data.embedded && !plugin && !focused) {
+    items.push({
+      id: 'desktop-support',
+      href: '/_desktop/support',
+      label: shellT('product_kit.report_problem.report_a_problem'),
+      reload: true,
+    });
+  }
+  return items;
+});
 const showStatusLinks = $derived(isOwner && !plugin && !onboarding);
 const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
 // The chat column's open/closed choice, kept per owner on this device.
@@ -244,8 +257,11 @@ onMount(() => {
   settingsHref={isOwner ? '/settings' : undefined}
   accountMenu={{ items: accountItems, theme: true }}
   colorSchemeToggle={false}
-  edgeToggles={{ left: true }}
-  config={{ left: { initial: 'collapsed' } }}
+  edgeToggles={{ left: true, bottom: data.hideFooterByDefault }}
+  config={{
+    left: { initial: 'collapsed' },
+    bottom: { visibleByDefault: !data.hideFooterByDefault },
+  }}
   sidebarFooterDivider={false}
   phoneTabBar
   chrome={!focused}

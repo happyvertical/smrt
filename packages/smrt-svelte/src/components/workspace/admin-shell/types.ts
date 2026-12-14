@@ -48,6 +48,8 @@ export interface ShellPanelConfig {
   scope: ShellScope;
   label: string;
   initial: PanelState;
+  /** Default visibility while the panel is still available in Layout settings. */
+  visibleByDefault?: boolean;
   presentation: PanelPresentation;
   hotkey: ShellHotkeyBinding | null;
   collapsedSize: string;
@@ -319,6 +321,8 @@ export interface WorkspaceAccountMenuItem {
   label: string;
   /** Navigates (a link); without it the item is a button calling `onselect`. */
   href?: string;
+  /** Load this link as a document in SvelteKit. */
+  reload?: boolean;
   /** Runs when the item is chosen (also for a link, before navigation). */
   onselect?: () => void;
   /** Count shown as a badge when greater than zero (capped display at 99+). */

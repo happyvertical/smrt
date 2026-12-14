@@ -5,6 +5,7 @@ import {
   asSettingsOwner,
   assistantSettings,
 } from '#lib/server/agent-cli/service.js';
+import { desktopSupportMenuOptions } from '#lib/server/embed-slot.js';
 import { shellProfile } from '#lib/server/host.js';
 import { callerOf } from '#lib/server/http.js';
 import { readLimitNotices } from '#lib/server/limit-notices.js';
@@ -129,6 +130,12 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
       : [];
   return {
     session,
+    desktopSupportMenu:
+      !embedded &&
+      caller?.kind === 'owner' &&
+      description !== null &&
+      desktopSupportMenuOptions() !== undefined &&
+      (await shellProfile()) === 'local',
     description,
     liveDescription,
     changes,
@@ -161,6 +168,9 @@ export const load: LayoutServerLoad = async (event) => {
   event.locals.direction = direction;
   // The host's product name, for the places with no description (signed out).
   const productName = hostProductName();
+  const hideFooterByDefault =
+    desktopSupportMenuOptions()?.hideFooterByDefault === true &&
+    (await shellProfile()) === 'local';
   // The product's accent colour (config), as CSS the layout puts in <head>.
   const accentCss = productAccentCss();
   const accent = productAccentSwatch();
@@ -178,6 +188,7 @@ export const load: LayoutServerLoad = async (event) => {
     i18n,
     direction,
     productName,
+    hideFooterByDefault,
     accentCss,
     accent,
     appearance,

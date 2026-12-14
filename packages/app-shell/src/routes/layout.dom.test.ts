@@ -1,8 +1,10 @@
 // The shell's layout, mounted: left sidebar | chat | content, the footer
 // controls and user menu, plugin mode and phone width. Runs under
 // vitest.dom.config.ts (jsdom).
+import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applicationCatalog } from '../i18n/application.js';
 import {
   ASSISTANT_KICKOFF_KEY,
   ASSISTANT_OPEN_EVENT,
@@ -576,6 +578,86 @@ describe('the user menu', () => {
     trigger()?.click();
     await tick();
     expect(q('.smrt-workspace-account-menu__popover--top-start')).toBeTruthy();
+  });
+});
+
+describe('desktop support menu', () => {
+  const link = () => q<HTMLAnchorElement>('a[href="/_desktop/support"]');
+
+  it('offers one localized document link reachable with the menu keyboard controls', async () => {
+    const i18n = await buildI18nSnapshot({
+      locale: 'es',
+      defaultLocale: 'en',
+      catalog: applicationCatalog,
+      tenantId: null,
+    });
+    await render(
+      data({ desktopSupportMenu: true, hideFooterByDefault: true, i18n }),
+    );
+    expect(q('#smrt-admin-shell-bottom-panel')).toBeNull();
+    trigger()?.focus();
+    trigger()?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    await tick();
+    await vi.waitFor(() => expect(menuItems()[0]).toBe(document.activeElement));
+    const support = link();
+    const supportIndex = support ? menuItems().indexOf(support) : -1;
+    expect(supportIndex).toBeGreaterThan(0);
+    for (let i = 0; i < supportIndex; i++) {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+    }
+    expect(link()).toBe(document.activeElement);
+    expect(link()?.textContent?.trim()).toBe('Informar de un problema');
+    expect(link()?.getAttribute('role')).toBe('menuitem');
+    expect(
+      q('a[href="/approvals"]')?.hasAttribute('data-sveltekit-reload'),
+    ).toBe(false);
+    expect(
+      container.querySelectorAll('a[href="/_desktop/support"]'),
+    ).toHaveLength(1);
+    expect(link()?.hasAttribute('data-sveltekit-reload')).toBe(true);
+    link()?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await tick();
+    expect(link()).toBeNull();
+    expect(trigger()).toBe(document.activeElement);
+  });
+
+  it('keeps the menu unchanged by default', async () => {
+    await render();
+    trigger()?.click();
+    await tick();
+    expect(menuItems()).toHaveLength(7);
+    expect(link()).toBeNull();
+  });
+
+  it('stays hidden when a plugin layout refresh loses its embed marker', async () => {
+    const state = layoutState(
+      data({ embedded: true, desktopSupportMenu: false }),
+    );
+    await render(state);
+    Object.assign(state, { embedded: false, desktopSupportMenu: true });
+    await tick();
+    trigger()?.click();
+    await tick();
+    expect(menuItems()).toHaveLength(7);
+    expect(link()).toBeNull();
+  });
+
+  it.each([
+    '/setup',
+    '/welcome',
+  ])('leaves %s free of chrome when opted in', async (path) => {
+    page.url = new URL(path, 'http://localhost');
+    page.route = { id: path };
+    await render(data({ desktopSupportMenu: true }));
+    expect(trigger()).toBeNull();
+    expect(footer()).toBeNull();
+    expect(q('[data-testid="content"]')).toBeTruthy();
   });
 });
 

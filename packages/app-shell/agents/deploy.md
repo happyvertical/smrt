@@ -192,6 +192,13 @@ process.once('SIGTERM', stop);
 - `handler(req, res, next?)` serves static files, then the app; `next` is only
   a fallback (default 404). Importing `./embed` raises `BODY_SIZE_LIMIT` for
   workbook imports unless you set it first.
+- A desktop host that serves its own same-origin `/_desktop/support` page
+  can call `enableDesktopSupportMenu()` after importing `./embed` and before
+  serving requests. This adds a localized **Report a problem** document link
+  to the local owner's account menu outside plugin views and the focused
+  setup and welcome flows. The option defaults to off. A host can pass
+  `{ hideFooterByDefault: true }` to hide the local shell’s bottom footer
+  until the owner shows it in **Settings → Layout**.
 - `drain(call?)` runs steps 1, 3 and 4 above (streams, imports, apps). It never
   closes a listener, installs a signal handler or calls `process.exit`. It
   returns the same promise on every call, never rejects, and resolves by the

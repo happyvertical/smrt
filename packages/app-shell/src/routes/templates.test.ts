@@ -26,6 +26,7 @@ import {
   undoOwnBatch,
 } from '../lib/server/changes.ts';
 import { startDraft } from '../lib/server/drafts.ts';
+import * as embedSlot from '../lib/server/embed-slot.ts';
 import { getHost } from '../lib/server/host.ts';
 import { mountOnboardingRoutes } from '../lib/server/onboarding.ts';
 import { mountTemplateRoutes } from '../lib/server/template-routes.ts';
@@ -198,6 +199,13 @@ describe.each([
         return Response.json({ items: [], count: 0 });
       },
     } as never);
+
+  if (profile === 'cloud') {
+    it('keeps desktop support off for hosted owners even with a host opt-in', async () => {
+      vi.spyOn(embedSlot, 'hasDesktopSupportMenu').mockReturnValue(true);
+      expect(await home()).toMatchObject({ desktopSupportMenu: false });
+    });
+  }
 
   const apply = async (welcomeAttempt?: string) => {
     await state();
