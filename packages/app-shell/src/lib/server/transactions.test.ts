@@ -11,7 +11,7 @@ vi.mock('./http.ts', () => ({ principalOfCaller: vi.fn() }));
 
 const caller: AuthenticatedCaller = {
   kind: 'staff',
-  principal: { tenantId: 'test', userId: 'staff' },
+  principal: { tenantId: 'test', id: 'staff' },
 };
 const price: FieldDef = { type: 'money', money: { currency: 'CAD', scale: 2 } };
 
@@ -44,6 +44,7 @@ function fixture() {
   const def: AppDefinition = {
     format: 1,
     name: 'Farm',
+    recipes: [],
     models: {
       Consignment: {
         titleField: 'name',

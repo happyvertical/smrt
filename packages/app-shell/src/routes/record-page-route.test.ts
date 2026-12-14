@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Command } from '../engine/index.ts';
 import { App } from '../lib/objects/App.ts';
-import { getHost } from '../lib/server/host.ts';
+import { addCommandsCard } from '../lib/server/builder.ts';
 import type { Principal } from '../lib/server/owner.ts';
 import { staffDescription } from '../lib/server/staff-access.ts';
 import {
@@ -11,7 +11,6 @@ import {
   type ShellHarness,
 } from '../lib/server/test-support.ts';
 import type { RecordRow } from '../lib/ui/types.ts';
-import { hostOwner } from '../test/engine-principal.ts';
 import { PUT as grant } from './api/shell/access/+server.ts';
 import { GET as describeApp } from './api/shell/describe/+server.ts';
 import {
@@ -170,8 +169,6 @@ it('uses the staff member’s grants and rejects a caller from the wrong tenant'
 });
 
 it('loads exact transaction items in the record view under the same staff grants', async () => {
-  const host = await getHost();
-  const actor = () => hostOwner(host, h.owner.id);
   const price = {
     type: 'money',
     money: { currency: 'CAD', scale: 2 },
@@ -220,8 +217,10 @@ it('loads exact transaction items in the record view under the same staff grants
       },
     },
   ];
-  for (const command of commands)
-    await host.execute(actor(), command, { author: h.owner.id });
+  await runAs(h.owner, () =>
+    addCommandsCard(commands, 'Purchase orders', h.owner),
+  );
+  await applyWaiting(h.owner);
   const purchase = await seed('Purchase', {
     supplier: 'North Co-op',
     business: 'South Farm',
