@@ -3,7 +3,13 @@ import type { LoadRecordsCommand } from './data-migrations.ts';
 // changing anything; `execute` applies it. Risky commands are refused unless
 // the caller passes `approved: true`: the lowest-layer enforcement of the
 // approval gate (a preview only advises).
-import type { AppDefinition, FieldDef, MethodDef, Step } from './definition.ts';
+import type {
+  AppDefinition,
+  FieldDef,
+  MethodDef,
+  SalePostingDef,
+  Step,
+} from './definition.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
@@ -12,6 +18,7 @@ export type Command =
   | MergeRecordsCommand
   | ExtractModelCommand
   | LoadRecordsCommand
+  | { type: 'defineSalePosting'; definition: SalePostingDef }
   | { type: 'defineReport'; name: string; definition: ReportDef }
   | { type: 'renameReport'; from: string; to: string }
   | { type: 'removeReport'; name: string }
@@ -133,6 +140,7 @@ export function isRiskyCommand(cmd: Command): boolean {
  * deciding which side it is on.
  */
 export const STRUCTURAL_COMMANDS: Readonly<Record<CommandType, boolean>> = {
+  defineSalePosting: true,
   defineReport: true,
   renameReport: true,
   removeReport: true,

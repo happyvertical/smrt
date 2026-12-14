@@ -164,6 +164,8 @@ export function createLocalizedCommandSummary(
           'app_shell.command_summary.make_linked_records_from_in_e6c210',
           { fieldName: fieldName, modelName: modelName },
         );
+      case 'defineSalePosting':
+        return 'Set up sales and stock posting';
       case 'defineReport':
         return shellTranslate('app_shell.command_summary.report_6265f8', {
           value1: before?.reports?.[String(command.name)]

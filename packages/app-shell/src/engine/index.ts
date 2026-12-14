@@ -62,6 +62,7 @@ export {
   recipeModelFor,
   refuseChanges,
   routeFor,
+  type SalePostingDef,
   type Step,
   snake,
   suggestFieldName,

@@ -160,6 +160,7 @@ import {
   type ReportOptions,
   titleField,
 } from './reports.ts';
+import type { SalePostingResult } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
 import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
@@ -1678,6 +1679,20 @@ export class AppHost extends EventEmitter {
         a.plan.risky = true;
         return a;
       }
+      case 'defineSalePosting': {
+        if (this.database.kind !== 'sqlite')
+          throw new EngineError(
+            'Sale posting is available only in a local app.',
+          );
+        if (this.def.salePosting)
+          throw new EngineError('This app already has a sale posting setup.');
+        if (!cmd.definition)
+          throw new EngineError('A sale posting binding is required.');
+        const d = this.clone();
+        d.salePosting = cmd.definition;
+        this.assertValid(d);
+        return change(`set up sale posting for ${d.salePosting.sale.model}`, d);
+      }
       case 'defineReport': {
         if (!isValidFieldName(cmd.name))
           throw new EngineError('invalid report name');
@@ -2526,6 +2541,19 @@ export class AppHost extends EventEmitter {
       definition: this.def,
     };
     if (includeRecords) {
+      const sale = this.def.salePosting?.sale;
+      if (
+        sale &&
+        (await this.callApp<number>(
+          'countValues',
+          tableFor(sale.model),
+          snake(sale.gross),
+        ))
+      )
+        throw new EngineError(
+          'Use an app backup to export posted sales and their stock together.',
+          'refused',
+        );
       const records: Record<string, Row[]> = {};
       for (const m of Object.keys(this.def.models))
         records[m] = await this.callApp<Row[]>('list', m, MAX_TEMPLATE_RECORDS);
@@ -2548,6 +2576,8 @@ export class AppHost extends EventEmitter {
     if (this.version !== 0 || Object.keys(this.def.models).length)
       throw new EngineError('import needs an empty app', 'refused');
     const def = structuredClone(data.definition);
+    if (def.salePosting && this.database.kind !== 'sqlite')
+      throw new EngineError('Sale posting is available only in a local app.');
     if (Object.keys(def.reports ?? {}).length) {
       for (const report of Object.values(def.reports ?? {}))
         report.spec = parseRuntimeReportSpec(report.spec);
@@ -2618,6 +2648,15 @@ export class AppHost extends EventEmitter {
           rows.some((r) => !isObj(r))
         )
           throw new EngineError(`template records for '${m}' are not valid`);
+        const sale = def.salePosting?.sale;
+        if (
+          sale?.model === m &&
+          rows.some((r) => r[sale.gross] != null || r[sale.request])
+        )
+          throw new EngineError(
+            'A template cannot write posted sales. Restore an app backup instead.',
+            'refused',
+          );
         total += rows.length;
         records[m] = rows as Row[];
       }
@@ -3278,6 +3317,11 @@ export class AppHost extends EventEmitter {
       )
         throw new PermissionDeniedError(
           'permission denied: app version changed before operation ran',
+        );
+      if (op === 'postSale' && (this.frozenNow || this.draft))
+        throw new EngineError(
+          'Apply or discard waiting changes before posting a sale.',
+          'refused',
         );
       this.inflight++;
       try {
@@ -4237,6 +4281,38 @@ export class AppHost extends EventEmitter {
     );
     this.emit('records', { model });
     return r;
+  }
+
+  async postSale(principal: EnginePrincipal, id: string) {
+    return this.runSalePosting(principal, id);
+  }
+
+  async createPostedSale(principal: EnginePrincipal, input: unknown) {
+    if (!input || typeof input !== 'object')
+      throw new EngineError('A sale submission is required.');
+    return this.runSalePosting(principal, undefined, input);
+  }
+
+  private async runSalePosting(
+    principal: EnginePrincipal,
+    id?: string,
+    input?: unknown,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const result = await this.onApp<SalePostingResult>(
+      principal,
+      'postSale',
+      id,
+      input,
+    );
+    if (!result.alreadyPosted) {
+      this.emit('records', {
+        model: this.def.salePosting?.stock.model ?? null,
+      });
+      this.emit('records', { model: this.def.salePosting?.line.model ?? null });
+      this.emit('records', { model: this.def.salePosting?.sale.model ?? null });
+    }
+    return result;
   }
 
   async runMethod(

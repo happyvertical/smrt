@@ -118,6 +118,15 @@ import {
 } from './principal.ts';
 import { searchModelRecords } from './record-search.ts';
 import { compileReport, type ReportOptions, runAppReport } from './reports.ts';
+import {
+  hasStoredSaleResult,
+  parseSaleSubmission,
+  postStoredSale,
+  readSaleHead,
+  type SalePostingResult,
+  saleDefinitionKey,
+  syncSaleGuards,
+} from './sale-posting.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
 import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
 
@@ -300,6 +309,23 @@ export class AppRuntime {
       await this.warmCollections();
       return { statements: [], snapshot: null };
     }
+    const sale = this.def.salePosting;
+    if (sale && this.database.kind !== 'sqlite')
+      throw new AppError('Sale posting is available only in a local app.');
+    const previousSale =
+      this.database.kind === 'sqlite'
+        ? await this.storedSalePosting()
+        : undefined;
+    const changedSale =
+      saleDefinitionKey(previousSale) !== saleDefinitionKey(sale);
+    if (
+      previousSale &&
+      changedSale &&
+      (await hasStoredSaleResult(this.db, previousSale))
+    )
+      throw new AppError(
+        'The sale posting setup cannot change after a sale is posted.',
+      );
     // Undo (a downward migration) restores what the app already held, so it
     // is exempt (engine.md, per-app caps); only forward changes are held.
     if (this.caps && migration?.direction !== 'down')
@@ -322,6 +348,8 @@ export class AppRuntime {
       );
       await this.tx(async (tx: Handle) =>
         withCallerOwnedDatabaseTransaction(tx, async () => {
+          if (previousSale && changedSale)
+            await syncSaleGuards(tx, undefined, previousSale);
           await this.backfillTenant(tx);
           await tx.query(this.dialect.archiveTableDDL);
           if (
@@ -354,6 +382,13 @@ export class AppRuntime {
           if (before) await this.caps?.checkGrowth(before, tx);
           await this.checkColumns(tx);
           statements.push(...(await this.plan(tx, true)));
+          if (sale && changedSale) {
+            if (await hasStoredSaleResult(tx, sale))
+              throw new AppError(
+                'Sale posting needs empty gross and request fields.',
+              );
+            await syncSaleGuards(tx, sale);
+          }
           await this.applyPolicies(tx, true);
         }),
       );
@@ -362,6 +397,14 @@ export class AppRuntime {
     await this.db.query(
       `CREATE TABLE IF NOT EXISTS _app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     );
+    if (changedSale && !needed)
+      await this.tx(async (tx) => {
+        if (sale && (await hasStoredSaleResult(tx, sale)))
+          throw new AppError(
+            'Sale posting needs empty gross and request fields.',
+          );
+        await syncSaleGuards(tx, sale, previousSale);
+      });
     for (const [k, v] of [
       ['version', String(this.version)],
       ['definition', JSON.stringify(this.def)],
@@ -386,6 +429,17 @@ export class AppRuntime {
       snapshot,
       ...(this.skipped ? { skipped: this.skipped } : {}),
     };
+  }
+
+  private async storedSalePosting() {
+    if (!(await this.tableExists(this.db, '_app_meta'))) return undefined;
+    const result = await this.db.query(
+      "SELECT value FROM _app_meta WHERE key = 'definition'",
+    );
+    const json = result.rows[0]?.value;
+    return typeof json === 'string'
+      ? (JSON.parse(json) as AppDefinition).salePosting
+      : undefined;
   }
 
   /**
@@ -1869,6 +1923,82 @@ export class AppRuntime {
     )[0];
     if (found) return String(found.id);
     return String((await types.create({ name: 'Person', slug: 'person' })).id);
+  }
+
+  /** The worker queue serializes all app calls, including ordinary record edits.
+   * The embedded write transaction also pairs stock and draft writes with the
+   * durable receipt so a validation failure, crash or retry cannot split them. */
+  async postSale(id: unknown, input?: unknown): Promise<SalePostingResult> {
+    if (this.database.kind !== 'sqlite' || !this.def.salePosting)
+      throw new AppError('Sale posting is unavailable for this app.');
+    const binding = this.def.salePosting;
+    const submission =
+      input === undefined ? undefined : parseSaleSubmission(input);
+    const saleId = submission?.id ?? id;
+    if (typeof saleId !== 'string' || !saleId || saleId.length > 200)
+      throw new AppError('A sale id is required.');
+    const { sale, line, stock } = binding;
+    return this.locked(async () => {
+      try {
+        return await withEmbeddedWriteTransaction(this.db, true, async (tx) => {
+          const head = await readSaleHead(tx, sale, saleId);
+          if (submission && head && head.fingerprint !== submission.fingerprint)
+            throw new AppError(
+              'This sale id was already used for different details.',
+            );
+          if (head?.gross !== null && head?.gross !== undefined) {
+            if (!Number.isSafeInteger(head.gross) || head.gross <= 0)
+              throw new AppError('This sale has an invalid posted total.');
+            return { id: saleId, gross: head.gross, alreadyPosted: true };
+          }
+          if (!head && !submission) throw new AppError('Sale not found.');
+          if (submission) {
+            if (head) throw new AppError('This sale id already names a draft.');
+            if (
+              Object.hasOwn(submission.data, sale.gross) ||
+              Object.hasOwn(submission.data, sale.request)
+            )
+              throw new AppError('Posted sale fields are read-only.');
+            await this.caps?.checkAdd(
+              {
+                [sale.model]: 1,
+                [line.model]: submission.lines.length,
+              },
+              tx,
+              true,
+            );
+            await this.create(
+              sale.model,
+              submission.data,
+              { id: saleId, capChecked: true },
+              tx,
+            );
+            for (const item of submission.lines)
+              await this.create(
+                line.model,
+                {
+                  [line.sale]: saleId,
+                  [line.product]: item.product,
+                  [line.quantity]: item.quantity,
+                  [line.unitPrice]: item.unitPrice,
+                },
+                { capChecked: true },
+                tx,
+              );
+          }
+          return postStoredSale(
+            tx,
+            binding,
+            saleId,
+            (product, onHand) =>
+              this.update(stock.model, product, { [stock.onHand]: onHand }, tx),
+            submission?.fingerprint,
+          );
+        });
+      } finally {
+        this.caps?.invalidate();
+      }
+    });
   }
 
   // ---------- methods ----------

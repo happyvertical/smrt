@@ -27,6 +27,7 @@ import {
 import { slugFor } from '../../engine/permissions.ts';
 import { type EnginePrincipal, holds } from '../../engine/principal.ts';
 import { defaultRecordSearchField } from '../../engine/record-search-contract.ts';
+import { SALE_POSTING_TOOLS } from '../../engine/tool-definitions.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
 import type { ReportFailureReason } from '../ui/report-failure.ts';
@@ -380,6 +381,21 @@ export async function listAppTools(
   }));
   return [
     ...generated,
+    ...(target === 'live' && host.def.salePosting
+      ? SALE_POSTING_TOOLS.map((t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: {
+            type: 'object',
+            properties: t.properties,
+            required: [...t.required],
+            additionalProperties: false,
+          },
+          side: 'shell' as const,
+          risky: false,
+          annotations: { readOnlyHint: false, idempotentHint: true },
+        }))
+      : []),
     ...recordSearchTools(
       host.def,
       caller,

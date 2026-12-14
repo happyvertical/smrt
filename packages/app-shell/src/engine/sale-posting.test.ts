@@ -1,0 +1,289 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hostOwner } from '../test/engine-principal.ts';
+import {
+  AppHost,
+  appPermissionSlugs,
+  type Command,
+  enginePrincipal,
+  MemoryVersionStore,
+  type SalePostingDef,
+} from './index.ts';
+
+const store = new MemoryVersionStore();
+const dir = mkdtempSync(join(tmpdir(), 'smrt-sales-'));
+const binding: SalePostingDef = {
+  sale: { model: 'Sale', gross: 'gross', request: 'requestFingerprint' },
+  line: {
+    model: 'SaleLine',
+    sale: 'sale',
+    product: 'product',
+    quantity: 'quantity',
+    unitPrice: 'unitPrice',
+  },
+  stock: { model: 'Product', onHand: 'onHand' },
+};
+const money = { currency: 'USD', scale: 2 };
+let host: AppHost;
+const owner = () => hostOwner(host);
+const execute = (command: Command) =>
+  host.execute(owner(), command, { author: 'owner', approved: true });
+const createProduct = async (onHand: number) =>
+  String((await host.create(owner(), 'Product', { onHand })).id);
+const makeDraft = async (items: [string, number, number][]) => {
+  const sale = String(
+    (await host.create(owner(), 'Sale', { name: 'Draft' })).id,
+  );
+  const lines: string[] = [];
+  for (const [product, quantity, unitPrice] of items) {
+    const row = await host.create(owner(), 'SaleLine', {
+      sale,
+      product,
+      quantity,
+      unitPrice,
+    });
+    lines.push(String(row.id));
+  }
+  return { sale, lines };
+};
+const stock = async (id: string) =>
+  (await host.get(owner(), 'Product', id)).onHand;
+
+beforeAll(async () => {
+  host = await AppHost.open(dir, { store });
+  await execute({
+    type: 'defineModel',
+    name: 'Product',
+    fields: { onHand: { type: 'integer', required: true } },
+  });
+  await execute({
+    type: 'defineModel',
+    name: 'Sale',
+    fields: {
+      name: { type: 'text' },
+      gross: { type: 'money', money },
+      requestFingerprint: { type: 'text' },
+    },
+  });
+  await execute({
+    type: 'hideField',
+    model: 'Sale',
+    field: 'requestFingerprint',
+  });
+  await execute({
+    type: 'defineModel',
+    name: 'SaleLine',
+    fields: {
+      sale: { type: 'reference', ref: 'Sale', required: true },
+      product: { type: 'reference', ref: 'Product', required: true },
+      quantity: { type: 'integer', required: true },
+      unitPrice: { type: 'money', required: true, money },
+    },
+  });
+  await expect(
+    execute({
+      type: 'defineSalePosting',
+      definition: {
+        ...binding,
+        stock: { ...binding.stock, onHand: 'missing' },
+      },
+    }),
+  ).rejects.toThrow(/Invalid sale posting binding/);
+  const draft = await host.forkDraft(owner(), `${dir}-draft`, {
+    store: new MemoryVersionStore(),
+  });
+  try {
+    await draft.execute(
+      hostOwner(draft),
+      { type: 'defineSalePosting', definition: binding },
+      { author: 'owner' },
+    );
+    expect(host.describe().salePosting).toBeUndefined();
+    const reviewed = await host.previewPublish(draft);
+    await host.publishDraft(owner(), draft, {
+      author: 'owner',
+      approved: true,
+      expect: reviewed.digest,
+    });
+  } finally {
+    await draft.close();
+    rmSync(`${dir}-draft`, { force: true, recursive: true });
+  }
+});
+afterAll(async () => {
+  await host?.close();
+  rmSync(dir, { force: true, recursive: true });
+});
+
+describe('local sale posting', () => {
+  it('posts a saved sale of two different products, combines duplicate lines, and reopens safely', async () => {
+    const a = await createProduct(10);
+    const b = await createProduct(6);
+    const { sale, lines } = await makeDraft([
+      [a, 1, 500],
+      [b, 1, 800],
+      [a, 1, 500],
+    ]);
+    expect(host.describe().salePosting).toEqual(binding);
+    expect(await host.postSale(owner(), sale)).toEqual({
+      id: sale,
+      gross: 1800,
+      alreadyPosted: false,
+    });
+    expect(await stock(a)).toBe(8);
+    expect(await stock(b)).toBe(5);
+    expect(await host.postSale(owner(), sale)).toEqual({
+      id: sale,
+      gross: 1800,
+      alreadyPosted: true,
+    });
+    await host.close();
+    host = await AppHost.open(dir, { store });
+    expect(await host.postSale(owner(), sale)).toMatchObject({
+      gross: 1800,
+      alreadyPosted: true,
+    });
+    expect(await stock(a)).toBe(8);
+    expect(await host.get(owner(), 'Sale', sale)).toMatchObject({
+      gross: 1800,
+    });
+    await expect(
+      host.update(owner(), 'SaleLine', lines[0], { quantity: 9 }),
+    ).rejects.toThrow();
+    await expect(host.remove(owner(), 'Sale', sale)).rejects.toThrow();
+    await expect(host.remove(owner(), 'Product', a)).rejects.toThrow();
+    await expect(
+      host.create(owner(), 'SaleLine', {
+        sale,
+        product: a,
+        quantity: 1,
+        unitPrice: 500,
+      }),
+    ).rejects.toThrow();
+    const rest = await host.rest(owner(), {
+      method: 'POST',
+      url: '/api/sales',
+      body: JSON.stringify({ name: 'Forged', gross: 999 }),
+    });
+    expect(rest.status).toBeGreaterThanOrEqual(400);
+    const tool = await host.callAppTool(owner(), 'saleline_update', {
+      id: lines[0],
+      quantity: 8,
+    });
+    expect(tool.isError).toBe(true);
+    await expect(execute({ type: 'undo' })).rejects.toThrow(
+      /cannot change after a sale is posted/,
+    );
+    expect(host.describe().salePosting).toEqual(binding);
+    expect(await stock(a)).toBe(8);
+  });
+
+  it('refuses invalid numerics, shortage, concurrent oversell and non-owner access', async () => {
+    const a = await createProduct(10);
+    const b = await createProduct(2);
+    const failed = await makeDraft([
+      [a, 4, 500],
+      [b, 3, 800],
+    ]);
+    await expect(host.postSale(owner(), failed.sale)).rejects.toThrow(
+      /enough stock/,
+    );
+    expect(await stock(a)).toBe(10);
+    expect(await stock(b)).toBe(2);
+    expect(await host.get(owner(), 'Sale', failed.sale)).toMatchObject({
+      gross: null,
+    });
+    await host.update(owner(), 'SaleLine', failed.lines[1], { quantity: 0 });
+    await expect(host.postSale(owner(), failed.sale)).rejects.toThrow(
+      /positive/,
+    );
+    await host.update(owner(), 'SaleLine', failed.lines[1], {
+      quantity: Number.MAX_SAFE_INTEGER,
+    });
+    await expect(host.postSale(owner(), failed.sale)).rejects.toThrow(
+      /exact whole-number range/,
+    );
+    const edits = await Promise.all([
+      makeDraft([[a, 6, 100]]),
+      makeDraft([[a, 6, 100]]),
+    ]);
+    const posted = await Promise.allSettled(
+      edits.map((d) => host.postSale(owner(), d.sale)),
+    );
+    expect(posted.map((p) => p.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(await stock(a)).toBe(4);
+    const deletedProduct = await createProduct(1);
+    const stale = await makeDraft([[deletedProduct, 1, 800]]);
+    await host.remove(owner(), 'Product', deletedProduct);
+    await expect(host.postSale(owner(), stale.sale)).rejects.toThrow(/missing/);
+    expect(await host.get(owner(), 'Sale', stale.sale)).toMatchObject({
+      gross: null,
+    });
+    const member = enginePrincipal({
+      kind: 'user',
+      tenantId: host.tenantId,
+      userId: 'member',
+      permissions: appPermissionSlugs(host.def),
+    });
+    await expect(host.postSale(member, failed.sale)).rejects.toThrow(/owner/);
+    await expect(
+      host.postSale(
+        hostOwner({ def: host.def, tenantId: randomUUID() }),
+        failed.sale,
+      ),
+    ).rejects.toThrow(/tenant/);
+    host.setFrozen(true);
+    await expect(host.postSale(owner(), failed.sale)).rejects.toThrow(
+      /waiting changes/,
+    );
+    host.setFrozen(false);
+  });
+
+  it('rolls back a compound sale and reuses its id only for the exact payload after success', async () => {
+    const a = await createProduct(10);
+    const b = await createProduct(1);
+    const id = randomUUID();
+    const input = {
+      id,
+      data: { name: 'One click' },
+      lines: [
+        { product: a, quantity: 2, unitPrice: 500 },
+        { product: b, quantity: 2, unitPrice: 800 },
+      ],
+    };
+    const initialLines = (await host.list(owner(), 'SaleLine')).length;
+    await expect(host.createPostedSale(owner(), input)).rejects.toThrow(
+      /enough stock/,
+    );
+    expect(await stock(a)).toBe(10);
+    expect(await host.list(owner(), 'SaleLine')).toHaveLength(initialLines);
+    await expect(host.get(owner(), 'Sale', id)).rejects.toThrow(/no Sale/);
+    await host.update(owner(), 'Product', b, { onHand: 3 });
+    expect(await host.createPostedSale(owner(), input)).toEqual({
+      id,
+      gross: 2600,
+      alreadyPosted: false,
+    });
+    await host.restartApp();
+    expect(await host.createPostedSale(owner(), input)).toEqual({
+      id,
+      gross: 2600,
+      alreadyPosted: true,
+    });
+    await expect(
+      host.createPostedSale(owner(), {
+        ...input,
+        data: { name: 'Different' },
+      }),
+    ).rejects.toThrow(/different details/);
+    expect(await stock(a)).toBe(8);
+    expect(await stock(b)).toBe(1);
+    expect(await host.list(owner(), 'SaleLine')).toHaveLength(initialLines + 2);
+  });
+});

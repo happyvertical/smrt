@@ -43,6 +43,20 @@ const SAMPLES: Record<CommandType, Command> = {
     rows: [],
     mode: 'insert',
   },
+  defineSalePosting: {
+    type: 'defineSalePosting',
+    definition: {
+      sale: { model: 'Sale', gross: 'gross', request: 'requestHash' },
+      line: {
+        model: 'Line',
+        sale: 'sale',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+      },
+      stock: { model: 'Product', onHand: 'stock' },
+    },
+  },
   defineReport: {
     type: 'defineReport',
     name: 'counts',

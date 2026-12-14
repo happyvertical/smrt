@@ -176,6 +176,9 @@ export function authorizeOp(
     case 'remove':
       need(def, p, args[0], 'delete');
       break;
+    case 'postSale':
+      if (!holds(p, OWNER_SLUG)) deny('only the app owner can post a sale');
+      break;
     case 'runMethod':
       need(def, p, args[0], String(args[1]));
       break;

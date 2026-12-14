@@ -15,6 +15,9 @@ import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
+import { type SalePostingDef, validSalePosting } from './sale-posting.ts';
+
+export type { SalePostingDef } from './sale-posting.ts';
 
 /**
  * Checks a report spec for `validate`. The app worker never validates a
@@ -91,6 +94,7 @@ export interface AppDefinition {
   recipes: string[];
   models: Record<string, ModelDef>;
   reports?: Record<string, ReportDef>;
+  salePosting?: SalePostingDef;
 }
 
 /** The name a brand-new app carries until its owner renames it. */
@@ -607,6 +611,10 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
       }
     }
   }
+  if (d.salePosting !== undefined && !validSalePosting(d))
+    errs.push(
+      'Invalid sale posting binding. Use app-owned sale, sale line and stock models with matching money fields, references and quantity fields.',
+    );
   if (d.reports !== undefined) {
     if (!isObj(d.reports)) errs.push('reports must be an object');
     else
@@ -702,6 +710,7 @@ export function describeApp(def: AppDefinition, version: number) {
     recipes: def.recipes,
     models,
     reports: def.reports ?? {},
+    ...(def.salePosting ? { salePosting: def.salePosting } : {}),
   };
 }
 

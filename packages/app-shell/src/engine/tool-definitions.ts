@@ -3,6 +3,7 @@ import {
   RUNTIME_REPORT_FILTER_OPS,
 } from '@happyvertical/smrt-reports';
 import type { Command } from './commands.ts';
+import { MAX_SALE_LINES } from './sale-posting.ts';
 
 // Keep the advertised example checked by the owning grammar, rather than asking
 // an assistant to guess the shape of an untyped object.
@@ -100,8 +101,43 @@ export const ENGINE_TOOLS = [
   },
 ] as const;
 
+export const SALE_POSTING_TOOLS = [
+  {
+    name: 'app_postsale',
+    description:
+      'Post a saved sale and its saved lines. Repeating the same sale id returns its existing total.',
+    properties: { id: string },
+    required: ['id'],
+  },
+  {
+    name: 'app_createpostedsale',
+    description:
+      'Save and post one sale with its lines and deduct stock together. Generate one UUID v4 per sale and reuse the exact payload when retrying. Prices are positive integer minor units.',
+    properties: {
+      id: string,
+      data: object,
+      lines: {
+        type: 'array',
+        minItems: 1,
+        maxItems: MAX_SALE_LINES,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            product: string,
+            quantity: { type: 'integer', minimum: 1 },
+            unitPrice: { type: 'integer', minimum: 1 },
+          },
+          required: ['product', 'quantity', 'unitPrice'],
+        },
+      },
+    },
+    required: ['id', 'data', 'lines'],
+  },
+] as const;
+
 export function isEngineTool(name: string) {
-  return ENGINE_TOOLS.some((t) => t.name === name);
+  return [...ENGINE_TOOLS, ...SALE_POSTING_TOOLS].some((t) => t.name === name);
 }
 
 export const ENGINE_COMMAND_TYPES: Record<string, Command['type']> = {

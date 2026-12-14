@@ -120,6 +120,8 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/records/<Model>` | the record's fields | 201 the record |
 | `GET /PUT /api/shell/records/<Model>/<id>` | PUT: changed fields | the record |
 | `DELETE /api/shell/records/<Model>/<id>` | | live: **202** `PendingApproval`, nothing is deleted until approved; draft: **200** `{ deleted: id }` |
+| `POST /api/shell/sales/<id>/post` | Empty | `{ id, gross, alreadyPosted }` for a saved local sale and its lines |
+| `POST /api/shell/sales` | `{ id, data, lines: [{ product, quantity, unitPrice }] }` | `{ id, gross, alreadyPosted }` for a new local sale posted in one transaction |
 | `GET /m/<Model>?searchField=<field>&q=<value>&page=<n>&sort=<field>:<direction>` | | Search readable records of an app-owned model, using a visible own text, choice, or integer field. Page and sort are optional. The list shows the exact total and up to 25 results per page. An existing `where` link filter also applies. |
 | `GET /m/<Model>?where=<field>:<id>` and `/m/<Model>/new?with=<field>:<id>` | | Pages: the table filtered to the records linked to one record, and a new-record form with that link field set (saving returns to the linked record). Only a visible link field and a plain id are honored |
 | `/api/app/<route>` (any method; copy in the `x-shell-target` header) | as the app's REST | the app's generated REST (`/api/app/chores` is the app's `/api/chores`); `DELETE` answers **202** `PendingApproval`; only the app's own collection routes are served (`sync/apply`, `_changes`, `_events` and unknown collections are 404) |
@@ -139,6 +141,14 @@ as tie-breakers, followed by record ID. Reference columns sort by labels the
 caller can read and use the ID when there is no readable target. When search
 exceeds its runtime or ranking limits, the page shows an error and leaves the
 search available to retry.
+
+The two sale routes are for the owner of a local app with a published sale
+posting setup. Apply or discard waiting changes before posting. MCP exposes the same operations as `app_postsale` and
+`app_createpostedsale`. A sale accepts up to 200 lines, with positive whole
+quantities and positive prices in integer minor units. The total uses the
+same minor units. Reuse the sale UUID v4 and the same fields and lines for
+every retry of a one-submit sale. Posted headers and lines are read-only.
+Export the complete app backup to move posted sales and their stock together.
 
 For REST search, use `search=1` with the search parameters above. The MCP
 catalog lists `<model>_search` for each app-owned model the caller can search.
