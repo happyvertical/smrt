@@ -25,6 +25,7 @@ import {
   recordSearchOptions,
 } from '#lib/ui/record-search.js';
 import { prefilledNewHref } from '#lib/ui/related.js';
+import { transactionListColumns } from '#lib/ui/transaction-list.js';
 import { goto } from '$app/navigation';
 import type { PageProps } from './$types';
 
@@ -33,12 +34,26 @@ let { data }: PageProps = $props();
 const description = $derived(data.description);
 const info = $derived(description?.models[data.model]);
 const picker = $derived(data.picker);
+const transaction = $derived(
+  picker
+    ? undefined
+    : description?.transactions?.find(({ model }) => model === data.model),
+);
+const createTask = $derived(
+  description?.experience?.tasks.find(
+    (task) => task.kind === 'create' && task.model === data.model,
+  ),
+);
 const filter = $derived(data.filter);
 const searchForm = $derived(data.searchForm);
 const searchOptions = $derived(info ? recordSearchOptions(info) : []);
 const fieldOptions = $derived(info ? selectColumns(info, Infinity) : []);
 const defaultFields = $derived(
-  new Set(info ? selectColumns(info).map((field) => field.name) : []),
+  new Set(
+    info
+      ? transactionListColumns(info, transaction).map((field) => field.name)
+      : [],
+  ),
 );
 const fieldPreferenceKey = $derived(
   `smrt-app-shell:record-fields:${data.session?.activeTenantId ?? ''}:${data.session?.user?.id ?? ''}:${data.model}`,
@@ -102,6 +117,11 @@ const search = $derived(
             }
           : undefined,
       }
+    : undefined,
+);
+const browseSort = $derived(
+  data.browseSort
+    ? { columnId: data.browseSort.field, direction: data.browseSort.direction }
     : undefined,
 );
 const searchParams = $derived(
@@ -193,7 +213,7 @@ const newHref = $derived(
       </div>
       {#if !picker && can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
         <Button href={newHref}>
-          {shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
+          {createTask?.label ?? shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
         </Button>
       {/if}
     </header>
@@ -225,7 +245,7 @@ const newHref = $derived(
           {@render fieldPicker()}
         {/if}
       </div>
-      {#if searchForm && searchOptions.length && !search && !data.searchError}
+      {#if searchForm && searchOptions.length && !search && !data.searchError && (!transaction || data.rows.length >= 500)}
         <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
     {/if}
@@ -240,8 +260,13 @@ const newHref = $derived(
         rows={data.rows}
         references={data.references}
         {search}
+        {transaction}
+        {browseSort}
+        returnTo={data.returnTo}
+        lockedIds={data.lockedIds}
         visibleFields={picker ? undefined : visibleFields}
         {picker}
+        createLabel={createTask?.label}
         onSearchViewChange={changeSearchView}
       />
     {/if}

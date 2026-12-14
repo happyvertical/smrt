@@ -323,6 +323,31 @@ describe('first-run defaults', () => {
     ).toBe('false');
   });
 
+  it.each([
+    ['expanded', false],
+    ['collapsed', true],
+  ] as const)('starts transaction navigation %s when the compact preference is %s', async (state, compact) => {
+    const d = data();
+    d.description.salePosting = {
+      sale: { model: 'Sale', gross: 'gross', request: 'request' },
+      stock: { model: 'Stock', onHand: 'count' },
+      line: {
+        model: 'SaleItem',
+        sale: 'sale',
+        product: 'item',
+        quantity: 'quantity',
+        unitPrice: 'price',
+      },
+    };
+    if (compact)
+      localStorage.setItem(
+        LAYOUT_KEY,
+        JSON.stringify({ panels: { left: 'collapsed' } }),
+      );
+    await render(d, { fresh: true });
+    expect(q('.smrt-admin-shell')?.getAttribute('data-left-state')).toBe(state);
+  });
+
   it('lets a saved owner choice win over the closed defaults', async () => {
     localStorage.setItem(OPEN_KEY, '1');
     localStorage.setItem(

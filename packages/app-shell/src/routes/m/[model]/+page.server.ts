@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { hostFor } from '#lib/server/host.js';
 import { callerOf, loadError, principalOfCaller } from '#lib/server/http.js';
+import { protectedSaleLockedIds } from '#lib/server/sale-record-locks.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { parentPickerTask } from '#lib/ui/experience.js';
 import {
@@ -9,6 +10,7 @@ import {
   needModel,
   needOwner,
 } from '#lib/ui/load.js';
+import { recordListReturn } from '#lib/ui/record-return.js';
 import {
   recordSearchOptions,
   recordSearchSort,
@@ -38,6 +40,9 @@ export const load: PageServerLoad = async (event) => {
     params.model,
     url.searchParams.get('task'),
   );
+  const transaction = picker
+    ? undefined
+    : description.transactions?.find(({ model }) => model === params.model);
   // `?where=field:id` shows only the records linked to one other record.
   const link = parseLinkParam(url.searchParams.get('where'), info);
   const options = recordSearchOptions(info);
@@ -49,7 +54,12 @@ export const load: PageServerLoad = async (event) => {
       ? defaultField
       : options.find((option) => option.name === searchField);
   const query = url.searchParams.get('q') ?? '';
-  const sort = recordSearchSort(info, url.searchParams.get('sort'));
+  const sort = recordSearchSort(
+    info,
+    url.searchParams.get('sort'),
+    transaction,
+    !query.trim(),
+  );
   const persistent = Object.fromEntries(
     ['where', 'lang', 'embed'].flatMap((key) => {
       const value = url.searchParams.get(key);
@@ -60,6 +70,7 @@ export const load: PageServerLoad = async (event) => {
     model: params.model,
     filter: link,
     pathname: url.pathname,
+    returnTo: recordListReturn(url),
     picker,
     persistent: picker ? { ...persistent, task: picker.id } : persistent,
   };
@@ -108,6 +119,9 @@ export const load: PageServerLoad = async (event) => {
           searchForm,
           search: { total, page: foundPage, sort },
           searchError: null,
+          lockedIds: picker
+            ? []
+            : await protectedSaleLockedIds(host, principal, params.model, rows),
         };
       } catch {
         // Search failures carry no partial rows, totals, or driver diagnostics.
@@ -119,6 +133,7 @@ export const load: PageServerLoad = async (event) => {
       references: {} as RecordSearchResult['references'],
       searchForm,
       search: null,
+      lockedIds: [],
       searchError: invalid ? ('invalid' as const) : ('failed' as const),
     };
   }
@@ -127,10 +142,28 @@ export const load: PageServerLoad = async (event) => {
     loadRecords(fetch, params.model, 500, description.mode, link ?? undefined),
     loadReferences(fetch, info.fields, description.models, description.mode),
   ]);
+  const host =
+    !picker && rows.length && (description.staff || description.salePosting)
+      ? await hostFor(description.mode)
+      : null;
+  const posting = host?.def.salePosting;
+  const lockedIds =
+    host &&
+    (posting?.sale.model === params.model ||
+      posting?.line.model === params.model)
+      ? await protectedSaleLockedIds(
+          host,
+          await principalOfCaller(caller, host.def),
+          params.model,
+          rows,
+        )
+      : [];
   return {
     ...pageParams,
     rows,
     references,
+    lockedIds,
+    browseSort: transaction && sort ? sort : undefined,
     searchForm,
     search: null,
     searchError: null,

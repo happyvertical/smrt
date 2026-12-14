@@ -113,6 +113,20 @@ export async function staffDescription(
       } as never,
     };
   }
+  const transactions = (full.transactions ?? []).filter(
+    ({ model, header, lines }) => {
+      if (!readable.has(model) || !readable.has(lines.model)) return false;
+      const references = [
+        ...Object.values(header).map(
+          (field) => host.def.models[model].fields[field]?.ref,
+        ),
+        host.def.models[lines.model].fields[lines.subject]?.ref,
+      ];
+      return references.every(
+        (reference) => reference === undefined || readable.has(reference),
+      );
+    },
+  );
   const experience = full.experience && {
     // Free-form overview copy may name unshared data.
     title: full.name,
@@ -144,6 +158,7 @@ export async function staffDescription(
     models,
     reports,
     ...(experience ? { experience } : {}),
+    ...(transactions.length ? { transactions } : {}),
     pendingApprovals: 0,
   };
 }

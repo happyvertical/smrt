@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildMenu, modelNavigation, userMenuItems } from './menu.ts';
-import type { ModelInfo } from './types.ts';
+import type { Description, ModelInfo } from './types.ts';
 
 const model = (label: string) => ({ label }) as ModelInfo;
 
@@ -40,6 +40,67 @@ describe('menu', () => {
       '/m/Asset',
     ]);
     expect(modelNavigation(description).secondary).toEqual(['Service']);
+  });
+
+  it('uses bound transaction, stock, and report icons with readable labels', () => {
+    const items = buildMenu({
+      models: {
+        Ledger: model('Sales'),
+        RackCount: model('Inventory'),
+        Demand: model('Orders'),
+        Payable: model('Invoices'),
+        Supply: model('Purchase orders'),
+      },
+      salePosting: {
+        sale: { model: 'Ledger', gross: 'gross', request: 'request' },
+        stock: { model: 'RackCount', onHand: 'count' },
+        line: {
+          model: 'Entry',
+          sale: 'ledger',
+          product: 'item',
+          quantity: 'quantity',
+          unitPrice: 'price',
+        },
+      },
+      transactions: (
+        [
+          ['Ledger', 'sale'],
+          ['Demand', 'order'],
+          ['Payable', 'invoice'],
+          ['Supply', 'purchase-order'],
+        ] as const
+      ).map(([model, kind]) => ({
+        model,
+        kind,
+        header: {},
+        lines: {
+          model: 'Entry',
+          parentField: 'ledger',
+          subject: 'item',
+          quantity: 'quantity',
+          unitPrice: 'price',
+        },
+      })),
+      reports: {
+        revenue: { label: 'Sales revenue' } as NonNullable<
+          Description['reports']
+        >[string],
+      },
+    });
+    expect(items.map(({ label, icon }) => [label, icon])).toEqual([
+      ['Home', 'home'],
+      ['Sales', 'receipt'],
+      ['Inventory', 'package'],
+      ['Orders', 'shoppingBag'],
+      ['Invoices', 'fileText'],
+      ['Purchase orders', 'clipboard'],
+      ['Reports', 'chart'],
+    ]);
+    expect(items.at(-1)?.children?.[0]).toMatchObject({
+      href: '/reports/revenue',
+      label: 'Sales revenue',
+      icon: 'chart',
+    });
   });
 
   it('keeps Approvals and History out of the side menu', () => {

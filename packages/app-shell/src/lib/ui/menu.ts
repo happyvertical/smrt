@@ -1,5 +1,14 @@
+import type { TransactionBinding } from '../../engine/definition.ts';
 import { modelIcons } from './model-icon.ts';
 import type { Description } from './types.ts';
+
+const transactionIcons: Record<TransactionBinding['kind'], string> = {
+  sale: 'receipt',
+  order: 'shoppingBag',
+  invoice: 'fileText',
+  'purchase-order': 'clipboard',
+};
+
 /** Classified navigation, keeping the configured order before unlisted models. */
 export function modelNavigation(
   description: Pick<Description, 'models' | 'experience'> | null,
@@ -51,7 +60,10 @@ export function createLocalizedMenu(
     return `/m/${encodeURIComponent(model)}`;
   }
   function buildMenu(
-    description: Pick<Description, 'models' | 'reports' | 'experience'> | null,
+    description: Pick<
+      Description,
+      'models' | 'reports' | 'experience' | 'salePosting' | 'transactions'
+    > | null,
   ): MenuItem[] {
     const items: MenuItem[] = [
       {
@@ -62,6 +74,13 @@ export function createLocalizedMenu(
       },
     ];
     const icons = modelIcons(description?.models ?? {});
+    const posting = description?.salePosting;
+    if (posting) {
+      icons[posting.sale.model] = 'receipt';
+      icons[posting.stock.model] = 'package';
+    }
+    for (const { model, kind } of description?.transactions ?? [])
+      icons[model] = transactionIcons[kind];
     for (const name of modelNavigation(description).primary)
       items.push({
         id: `model:${name}`,

@@ -2,19 +2,78 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import RecordForm from '#lib/components/RecordForm.svelte';
 import RelatedRecords from '#lib/components/RelatedRecords.svelte';
+import TransactionDetail from '#lib/components/TransactionDetail.svelte';
+import { can } from '#lib/ui/access.js';
 import { ApiError, api } from '#lib/ui/api.js';
-import { recordLabel, singularLabel } from '#lib/ui/fields.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { modelHref } from '#lib/ui/menu.js';
+import { prefilledNewHref, reverseRelations } from '#lib/ui/related.js';
+import type { TransactionDocument } from '#lib/ui/transaction-document.js';
 import { invalidateAll } from '$app/navigation';
 import { M } from '../../../../i18n/messages.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
 
+const i18n = useI18n();
+const { t } = i18n;
+const { recordLabel, singularLabel } = $derived(
+  createLocalizedFields(t, i18n.locale),
+);
 const description = $derived(data.description);
 const info = $derived(description?.models[data.model]);
+const modelLabel = $derived(info?.label ?? data.model);
+const transaction = $derived(data.transaction);
 const posting = $derived(description?.salePosting);
 const showSaleStatus = $derived(posting?.sale.model === data.model);
-const { t } = useI18n();
+const locked = $derived(
+  data.saleLocked ||
+    transaction?.postingState === 'posted' ||
+    transaction?.postingState === 'historical',
+);
+const canPost = $derived(
+  showSaleStatus &&
+    !locked &&
+    description?.mode === 'live' &&
+    !description.staff,
+);
+const lineRelation = $derived(
+  transaction?.lineRelationKey && description
+    ? reverseRelations(description.models, data.model).find(
+        ({ key }) => key === transaction.lineRelationKey,
+      )
+    : undefined,
+);
+const addLineHref = $derived(
+  lineRelation &&
+    description &&
+    !locked &&
+    can(description, lineRelation.model, 'create')
+    ? prefilledNewHref(lineRelation.model, lineRelation.field, data.record.id)
+    : undefined,
+);
+const baseHref = $derived(modelHref(data.model));
+const listHref = $derived(data.returnTo ?? baseHref);
+const recordHref = $derived(
+  `${baseHref}/${encodeURIComponent(data.record.id)}`,
+);
+const productTitle = $derived(
+  posting?.line.model === data.model
+    ? data.referenceLinks?.[posting.line.product]?.label
+    : undefined,
+);
+const title = $derived(
+  transaction?.header.counterparty ??
+    transaction?.title ??
+    productTitle ??
+    (info ? recordLabel(info, data.record) : data.model),
+);
+const printLabels = {
+  sale: M['app_shell.transaction_detail.open_sale'],
+  order: M['app_shell.transaction_detail.open_order'],
+  invoice: M['app_shell.transaction_detail.open_invoice'],
+  'purchase-order': M['app_shell.transaction_detail.open_purchase_order'],
+} satisfies Record<TransactionDocument['kind'], string>;
 let busy = $state(false);
 let problem = $state('');
 
@@ -36,23 +95,66 @@ async function postSavedSale() {
 }
 </script>
 
-<svelte:head><title>{info ? recordLabel(info, data.record) : data.model}</title></svelte:head>
+<svelte:head><title>{title}</title></svelte:head>
+
+{#snippet postSale()}
+  <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={postSavedSale}>
+    {busy ? t(M['app_shell.sale.posting']) : t(M['app_shell.sale.post'])}
+  </button>
+{/snippet}
 
 {#if description && info}
   <div class="smrt-app-shell__page">
-    <header class="smrt-app-shell__head">
-      <div>
-        <h1>{recordLabel(info, data.record)}</h1>
-        <p class="smrt-app-shell__sub">{singularLabel(info.label)}</p>
-      </div>
-    </header>
+    {#snippet genericHeading()}
+      <header class="smrt-app-shell__head">
+        <div>
+          <h1>{title}</h1>
+          <p class="smrt-app-shell__sub">{singularLabel(modelLabel)}</p>
+        </div>
+      </header>
+    {/snippet}
+    {#snippet transactionHeading()}
+      <header class="smrt-app-shell__head"><h1>{title}</h1></header>
+    {/snippet}
+    {#snippet transactionActions()}
+      {#if transaction?.printable}
+        <a class="smrt-app-shell__btn" class:smrt-app-shell__btn-primary={!canPost} href="{recordHref}/print" data-sveltekit-reload>{t(printLabels[transaction.kind])}</a>
+        {#if transaction.kind === 'sale' && !description?.staff && transaction.postingState !== 'draft'}
+          <a class="smrt-app-shell__btn" href="{recordHref}/print?draft=invoice" data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
+        {/if}
+      {/if}
+      {#if canPost}{@render postSale()}{/if}
+    {/snippet}
+    {#snippet transactionDetails()}
+      {#if transaction}
+        <TransactionDetail
+          {transaction}
+          {modelLabel}
+          {addLineHref}
+          actions={transaction.printable || canPost ? transactionActions : undefined}
+        />
+        {#if problem}
+          <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>
+        {/if}
+      {/if}
+    {/snippet}
+    {#if transaction}
+      <a class="smrt-app-shell__link transaction-back" href={listHref}>
+        <span aria-hidden="true">←</span> {t(M['app_shell.transaction_detail.back'], { model: modelLabel })}
+      </a>
+    {:else}
+      {@render genericHeading()}
+    {/if}
     <RecordForm
       model={data.model}
       {description}
       record={data.record}
       references={data.references}
       referenceLinks={data.referenceLinks}
-      locked={data.saleLocked}
+      {locked}
+      {listHref}
+      readDetails={transaction ? transactionDetails : undefined}
+      editHeading={transaction ? transactionHeading : undefined}
     />
     <RelatedRecords
       model={data.model}
@@ -60,18 +162,33 @@ async function postSavedSale() {
       record={data.record}
       related={data.related}
       references={data.relatedReferences}
-      lockedRelation={showSaleStatus && data.saleLocked && posting
+      excludedRelationKey={transaction?.lineRelationKey}
+      lockedRelation={showSaleStatus && locked && posting
         ? { model: posting.line.model, field: posting.line.sale } : undefined}
     />
-    {#if showSaleStatus && data.saleLocked}
-      <p role="status">{t(M['app_shell.sale.posted'])}</p>
-    {:else if showSaleStatus && description.mode === 'live' && !description.staff}
-      {#if problem}
-        <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>
+    {#if !transaction}
+      {#if showSaleStatus && locked}
+        <p role="status">{t(M['app_shell.sale.posted'])}</p>
+      {:else if canPost}
+        {#if problem}
+          <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>
+        {/if}
+        {@render postSale()}
       {/if}
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={postSavedSale}>
-        {busy ? t(M['app_shell.sale.posting']) : t(M['app_shell.sale.post'])}
-      </button>
     {/if}
   </div>
 {/if}
+
+<style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .transaction-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--smrt-spacing-xs, 0.25rem);
+    min-block-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
+    text-underline-offset: 0.15em;
+  }
+}
+</style>

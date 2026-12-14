@@ -4592,6 +4592,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Review it on the Approvals page',
     },
     {
+      key: 'app_shell.record_list.view',
+      locale: 'en',
+      template: 'View',
+    },
+    {
       key: 'app_shell.record_list.waiting_for_your_approval',
       locale: 'en',
       template: 'Waiting for your approval:',
@@ -5290,6 +5295,151 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.tool_summary.you_do_not_have_permission_to_do_that_5d6c52',
       locale: 'en',
       template: 'You do not have permission to do that.',
+    },
+    {
+      key: 'app_shell.transaction_detail.address',
+      locale: 'en',
+      template: 'Address',
+    },
+    {
+      key: 'app_shell.transaction_detail.amount',
+      locale: 'en',
+      template: 'Amount',
+    },
+    {
+      key: 'app_shell.transaction_detail.archived_sale',
+      locale: 'en',
+      template: 'Imported historical sale.',
+    },
+    {
+      key: 'app_shell.transaction_detail.back',
+      locale: 'en',
+      template: 'Back to {model}',
+    },
+    {
+      key: 'app_shell.transaction_detail.discount',
+      locale: 'en',
+      template: 'Discount',
+    },
+    {
+      key: 'app_shell.transaction_detail.draft_sale',
+      locale: 'en',
+      template: 'Draft sale',
+    },
+    {
+      key: 'app_shell.transaction_detail.due_date',
+      locale: 'en',
+      template: 'Due date',
+    },
+    {
+      key: 'app_shell.transaction_detail.item_unit',
+      locale: 'en',
+      template: 'Item / unit',
+    },
+    {
+      key: 'app_shell.transaction_detail.items',
+      locale: 'en',
+      template: 'Items',
+    },
+    {
+      key: 'app_shell.transaction_detail.line',
+      locale: 'en',
+      template: 'View line details',
+    },
+    {
+      key: 'app_shell.transaction_detail.line_for',
+      locale: 'en',
+      template: 'View line details for {item}',
+    },
+    {
+      key: 'app_shell.transaction_detail.lines_unavailable',
+      locale: 'en',
+      template: 'Items are unavailable.',
+    },
+    {
+      key: 'app_shell.transaction_detail.no_items',
+      locale: 'en',
+      template: 'No items yet.',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_invoice',
+      locale: 'en',
+      template: 'Open printable invoice',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_order',
+      locale: 'en',
+      template: 'Open printable order',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_purchase_order',
+      locale: 'en',
+      template: 'Open printable purchase order',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_sale',
+      locale: 'en',
+      template: 'Open printable sale summary',
+    },
+    {
+      key: 'app_shell.transaction_detail.organization',
+      locale: 'en',
+      template: 'Organization',
+    },
+    {
+      key: 'app_shell.transaction_detail.prepare_invoice',
+      locale: 'en',
+      template: 'Prepare invoice',
+    },
+    {
+      key: 'app_shell.transaction_detail.product',
+      locale: 'en',
+      template: 'View product',
+    },
+    {
+      key: 'app_shell.transaction_detail.product_for',
+      locale: 'en',
+      template: 'View product for {item}',
+    },
+    {
+      key: 'app_shell.transaction_detail.quantity',
+      locale: 'en',
+      template: 'Qty',
+    },
+    {
+      key: 'app_shell.transaction_detail.subtotal',
+      locale: 'en',
+      template: 'Subtotal',
+    },
+    {
+      key: 'app_shell.transaction_detail.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'app_shell.transaction_detail.terms',
+      locale: 'en',
+      template: 'Terms',
+    },
+    {
+      key: 'app_shell.transaction_detail.too_many_lines',
+      locale: 'en',
+      template: 'There are too many items to show the complete list here.',
+    },
+    {
+      key: 'app_shell.transaction_detail.total',
+      locale: 'en',
+      template: 'Total',
+    },
+    {
+      key: 'app_shell.transaction_detail.totals_mismatch',
+      locale: 'en',
+      template: 'The recorded total differs from the listed amounts.',
+    },
+    {
+      key: 'app_shell.transaction_detail.unit_price',
+      locale: 'en',
+      template: 'Unit price',
     },
     {
       key: 'app_shell.values.no',

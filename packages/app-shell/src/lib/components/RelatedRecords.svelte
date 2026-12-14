@@ -37,6 +37,7 @@ interface Props {
   /** Records of the models the related tables' link cells point at. */
   references?: Record<string, RecordRow[]>;
   lockedRelation?: { model: string; field: string };
+  excludedRelationKey?: string;
 }
 
 let {
@@ -46,12 +47,17 @@ let {
   related,
   references = {},
   lockedRelation,
+  excludedRelationKey,
 }: Props = $props();
 const canAdd = (model: string, field: string) =>
   lockedRelation?.model !== model || lockedRelation.field !== field;
 
 const info = $derived(description.models[model]);
-const relations = $derived(reverseRelations(description.models, model));
+const relations = $derived(
+  reverseRelations(description.models, model).filter(
+    ({ key }) => key !== excludedRelationKey,
+  ),
+);
 const data = $derived(new Map(related.map((r) => [r.key, r])));
 const lookup = $derived(indexReferences(references));
 const count = (key: string) => data.get(key)?.total ?? 0;

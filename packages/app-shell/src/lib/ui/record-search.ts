@@ -1,9 +1,11 @@
+import type { TransactionBinding } from '../../engine/definition.ts';
 import {
   isRecordSearchField,
   type RecordSearchInput,
 } from '../../engine/record-search-contract.ts';
 import { selectColumns } from './columns.ts';
 import { fieldLabel } from './fields.ts';
+import { transactionListColumns } from './transaction-list.ts';
 import type { ModelInfo } from './types.ts';
 
 export function recordSearchOptions(info: ModelInfo) {
@@ -21,15 +23,31 @@ export function recordSearchOptions(info: ModelInfo) {
     }));
 }
 
+/** Keep legacy sort URLs valid when bound transaction columns take priority. */
+export function recordSearchSortFields(
+  info: ModelInfo,
+  transaction?: TransactionBinding,
+): Set<string> {
+  return new Set([
+    ...selectColumns(info).map(({ name }) => name),
+    ...transactionListColumns(info, transaction).map(({ name }) => name),
+  ]);
+}
+
 export function recordSearchSort(
   info: ModelInfo,
   value: string | null,
+  transaction?: TransactionBinding,
+  browse = false,
 ): RecordSearchInput['sort'] {
   const [field, direction, extra] = value?.split(':') ?? [];
   if (extra !== undefined || (direction !== 'asc' && direction !== 'desc'))
     return undefined;
-  if (!selectColumns(info).some((column) => column.name === field))
-    return undefined;
+  const keys =
+    transaction && browse
+      ? new Set(selectColumns(info, Infinity).map(({ name }) => name))
+      : recordSearchSortFields(info, transaction);
+  if (!keys.has(field)) return undefined;
   return { field, direction };
 }
 

@@ -9,7 +9,10 @@ import {
   type DataTableViewState,
 } from '@happyvertical/smrt-ui/data';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
-import type { AppExperienceTask } from '../../engine/definition.ts';
+import type {
+  AppExperienceTask,
+  TransactionBinding,
+} from '../../engine/definition.ts';
 import { RECORD_SEARCH_PAGE_SIZE } from '../../engine/record-search-contract.ts';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -30,7 +33,9 @@ import { createLocalizedColumns } from '#lib/ui/columns.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { recordSearchSortFields } from '#lib/ui/record-search.js';
 import { prefilledNewHref } from '#lib/ui/related.js';
+import { transactionListColumns } from '#lib/ui/transaction-list.js';
 import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -44,6 +49,11 @@ interface Props {
   references?: Record<string, RecordRow[]>;
   search?: { page: number; total: number; sort?: DataTableSortRule };
   visibleFields?: ReadonlySet<string>;
+  transaction?: TransactionBinding;
+  browseSort?: DataTableSortRule;
+  returnTo?: string;
+  lockedIds?: string[];
+  createLabel?: string;
   picker?: Extract<AppExperienceTask, { kind: 'related' }> | null;
   onSearchViewChange?: (page: number, sort?: DataTableSortRule) => void;
 }
@@ -55,32 +65,42 @@ let {
   references = {},
   search,
   visibleFields,
+  transaction,
+  browseSort,
+  returnTo,
+  lockedIds = [],
+  createLabel,
   picker,
   onSearchViewChange,
 }: Props = $props();
 
 const info = $derived(description.models[model]);
-const defaultColumns = $derived(selectColumns(info));
+const sortableSearchFields = $derived(
+  recordSearchSortFields(info, transaction),
+);
 const columns = $derived(
   visibleFields
-    ? selectColumns(info, Infinity).filter((column) =>
+    ? transactionListColumns(info, transaction, Infinity).filter((column) =>
         visibleFields.has(column.name),
       )
-    : defaultColumns,
+    : transactionListColumns(info, transaction),
 );
-let browseSort = $state<DataTableSortRule>();
+const locked = $derived(new Set(lockedIds));
+let localSort = $state<DataTableSortRule>();
 let sortedModel = $state<string>();
 $effect.pre(() => {
   if (sortedModel !== model) {
     sortedModel = model;
-    browseSort = undefined;
+    localSort = undefined;
   }
 });
-const activeSort = $derived(search ? search.sort : browseSort);
+const activeSort = $derived(
+  search ? search.sort : transaction ? browseSort : localSort,
+);
 const descending = $derived(activeSort?.direction === 'desc');
 const sorted = $derived.by(() => {
   const ordered = orderRows(info, rows);
-  const field = browseSort?.columnId;
+  const field = activeSort?.columnId;
   if (!field || !info.fields[field]) return ordered;
   const def = info.fields[field];
   return ordered.sort((a, b) => {
@@ -110,7 +130,12 @@ const sorted = $derived.by(() => {
 const lookup = $derived(indexReferences(references));
 const methods = $derived(Object.entries(info.methods));
 const base = $derived(modelHref(model));
-const canCreate = $derived(!picker && can(description, model, 'create'));
+const canCreate = $derived(
+  !picker &&
+    can(description, model, 'create') &&
+    (description.salePosting?.sale.model !== model ||
+      (!description.staff && description.mode === 'live')),
+);
 const canUpdate = $derived(!picker && can(description, model, 'update'));
 const canDelete = $derived(!picker && can(description, model, 'delete'));
 
@@ -120,12 +145,18 @@ const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
   const fields: DataTableColumn<RecordRow>[] = columns.map((column) => ({
     id: column.name,
     label: column.label,
-    sortable:
-      !search || defaultColumns.some((field) => field.name === column.name),
+    sortable: !search || sortableSearchFields.has(column.name),
+    ...(transaction && {
+      align: column.def.type === 'money' ? 'right' : 'left',
+      className:
+        transaction.header.counterparty === column.name
+          ? 'smrt-record-list__counterparty'
+          : undefined,
+    }),
   }));
   if (!fields.length)
     fields.push({ id: recordColumnId, label: singularLabel(info.label) });
-  if (picker || canUpdate || canDelete) {
+  if (picker || canUpdate || canDelete || locked.size > 0) {
     fields.push({
       id: actionsColumnId,
       label: shellT(ShellM['app_shell.record_list.actions']),
@@ -159,17 +190,19 @@ function changeTable(next: DataTableViewState, command: DataTableCommand) {
     const requested = next.sorting.find(
       (rule) => rule.columnId === command.columnId,
     );
-    if (search) onSearchViewChange?.(1, requested);
-    else browseSort = requested;
+    if (search || transaction) onSearchViewChange?.(1, requested);
+    else localSort = requested;
   } else if (search && command.type === 'setPage') {
     onSearchViewChange?.(next.page, search.sort);
   }
 }
 
 function recordHref(row: RecordRow) {
-  return picker
-    ? prefilledNewHref(picker.model, picker.parentField, row.id)
-    : `${base}/${encodeURIComponent(row.id)}`;
+  if (picker) return prefilledNewHref(picker.model, picker.parentField, row.id);
+  const href = `${base}/${encodeURIComponent(row.id)}`;
+  return returnTo && returnTo !== base
+    ? `${href}?returnTo=${encodeURIComponent(returnTo)}`
+    : href;
 }
 
 let target: RecordRow | null = $state(null);
@@ -205,8 +238,9 @@ async function confirmDelete() {
   {#if picker}
     {text || recordLabel(info, row)}
   {:else}
+    {@const reference = recordLabel(info, row)}
     <a class="smrt-app-shell__link" href={recordHref(row)} data-smrt-part="link">
-      {text || recordLabel(info, row)}
+      {text || reference}{#if transaction && text && reference !== text}<span class="smrt-record-list__sr-only">{' '}{reference}</span>{/if}
     </a>
   {/if}
 {/snippet}
@@ -216,12 +250,12 @@ async function confirmDelete() {
     <Button variant="secondary" size="sm" href={recordHref(row)} data-smrt-part="trigger">
       {shellT(ShellM['app_shell.experience.choose_record'], { record: recordLabel(info, row) })}
     </Button>
-  {:else if canUpdate}
-    <Button variant="secondary" size="sm" href={recordHref(row)} data-smrt-part="trigger">
-      {shellT(ShellM['app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
+  {:else if locked.has(row.id) || canUpdate}
+    <Button variant={transaction ? 'ghost' : 'secondary'} size="sm" href={recordHref(row)} data-smrt-part="trigger">
+      {shellT(ShellM[locked.has(row.id) ? 'app_shell.record_list.view' : 'app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
     </Button>
   {/if}
-  {#if canDelete}
+  {#if canDelete && !locked.has(row.id)}
   <Button
     variant="danger"
     size="sm"
@@ -249,16 +283,17 @@ async function confirmDelete() {
     <p><strong>{shellT(ShellM['app_shell.record_list.empty'], { label: info.label })}</strong></p>
     {#if canCreate}
       <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM['app_shell.record_list.add_the_first_one_to_get_started'])}</p>
-      <Button href="{base}/new" data-smrt-part="trigger">{shellT(ShellM['app_shell.record_list.new'])} {singularLabel(info.label).toLowerCase()}</Button>
+      <Button href="{base}/new" data-smrt-part="trigger">{createLabel ?? `${shellT(ShellM['app_shell.record_list.new'])} ${singularLabel(info.label).toLowerCase()}`}</Button>
     {/if}
   </div>
 {:else}
-  <div class="smrt-record-list__table">
+  <div class="smrt-record-list__table" class:smrt-record-list__transactions={Boolean(transaction)}>
     <DataTable
       data={search ? rows : sorted}
       columns={tableColumns}
       rowKey="id"
       caption={tableCaption}
+      phoneLayout={transaction ? 'cards' : 'scroll'}
       sortable
       manualSorting
       manualPagination={Boolean(search)}
@@ -269,15 +304,19 @@ async function confirmDelete() {
     >
       {#snippet cell({ column, row })}
         {#if column.id === actionsColumnId}
-          <div class="smrt-record-list__row-actions" data-smrt-part="actions">
-            {@render rowActions(row)}
-          </div>
+          {#if picker || locked.has(row.id) || canUpdate || canDelete}
+            <div class="smrt-record-list__row-actions" data-smrt-part="actions">
+              {@render rowActions(row)}
+            </div>
+          {/if}
         {:else if column.id === recordColumnId}
           {@render recordLink(row)}
         {:else}
           {@const text = cellText(info.fields[column.id], row[column.id], description.models, lookup)}
           {#if column.id === columns[0]?.name}
             {@render recordLink(row, text)}
+          {:else if transaction && info.fields[column.id].type === 'money'}
+            <span class="smrt-record-list__amount">{text || '—'}</span>
           {:else}
             {text}
           {/if}
@@ -322,6 +361,62 @@ async function confirmDelete() {
   .smrt-record-list__table :global([data-smrt-part='cell']),
   .smrt-record-list__table :global([data-smrt-part='sort']) {
     overflow-wrap: normal;
+  }
+
+  .smrt-record-list__transactions :global([data-smrt-part='cell']),
+  .smrt-record-list__transactions :global([data-smrt-part='sort']) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .smrt-record-list__amount {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 48rem) {
+    /* Keep the existing sort buttons visible and focusable above the cards. */
+    .smrt-record-list__transactions :global(.smrt-data-table__head) {
+      display: block;
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      clip: auto;
+      white-space: normal;
+    }
+
+    .smrt-record-list__transactions :global(.smrt-data-table__row--header) {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .smrt-record-list__transactions :global([data-smrt-part='sort']) {
+      min-block-size: var(--smrt-control-target-min, 2.75rem);
+    }
+
+    .smrt-record-list__transactions :global(th:not(.smrt-data-table__cell--sortable)) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .smrt-record-list__transactions :global(tbody .smrt-data-table__row) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--smrt-spacing-sm);
+    }
+
+    .smrt-record-list__transactions :global(td.smrt-record-list__counterparty),
+    .smrt-record-list__transactions :global(td:has([data-smrt-part='actions'])) {
+      grid-column: 1 / -1;
+    }
+
+    .smrt-record-list__transactions :global(td:has([data-smrt-part='actions'])::before) {
+      display: none;
+    }
   }
 
   .smrt-record-list__row-actions {

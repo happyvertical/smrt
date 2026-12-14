@@ -8,6 +8,8 @@ import {
   loadError,
   principalOfCaller,
 } from '#lib/server/http.js';
+import { protectedSaleLocked } from '#lib/server/sale-record-locks.js';
+import { readTransactionDocument } from '#lib/server/transactions.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { recordLabel } from '#lib/ui/fields.js';
 import {
@@ -19,6 +21,7 @@ import {
   needOwner,
 } from '#lib/ui/load.js';
 import { modelHref } from '#lib/ui/menu.js';
+import { recordReturnHref } from '#lib/ui/record-return.js';
 import {
   columnReferenceModels,
   relatedColumnsFor,
@@ -90,34 +93,31 @@ export const load: PageServerLoad = async (event) => {
   if (!Object.hasOwn(description.models, params.model)) redirect(303, '/');
   const info = needModel(description, params.model);
   await assertNativeRecordId(params.id, event);
-  const [record, references] = await Promise.all([
+  const host = await hostFor(description.mode);
+  const [record, references, transaction] = await Promise.all([
     loadApi<RecordRow>(
       fetch,
       `/api/shell/records/${encodeURIComponent(params.model)}/${encodeURIComponent(params.id)}`,
       description.mode,
     ),
     loadReferences(fetch, info.fields, description.models, description.mode),
+    readTransactionDocument(host, who, params.model, params.id),
   ]);
   const posting = description.salePosting;
-  const saleId =
-    posting?.line.model === params.model ? record[posting.line.sale] : null;
-  const sale =
-    typeof saleId === 'string' && posting
-      ? await loadApi<RecordRow>(
-          fetch,
-          `/api/shell/records/${encodeURIComponent(posting.sale.model)}/${encodeURIComponent(saleId)}`,
-          description.mode,
-        )
-      : posting?.sale.model === params.model
-        ? record
-        : null;
-  const saleLocked = Boolean(
-    sale && posting && sale[posting.sale.gross] != null,
+  const saleLocked =
+    (host.def.salePosting?.sale.model === params.model ||
+      host.def.salePosting?.line.model === params.model) &&
+    (await protectedSaleLocked(
+      host,
+      await principalOfCaller(who, host.def),
+      params.model,
+      record,
+    ));
+  // Other relationships retain their ordinary bounded browse previews. The
+  // transaction's line items have their own exact, authorized document read.
+  const relations = reverseRelations(description.models, params.model).filter(
+    ({ key }) => key !== transaction?.lineRelationKey,
   );
-  // One level only: the records that link to this one, never theirs. The
-  // routes check the owner and name the copy; counts come from the same
-  // filtered records route the table uses.
-  const relations = reverseRelations(description.models, params.model);
   const [referenceLinks, related] = await Promise.all([
     resolveReferenceLinks(who, info, record, description.models),
     Promise.all(
@@ -193,5 +193,10 @@ export const load: PageServerLoad = async (event) => {
     referenceLinks,
     related,
     relatedReferences,
+    transaction,
+    returnTo: recordReturnHref(
+      params.model,
+      event.url.searchParams.get('returnTo'),
+    ),
   };
 };

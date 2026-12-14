@@ -98,6 +98,39 @@ export const spanishMessages = {
   'app_shell.sale.stock_limit':
     'Este selector muestra los primeros {count} productos.',
   'app_shell.sale.posted': 'Venta registrada',
+  'app_shell.transaction_detail.draft_sale': 'Venta en borrador',
+  'app_shell.transaction_detail.organization': 'Organización',
+  'app_shell.transaction_detail.address': 'Dirección',
+  'app_shell.transaction_detail.due_date': 'Fecha de vencimiento',
+  'app_shell.transaction_detail.terms': 'Condiciones',
+  'app_shell.transaction_detail.items': 'Artículos',
+  'app_shell.transaction_detail.item_unit': 'Artículo / unidad',
+  'app_shell.transaction_detail.quantity': 'Cant.',
+  'app_shell.transaction_detail.unit_price': 'Precio unitario',
+  'app_shell.transaction_detail.amount': 'Importe',
+  'app_shell.transaction_detail.product': 'Ver producto',
+  'app_shell.transaction_detail.product_for': 'Ver producto para {item}',
+  'app_shell.transaction_detail.line': 'Ver detalles de la línea',
+  'app_shell.transaction_detail.line_for': 'Ver detalles de la línea de {item}',
+  'app_shell.transaction_detail.lines_unavailable':
+    'Los artículos no están disponibles.',
+  'app_shell.transaction_detail.too_many_lines':
+    'Hay demasiados artículos para mostrar la lista completa aquí.',
+  'app_shell.transaction_detail.no_items': 'Todavía no hay artículos.',
+  'app_shell.transaction_detail.subtotal': 'Subtotal',
+  'app_shell.transaction_detail.discount': 'Descuento',
+  'app_shell.transaction_detail.tax': 'Impuestos',
+  'app_shell.transaction_detail.total': 'Total',
+  'app_shell.transaction_detail.totals_mismatch':
+    'El total registrado difiere de los importes mostrados.',
+  'app_shell.transaction_detail.archived_sale': 'Venta histórica importada.',
+  'app_shell.transaction_detail.back': 'Volver a {model}',
+  'app_shell.transaction_detail.open_sale': 'Abrir resumen de venta imprimible',
+  'app_shell.transaction_detail.open_invoice': 'Abrir factura imprimible',
+  'app_shell.transaction_detail.open_purchase_order':
+    'Abrir orden de compra imprimible',
+  'app_shell.transaction_detail.open_order': 'Abrir pedido imprimible',
+  'app_shell.transaction_detail.prepare_invoice': 'Preparar factura',
   'app_shell.workbook_sales.title': 'Ventas e inventario',
   'app_shell.workbook_sales.summary':
     'La aplicación comenzará con {stock} registros de existencias y {history} filas de ventas históricas por un total de {total}.',
@@ -484,6 +517,7 @@ export const spanishMessages = {
   'app_shell.record_list.ask_to_delete': 'Solicitar eliminación',
   'app_shell.record_list.actions': 'Acciones',
   'app_shell.record_list.edit': 'Editar',
+  'app_shell.record_list.view': 'Ver',
   'app_shell.record_list.newest_first': 'más recientes primero',
   'app_shell.record_list.new': 'Nuevo',
   'app_shell.record_list.add_the_first_one_to_get_started':

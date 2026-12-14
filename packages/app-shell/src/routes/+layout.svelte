@@ -259,7 +259,11 @@ onMount(() => {
   colorSchemeToggle={false}
   edgeToggles={{ left: true, bottom: data.hideFooterByDefault }}
   config={{
-    left: { initial: 'collapsed' },
+    left: {
+      initial: (data.description?.transactions?.length || data.description?.salePosting)
+        ? 'expanded'
+        : 'collapsed',
+    },
     bottom: { visibleByDefault: !data.hideFooterByDefault },
   }}
   sidebarFooterDivider={false}

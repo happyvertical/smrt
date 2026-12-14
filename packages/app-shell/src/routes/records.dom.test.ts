@@ -182,6 +182,134 @@ describe('record list search', () => {
     );
   });
 
+  it('keeps transaction facts, URL sorting and the return view in phone cards', async () => {
+    const app = description('live');
+    app.models.Ledger = {
+      ...app.models.Customer,
+      label: 'Sales',
+      className: 'Ledger',
+      fields: {
+        taxMemo: { type: 'text' },
+        extraOne: { type: 'text' },
+        extraTwo: { type: 'text' },
+        extraThree: { type: 'text' },
+        extraFour: { type: 'text' },
+        entryId: { type: 'text', label: 'Reference' },
+        account: { type: 'text', label: 'Buyer' },
+        soldOn: { type: 'date', label: 'Date' },
+        settled: {
+          type: 'money',
+          label: 'Total',
+          money: { currency: 'CAD', scale: 2 },
+        },
+      },
+      titleField: 'entryId',
+      ownFields: ['account', 'entryId'],
+    };
+    app.transactions = [
+      {
+        kind: 'sale',
+        model: 'Ledger',
+        header: {
+          counterparty: 'account',
+          date: 'soldOn',
+          total: 'settled',
+          reference: 'entryId',
+        },
+        lines: {
+          model: 'Part',
+          parentField: 'ledger',
+          subject: 'product',
+          quantity: 'quantity',
+          unitPrice: 'price',
+        },
+      },
+    ];
+    const returnTo =
+      '/m/Ledger?searchField=account&q=Juniper%20Kitchen&sort=soldOn%3Aasc&page=2';
+    component = mount(ModelPage, {
+      target: container,
+      props: {
+        data: {
+          description: app,
+          model: 'Ledger',
+          rows: [
+            {
+              id: 'posted',
+              entryId: 'Sale 2',
+              account: 'Juniper Kitchen',
+              soldOn: '2026-08-20',
+              settled: 7200,
+            },
+            {
+              id: 'writable',
+              entryId: 'Sale 3',
+              account: 'Juniper Kitchen',
+              soldOn: '2026-08-21',
+              settled: null,
+            },
+          ],
+          lockedIds: ['posted'],
+          references: {},
+          pathname: '/m/Ledger',
+          returnTo,
+          filter: null,
+          persistent: {},
+          searchForm: {
+            field: 'account',
+            query: 'Juniper Kitchen',
+            sort: 'soldOn:asc',
+          },
+          search: {
+            page: 2,
+            total: 30,
+            sort: { field: 'soldOn', direction: 'asc' },
+          },
+        },
+      } as never,
+    });
+    await tick();
+
+    const table = container.querySelector(
+      '.smrt-data-table__container--phone-cards table',
+    );
+    assert(table);
+    expect(
+      [...table.querySelectorAll('thead th')]
+        .slice(0, 4)
+        .map((header) => header.getAttribute('data-column-id')),
+    ).toEqual(['account', 'soldOn', 'settled', 'entryId']);
+    const [posted, writable] = table.querySelectorAll('tbody tr');
+    expect(posted.textContent).toContain('Juniper Kitchen');
+    expect(posted.textContent).toContain('72.00');
+    expect(posted.textContent).toContain('Sale 2');
+    expect(
+      posted.querySelector('[data-column-id="soldOn"]')?.textContent,
+    ).toContain('2026');
+    expect(posted.querySelector('a')?.getAttribute('href')).toBe(
+      `/m/Ledger/posted?returnTo=${encodeURIComponent(returnTo)}`,
+    );
+    const actions = (row: Element) =>
+      row.querySelector('[data-column-id="$actions"]')?.textContent;
+    expect(actions(posted)).toContain('View');
+    expect(actions(posted)).not.toMatch(/Edit|Delete/);
+    expect(actions(writable)).toMatch(/Edit.*Delete/s);
+    expect(container.querySelector('header')?.textContent).toContain(
+      '30 records',
+    );
+
+    table
+      .querySelector<HTMLButtonElement>('th[data-column-id="settled"] button')
+      ?.click();
+    const href = navigation.goto.mock.calls.at(-1)?.[0];
+    const url = new URL(String(href), 'https://example.test');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      searchField: 'account',
+      q: 'Juniper Kitchen',
+      sort: 'settled:asc',
+    });
+  });
+
   it('keeps capped browse results and local sorting in the shared table', async () => {
     component = mount(ModelPage, {
       target: container,
