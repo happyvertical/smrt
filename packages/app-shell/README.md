@@ -872,6 +872,9 @@ data. When a new import cannot produce a supported design or mapping, you can
 clarify what you need using the saved workbook. Review lists the coordinates of
 isolated worksheet headings that sit outside the data tables. **Discard import**
 removes the draft and stored workbook. Failed proof also removes its draft.
+When a proposal groups historical receipts, **Keep historical rows separate**
+rebuilds it with each source row on its own. Review and apply the new proposal
+when the checks succeed.
 Models keep readable names such as `Customers` and `Orders`; plan fields become
 camelCase (`orderNo`, `unitPrice`, `qty`). Name collisions use numeric suffixes,
 with the resolved names retained in `plan.engineNames`. Hidden `workbookRow` and

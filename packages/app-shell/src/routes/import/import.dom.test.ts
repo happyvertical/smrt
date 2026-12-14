@@ -630,6 +630,57 @@ it.each([
   expect(document.body.textContent).toContain('Resume import');
   expect(document.body.textContent).not.toContain('findings below');
 });
+it('submits the explicit history choice for the current failed revision', async () => {
+  const current: ImportState = {
+    ...ready(),
+    plannerVersion: 2,
+    revision: 'grouped',
+    canKeepHistoryRows: true,
+    status: 'failed',
+    state: 'failed',
+    step: 'binding',
+    reason: 'plan',
+    proof: undefined,
+  };
+  const revised: ImportState = {
+    ...current,
+    revision: 'separate',
+    state: 'running',
+    status: 'running',
+    canKeepHistoryRows: undefined,
+  };
+  const send = vi.fn(async (url: string) =>
+    url === '/api/shell/import/revise'
+      ? Response.json({ ok: true })
+      : Response.json({ import: revised }),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  const choice = [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Keep historical rows separate',
+  );
+  if (!choice) throw new Error('The history recovery choice did not render');
+  choice.click();
+  await vi.waitFor(() => {
+    expect(choice.isConnected).toBe(false);
+    expect(document.body.textContent).toContain('Mapping workbook data');
+  });
+  expect(send).toHaveBeenCalledWith('/api/shell/import/revise', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id: current.id,
+      revision: 'grouped',
+      choice: 'keep-history-rows',
+    }),
+  });
+  expect(document.body.textContent).not.toContain('Apply the import');
+});
+
 it('allows clarification after a new planner refuses a workbook design before review', async () => {
   const current: ImportState = {
     ...ready(),

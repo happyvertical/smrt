@@ -5649,6 +5649,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Inferred',
     },
     {
+      key: 'app_shell.workbook_design.keep_history_rows',
+      locale: 'en',
+      template: 'Keep historical rows separate',
+    },
+    {
       key: 'app_shell.workbook_design.observed',
       locale: 'en',
       template: 'From the workbook',

@@ -64,6 +64,7 @@ export interface ImportState {
   design?: WorkbookDesignReview;
   revision?: string;
   canRequestRevision?: true;
+  canKeepHistoryRows?: true;
   /** New runs track app design and source mapping separately. */
   plannerVersion?: 2;
   id: string;

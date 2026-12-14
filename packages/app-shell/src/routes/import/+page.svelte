@@ -108,9 +108,19 @@ async function refresh() {
 }
 async function revise(event: SubmitEvent) {
   event.preventDefault();
-  if (!current?.revision || !canRevise || busy) return;
   const note = revisionNote.trim();
-  if (!note || note.length > 2000) return;
+  if (!canRevise || !note || note.length > 2000) return;
+  await requestRevision({ note });
+}
+async function requestRevision(
+  change: { note: string } | { choice: 'keep-history-rows' },
+) {
+  if (
+    !current?.revision ||
+    busy ||
+    ('choice' in change && !current.canKeepHistoryRows)
+  )
+    return;
   busy = true;
   revising = true;
   error = '';
@@ -122,7 +132,7 @@ async function revise(event: SubmitEvent) {
       body: JSON.stringify({
         id: current.id,
         revision: current.revision,
-        note,
+        ...change,
       }),
     });
     if (!response.ok) {
@@ -134,7 +144,7 @@ async function revise(event: SubmitEvent) {
           : ShellM['app_shell.workbook_design.revision_failed'];
     } else {
       current = undefined;
-      revisionNote = '';
+      if ('note' in change) revisionNote = '';
     }
     await Promise.all([refresh(), invalidate(DEPENDS.changes)]);
   } catch {
@@ -229,6 +239,11 @@ async function action(name: string) {
   }
 }
 </script>
+{#snippet keepHistoryRows()}
+  {#if current?.canKeepHistoryRows && current.revision}
+    <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={() => requestRevision({ choice: 'keep-history-rows' })}>{shellT(ShellM['app_shell.workbook_design.keep_history_rows'])}</button>
+  {/if}
+{/snippet}
 <svelte:head><title>{shellT(ShellM["app_shell.page.import_a_workbook"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
@@ -243,6 +258,7 @@ async function action(name: string) {
         {#if review}
           {#if !revising}<a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>{/if}
           <Button disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
+          {@render keepHistoryRows()}
           <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
         {:else}
           <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action(current?.state === 'stopped' ? 'resume' : 'stop')}>{current?.state === 'stopped' ? shellT(ShellM["app_shell.page.resume_import"]) : shellT(ShellM["app_shell.page.pause_import"])}</button>
@@ -264,6 +280,7 @@ async function action(name: string) {
         {#if currentNote === undefined}<p>{shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"])}</p>{/if}
         {#if current.noteReason === 'engine_auth' || current.noteReason === 'engine_setup' || current.noteReason === 'restart_failed'}<a href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
         <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
+        {@render keepHistoryRows()}
         <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
       {:else if current.status === 'failed' && current.findings?.length}<p>{shellT(ShellM["app_shell.page.correct_the_workbook_using_the_findings_below_then_choose_the_corrected_fil"])}</p>{/if}
     {/if}

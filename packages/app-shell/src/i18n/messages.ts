@@ -1,6 +1,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
   'app_shell.workbook_design.title': 'Proposed app',
+  'app_shell.workbook_design.keep_history_rows':
+    'Keep historical rows separate',
   'app_shell.workbook_design.designing': 'Designing your app',
   'app_shell.workbook_design.binding': 'Mapping workbook data',
   'app_shell.workbook_design.previous':
