@@ -1,7 +1,10 @@
-import { guarded, json, ownerOf } from '#lib/server/http.js';
+import { guarded, json, ownerOf, readJson } from '#lib/server/http.js';
 import { shellImports } from '#lib/server/import-runtime.js';
 import type { RequestHandler } from './$types';
 export const POST: RequestHandler = guarded(async (event) => {
   const owner = await ownerOf(event);
-  return json(await (await shellImports()).action(owner, event.params.action));
+  const action = event.params.action;
+  const input =
+    action === 'revise' ? await readJson(event.request, 14_000) : undefined;
+  return json(await (await shellImports()).action(owner, action, input));
 });

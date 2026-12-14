@@ -28,6 +28,7 @@ import {
   STRUCTURAL_COMMANDS,
 } from '../../engine/index.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
+import { AppImportCollection } from '../objects/AppImport.ts';
 import {
   type ChangeBatch,
   ChangeBatchCollection,
@@ -1304,6 +1305,43 @@ export function recordImportCommand(
 /** Resolves once every change to the batch queued so far is finished (a rebuild included). */
 export const settled = (): Promise<void> => serial(async () => {});
 
+/** The short import review transition uses the same queue as both Apply checks. */
+export function serializeWorkbookReview<T>(
+  owner: Principal,
+  transition: () => Promise<T>,
+): Promise<T> {
+  return runAs(owner, () => serial(transition));
+}
+
+/** Call inside serializeWorkbookReview, before abandoning a reviewed copy. */
+export async function workbookReviewBatch(
+  owner: Principal,
+  importId: string,
+  draftId: string,
+): Promise<ChangeBatch | null> {
+  if ((await getDraftSlot())?.id !== draftId) return null;
+  const batch = await syncBatch(owner);
+  if (!batch || batch.draftId !== draftId) return null;
+  if (
+    (await cardsOf(batch.id as string)).some(
+      (card) =>
+        card.source !== 'import' || card.cardGroup !== `import:${importId}`,
+    )
+  )
+    throw new EngineError(
+      'Other changes are waiting with this workbook. Review those changes before revising the import.',
+      'refused',
+      { reason: 'unrelated_changes' },
+    );
+  return batch;
+}
+
+/** Call inside serializeWorkbookReview once the new revision is durable. */
+export async function discardWorkbookReview(batch: ChangeBatch): Promise<void> {
+  await discardNow(batch.draftId);
+  await retireBatch(batch);
+}
+
 /**
  * Run `commands` as ONE card on the working copy. A tail append executes
  * incrementally (no rebuild). A command that does not apply is refused and no
@@ -1909,7 +1947,7 @@ const MAX_COMMENTS = 40;
  * a known STRUCTURAL command that is not a History command. An unknown type is
  * refused here (`isStructuralCommand` would call it structural). Returns a
  * clean JSON copy with no `approved` key; the engine validates the rest when
- * the card is replayed.
+ * the card is replayed. Workbook experience comes through the import compiler.
  */
 export function cleanCardCommand(value: unknown): Command {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -1919,6 +1957,7 @@ export function cleanCardCommand(value: unknown): Command {
     typeof type !== 'string' ||
     !Object.hasOwn(STRUCTURAL_COMMANDS, type) ||
     STRUCTURAL_COMMANDS[type as keyof typeof STRUCTURAL_COMMANDS] !== true ||
+    type === 'setAppExperience' ||
     MAINTENANCE.has(type)
   )
     throw new EngineError('that kind of change cannot be made here', 'refused');
@@ -2353,6 +2392,8 @@ export interface ApplyAction {
   digest: string;
   /** The engine's `replayDigest`, passed to `publishDraft` as its `expect`. */
   engineDigest: string;
+  /** The exact workbook revisions represented by the active cards. */
+  importRevisions?: Record<string, string>;
   /** Only Welcome's automatic Apply is bound to the still-current setup choice. */
   welcomeAttempt?: string;
 }
@@ -2421,6 +2462,39 @@ const REVIEW_AGAIN = (): EngineError =>
     { reason: 'changed' },
   );
 
+async function currentImportRevisions(
+  owner: Principal,
+  draftId: string,
+  active: ChangeCard[],
+): Promise<Record<string, string> | undefined> {
+  const ids = new Set(
+    active.flatMap((card) =>
+      card.source === 'import' && card.cardGroup.startsWith('import:')
+        ? [card.cardGroup.slice('import:'.length)]
+        : [],
+    ),
+  );
+  if (!ids.size) return;
+  await requireLocalProfile('Workbook import');
+  const imports = await AppImportCollection.create({ db: await getShellDb() });
+  const revisions: [string, string][] = [];
+  for (const id of ids) {
+    const row = await imports.get(id);
+    if (
+      !row ||
+      row.ownerId !== owner.id ||
+      row.tenantId !== owner.tenantId ||
+      row.draftId !== draftId ||
+      row.status !== 'review'
+    )
+      throw REVIEW_AGAIN();
+    const { revision } = readObject(row.detail);
+    if (typeof revision === 'string' && revision)
+      revisions.push([id, revision]);
+  }
+  return revisions.length ? Object.fromEntries(revisions) : undefined;
+}
+
 /**
  * Must run inside the same changes queue as finishOnboarding. Manual Apply is
  * independent of which Welcome choice the owner made.
@@ -2484,6 +2558,11 @@ export function requestApply(
       checkGeneration(batch, opts.generation);
       const host = await workingCopy(batch, owner);
       const { check, digest, active } = await freshCheck(batch, owner, host);
+      const importRevisions = await currentImportRevisions(
+        owner,
+        batch.draftId,
+        active,
+      );
       await assertCurrentWelcomeApply(owner, welcomeAttempt, active);
       if (digest !== expect) {
         // Keep what the fresh check found, so the next state read shows the
@@ -2529,6 +2608,7 @@ export function requestApply(
         generation: Number(batch.generation),
         digest,
         engineDigest: check.engineDigest as string,
+        ...(importRevisions ? { importRevisions } : {}),
         ...(welcomeAttempt === undefined ? {} : { welcomeAttempt }),
       };
       const n = active.length;
@@ -2576,6 +2656,7 @@ async function importPublication(
         command?.type === 'defineSalePosting'
           ? command.definition?.sale?.model
           : undefined,
+      experience: command?.type === 'setAppExperience' || undefined,
     });
     imports.set(id, cards);
   }
@@ -2588,6 +2669,7 @@ async function importPublication(
     generation: action.generation,
     digest: action.digest,
     engineDigest: check.engineDigest,
+    revisions: action.importRevisions,
     versions: check.preview.versions.map(({ draftVersion, version }) => ({
       draftVersion,
       version,
@@ -2624,9 +2706,20 @@ export function applyApproved(
           'refused',
         );
       if (Number(batch.generation) !== action.generation) throw REVIEW_AGAIN();
+      if (batch.status === 'held') throw REVIEW_AGAIN();
       const host = await workingCopy(batch, owner);
       const { check, digest, active } = await freshCheck(batch, owner, host);
-      if (digest !== action.digest) throw REVIEW_AGAIN();
+      const revisions = await currentImportRevisions(
+        owner,
+        batch.draftId,
+        active,
+      );
+      if (
+        digest !== action.digest ||
+        check.engineDigest !== action.engineDigest ||
+        JSON.stringify(revisions) !== JSON.stringify(action.importRevisions)
+      )
+        throw REVIEW_AGAIN();
       await assertCurrentWelcomeApply(owner, action.welcomeAttempt, active);
       scheduler.cancel(batch.id as string);
       const result = await publishApproved(

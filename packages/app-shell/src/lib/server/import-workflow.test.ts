@@ -44,17 +44,19 @@ import {
   importFieldName,
   importModelName,
 } from '../../engine/import-target.ts';
+import type { WorkbookDesign } from '../../engine/workbook-design.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { AppImport, AppImportCollection } from '../objects/AppImport.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
-import { applyOwnBatch } from './approvals.ts';
+import { applyOwnBatch, decideApproval } from './approvals.ts';
 import { runCommand } from './builder.ts';
 import {
   changesState,
   flushChecks,
   removeChangeCard,
+  requestApply,
   restoreChangeCard,
 } from './changes.ts';
 import { CHATGPT_ASSISTANT_CLASS, setChatGPTConnection } from './chatgpt.ts';
@@ -153,10 +155,11 @@ const hold = () =>
     release = resolve;
     wake();
   });
-const install = () =>
+const install = (allowLegacyPlans = true) =>
   createShellImportService({
     db: h.db,
     root: h.dir,
+    allowLegacyPlans: allowLegacyPlans || undefined,
     ready: async () => {},
     assistant: {
       engine: async () => testEngine,
@@ -652,7 +655,11 @@ it.each([
   });
   setInferenceResolver({ resolve });
   service.dispose();
-  service = createShellImportService({ db: h.db, root: h.dir });
+  service = createShellImportService({
+    db: h.db,
+    root: h.dir,
+    allowLegacyPlans: true,
+  });
   const run = await service.start(h.owner, await request());
   resolve.mockClear();
   const childId = async () => {
@@ -1640,6 +1647,303 @@ it('repairs a crash between job admission and saving the import run id with idem
   await worker();
   expect((await end()).state).toBe('done');
   expect(calls).toBe(1);
+});
+
+function designedOrders(
+  label = 'Find customers',
+): ImportPlan & { design: WorkbookDesign } {
+  return {
+    ...businessWorkbook().plan,
+    design: {
+      version: 1,
+      goal: 'Look up customers and their orders',
+      activities: [
+        {
+          label: 'Orders include customers',
+          evidence: [{ table: 'orders', field: 'customer' }],
+          status: 'observed',
+        },
+      ],
+      questions: [],
+      models: [
+        { table: 'customers', role: 'primary', visibility: 'visible' },
+        { table: 'orders', role: 'history', visibility: 'supporting' },
+      ],
+      tasks: [
+        { key: 'find_customers', label, kind: 'browse', table: 'customers' },
+      ],
+      history: { kind: 'rows' },
+    },
+  };
+}
+
+async function designedReview() {
+  service.dispose();
+  service = install(false);
+  answer = () => designedOrders();
+  await service.start(h.owner, await request());
+  await worker();
+  const review = await end();
+  expect(review).toMatchObject({
+    status: 'review',
+    revision: expect.any(String),
+  });
+  return {
+    id: review.id,
+    revision: review.revision,
+    note: 'Call it Search customers',
+  };
+}
+
+async function digestToApply() {
+  await runAs(h.owner, () => changesState());
+  await flushChecks();
+  const state = await runAs(h.owner, () => changesState());
+  expect(state.digest).toBeTruthy();
+  return state.digest;
+}
+
+it('requires a design on new uploads and repairs an otherwise valid legacy plan', async () => {
+  service.dispose();
+  service = install(false);
+  answer = (index) =>
+    index === 0 ? businessWorkbook().plan : designedOrders();
+  await service.start(h.owner, await request());
+  await worker();
+  expect(await end()).toMatchObject({
+    status: 'review',
+    design: { design: { version: 1 } },
+  });
+  expect(calls).toBe(2);
+  expect(texts[0]).toContain('"required":["version","tables","design"]');
+  expect(texts[1]).toContain('Return a complete workbook design');
+});
+
+it('admits a revision before inference, fences a stale Apply and poll, and persists the newly applied design', async () => {
+  const input = await designedReview();
+  const digest = await digestToApply();
+  const pending = await runAs(h.owner, () => requestApply(digest, h.owner.id));
+  const imports = await AppImportCollection.create({ db: h.db });
+  const [row] = await imports.list();
+  const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+  const sourceDigest = createHash('sha256')
+    .update(readFileSync(source))
+    .digest('hex');
+  const readStarted = Promise.withResolvers<void>();
+  const finishRead = Promise.withResolvers<void>();
+  const list = AppImportCollection.prototype.list;
+  vi.spyOn(AppImportCollection.prototype, 'list').mockImplementationOnce(
+    async function (
+      this: AppImportCollection,
+      ...args: Parameters<typeof list>
+    ) {
+      const result = await list.apply(this, args);
+      readStarted.resolve();
+      await finishRead.promise;
+      return result;
+    },
+  );
+  const oldPoll = service.current(h.owner);
+  await readStarted.promise;
+  answer = async () => {
+    await hold();
+    return designedOrders('Search customers');
+  };
+  try {
+    expect(await service.action(h.owner, 'revise', input)).toEqual({
+      ok: true,
+    });
+    await until(async () => !!release);
+  } finally {
+    finishRead.resolve();
+  }
+  expect(await oldPoll).toMatchObject({
+    status: 'running',
+    revision: expect.any(String),
+  });
+  expect((await oldPoll)?.revision).not.toBe(input.revision);
+  expect((await oldPoll)?.proof).toBeUndefined();
+  expect(texts.at(-1)).toContain(JSON.stringify(input.note));
+  expect(texts.at(-1)).toContain('Find customers');
+  expect(
+    await runAs(h.owner, () =>
+      decideApproval(pending.approvalId, true, h.owner),
+    ),
+  ).toMatchObject({ status: 'failed' });
+  expect((await getHost()).def.models).toEqual({});
+  expect(existsSync(source)).toBe(true);
+  release?.();
+  const revised = await end();
+  expect(revised).toMatchObject({
+    status: 'review',
+    design: { design: { tasks: [{ label: 'Search customers' }] } },
+  });
+  expect(revised.revision).not.toBe(input.revision);
+  const revisedDigest = await digestToApply();
+  expect(
+    await runAs(h.owner, () => applyOwnBatch(revisedDigest)),
+  ).toMatchObject({ status: 'approved' });
+
+  for (const runner of runners) await runner.stop();
+  service.dispose();
+  await closeHost();
+  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+  service = install();
+  await service.recover();
+  expect((await getHost()).def.experience?.tasks).toMatchObject([
+    { label: 'Search customers' },
+  ]);
+  const receipt = await (
+    await AppApprovedImportCollection.create({ db: h.db })
+  ).get(row.id as string);
+  const mapping = JSON.parse(receipt?.mapping ?? '{}');
+  expect(mapping).toMatchObject({
+    revision: revised.revision,
+    source: { digest: sourceDigest },
+    design: {
+      cardId: expect.any(String),
+      experience: { tasks: [{ label: 'Search customers' }] },
+    },
+  });
+  expect(mapping.publication.cards).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: mapping.design.cardId }),
+    ]),
+  );
+  expect(receipt?.mapping).not.toContain(input.note);
+  expect(existsSync(source)).toBe(false);
+});
+
+it('refuses revision after Apply has entered publication and preserves the published result', async () => {
+  const input = await designedReview();
+  const digest = await digestToApply();
+  const live = await getHost();
+  const publish = live.publishDraft.bind(live);
+  vi.spyOn(live, 'publishDraft').mockImplementationOnce(async (...args) => {
+    await hold();
+    return publish(...args);
+  });
+  const applying = runAs(h.owner, () => applyOwnBatch(digest));
+  await until(async () => !!release);
+  const revising = expect(
+    service.action(h.owner, 'revise', input),
+  ).rejects.toMatchObject({ details: { reason: 'changed' } });
+  release?.();
+  await revising;
+  expect(await applying).toMatchObject({ status: 'approved' });
+  expect(await service.current(h.owner)).toMatchObject({
+    status: 'published',
+    revision: input.revision,
+  });
+  expect(calls).toBe(1);
+});
+
+it('reopens a durable revision admission and retains the upload after a failed proposal', async () => {
+  const input = await designedReview();
+  const imports = await AppImportCollection.create({ db: h.db });
+  const [row] = await imports.list();
+  const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+  const detail = JSON.parse(row.detail);
+  const revision = randomUUID();
+  row.status = 'running';
+  row.stage = 'planning';
+  row.detail = JSON.stringify({
+    ...detail,
+    revision,
+    design: undefined,
+    plan: undefined,
+    proof: undefined,
+    revisionAdmission: true,
+    revisionInput: {
+      prior: detail.design,
+      note: input.note,
+      sourceDigest: detail.sourceDigest,
+    },
+  });
+  await row.save();
+  for (const runner of runners) await runner.stop();
+  service.dispose();
+  await closeHost();
+  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+  service = install();
+  answer = () => businessWorkbook().plan; // Valid legacy mapping, missing the required revised design.
+  await service.recover();
+  await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({ status: 'failed', reason: 'plan', revision });
+  expect(failed.design?.design.tasks[0].label).toBe('Find customers');
+  expect(existsSync(source)).toBe(true);
+  expect(await getDraftSlot()).toBeNull();
+  expect((await getHost()).def.models).toEqual({});
+
+  answer = () => designedOrders('Search customers');
+  await service.action(h.owner, 'revise', {
+    id: failed.id,
+    revision,
+    note: input.note,
+  });
+  expect(await end()).toMatchObject({
+    status: 'review',
+    design: { design: { tasks: [{ label: 'Search customers' }] } },
+  });
+});
+
+it('rejects a late revision result after Cancel and denies nonowner revision requests', async () => {
+  const input = await designedReview();
+  const route = await import(
+    '../../routes/api/shell/import/[action]/+server.ts'
+  );
+  const post = (
+    owner: typeof h.owner,
+    origin = 'http://shell',
+    body = input,
+  ) => {
+    const url = new URL('http://shell/api/shell/import/revise');
+    return route.POST({
+      request: new Request(url, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      url,
+      locals: {
+        user: { id: owner.id },
+        tenantId: owner.tenantId,
+        permissions: [],
+      },
+      params: { action: 'revise' },
+    } as never);
+  };
+  expect((await post(h.member)).status).toBe(403);
+  expect((await post({ ...h.owner, tenantId: 'another-tenant' })).status).toBe(
+    403,
+  );
+  expect((await post(h.owner, 'http://elsewhere')).status).toBe(403);
+  expect(
+    (await post(h.owner, 'http://shell', { ...input, note: 'x'.repeat(2001) }))
+      .status,
+  ).toBe(400);
+  const stale = await post(h.owner, 'http://shell', {
+    ...input,
+    revision: randomUUID(),
+  });
+  expect(await stale.json()).toMatchObject({ reason: 'changed' });
+  expect(stale.status).toBe(409);
+
+  answer = async () => {
+    await hold();
+    return designedOrders('Search customers');
+  };
+  expect((await post(h.owner)).status).toBe(200);
+  await until(async () => !!release);
+  await service.action(h.owner, 'cancel');
+  release?.();
+  await until(async () =>
+    runners.every((runner) => runner.activeJobCount() === 0),
+  );
+  expect(await end()).toMatchObject({ status: 'cancelled' });
+  expect(await getDraftSlot()).toBeNull();
+  expect((await getHost()).def.models).toEqual({});
 });
 it('never discards an unrelated draft if it opens while an import job is still pending', async () => {
   await service.start(h.owner, await request());

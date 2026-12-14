@@ -10,6 +10,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { snake, tableFor } from '../../engine/definition.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
 import type { PublishPreview, VersionRecord } from '../../engine/index.ts';
+import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
 import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
 import { AppImportCollection } from '../objects/AppImport.ts';
 import type { Principal } from './owner.ts';
@@ -53,6 +54,8 @@ interface ImportProofDetail {
   proof?: { ok?: boolean };
   plan?: RetainedImportPlan;
   proposal?: { recipeRefs?: WorkbookRecipeRef[] };
+  revision?: string;
+  design?: WorkbookDesignReview;
 }
 
 interface ImportCard {
@@ -62,6 +65,7 @@ interface ImportCard {
   model?: string;
   report?: string;
   postingModel?: string;
+  experience?: boolean;
 }
 
 export interface ImportPublication {
@@ -70,6 +74,7 @@ export interface ImportPublication {
   generation: number;
   digest: string;
   engineDigest: string;
+  revisions?: Record<string, string>;
   versions: Pick<
     PublishPreview['versions'][number],
     'draftVersion' | 'version'
@@ -150,11 +155,20 @@ export async function saveApprovedImports(
       row.status !== 'review'
     )
       throw inconsistent();
-    const { sourceDigest, sourceSchemas, proof, plan, proposal } = JSON.parse(
-      row.detail,
-    ) as ImportProofDetail;
+    const {
+      sourceDigest,
+      sourceSchemas,
+      proof,
+      plan,
+      proposal,
+      revision,
+      design,
+    } = JSON.parse(row.detail) as ImportProofDetail;
+    if (revision !== publication.revisions?.[id] || (revision && !design))
+      throw inconsistent();
     // Older waiting imports predate source descriptors and can still publish.
-    if (sourceDigest === undefined && sourceSchemas === undefined) continue;
+    if (!revision && sourceDigest === undefined && sourceSchemas === undefined)
+      continue;
     if (
       !sourceDigest ||
       !SHA256.test(sourceDigest) ||
@@ -216,10 +230,25 @@ export async function saveApprovedImports(
       if (!version?.definition.reports?.[name]) throw inconsistent();
       return [{ key, engine: { report: name, version: version.version } }];
     });
+    const experienceCard = cards.find((card) => card.experience);
+    const experienceVersion = experienceCard
+      ? applied.get(experienceCard)?.at(-1)
+      : undefined;
+    const experience = experienceVersion?.definition.experience;
+    if (experienceCard && (!design || !experience)) throw inconsistent();
     const mapping = JSON.stringify({
       format: 1,
       planVersion: checked.version,
       source: { type: 'xlsx', digest: sourceDigest },
+      revision,
+      design: experienceCard &&
+        design && {
+          proposal: design.design,
+          history: design.history,
+          experience: records.at(-1)?.definition.experience,
+          cardId: experienceCard.id,
+          version: experienceVersion?.version,
+        },
       tables,
       reports,
       recipeRefs: approvedRecipes(proposal?.recipeRefs, cards),

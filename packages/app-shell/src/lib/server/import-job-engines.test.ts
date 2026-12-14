@@ -121,6 +121,7 @@ async function setup(engine: 'codex' | 'claude-code' | 'chatgpt') {
   service = createShellImportService({
     db: local.db,
     root: local.paths.root,
+    allowLegacyPlans: true,
     assistant: {
       origin: async () =>
         (await readOriginFile(runtime.applicationStateRoot()))?.origin,

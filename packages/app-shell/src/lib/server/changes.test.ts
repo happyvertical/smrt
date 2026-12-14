@@ -22,6 +22,7 @@ import {
   type AfterChecksInfo,
   addChangeCard,
   changesState,
+  cleanCardCommand,
   configureChecks,
   discardChanges,
   editChangeCard,
@@ -79,6 +80,19 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   if ((await state()).batchId) await asOwner(() => discardChanges());
+});
+
+it('reserves workbook landing commands for the import compiler', () => {
+  expect(() => cleanCardCommand({ type: 'setAppExperience' })).toThrow(
+    'that kind of change cannot be made here',
+  );
+  const command = {
+    type: 'addField',
+    model: 'Chore',
+    name: 'note',
+    field: { type: 'text' },
+  };
+  expect(cleanCardCommand(command)).toEqual(command);
 });
 
 it.each([

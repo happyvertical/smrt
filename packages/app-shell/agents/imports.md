@@ -3,6 +3,11 @@
 `/import` uploads raw `.xlsx` bytes to owner-only `POST /api/shell/import`.
 `GET` polls; `POST /api/shell/import/stop|resume|retry|cancel|discard` controls the
 current owner's import. All routes use `ownerOf` (same-origin for writes).
+`POST /api/shell/import/revise` accepts JSON `{ id, revision, note }` from the
+owner's design review. The `id` is the displayed workflow run, `revision` is
+its workbook review identity, and `note` is 1–2,000 characters after trimming.
+The response is `{ ok: true }` when planning has been queued or a 409 with
+`reason: 'changed'` when that review has since changed.
 `GET /api/shell/import/preview?table=<plan key>&limit=` reads only its review draft,
 ordered by workbook row (NULLs last, id tie-break), with record-page labels resolved by id.
 The streamed byte ceiling is `IMPORT_MAX_BYTES` (25 MiB). The adapter-node
@@ -33,8 +38,9 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   The runtime state-root origin file supplies the current desktop address;
   the upload origin is retained privately in the existing import JSON as the
   development fallback across job recovery.
-  The JSON schema belongs to spreadsheets, and `validatePlan` remains the
-  semantic authority. `checkPlan` errors repeat at most three times with bounded
+  The mapping schema belongs to spreadsheets, and `validatePlan` remains the
+  semantic authority for mappings. The shell validates the design companion.
+  `checkPlan` errors repeat at most three times with bounded
   finding codes/locations, then fail `check_failed`. No approval hold.
 - Input is `import:<id>`; `readInput` reads the owner/tenant-scoped `AppImport`
   and private file. Model input is SDK `profileWorkbook`, names, tables,
@@ -70,6 +76,20 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   A failed commit leaves no receipt. The journal preserves it across a restart
   even when the batch status or workbook cleanup still needs reconciliation.
   Older waiting imports without source descriptors can still publish.
+- A new upload requires a design. Saved jobs from before that requirement
+  can still finish with their original mapping contract. The design must pass
+  its bounded workbook bindings during planning,
+  before the target can create an app. Owner revision uses the retained XLSX,
+  prior validated design and owner note in a fresh, tracked, tool-free run.
+  Revision admission and Apply serialize on the Changes queue. Admission
+  records a new revision before retiring its superseded draft and scheduling
+  inference. Startup can resume that saved admission. An older run, old
+  approval or stale poll cannot revive the superseded draft. A failed revision
+  keeps the file and lets the owner retry or submit another note. Apply pins
+  the candidate revision and both review digests. The live transaction records
+  the source hash, revision and design's enacted card/version alongside its
+  resolved experience and history proof summary. Notes stay in the private
+  job state and out of the approved mapping.
 - Changes waiting (#5207): `createEngineImportTarget`'s `onCommand` hook wraps
   its one `host.execute`; the workflow passes `recordImportCommand` (changes.ts),
   which runs the command on the held copy and records it on ITS TABLE's card
