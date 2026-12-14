@@ -28,6 +28,11 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   tags and budgets. A failed bound call returns to the import's recovery path.
   An unbound API request uses core's prompt-specific tier routing with the
   configured base. ChatGPT planning with no reported token count is uncosted.
+  An explicit workflow format request on a bound Ollama API target uses the
+  SDK's native JSON object mode with thinking disabled and the step's output
+  limit. SDK 0.123.0 supports Ollama JSON object mode. The workflow still
+  validates the complete response schema. Other engines and unbound API
+  routes receive the workflow's JSON prompt as text.
   External CLI calls record reported tokens or uncosted reserved usage
   through the external turn tracker.
   CLI planning uses `/mcp?scope=import-plan`: empty catalog, all calls rejected

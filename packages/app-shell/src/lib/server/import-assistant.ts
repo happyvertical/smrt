@@ -1,5 +1,11 @@
 /** Bind workbook planning to the owner's assistant engine; chat owns the turn. */
 import { join } from 'node:path';
+import type {
+  AIClient,
+  AIInterface,
+  AIMessage,
+  ChatOptions,
+} from '@happyvertical/ai';
 import {
   type AssistantTurnDriver,
   AssistantTurnUserError,
@@ -60,6 +66,28 @@ const TIMEOUT_CODES = new Set([
   'UND_ERR_HEADERS_TIMEOUT',
   'UND_ERR_BODY_TIMEOUT',
 ]);
+
+const IMPORT_MAX_TOKENS = 32_768;
+const OLLAMA_IMPORT_DEFAULT_TOKENS = 4_096;
+
+/** Ollama's native adapter in SDK 0.123 accepts a JSON object format. */
+function ollamaImportJson(ai: AIClient): AIClient {
+  const ollama = ai as AIClient & Pick<AIInterface, 'chat'>;
+  return new Proxy(ollama, {
+    get(target, property, receiver) {
+      if (property === 'chat') {
+        return (messages: AIMessage[], options?: ChatOptions) =>
+          target.chat(messages, {
+            ...options,
+            responseFormat: { type: 'json_object' },
+            reasoning: { maxTokens: 0 },
+          });
+      }
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
 
 /** Classify positive evidence only. Routing's "transient" includes ambiguous
  * SDK failures and cannot establish that the network was the cause. */
@@ -211,6 +239,10 @@ export function createImportAssistant(
         signal: AbortSignal;
         origin?: string;
         tracked?: TrackedAiClient;
+        /** Opt in to provider formatting for a workflow-owned JSON schema. */
+        format?: { name: string; schema: Record<string, unknown> };
+        /** Output limit of this workflow step, up to the import-wide ceiling. */
+        maxTokens?: number;
       },
     ) {
       const engine = input.engine ?? (await engineOf(owner));
@@ -244,6 +276,35 @@ export function createImportAssistant(
               settingsHref: CHATGPT_SETTINGS_HREF,
             })
           : undefined;
+      const apiOptions =
+        engine === 'api' && !input.tracked
+          ? await resolveTrackedAssistantOptions(
+              owner,
+              { tier: 'best' },
+              { db: options.db, className: 'AppShellImport' },
+            )
+          : undefined;
+      // A bound Ollama client has one authorized target. Unbound API routes
+      // still select their candidate through prompt-specific tier routing.
+      const ollama =
+        input.format &&
+        apiOptions &&
+        'binding' in apiOptions &&
+        apiOptions.binding.label?.provider.toLowerCase() === 'ollama'
+          ? apiOptions.binding
+          : undefined;
+      const label = { provider: engine, ...(model ? { model } : {}) };
+      const providerOptions =
+        apiOptions ??
+        (ai
+          ? {
+              binding: {
+                ai: chatClientForTracking(ai),
+                label,
+                source: 'byo' as const,
+              },
+            }
+          : { label });
       const tracked =
         input.tracked ??
         createTrackedAiClient({
@@ -251,24 +312,9 @@ export function createImportAssistant(
           tenantId: owner.tenantId,
           className: 'AppShellImport',
           transcript: false,
-          ...(engine === 'api'
-            ? await resolveTrackedAssistantOptions(
-                owner,
-                { tier: 'best' },
-                {
-                  db: options.db,
-                  className: 'AppShellImport',
-                },
-              )
-            : ai
-              ? {
-                  binding: {
-                    ai: chatClientForTracking(ai),
-                    label: { provider: 'chatgpt', ...(model ? { model } : {}) },
-                    source: 'byo',
-                  },
-                }
-              : { label: { provider: engine, ...(model ? { model } : {}) } }),
+          ...(ollama
+            ? { binding: { ...ollama, ai: ollamaImportJson(ollama.ai) } }
+            : providerOptions),
         });
       const turnDriver =
         engine === 'claude-code' || engine === 'codex'
@@ -297,7 +343,11 @@ export function createImportAssistant(
         },
         selection,
         signal: input.signal,
-        maxTokens: 32_768,
+        maxTokens: Math.min(
+          input.maxTokens ??
+            (ollama ? OLLAMA_IMPORT_DEFAULT_TOKENS : IMPORT_MAX_TOKENS),
+          IMPORT_MAX_TOKENS,
+        ),
         tracking: { tracked, prompt: input.prompt, parent: input.parent },
       });
     },

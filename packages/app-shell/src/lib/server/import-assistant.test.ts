@@ -1,5 +1,8 @@
+import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
+import type { AIClientOptions } from '@happyvertical/ai';
 import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
   AiRunClaimLostError,
@@ -22,7 +25,11 @@ import {
   importPlanFailure,
 } from './import-assistant.ts';
 import { importPlanPrompt } from './import-workflow.ts';
-import { installShellInference } from './inference.ts';
+import {
+  installShellInference,
+  ownerSession,
+  shellInferenceController,
+} from './inference.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import { mcpScopeKey } from './target.ts';
 import {
@@ -32,17 +39,25 @@ import {
 } from './test-support.ts';
 
 const providerSend = vi.hoisted(() => vi.fn());
-vi.mock('@happyvertical/ai', () => ({
-  getAI: async (client: Record<string, unknown>) => ({
-    async chat(_messages: unknown, options: Record<string, unknown>) {
-      await providerSend(client, options);
+vi.mock('@happyvertical/ai', async (importOriginal) => {
+  const sdk = await importOriginal<typeof import('@happyvertical/ai')>();
+  return {
+    ...sdk,
+    async getAI(client: AIClientOptions) {
+      if (client.type === 'ollama') return sdk.getAI(client);
       return {
-        content: JSON.stringify(businessWorkbook().plan),
-        finishReason: 'stop',
+        async chat(_messages: unknown, options: Record<string, unknown>) {
+          await providerSend(client, options);
+          return {
+            content: JSON.stringify(businessWorkbook().plan),
+            finishReason: 'stop',
+          };
+        },
       };
     },
-  }),
-}));
+  };
+});
+const format = { name: 'test_plan', schema: { type: 'object' } };
 const secretMasterKey = vi.fn(async () => TEST_MASTER_KEY);
 let h: ShellHarness;
 let originalResolver: ReturnType<typeof getInferenceResolver>;
@@ -86,28 +101,145 @@ async function input(budget: { maxCalls?: number } = {}) {
   };
 }
 async function usage(parentId: string) {
-  const handoff = (await getRunTrajectory(h.db, parentId))!.entries.flatMap(
+  const handoff = (await getRunTrajectory(h.db, parentId))?.entries.flatMap(
     ({ event }) => (event?.type === 'handoff' ? [event] : []),
   )[0];
   expect(handoff).toMatchObject({ status: 'done', name: 'Plan and load' });
-  const child = await getAiRun(h.db, handoff.childRunId!);
+  const childId = handoff?.childRunId;
+  if (!childId) throw new Error('Missing import child run');
+  const child = await getAiRun(h.db, childId);
   expect(child).toMatchObject({
     type: 'turn',
     parentRunId: parentId,
     calls: 1,
   });
   expect(
-    (await getRunTrajectory(h.db, child!.id))!.entries.filter(
+    (await getRunTrajectory(h.db, childId))?.entries.filter(
       ({ event }) => event?.type === 'call',
     ),
   ).toHaveLength(1);
   return (
     await h.db.query(
       'SELECT provider, model, prompt_key, prompt_tokens, completion_tokens, total_tokens FROM _smrt_ai_usage WHERE run_id = ?',
-      child!.id,
+      childId,
     )
   ).rows[0];
 }
+
+it('formats only opted-in bound Ollama calls and preserves their limits, tracking, and failure fences', async () => {
+  const requests: Array<{ path?: string; body: Record<string, unknown> }> = [];
+  const model = 'test-local:4b';
+  const plan = JSON.stringify(businessWorkbook().plan);
+  let status = 200;
+  await using server = createServer(async (request, response) => {
+    request.setEncoding('utf8');
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    requests.push({ path: request.url, body: JSON.parse(body) });
+    response.writeHead(status, { 'content-type': 'application/json' });
+    response.end(
+      JSON.stringify(
+        status === 200
+          ? {
+              model,
+              message: { role: 'assistant', content: plan },
+              done: true,
+              done_reason: 'stop',
+              prompt_eval_count: 11,
+              eval_count: 7,
+            }
+          : { error: 'Provider refused the request' },
+      ),
+    );
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('No test port');
+  vi.stubEnv('SMRT_AI_PROVIDER', 'ollama');
+  vi.stubEnv('SMRT_AI_BASE_URL', `http://127.0.0.1:${address.port}`);
+  vi.stubEnv('SMRT_AI_MODEL', model);
+  installShellInference();
+  await asSettingsOwner(h.owner, async () => {
+    await assistantSettings().write({ engine: 'api' });
+    await expect(
+      shellInferenceController().saveTier(ownerSession(h.owner), {
+        tier: 'best',
+        scope: 'app',
+        target: { provider: 'ollama', model },
+      }),
+    ).resolves.toMatchObject({ ok: true });
+  });
+  const assistant = createImportAssistant({ db: h.db, root: h.dir });
+  await assistant.ready(h.owner);
+  expect(requests).toHaveLength(0);
+
+  const request = await input();
+  expect(
+    await assistant.plan(h.owner, { ...request, format, maxTokens: 2500 }),
+  ).toBe(plan);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    path: '/api/chat',
+    body: {
+      model,
+      format: 'json',
+      think: false,
+      options: { num_predict: 2500 },
+    },
+  });
+  expect(requests[0]?.body).not.toHaveProperty('tools');
+  expect(await usage(request.parent.context.runId)).toMatchObject({
+    provider: 'ollama',
+    model,
+    prompt_tokens: 11,
+    completion_tokens: 7,
+  });
+
+  expect(await assistant.plan(h.owner, await input())).toBe(plan);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.body).not.toHaveProperty('format');
+  expect(requests[1]?.body).toMatchObject({ options: { num_predict: 32_768 } });
+
+  status = 400;
+  await expect(
+    assistant.plan(h.owner, { ...(await input()), format }),
+  ).rejects.toThrow('Provider refused the request');
+  expect(requests).toHaveLength(3);
+  expect(requests[2]?.body).toMatchObject({
+    format: 'json',
+    options: { num_predict: 4096 },
+  });
+
+  await expect(
+    assistant.plan(h.owner, { ...(await input({ maxCalls: 0 })), format }),
+  ).rejects.toBeInstanceOf(AiRunStoppedError);
+  const cancelled = await input();
+  await expect(
+    assistant.plan(h.owner, {
+      ...cancelled,
+      format,
+      signal: AbortSignal.abort(),
+    }),
+  ).rejects.toBeInstanceOf(AiRunStoppedError);
+  expect(await getAiRun(h.db, cancelled.parent.context.runId)).toMatchObject({
+    status: 'stopped',
+    stopReason: 'interrupted',
+  });
+  const claimed = await input();
+  await expect(
+    assistant.plan(h.owner, {
+      ...claimed,
+      format,
+      parent: {
+        ...claimed.parent,
+        context: { ...claimed.parent.context, fence: async () => false },
+      },
+    }),
+  ).rejects.toBeInstanceOf(AiRunClaimLostError);
+  expect(requests).toHaveLength(3);
+  expect(providerSend).not.toHaveBeenCalled();
+});
 
 it.each([
   'claude-code',
@@ -125,6 +257,7 @@ it.each([
 import {readFileSync} from 'node:fs';
 const a=process.argv.slice(2), codex=a[0]==='exec';
 readFileSync(0,'utf8');
+if(a.includes('--output-schema') || a.includes('--json-schema')) process.exit(2);
 const url=codex ? JSON.parse(a.find(x=>x.startsWith('mcp_servers.smrt.url=')).slice('mcp_servers.smrt.url='.length)) : JSON.parse(readFileSync(a[a.indexOf('--mcp-config')+1],'utf8')).mcpServers.smrt.url;
 if(new URL(url).searchParams.get('scope')!=='import-plan') process.exit(2);
 const out=x=>process.stdout.write(JSON.stringify(x)+'\\n'), text=${JSON.stringify(plan)};
@@ -153,9 +286,9 @@ else{out({type:'system',subtype:'init',session_id:'fake-session',tools:[]});out(
     },
   });
   const request = await input();
-  expect(JSON.parse(await assistant.plan(h.owner, request))).toEqual(
-    businessWorkbook().plan,
-  );
+  expect(
+    JSON.parse(await assistant.plan(h.owner, { ...request, format })),
+  ).toEqual(businessWorkbook().plan);
   expect(await usage(request.parent.context.runId)).toMatchObject({
     provider: engine,
     prompt_key: importPlanPrompt.key,
@@ -206,9 +339,9 @@ it('reserves and sends on the selected ChatGPT plan when the API key vault is un
       expect.objectContaining({ type: 'call', reservation: 'reserved' }),
     );
   });
-  expect(JSON.parse(await assistant.plan(h.owner, request))).toEqual(
-    businessWorkbook().plan,
-  );
+  expect(
+    JSON.parse(await assistant.plan(h.owner, { ...request, format })),
+  ).toEqual(businessWorkbook().plan);
   expect(await usage(parentId)).toMatchObject({
     provider: 'chatgpt',
     model,
@@ -220,6 +353,7 @@ it('reserves and sends on the selected ChatGPT plan when the API key vault is un
     { type: 'chatgpt-plan', model },
     expect.objectContaining({ tools: [] }),
   );
+  expect(providerSend.mock.calls[0]?.[1]).not.toHaveProperty('responseFormat');
   expect((await getAiRun(h.db, parentId))?.inclusiveUncostedCalls).toBe(1);
 });
 
