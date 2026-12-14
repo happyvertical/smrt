@@ -30,6 +30,7 @@ export const spanishMessages = {
   'app_shell.transaction_print.supplier': 'Proveedor',
   'app_shell.transaction_print.status': 'Estado del registro',
   'app_shell.transaction_print.due': 'Fecha de vencimiento',
+  'app_shell.transaction_print.delivery': 'Fecha de entrega',
   'app_shell.transaction_print.terms': 'Condiciones',
   'app_shell.transaction_print.missing': 'Sin registrar',
   'app_shell.transaction_print.description': 'Descripción',

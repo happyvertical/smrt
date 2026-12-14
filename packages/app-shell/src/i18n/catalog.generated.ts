@@ -5679,6 +5679,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Date',
     },
     {
+      key: 'app_shell.transaction_print.delivery',
+      locale: 'en',
+      template: 'Delivery date',
+    },
+    {
       key: 'app_shell.transaction_print.description',
       locale: 'en',
       template: 'Description',

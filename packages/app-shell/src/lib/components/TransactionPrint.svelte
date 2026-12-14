@@ -155,7 +155,7 @@ async function print(event: MouseEvent) {
         <dl class="transaction-print__terms">
           {#if kind === 'invoice' || header.dueDate}
             <div>
-              <dt>{t(M['app_shell.transaction_print.due'])}</dt>
+              <dt>{t(M[purchasing ? 'app_shell.transaction_print.delivery' : 'app_shell.transaction_print.due'])}</dt>
               <dd>{@render value(displayDate(header.dueDate))}</dd>
             </div>
           {/if}

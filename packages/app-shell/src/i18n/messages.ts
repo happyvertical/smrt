@@ -27,6 +27,7 @@ export const M = defineMessages({
   'app_shell.transaction_print.supplier': 'Supplier',
   'app_shell.transaction_print.status': 'Record status',
   'app_shell.transaction_print.due': 'Due date',
+  'app_shell.transaction_print.delivery': 'Delivery date',
   'app_shell.transaction_print.terms': 'Terms',
   'app_shell.transaction_print.missing': 'Not recorded',
   'app_shell.transaction_print.description': 'Description',
