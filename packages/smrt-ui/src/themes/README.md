@@ -618,6 +618,10 @@ is pinned to at least 4.5:1 as text on every surface by
 
 - **Colors**: Translucent surfaces, shared role colours, layered depth
 - **Effects**: Backdrop blur, saturation boost, frosted glass
+- **Ground**: Primary and tertiary palette colours tint the ground. Dark Glass
+  uses stronger, wider gradients so the backdrop shows through frosted panels.
+- **Inputs**: Light Glass uses a translucent white fill. Dark Glass uses a
+  recessed black fill with a softened control edge.
 - **Typography**: SF Pro style metrics, tighter tracking
 - **Use for**: Premium feel, iOS/macOS alignment, visual depth
 

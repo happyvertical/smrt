@@ -203,7 +203,7 @@ export function generateBaselineVariables(
   return {
     // Surface ladder
     [`${prefix}-ground-image`]: frosted
-      ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) 10%, transparent), transparent 65%)`
+      ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) ${isDark ? 34 : 14}%, transparent), transparent ${isDark ? 88 : 65}%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) ${isDark ? 24 : 10}%, transparent), transparent ${isDark ? 88 : 65}%)`
       : 'none',
     [`${prefix}-ground-content-fill`]: frosted
       ? `var(${prefix}-fallback-ground-fill, transparent)`

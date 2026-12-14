@@ -272,8 +272,8 @@
   --smrt-tab-radius-small: var(--smrt-control-radius-small);
   --smrt-surface-ground: #f2f2f7;
   --smrt-surface-panel: color-mix(in srgb, #ffffff 72%, transparent);
-  --smrt-surface-control: color-mix(in srgb, #767680 12%, transparent);
-  --smrt-surface-control-opaque: rgb(227 227 233);
+  --smrt-surface-control: color-mix(in srgb, #ffffff 52%, transparent);
+  --smrt-surface-control-opaque: rgb(249 249 251);
   --smrt-surface-raised: color-mix(in srgb, #ffffff 88%, transparent);
   --smrt-surface-sunken: color-mix(in srgb, #767680 8%, transparent);
   --smrt-surface-overlay: rgba(0, 0, 0, 0.4);
@@ -553,7 +553,7 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
-  --smrt-ground-image: radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--smrt-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--smrt-color-tertiary) 10%, transparent), transparent 65%);
+  --smrt-ground-image: radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--smrt-color-primary) 34%, transparent), transparent 88%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--smrt-color-tertiary) 24%, transparent), transparent 88%);
   --smrt-ground-content-fill: var(--smrt-fallback-ground-fill, transparent);
   --smrt-window-ground-fill: transparent;
   --smrt-fallback-ground-fill: var(--smrt-surface-ground);
@@ -592,7 +592,7 @@
   --smrt-surface-sunken: color-mix(in srgb, #000000 38%, transparent);
   --smrt-surface-overlay: rgba(0, 0, 0, 0.6);
   --smrt-hairline-color: color-mix(in srgb, var(--smrt-color-on-surface) 12%, transparent);
-  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 56%, transparent);
+  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 49%, transparent);
   --smrt-hairline: 1px solid var(--smrt-hairline-color);
   --smrt-hairline-strong: 1px solid var(--smrt-hairline-strong-color);
   --smrt-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.1);
