@@ -16,6 +16,7 @@ import {
   catalogColumnCells,
   type WorkbookCatalog,
   type WorkbookCatalogColumn,
+  type WorkbookCatalogLink,
   type WorkbookCatalogRegion,
   workbookIdentifierDigits,
 } from './workbook-catalog.ts';
@@ -88,6 +89,286 @@ function appendReference(
     reference: { table: target.key, by: [key], columns: [column.column] },
   });
   return field;
+}
+
+const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
+const maxSalesEvidenceWork = 2_000_000;
+
+function moneyEvidence(
+  catalog: WorkbookCatalog,
+  column: WorkbookCatalogColumn,
+) {
+  // A bare currency symbol (such as $) does not identify a currency.
+  const codes = new Set(
+    [...column.label.matchAll(/\(([A-Z]{3})\)|\[([A-Z]{3})\]/g)]
+      .map((match) => match[1] ?? match[2])
+      .filter((code) => currencyCodes.has(code)),
+  );
+  let formatted = Boolean(column.currencyFormat);
+  for (const cell of catalogColumnCells(catalog, column.id)) {
+    if (cell?.formatKind !== 'currency') continue;
+    formatted = true;
+    for (const match of (cell.numberFormat ?? '').matchAll(
+      /\[\$([A-Z]{3})(?=[-\]])|"([A-Z]{3})"/g,
+    )) {
+      const code = match[1] ?? match[2];
+      if (currencyCodes.has(code)) codes.add(code);
+    }
+  }
+  return { column, codes, marked: formatted || codes.size > 0 };
+}
+
+function measureValue(
+  cell: Parameters<typeof coerceCell>[0],
+  field: PlanField,
+  minimum: number,
+): number | undefined {
+  const result = coerceCell(cell, field);
+  if (
+    result.ok &&
+    typeof result.value === 'number' &&
+    result.value >= minimum &&
+    (field.type !== 'integer' || !workbookIdentifierDigits(cell))
+  )
+    return result.value;
+}
+
+function resolveSales(
+  catalog: WorkbookCatalog,
+  stock: WorkbookCatalogRegion,
+  history: WorkbookCatalogRegion,
+  product: string,
+  excluded: Set<string>,
+): WorkbookBindings['sales'] {
+  if (stock.summaryRows?.length || history.summaryRows?.length) return null;
+  const numeric = ({ id, kind }: WorkbookCatalogColumn) =>
+    !excluded.has(id) && (kind === 'integer' || kind === 'number');
+  const stockColumns = stock.columns.filter(numeric);
+  const historyColumns = history.columns.filter(numeric);
+  let work =
+    stock.rows * stockColumns.length + history.rows * historyColumns.length;
+  // Bound both coercion and the pairwise amount comparisons independently of
+  // the workbook's upload limit. All successful comparisons use every row.
+  if (work * 3 > maxSalesEvidenceWork) return null;
+  work *= 3;
+  const values = (
+    column: WorkbookCatalogColumn,
+    type: 'integer' | 'money',
+    minimum: number,
+    money?: PlanField['money'],
+  ) => {
+    if (!column.complete || column.uncachedFormulaCount) return;
+    const field: PlanField = { ...sourceField(column, true), type, money };
+    const result: number[] = [];
+    for (const cell of catalogColumnCells(catalog, column.id)) {
+      const value = measureValue(cell, field, minimum);
+      if (value === undefined) return;
+      result.push(value);
+    }
+    return result;
+  };
+  const onHand = stockColumns.filter(
+    (column) =>
+      column.kind === 'integer' &&
+      !moneyEvidence(catalog, column).marked &&
+      values(column, 'integer', 0),
+  );
+  if (onHand.length !== 1) return null;
+
+  const evidence = historyColumns.map((column) =>
+    moneyEvidence(catalog, column),
+  );
+  const marked = evidence.filter(({ marked }) => marked);
+  const currencies = new Set(marked.flatMap(({ codes }) => [...codes]));
+  if (currencies.size !== 1 || marked.length > 2) return null;
+  const [currency] = currencies;
+  const scale = new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency,
+  }).resolvedOptions().maximumFractionDigits;
+  if (scale === undefined || scale > 6) return null;
+  const money = { currency, scale };
+  const quantities = evidence.flatMap(({ column, marked }) => {
+    const units =
+      !marked && column.kind === 'integer' && values(column, 'integer', 1);
+    return units ? [{ id: column.id, units }] : [];
+  });
+  const amounts = evidence.flatMap(({ column, marked }) => {
+    const minor = values(column, 'money', 0, money);
+    return minor ? [{ id: column.id, marked, minor }] : [];
+  });
+  // Keep an apparent saved amount in the proof even when its values fail
+  // to reconcile. Absence of an exact match does not mean there is no total.
+  const totals = evidence.length === 2 ? [undefined] : amounts;
+  let selected: WorkbookBindings['sales'] = null;
+  for (const { id: quantity, units } of quantities) {
+    for (const price of amounts) {
+      if (price.id === quantity) continue;
+      for (const total of totals) {
+        if (++work > maxSalesEvidenceWork) return null;
+        if (
+          total?.id === quantity ||
+          total?.id === price.id ||
+          Number(price.marked) + Number(total?.marked ?? false) !==
+            marked.length
+        )
+          continue;
+        work += history.rows;
+        if (work > maxSalesEvidenceWork) return null;
+        if (
+          !units.every((unit, index) => {
+            const amount = unit * price.minor[index];
+            return (
+              Number.isSafeInteger(amount) &&
+              (!total || amount === total.minor[index])
+            );
+          })
+        )
+          continue;
+        if (selected) return null;
+        selected = {
+          onHand: onHand[0].id,
+          product,
+          quantity,
+          unitPrice: price.id,
+          ...(total ? { total: total.id } : {}),
+          ...money,
+        };
+      }
+    }
+  }
+  return selected;
+}
+
+function unclassifiedReceiptColumn(
+  catalog: WorkbookCatalog,
+  region: WorkbookCatalogRegion,
+  receipt: string,
+  lineColumns: ReadonlySet<string>,
+) {
+  const group = catalog.receiptGroups.find(
+    (candidate) =>
+      candidate.region === region.id && candidate.receipt === receipt,
+  );
+  return region.columns.find(
+    ({ id }) => !lineColumns.has(id) && !group?.headerColumns.includes(id),
+  );
+}
+
+/** Resolve only choices proved by the catalog and called for by the accepted intent. */
+export function resolveVerifiedWorkbookBindings(
+  catalog: WorkbookCatalog,
+  intent: WorkbookIntent,
+): WorkbookBindings | undefined {
+  const links = new Map<string, WorkbookCatalogLink>();
+  const lookups = new Map<string, string>();
+  const bindLink = (from: string, to: string, sourceColumn?: string) => {
+    const matches = catalog.links.filter(
+      (link) =>
+        link.fromRegion === from &&
+        link.toRegion === to &&
+        (sourceColumn === undefined || link.fromColumn === sourceColumn),
+    );
+    if (matches.length !== 1) return;
+    const [link] = matches;
+    const selected = links.get(link.fromColumn);
+    const lookup = lookups.get(to);
+    if ((selected && selected !== link) || (lookup && lookup !== link.toColumn))
+      return;
+    links.set(link.fromColumn, link);
+    lookups.set(to, link.toColumn);
+    return link;
+  };
+  for (const task of intent.tasks) {
+    if (
+      task.kind === 'related' &&
+      (!task.parent || !bindLink(task.region, task.parent))
+    )
+      return;
+  }
+
+  const findRegion = (id: string) =>
+    catalog.regions.find((region) => region.id === id);
+  let history: WorkbookBindings['history'] = null;
+  if (intent.history?.kind === 'receipts') {
+    const { region, receipt, headerRegion, headerColumns } = intent.history;
+    const source = findRegion(region);
+    if (!receipt || !source || source.summaryRows?.length) return;
+    if (headerRegion) {
+      const headers = findRegion(headerRegion);
+      const link = headers && bindLink(region, headerRegion, receipt);
+      if (
+        !link ||
+        !headers ||
+        receiptValueCount(catalog, receipt) !== headers.rows
+      )
+        return;
+      history = { receipt, headerColumns: headers.columns.map(({ id }) => id) };
+    } else {
+      const group = catalog.receiptGroups.find(
+        (candidate) =>
+          candidate.region === region && candidate.receipt === receipt,
+      );
+      if (!group || links.has(receipt)) return;
+      const attributes = headerColumns ?? [receipt];
+      if (!attributes.every((id) => group.headerColumns.includes(id))) return;
+      history = { receipt, headerColumns: attributes };
+    }
+  }
+
+  let sales: WorkbookBindings['sales'] = null;
+  if (intent.sales) {
+    const opening = findRegion(intent.sales.stockRegion);
+    const lines = findRegion(intent.sales.historyRegion);
+    const product = opening && lines && bindLink(lines.id, opening.id);
+    if (!opening || !lines || !product) return;
+    const excluded = new Set([
+      ...links.keys(),
+      ...lookups.values(),
+      ...(history?.headerColumns ?? []),
+    ]);
+    if (history?.headerColumns.includes(product.fromColumn)) return;
+    sales = resolveSales(catalog, opening, lines, product.fromColumn, excluded);
+    if (!sales) return;
+    if (
+      history &&
+      intent.history?.kind === 'receipts' &&
+      !intent.history.headerRegion &&
+      unclassifiedReceiptColumn(
+        catalog,
+        lines,
+        history.receipt,
+        new Set([
+          sales.product,
+          sales.quantity,
+          sales.unitPrice,
+          ...(sales.total ? [sales.total] : []),
+        ]),
+      )
+    )
+      return;
+  }
+
+  return {
+    version: 1,
+    lookups: [...lookups].map(([region, column]) => ({ region, column })),
+    links: [...links.values()],
+    history,
+    sales,
+  };
+}
+
+function receiptValueCount(catalog: WorkbookCatalog, receipt: string) {
+  return new Set(
+    catalogColumnCells(catalog, receipt).map((cell) => {
+      const value = coerceCell(cell, {
+        key: 'receipt',
+        label: 'Receipt',
+        type: 'text',
+      });
+      return value.ok ? value.value : null;
+    }),
+  ).size;
 }
 
 /** Turn selected evidence into an ordinary import plan. Source ranges and fields come only from the catalog. */
@@ -276,21 +557,11 @@ export function lowerWorkbookBindings(
       const headers = tableFor(headerSource.id, 'intent.history');
       const headerKey = lookupByRegion.get(headerSource.id);
       const link = links.get(receipt.id);
-      const used = new Set(
-        catalogColumnCells(catalog, receipt.id).map((cell) => {
-          const value = coerceCell(cell, {
-            key: 'receipt',
-            label: 'Receipt',
-            type: 'text',
-          });
-          return value.ok ? value.value : null;
-        }),
-      );
       if (
         !headerKey ||
         !selected.headerColumns.includes(headerKey.id) ||
         link?.to !== headerSource.id ||
-        used.size !== headerSource.rows
+        receiptValueCount(catalog, receipt.id) !== headerSource.rows
       )
         refuse(
           'bindings.history',
@@ -390,12 +661,25 @@ export function lowerWorkbookBindings(
     if (
       intent.history?.kind === 'receipts' &&
       !intent.history.headerRegion &&
-      bindings.history?.headerColumns.some((id) => salesColumns.has(id))
-    )
-      refuse(
-        'bindings.history',
-        'Historical products, quantities and amounts belong on the original receipt lines.',
+      bindings.history
+    ) {
+      if (bindings.history.headerColumns.some((id) => salesColumns.has(id)))
+        refuse(
+          'bindings.history',
+          'Historical products, quantities and amounts belong on the original receipt lines.',
+        );
+      const unclassified = unclassifiedReceiptColumn(
+        catalog,
+        history,
+        bindings.history.receipt,
+        salesColumns,
       );
+      if (unclassified)
+        refuse(
+          'bindings.history',
+          `“${unclassified.label}” varies within a receipt and has no verified sales line role. Keep the original rows or clarify the receipt design.`,
+        );
+    }
     const measure = (
       table: PlanTable,
       source: WorkbookCatalogRegion,
@@ -419,18 +703,13 @@ export function lowerWorkbookBindings(
         ...(type === 'money' ? { money } : {}),
       });
       const values = catalogColumnCells(catalog, evidence.id).map((cell) => {
-        const result = coerceCell(cell, field);
-        if (
-          !result.ok ||
-          typeof result.value !== 'number' ||
-          result.value < minimum ||
-          (type === 'integer' && workbookIdentifierDigits(cell))
-        )
+        const value = measureValue(cell, field, minimum);
+        if (value === undefined)
           return refuse(
             path,
             `Every “${evidence.label}” value must fit the selected units and be at least ${minimum}.`,
           );
-        return result.value;
+        return value;
       });
       return { key: field.key, values };
     };

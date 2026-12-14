@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   lowerWorkbookBindings,
+  resolveVerifiedWorkbookBindings,
   WorkbookBindingError,
 } from './workbook-binding.ts';
 import {
@@ -152,7 +153,10 @@ function salesFixture({
   intent.history = {
     region: lines.id,
     kind: 'receipts',
-    ...(receipts ? { headerRegion: receipts.id } : {}),
+    receipt: receipt.id,
+    ...(receipts
+      ? { headerRegion: receipts.id }
+      : { headerColumns: [receipt.id, customer.id] }),
   };
   const bindings: WorkbookBindings = {
     version: 1,
@@ -212,6 +216,7 @@ describe('workbook catalog and binding', () => {
   ])('lowers localized sales with retained calculated amounts and stock (reordered: %s)', (reorder) => {
     const { book, catalog, intent, bindings, opening, lines, receipt, total } =
       salesFixture({ reorder });
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toEqual(bindings);
     const lowered = lowerWorkbookBindings(catalog, intent, bindings);
     const prepared = prepareWorkbookDesign(lowered.plan, lowered.design);
     const proof = checkPlan(prepared.plan, book);
@@ -243,6 +248,11 @@ describe('workbook catalog and binding', () => {
     const { book, catalog, intent, bindings, receipts } = salesFixture({
       separate: true,
     });
+    const resolved = resolveVerifiedWorkbookBindings(catalog, intent);
+    expect(resolved?.sales).toEqual(bindings.sales);
+    expect(resolved?.history).toEqual(bindings.history);
+    expect(resolved?.links).toEqual(expect.arrayContaining(bindings.links));
+    expect(resolved?.links).toHaveLength(2);
     const { plan, design } = lowerWorkbookBindings(catalog, intent, bindings);
     const header = plan.tables.find(({ key }) => key === receipts?.key);
     expect(header?.source).toEqual({
@@ -266,6 +276,7 @@ describe('workbook catalog and binding', () => {
     [{ invalidAmount: true }, 'saved line total'],
   ] as const)('refuses an unproved explicit sales design (%j)', (variant, reason) => {
     const { catalog, intent, bindings } = salesFixture(variant);
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toBeUndefined();
     expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
       reason,
     );
@@ -275,6 +286,7 @@ describe('workbook catalog and binding', () => {
     const { book, intent, bindings } = salesFixture({ separate: true });
     book.sheets[2].cells.set('A4', { type: 'text', value: '0004' });
     const catalog = buildWorkbookCatalog(book, 1000);
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toBeUndefined();
     expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
       'at least one verified line',
     );
@@ -312,6 +324,8 @@ describe('workbook catalog and binding', () => {
       toColumn: lookup.column,
     };
     const bindings = { ...emptyBindings, lookups: [lookup], links: [link] };
+    intent.tasks.push({ ...intent.tasks[1], key: 'record_service' });
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toEqual(bindings);
     const { plan, design } = lowerWorkbookBindings(catalog, intent, bindings);
     const task = design.tasks.find(({ key }) => key === 'add_service');
     expect(task?.parentField).toBe('etiquette_du_bien_link');
@@ -323,6 +337,16 @@ describe('workbook catalog and binding', () => {
       references: { etiquette_du_bien_link: { key: ['L-002'] } },
     });
     expect(checkPlan(plan, book).ok).toBe(true);
+    book.sheets[1].cells.set('D1', { type: 'text', value: 'Appareil' });
+    book.sheets[1].cells.set('D2', { type: 'text', value: 'Grue' });
+    book.sheets[1].cells.set('D3', { type: 'text', value: 'Pompe' });
+    const withTwoLinks = buildWorkbookCatalog(book, 1000);
+    expect(
+      resolveVerifiedWorkbookBindings(withTwoLinks, intent),
+    ).toBeUndefined();
+    expect(
+      resolveVerifiedWorkbookBindings(withTwoLinks, intentFor(withTwoLinks)),
+    ).toEqual(emptyBindings);
     expect(() =>
       lowerWorkbookBindings(catalog, intent, {
         ...bindings,
@@ -342,6 +366,9 @@ describe('workbook catalog and binding', () => {
     ]);
     const catalog = buildWorkbookCatalog(book, 1000);
     const intent = intentFor(catalog);
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toEqual(
+      emptyBindings,
+    );
     const { plan, design } = lowerWorkbookBindings(
       catalog,
       intent,
@@ -367,6 +394,86 @@ describe('workbook catalog and binding', () => {
         ],
       }),
     ).toThrow('complete, unique');
+  });
+
+  it('uses the selected receipt ID even when other complete keys repeat', () => {
+    const { catalog, intent, lines, receipt } = salesFixture();
+    intent.sales = null;
+    intent.history = { kind: 'receipts', region: lines.id };
+    expect(
+      catalog.receiptGroups.filter(({ region }) => region === lines.id).length,
+    ).toBeGreaterThan(1);
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toBeUndefined();
+    intent.history.receipt = receipt.id;
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toEqual({
+      ...emptyBindings,
+      history: { receipt: receipt.id, headerColumns: [receipt.id] },
+    });
+  });
+
+  it('refuses a receipt with a conflicting unclassified field even if the binding omits it', () => {
+    const { catalog, intent, bindings, receipt } = salesFixture({
+      varyHeader: true,
+    });
+    if (intent.history?.kind !== 'receipts' || !bindings.history)
+      throw new Error('Missing selected fixture receipts');
+    intent.history.headerColumns = [receipt.id];
+    bindings.history.headerColumns = [receipt.id];
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toBeUndefined();
+    expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
+      '“Köpare” varies within a receipt',
+    );
+    intent.history = { kind: 'rows', region: intent.history.region };
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)?.sales).toEqual(
+      bindings.sales,
+    );
+  });
+
+  it('requires an explicit currency and leaves ambiguous numeric assignments open', () => {
+    const { book, intent } = salesFixture();
+    const [stock, ledger] = book.sheets;
+    ledger.cells.set('E4', { type: 'text', value: 'Styckpris' });
+    expect(
+      resolveVerifiedWorkbookBindings(buildWorkbookCatalog(book, 1000), intent),
+    ).toBeUndefined();
+    for (const [row, value] of [
+      [5, 5],
+      [6, 8],
+      [7, 5],
+    ]) {
+      ledger.cells.set(row, 5, {
+        type: 'number',
+        value,
+        formatKind: 'currency',
+        numberFormat: '[$CAD]0.00',
+      });
+    }
+    const resolved = resolveVerifiedWorkbookBindings(
+      buildWorkbookCatalog(book, 1000),
+      intent,
+    );
+    expect(resolved?.sales).toMatchObject({ currency: 'CAD', scale: 2 });
+    ledger.cells.set('F4', { type: 'text', value: 'Belopp (USD)' });
+    expect(
+      resolveVerifiedWorkbookBindings(buildWorkbookCatalog(book, 1000), intent),
+    ).toBeUndefined();
+    ledger.cells.set('F4', { type: 'text', value: 'Belopp' });
+    stock.cells.set('C2', { type: 'text', value: 'Andra' });
+    stock.cells.set('C3', { type: 'number', value: 3 });
+    stock.cells.set('C4', { type: 'number', value: 4 });
+    expect(
+      resolveVerifiedWorkbookBindings(buildWorkbookCatalog(book, 1000), intent),
+    ).toBeUndefined();
+  });
+
+  it('leaves the amount role unresolved when two prices exactly match every saved total', () => {
+    const { book, intent } = salesFixture();
+    const ledger = book.sheets[1];
+    ledger.cells.set('A5', { type: 'number', value: 1 });
+    ledger.cells.set('F5', { type: 'number', value: 5, formula });
+    expect(
+      resolveVerifiedWorkbookBindings(buildWorkbookCatalog(book, 1000), intent),
+    ).toBeUndefined();
   });
 
   it('binds grouped money totals and source row counts to checked report specs', () => {
