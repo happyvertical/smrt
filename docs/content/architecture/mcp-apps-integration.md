@@ -8,8 +8,8 @@ See [ADR 0002](https://github.com/happyvertical/smrt/blob/main/docs/adr/0002-mcp
 
 Inspected on 2026-09-30:
 
-- SMRT base `d4628634c98794629608cff02b29b3ffb981c350`; split server/client/node SDK `2.0.0`, protocol `2026-07-28`, conformance CLI `0.2.0-alpha.11`.
-- [Iolaus da89cb0](https://github.com/willgriffin/iolaus/tree/da89cb0eefbc80a5672ab2b91845bf11750c04a6): its `/api/mcp/+server.ts` re-exports a REST-shaped GET tool list. Migration to SMRT's protocol adapter is required; an existing endpoint named MCP is insufficient evidence.
+- smrt base `d4628634c98794629608cff02b29b3ffb981c350`; split server/client/node SDK `2.0.0`, protocol `2026-07-28`, conformance CLI `0.2.0-alpha.11`.
+- [Iolaus da89cb0](https://github.com/willgriffin/iolaus/tree/da89cb0eefbc80a5672ab2b91845bf11750c04a6): its `/api/mcp/+server.ts` re-exports a REST-shaped GET tool list. Migration to smrt's protocol adapter is required; an existing endpoint named MCP is insufficient evidence.
 - [OpenAI extension specification e314720](https://github.com/openai/mcp-extensions/blob/e314720a0daac326217d1f123fcf51647868fa9f/docs/spec.md) and [helper manifest](https://github.com/openai/mcp-extensions/blob/e314720a0daac326217d1f123fcf51647868fa9f/typescript/package.json): helper `0.1.0` peers on `@modelcontextprotocol/sdk ^1.29.0` and optional `ext-apps ^1.7.5`. This supersedes the epic's earlier inspected extension revision.
 - [Portable Apps specification](https://github.com/modelcontextprotocol/ext-apps/blob/82221c0c8ce7661efa6771c9d461511b1650495f/specification/2026-01-26/apps.mdx), pinned independently of the base MCP protocol.
 - [OpenAI UI documentation](https://developers.openai.com/plugins/build/chatgpt-ui) inspected on the same date; this mutable page is guidance, not a pinned compatibility artifact.
@@ -26,7 +26,7 @@ Run `pnpm --filter @happyvertical/smrt-mcp-conformance-fixture test` and
 `pnpm --filter @happyvertical/smrt-mcp-conformance-fixture typecheck` after the
 repository install/build. The existing generated-server conformance tests must
 also stay green. The synthetic probe establishes SDK feasibility only: it does
-not establish that SMRT's current application adapter exposes resources, that a
+not establish that smrt's current application adapter exposes resources, that a
 host renders them, or that the official OpenAI helper supports v2.
 
 ## Four surfaces, one application
@@ -77,7 +77,7 @@ by authorized exposure, never by a global authenticated/unauthenticated boolean.
 Follow [remote MCP authorization](remote-mcp-authorization.md). The operator owns the OAuth
 issuer. Validate tokens at the application gateway or server-only JWT adapter;
 resolve fresh application membership and tenant authority on every request.
-SMRT enforces the resulting principal at every protected operation. OAuth discovery, authorization code with PKCE, issuer/resource/scope
+smrt enforces the resulting principal at every protected operation. OAuth discovery, authorization code with PKCE, issuer/resource/scope
 validation and token lifecycle must be exercised against a real issuer in M2.
 Browser login alone does not satisfy remote MCP authorization.
 

@@ -1,14 +1,14 @@
 ---
 id: index
-title: s-m-r-t Framework
+title: Introduction
 sidebar_label: Introduction
 sidebar_position: 1
 slug: /
 ---
 
-# s-m-r-t Framework
+# smrt framework
 
-s-m-r-t is a TypeScript framework for defining domain behavior once and using the resulting model graph for persistence, REST, CLI, MCP, AI operations, web clients, and mobile contracts.
+smrt is a TypeScript framework for defining domain behavior once and using the resulting model graph for persistence, REST, CLI, MCP, AI operations, web clients, and mobile contracts.
 
 ## Requirements
 

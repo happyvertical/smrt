@@ -1,10 +1,10 @@
-# SMRT Svelte Themes
+# smrt Svelte Themes
 
-A comprehensive, multi-theme system for SMRT Svelte with support for Material Design, Apple Glass, Google AI Studio, the SMRT instrument-panel aesthetic, the HappyVertical brand identity, and a native desktop preset. All themes include both light and dark modes.
+A comprehensive, multi-theme system for smrt Svelte with support for Material Design, Apple Glass, Google AI Studio, the smrt instrument-panel aesthetic, the HappyVertical brand identity, and a native desktop preset. All themes include both light and dark modes.
 
 ## Features
 
-- **6 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), SMRT (dark-first blue instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent), Native (system fonts and neutral desktop geometry)
+- **6 Theme Presets**: Material (improved M3), Glass (Apple-style), Studio (Google AI Studio flat), smrt (dark-first blue instrument panel), HappyVertical (the "Day Shift" brand identity — calm enamel/faceplate panel, one amber accent), Native (system fonts and neutral desktop geometry)
 - **Light & Dark Modes**: Automatic system detection with manual override
 - **Runtime Theme Switching**: Change themes without page reload
 - **CSS Custom Properties**: Full theming via CSS variables
@@ -646,13 +646,13 @@ Google AI Studio-inspired flat design with minimal aesthetics.
 <div class="smrt-flat-subtle">Subtle elevation</div>
 ```
 
-### SMRT
+### smrt
 
 Dark-first "engineering instrument panel" theme adapted from happyvertical.com:
 a blue signal accent (`#78afff` dark, `#1d4ed8` light) on near-black surfaces, hairline outlines,
 deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 
-- **Colors**: Near-black engineering surfaces, signal-blue primary, SMRT-violet
+- **Colors**: Near-black engineering surfaces, signal-blue primary, smrt-violet
   tertiary, cool slate neutrals
 - **Elevation**: Deep, soft, low-spread drop shadows with a hairline inset
 - **Typography**: Space Grotesk display (tight, negative tracking) over Inter body
@@ -672,7 +672,7 @@ deep low shadows, and a Space Grotesk / Inter / JetBrains Mono type stack.
 </ThemeProvider>
 ```
 
-**SMRT Flourish Utility Classes** (opt-in signature motifs):
+**smrt Flourish Utility Classes** (opt-in signature motifs):
 
 ```html
 <section class="smrt-grid-bg">Faint engineering-grid background</section>
@@ -1183,7 +1183,7 @@ light/dark scheme and palettes remain independent choices.
 
 Each preset exposes `fontStylesheet`: a filename beneath `themes/styles`,
 or `null` when it needs no web fonts. Native, Glass, Studio and Material need
-none; SMRT uses `fonts.css`, HappyVertical `happyvertical-fonts.css`.
+none; smrt uses `fonts.css`, HappyVertical `happyvertical-fonts.css`.
 Hosts should load only the resolved preset's stylesheet (including stored user
 preferences). An absent option on a custom preset preserves the host's policy.
 

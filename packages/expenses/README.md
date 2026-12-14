@@ -1,6 +1,6 @@
 # @happyvertical/smrt-expenses
 
-Expense records for the s-m-r-t framework: a cost someone incurred, charged to a
+Expense records for the smrt framework: a cost someone incurred, charged to a
 job, work package or project, with the receipt that proves it, an explicit
 review, reimbursement recording, and drawdown of a purchase-order commitment.
 

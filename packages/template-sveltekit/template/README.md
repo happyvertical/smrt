@@ -1,6 +1,6 @@
-# s-m-r-t SvelteKit starter
+# smrt SvelteKit starter
 
-This is the small, ground-up starting point for s-m-r-t. It contains
+This is the small, ground-up starting point for smrt. It contains
 no example object, an empty home page, and a profile-aware operational surface
 for local, self-hosted, and managed-cloud environments. It does not provision
 external providers.
@@ -65,7 +65,7 @@ Do not edit generated files. The `smrt()` plugin in `vite.config.ts` owns
 local scanning, manifests, types, routes, and the decorator transform. It
 consumes exactly the packages listed in `smrt.config.ts` under
 `consumer.packages` (profiles, tenancy, and users) so those models are
-available to setup and tooling; add a SMRT package there when the app uses its
+available to setup and tooling; add a smrt package there when the app uses its
 objects.
 
 ## 3. Define the first object

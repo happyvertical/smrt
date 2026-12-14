@@ -16,12 +16,12 @@ sources:
   resource: https://github.com/happyvertical/smrt/blob/78403aeaeec8d36bd76934139a030bd75d001275/packages/core/src/index.ts
   path: packages/core/src/index.ts
   source_revision: 78403aeaeec8d36bd76934139a030bd75d001275
-  title: SMRT core exports
+  title: smrt core exports
 - id: overview
   resource: https://github.com/happyvertical/smrt/blob/78403aeaeec8d36bd76934139a030bd75d001275/README.md
   path: README.md
   source_revision: 78403aeaeec8d36bd76934139a030bd75d001275
-  title: SMRT framework overview
+  title: smrt framework overview
 - id: import
   resource: https://github.com/happyvertical/happyvertical.com/blob/4da258f6ebd103338e7d0055e98fe2da100a256c/docs/knowledge/ecosystem/capabilities.md
   path: docs/knowledge/ecosystem/capabilities.md
@@ -31,7 +31,7 @@ sources:
 
 # How the pieces fit
 
-s-m-r-t provides typed domain objects and application machinery for persistence, schemas, APIs, command-line tools and agent-facing tools. Exposure is configured per object and operation through its `api`, `mcp` and `cli` settings; state them explicitly (`include: []` fails closed) rather than assuming an object is private.[^core][^overview]
+smrt provides typed domain objects and application machinery for persistence, schemas, APIs, command-line tools and agent-facing tools. Exposure is configured per object and operation through its `api`, `mcp` and `cli` settings; state them explicitly (`include: []` fails closed) rather than assuming an object is private.[^core][^overview]
 
 The SDK (documented in happyvertical.com) supplies provider interfaces underneath the framework. Business domain packages supply models and operations; application code supplies the specific workflow, interface, authorization, integrations and operating environment. The starter (described in happyvertical.com) illustrates one application composition.
 
@@ -59,5 +59,5 @@ Each recipe links to the specific component evidence and describes integration s
 
 Pick one actual workflow, connect its inputs and outputs, retain a human approval step where appropriate, and measure how much manual effort it removes. Anytown and the ecosystem references (kept in happyvertical.com) are implementation evidence for discussing composition, not substitutes for the customer's own acceptance test.
 
-[^core]: Core exports at the pinned SMRT revision.
+[^core]: Core exports at the pinned smrt revision.
 [^overview]: Framework architecture and exposure conventions.

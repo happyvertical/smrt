@@ -70,7 +70,7 @@ caller mutation cannot enlarge the request. These are tooling contracts, not a
 new measured evaluation or spending authorization (#4257).
 
 `budget.mjs` uses Node's SQLite API for a **separate runner-owned accounting file**.
-It never creates application schema or touches SMRT registry/models. All concurrent
+It never creates application schema or touches smrt registry/models. All concurrent
 processes, stages, development probes, retries and reruns must use the same absolute
 ledger path for this authorized USD5 evaluation:
 `/home/will/Work/tmp/smrt-epic-3668/evaluation-budget.sqlite`. Test fixtures use

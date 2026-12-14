@@ -17,7 +17,7 @@ The `@happyvertical/smrt-core` package provides the foundation for building vert
 - **Code Generation**: CLI tools, REST APIs, and MCP servers generated from objects
 - **Field System**: Type-safe field definitions with validation and constraints
 - **Vite Plugin Integration**: Virtual modules for automatic service generation
-- **AST Scanning**: Automatic discovery of SMRT objects in codebases
+- **AST Scanning**: Automatic discovery of smrt objects in codebases
 - **Cross-Package Integration**: Unified access to AI, files, database, and web capabilities
 - **Vector Embeddings**: Generate and manage semantic embeddings for search and similarity
 
@@ -36,7 +36,7 @@ bun add @happyvertical/smrt-core
 
 ## Usage
 
-### Define SMRT Objects with TypeScript Types
+### Define smrt Objects with TypeScript Types
 
 ```typescript
 import { SmrtObject, field, foreignKey, smrt } from '@happyvertical/smrt-core';
@@ -124,7 +124,7 @@ any current version.
 
 #### Date and PostgreSQL timezone semantics
 
-SMRT persists JavaScript `Date` values as instants. PostgreSQL schemas therefore
+smrt persists JavaScript `Date` values as instants. PostgreSQL schemas therefore
 use `TIMESTAMPTZ` for manifest-backed models and framework system tables;
 SQLite and JSON retain their existing adapter-specific representations. Create,
 strict insert, upsert/update, save, and hydration all round-trip the same epoch
@@ -139,8 +139,8 @@ types; `db:migrate`, `MigrationGenerator`, `SchemaAggregator`, and
 `createIsolatedTestDbFromManifest` all render the structured `schema.columns`
 and `schema.indexes` through the engine DDL strategy instead (#2358).
 
-Schemas created before SMRT adopted `TIMESTAMPTZ` may contain PostgreSQL
-`TIMESTAMP` columns. By default SMRT reports these as manual drift and does not
+Schemas created before smrt adopted `TIMESTAMPTZ` may contain PostgreSQL
+`TIMESTAMP` columns. By default smrt reports these as manual drift and does not
 reinterpret them. After auditing DB defaults, triggers, raw SQL, and every
 historical writer, an operator may opt into the UTC conversion with
 `migrateSmrtSchemas({ ..., postgresTimestampMigration: { legacyTimezone:
@@ -254,7 +254,7 @@ rule to request bodies, which set fields only.
 
 ## AI-Powered Methods
 
-SMRT objects include built-in AI operations that enable intelligent content analysis and transformation. These methods leverage the configured AI provider to perform natural language tasks.
+smrt objects include built-in AI operations that enable intelligent content analysis and transformation. These methods leverage the configured AI provider to perform natural language tasks.
 
 To choose which model answers each call (tiers, fallback aliases, fusions, user and tenant bindings, hosted inference, usage reports), see [Inference tiers, bindings and usage](./inference.md).
 
@@ -353,7 +353,7 @@ const decision = await this.attemptDecision(
 ```
 
 `DecisionRequest`, `DecisionOptions`, and `DecisionResult` are re-exported SDK
-types; SMRT does not define a provider wire format. Resolve registered prompt
+types; smrt does not define a provider wire format. Resolve registered prompt
 instructions and tenant overrides before building `instructions`, and keep
 prompt generation options separate from `DecisionOptions`. Object methods with
 registered tools must retain their generative route before attempting a typed
@@ -437,7 +437,7 @@ class Article extends SmrtObject {
 
 ## Single Table Inheritance (STI)
 
-SMRT supports Single Table Inheritance where multiple classes share one database table:
+smrt supports Single Table Inheritance where multiple classes share one database table:
 
 ### Basic STI Configuration
 
@@ -588,9 +588,9 @@ const article = new NewsArticle({
 
 ## Code Generation
 
-SMRT generates CLI, REST, and MCP surfaces from `@smrt()` objects in two ways:
+smrt generates CLI, REST, and MCP surfaces from `@smrt()` objects in two ways:
 
-- **Build-time**, via the Vite plugin (`smrtPlugin()`, see [Vite Plugin Integration](#vite-plugin-integration) below) — scans decorated classes and emits virtual modules (routes, typed client, MCP tool definitions, manifest) consumed by the generated SvelteKit routes and `@happyvertical/smrt-web`. This is how a typical SMRT application ships REST/MCP today.
+- **Build-time**, via the Vite plugin (`smrtPlugin()`, see [Vite Plugin Integration](#vite-plugin-integration) below) — scans decorated classes and emits virtual modules (routes, typed client, MCP tool definitions, manifest) consumed by the generated SvelteKit routes and `@happyvertical/smrt-web`. This is how a typical smrt application ships REST/MCP today.
 - **Runtime**, via the generator classes below (`@happyvertical/smrt-core/generators`), which read whatever `@smrt()` objects are currently registered on `ObjectRegistry` and serve them directly — for a host process that wants REST/MCP without a Vite build. None of these classes accept a `collections` list; they discover registered objects themselves, and (`MCPGenerator.generateServer()` aside) none of them write files to disk.
 
 CLI generation does not live here. `@happyvertical/smrt-core` shipped an in-process `CLIGenerator`/`setupCLI()` (plus the `@happyvertical/smrt-virt-cli` Vite virtual module) for admin `objectname:action` commands, but it had zero consumers and was retired (#2664). Two live CLI transports remain, both outside this package:
@@ -754,7 +754,7 @@ once per family and `smrt doctor` lists the families the manifest declares. A
 row whose stored type is not registered in the process is never served, and
 neither is a row with no stored type (`_meta_type` NULL): generated schemas
 declare the column `NOT NULL`, but a table created before that, or written
-outside SMRT, may hold such rows. Backfill them with the base's key
+outside smrt, may hold such rows. Backfill them with the base's key
 (`UPDATE <table> SET _meta_type = '<base key>' WHERE _meta_type IS NULL`)
 before upgrading. The same holds for a collection read inside a request of an
 STI family other than the route's (for example in a custom action): a base
@@ -1005,15 +1005,15 @@ const generator = new MCPGenerator({
 });
 ```
 
-## SMRT Development MCP
+## smrt Development MCP
 
 For the end-to-end workflow (install, the calls that matter in order, provenance
 labels, live-database and HTTP options, CLI equivalents) see
-[Developing a s-m-r-t app with an agent](./agent-tooling.md).
+[Developing a smrt app with an agent](./agent-tooling.md).
 
 Use `@happyvertical/smrt-dev-mcp` for development-time code generation,
 project introspection, ecosystem review, architecture context, and deterministic
-SMRT knowledge. Runtime tool generation remains available from
+smrt knowledge. Runtime tool generation remains available from
 `@happyvertical/smrt-core/generators/mcp`, while application-level MCP policy
 belongs to `@happyvertical/smrt-app-mcp`.
 
@@ -1217,7 +1217,7 @@ column, and the build-time manifest carries it.
 When you change the action of an existing relationship, `db:migrate` on
 PostgreSQL replaces the constraint in the same transaction: it drops it, adds
 it back `NOT VALID` with the new action, and validates it. It does this only
-for a constraint SMRT created: the canonical
+for a constraint smrt created: the canonical
 `<table>_<column>_<target>_<target column>_fkey` name, one column, `MATCH
 SIMPLE`, not deferrable, already validated. `db:diff` lists it under
 "Foreign keys" with the old and new action. Any other constraint on that
@@ -1286,7 +1286,7 @@ the model declares its own `@field({ primaryKey: true })` column).
 
 ### Eager Loading (Preventing N+1 Queries)
 
-SMRT supports eager loading to optimize queries that access related objects, solving the common "N+1 query problem":
+smrt supports eager loading to optimize queries that access related objects, solving the common "N+1 query problem":
 
 ```typescript
 // Define relationships
@@ -1331,7 +1331,7 @@ For more details, see the package `AGENTS.md` documentation.
 
 ### Direct SQL Access
 
-All SMRT objects have public `db` property for direct database access via @happyvertical/sql. This enables custom queries, transactions, and advanced database operations:
+All smrt objects have public `db` property for direct database access via @happyvertical/sql. This enables custom queries, transactions, and advanced database operations:
 
 ```typescript
 import { field, SmrtObject, SmrtCollection } from '@happyvertical/smrt-core';
@@ -1406,7 +1406,7 @@ const collection = await ProductCollection.create({ db });
 
 ### PostgreSQL runtime timeouts
 
-Every PostgreSQL pool SMRT opens is bounded by default. Without these, `pg`
+Every PostgreSQL pool smrt opens is bounded by default. Without these, `pg`
 waits forever for a free client, a runaway query holds its connection until it
 finishes, and a request that stalls mid-transaction holds its locks until the
 process exits.
@@ -1433,7 +1433,7 @@ const collection = await ProductCollection.create({
 });
 ```
 
-Deployments that only hand SMRT a connection URL configure the same four keys
+Deployments that only hand smrt a connection URL configure the same four keys
 through the environment: `SMRT_PG_CONNECTION_TIMEOUT`,
 `SMRT_PG_STATEMENT_TIMEOUT`, `SMRT_PG_IDLE_IN_TRANSACTION_TIMEOUT`, and
 `SMRT_PG_LOCK_TIMEOUT`. Precedence is: a parameter already spelled into the
@@ -1447,7 +1447,7 @@ still picking up bounded lock and idle-in-transaction settings. A
 
 `max`, `connectionTimeoutMillis`, and `idleTimeoutMillis` on a PostgreSQL
 config are forwarded to the `pg.Pool`, and they are part of the pool's
-identity: SMRT passes no derived `dbid` for PostgreSQL, so
+identity: smrt passes no derived `dbid` for PostgreSQL, so
 `@happyvertical/sql` keys the pool on its effective connection *and* pool
 options. Two configurations that agree share one pool; a configuration with
 `max: 5` gets its own 5-client pool even after another caller resolved the
@@ -1471,7 +1471,7 @@ the config to get the rest.
 
 ## Vector Embeddings
 
-SMRT objects support vector embeddings for semantic search and similarity comparisons. Embeddings convert object content into numerical vectors that capture semantic meaning.
+smrt objects support vector embeddings for semantic search and similarity comparisons. Embeddings convert object content into numerical vectors that capture semantic meaning.
 
 ### Configuration
 
@@ -1628,7 +1628,7 @@ async function embedAllArticles(collection: ArticleCollection) {
 
 ### Raw Query with Hydration
 
-Execute complex SQL queries while still getting back fully-hydrated SMRT objects:
+Execute complex SQL queries while still getting back fully-hydrated smrt objects:
 
 ```typescript
 // Complex queries with JOINs, CTEs, subqueries - results are still SMRT objects
@@ -1845,7 +1845,7 @@ GlobalInterceptors.register({
 
 ## Context Memory System
 
-The Context Memory System enables SMRT objects to remember and recall operational knowledge, learned patterns, and parsing strategies. This is essential for AI agents that discover effective approaches and need to reuse them across sessions.
+The Context Memory System enables smrt objects to remember and recall operational knowledge, learned patterns, and parsing strategies. This is essential for AI agents that discover effective approaches and need to reuse them across sessions.
 
 ### Why Context Memory?
 
@@ -2185,7 +2185,7 @@ Context is stored in the `_smrt_contexts` system table alongside your applicatio
 - **Timestamps**: Created, updated, and last used dates
 - **Expiration**: An `expires_at` column that stores the `expiresAt` you pass to `remember()`
 
-The system table is automatically created when you initialize any SMRT object with database configuration.
+The system table is automatically created when you initialize any smrt object with database configuration.
 
 **Expiry is stored, not enforced by `recall()`.** `remember()` writes
 `expires_at`, but `recall()` and `recallAll()` have no expiry predicate — an
@@ -2220,7 +2220,7 @@ is off unless you set `decayHalfLifeMs`.
 
 ## Cross-Package Integration
 
-SMRT integrates seamlessly with other HAVE SDK packages:
+smrt integrates seamlessly with other HAVE SDK packages:
 
 ```typescript
 // With @happyvertical/spider for web content
@@ -2265,7 +2265,7 @@ class FileDocument extends SmrtObject {
 
 ## Error Handling
 
-SMRT provides comprehensive error handling with specific error types:
+smrt provides comprehensive error handling with specific error types:
 
 Every error carries a stable machine-readable `code` and a structured
 `details` object. There are no ad-hoc `field` / `sql` / `operation`
@@ -2325,7 +2325,7 @@ transaction (`25P02`) fail fast.
 
 ## Performance Tips
 
-SMRT includes several optimizations for building high-performance AI agents:
+smrt includes several optimizations for building high-performance AI agents:
 
 ### 1. Use Eager Loading for Relationships
 
@@ -2419,7 +2419,7 @@ as an ordered scan. Declare those with `@smrt({ indexes })` (#2357):
 class Article extends SmrtObject {}
 ```
 
-`columns` accepts SMRT field names or column names, in index order — filter
+`columns` accepts smrt field names or column names, in index order — filter
 columns first, sort column last. Declare columns, not a direction: PostgreSQL
 scans a btree either way, so an ascending index also serves the matching
 `ORDER BY ... DESC` without a sort step. A column the object does not have, or a
@@ -2536,7 +2536,7 @@ class Submission extends SmrtObject {
 
 **Issue**: UNIQUE constraint violation when saving objects.
 
-**Cause**: SMRT enforces a unique constraint on `(slug, context)` pairs.
+**Cause**: smrt enforces a unique constraint on `(slug, context)` pairs.
 
 **Understanding**: Objects can have the same slug if they have different contexts:
 ```typescript

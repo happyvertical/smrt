@@ -1,6 +1,6 @@
 # @happyvertical/smrt-human-resources
 
-HR records for s-m-r-t: who works for an organization, as what, and
+HR records for smrt: who works for an organization, as what, and
 with what standing.
 
 - **Employment**: one record per tenant and person, with an employee number,

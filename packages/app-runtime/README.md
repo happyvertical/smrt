@@ -1,6 +1,6 @@
 # @happyvertical/smrt-app-runtime
 
-Reusable infrastructure composition for s-m-r-t applications. The package
+Reusable infrastructure composition for smrt applications. The package
 implements the validated profiles from `@happyvertical/smrt-config` without
 forking domain objects, generated surfaces, effects, approvals, or job calls.
 
@@ -505,7 +505,7 @@ one second, and invalid values are rejected before filesystem mutation.
 
 Background jobs and application-defined paid capabilities remain disabled until
 explicitly enabled. With embedded job topology, `createEmbeddedJobRunner()`
-returns the normal s-m-r-t `TaskRunner`, so the application keeps one enqueue
+returns the normal smrt `TaskRunner`, so the application keeps one enqueue
 and execution contract without requiring a separate worker service.
 
 ### Moving, restoring and copying an installation
@@ -1224,7 +1224,7 @@ The application runtime does not provision databases, buckets, identity
 providers, secret managers, worker fleets, TLS, billing, or a hosted control
 plane. Those remain operator/managed-platform responsibilities. Enabling the
 `database-rls` selector also requires the deployment migration to apply the
-documented s-m-r-t PostgreSQL policies; the selector does not grant or mutate
+documented smrt PostgreSQL policies; the selector does not grant or mutate
 database privileges at runtime.
 
 ## Vault recovery key wrapping

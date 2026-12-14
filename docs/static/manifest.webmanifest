@@ -1,0 +1,25 @@
+{
+  "name": "smrt documentation",
+  "short_name": "smrt",
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#f5ecdc",
+  "background_color": "#e5d5bb",
+  "display": "browser"
+}

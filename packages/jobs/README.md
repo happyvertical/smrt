@@ -59,7 +59,7 @@ The manifest-driven migration adds `_smrt_forge_deliveries` and
 `_smrt_forge_projection_checkpoints`. Run `smrt db:migrate` before starting a
 forge projection worker.
 
-Background job execution for s-m-r-t objects. Provides persistent queue storage, retry strategies, cron-based scheduling, and a fluent `JobBuilder` API via the `withBackgroundJobs()` mixin.
+Background job execution for smrt objects. Provides persistent queue storage, retry strategies, cron-based scheduling, and a fluent `JobBuilder` API via the `withBackgroundJobs()` mixin.
 
 ## Installation
 

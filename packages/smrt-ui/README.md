@@ -1,7 +1,7 @@
 # @happyvertical/smrt-ui
 
-The domain-agnostic Svelte 5 component foundation for s-m-r-t. Components use the
-shared `--smrt-*` design tokens, render without a s-m-r-t Provider, and can be used
+The domain-agnostic Svelte 5 component foundation for smrt. Components use the
+shared `--smrt-*` design tokens, render without a smrt Provider, and can be used
 by any package or application without pulling domain dependencies into the UI
 layer.
 
@@ -1140,7 +1140,7 @@ serializes the metadata without owning field authorization or policy rules.
 ## Themes
 
 `@happyvertical/smrt-ui/themes` is the canonical theme API and includes the
-Material, Glass, Studio, s-m-r-t, and HappyVertical ("Day Shift") presets. The
+Material, Glass, Studio, smrt, and HappyVertical ("Day Shift") presets. The
 old `/theme` path forwards to the same provider and context for compatibility.
 
 Day Shift is the HappyVertical brand identity: a calm instrument panel with an

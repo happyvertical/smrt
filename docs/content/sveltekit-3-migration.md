@@ -1,9 +1,9 @@
-# Migrating an SMRT application to SvelteKit 3
+# Migrating a smrt application to SvelteKit 3
 
-SMRT's SvelteKit templates and generated routes target SvelteKit 3. Existing
-applications must migrate their configuration and imports before updating SMRT.
+smrt's SvelteKit templates and generated routes target SvelteKit 3. Existing
+applications must migrate their configuration and imports before updating smrt.
 The upstream minimum is Node 22.17, Svelte 5.57.1, TypeScript 6, Vite 8.0.12
-and `@sveltejs/vite-plugin-svelte` 7. Generated SMRT applications retain the
+and `@sveltejs/vite-plugin-svelte` 7. Generated smrt applications retain the
 repository's stricter Node 26 and pnpm 11.25.0 baseline.
 
 Follow the [official SvelteKit 3 migration guide](https://svelte.dev/docs/kit/migrating-to-sveltekit-3)
@@ -53,7 +53,7 @@ Add Node subpath imports to the application's `package.json`:
 Replace `$lib` imports with `#lib` and specify file extensions, for example
 `import { runtime } from '#lib/server/smrt.js'`. TypeScript resolves `.js`
 imports to their `.ts` sources. Runes modules such as `live.svelte.ts` use
-`live.svelte.js` in these imports. Regenerate SMRT routes after upgrading; custom
+`live.svelte.js` in these imports. Regenerate smrt routes after upgrading; custom
 routes and scripts need the same import migration.
 
 Change `tsconfig.json` to extend `$app/tsconfig`, with explicit includes and
@@ -75,7 +75,7 @@ Move parameter matchers from `src/params/*.ts` into a single `src/params.ts`
 exporting `params = defineParams({ ... })` from `@sveltejs/kit/params`. Matcher
 functions now return the accepted parsed value or `undefined` to reject a
 parameter, rather than returning a boolean. Kit loads this module directly
-in Node during builds, so keep it free of `.svelte` imports. The SMRT settings
+in Node during builds, so keep it free of `.svelte` imports. The smrt settings
 allowlist is available from the pure
 `@happyvertical/smrt-svelte/app/settings-sections` export.
 

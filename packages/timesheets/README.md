@@ -1,6 +1,6 @@
 # @happyvertical/smrt-timesheets
 
-Shared time entries for s-m-r-t: who worked how long on what, whether someone
+Shared time entries for smrt: who worked how long on what, whether someone
 approved it, and what it was charged and paid at approval. One model for
 professional services, shop floors, and job sites, instead of one per vertical.
 

@@ -4,9 +4,9 @@ title: PostgreSQL deployment permissions
 
 # PostgreSQL deployment permissions
 
-SMRT separates PostgreSQL migration ownership from runtime access through a
+smrt separates PostgreSQL migration ownership from runtime access through a
 declarative permission contract. Infrastructure provisions databases, roles,
-credentials, and connection settings. SMRT plans, reconciles, and verifies
+credentials, and connection settings. smrt plans, reconciles, and verifies
 permissions on the declared framework/application schema. These database
 privileges are separate from application authorization, tenant isolation, and
 row-level security.
@@ -46,7 +46,7 @@ export default {
 
 `schemaExclusive: true` acknowledges that creator-specific future-object
 defaults apply to the entire named schema. Do not use a shared schema containing
-unrelated objects. Monitoring declarations are application-owned; SMRT does not
+unrelated objects. Monitoring declarations are application-owned; smrt does not
 embed consumer table names. Undeclared monitoring columns and future tables are
 not granted.
 
@@ -91,7 +91,7 @@ permission contract contains role identifiers only.
 Apply as the declared migration owner or a PostgreSQL superuser, using the same
 database identity that generated the plan. Pause concurrent migrations and ACL
 administration while reviewing and applying it. The operation serializes other
-SMRT permission writers; it cannot fence independent PostgreSQL administrators.
+smrt permission writers; it cannot fence independent PostgreSQL administrators.
 
 ```sh
 smrt db:migrate
@@ -152,7 +152,7 @@ Future-object qualification covers tables and sequences. PostgreSQL implicitly
 grants PUBLIC execution of new routines and usage of new types unless global
 creator defaults say otherwise; this schema-scoped operation does not revoke
 those global privileges. Plans report that limitation explicitly. The canonical
-SMRT change-feed helpers are the only framework routines the plan recognizes:
+smrt change-feed helpers are the only framework routines the plan recognizes:
 their exact signatures, owner, invoker mode, language, settings, and generated
 function body must match the framework definition. The planner grants runtime
 `EXECUTE` only on those exact helpers and removes their `PUBLIC` access. Other
@@ -193,7 +193,7 @@ infrastructure remediation, even when no monitor is configured. The database's
 baseline PUBLIC `CONNECT` may remain; required role grants are established
 directly, so the contract does not rely on PUBLIC access. Direct PostgreSQL
 parameter privileges such as `ALTER SYSTEM` also require infrastructure review;
-SMRT never revokes global parameter authority as part of schema repair.
+smrt never revokes global parameter authority as part of schema repair.
 
 Exceptional grants on PostgreSQL system relations, columns, routines, and types are
 compared with the initial catalog ACLs and reported as unsupported. This checks
@@ -227,12 +227,12 @@ Ordinary built-in catalog access is not a general PostgreSQL sandbox guarantee.
 ## Deployment qualification
 
 Qualify a restored disposable database using the exact released application and
-SMRT versions. Exercise runtime reads/writes and denied DDL, monitor allowed and
+smrt versions. Exercise runtime reads/writes and denied DDL, monitor allowed and
 denied columns, repeat application, future migrations, and rollback before
 changing production deployment wiring.
 
-For the Iolaus migration tracked by SMRT #2701, releasing the framework mechanism
+For the Iolaus migration tracked by smrt #2701, releasing the framework mechanism
 is a prerequisite for replacing and requalifying the dormant workaround in
-happyvertical/iac#1698. The SMRT pull request does not activate that Job, enable
+happyvertical/iac#1698. The smrt pull request does not activate that Job, enable
 runtime logins, or approve production writes/cutover. Those remain separate
 downstream deployment steps under willgriffin/iolaus#33.

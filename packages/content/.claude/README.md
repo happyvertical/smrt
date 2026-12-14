@@ -1,6 +1,6 @@
-# SMRT Content Project - Claude Integration
+# smrt Content Project - Claude Integration
 
-This directory contains Claude Desktop configuration for the SMRT Content project.
+This directory contains Claude Desktop configuration for the smrt Content project.
 
 ## Setup
 
@@ -22,13 +22,13 @@ This directory contains Claude Desktop configuration for the SMRT Content projec
    ```
 
 3. **Agent Configuration**
-   - The `smrt-expert.md` file contains the agent definition for SMRT framework expertise
-   - This agent understands content processing patterns and SMRT object development
+   - The `smrt-expert.md` file contains the agent definition for smrt framework expertise
+   - This agent understands content processing patterns and smrt object development
 
 ## Features Available
 
 - **Content Processing Objects**: Document, Article, Media, etc.
-- **SMRT Framework Tools**: Object generation, validation, API preview
+- **smrt Framework Tools**: Object generation, validation, API preview
 - **AI Integration**: Content analysis, quality assessment, SEO optimization
 - **Collection Management**: Content collections with search and filtering
 

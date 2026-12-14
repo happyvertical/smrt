@@ -4,7 +4,7 @@ title: Maintenance-window application deployment
 
 # Maintenance-window application deployment
 
-SMRT deployment v1 uses an explicit maintenance window. Replica counts express
+smrt deployment v1 uses an explicit maintenance window. Replica counts express
 capacity; every release may interrupt service. Rolling upgrades and zero-downtime
 schema compatibility are deferred. The chart, Git phase runner, and durable
 PostgreSQL step API implement the contract below. The
@@ -50,7 +50,7 @@ the enforcement boundary. JSON Schema cannot prove historical phase ordering.
 A user with unrestricted deployment writes can bypass this protocol; admission
 or repository controls must prevent that path for qualified deployment use.
 
-No SMRT operator is required to self-host with this chart. Flux reconciles the
+No smrt operator is required to self-host with this chart. Flux reconciles the
 acknowledged Git revision, Helm owns ordinary application resources, and the
 release command coordinates observations and subsequent Git revisions. Existing provider
 operators remain platform-owned. A future operator would need evidence that

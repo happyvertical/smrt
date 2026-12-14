@@ -1,6 +1,6 @@
 # @happyvertical/smrt-inventory
 
-Multi-location stock tracking for the s-m-r-t framework. Strictly industry-neutral — the same primitives serve apparel, furniture, automotive, CPG, electronics, and any other vertical that counts discrete units across locations.
+Multi-location stock tracking for the smrt framework. Strictly industry-neutral — the same primitives serve apparel, furniture, automotive, CPG, electronics, and any other vertical that counts discrete units across locations.
 
 ## Installation
 
@@ -220,7 +220,7 @@ const sources = await lots.traceBack('ProductionOrder', consumerId); // where it
 
 A lot number is not unique by default (one supplier lot can arrive on two receipts); pass `unique: true`, or `kind: 'serial'`, to make it so, or `idempotencyKey` to make a receipt retry-safe. A repeated `idempotencyKey` returns the first lot even if other fields differ, and a repeated `recordUsage` for one consumer returns the existing usage unchanged. `StockService` ignores `lot.status`; callers decide what a quarantined lot may do. Corrections always need a reason. No authorization is checked in the package; callers authorize and pass `actorProfileId`.
 
-Existing deployments must generate and apply their normal s-m-r-t schema migration before using lots: five new tables (`inventory_lots`, `inventory_lot_stock_levels`, `inventory_lot_usages`, `inventory_lot_corrections`, `inventory_lot_documents`) and a nullable `lot_id` on `inventory_stock_movements` (UUID on PostgreSQL/DuckDB, text on SQLite). Existing rows and `StockLevel`'s unique key are unchanged; runtime reads do not create tables.
+Existing deployments must generate and apply their normal smrt schema migration before using lots: five new tables (`inventory_lots`, `inventory_lot_stock_levels`, `inventory_lot_usages`, `inventory_lot_corrections`, `inventory_lot_documents`) and a nullable `lot_id` on `inventory_stock_movements` (UUID on PostgreSQL/DuckDB, text on SQLite). Existing rows and `StockLevel`'s unique key are unchanged; runtime reads do not create tables.
 
 ### Types
 
@@ -272,7 +272,7 @@ every ledger row including both transfer legs. Omission records `null` for
 legacy callers and unattended automation. Supply the profile ID from trusted
 server context; this attribution field does not authorize the caller.
 
-Existing deployments must generate and apply their normal s-m-r-t schema migration
+Existing deployments must generate and apply their normal smrt schema migration
 before using these fields: add nullable decimal `reorder_point` and
 `reorder_quantity` to `inventory_stock_levels`, and nullable profile-reference
 `actor_profile_id` to `inventory_stock_movements` (UUID on PostgreSQL/DuckDB,

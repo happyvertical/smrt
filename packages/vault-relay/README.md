@@ -1,4 +1,4 @@
-# s-m-r-t Vault Relay
+# smrt Vault Relay
 
 `@happyvertical/smrt-vault-relay` is the server side of the vault tier: a blind
 snapshot relay. It stores encrypted snapshots per account, in a monotonic

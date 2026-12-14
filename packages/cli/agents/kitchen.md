@@ -150,7 +150,7 @@ client), `__tests__/kitchen-plugin.test.ts` (plugin files against the Agent Plug
   its title and two paragraphs in the same frame: English or Spanish, with explicit
   English fallback for missing, malformed, or unsupported locales. A partial update
   without locale preserves the last locale. Text is assigned as text, not HTML;
-  `SMRT Kitchen` remains the canonical brand. Resource URI, tool schemas, and the
+  `smrt Kitchen` remains the canonical brand. Resource URI, tool schemas, and the
   read-only probe behavior stay locale-neutral.
 - Not here: public or remote HTTP transport. See the plugin README for local build/install and
   the explicit manual desktop capability check.

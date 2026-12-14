@@ -1,6 +1,6 @@
 # @happyvertical/smrt-facts
 
-Knowledge base with semantic deduplication, provenance tracking, and confidence scoring for the s-m-r-t framework. Facts evolve through parent-child chains, are linked to sources and subjects, and undergo 3-zone reconciliation to prevent duplicates.
+Knowledge base with semantic deduplication, provenance tracking, and confidence scoring for the smrt framework. Facts evolve through parent-child chains, are linked to sources and subjects, and undergo 3-zone reconciliation to prevent duplicates.
 
 ## Installation
 

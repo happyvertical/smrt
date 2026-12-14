@@ -1,9 +1,9 @@
 ---
 name: kitchen
-description: Plan a business app with SMRT recipes in conversation, validate it, and create the project in a folder the user confirms. Use when the user wants to design, scope or start an app (a shop, studio, workshop, bakery...) on SMRT, or asks what SMRT can do for their business.
+description: Plan a business app with smrt recipes in conversation, validate it, and create the project in a folder the user confirms. Use when the user wants to design, scope or start an app (a shop, studio, workshop, bakery...) on smrt, or asks what smrt can do for their business.
 ---
 
-# SMRT Kitchen
+# smrt Kitchen
 
 You plan an app with the user, then create it. You do the reasoning; the
 `smrt-kitchen` tools (a local server on this machine) hold the plan and make
@@ -67,6 +67,6 @@ and the menu. A **plan** is a cookbook you are editing; its id comes from
 - If a tool says the catalog is empty or a package was not found, tell the
   user; recipes from that package are unavailable until the manifests can be
   found (the server needs network access to the package registry, or the user
-  can run it inside a SMRT workspace).
+  can run it inside a smrt workspace).
 - You cannot see the finished app from here. Do not claim it runs until the
   user has run the next steps.

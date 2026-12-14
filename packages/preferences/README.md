@@ -1,6 +1,6 @@
 # @happyvertical/smrt-preferences
 
-Saved user-interface preferences for s-m-r-t apps: how a page or the app
+Saved user-interface preferences for smrt apps: how a page or the app
 frame is arranged. An organization sets the default; each person can keep
 their own version on top of it. Reset returns either one to the layer below.
 

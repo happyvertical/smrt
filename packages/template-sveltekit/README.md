@@ -1,7 +1,7 @@
 # @happyvertical/smrt-template-sveltekit
 
 The minimal “learn and build from the ground up” SvelteKit template for
-s-m-r-t. The package exports `copyTemplate()`, `getTemplatePath()`, and
+smrt. The package exports `copyTemplate()`, `getTemplatePath()`, and
 `templateInfo` and is the `sveltekit` template used by `smrt gnode create`.
 
 ## 1. Install and run
@@ -27,7 +27,7 @@ release, including opt-in MCP Apps dependencies (synced at publish by
 `smrt gnode create <name> --mcp-apps` supports installed, local, and Git
 subdirectory templates. Plugin names must satisfy the pinned Agent Plugins
 1.0.0 schema before generation starts. `smrt mcp-apps validate` applies the
-official closed plugin/MCP schemas offline, then s-m-r-t endpoint and credential
+official closed plugin/MCP schemas offline, then smrt endpoint and credential
 checks. Every existing scoped registry directive must be canonical; inline
 `#` and `;` comments are supported. Hosted MCP caches its successfully created
 authenticator for the process, preserving JWKS keys across requests while
@@ -113,7 +113,7 @@ not documented or shipped.
 `@happyvertical/smrt-app-runtime/sveltekit`. It resolves a URL tenant candidate
 into separate `selectedTenantId`/`selectedTenantSlug` locals and does not
 establish query context from that selection. The session step runs afterward
-and only its membership-authorized tenant enters the s-m-r-t tenancy context.
+and only its membership-authorized tenant enters the smrt tenancy context.
 
 Untrusted tenant headers are ignored. Applications may pass `selectTenant` for
 a path, signed-cookie, or trusted-gateway selector, but selection must remain

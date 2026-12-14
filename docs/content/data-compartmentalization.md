@@ -1,6 +1,6 @@
 # Data Organization & Compartmentalization
 
-This guide covers techniques for organizing data across multi-agent SMRT applications.
+This guide covers techniques for organizing data across multi-agent smrt applications.
 
 ## Options Overview
 

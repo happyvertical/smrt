@@ -1,4 +1,4 @@
-# Product manuals for s-m-r-t
+# Product manuals for smrt
 
 Install `pnpm add @happyvertical/smrt-manual`. Pass the Markdown chapters
 shipped with your product. In Vite, `import.meta.glob` with

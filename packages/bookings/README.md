@@ -1,4 +1,4 @@
-# s-m-r-t Bookings
+# smrt Bookings
 
 `@happyvertical/smrt-bookings` reserves dedicated developer time (an hour, day,
 week or month) or one operator-declared local supervision window. It does not

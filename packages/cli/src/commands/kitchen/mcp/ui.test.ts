@@ -89,7 +89,7 @@ describe('Kitchen capability probe locale', () => {
     expect(KITCHEN_UI_URI).toBe('ui://smrt-kitchen/capability-v1.html');
     expect(KITCHEN_UI_CONTENT.text).toContain(KITCHEN_BRIDGE);
     expect(KITCHEN_UI_CONTENT.text).toContain('<html lang="en">');
-    expect(KITCHEN_UI_CONTENT.text).toContain('<h1>SMRT Kitchen</h1>');
+    expect(KITCHEN_UI_CONTENT.text).toContain('<h1>smrt Kitchen</h1>');
     expect(KITCHEN_UI_CONTENT.text).toContain(
       `<title>${interfaceEnglishMessages['cli.probe.title']}</title>`,
     );

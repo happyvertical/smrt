@@ -1,6 +1,6 @@
 # @happyvertical/smrt-app-mcp
 
-App-runtime MCP server scaffolding for s-m-r-t apps. Provides:
+App-runtime MCP server scaffolding for smrt apps. Provides:
 
 - **Core** — `createMcpAppServer({ smrtOptions, serverInfo, allowedClassNames, publicToolPatterns?, toolListCache?, toolPolicy?, workflowAssertions?, workflowTools? })` returning `{ listTools, callTool }` wired to `@happyvertical/smrt-core/generators/mcp`.
 - **SvelteKit adapters** (`./sveltekit`) — `mountMcpRoute` mounts a modern
@@ -30,7 +30,7 @@ export const POST = mountMcpAppRoute({
 });
 ```
 
-- **Runtime** — `runtime` (any `McpAppRouteRuntime`; the s-m-r-t SvelteKit
+- **Runtime** — `runtime` (any `McpAppRouteRuntime`; the smrt SvelteKit
   runtime satisfies it) supplies three bindings, each still overridable:
   `smrtOptions` defaults to `() => ({ db: runtime.databaseConfig() })` (under
   RLS, the request's transaction-bound database), `bindPrincipal` to
@@ -192,7 +192,7 @@ export const GET = mountMcpProtectedResourceMetadataRoute(auth);
 
 `createHostedMcpResourceAuth`'s `runtime` option takes any object with the
 optional `verifyLocalMcpToken(token)` and `resolveMcpPrincipal(identity)`
-methods; the s-m-r-t SvelteKit runtime has both.
+methods; the smrt SvelteKit runtime has both.
 
 - **Local profile.** With `verifyLocalMcpToken`, the source yields the
   `createLocalMcpTokenAuth` adapter for owner-minted tokens
@@ -209,7 +209,7 @@ methods; the s-m-r-t SvelteKit runtime has both.
   belong to several tenants.
 
 - **The app as its own issuer.** A runtime that sets `mcpSelfIssuer` (the
-  s-m-r-t runtime's `mcp.authorizationServer` option) makes hosted auth verify
+  smrt runtime's `mcp.authorizationServer` option) makes hosted auth verify
   tokens in process, re-check the grant's liveness on every call (revoked
   grant, inactive user or tenant: 401), and advertise its own issuer; no
   `SMRT_MCP_ISSUER` / `SMRT_MCP_JWKS_URI` is read. The default mapping is
@@ -482,7 +482,7 @@ on no transport session state, sticky load-balancer routing, or held event
 stream, so it is safe behind ordinary round-robin deployment. This
 mount exposes no subscription capability; subscription requests are refused as
 a JSON-RPC error before any SSE stream opens. Persist stateful workflow
-progress in application objects, then pass their explicit s-m-r-t object id
+progress in application objects, then pass their explicit smrt object id
 back to the next tool call:
 
 ```ts

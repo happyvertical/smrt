@@ -1,6 +1,6 @@
 # @happyvertical/smrt-workflows
 
-Durable workflow runs for s-m-r-t. A host defines an ordered list of steps; each
+Durable workflow runs for smrt. A host defines an ordered list of steps; each
 step names a registered prompt, a JSON Schema for its output and an optional
 check. The driver runs them as one `workflow` run on smrt-core's run records
 (see the [AI runs concepts page](../../docs/content/ai-runs.md)):

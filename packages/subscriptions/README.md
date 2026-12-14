@@ -2,7 +2,7 @@
 
 Tenant subscriptions, feature grants, immutable usage evidence, thresholds,
 effective-dated client pricing, spending policies, and entitlement resolution
-for s-m-r-t applications.
+for smrt applications.
 
 The package is provider-neutral. Stripe or another billing provider may be
 recorded as binding metadata, but provider API calls belong in an injected SDK
