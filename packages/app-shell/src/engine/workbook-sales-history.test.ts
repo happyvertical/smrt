@@ -321,7 +321,7 @@ it('offers exact source-scoped choices and leaves incomplete, conflicting, chann
         ],
       },
     ],
-  ] as const)
+  ] satisfies [string, WorkbookSaleHistoryDecision][])
     expect(() =>
       resolveWorkbookSaleHistoryDecision(
         source.catalog,

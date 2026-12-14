@@ -2796,7 +2796,8 @@ export function createShellImportService(options: ShellImportOptions) {
     const etl = verifyApprovedWorkbookEtl(detail.etl);
     if (
       accepted &&
-      etl?.revision === detail.revision &&
+      etl &&
+      etl.revision === detail.revision &&
       etl.source.digest === detail.sourceDigest &&
       etl.source.digest === accepted.sourceDigest &&
       etl.source.catalogDigest === accepted.catalogDigest &&
