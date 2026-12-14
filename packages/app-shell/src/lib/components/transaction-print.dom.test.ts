@@ -89,7 +89,9 @@ it('renders an exact document and paper controls without automatically printing'
     ),
   ).not.toBeNull();
   expect(target.querySelectorAll('thead th[scope="col"]')).toHaveLength(4);
-  expect(target.querySelectorAll('tbody tr')).toHaveLength(1);
+  expect(target.querySelectorAll('tbody tr:has(th[scope="row"])')).toHaveLength(
+    1,
+  );
   expect(target.querySelector('tbody th')?.textContent).toBe(
     'Squash & <fresh>',
   );
@@ -104,6 +106,31 @@ it('renders an exact document and paper controls without automatically printing'
   expect(target.querySelector('button')?.textContent).toBe('Print or save PDF');
   target.querySelector('button')?.click();
   expect(print).not.toHaveBeenCalled();
+});
+
+it('puts the last item and the single total in the same non-repeating table body', async () => {
+  const transaction = fixture();
+  transaction.lines.push({
+    ...transaction.lines[0],
+    id: 'line-2',
+    subject: 'Last item',
+  });
+  await render(transaction);
+
+  const first = target.querySelector('tbody');
+  expect(first?.querySelector('th')?.textContent).toBe('Squash & <fresh>');
+  const closing = first?.nextElementSibling;
+  expect(closing?.tagName).toBe('TBODY');
+  expect(closing?.querySelector('th[scope="row"]')?.textContent).toBe(
+    'Last item',
+  );
+  expect(
+    closing?.querySelector('.smrt-app-shell__transaction-print__total'),
+  ).not.toBeNull();
+  expect(
+    target.querySelectorAll('.smrt-app-shell__transaction-print__total'),
+  ).toHaveLength(1);
+  expect(target.querySelector('tfoot')).toBeNull();
 });
 
 it.each([

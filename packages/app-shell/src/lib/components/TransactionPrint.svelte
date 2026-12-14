@@ -85,6 +85,18 @@ async function print(event: MouseEvent) {
   {#if text !== undefined}<bdi>{text}</bdi>{:else}{t(M['app_shell.transaction_print.missing'])}{/if}
 {/snippet}
 
+{#snippet item(line: TransactionDocument['lines'][number])}
+  <tr>
+    <th scope="row">{@render value(line.subject)}</th>
+    <td>
+      {@render value(line.quantity === undefined ? undefined : quantity.format(line.quantity))}
+      {#if line.unit}<bdi class="smrt-app-shell__transaction-print__unit">{line.unit}</bdi>{/if}
+    </td>
+    <td>{@render value(money(line.unitPrice))}</td>
+    <td>{@render value(money(line.amount))}</td>
+  </tr>
+{/snippet}
+
 <main class="smrt-app-shell__transaction-print" data-paper={paper}>
   <div class="smrt-app-shell__transaction-print__tools">
     {#if onBack}
@@ -119,6 +131,7 @@ async function print(event: MouseEvent) {
 
   {#if document?.printable}
     {@const { header, lines, totals } = document}
+    {@const lastLine = lines.at(-1)}
     {@const purchasing = kind === 'purchase-order'}
     <article class="smrt-app-shell__transaction-print__sheet" aria-label={heading}>
       <header class="smrt-app-shell__transaction-print__heading">
@@ -183,43 +196,41 @@ async function print(event: MouseEvent) {
             </tr>
           </thead>
           <tbody>
-            {#each lines as line (line.id)}
-              <tr>
-                <th scope="row">{@render value(line.subject)}</th>
-                <td>
-                  {@render value(line.quantity === undefined ? undefined : quantity.format(line.quantity))}
-                  {#if line.unit}<bdi class="smrt-app-shell__transaction-print__unit">{line.unit}</bdi>{/if}
-                </td>
-                <td>{@render value(money(line.unitPrice))}</td>
-                <td>{@render value(money(line.amount))}</td>
-              </tr>
+            {#each lines.slice(0, -1) as line (line.id)}
+              {@render item(line)}
             {/each}
+          </tbody>
+          <tbody class="smrt-app-shell__transaction-print__closing">
+            {#if lastLine}{@render item(lastLine)}{/if}
+            <tr>
+              <td colspan="4" class="smrt-app-shell__transaction-print__totals-cell">
+                <dl class="smrt-app-shell__transaction-print__totals">
+                  {#if totals.subtotal}
+                    <div>
+                      <dt>{t(M['app_shell.transaction_print.subtotal'])}</dt>
+                      <dd>{@render value(money(totals.subtotal))}</dd>
+                    </div>
+                  {/if}
+                  <div>
+                    <dt>{t(M['app_shell.transaction_print.tax'])}</dt>
+                    <dd>{@render value(money(totals.tax))}</dd>
+                  </div>
+                  {#if totals.discount}
+                    <div>
+                      <dt>{t(M['app_shell.transaction_print.discount'])}</dt>
+                      <dd>{@render value(money(totals.discount))}</dd>
+                    </div>
+                  {/if}
+                  <div class="smrt-app-shell__transaction-print__total">
+                    <dt>{t(M['app_shell.transaction_print.total'])}</dt>
+                    <dd>{@render value(money(totals.total))}</dd>
+                  </div>
+                </dl>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
-
-      <dl class="smrt-app-shell__transaction-print__totals">
-        {#if totals.subtotal}
-          <div>
-            <dt>{t(M['app_shell.transaction_print.subtotal'])}</dt>
-            <dd>{@render value(money(totals.subtotal))}</dd>
-          </div>
-        {/if}
-        <div>
-          <dt>{t(M['app_shell.transaction_print.tax'])}</dt>
-          <dd>{@render value(money(totals.tax))}</dd>
-        </div>
-        {#if totals.discount}
-          <div>
-            <dt>{t(M['app_shell.transaction_print.discount'])}</dt>
-            <dd>{@render value(money(totals.discount))}</dd>
-          </div>
-        {/if}
-        <div class="smrt-app-shell__transaction-print__total">
-          <dt>{t(M['app_shell.transaction_print.total'])}</dt>
-          <dd>{@render value(money(totals.total))}</dd>
-        </div>
-      </dl>
     </article>
   {:else}
     <section class="smrt-app-shell__transaction-print__blocked">
