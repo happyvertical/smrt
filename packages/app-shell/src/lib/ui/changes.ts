@@ -369,9 +369,9 @@ export function createLocalizedChanges(
     }
     if (!card.workbookTable) return card.summary;
     const { label, fields, rows } = card.workbookTable;
-    const plural = new Intl.PluralRules(locale);
-    const fieldForm = plural.select(fields) === 'one' ? 'one' : 'other';
-    const rowForm = plural.select(rows) === 'one' ? 'one' : 'other';
+    const pluralRules = new Intl.PluralRules(locale);
+    const fieldForm = pluralRules.select(fields) === 'one' ? 'one' : 'other';
+    const rowForm = pluralRules.select(rows) === 'one' ? 'one' : 'other';
     const number = new Intl.NumberFormat(locale);
     return shellTranslate(
       rows
