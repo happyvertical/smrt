@@ -393,7 +393,8 @@ async function confirmDelete() {
     }
 
     .smrt-record-list__transactions :global([data-smrt-part='sort']) {
-      min-block-size: var(--smrt-control-target-min, 2.75rem);
+      min-block-size: max(2.75rem, var(--smrt-touch-target-min, 0rem));
+      min-inline-size: max(2.75rem, var(--smrt-touch-target-min, 0rem));
     }
 
     .smrt-record-list__transactions :global(th:not(.smrt-data-table__cell--sortable)) {
