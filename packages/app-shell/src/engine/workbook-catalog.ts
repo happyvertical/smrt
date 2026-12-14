@@ -77,6 +77,7 @@ type ColumnEvidence = {
   region: WorkbookCatalogRegion;
   column: WorkbookCatalogColumn;
   cells: (Cell | undefined)[];
+  sourceRows: number[];
   maxReceiptGroupSize?: number;
 };
 const evidenceOf = new WeakMap<WorkbookCatalog, Map<string, ColumnEvidence>>();
@@ -91,6 +92,18 @@ export function catalogColumnCells(
       'Rebuild the workbook catalog from its source before binding fields.',
     );
   return cells;
+}
+
+export function catalogColumnSourceRows(
+  catalog: WorkbookCatalog,
+  column: string,
+): readonly number[] {
+  const rows = evidenceOf.get(catalog)?.get(column)?.sourceRows;
+  if (!rows)
+    throw new WorkbookCatalogError(
+      'Rebuild the workbook catalog from its source before binding fields.',
+    );
+  return rows;
 }
 
 const RESERVED_KEYS = new Set([
@@ -349,12 +362,16 @@ export function buildWorkbookCatalog(
       };
       const columnKeys = new Set<string>();
       const rowCells: (Cell | undefined)[][] = [];
+      const sourceRows: number[] = [];
       for (let row = box.start.row + 1; row <= box.end.row; row++) {
         const cells = Array.from(
           { length: box.end.col - box.start.col + 1 },
           (_, i) => sheet.cells.get(row, box.start.col + i),
         );
-        if (cells.some(occupied)) rowCells.push(cells);
+        if (cells.some(occupied)) {
+          rowCells.push(cells);
+          sourceRows.push(row);
+        }
       }
       region.rows = rowCells.length;
       for (let col = box.start.col; col <= box.end.col; col++) {
@@ -408,7 +425,7 @@ export function buildWorkbookCatalog(
           ...(formats.size === 1 ? { currencyFormat: [...formats][0] } : {}),
         };
         region.columns.push(column);
-        evidence.set(column.id, { region, column, cells });
+        evidence.set(column.id, { region, column, cells, sourceRows });
       }
       if (region.columns.length) catalog.regions.push(region);
     }

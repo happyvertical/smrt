@@ -47,7 +47,13 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   the historical sales sheet is omitted when a fresh design already admits a
   dedicated stock-backed sale task. Fresh unified Sales imports preserve every
   verified source line in protected Sale and Sale Item records with its lineage.
-  Grouping requires verified receipt identifiers and consistent header values.
+  Verified receipt grouping takes precedence when identifiers and header
+  evidence support it. Otherwise, the safe default is to preserve separate rows.
+  When workbook data supports customer-and-date grouping, the owner can choose
+  exact saved buyer labels and preview the effect on sales counts. Unselected
+  labels and uncertain rows stay separate. This can keep channels and possible
+  split orders as individual sales. A grouping choice proposes associations; it
+  never identifies duplicate source rows.
   If only an offered history grouping cannot be validated for a supported Sales
   pair, the design can be checked once more with separate rows. All other
   validation, source reconciliation and owner Apply still run. Historical
@@ -57,12 +63,14 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   selects the opening balance field and confirms an ISO currency on the saved
   workbook. The revision keeps sales history as individual source lines and
   reconstructs the exact binding without a model call. For a sales binding
-  blocked only by missing source currency, the owner can also confirm currency
-  separately. The binding keeps existing explicit source currency authoritative,
-  rejects conflicts, and does not convert amounts. Both controls are scoped to
-  the current owner, run, revision and workbook digest. They need fresh proof
-  and owner Apply. Preparing a revision refreshes the superseded Changes batch
-  without announcing a discard.
+  awaiting only the source currency, the wizard asks the owner to confirm it
+  while retaining the workbook. Explicit source currency stays authoritative
+  and conflicting evidence still blocks approval. The binding preserves the
+  exact amounts. Owner decisions are scoped to the exact run, revision, retained
+  source digest and validated fields. Each revision rechecks the complete proof
+  and replaces the superseded Changes batch. The new proof still needs Apply.
+  The approved import receipt retains a versioned executable plan, bound intent,
+  owner choices and source prefix fingerprints for eligible fresh imports.
 - The import row stores the accepted intent before the workflow records its
   call checkpoint. The private envelope pins its format, owner, tenant, import,
   run, revision, origin, XLSX SHA-256 and catalog SHA-256. Each stage revalidates

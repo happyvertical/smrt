@@ -10,6 +10,7 @@ import {
 } from '@happyvertical/smrt-spreadsheets/import';
 import { range } from '@happyvertical/spreadsheets';
 import type { Command } from './commands.ts';
+import type { Row } from './data-migrations.ts';
 import type { AppDefinition } from './definition.ts';
 import type { AppHost } from './host.ts';
 import {
@@ -19,6 +20,7 @@ import {
   WORKBOOK_ROW,
 } from './import-names.ts';
 import type { EnginePrincipal } from './principal.ts';
+import type { WorkbookSaleHistoryPreview } from './workbook-import-decisions.ts';
 import {
   composeWorkbookSalesHistory,
   type WorkbookSalesHistoryOptions,
@@ -85,7 +87,8 @@ export interface WorkbookProposalReview extends WorkbookProposal {
   unifiedSales?: {
     sales: number;
     items: number;
-    grouping: 'rows' | 'receipts';
+    grouping: 'rows' | 'receipts' | 'customer-date';
+    groupingSummary?: WorkbookSaleHistoryPreview;
     sourceTables: string[];
     revenueReport: string;
   };
@@ -548,6 +551,7 @@ export type WorkbookProposalComposition = ReturnType<
   sourceTables?: string[];
   revenueReport?: string;
   postingCommand?: Extract<Command, { type: 'defineSalePosting' }>;
+  plannedRows?(): { sales: Row[]; items: Row[] };
   materialize?(
     host: AppHost,
     caller: EnginePrincipal,

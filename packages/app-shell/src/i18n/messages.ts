@@ -12,6 +12,8 @@ export const M = defineMessages({
   'app_shell.workbook_design.currency_label': 'Workbook currency code',
   'app_shell.workbook_design.currency_help':
     'Enter a three-letter code, such as CAD, to label the selected workbook amounts as entered.',
+  'app_shell.workbook_design.currency_question':
+    'What currency is in your workbook?',
   'app_shell.workbook_design.currency_submit': 'Confirm currency',
   'app_shell.workbook_design.sale_setup_title': 'Set up sales',
   'app_shell.workbook_design.sale_setup_help':
@@ -105,8 +107,31 @@ export const M = defineMessages({
   'app_shell.workbook_sales.unified_revenue': 'Imported sales revenue: {total}',
   'app_shell.workbook_sales.unified_rows':
     'Each sales row in the workbook becomes one sale with one item.',
+  'app_shell.workbook_sales.unified_customer_date':
+    'Your selected customers are grouped by date. Other rows remain individual sales.',
   'app_shell.workbook_sales.unified_receipts':
     'Verified receipt identifiers group workbook rows into sales with their items.',
+  'app_shell.workbook_decisions.history_title': 'Historical sales',
+  'app_shell.workbook_decisions.history_evidence':
+    '{source} has no verified receipt numbers for these rows. Each row starts as a separate sale so distinct purchases stay separate.',
+  'app_shell.workbook_decisions.history_policy':
+    'How should these sales be imported?',
+  'app_shell.workbook_decisions.rows_choice': 'Keep one sale per workbook row',
+  'app_shell.workbook_decisions.group_choice':
+    'Group sales by customer and date',
+  'app_shell.workbook_decisions.rows_preview':
+    'One sale per row: {rows} sales.',
+  'app_shell.workbook_decisions.buyer_column': 'Customer column',
+  'app_shell.workbook_decisions.date_column': 'Sale date column',
+  'app_shell.workbook_decisions.exceptions': 'Customers to group',
+  'app_shell.workbook_decisions.exceptions_help':
+    'Select a customer only if their rows on the same date belong to one order. Leave markets, other channels and possible split orders unchecked to keep those rows separate.',
+  'app_shell.workbook_decisions.group_preview':
+    'Projected sales: {sales} · Grouped sales: {groups} · Individual rows: {rows}',
+  'app_shell.workbook_decisions.group_examples': 'Examples from the workbook',
+  'app_shell.workbook_decisions.group_example':
+    '{buyer} · {date} · {items} items',
+  'app_shell.workbook_decisions.update_proposal': 'Update sales proposal',
   'app_shell.workbook_sales.source_evidence': 'Workbook source evidence',
   'app_shell.workbook_sales.source_evidence_help':
     'See the worksheet rows and checks used to prove the imported sales.',

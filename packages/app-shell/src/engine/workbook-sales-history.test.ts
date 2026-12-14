@@ -27,6 +27,13 @@ import {
   prepareWorkbookDesign,
 } from './workbook-design.ts';
 import {
+  deriveWorkbookImportDecisions,
+  replayWorkbookSaleHistoryDecision,
+  resolveWorkbookSaleHistoryDecision,
+  WorkbookImportDecisionError,
+  type WorkbookSaleHistoryDecision,
+} from './workbook-import-decisions.ts';
+import {
   validateWorkbookIntent,
   type WorkbookIntent,
 } from './workbook-intent.ts';
@@ -51,10 +58,15 @@ function makeSheet(name: string, rows: (string | number | Cell)[][]) {
   return sheet;
 }
 
-type Grouping = 'rows' | 'inline' | 'linked' | 'linked-differing-buyers';
+type Grouping =
+  | 'rows'
+  | 'inline'
+  | 'linked'
+  | 'linked-differing-buyers'
+  | 'customer-date';
 
-function fixture(grouping: Grouping) {
-  const grouped = grouping !== 'rows';
+function fixture(grouping: Grouping, extraBuyers: string[] = []) {
+  const receipts = grouping !== 'rows' && grouping !== 'customer-date';
   const date: Cell = { type: 'date', value: new Date('2025-12-11T00:00:00Z') };
   const book = createWorkbook([
     makeSheet('Opening', [
@@ -62,19 +74,59 @@ function fixture(grouping: Grouping) {
       ['A', 10],
       ['B', 6],
     ]),
-    makeSheet('Past transactions', [
-      ['Item', 'Units', 'Rate (CAD)', 'Receipt number', 'Buyer name', 'Day'],
-      ['A', 2, 5.25, '0001', 'Asha', date],
-      [
-        'B',
-        1,
-        8.5,
-        '0001',
-        grouping === 'linked-differing-buyers' ? 'Tariq' : 'Asha',
-        date,
-      ],
-      ['A', 1, 5.25, '0002', 'Isha', date],
-    ]),
+    grouping === 'customer-date'
+      ? makeSheet('Past transactions', [
+          [
+            'Item',
+            'Units',
+            'Rate (CAD)',
+            'Buyer name',
+            'Sale Date',
+            'Transaction Date',
+          ],
+          ['A', 2, 5.25, 'Asha', '2025-12-11', date],
+          ['A', 2, 5.25, 'Asha', '2025-12-11', date],
+          ['A', 2, 5.25, 'Asha', '2025-12-12', date],
+          ['A', 2, 5.25, 'Asha', '', date],
+          ['A', 2, 5.25, 'Asha', '2025-02-30', date],
+          ['A', 2, 5.25, 'Asha ', '2025-12-11', date],
+          ['A', 2, 5.25, 'ASHA', '2025-12-11', date],
+          ['B', 1, 8.5, "Farmers' Market", '2025-12-11', date],
+          ['B', 1, 8.5, "Farmers' Market", '2025-12-11', date],
+          ['B', 1, 8.5, 'Patron #7', '2025-12-11', date],
+          ['B', 1, 8.5, 'Patron #7', '2025-12-11', date],
+          ['B', 1, 8.5, 'Lea', '2025-12-11', date],
+          ['B', 1, 8.5, 'Lea', '2025-12-11', date],
+          ['B', 1, 8.5, '', '2025-12-11', date],
+          ...extraBuyers.map((buyer) => [
+            'B',
+            1,
+            8.5,
+            buyer,
+            '2025-12-11',
+            date,
+          ]),
+        ])
+      : makeSheet('Past transactions', [
+          [
+            'Item',
+            'Units',
+            'Rate (CAD)',
+            'Receipt number',
+            'Buyer name',
+            'Day',
+          ],
+          ['A', 2, 5.25, '0001', 'Asha', date],
+          [
+            'B',
+            1,
+            8.5,
+            '0001',
+            grouping === 'linked-differing-buyers' ? 'Tariq' : 'Asha',
+            date,
+          ],
+          ['A', 1, 5.25, '0002', 'Isha', date],
+        ]),
     ...(grouping === 'linked'
       ? [
           makeSheet('Saved receipts', [
@@ -93,7 +145,7 @@ function fixture(grouping: Grouping) {
           ]
         : []),
   ]);
-  const catalog = buildWorkbookCatalog(book, 100);
+  const catalog = buildWorkbookCatalog(book, 2_000_000);
   const [stock, lines, headers] = catalog.regions;
   const intent: WorkbookIntent = {
     version: 1,
@@ -128,7 +180,7 @@ function fixture(grouping: Grouping) {
       },
     ],
     sales: { stockRegion: stock.id, historyRegion: lines.id },
-    history: grouped
+    history: receipts
       ? {
           kind: 'receipts',
           region: lines.id,
@@ -157,8 +209,202 @@ function fixture(grouping: Grouping) {
   );
   const prepared = prepareWorkbookDesign(plan, design);
   if (!prepared.proposal) throw new Error('Missing fixture sales proposal');
-  return { ...prepared, proposal: prepared.proposal, book };
+  return {
+    ...prepared,
+    proposal: prepared.proposal,
+    book,
+    catalog,
+    intent: checkedIntent,
+    bindings,
+  };
 }
+
+function groupingInput(
+  { catalog, intent, bindings }: ReturnType<typeof fixture>,
+  keepSeparate: string[],
+) {
+  const offered = deriveWorkbookImportDecisions(
+    catalog,
+    intent,
+    bindings,
+    sourceDigest,
+  );
+  if (!offered.saleHistory) throw new Error('Missing sale history options');
+  const choice = offered.saleHistory;
+  const buyer = choice.buyerColumns.find(({ label }) => label === 'Buyer name');
+  const date = choice.dateColumns.find(({ label }) => label === 'Sale Date');
+  if (!buyer || !date) throw new Error('Missing buyer/date candidates');
+  const decision = {
+    strategy: 'customer-date',
+    pairId: choice.pairId,
+    buyerColumn: buyer.id,
+    dateColumn: date.id,
+    separateBuyerKeys: buyer.separateBuyers
+      .filter(({ label }) => keepSeparate.includes(label))
+      .map(({ key }) => key),
+  } satisfies WorkbookSaleHistoryDecision;
+  return { decision, choice };
+}
+
+function groupingChoice(
+  source: ReturnType<typeof fixture>,
+  keepSeparate: string[],
+) {
+  const { decision } = groupingInput(source, keepSeparate);
+  return resolveWorkbookSaleHistoryDecision(
+    source.catalog,
+    source.intent,
+    source.bindings,
+    sourceDigest,
+    decision,
+  );
+}
+
+it('offers exact source-scoped choices and leaves incomplete, conflicting, channel and exception rows separate', () => {
+  const source = fixture('customer-date');
+  const { decision, choice } = groupingInput(source, ['Patron #7']);
+  expect(
+    choice.buyerColumns[0].separateBuyers.map(({ label }) => label),
+  ).toEqual(['Asha', 'Patron #7', 'Lea']);
+  const combo = choice.combinations.find(
+    ({ dateColumn }) => dateColumn === decision.dateColumn,
+  );
+  expect(combo).toMatchObject({
+    preview: {
+      sourceRows: 14,
+      sales: 11,
+      groupedSales: 3,
+      groupedRows: 6,
+      separateRows: 8,
+      largestGroup: 2,
+    },
+    buyerEffects: expect.arrayContaining([
+      {
+        key: decision.separateBuyerKeys[0],
+        groupedRows: 2,
+        groups: 1,
+        sizes: [{ items: 2, groups: 1 }],
+      },
+    ]),
+  });
+  const projection = groupingChoice(source, ['Patron #7']);
+  if (projection.strategy !== 'customer-date')
+    throw new Error('Grouping did not resolve');
+  expect([...projection.rows.keys()]).toEqual([2, 3, 13, 14]);
+  expect(projection.preview).toMatchObject({
+    sourceRows: 14,
+    sales: 12,
+    groupedSales: 2,
+    groupedRows: 4,
+    separateRows: 10,
+    samples: [
+      { buyer: 'Asha', date: '2025-12-11', items: 2 },
+      { buyer: 'Lea', date: '2025-12-11', items: 2 },
+    ],
+  });
+  expect(projection.groupBuyerKeys).toHaveLength(2);
+  for (const [digest, input] of [
+    ['f'.repeat(64), decision],
+    [sourceDigest, { ...decision, dateColumn: decision.buyerColumn }],
+    [
+      sourceDigest,
+      { ...decision, buyerColumn: source.catalog.regions[0].columns[0].id },
+    ],
+    [sourceDigest, { ...decision, separateBuyerKeys: ['f'.repeat(64)] }],
+    [
+      sourceDigest,
+      {
+        ...decision,
+        separateBuyerKeys: [
+          ...decision.separateBuyerKeys,
+          ...decision.separateBuyerKeys,
+        ],
+      },
+    ],
+  ] as const)
+    expect(() =>
+      resolveWorkbookSaleHistoryDecision(
+        source.catalog,
+        source.intent,
+        source.bindings,
+        digest,
+        input,
+      ),
+    ).toThrow(WorkbookImportDecisionError);
+  expect(
+    resolveWorkbookSaleHistoryDecision(
+      source.catalog,
+      source.intent,
+      source.bindings,
+      sourceDigest,
+      { strategy: 'rows' },
+    ),
+  ).toEqual({ strategy: 'rows' });
+});
+
+it.each([
+  'rows',
+  'inline',
+  'linked',
+] as const)('gives verified receipt identities precedence (design=%s)', (grouping) => {
+  const { catalog, intent, bindings } = fixture(grouping);
+  expect(
+    deriveWorkbookImportDecisions(catalog, intent, bindings, sourceDigest),
+  ).toEqual({ version: 1 });
+});
+
+it('limits refresh grouping to originally approved buyers and keeps oversize groups separate', () => {
+  const source = fixture('customer-date');
+  const { decision } = groupingInput(source, ['Patron #7']);
+  const projection = groupingChoice(source, ['Patron #7']);
+  if (projection.strategy !== 'customer-date')
+    throw new Error('Grouping did not resolve');
+  const appended = fixture('customer-date', [
+    'New buyer',
+    'New buyer',
+    ...Array.from({ length: MAX_SALE_LINES }, () => 'Asha'),
+  ]);
+  const replay = replayWorkbookSaleHistoryDecision(
+    appended.catalog,
+    appended.intent,
+    appended.bindings,
+    'a'.repeat(64),
+    {
+      buyerColumn: decision.buyerColumn,
+      dateColumn: decision.dateColumn,
+      groupBuyerKeys: projection.groupBuyerKeys,
+      approvedSourceDigest: sourceDigest,
+    },
+  );
+  if (replay.strategy !== 'customer-date')
+    throw new Error('Grouping did not replay');
+  expect([...replay.rows.keys()]).toEqual([13, 14]);
+  expect(replay.groupBuyerKeys).toEqual(projection.groupBuyerKeys);
+  expect(replay.preview).toMatchObject({
+    sourceRows: MAX_SALE_LINES + 16,
+    sales: MAX_SALE_LINES + 15,
+    groupedRows: 2,
+  });
+});
+
+it('keeps buyers outside the offered name and count bounds separate', () => {
+  const source = fixture(
+    'customer-date',
+    Array.from({ length: 101 }, (_, i) => [`Customer ${i}`, `Customer ${i}`])
+      .flat()
+      .concat(['A'.repeat(101), 'A'.repeat(101)]),
+  );
+  const { choice } = groupingInput(source, []);
+  const projection = groupingChoice(source, []);
+  if (projection.strategy !== 'customer-date')
+    throw new Error('Grouping did not resolve');
+  expect(choice.buyerColumns[0].separateBuyers).toHaveLength(100);
+  expect(projection.preview).toMatchObject({
+    sourceRows: 218,
+    groupedRows: 200,
+    separateRows: 18,
+  });
+});
 
 describe.skipIf(onPglite)('unified workbook sales history', () => {
   let dir: string;
@@ -180,8 +426,12 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
   });
 
   async function stage(grouping: Grouping) {
-    const grouped = grouping !== 'rows';
-    const { plan, design, proposal, book } = fixture(grouping);
+    const source = fixture(grouping);
+    const { plan, design, proposal, book } = source;
+    const saleHistory =
+      grouping === 'customer-date'
+        ? groupingChoice(source, ['Patron #7'])
+        : undefined;
     const owner = () => hostOwner(draft);
     const commandLog: Command[] = [];
     const run = async (command: Command) => {
@@ -208,7 +458,7 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
             draft.def,
             plan.tables.find(({ key }) => key === proposal.stock.table)
               ?.lookupKey ?? [],
-            { plan, design, sourceDigest },
+            { plan, design, sourceDigest, saleHistory },
           );
           verifyHistory = observeWorkbookHistory(
             plan,
@@ -233,12 +483,20 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
     )
       throw new Error('Missing guarded sales projection');
     expect(await verifyHistory.prove(draft, owner())).toMatchObject({
-      kind: grouped ? 'receipts' : 'rows',
+      kind: design.history.kind,
     });
     const counts = await projection.materialize(draft, owner(), run);
     expect(counts).toEqual({
-      sales: grouped ? 2 : 3,
-      lines: 3,
+      sales:
+        saleHistory?.strategy === 'customer-date'
+          ? saleHistory.preview.sales
+          : design.history.kind === 'receipts'
+            ? 2
+            : 3,
+      lines:
+        saleHistory?.strategy === 'customer-date'
+          ? saleHistory.preview.sourceRows
+          : 3,
     });
     return {
       projection,
@@ -372,6 +630,68 @@ describe.skipIf(onPglite)('unified workbook sales history', () => {
     );
     expect(live.def.models).toEqual({});
   });
+  it('stores one canonical sale per approved group and preserves duplicate items and exact stock and revenue', async () => {
+    const { projection, owner, proposal, target, counts } =
+      await stage('customer-date');
+    if (!projection.postingCommand) throw new Error('Missing posting command');
+    const planned = projection.plannedRows?.();
+    expect(planned?.sales.map((sale) => sale[WORKBOOK_ROW])).toEqual([
+      2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15,
+    ]);
+    expect(planned?.items.map((item) => item[WORKBOOK_ROW])).toEqual(
+      Array.from({ length: 14 }, (_, i) => i + 2),
+    );
+    expect(
+      planned?.items
+        .slice(0, 2)
+        .map(({ sale, total, quantity, unitPrice }) => ({
+          sale,
+          total,
+          quantity,
+          unitPrice,
+        })),
+    ).toEqual([
+      {
+        sale: planned?.sales[0][WORKBOOK_LOOKUP],
+        total: undefined,
+        quantity: 2,
+        unitPrice: 525,
+      },
+      {
+        sale: planned?.sales[0][WORKBOOK_LOOKUP],
+        total: undefined,
+        quantity: 2,
+        unitPrice: 525,
+      },
+    ]);
+    await draft.initializeWorkbookSalePosting(
+      owner,
+      projection.postingCommand.definition,
+      { sourceDigest, ...counts },
+      'workbook import',
+    );
+    const { review } = await projection.prove(draft, owner);
+    expect(review).toMatchObject({
+      history: { rows: 14, revenue: 13300 },
+      unifiedSales: {
+        sales: 12,
+        items: 14,
+        grouping: 'customer-date',
+        groupingSummary: { groupedSales: 2, groupedRows: 4, separateRows: 10 },
+      },
+    });
+    const stock = target.names.tables[proposal.stock.table];
+    const onHand = stock.fields[proposal.stock.onHand];
+    const balances = await draft.readStoredRows(
+      owner,
+      stock.model,
+      [onHand],
+      WORKBOOK_ROW,
+    );
+    expect(balances.map((row) => row[onHand])).toEqual([10, 6]);
+    expect(live.def.models).toEqual({});
+  });
+
   it('copies a line buyer to a linked receipt only when every source line agrees', async () => {
     const { projection, owner } = await stage('linked-differing-buyers');
     const rows = await draft.readStoredRows(

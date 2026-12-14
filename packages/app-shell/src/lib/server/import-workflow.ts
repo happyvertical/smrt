@@ -80,12 +80,21 @@ import {
   type WorkbookDesignReview,
 } from '../../engine/workbook-design.ts';
 import {
+  deriveWorkbookImportDecisions,
+  resolveWorkbookSaleHistoryDecision,
+  WorkbookImportDecisionError,
+  type WorkbookImportDecisionOptions,
+  type WorkbookSaleHistoryDecision,
+  type WorkbookSaleHistoryProjection,
+} from '../../engine/workbook-import-decisions.ts';
+import {
   bindingVariables,
   intentVariables,
   isWorkbookCurrencyCode,
   validateWorkbookBindings,
   validateWorkbookIntent,
   WORKBOOK_BINDINGS_GUIDE,
+  type WorkbookBindings,
   type WorkbookIntent,
   WorkbookIntentError,
   workbookBindingsSchema,
@@ -99,6 +108,7 @@ import {
   type WorkbookProposal,
   WorkbookProposalError,
 } from '../../engine/workbook-proposal.ts';
+import { workbookRefreshPrefix } from '../../engine/workbook-refresh-source.ts';
 import {
   discoverWorkbookSaleSetups,
   resolveWorkbookSaleSetup,
@@ -111,7 +121,12 @@ import {
   safeImportPlanFailure,
   type WorkbookPlanningFailure,
 } from '../ui/import.ts';
-import { workbookSourceSchemas } from './approved-import.ts';
+import {
+  type ApprovedWorkbookEtl,
+  sealApprovedWorkbookEtl,
+  verifyApprovedWorkbookEtl,
+  workbookSourceSchemas,
+} from './approved-import.ts';
 import { assistantEngine, engineLabel } from './assistant/engine.ts';
 import {
   discardWorkbookReview,
@@ -362,9 +377,38 @@ function saleSetupRequest(value: unknown): SaleSetupRequest | undefined {
     return { id, onHand, currency };
 }
 
+function saleHistoryRequest(
+  value: unknown,
+): WorkbookSaleHistoryDecision | undefined {
+  if (!value || typeof value !== 'object') return;
+  const request = value as Record<string, unknown>;
+  const { strategy, pairId, buyerColumn, dateColumn, separateBuyerKeys } =
+    request;
+  const keys = Object.keys(request);
+  if (strategy === 'rows' && keys.length === 1) return { strategy };
+  if (
+    strategy !== 'customer-date' ||
+    keys.length !== 5 ||
+    typeof pairId !== 'string' ||
+    !operationChoicePattern.test(pairId) ||
+    typeof buyerColumn !== 'string' ||
+    !/^[a-z0-9]{1,64}$/.test(buyerColumn) ||
+    typeof dateColumn !== 'string' ||
+    !/^[a-z0-9]{1,64}$/.test(dateColumn) ||
+    !Array.isArray(separateBuyerKeys) ||
+    separateBuyerKeys.some(
+      (key) => typeof key !== 'string' || !operationChoicePattern.test(key),
+    ) ||
+    new Set(separateBuyerKeys).size !== separateBuyerKeys.length
+  )
+    return;
+  return { strategy, pairId, buyerColumn, dateColumn, separateBuyerKeys };
+}
+
 type RevisionInput = {
   sourceDigest: string;
   prior?: WorkbookDesignReview;
+  saleHistory?: WorkbookSaleHistoryDecision;
 } & (
   | { note: string; intent?: WorkbookIntent; choice?: never; currency?: never }
   | {
@@ -372,6 +416,16 @@ type RevisionInput = {
       forced: BoundIntent;
       bindingsDigest?: string;
       saleSetup?: { ownerCurrency: string; onHandColumn: string };
+      note?: never;
+      intent?: never;
+      currency?: never;
+    }
+  | {
+      saleHistory: WorkbookSaleHistoryDecision;
+      forced: BoundIntent;
+      bindings: WorkbookBindings;
+      ownerCurrency?: string;
+      choice?: never;
       note?: never;
       intent?: never;
       currency?: never;
@@ -405,6 +459,10 @@ interface Detail {
   untranslatedFormulas?: ImportState['untranslatedFormulas'];
   plan?: ImportState['plan'];
   proposal?: ProvenWorkbookProposal;
+  /** New uploads publish an executable receipt for their proven Sales projection. */
+  decisionVersion?: 1;
+  etl?: ApprovedWorkbookEtl;
+  importDecisions?: WorkbookImportDecisionOptions;
   /** New imports must commit the exact proven Sales projection and guard. */
   unifiedSalesRequired?: true;
   /** Older uploads entered the workflow before a design was required. */
@@ -1021,6 +1079,11 @@ export function createShellImportService(options: ShellImportOptions) {
       proposal?: WorkbookProposal;
       design?: WorkbookDesign;
       sourceCaptions?: WorkbookDesignReview['sourceCaptions'];
+      etl?: Pick<ApprovedWorkbookEtl, 'intent' | 'bindings' | 'decisions'> & {
+        catalogDigest: string;
+      };
+      importDecisions?: WorkbookImportDecisionOptions;
+      saleHistory?: WorkbookSaleHistoryProjection;
     },
   ) {
     let { plan } = mapping;
@@ -1043,6 +1106,8 @@ export function createShellImportService(options: ShellImportOptions) {
         design: undefined,
         sourceDigest: undefined,
         sourceSchemas: undefined,
+        etl: undefined,
+        importDecisions: undefined,
         reason: null,
         note: undefined,
       },
@@ -1153,6 +1218,7 @@ export function createShellImportService(options: ShellImportOptions) {
           proposal,
           design,
           v2 ? sourceDigest : undefined,
+          mapping.saleHistory,
         );
         // Real counts only: records the target accepted, tables read back.
         let loadedRecords = 0;
@@ -1251,11 +1317,31 @@ export function createShellImportService(options: ShellImportOptions) {
             : checkedDesign;
         await target.seal();
         await ensureActive();
+        const sourceSchemas = workbookSourceSchemas(plan, book);
+        const retainedPlan = { ...plan, engineNames: target.names };
+        const etl =
+          mapping.etl && design && detail.revision
+            ? sealApprovedWorkbookEtl({
+                version: 1,
+                plan: retainedPlan,
+                design,
+                source: {
+                  digest: sourceDigest,
+                  catalogDigest: mapping.etl.catalogDigest,
+                  schemas: sourceSchemas,
+                  prefixFingerprints: workbookRefreshPrefix(plan, book),
+                },
+                revision: detail.revision,
+                intent: mapping.etl.intent,
+                bindings: mapping.etl.bindings,
+                decisions: mapping.etl.decisions,
+              })
+            : undefined;
         await save(
           row,
           { status: 'proven', stage: 'proving' },
           {
-            plan: { ...plan, engineNames: target.names },
+            plan: retainedPlan,
             findings: proof.findings,
             proof,
             proposal: provenProposal,
@@ -1264,7 +1350,9 @@ export function createShellImportService(options: ShellImportOptions) {
               ? (details(row).revision ?? randomUUID())
               : undefined,
             sourceDigest,
-            sourceSchemas: workbookSourceSchemas(plan, book),
+            sourceSchemas,
+            etl,
+            importDecisions: mapping.importDecisions,
           },
         );
         return {
@@ -1457,6 +1545,11 @@ export function createShellImportService(options: ShellImportOptions) {
     return revision?.choice && revision.choice !== keepHistoryRows
       ? revision
       : undefined;
+  }
+
+  function saleHistoryRevision(row: AppImport) {
+    const input = details(row).revisionInput;
+    return input?.saleHistory && 'bindings' in input ? input : undefined;
   }
 
   function currencyRevision(row: AppImport) {
@@ -1710,7 +1803,9 @@ export function createShellImportService(options: ShellImportOptions) {
         execute: async (context) => {
           const { row } = await workerRow(context);
           const forced =
-            selectedOperation(row)?.forced ?? currencyRevision(row)?.forced;
+            selectedOperation(row)?.forced ??
+            currencyRevision(row)?.forced ??
+            saleHistoryRevision(row)?.forced;
           let evidence: Awaited<ReturnType<typeof stageBook>>;
           let intent: WorkbookIntent | undefined;
           try {
@@ -1789,7 +1884,11 @@ export function createShellImportService(options: ShellImportOptions) {
             if (!acceptedIntent(row, context.runId, await stageBook(row)))
               throw new Error('The checked app design could not be recovered.');
           } catch (error) {
-            if (selectedOperation(row) || currencyRevision(row))
+            if (
+              selectedOperation(row) ||
+              currencyRevision(row) ||
+              saleHistoryRevision(row)
+            )
               return refuseOperation(row, 'design');
             throw error;
           }
@@ -1806,7 +1905,8 @@ export function createShellImportService(options: ShellImportOptions) {
           const { row } = await workerRow(context);
           // A selected operation is checked afresh on each replay, before
           // lowering can begin. Its checkpoint needs only a host marker.
-          if (selectedOperation(row)) return { verified: true };
+          if (selectedOperation(row) || saleHistoryRevision(row))
+            return { verified: true };
           const evidence = await stageBook(row);
           const intent = acceptedIntent(row, context.runId, evidence);
           if (!intent)
@@ -1857,6 +1957,7 @@ export function createShellImportService(options: ShellImportOptions) {
         check: async (output, context) => {
           const { row, guard } = await workerRow(context);
           const operation = selectedOperation(row);
+          const selectedHistory = saleHistoryRevision(row);
           const { bindings: proposed, verified } =
             (output as { bindings?: unknown; verified?: true } | null) ?? {};
           let evidence: Awaited<ReturnType<typeof stageBook>>;
@@ -1870,16 +1971,30 @@ export function createShellImportService(options: ShellImportOptions) {
               throw new Error('The checked app design is unavailable.');
             intent = accepted;
             money = checkedCurrencyRevision(row, evidence, intent);
-            binding = operation
-              ? verifiedOperationBindings(row, evidence, intent)
-              : withDeclaredCurrency(proposed, money);
+            if (selectedHistory) {
+              const forced = checkedIntent(
+                row,
+                selectedHistory.forced,
+                evidence,
+              );
+              if (
+                digest(JSON.stringify(forced)) !==
+                digest(JSON.stringify(intent))
+              )
+                return refuseOperation(row, 'binding');
+              binding = selectedHistory.bindings;
+            } else {
+              binding = operation
+                ? verifiedOperationBindings(row, evidence, intent)
+                : withDeclaredCurrency(proposed, money);
+            }
           } catch (error) {
-            if (operation || currencyRevision(row))
+            if (operation || currencyRevision(row) || selectedHistory)
               return refuseOperation(row, 'binding');
             throw error;
           }
           if (!binding)
-            return operation
+            return operation || selectedHistory
               ? refuseOperation(row, 'binding')
               : refuseResponse(row, 'binding', output);
           if (
@@ -1898,11 +2013,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 note: undefined,
               },
             );
-          let mapping: {
-            plan: ImportPlan;
-            design: WorkbookDesign;
-            proposal?: WorkbookProposal;
-          };
+          let mapping: Parameters<typeof checkAndLoad>[5];
           try {
             const bindings = validateWorkbookBindings(
               binding,
@@ -1911,20 +2022,60 @@ export function createShellImportService(options: ShellImportOptions) {
             );
             const unifiedSales =
               details(row).salesProjection === 'unified-sale-v1';
+            const ownerCurrency =
+              selectedHistory?.ownerCurrency ??
+              operation?.saleSetup?.ownerCurrency ??
+              money?.currency;
             const lowered = lowerWorkbookBindings(
               evidence.catalog,
               intent,
               bindings,
-              {
-                ownerCurrency:
-                  operation?.saleSetup?.ownerCurrency ?? money?.currency,
-                unifiedSales,
-              },
+              { ownerCurrency, unifiedSales },
             );
             mapping = prepareWorkbookDesign(lowered.plan, lowered.design, {
               unifiedSales,
             });
+            if (
+              details(row).decisionVersion === 1 &&
+              mapping.proposal?.projection === 'unified-sale-v1'
+            ) {
+              const saleHistory =
+                selectedHistory?.saleHistory ??
+                (bindings.history ? undefined : { strategy: 'rows' as const });
+              const options = deriveWorkbookImportDecisions(
+                evidence.catalog,
+                intent,
+                bindings,
+                evidence.sourceDigest,
+              );
+              if (selectedHistory)
+                mapping.saleHistory = resolveWorkbookSaleHistoryDecision(
+                  evidence.catalog,
+                  intent,
+                  bindings,
+                  evidence.sourceDigest,
+                  selectedHistory.saleHistory,
+                );
+              mapping.importDecisions = options.saleHistory
+                ? options
+                : undefined;
+              mapping.etl = {
+                intent,
+                bindings,
+                catalogDigest: evidence.catalogDigest,
+                decisions: {
+                  saleHistory,
+                  groupBuyerKeys:
+                    mapping.saleHistory?.strategy === 'customer-date'
+                      ? [...mapping.saleHistory.groupBuyerKeys]
+                      : undefined,
+                  ownerCurrency,
+                },
+              };
+            }
           } catch (error) {
+            if (error instanceof WorkbookImportDecisionError)
+              return refuseOperation(row, 'binding');
             if (
               error instanceof WorkbookBindingError &&
               ['source.currency', 'source.currencyConflict'].includes(
@@ -1934,7 +2085,9 @@ export function createShellImportService(options: ShellImportOptions) {
               return refuseStage(
                 row,
                 'binding',
-                ShellM['app_shell.workbook_design.currency_missing'],
+                error.path === 'source.currencyConflict'
+                  ? ShellM['app_shell.workbook_design.currency_conflict']
+                  : ShellM['app_shell.workbook_design.currency_missing'],
                 {
                   repeat: false,
                   workbook: true,
@@ -2260,6 +2413,8 @@ export function createShellImportService(options: ShellImportOptions) {
             revisionInput: undefined,
             acceptedIntent: undefined,
             operationChoices: undefined,
+            etl: undefined,
+            importDecisions: undefined,
             planningFailure: undefined,
           },
         );
@@ -2385,8 +2540,10 @@ export function createShellImportService(options: ShellImportOptions) {
     if (accepted?.intent?.sales) return accepted;
   }
   function canKeepHistoryRows(row: AppImport, detail: Detail) {
+    const intent = acceptedReviewIntent(row, detail)?.intent;
     return (
-      acceptedReviewIntent(row, detail)?.intent?.history?.kind === 'receipts'
+      intent?.history?.kind === 'receipts' &&
+      !(detail.decisionVersion === 1 && intent.sales)
     );
   }
   async function bindingReviewCheckpoint(row: AppImport, detail: Detail) {
@@ -2565,6 +2722,50 @@ export function createShellImportService(options: ShellImportOptions) {
       );
     }).catch(() => undefined);
   }
+  function reviewedEtl(row: AppImport, detail: Detail) {
+    if (!isProvenReview(row, detail) || !detail.importDecisions?.saleHistory)
+      return;
+    const accepted = currentAcceptedIntent(row, detail);
+    const etl = verifyApprovedWorkbookEtl(detail.etl);
+    if (
+      accepted &&
+      etl?.revision === detail.revision &&
+      etl.source.digest === detail.sourceDigest &&
+      etl.source.digest === accepted.sourceDigest &&
+      etl.source.catalogDigest === accepted.catalogDigest &&
+      digest(JSON.stringify(etl.intent)) ===
+        digest(JSON.stringify(accepted.intent))
+    )
+      return { etl, accepted };
+  }
+
+  async function reviewImportDecisions(row: AppImport, owner: Principal) {
+    const detail = details(row);
+    if (!detail.importDecisions?.saleHistory || row.status !== 'review') return;
+    return serializeWorkbookReview(owner, async () => {
+      const current = await latest(owner);
+      if (!current || current.id !== row.id || current.runId !== row.runId)
+        return;
+      const fresh = details(current);
+      const reviewed = reviewedEtl(current, fresh);
+      if (
+        !reviewed ||
+        fresh.revision !== detail.revision ||
+        !(await bindingReviewCheckpoint(current, fresh)) ||
+        !(await workbookReviewBatch(
+          owner,
+          current.id as string,
+          current.draftId,
+        ))
+      )
+        return;
+      return {
+        importDecisions: fresh.importDecisions,
+        saleHistoryDecision: reviewed.etl.decisions.saleHistory,
+      };
+    }).catch(() => undefined);
+  }
+
   function historyRowsIntent(
     accepted: AcceptedIntent,
     evidence: Awaited<ReturnType<typeof stageBook>>,
@@ -2646,9 +2847,14 @@ export function createShellImportService(options: ShellImportOptions) {
     const choice = typeof input.choice === 'string' ? input.choice : '';
     const currency = declaredCurrency(input.currency);
     const setup = saleSetupRequest(input.saleSetup);
-    const fields = ['note', 'choice', 'currency', 'saleSetup'].filter((key) =>
-      Object.hasOwn(input, key),
-    );
+    const saleHistory = saleHistoryRequest(input.saleHistory);
+    const fields = [
+      'note',
+      'choice',
+      'currency',
+      'saleSetup',
+      'saleHistory',
+    ].filter((key) => Object.hasOwn(input, key));
     if (
       typeof input.id !== 'string' ||
       typeof input.revision !== 'string' ||
@@ -2672,6 +2878,8 @@ export function createShellImportService(options: ShellImportOptions) {
         400,
         'Choose a stock balance and enter a valid three-letter currency code.',
       );
+    if (fields[0] === 'saleHistory' && !saleHistory)
+      throw new HttpError(400, 'Choose how to group the past sales.');
     const note = typeof input.note === 'string' ? input.note.trim() : '';
     if (fields[0] === 'note' && (!note || note.length > 2000))
       throw new HttpError(
@@ -2692,7 +2900,7 @@ export function createShellImportService(options: ShellImportOptions) {
         409,
         'Workbook imports need AI usage tracking. Turn it on before importing.',
       );
-    if (!choice && !currency && !setup) await requireRevisionAssistant(owner);
+    if (note) await requireRevisionAssistant(owner);
 
     const row = await serializeWorkbookReview(owner, async () => {
       const row = await latest(owner);
@@ -2727,7 +2935,52 @@ export function createShellImportService(options: ShellImportOptions) {
         throw reviewAgain();
       const revision = randomUUID();
       let revisionInput: RevisionInput;
-      if (setup) {
+      if (saleHistory) {
+        const reviewed = reviewedEtl(row, detail);
+        if (!reviewed || !(await bindingReviewCheckpoint(row, detail)))
+          throw reviewAgain();
+        const evidence = await stageBook(row).catch(() => {
+          throw savedWorkbookUnavailable();
+        });
+        if (source !== evidence.sourceDigest) throw reviewAgain();
+        const { accepted, etl } = reviewed;
+        const intent = checkedIntent(row, accepted, evidence);
+        const bindings = validateWorkbookBindings(
+          etl.bindings,
+          evidence.catalog,
+          intent,
+        );
+        if (
+          !deriveWorkbookImportDecisions(
+            evidence.catalog,
+            intent,
+            bindings,
+            evidence.sourceDigest,
+          ).saleHistory
+        )
+          throw reviewAgain();
+        try {
+          resolveWorkbookSaleHistoryDecision(
+            evidence.catalog,
+            intent,
+            bindings,
+            evidence.sourceDigest,
+            saleHistory,
+          );
+        } catch (error) {
+          if (error instanceof WorkbookImportDecisionError) throw reviewAgain();
+          throw error;
+        }
+        const { runId: _runId, ...bound } = accepted;
+        revisionInput = {
+          saleHistory,
+          sourceDigest: source,
+          prior,
+          forced: { ...bound, revision, intent },
+          bindings,
+          ownerCurrency: etl.decisions.ownerCurrency,
+        };
+      } else if (setup) {
         if (!detail.origin || !(await checkSaleSetupRun(row, detail)))
           throw reviewAgain();
         const evidence = await stageBook(row).catch(() => {
@@ -2895,6 +3148,8 @@ export function createShellImportService(options: ShellImportOptions) {
           planningFailure: undefined,
           sourceDigest: undefined,
           sourceSchemas: undefined,
+          etl: undefined,
+          importDecisions: undefined,
           design: undefined,
           proposal: undefined,
           unifiedSalesRequired: undefined,
@@ -2962,6 +3217,8 @@ export function createShellImportService(options: ShellImportOptions) {
             revisionInput: undefined,
             acceptedIntent: undefined,
             operationChoices: undefined,
+            etl: undefined,
+            importDecisions: undefined,
             planningFailure: undefined,
           },
         );
@@ -3095,6 +3352,7 @@ export function createShellImportService(options: ShellImportOptions) {
             origin: new URL(request.url).origin,
             workflow: newWorkflow ? 2 : undefined,
             salesProjection: newWorkflow ? 'unified-sale-v1' : undefined,
+            decisionVersion: newWorkflow ? 1 : undefined,
             uploadedDigest: newWorkflow ? digest(bytes) : undefined,
             revision: newWorkflow ? randomUUID() : undefined,
             designRequired: options.useLegacyDesignWorkflow ? true : undefined,
@@ -3174,10 +3432,14 @@ export function createShellImportService(options: ShellImportOptions) {
         unifiedSalesRequired: _unifiedSalesRequired,
         sourceDigest: _sourceDigest,
         sourceSchemas: _sourceSchemas,
+        decisionVersion: _decisionVersion,
+        etl: _etl,
+        importDecisions: _importDecisions,
         ...review
       } = detail;
       const operationChoices = await reviewOperationChoices(row, owner);
       const saleSetups = await reviewSaleSetups(row, owner);
+      const reviewedDecisions = await reviewImportDecisions(row, owner);
       const planningFailure =
         workflow === 2 &&
         run?.status === 'failed' &&
@@ -3190,10 +3452,14 @@ export function createShellImportService(options: ShellImportOptions) {
         (await canSpecifyCurrency(row, owner));
       return {
         id: row.runId,
-        state: row.status === 'failed' ? 'failed' : (run?.status ?? row.status),
-        status: row.status,
-        step: row.stage,
-        stopReason: run?.stopReason ?? null,
+        state: specifyCurrency
+          ? 'clarification'
+          : row.status === 'failed'
+            ? 'failed'
+            : (run?.status ?? row.status),
+        status: specifyCurrency ? 'clarification' : row.status,
+        step: specifyCurrency ? 'clarification' : row.stage,
+        stopReason: specifyCurrency ? null : (run?.stopReason ?? null),
         draftId: row.draftId || null,
         ...review,
         ...(workflow === 2 ? { plannerVersion: 2 as const } : {}),
@@ -3201,6 +3467,7 @@ export function createShellImportService(options: ShellImportOptions) {
         ...(saleSetups?.length ? { saleSetups } : {}),
         ...(planningFailure ? { planningFailure } : {}),
         ...(specifyCurrency ? { canSpecifyCurrency: true as const } : {}),
+        ...reviewedDecisions,
         ...(canKeepHistoryRows(row, detail) &&
         run?.status === (row.status === 'review' ? 'done' : 'failed')
           ? { canKeepHistoryRows: true as const }
@@ -3280,7 +3547,7 @@ export function createShellImportService(options: ShellImportOptions) {
               })
             )
               await requireRevisionAssistant(owner);
-          } else if (!revisionInput?.choice) {
+          } else if (!revisionInput?.choice && !saleHistoryRevision(row)) {
             await (options.ready ?? assistant.ready)(owner);
           }
           if (!evidence)
@@ -3327,6 +3594,8 @@ export function createShellImportService(options: ShellImportOptions) {
               untranslatedFormulas: undefined,
               proof: undefined,
               plan: undefined,
+              etl: undefined,
+              importDecisions: undefined,
               progress: [{ stage, at: Date.now() }],
               counts: workbookCounts(row),
             },

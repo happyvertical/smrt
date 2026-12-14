@@ -215,7 +215,9 @@ async function showAll(key: string) {
       })}</p>
       <p>{shellT(ShellM[unifiedSales.grouping === 'receipts'
         ? 'app_shell.workbook_sales.unified_receipts'
-        : 'app_shell.workbook_sales.unified_rows'])}</p>
+        : unifiedSales.grouping === 'customer-date'
+          ? 'app_shell.workbook_sales.unified_customer_date'
+          : 'app_shell.workbook_sales.unified_rows'])}</p>
       <p>{shellT(ShellM['app_shell.workbook_sales.posting'])}</p>
       {#if previewFields[WORKBOOK_SALES_PREVIEW]?.length}
         {@render rowPreview(salesTitle, WORKBOOK_SALES_PREVIEW, rows[WORKBOOK_SALES_PREVIEW] ?? [], previewFields[WORKBOOK_SALES_PREVIEW])}
@@ -226,12 +228,12 @@ async function showAll(key: string) {
       {/if}
     </section>
   {/if}
-  {#if current.design && (current.status === 'review' || current.status === 'failed')}
+  {#if current.design && (['review', 'failed', 'clarification'].includes(current.status))}
     {@const { design, experience, history, sourceCaptions } = current.design}
     {@const proposedModels = design.models.filter(({ table }) => !sourceKeys.has(table))}
     <section class="smrt-app-shell__card" data-smrt-part="panel">
       <h2>{shellT(ShellM['app_shell.workbook_design.title'])}</h2>
-      {#if current.status === 'failed'}<p>{shellT(ShellM['app_shell.workbook_design.previous'])}</p>{/if}
+      {#if current.status !== 'review'}<p>{shellT(ShellM['app_shell.workbook_design.previous'])}</p>{/if}
       <p><strong>{experience.title}</strong></p>
       <p>{design.goal}</p>
       {#if design.activities.length}

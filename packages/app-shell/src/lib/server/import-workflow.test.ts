@@ -56,6 +56,7 @@ import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { AppImport, AppImportCollection } from '../objects/AppImport.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
 import { applyOwnBatch, decideApproval } from './approvals.ts';
+import { verifyApprovedWorkbookEtl } from './approved-import.ts';
 import { runCommand } from './builder.ts';
 import {
   changesState,
@@ -238,7 +239,7 @@ async function worker(extra: ConstructorParameters<typeof TaskRunner>[0] = {}) {
 }
 async function end() {
   await until(async () =>
-    ['done', 'failed', 'cancelled', 'stopped'].includes(
+    ['done', 'failed', 'cancelled', 'stopped', 'clarification'].includes(
       (await service.current(h.owner))?.state ?? '',
     ),
   );
@@ -2721,11 +2722,23 @@ it.each([
   const runner = await worker();
   const failed = await end();
   expect(failed).toMatchObject({
-    status: 'failed',
+    status:
+      planningFailure === 'currency-conflict' ? 'failed' : 'clarification',
     reason: 'workbook',
     planningFailure,
-    note: 'app_shell.workbook_design.currency_missing',
+    note:
+      planningFailure === 'currency-conflict'
+        ? 'app_shell.workbook_design.currency_conflict'
+        : 'app_shell.workbook_design.currency_missing',
   });
+  if (planningFailure === 'currency-required')
+    expect(failed).toMatchObject({
+      state: 'clarification',
+      step: 'clarification',
+      stopReason: null,
+      canSpecifyCurrency: true,
+    });
+  expect(failed).not.toHaveProperty('noteReason');
   expect(failed.proof).toBeUndefined();
   expect(calls).toBe(2);
   expect(await getDraftSlot()).toBeNull();
@@ -2854,6 +2867,14 @@ it.each([
   const applyDigest = await digestToApply();
   expect(await runAs(h.owner, () => applyOwnBatch(applyDigest))).toMatchObject({
     status: 'approved',
+  });
+  const receipts = await AppApprovedImportCollection.create({ db: h.db });
+  const receipt = await receipts.get(row.id as string);
+  expect(
+    verifyApprovedWorkbookEtl(JSON.parse(receipt?.mapping ?? '{}').etl),
+  ).toMatchObject({
+    decisions: { ownerCurrency: 'CAD', saleHistory: { strategy: 'rows' } },
+    bindings: { sales: { currency: 'CAD', scale: 2 } },
   });
 }, 120_000);
 
@@ -3171,6 +3192,19 @@ it('replays interrupted unified Sales seeding, approves its mapping, and posts s
   const persisted = await receipts.get(row.id as string);
   const mapping = JSON.parse(persisted?.mapping ?? '{}');
   expect(mapping).toMatchObject({
+    format: 2,
+    etl: {
+      version: 1,
+      decisions: { saleHistory: { strategy: 'rows' } },
+      source: {
+        prefixFingerprints: {
+          history: {
+            endRow: 4,
+            digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+          },
+        },
+      },
+    },
     source: { digest: createHash('sha256').update(bytes).digest('hex') },
     salesProjection: {
       version: 1,
@@ -3252,6 +3286,169 @@ it('replays interrupted unified Sales seeding, approves its mapping, and posts s
   expect((await receipts.get(row.id as string))?.mapping).toBe(
     persisted?.mapping,
   );
+}, 180_000);
+
+it('rechecks a source-backed grouping revision and publishes its exact executable choices', async () => {
+  service.dispose();
+  const connected = vi.fn(async () => {});
+  service = install('staged', connected);
+  const stock = sourceSheet('Stock', [
+    ['SKU', 'Available'],
+    ['A', 10],
+    ['B', 6],
+  ]);
+  const lines = sourceSheet('History', [
+    ['SKU', 'Units', 'Rate (CAD)', 'Customer', 'Sale Date'],
+    ['A', 2, 5, 'Alex', '2025-12-14'],
+    ['B', 1, 8, 'Alex', '2025-12-14'],
+    ['A', 1, 5, 'Charlie', '2025-12-14'],
+    ['B', 1, 8, 'Charlie', '2025-12-14'],
+    ['A', 1, 5, 'Market', '2025-12-14'],
+    ['B', 1, 8, 'Market', '2025-12-14'],
+  ]);
+  for (const row of [2, 3, 4, 5, 6, 7])
+    lines.cells.set(row, 5, {
+      type: 'date',
+      value: new Date('2025-12-14T00:00:00.000Z'),
+    });
+  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
+    createWorkbook([stock, lines]),
+  );
+  answer = () => ({
+    ...stagedIntent,
+    goal: 'Review prior sales and record new sales against stock',
+    regions: [
+      ...stagedIntent.regions,
+      { region: 'r2', role: 'history', visibility: 'visible' },
+    ],
+    sales: { stockRegion: 'r1', historyRegion: 'r2' },
+    history: { kind: 'rows', region: 'r2' },
+  });
+  await service.start(
+    h.owner,
+    new Request('http://shell/api/shell/import', {
+      method: 'POST',
+      body: bytes as BodyInit,
+    }),
+  );
+  await worker();
+  const review = await end();
+  expect(review).toMatchObject({
+    status: 'review',
+    saleHistoryDecision: { strategy: 'rows' },
+    proposal: { unifiedSales: { sales: 6, items: 6, grouping: 'rows' } },
+  });
+  const choices = review.importDecisions?.saleHistory;
+  const buyer = choices?.buyerColumns.find(({ label }) => label === 'Customer');
+  const day = choices?.dateColumns.find(({ label }) => label === 'Sale Date');
+  const charlie = buyer?.separateBuyers.find(
+    ({ label }) => label === 'Charlie',
+  );
+  const alex = buyer?.separateBuyers.find(({ label }) => label === 'Alex');
+  if (!choices || !buyer || !day || !charlie || !alex)
+    throw new Error('Missing approved source-backed grouping choices');
+  expect(buyer.separateBuyers.map(({ label }) => label)).not.toContain(
+    'Market',
+  );
+  const input = {
+    id: review.id,
+    revision: review.revision,
+    saleHistory: {
+      strategy: 'customer-date',
+      pairId: choices.pairId,
+      buyerColumn: buyer.id,
+      dateColumn: day.id,
+      separateBuyerKeys: [charlie.key],
+    },
+  };
+  await expect(service.action(h.member, 'revise', input)).rejects.toMatchObject(
+    { status: 403 },
+  );
+  await expect(
+    service.action({ ...h.owner, tenantId: randomUUID() }, 'revise', input),
+  ).rejects.toMatchObject({ status: 403 });
+  await expect(
+    service.action(h.owner, 'revise', { ...input, note: 'Group these sales' }),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    service.action(h.owner, 'revise', {
+      ...input,
+      saleHistory: { ...input.saleHistory, pairId: '00'.repeat(32) },
+    }),
+  ).rejects.toMatchObject({ code: 'refused', details: { reason: 'changed' } });
+  expect(await service.current(h.owner)).toMatchObject({
+    id: review.id,
+    revision: review.revision,
+  });
+  const oldDigest = await digestToApply();
+  const oldApply = await runAs(h.owner, () =>
+    requestApply(oldDigest, h.owner.id),
+  );
+  const beforeCalls = calls;
+  connected.mockRejectedValue(new Error('Assistant disconnected'));
+  await service.action(h.owner, 'revise', input);
+  const grouped = await end();
+  expect(grouped).toMatchObject({
+    status: 'review',
+    proof: { ok: true },
+    saleHistoryDecision: input.saleHistory,
+    proposal: {
+      history: { rows: 6, revenue: 4400 },
+      unifiedSales: { sales: 5, items: 6, grouping: 'customer-date' },
+    },
+  });
+  expect(grouped.revision).not.toBe(review.revision);
+  expect(grouped).not.toHaveProperty('etl');
+  expect(calls).toBe(beforeCalls);
+  expect(
+    await runAs(h.owner, () =>
+      decideApproval(oldApply.approvalId, true, h.owner),
+    ),
+  ).toMatchObject({ status: 'failed' });
+  expect((await getHost()).def.models).toEqual({});
+  await expect(service.action(h.owner, 'revise', input)).rejects.toMatchObject({
+    code: 'refused',
+    details: { reason: 'changed' },
+  });
+  const groupedDigest = await digestToApply();
+  expect(
+    await runAs(h.owner, () => applyOwnBatch(groupedDigest)),
+  ).toMatchObject({
+    status: 'approved',
+  });
+  const row = await importRow();
+  const receipts = await AppApprovedImportCollection.create({ db: h.db });
+  const stored = await receipts.get(row.id as string);
+  const mapping = JSON.parse(stored?.mapping ?? '{}');
+  expect(mapping).toMatchObject({
+    format: 2,
+    salesProjection: {
+      grouping: 'customer-date',
+      sales: 5,
+      items: 6,
+      revenue: 4400,
+    },
+  });
+  const etl = verifyApprovedWorkbookEtl(mapping.etl);
+  expect(etl).toMatchObject({
+    revision: grouped.revision,
+    decisions: {
+      saleHistory: input.saleHistory,
+      groupBuyerKeys: [alex.key],
+    },
+    plan: {
+      engineNames: {
+        tables: { history: { fields: { customer: 'customer' } } },
+      },
+    },
+  });
+  if (!etl) throw new Error('Missing verified published ETL');
+  expect(
+    verifyApprovedWorkbookEtl({
+      ...etl,
+      decisions: { saleHistory: { strategy: 'rows' } },
+    }),
+  ).toBeUndefined();
 }, 180_000);
 
 it('offers safe operations during clarification of an accepted design', async () => {

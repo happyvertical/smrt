@@ -10,13 +10,138 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { snake, tableFor } from '../../engine/definition.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
 import type { PublishPreview, VersionRecord } from '../../engine/index.ts';
-import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
+import { canonical } from '../../engine/publish.ts';
+import type {
+  WorkbookDesign,
+  WorkbookDesignReview,
+} from '../../engine/workbook-design.ts';
+import type { WorkbookSaleHistoryDecision } from '../../engine/workbook-import-decisions.ts';
+import {
+  isWorkbookCurrencyCode,
+  type WorkbookBindings,
+  type WorkbookIntent,
+} from '../../engine/workbook-intent.ts';
 import type { ProvenWorkbookProposal } from '../../engine/workbook-proposal.ts';
 import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
 import { AppImportCollection } from '../objects/AppImport.ts';
 import type { Principal } from './owner.ts';
 
 const SHA256 = /^[0-9a-f]{64}$/;
+
+export interface ApprovedWorkbookEtl {
+  version: 1;
+  plan: RetainedImportPlan;
+  design: WorkbookDesign;
+  source: {
+    digest: string;
+    catalogDigest: string;
+    schemas: Record<string, string>;
+    prefixFingerprints: Record<string, { endRow: number; digest: string }>;
+  };
+  revision: string;
+  intent: WorkbookIntent;
+  bindings: WorkbookBindings;
+  decisions: {
+    saleHistory?: WorkbookSaleHistoryDecision;
+    groupBuyerKeys?: string[];
+    ownerCurrency?: string;
+  };
+  fingerprint: string;
+}
+
+function uniqueHashes(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((key) => typeof key === 'string' && SHA256.test(key)) &&
+    new Set(value).size === value.length
+  );
+}
+
+type UnsignedEtl = Omit<ApprovedWorkbookEtl, 'fingerprint'>;
+const etlFingerprint = (value: UnsignedEtl) =>
+  createHash('sha256').update(canonical(value)).digest('hex');
+
+/** Seal source evidence and executable selectors together before releasing review. */
+export function sealApprovedWorkbookEtl(
+  value: UnsignedEtl,
+): ApprovedWorkbookEtl {
+  return { ...value, fingerprint: etlFingerprint(value) };
+}
+
+/** The caller separately enforces receipt ownership and rechecks current workbook evidence. */
+export function verifyApprovedWorkbookEtl(
+  value: unknown,
+): ApprovedWorkbookEtl | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { fingerprint, ...etl } = value as ApprovedWorkbookEtl;
+  try {
+    const { plan, source, design, intent, bindings, decisions } = etl;
+    if (
+      etl.version !== 1 ||
+      typeof etl.revision !== 'string' ||
+      !etl.revision ||
+      !SHA256.test(fingerprint) ||
+      etlFingerprint(etl) !== fingerprint ||
+      !SHA256.test(source.digest) ||
+      !SHA256.test(source.catalogDigest) ||
+      !intent.sales ||
+      !bindings.sales ||
+      !design ||
+      !decisions ||
+      (decisions.ownerCurrency !== undefined &&
+        (!isWorkbookCurrencyCode(decisions.ownerCurrency) ||
+          decisions.ownerCurrency !== bindings.sales.currency))
+    )
+      return;
+    const { engineNames, ...rawPlan } = plan;
+    const checked = validatePlan(rawPlan);
+    if (
+      !engineNames ||
+      canonical(rawPlan) !== canonical(checked) ||
+      Object.keys(engineNames.tables).length !== checked.tables.length ||
+      Object.keys(engineNames.reports).length !==
+        (checked.reports?.length ?? 0) ||
+      Object.keys(source.schemas).length !== checked.tables.length ||
+      Object.keys(source.prefixFingerprints).length !== checked.tables.length
+    )
+      return;
+    for (const table of checked.tables) {
+      const names = engineNames.tables[table.key];
+      const prefix = source.prefixFingerprints[table.key];
+      if (
+        !names?.model ||
+        table.fields.some(({ key }) => !names.fields[key]) ||
+        !SHA256.test(source.schemas[table.key]) ||
+        !SHA256.test(prefix?.digest) ||
+        prefix.endRow !== range(table.source.range).end.row
+      )
+        return;
+    }
+    const choice = decisions.saleHistory;
+    if (
+      bindings.history
+        ? choice !== undefined
+        : choice?.strategy !== 'rows' && choice?.strategy !== 'customer-date'
+    )
+      return;
+    const { groupBuyerKeys } = decisions;
+    if (choice?.strategy === 'customer-date') {
+      if (
+        !SHA256.test(choice.pairId) ||
+        !choice.buyerColumn ||
+        !choice.dateColumn ||
+        !uniqueHashes(choice.separateBuyerKeys) ||
+        !uniqueHashes(groupBuyerKeys) ||
+        !groupBuyerKeys.length ||
+        groupBuyerKeys.some((key) => choice.separateBuyerKeys.includes(key))
+      )
+        return;
+    } else if (groupBuyerKeys !== undefined) return;
+    return value as ApprovedWorkbookEtl;
+  } catch {
+    return;
+  }
+}
 
 /** A versioned header signature over the selected columns. No cell text leaves this function. */
 export function workbookSourceSchemas(
@@ -58,6 +183,18 @@ interface ImportProofDetail {
   unifiedSalesRequired?: true;
   revision?: string;
   design?: WorkbookDesignReview;
+  decisionVersion?: 1;
+  etl?: ApprovedWorkbookEtl;
+  acceptedIntent?: {
+    runId: string;
+    ownerId: string;
+    tenantId: string;
+    importId: string;
+    revision: string;
+    sourceDigest: string;
+    catalogDigest: string;
+    intent: WorkbookIntent;
+  };
 }
 
 interface ImportCard {
@@ -258,6 +395,9 @@ export async function saveApprovedImports(
       unifiedSalesRequired,
       revision,
       design,
+      decisionVersion,
+      etl: stagedEtl,
+      acceptedIntent,
     } = JSON.parse(row.detail) as ImportProofDetail;
     if (revision !== publication.revisions?.[id] || (revision && !design))
       throw inconsistent();
@@ -270,6 +410,25 @@ export async function saveApprovedImports(
       !sourceSchemas ||
       !proof?.ok ||
       !plan?.engineNames
+    )
+      throw inconsistent();
+    const etl = verifyApprovedWorkbookEtl(stagedEtl);
+    if (
+      (decisionVersion === 1 && unifiedSalesRequired && !etl) ||
+      (stagedEtl &&
+        (!etl ||
+          etl.source.digest !== sourceDigest ||
+          canonical(etl.source.schemas) !== canonical(sourceSchemas) ||
+          canonical(etl.plan) !== canonical(plan) ||
+          etl.revision !== revision ||
+          acceptedIntent?.runId !== row.runId ||
+          acceptedIntent.ownerId !== row.ownerId ||
+          acceptedIntent.tenantId !== row.tenantId ||
+          acceptedIntent.importId !== id ||
+          acceptedIntent.revision !== revision ||
+          acceptedIntent.sourceDigest !== sourceDigest ||
+          acceptedIntent.catalogDigest !== etl.source.catalogDigest ||
+          canonical(acceptedIntent.intent) !== canonical(etl.intent)))
     )
       throw inconsistent();
     const { engineNames, ...rawPlan } = plan;
@@ -335,8 +494,22 @@ export async function saveApprovedImports(
       unifiedSalesRequired || proposal?.review?.projection === 'unified-sale-v1'
         ? approvedSalesProjection(proposal?.review, engineNames, applied, final)
         : undefined;
+    if (
+      etl &&
+      (tables.length !== checked.tables.length ||
+        reports.length !== (checked.reports?.length ?? 0) ||
+        !salesProjection ||
+        salesProjection.grouping !==
+          (etl.bindings.history
+            ? 'receipts'
+            : etl.decisions.saleHistory?.strategy) ||
+        salesProjection.money.currency !== etl.bindings.sales?.currency ||
+        salesProjection.money.scale !== etl.bindings.sales?.scale)
+    )
+      throw inconsistent();
     const mapping = JSON.stringify({
-      format: 1,
+      format: etl ? 2 : 1,
+      etl,
       planVersion: checked.version,
       source: { type: 'xlsx', digest: sourceDigest },
       revision,

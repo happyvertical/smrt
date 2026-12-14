@@ -257,6 +257,9 @@ export function isWorkbookCurrencyLabel(
 const dateLabel =
   /^(?:(?:sale|sales|receipt|order|invoice|transaction) date|date(?: de (?:vente|transaction|facture|commande))?|fecha(?: de (?:venta|compra))?|datum)$/;
 
+export const isWorkbookDateLabel = (label: string) =>
+  dateLabel.test(evidenceLabel(label));
+
 function isCalendarDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value);
@@ -269,7 +272,7 @@ function receiptContext(column: WorkbookCatalogColumn) {
   if (isWorkbookCurrencyLabel(column.label)) return 'currency';
   if (
     column.kind === 'date' ||
-    dateLabel.test(label) ||
+    isWorkbookDateLabel(label) ||
     (column.kind === 'text' && column.examples.some(isCalendarDate))
   )
     return 'date';
@@ -465,6 +468,19 @@ function receiptOptions(
       );
     }),
   };
+}
+
+export function hasVerifiedWorkbookSaleReceipt(
+  catalog: WorkbookCatalog,
+  sales: NonNullable<WorkbookIntent['sales']>,
+): boolean {
+  const { inlineReceiptIds, linkedReceiptOptions } = receiptOptions(
+    catalog,
+    sales,
+    salesLinks(catalog),
+    receiptProof(catalog),
+  );
+  return inlineReceiptIds.length > 0 || linkedReceiptOptions.length > 0;
 }
 
 function withVerifiedSaleReceiptHistory(

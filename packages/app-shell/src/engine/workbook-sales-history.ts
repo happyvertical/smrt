@@ -32,6 +32,7 @@ import {
 } from './import-names.ts';
 import { MAX_SALE_LINES } from './sale-posting.ts';
 import type { WorkbookDesign } from './workbook-design.ts';
+import type { WorkbookSaleHistoryProjection } from './workbook-import-decisions.ts';
 import { isWorkbookBuyerLabel } from './workbook-intent.ts';
 import {
   type WorkbookProposal,
@@ -43,6 +44,7 @@ export interface WorkbookSalesHistoryOptions {
   plan: ImportPlan;
   design: WorkbookDesign;
   sourceDigest: string;
+  saleHistory?: WorkbookSaleHistoryProjection;
 }
 
 const lineageFields: Record<string, FieldDef> = {
@@ -137,7 +139,7 @@ export function composeWorkbookSalesHistory(
   names: ImportNames,
   occupied: AppDefinition,
   source: WorkbookProposalComposition,
-  { plan, design, sourceDigest }: WorkbookSalesHistoryOptions,
+  { plan, design, sourceDigest, saleHistory }: WorkbookSalesHistoryOptions,
 ): WorkbookProposalComposition {
   const { history: role } = proposal;
   const history = plan.tables.find(({ key }) => key === role.table);
@@ -145,11 +147,33 @@ export function composeWorkbookSalesHistory(
     design.history.kind === 'receipts' ? design.history : undefined;
   const headerTable =
     receipts && plan.tables.find(({ key }) => key === receipts.headers);
+  const grouped =
+    saleHistory?.strategy === 'customer-date' ? saleHistory : undefined;
+  const chosenBuyer = history?.fields.find(
+    ({ key }) => key === grouped?.buyerField,
+  );
+  const chosenDate = history?.fields.find(
+    ({ key }) => key === grouped?.dateField,
+  );
   if (
     !history ||
     !/^[a-f0-9]{64}$/.test(sourceDigest) ||
     (receipts &&
-      (receipts.lines !== role.table || !headerTable?.lookupKey?.length))
+      (receipts.lines !== role.table || !headerTable?.lookupKey?.length)) ||
+    (grouped &&
+      (receipts ||
+        grouped.sourceDigest !== sourceDigest ||
+        grouped.table !== history.key ||
+        grouped.source.sheet !== history.source.sheet ||
+        grouped.source.range !== history.source.range ||
+        grouped.source.headerRow !== history.source.headerRow ||
+        history.source.distinct ||
+        history.source.skipRows?.length ||
+        chosenBuyer?.column === undefined ||
+        chosenBuyer.type !== 'text' ||
+        chosenDate?.column === undefined ||
+        !['date', 'text'].includes(chosenDate.type) ||
+        chosenBuyer.column === chosenDate.column))
   )
     throw mismatch('Unified sales need a checked history source.');
 
@@ -223,7 +247,18 @@ export function composeWorkbookSalesHistory(
       isBuyer(field) &&
       (field.column === undefined || !lineColumns.has(field.column)),
   );
-  const buyer = buyers.length === 1 ? buyers[0] : undefined;
+  if (
+    grouped &&
+    ((chosenBuyer?.column !== undefined &&
+      lineColumns.has(chosenBuyer.column)) ||
+      (chosenDate?.column !== undefined && lineColumns.has(chosenDate.column)))
+  )
+    throw mismatch();
+  const buyer = grouped
+    ? chosenBuyer
+    : buyers.length === 1
+      ? buyers[0]
+      : undefined;
   const lineDateColumns = history.fields.flatMap(({ type, column }) =>
     type === 'date' && column !== undefined ? [column] : [],
   );
@@ -233,7 +268,11 @@ export function composeWorkbookSalesHistory(
         history,
         names,
         saleFields,
-        (field) => field.type === 'date' || field === buyer,
+        (field) =>
+          field === buyer ||
+          (grouped
+            ? field === chosenDate && field.type === 'date'
+            : field.type === 'date'),
         true,
       );
   const receiptBuyer =
@@ -250,7 +289,7 @@ export function composeWorkbookSalesHistory(
     ...(headerTable
       ? headerColumns
       : [
-          ...lineDateColumns,
+          ...(grouped ? [] : lineDateColumns),
           ...(buyer?.column === undefined ? [] : [buyer.column]),
         ]),
   ]);
@@ -325,6 +364,26 @@ export function composeWorkbookSalesHistory(
   >();
   const items = new Map<number, Row>();
   let materialized = false;
+  function plannedRows() {
+    if (
+      !sales.size ||
+      !items.size ||
+      [...sales.values()].some((sale) => !sale.items) ||
+      (grouped &&
+        (grouped.preview.sourceRows !== items.size ||
+          grouped.preview.sales !== sales.size ||
+          grouped.rows.size !== grouped.preview.groupedRows ||
+          [...grouped.rows.keys()].some((row) => !items.has(row))))
+    )
+      throw mismatch();
+    return {
+      sales: Array.from(sales.values(), ({ row, buyer }) => ({
+        ...row,
+        ...buyer,
+      })),
+      items: Array.from(items.values(), (row) => ({ ...row })),
+    };
+  }
   return {
     commands,
     saleModel,
@@ -332,6 +391,7 @@ export function composeWorkbookSalesHistory(
     sourceTables,
     revenueReport,
     postingCommand,
+    plannedRows,
     observe(batch) {
       source.observe(batch);
       if (batch.table === headerTable?.key) {
@@ -372,12 +432,23 @@ export function composeWorkbookSalesHistory(
             ? references[receipts.lineReceipt]
             : undefined;
           if (receipts && receipt?.table !== headerTable?.key) throw mismatch();
-          const key = receipt ? JSON.stringify(receipt.key) : String(sourceRow);
-          if (!receipts)
+          const group = grouped?.rows.get(sourceRow);
+          const firstRow = group?.firstRow ?? sourceRow;
+          if (
+            group &&
+            grouped &&
+            (values[grouped.buyerField] !== group.buyer ||
+              values[grouped.dateField] !== group.date ||
+              firstRow > sourceRow)
+          )
+            throw mismatch();
+          const key = receipt ? JSON.stringify(receipt.key) : String(firstRow);
+          if (!receipts && firstRow === sourceRow)
             sales.set(key, {
               row: {
                 ...lineage(history.source.sheet, sourceRow),
                 ...saleContext(values),
+                ...(group ? { date: `${group.date}T00:00:00.000Z` } : {}),
                 name: `Sale ${sourceRow}`,
                 [grossField]: 0,
               },
@@ -419,23 +490,15 @@ export function composeWorkbookSalesHistory(
       }
     },
     async materialize(host, _caller, run) {
-      if (
-        !host.draft ||
-        host.def.salePosting ||
-        materialized ||
-        !sales.size ||
-        !items.size ||
-        [...sales.values()].some((sale) => !sale.items)
-      )
-        throw mismatch();
-      for (const { row, buyer } of sales.values()) Object.assign(row, buyer);
+      if (!host.draft || host.def.salePosting || materialized) throw mismatch();
+      const planned = plannedRows();
       await load(
-        Array.from(sales.values(), ({ row }) => row),
+        planned.sales,
         { type: 'loadRecords', model: saleModel, mode: 'insert' },
         run,
       );
       await load(
-        items.values(),
+        planned.items,
         {
           type: 'loadRecords',
           model: lineModel,
@@ -495,7 +558,10 @@ export function composeWorkbookSalesHistory(
         stockRows.map((row) => [row[WORKBOOK_LOOKUP], row.id]),
       );
       const expectedSales = new Map(
-        Array.from(sales.values(), ({ row }) => [row[WORKBOOK_LOOKUP], row]),
+        Array.from(sales.values(), ({ row, buyer }) => [
+          row[WORKBOOK_LOOKUP],
+          { ...row, ...buyer },
+        ]),
       );
       const parentIds = new Map<unknown, string>();
       let gross = 0;
@@ -557,7 +623,12 @@ export function composeWorkbookSalesHistory(
           unifiedSales: {
             sales: sales.size,
             items: items.size,
-            grouping: receipts ? 'receipts' : 'rows',
+            grouping: receipts
+              ? 'receipts'
+              : grouped
+                ? 'customer-date'
+                : 'rows',
+            ...(grouped ? { groupingSummary: grouped.preview } : {}),
             sourceTables,
             revenueReport,
           },

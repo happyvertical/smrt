@@ -1,4 +1,5 @@
 import { checkPlan } from '@happyvertical/smrt-spreadsheets/import';
+import { toaster } from '@happyvertical/smrt-ui';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
@@ -36,6 +37,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   page.url = new URL('http://localhost/');
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -485,7 +487,10 @@ it('offers Review, Apply and Discard after proof', async () => {
     expect(card.querySelector('ul')).toBeNull();
   expect(document.querySelector('input[type="file"]')).toBeNull();
 });
-it('applies the import through the digest-pinned batch route, with no draft or publish words', async () => {
+it('refreshes the layout after digest-pinned Apply before announcing success', async () => {
+  const navigation = Promise.withResolvers<void>();
+  goto.mockReturnValueOnce(navigation.promise);
+  const announce = vi.spyOn(toaster, 'success');
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
     url === '/api/shell/changes/apply'
       ? new Response(JSON.stringify({ id: 'a', status: 'approved' }))
@@ -526,7 +531,291 @@ it('applies the import through the digest-pinned batch route, with no draft or p
     expect: 'pinned',
     generation: 3,
   });
+  expect(goto).toHaveBeenCalledWith('/', { invalidateAll: true });
+  expect(apply.disabled).toBe(true);
+  expect(announce).not.toHaveBeenCalled();
+  navigation.resolve();
+  await vi.waitFor(() => expect(announce).toHaveBeenCalled());
 });
+const historyOptions: NonNullable<ImportState['importDecisions']> = {
+  version: 1,
+  saleHistory: {
+    pairId: 'history-and-stock',
+    sourceLabel: 'Sales History',
+    buyerColumns: [
+      {
+        id: 'buyer',
+        label: 'Customer or channel',
+        separateBuyers: [
+          { key: 'wholesale', label: 'Wholesale account' },
+          { key: 'counter', label: 'Counter account' },
+        ],
+      },
+    ],
+    dateColumns: [{ id: 'date', label: 'Sale date' }],
+    combinations: [
+      {
+        buyerColumn: 'buyer',
+        dateColumn: 'date',
+        preview: {
+          sourceRows: 7,
+          sales: 3,
+          groupedSales: 2,
+          groupedRows: 6,
+          separateRows: 1,
+          largestGroup: 4,
+          groupSizes: [
+            { items: 4, groups: 1 },
+            { items: 2, groups: 1 },
+          ],
+          samples: [
+            {
+              buyerKey: 'wholesale',
+              buyer: 'Wholesale account',
+              date: '2026-02-03',
+              items: 2,
+            },
+            {
+              buyerKey: 'counter',
+              buyer: 'Counter account',
+              date: '2026-02-03',
+              items: 4,
+            },
+          ],
+        },
+        buyerEffects: [
+          {
+            key: 'wholesale',
+            groupedRows: 2,
+            groups: 1,
+            sizes: [{ items: 2, groups: 1 }],
+          },
+          {
+            key: 'counter',
+            groupedRows: 4,
+            groups: 1,
+            sizes: [{ items: 4, groups: 1 }],
+          },
+        ],
+      },
+    ],
+  },
+};
+
+it('previews only affirmatively selected buyers, then checks the revised policy before Apply', async () => {
+  const current: ImportState = {
+    ...ready(),
+    revision: 'sales-rows',
+    canRequestRevision: true,
+    importDecisions: historyOptions,
+    saleHistoryDecision: { strategy: 'rows' },
+  };
+  const pending = Promise.withResolvers<Response>();
+  const send = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/shell/import/revise'
+      ? pending.promise
+      : Response.json({
+          import: { ...current, status: 'running', state: 'running' },
+        }),
+  );
+  vi.stubGlobal('fetch', send);
+  const { changes } = await import('../../test/changes-fixtures.ts');
+  component = mount(Page, {
+    target: document.body,
+    props: {
+      data: { current, changes: changes() } as never,
+      params: {},
+      form: null,
+    },
+  });
+  await tick();
+  const decision = document.querySelector<HTMLFormElement>(
+    '[data-smrt-component="AppShellImportDecisions"]',
+  )!;
+  const separate = decision.querySelector<HTMLInputElement>(
+    'input[value="rows"]',
+  )!;
+  const group = decision.querySelector<HTMLInputElement>(
+    'input[value="customer-date"]',
+  )!;
+  const save = decision.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  )!;
+  const apply = [...document.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Apply 2 changes',
+  )!;
+  expect(separate.checked).toBe(true);
+  expect(decision.textContent).toContain('no verified receipt numbers');
+  expect(document.querySelector('#workbook-revision')).not.toBeNull();
+  expect(decision.textContent).toContain('One sale per row: 7 sales');
+  expect(save.disabled).toBe(true);
+  expect(apply.disabled).toBe(false);
+
+  group.click();
+  await tick();
+  expect(decision.querySelector('[role="status"]')?.textContent).toContain(
+    'Projected sales: 7 · Grouped sales: 0 · Individual rows: 7',
+  );
+  expect(save.disabled).toBe(true);
+  expect(apply.disabled).toBe(true);
+  separate.click();
+  await tick();
+  expect(apply.disabled).toBe(false);
+
+  group.click();
+  await tick();
+  const wholesale = decision.querySelector<HTMLInputElement>(
+    'input[value="wholesale"]',
+  )!;
+  const counter = decision.querySelector<HTMLInputElement>(
+    'input[value="counter"]',
+  )!;
+  expect(counter.checked).toBe(false);
+  wholesale.click();
+  await tick();
+  expect(decision.querySelector('[role="status"]')?.textContent).toContain(
+    'Projected sales: 6 · Grouped sales: 1 · Individual rows: 5',
+  );
+  expect(decision.querySelector('ul')?.textContent).toContain(
+    'Wholesale account · 2026-02-03 · 2 items',
+  );
+  expect(decision.querySelector('ul')?.textContent).not.toContain(
+    'Counter account',
+  );
+  expect(save.disabled).toBe(false);
+  decision.requestSubmit();
+  await tick();
+  expect(wholesale.disabled || wholesale.closest('fieldset')?.disabled).toBe(
+    true,
+  );
+  expect(apply.disabled).toBe(true);
+  expect(document.activeElement).toBe(document.querySelector('h1'));
+  pending.resolve(Response.json({}, { status: 202 }));
+  await vi.waitFor(() => expect(document.body.contains(decision)).toBe(false));
+  expect(send.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual(
+    [
+      [
+        '/api/shell/import/revise',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            id: current.id,
+            revision: 'sales-rows',
+            saleHistory: {
+              strategy: 'customer-date',
+              pairId: 'history-and-stock',
+              buyerColumn: 'buyer',
+              dateColumn: 'date',
+              separateBuyerKeys: ['counter'],
+            },
+          }),
+        },
+      ],
+    ],
+  );
+});
+
+it('keeps verified receipt grouping ahead of tentative customer-date options', async () => {
+  const current: ImportState = {
+    ...ready(),
+    revision: 'receipts',
+    importDecisions: historyOptions,
+    proposal: {
+      kind: 'salesAndStock',
+      stock: { table: 'products', onHand: 'units', rows: 2 },
+      history: {
+        table: 'orders',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+        total: 'total',
+        rows: 7,
+        revenue: 5250,
+      },
+      money: { currency: 'CAD', scale: 2 },
+      saleModel: 'Sale',
+      lineModel: 'SaleItem',
+      unifiedSales: {
+        sales: 3,
+        items: 7,
+        grouping: 'receipts',
+        sourceTables: ['orders'],
+      },
+    },
+  };
+  await mountPage(current);
+  expect(document.body.textContent).toContain(
+    'Verified receipt identifiers group workbook rows',
+  );
+  expect(
+    document.querySelector('[data-smrt-component="AppShellImportDecisions"]'),
+  ).toBeNull();
+});
+
+it('reopens the selected grouping and sends a structured correction to separate rows', async () => {
+  const current: ImportState = {
+    ...ready(),
+    revision: 'sales-grouped',
+    importDecisions: historyOptions,
+    saleHistoryDecision: {
+      strategy: 'customer-date',
+      pairId: 'history-and-stock',
+      buyerColumn: 'buyer',
+      dateColumn: 'date',
+      separateBuyerKeys: ['counter'],
+    },
+  };
+  const send = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/shell/import/revise'
+      ? Response.json({ reason: 'changed' }, { status: 409 })
+      : Response.json({
+          import: {
+            ...current,
+            revision: 'sales-newer',
+            importDecisions: undefined,
+          },
+        }),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  const decision = document.querySelector<HTMLFormElement>(
+    '[data-smrt-component="AppShellImportDecisions"]',
+  )!;
+  expect(
+    decision.querySelector<HTMLInputElement>('input[value="customer-date"]')
+      ?.checked,
+  ).toBe(true);
+  expect(
+    decision.querySelector<HTMLInputElement>('input[value="wholesale"]')
+      ?.checked,
+  ).toBe(true);
+  expect(
+    decision.querySelector<HTMLInputElement>('input[value="counter"]')?.checked,
+  ).toBe(false);
+  decision.querySelector<HTMLInputElement>('input[value="rows"]')?.click();
+  await tick();
+  decision.requestSubmit();
+  await vi.waitFor(() => expect(document.body.contains(decision)).toBe(false));
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    'The proposal changed.',
+  );
+  expect(
+    send.mock.calls.find(([url]) => url === '/api/shell/import/revise')?.[1]
+      ?.body,
+  ).toBe(
+    JSON.stringify({
+      id: current.id,
+      revision: 'sales-grouped',
+      saleHistory: { strategy: 'rows' },
+    }),
+  );
+});
+
 it('a stale digest on Apply says to review again, in plain words', async () => {
   vi.stubGlobal(
     'fetch',
@@ -1088,9 +1377,13 @@ it.each([
   }
 });
 
-it('confirms a currency against the exact retained workbook revision', async () => {
+it.each([
+  'clarification',
+  'failed',
+])('answers the currency question for the exact %s workbook revision', async (status) => {
   const current = {
     ...failedPlan('currency-required'),
+    status,
     canSpecifyCurrency: true,
     step: 'binding',
   };
@@ -1108,6 +1401,13 @@ it('confirms a currency against the exact retained workbook revision', async () 
     props: { data: { current } as never, params: {}, form: null },
   });
   await tick();
+  expect(document.body.textContent).toContain(
+    'What currency is in your workbook?',
+  );
+  expect(
+    document.querySelector('[data-smrt-component="ImportProgress"]'),
+  ).toBeNull();
+  expect(document.body.textContent).not.toContain('Try again');
   const code = document.querySelector<HTMLInputElement>('#workbook-currency');
   const note =
     document.querySelector<HTMLTextAreaElement>('#workbook-revision');

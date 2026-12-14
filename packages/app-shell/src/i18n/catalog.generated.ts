@@ -5624,6 +5624,79 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Use an API key',
     },
     {
+      key: 'app_shell.workbook_decisions.buyer_column',
+      locale: 'en',
+      template: 'Customer column',
+    },
+    {
+      key: 'app_shell.workbook_decisions.date_column',
+      locale: 'en',
+      template: 'Sale date column',
+    },
+    {
+      key: 'app_shell.workbook_decisions.exceptions',
+      locale: 'en',
+      template: 'Customers to group',
+    },
+    {
+      key: 'app_shell.workbook_decisions.exceptions_help',
+      locale: 'en',
+      template:
+        'Select a customer only if their rows on the same date belong to one order. Leave markets, other channels and possible split orders unchecked to keep those rows separate.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_choice',
+      locale: 'en',
+      template: 'Group sales by customer and date',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_example',
+      locale: 'en',
+      template: '{buyer} · {date} · {items} items',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_examples',
+      locale: 'en',
+      template: 'Examples from the workbook',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_preview',
+      locale: 'en',
+      template:
+        'Projected sales: {sales} · Grouped sales: {groups} · Individual rows: {rows}',
+    },
+    {
+      key: 'app_shell.workbook_decisions.history_evidence',
+      locale: 'en',
+      template:
+        '{source} has no verified receipt numbers for these rows. Each row starts as a separate sale so distinct purchases stay separate.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.history_policy',
+      locale: 'en',
+      template: 'How should these sales be imported?',
+    },
+    {
+      key: 'app_shell.workbook_decisions.history_title',
+      locale: 'en',
+      template: 'Historical sales',
+    },
+    {
+      key: 'app_shell.workbook_decisions.rows_choice',
+      locale: 'en',
+      template: 'Keep one sale per workbook row',
+    },
+    {
+      key: 'app_shell.workbook_decisions.rows_preview',
+      locale: 'en',
+      template: 'One sale per row: {rows} sales.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.update_proposal',
+      locale: 'en',
+      template: 'Update sales proposal',
+    },
+    {
       key: 'app_shell.workbook_design.activities',
       locale: 'en',
       template: 'What the assistant understood',
@@ -5671,6 +5744,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_question',
+      locale: 'en',
+      template: 'What currency is in your workbook?',
     },
     {
       key: 'app_shell.workbook_design.currency_required',
@@ -5911,6 +5989,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_sales.title',
       locale: 'en',
       template: 'Sales and inventory',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_customer_date',
+      locale: 'en',
+      template:
+        'Your selected customers are grouped by date. Other rows remain individual sales.',
     },
     {
       key: 'app_shell.workbook_sales.unified_items',

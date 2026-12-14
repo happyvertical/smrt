@@ -34,6 +34,7 @@ import {
   WorkbookDesignError,
   type WorkbookDesignReview,
 } from './workbook-design.ts';
+import type { WorkbookSaleHistoryProjection } from './workbook-import-decisions.ts';
 import {
   composeWorkbookProposal,
   type ProvenWorkbookProposal,
@@ -146,6 +147,7 @@ export function createEngineImportTarget(
   proposal?: WorkbookProposal,
   design?: WorkbookDesign,
   sourceDigest?: string,
+  saleHistory?: WorkbookSaleHistoryProjection,
 ): EngineImportTarget {
   let plan: ImportPlan | undefined;
   let composition: ReturnType<typeof composeWorkbookProposal> | undefined;
@@ -323,7 +325,7 @@ export function createEngineImportTarget(
           occupied,
           table(proposal.stock.table).lookupKey ?? [],
           unifiedSales && design && sourceDigest
-            ? { plan, design, sourceDigest }
+            ? { plan, design, sourceDigest, saleHistory }
             : undefined,
         );
       }

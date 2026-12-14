@@ -6,6 +6,10 @@ import type {
 } from '@happyvertical/smrt-spreadsheets/import';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
 import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
+import type {
+  WorkbookImportDecisionOptions,
+  WorkbookSaleHistoryDecision,
+} from '../../engine/workbook-import-decisions.ts';
 export type ImportPlanFailureReason =
   | 'engine_auth'
   | 'engine_limit'
@@ -69,7 +73,7 @@ export interface WorkbookProposalReview {
   unifiedSales?: {
     sales: number;
     items: number;
-    grouping: 'rows' | 'receipts';
+    grouping: 'rows' | 'receipts' | 'customer-date';
     /** Technical plan table keys, available as workbook source evidence. */
     sourceTables: string[];
   };
@@ -89,6 +93,8 @@ export interface ImportState {
   canRequestRevision?: true;
   canKeepHistoryRows?: true;
   canSpecifyCurrency?: true;
+  importDecisions?: WorkbookImportDecisionOptions;
+  saleHistoryDecision?: WorkbookSaleHistoryDecision;
   /** Choices offered for this exact revision. */
   operationChoices?: WorkbookOperationChoice[];
   /** Source-backed sale setups for this exact review or recoverable failure. */

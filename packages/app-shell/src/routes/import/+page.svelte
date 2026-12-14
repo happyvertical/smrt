@@ -14,6 +14,7 @@ const { importStages, importNote } = $derived(
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
 import { onMount, untrack } from 'svelte';
+import ImportDecisions from '#lib/components/ImportDecisions.svelte';
 import ImportProgress from '#lib/components/ImportProgress.svelte';
 import ImportReview from '#lib/components/ImportReview.svelte';
 import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
@@ -22,6 +23,7 @@ import { createLocalizedChanges } from '#lib/ui/changes.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { createLocalizedImport, type ImportState } from '#lib/ui/import.js';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
+import type { WorkbookSaleHistoryDecision } from '../../engine/workbook-import-decisions.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -45,33 +47,47 @@ let salePair = $state('');
 let saleBalance = $state('');
 let saleCurrency = $state('');
 let revising = $state(false);
+let editingHistory = $state(false);
 let pageTitle: HTMLHeadingElement;
 let latestStatusRead = 0;
 const active = $derived(
   current &&
     ['running', 'stopped'].includes(current.state) &&
-    !['discarded', 'published', 'cancelled'].includes(current.status),
+    !['clarification', 'discarded', 'published', 'cancelled'].includes(
+      current.status,
+    ),
 );
 const review = $derived(current?.status === 'review');
 const failed = $derived(current?.status === 'failed');
 const planningFailure = $derived(current?.planningFailure);
-const canRevise = $derived(
-  current?.revision &&
-    (current.canRequestRevision || current.design) &&
-    (review || failed),
-);
-const canClarify = $derived(
-  failed && canRevise && planningFailure !== 'currency-conflict',
-);
 const canSpecifyCurrency = $derived(
-  failed &&
+  (failed || current?.status === 'clarification') &&
     current?.revision &&
     planningFailure === 'currency-required' &&
     current.canSpecifyCurrency === true,
 );
+const canRevise = $derived(
+  current?.revision &&
+    (current.canRequestRevision || current.design) &&
+    (review || failed || canSpecifyCurrency),
+);
+const canClarify = $derived(
+  (failed || canSpecifyCurrency) &&
+    canRevise &&
+    planningFailure !== 'currency-conflict',
+);
+const saleHistory = $derived(
+  review &&
+    current?.revision &&
+    current.proposal?.unifiedSales?.grouping !== 'receipts'
+    ? current.importDecisions?.saleHistory
+    : undefined,
+);
 const currencyValid = $derived(/^[A-Za-z]{3}$/.test(currencyCode.trim()));
 const saleSetups = $derived(
-  current?.revision && (review || failed) ? (current.saleSetups ?? []) : [],
+  current?.revision && (review || failed || canSpecifyCurrency)
+    ? (current.saleSetups ?? [])
+    : [],
 );
 const selectedSale = $derived(
   saleSetups.length === 1
@@ -96,13 +112,7 @@ const failureDescription = $derived.by(() => {
     case 'unverified-binding':
       return shellT(ShellM['app_shell.workbook_design.unverified_binding']);
     case 'currency-required':
-      return shellT(
-        ShellM[
-          canSpecifyCurrency
-            ? 'app_shell.workbook_design.currency_required'
-            : 'app_shell.workbook_design.currency_missing'
-        ],
-      );
+      return shellT(ShellM['app_shell.workbook_design.currency_missing']);
     case 'currency-conflict':
       return shellT(ShellM['app_shell.workbook_design.currency_conflict']);
     default:
@@ -117,7 +127,7 @@ const failureDescription = $derived.by(() => {
   }
 });
 const operationChoices = $derived(
-  current?.revision && (review || current.status === 'failed')
+  current?.revision && (review || failed || canSpecifyCurrency)
     ? (current.operationChoices?.filter(
         ({ kind }) => kind === 'sale' || kind === 'related',
       ) ?? [])
@@ -131,7 +141,7 @@ const waiting = $derived(
   !active && !review && changes && changes.count > 0 ? changes.count : 0,
 );
 async function apply() {
-  if (!changes || block || busy) return;
+  if (!changes || block || busy || (saleHistory && editingHistory)) return;
   busy = true;
   error = '';
   try {
@@ -153,7 +163,12 @@ async function apply() {
     busy = false;
     return;
   }
-  busy = false;
+  // Keep Apply disabled until the layout has loaded the post-apply state.
+  try {
+    await goto('/', { invalidateAll: true }).catch(() => invalidateAll());
+  } finally {
+    busy = false;
+  }
   toaster.success(shellT(ShellM['app_shell.page.applied_your_app_is_live']), {
     duration: 8000,
     action: {
@@ -161,8 +176,6 @@ async function apply() {
       run: () => goto('/history'),
     },
   });
-  await goto('/', { invalidateAll: true });
-  await invalidateAll();
 }
 async function refresh() {
   const read = ++latestStatusRead;
@@ -208,11 +221,13 @@ async function requestRevision(
     | { note: string }
     | { choice: string }
     | { currency: string }
+    | { saleHistory: WorkbookSaleHistoryDecision }
     | { saleSetup: { id: string; onHand: string; currency: string } },
 ) {
   if (
     !current?.revision ||
     busy ||
+    ('saleHistory' in change && !saleHistory) ||
     ('choice' in change &&
       (change.choice === 'keep-history-rows'
         ? !current.canKeepHistoryRows
@@ -347,7 +362,7 @@ async function action(name: string) {
 }
 </script>
 {#snippet keepHistoryRows()}
-  {#if current?.canKeepHistoryRows && current.revision}
+  {#if current?.canKeepHistoryRows && current.revision && !saleHistory}
     <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={() => requestRevision({ choice: 'keep-history-rows' })}>{shellT(ShellM['app_shell.workbook_design.keep_history_rows'])}</button>
   {/if}
 {/snippet}
@@ -401,7 +416,7 @@ async function action(name: string) {
       {#snippet actions()}
         {#if review}
           {#if !revising}<a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>{/if}
-          <Button disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
+          <Button disabled={busy || block !== null || Boolean(saleHistory && editingHistory)} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
           {@render keepHistoryRows()}
           <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
         {:else}
@@ -417,24 +432,25 @@ async function action(name: string) {
       <p role="status" data-smrt-part="status">{shellT(ShellM[waiting===1?'app_shell.import.waiting_one':'app_shell.import.waiting_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(waiting)})} <a href="/changes">{shellT(ShellM["app_shell.page.review_them"])}</a></p>
     {/if}
     {#if current}
-      {#if failed}
-        <ImportProgress {current} {failureDescription} />
+      {#if failed || canSpecifyCurrency}
+        {#if !canSpecifyCurrency}<ImportProgress {current} {failureDescription} />{/if}
         {#key current.revision ?? current.id}
-          {#if saleSetups.length}{@render saleSetupForm()}{/if}
           {#if canSpecifyCurrency}
-            <form class="smrt-app-shell__card smrt-app-shell__workbook-form" onsubmit={specifyCurrency}>
-              <label class="smrt-app-shell__field" for="workbook-currency">{shellT(ShellM['app_shell.workbook_design.currency_label'])}</label>
-              <p id="workbook-currency-help">{shellT(ShellM['app_shell.workbook_design.currency_help'])}</p>
+            <form class="smrt-app-shell__card smrt-app-shell__workbook-form" aria-labelledby="{pageId}-currency-question" onsubmit={specifyCurrency}>
+              <h2 id="{pageId}-currency-question">{shellT(ShellM['app_shell.workbook_design.currency_question'])}</h2>
+              <p id="workbook-currency-help">{shellT(ShellM['app_shell.workbook_design.currency_required'])}</p>
+              <label for="workbook-currency">{shellT(ShellM['app_shell.workbook_design.currency_label'])}</label>
               <input id="workbook-currency" aria-describedby="workbook-currency-help" bind:value={currencyCode} maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck={false} required disabled={busy} />
               <Button type="submit" disabled={busy || !currencyValid}>{shellT(ShellM['app_shell.workbook_design.currency_submit'])}</Button>
             </form>
           {/if}
+          {#if saleSetups.length}{@render saleSetupForm()}{/if}
           {#if canClarify}{@render revisionForm(true)}{/if}
         {/key}
-        {#if current.reason === 'engine' || current.reason === 'plan'}
+        {#if canSpecifyCurrency || current.reason === 'engine' || current.reason === 'plan'}
           <div class="smrt-app-shell__actions">
             {#if current.noteReason === 'engine_auth' || current.noteReason === 'engine_setup' || current.noteReason === 'restart_failed'}<a class="smrt-app-shell__btn" href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
-            {#if planningFailure !== 'currency-conflict'}
+            {#if !canSpecifyCurrency && planningFailure !== 'currency-conflict'}
               <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
               {@render keepHistoryRows()}
             {/if}
@@ -457,6 +473,10 @@ async function action(name: string) {
   {#if current}
     {#key current.revision ?? current.id}
       <ImportReview {current}>
+        {#if saleHistory}
+          <ImportDecisions options={saleHistory} applied={current.saleHistoryDecision} {busy}
+            bind:dirty={editingHistory} onsubmit={(decision) => requestRevision({ saleHistory: decision })} />
+        {/if}
         {#if review && saleSetups.length}{@render saleSetupForm()}{/if}
         {#if operationChoices.length}
           <section class="smrt-app-shell__card" aria-labelledby="{pageId}-operations" data-smrt-part="panel">

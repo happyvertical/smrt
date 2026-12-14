@@ -13,6 +13,7 @@ export const spanishMessages = {
   'app_shell.workbook_design.currency_label': 'Código de moneda del libro',
   'app_shell.workbook_design.currency_help':
     'Introduce un código de tres letras, como CAD, para identificar la moneda de los importes seleccionados tal como se ingresaron.',
+  'app_shell.workbook_design.currency_question': '¿Qué moneda usa tu libro?',
   'app_shell.workbook_design.currency_submit': 'Confirmar moneda',
   'app_shell.workbook_design.sale_setup_title': 'Configurar ventas',
   'app_shell.workbook_design.sale_setup_help':
@@ -110,8 +111,33 @@ export const spanishMessages = {
     'Ingresos por ventas importadas: {total}',
   'app_shell.workbook_sales.unified_rows':
     'Cada fila de ventas del libro se convierte en una venta con un artículo.',
+  'app_shell.workbook_sales.unified_customer_date':
+    'Los clientes que seleccionaste se agrupan por fecha. Las demás filas se mantienen como ventas individuales.',
   'app_shell.workbook_sales.unified_receipts':
     'Los identificadores de recibo verificados agrupan las filas del libro en ventas con sus artículos.',
+  'app_shell.workbook_decisions.history_title': 'Ventas históricas',
+  'app_shell.workbook_decisions.history_evidence':
+    '{source} no tiene números de recibo verificados para estas filas. Inicialmente cada fila se trata como una venta para conservar las compras por separado.',
+  'app_shell.workbook_decisions.history_policy':
+    '¿Cómo se deben importar estas ventas?',
+  'app_shell.workbook_decisions.rows_choice':
+    'Mantener una venta por fila del libro',
+  'app_shell.workbook_decisions.group_choice':
+    'Agrupar ventas por cliente y fecha',
+  'app_shell.workbook_decisions.rows_preview':
+    'Una venta por fila: {rows} ventas.',
+  'app_shell.workbook_decisions.buyer_column': 'Columna del cliente',
+  'app_shell.workbook_decisions.date_column': 'Columna de la fecha de venta',
+  'app_shell.workbook_decisions.exceptions': 'Clientes que se agruparán',
+  'app_shell.workbook_decisions.exceptions_help':
+    'Selecciona un cliente solo si sus filas de la misma fecha pertenecen a un solo pedido. Deja sin marcar los mercados, otros canales y los posibles pedidos separados para conservar esas filas por separado.',
+  'app_shell.workbook_decisions.group_preview':
+    'Ventas previstas: {sales} · Ventas agrupadas: {groups} · Filas individuales: {rows}',
+  'app_shell.workbook_decisions.group_examples': 'Ejemplos del libro',
+  'app_shell.workbook_decisions.group_example':
+    '{buyer} · {date} · {items} artículos',
+  'app_shell.workbook_decisions.update_proposal':
+    'Actualizar propuesta de ventas',
   'app_shell.workbook_sales.source_evidence': 'Datos de origen del libro',
   'app_shell.workbook_sales.source_evidence_help':
     'Consulta las filas de las hojas y las comprobaciones que verificaron las ventas importadas.',
