@@ -7778,6 +7778,29 @@
       "currentSourceSha256": "19f37a5e007172076da3da14fc224dc113e382dcb44347d0d9ca98d98a265ed7"
     },
     {
+      "path": "packages/app-cli/src/help.ts",
+      "owner": "app-cli",
+      "classification": "protocol",
+      "rationale": "The terminal help renderer documents command flags, discovery slugs, schemas and argument shapes. Existing shell-literal framing and caller-supplied command descriptions stay outside graphical interface catalogs.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "renderResourceHelp",
+            "renderCommandHelp"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-app-cli test"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "5af9ff8dbcc9ebc210eaeeefdd9eef2688e705e92a320aa5cbe831cf67db6446"
+    },
+    {
       "path": "packages/app-cli/src/i18n/catalogs.ts",
       "owner": "integration-catalog-composition",
       "classification": "generated",
@@ -10045,7 +10068,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "36c37760b5a7f10b137d5ba9d7c2ad10070c29d373a0b8e2a6352562f092f29a"
+      "currentSourceSha256": "61dde2c25ac65b3092b888a6a3104ab1517500fb3ad86f340127b64a6f38c182"
     },
     {
       "path": "packages/app-shell/src/i18n/count.ts",
@@ -10480,7 +10503,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "84f2867d84a1792e332b632070c4ba6cd74ec641a17b28f93f326a4ddd0b4138"
+      "currentSourceSha256": "3878e1ceebfbb8f3f87ed60d50331beb2a8fb6f5024520b126e747b8b4ed4e90"
     },
     {
       "path": "packages/app-shell/src/i18n/round4-feedback.dom.test.ts",
@@ -39370,6 +39393,171 @@
         "metadata-candidate"
       ],
       "currentSourceSha256": "b128b1a6fb45d8c37c263005e20cd3baf3d2918e30711cc82fc6fd7b9eb50572"
+    },
+    {
+      "path": "packages/attention/src/durable.ts",
+      "owner": "attention",
+      "classification": "protocol",
+      "rationale": "Durable feed and action coordinates are wire contracts. The parser validates but never supplies titles, summaries, or any other product copy.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "parseDurableAttentionFeed",
+            "parseDurableAttentionActionHref"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "a61650dd706505ce966f1b85ceae05dd8771555009c2a01550a520666780c142"
+    },
+    {
+      "path": "packages/attention/src/index.ts",
+      "owner": "attention",
+      "classification": "host-data",
+      "rationale": "The normalized attention projection carries titles and payload text supplied by registered product sources. Status and IDs are contract data, and validation errors remain framework diagnostics.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "listAttentionItems",
+            "normalizeItem"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "d151a93d1f2272841eb121b88841b92465ea5adc7e7f17f10c6e08fd78ee7e89"
+    },
+    {
+      "path": "packages/attention/src/local-href.ts",
+      "owner": "attention",
+      "classification": "protocol",
+      "rationale": "Checks the shape of routes before display; its input and result are navigation data and the helper supplies no visible text.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "isLocalHref"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "fdeca981757921f31a811c9b89ab3d731dcca10f9ce7998ed4acb20a81ea5acd"
+    },
+    {
+      "path": "packages/attention/src/svelte/AttentionCount.svelte",
+      "owner": "attention",
+      "classification": "host-data",
+      "rationale": "Displays the number supplied by the host. The count marker is a programmatic component identifier and there is no built-in label.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "AttentionCount"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "308c3a59c67386065e798e18abd596a0a7e77798cd24cba954054a2c268c5405"
+    },
+    {
+      "path": "packages/attention/src/svelte/AttentionItemCard.svelte",
+      "owner": "attention",
+      "classification": "host-data",
+      "rationale": "Displays the product source title and optional caller-rendered action snippet. The link validator constrains the route, not the authored title.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "AttentionItemCard"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "aea33f456093f448c1bb74eb599a51bedb6423cf9b6c860a586d8c2b0ca5ca7f"
+    },
+    {
+      "path": "packages/attention/src/svelte/AttentionQueue.svelte",
+      "owner": "attention",
+      "classification": "host-data",
+      "rationale": "Uses the host-provided accessible label, row renderer and empty-state snippet. It never inserts its own visible or accessible copy.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "AttentionQueue"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "18006c179b78f04e59961fdf13612518509d2f983cf0ea079231bc1d9c883d71"
+    },
+    {
+      "path": "packages/attention/src/svelte/index.ts",
+      "owner": "attention",
+      "classification": "no-copy",
+      "rationale": "Re-exports the markup components; their projection and caller-owned copy are recorded at each component.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "AttentionCount",
+            "AttentionItemCard",
+            "AttentionQueue"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-attention test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "1b2a47880b519fef3883289edb50fdca3b5c76c0b006d64ef5553b28f67058c8"
     },
     {
       "path": "packages/budgets/src/__smrt-register__.ts",
@@ -157061,6 +157249,311 @@
         "metadata-candidate"
       ],
       "currentSourceSha256": "e20ba7d11f8e31159a3910c120db73b33461a3c4304b886f5714f9ef363babcc"
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalog.es.ts",
+      "owner": "smrt-manual",
+      "classification": "translated",
+      "rationale": "Defines the exact Spanish translation of the navigation landmark, with the same stable key and no runtime imports.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "spanishCatalog",
+            "manual.navigation.chapters"
+          ],
+          "checks": [
+            "node scripts/check-message-catalog-node.mjs smrt-manual",
+            "node scripts/generate-application-catalogs.mjs --check"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "7ae6e979da266ef74b15196a5a862815c76966619dfa949a01196512315e8203"
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalog.generated.ts",
+      "owner": "smrt-manual",
+      "classification": "generated",
+      "rationale": "Static English navigation message generated from the Manual client key. Guarded Node verification compares exact published values against authored source.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "messageCatalog"
+          ],
+          "checks": [
+            "node scripts/check-message-catalog-node.mjs smrt-manual",
+            "node scripts/generate-application-catalogs.mjs --check"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "8394c4679f1fef32a64929af6a7495b4714046527f9ee665f1ae5e817970e90a"
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalog.ts",
+      "owner": "smrt-manual",
+      "classification": "translated",
+      "rationale": "Pure bilingual package catalog composes the exact generated English and authored Spanish accessible-name templates through data-only catalog tools.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "messageCatalog"
+          ],
+          "checks": [
+            "node scripts/check-message-catalog-node.mjs smrt-manual",
+            "node scripts/generate-application-catalogs.mjs --check"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "5146c7c482edb44f5fb5cbca2ab0cbd7c8e4a1a9122e10647b0415f7e708e8e9"
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalogs.ts",
+      "owner": "smrt-manual",
+      "classification": "generated",
+      "rationale": "Generated production inventory combines Manual with its required UI catalog dependency and deduplicates package identity for host composition.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "packageCatalogs"
+          ],
+          "checks": [
+            "node scripts/check-message-catalog-node.mjs smrt-manual",
+            "node scripts/generate-application-catalogs.mjs --check"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "580e22f35f0e6c0142627166ac6fa690aacefc5c2aea4637bc88f65d4f06109f"
+    },
+    {
+      "path": "packages/smrt-manual/src/index.ts",
+      "owner": "smrt-manual",
+      "classification": "protocol",
+      "rationale": "Exports the manual parsing and retrieval contract, preserving host chapter text and URLs. Assistant tool descriptions and instructions are model-facing protocol; the visible navigation name belongs to its component.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "createProductManual",
+            "createManualSearchTool",
+            "manualSearchInstruction"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "cdb46570f6e2719d1379595d1645c404b29e8a9dc79f7a07e45d29e9780beb1d"
+    },
+    {
+      "path": "packages/smrt-manual/src/lexical.ts",
+      "owner": "smrt-manual",
+      "classification": "no-copy",
+      "rationale": "Lexical normalization and ranking operate on host-authored search inputs and return match metadata. The stemmer supplies no presentation templates.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "createLexicalRanker"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "cc3acb07000d3e93791c534bea857fd6cf38c34338b881d20cb348399adfa82b"
+    },
+    {
+      "path": "packages/smrt-manual/src/markdown.ts",
+      "owner": "smrt-manual",
+      "classification": "host-data",
+      "rationale": "Formats and validates the host-authored Markdown and supplies stable section IDs; rendered headings, link labels and body text remain authored content.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "parseChapter"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "f2ef2a8885db7bf66a5da1593b71c086ca5587167742903682af43231a02ed4e"
+    },
+    {
+      "path": "packages/smrt-manual/src/semantic.ts",
+      "owner": "smrt-manual",
+      "classification": "no-copy",
+      "rationale": "Semantic retrieval ranks host-authored text with the caller-supplied embedding function. Similarity scores and retrieval state never construct interface strings.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "createSemanticRanker"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "0e1242eeb2982a315429549ca4219dcab1716c5f99fa53155bb32b89f0ae3fe4"
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/ManualChapter.svelte",
+      "owner": "smrt-manual",
+      "classification": "host-data",
+      "rationale": "Displays parsed, escaped product-authored Markdown. The chapter title and section headings come from caller data and remain unchanged.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "ManualChapter"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "f5d9a49aef9e675efc47da398c2cf020c231a0c8f5606ddac5ab2ab64e5edcf2"
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/ManualNavigation.svelte",
+      "owner": "smrt-manual",
+      "classification": "translated",
+      "rationale": "The package owns one default landmark name. The request context translates it through the published English/Spanish inventory; explicit labels and chapter titles are caller-owned.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "ManualNavigation",
+            "manual.navigation.chapters"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-message-catalog-node.mjs smrt-manual"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "b330f29325f0e814b68432521c033d561d93257180c6d19934cc869d6db87660"
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/index.ts",
+      "owner": "smrt-manual",
+      "classification": "no-copy",
+      "rationale": "Re-exports the two Manual components; their explicit copy and host data edges are bound in the component receipts.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "ManualChapter",
+            "ManualNavigation"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "ceb5747345b55228e477960e18ee014230e79393fa8f7790df94016b47605636"
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/strings.ts",
+      "owner": "smrt-manual",
+      "classification": "translated",
+      "rationale": "Registers the exact English fallback for the package-owned navigation landmark; the pure English inventory is generated from this source.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "manual.navigation.chapters"
+          ],
+          "checks": [
+            "node scripts/check-message-catalog-node.mjs smrt-manual",
+            "node scripts/generate-application-catalogs.mjs --check"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "da165a4f18e6f7b83d6a86f6afb0f4bd17e1b7a3280275148d8915558b786b87"
+    },
+    {
+      "path": "packages/smrt-manual/src/types.ts",
+      "owner": "smrt-manual",
+      "classification": "protocol",
+      "rationale": "Manual API types describe externally supplied chapter text, headings, paths and search records. The shapes have no default templates.",
+      "evidence": [
+        {
+          "method": "Package source and presentation boundary review (#6162)",
+          "symbols": [
+            "ManualChapterSource",
+            "ManualChapterSummary"
+          ],
+          "checks": [
+            "pnpm --filter @happyvertical/smrt-manual test",
+            "node scripts/check-interface-localization-scope.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "package-localization-ownership"
+      ],
+      "currentSourceSha256": "aa676b1b623c7b20234d299b7ef573dc3b134fa0b6689dd9574b49c36061fcb6"
     },
     {
       "path": "packages/smrt-mobile-contract/src/emit-framework.ts",

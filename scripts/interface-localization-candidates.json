@@ -9415,6 +9415,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/app-cli/src/help.ts",
+      "owner": "app-cli",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
       "path": "packages/app-cli/src/i18n/catalogs.ts",
       "owner": "integration-catalog-composition",
       "sourceTags": [
@@ -12750,6 +12757,55 @@
       ],
       "baseSourceSha256": "1939a28eb564f21a913f03efebb9a544e9c35c17e030273a05d25a585e5acc6a",
       "owner": "media"
+    },
+    {
+      "path": "packages/attention/src/durable.ts",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/attention/src/index.ts",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/attention/src/local-href.ts",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/attention/src/svelte/AttentionCount.svelte",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/attention/src/svelte/AttentionItemCard.svelte",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/attention/src/svelte/AttentionQueue.svelte",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/attention/src/svelte/index.ts",
+      "owner": "attention",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
     },
     {
       "path": "packages/chat/agents/question-localization.md",
@@ -29334,6 +29390,97 @@
       ],
       "baseSourceSha256": "e20ba7d11f8e31159a3910c120db73b33461a3c4304b886f5714f9ef363babcc",
       "owner": "integration"
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalog.es.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalog.generated.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalog.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/i18n/catalogs.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/index.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/lexical.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/markdown.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/semantic.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/ManualChapter.svelte",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/ManualNavigation.svelte",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/index.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/svelte/strings.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
+    },
+    {
+      "path": "packages/smrt-manual/src/types.ts",
+      "owner": "smrt-manual",
+      "sourceTags": [
+        "package-localization-ownership"
+      ]
     },
     {
       "path": "packages/smrt-mobile-contract/src/emit-framework.ts",

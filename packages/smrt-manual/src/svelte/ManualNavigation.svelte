@@ -1,10 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { ManualChapterSummary } from '../types.js';
+import { L } from './strings.js';
+
+const { t } = useI18n();
 
 let {
   chapters,
   currentChapterId,
-  label = 'Manual chapters',
+  label,
 }: {
   chapters: readonly ManualChapterSummary[];
   currentChapterId?: string;
@@ -12,7 +16,7 @@ let {
 } = $props();
 </script>
 
-<nav data-smrt-component="ManualNavigation" aria-label={label}>
+<nav data-smrt-component="ManualNavigation" aria-label={label ?? t(L['manual.navigation.chapters'])}>
   <ul>
     {#each chapters as chapter (chapter.id)}
       <li>

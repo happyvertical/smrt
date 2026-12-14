@@ -3956,6 +3956,9 @@ importers:
 
   packages/smrt-manual:
     dependencies:
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
       markdown-it:
         specifier: ^14.3.0
         version: 14.3.3
