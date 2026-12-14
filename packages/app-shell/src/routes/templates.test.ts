@@ -202,8 +202,13 @@ describe.each([
 
   if (profile === 'cloud') {
     it('keeps desktop support off for hosted owners even with a host opt-in', async () => {
-      vi.spyOn(embedSlot, 'hasDesktopSupportMenu').mockReturnValue(true);
-      expect(await home()).toMatchObject({ desktopSupportMenu: false });
+      vi.spyOn(embedSlot, 'desktopSupportMenuOptions').mockReturnValue({
+        hideFooterByDefault: true,
+      });
+      expect(await home()).toMatchObject({
+        desktopSupportMenu: false,
+        hideFooterByDefault: false,
+      });
     });
   }
 

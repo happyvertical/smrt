@@ -198,6 +198,7 @@ function ev(
     body?: unknown;
     params?: Record<string, string>;
     locale?: string;
+    destination?: string;
   } = {},
 ) {
   const url = new URL(`http://localhost${path}`);
@@ -210,6 +211,7 @@ function ev(
         origin: url.origin,
         'content-type': 'application/json',
         'accept-language': init.locale ?? 'en',
+        ...(init.destination ? { 'sec-fetch-dest': init.destination } : {}),
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     }),
@@ -842,15 +844,11 @@ describe('the staff view of the app', () => {
       path = '/',
       destination = 'document',
     ) => {
-      const event = ev(who, path);
-      const headers = new Headers(event.request.headers);
-      headers.set('sec-fetch-dest', destination);
       return layoutLoad({
-        ...event,
-        request: new Request(event.url, { headers }),
+        ...(ev(who, path, { destination }) as object),
         depends: () => {},
         fetch: async (input: RequestInfo | URL) => {
-          const url = new URL(String(input), event.url);
+          const url = new URL(String(input), 'http://localhost');
           if (url.pathname === '/api/shell/describe')
             return describeGET(ev(who, '/api/shell/describe'));
           return Response.json({}, { status: 404 });
@@ -883,9 +881,11 @@ describe('the staff view of the app', () => {
         embedded: true,
         desktopSupportMenu: false,
       });
-      expect((await load(staff)).desktopSupportMenu).toBeFalsy();
-      expect((await load(h.stranger)).desktopSupportMenu).toBeFalsy();
-      expect((await load(null)).desktopSupportMenu).toBeFalsy();
+      for (const who of [staff, h.stranger, null]) {
+        const data = await load(who);
+        expect(data).toBeDefined();
+        expect(data && data.desktopSupportMenu).toBeFalsy();
+      }
     } finally {
       delete globals[EMBED_SLOT];
     }
