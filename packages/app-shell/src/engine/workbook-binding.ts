@@ -758,7 +758,7 @@ export function lowerWorkbookBindings(
         receiptSources.some((source) =>
           source.columns.some(
             ({ id, label }) =>
-              isWorkbookCurrencyLabel(label) &&
+              isWorkbookCurrencyLabel(label, { includeQualified: true }) &&
               catalogColumnCells(catalog, id).some((cell) => {
                 const code =
                   typeof cell?.value === 'string' ? cell.value.trim() : '';

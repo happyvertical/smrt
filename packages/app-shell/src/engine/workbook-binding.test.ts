@@ -421,10 +421,16 @@ describe('workbook catalog and binding', () => {
     ).toEqual({ kind: 'rows', region: lines.id });
   });
 
-  it('requires explicit linked receipt currencies to agree with sales amounts', () => {
+  it.each([
+    'Currency code',
+    'Receipt Currency',
+    'Moneda del recibo',
+    'Devise de la facture',
+    'Rechnungswährung',
+  ])('requires linked receipt %s to agree with sales amounts', (label) => {
     const { book, intent, lines } = salesFixture({ separate: true });
     const header = book.sheets[2];
-    header.cells.set('C1', { type: 'text', value: 'Currency code' });
+    header.cells.set('C1', { type: 'text', value: label });
     header.cells.set('C2', { type: 'text', value: 'CAD' });
     header.cells.set('C3', { type: 'text', value: 'CAD' });
 
@@ -463,11 +469,16 @@ describe('workbook catalog and binding', () => {
     });
   });
 
-  it('checks inline receipt currencies even when omitted from the chosen header columns', () => {
+  it.each([
+    'Currency code',
+    'Sales currency',
+    'Moneda de la venta',
+    'Försäljningsvaluta',
+  ])('checks inline %s even when omitted from the chosen header columns', (label) => {
     const { book, intent } = salesFixture();
     const ledger = book.sheets[1];
     setSavedColumn(ledger, 2, 'Receipt ID', [41001, 41001, 41002]);
-    setSavedColumn(ledger, 7, 'Currency code', ['CAD', 'CAD', 'USD']);
+    setSavedColumn(ledger, 7, label, ['CAD', 'CAD', 'USD']);
     const catalog = buildWorkbookCatalog(book, 1000);
     const checked = validateWorkbookIntent(intent, catalog, freshSales);
     expect(checked.history).toEqual(intent.history);
@@ -477,6 +488,29 @@ describe('workbook catalog and binding', () => {
     expect(() =>
       lowerWorkbookBindings(catalog, checked, binding, { unifiedSales: true }),
     ).toThrow(expect.objectContaining({ path: 'source.currencyConflict' }));
+  });
+
+  it('ignores exchange rates, explanatory currency notes and unselected source roles', () => {
+    const { book, intent } = salesFixture({ separate: true });
+    const [stock, , header] = book.sheets;
+    header.cells.set('C1', { type: 'text', value: 'Exchange rate' });
+    header.cells.set('D1', { type: 'text', value: 'Receipt currency notes' });
+    for (const address of ['C2', 'C3', 'D2', 'D3'])
+      header.cells.set(address, { type: 'text', value: 'USD' });
+    stock.cells.set('C2', { type: 'text', value: 'Receipt currency' });
+    for (const address of ['C3', 'C4'])
+      stock.cells.set(address, { type: 'text', value: 'USD' });
+
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const checked = validateWorkbookIntent(intent, catalog, freshSales);
+    expect(checked.history).toEqual(intent.history);
+    const binding = resolveVerifiedWorkbookBindings(catalog, checked);
+    if (!binding) throw new Error('Expected proved receipts and sales amounts');
+    const { design, plan } = lowerWorkbookBindings(catalog, checked, binding, {
+      unifiedSales: true,
+    });
+    expect(design.history.kind).toBe('receipts');
+    expect(checkPlan(plan, book).ok).toBe(true);
   });
 
   it('retains every line when a source group exceeds the restore limit', () => {

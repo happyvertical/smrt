@@ -230,10 +230,30 @@ const buyerLabel =
   /^(?:(?:buyer|customer|purchaser|client|cliente|comprador|acheteur|kopare|kund)(?: (?:name|id|number|code|nom|nummer))?|(?:nom du|nombre del) client[e]?)$/;
 export const isWorkbookBuyerLabel = (label: string) =>
   buyerLabel.test(evidenceLabel(label));
-const currencyLabel =
-  /^(?:currency(?: code)?|devise|code devise|moneda|codigo de moneda|valuta|valutakod|wahrung)$/;
-export const isWorkbookCurrencyLabel = (label: string) =>
-  currencyLabel.test(evidenceLabel(label));
+const currencyName =
+  '(?:currency(?: code)?|devise|code devise|moneda|codigo de moneda|valuta|valutakod|wahrung)';
+const currencyLabel = new RegExp(`^${currencyName}$`);
+const currencyScope = `(?:${receiptName}|sales?|ventes?|ventas?|forsaljning(?:ar)?|bestallningar?|kvitton|ordrar|rechnung(?:en)?|belege?|verkaufe?)`;
+const currencyConnector =
+  '(?: (?:of(?: the)?|for(?: the)?|de(?: la| le| el| las| los| les)?|del|du|des|d|av|der|von))? ';
+const qualifiedCurrencyLabel = new RegExp(
+  `^(?:${currencyScope} ${currencyName}|${currencyName}${currencyConnector}${currencyScope})$`,
+);
+const compoundCurrencyLabel =
+  /^(?:(?:forsaljnings|bestallnings|faktura|transaktions|kvitto)valuta(?:kod)?|(?:rechnungs|verkaufs|transaktions|beleg)wahrung)$/;
+
+export function isWorkbookCurrencyLabel(
+  label: string,
+  { includeQualified = false } = {},
+): boolean {
+  const normalized = evidenceLabel(label);
+  return (
+    currencyLabel.test(normalized) ||
+    (includeQualified &&
+      (qualifiedCurrencyLabel.test(normalized) ||
+        compoundCurrencyLabel.test(normalized)))
+  );
+}
 const dateLabel =
   /^(?:(?:sale|sales|receipt|order|invoice|transaction) date|date(?: de (?:vente|transaction|facture|commande))?|fecha(?: de (?:venta|compra))?|datum)$/;
 
