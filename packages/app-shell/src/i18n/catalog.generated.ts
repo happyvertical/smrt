@@ -1469,6 +1469,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} more columns',
     },
     {
+      key: 'app_shell.count.new_workbook_sale_one',
+      locale: 'en',
+      template: '{count} new sale',
+    },
+    {
+      key: 'app_shell.count.new_workbook_sale_other',
+      locale: 'en',
+      template: '{count} new sales',
+    },
+    {
       key: 'app_shell.count.older_change_one',
       locale: 'en',
       template: '{count} older change',
@@ -1612,6 +1622,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.count.waiting_short',
       locale: 'en',
       template: 'waiting',
+    },
+    {
+      key: 'app_shell.count.workbook_sale_item_one',
+      locale: 'en',
+      template: '{count} item',
+    },
+    {
+      key: 'app_shell.count.workbook_sale_item_other',
+      locale: 'en',
+      template: '{count} items',
     },
     {
       key: 'app_shell.events.applied',
@@ -5972,6 +5992,111 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_design.visible',
       locale: 'en',
       template: 'Shown in navigation',
+    },
+    {
+      key: 'app_shell.workbook_refresh.append_help',
+      locale: 'en',
+      template: 'Keep the original rows in order and add new sales below them.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.change_summary',
+      locale: 'en',
+      template: 'Refresh workbook: {sales}, {items}',
+    },
+    {
+      key: 'app_shell.workbook_refresh.changes_waiting',
+      locale: 'en',
+      template:
+        'You have changes waiting. Apply or discard them before refreshing your workbook.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.check',
+      locale: 'en',
+      template: 'Check for new sales',
+    },
+    {
+      key: 'app_shell.workbook_refresh.checking',
+      locale: 'en',
+      template: 'Checking workbook…',
+    },
+    {
+      key: 'app_shell.workbook_refresh.failed',
+      locale: 'en',
+      template: 'The workbook could not be refreshed. Try again.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.incompatible',
+      locale: 'en',
+      template:
+        'This workbook does not match the approved import. Keep the source headings, currency and existing rows unchanged, then append new sales rows after them. Review and reconfirm other changes through a new import.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.late_line',
+      locale: 'en',
+      template:
+        'A new workbook line belongs to a sale already in the app. Review that sale before refreshing.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.no_sources',
+      locale: 'en',
+      template:
+        'Approved workbook sales imports that support a refresh will appear here.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.review_changes',
+      locale: 'en',
+      template: 'Review changes before applying',
+    },
+    {
+      key: 'app_shell.workbook_refresh.review_summary',
+      locale: 'en',
+      template: '{sales}, {items}, {revenue} in added revenue.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source',
+      locale: 'en',
+      template: 'Approved workbook',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source_label',
+      locale: 'en',
+      template: '{label} ({sheet})',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source_placeholder',
+      locale: 'en',
+      template: 'Choose a workbook',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source_unavailable',
+      locale: 'en',
+      template: 'That approved workbook is unavailable.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.title',
+      locale: 'en',
+      template: 'Refresh workbook sales',
+    },
+    {
+      key: 'app_shell.workbook_refresh.unchanged',
+      locale: 'en',
+      template: 'This workbook has no new sales.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.updated_workbook',
+      locale: 'en',
+      template: 'Updated workbook',
+    },
+    {
+      key: 'app_shell.workbook_refresh.upload_invalid',
+      locale: 'en',
+      template: 'Choose a readable Excel workbook saved as .xlsx.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.upload_too_large',
+      locale: 'en',
+      template:
+        'The workbook exceeds the import limits. Choose a smaller workbook.',
     },
     {
       key: 'app_shell.workbook_sales.posting',

@@ -39,7 +39,7 @@ async function save(event: SubmitEvent) {
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImportSettings">
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_settings"])}</h1></header>
   {#if data.canRefresh}
-    <p><a href="/settings/import/refresh">Refresh workbook sales</a></p>
+    <p><a href="/settings/import/refresh">{shellT(ShellM['app_shell.workbook_refresh.title'])}</a></p>
   {/if}
   <form onsubmit={save} class="smrt-app-shell__card" data-smrt-part="panel">
     <label>{shellT(ShellM["app_shell.page.maximum_cells_in_a_workbook"])} <input type="number" min="1000" max="2000000" step="1" required bind:value={maxCells} /></label>

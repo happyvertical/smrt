@@ -1556,4 +1556,39 @@ export const M = defineMessages({
   'app_shell.reports.by_bucket': ' by {bucket}',
   'app_shell.reports.where': ', where {conditions}',
   'app_shell.import.blank': 'blank',
+  'app_shell.workbook_refresh.title': 'Refresh workbook sales',
+  'app_shell.workbook_refresh.source': 'Approved workbook',
+  'app_shell.workbook_refresh.source_placeholder': 'Choose a workbook',
+  'app_shell.workbook_refresh.source_label': '{label} ({sheet})',
+  'app_shell.workbook_refresh.updated_workbook': 'Updated workbook',
+  'app_shell.workbook_refresh.append_help':
+    'Keep the original rows in order and add new sales below them.',
+  'app_shell.workbook_refresh.checking': 'Checking workbook…',
+  'app_shell.workbook_refresh.check': 'Check for new sales',
+  'app_shell.workbook_refresh.review_changes': 'Review changes before applying',
+  'app_shell.workbook_refresh.no_sources':
+    'Approved workbook sales imports that support a refresh will appear here.',
+  'app_shell.workbook_refresh.unchanged': 'This workbook has no new sales.',
+  'app_shell.workbook_refresh.failed':
+    'The workbook could not be refreshed. Try again.',
+  'app_shell.workbook_refresh.incompatible':
+    'This workbook does not match the approved import. Keep the source headings, currency and existing rows unchanged, then append new sales rows after them. Review and reconfirm other changes through a new import.',
+  'app_shell.workbook_refresh.late_line':
+    'A new workbook line belongs to a sale already in the app. Review that sale before refreshing.',
+  'app_shell.workbook_refresh.source_unavailable':
+    'That approved workbook is unavailable.',
+  'app_shell.workbook_refresh.changes_waiting':
+    'You have changes waiting. Apply or discard them before refreshing your workbook.',
+  'app_shell.workbook_refresh.upload_too_large':
+    'The workbook exceeds the import limits. Choose a smaller workbook.',
+  'app_shell.workbook_refresh.upload_invalid':
+    'Choose a readable Excel workbook saved as .xlsx.',
+  'app_shell.workbook_refresh.review_summary':
+    '{sales}, {items}, {revenue} in added revenue.',
+  'app_shell.workbook_refresh.change_summary':
+    'Refresh workbook: {sales}, {items}',
+  'app_shell.count.new_workbook_sale_one': '{count} new sale',
+  'app_shell.count.new_workbook_sale_other': '{count} new sales',
+  'app_shell.count.workbook_sale_item_one': '{count} item',
+  'app_shell.count.workbook_sale_item_other': '{count} items',
 });

@@ -1612,4 +1612,41 @@ export const spanishMessages = {
   'app_shell.reports.by_bucket': ' por {bucket}',
   'app_shell.reports.where': ', donde {conditions}',
   'app_shell.import.blank': 'en blanco',
+  'app_shell.workbook_refresh.title': 'Actualizar las ventas del libro',
+  'app_shell.workbook_refresh.source': 'Libro aprobado',
+  'app_shell.workbook_refresh.source_placeholder': 'Elige un libro',
+  'app_shell.workbook_refresh.source_label': '{label} (hoja {sheet})',
+  'app_shell.workbook_refresh.updated_workbook': 'Libro actualizado',
+  'app_shell.workbook_refresh.append_help':
+    'Mantén las filas originales en el mismo orden y añade las ventas nuevas debajo.',
+  'app_shell.workbook_refresh.checking': 'Comprobando el libro…',
+  'app_shell.workbook_refresh.check': 'Buscar ventas nuevas',
+  'app_shell.workbook_refresh.review_changes':
+    'Revisar los cambios antes de aplicarlos',
+  'app_shell.workbook_refresh.no_sources':
+    'Aquí aparecerán las importaciones de ventas aprobadas que se puedan actualizar.',
+  'app_shell.workbook_refresh.unchanged':
+    'Este libro no contiene ventas nuevas.',
+  'app_shell.workbook_refresh.failed':
+    'No se pudo actualizar el libro. Inténtalo de nuevo.',
+  'app_shell.workbook_refresh.incompatible':
+    'Este libro no coincide con la importación aprobada. Conserva los encabezados, la moneda y las filas existentes, y añade las filas de ventas nuevas debajo. Revisa y vuelve a confirmar los demás cambios mediante una nueva importación.',
+  'app_shell.workbook_refresh.late_line':
+    'Una fila nueva del libro pertenece a una venta que ya está en la aplicación. Revisa esa venta antes de actualizar.',
+  'app_shell.workbook_refresh.source_unavailable':
+    'Ese libro aprobado no está disponible.',
+  'app_shell.workbook_refresh.changes_waiting':
+    'Tienes cambios pendientes. Aplícalos o descártalos antes de actualizar el libro.',
+  'app_shell.workbook_refresh.upload_too_large':
+    'El libro supera los límites de importación. Elige un libro más pequeño.',
+  'app_shell.workbook_refresh.upload_invalid':
+    'Elige un libro de Excel legible guardado en formato .xlsx.',
+  'app_shell.workbook_refresh.review_summary':
+    '{sales}, {items} e ingresos adicionales por {revenue}.',
+  'app_shell.workbook_refresh.change_summary':
+    'Actualizar el libro: {sales}, {items}',
+  'app_shell.count.new_workbook_sale_one': '{count} venta nueva',
+  'app_shell.count.new_workbook_sale_other': '{count} ventas nuevas',
+  'app_shell.count.workbook_sale_item_one': '{count} artículo',
+  'app_shell.count.workbook_sale_item_other': '{count} artículos',
 };

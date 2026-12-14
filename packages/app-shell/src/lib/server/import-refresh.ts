@@ -71,9 +71,24 @@ type SalesMapping = {
   etl: ApprovedWorkbookEtl;
 };
 
+export class WorkbookRefreshError extends HttpError {
+  constructor(
+    status: number,
+    readonly reason:
+      | 'incompatible'
+      | 'late_line'
+      | 'source_unavailable'
+      | 'changes_waiting',
+    message: string,
+  ) {
+    super(status, message);
+  }
+}
+
 function compatibleError() {
-  return new HttpError(
+  return new WorkbookRefreshError(
     409,
+    'incompatible',
     'This workbook does not match the approved import. Keep the source headings, currency and existing rows unchanged, then append new sales rows after them. Review and reconfirm other changes through a new import.',
   );
 }
@@ -316,8 +331,9 @@ export function prepareWorkbookRefresh(
       continue;
     }
     if (!newSales.has(key))
-      throw new HttpError(
+      throw new WorkbookRefreshError(
         409,
+        'late_line',
         'A new workbook line belongs to a sale already in the app. Review that sale before refreshing.',
       );
     items.push({
@@ -353,7 +369,11 @@ export async function stageWorkbookRefresh(
     const row = await receipts.get(sourceId);
     const mapping = row && approvedMapping(row, owner);
     if (!mapping)
-      throw new HttpError(404, 'That approved workbook is unavailable.');
+      throw new WorkbookRefreshError(
+        404,
+        'source_unavailable',
+        'That approved workbook is unavailable.',
+      );
     const { maxCells } = await importSettings(owner);
     const bytes = await readUpload(request);
     const book = await readWorkbook(bytes, maxCells);
@@ -403,8 +423,9 @@ export async function stageWorkbookRefresh(
       }
       if (!append) return { status: 'unchanged' } as const;
       if (await getDraftSlot())
-        throw new HttpError(
+        throw new WorkbookRefreshError(
           409,
+          'changes_waiting',
           'You have changes waiting. Apply or discard them before refreshing your workbook.',
         );
       const seed = append;

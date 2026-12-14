@@ -159,6 +159,7 @@ function layoutPolicyBody(raw: string): string | null {
             'i18n',
             'direction',
             'productName',
+            'hideFooterByDefault',
             'accentCss',
             'accent',
             'appearance',
