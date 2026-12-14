@@ -772,7 +772,9 @@ it.each([
   expect(
     saleDescription && document.getElementById(saleDescription)?.textContent,
   ).toContain('Sales History and Opening Stock');
-  expect(document.body.textContent).toContain('Ask for a revision');
+  expect(document.body.textContent).toContain(
+    status === 'review' ? 'Ask for a revision' : 'Clarify what you need',
+  );
   expect(button('Keep historical rows separate')).toBeDefined();
   const apply = button('Apply 2 changes');
   expect(apply?.disabled).toBe(status === 'review' ? false : undefined);
@@ -839,20 +841,34 @@ it.each([
   );
 });
 
-it('allows clarification after a new planner refuses a workbook design before review', async () => {
-  const current: ImportState = {
+function failedPlan(planningFailure: string) {
+  return {
     ...ready(),
     plannerVersion: 2,
     revision: 'first-attempt',
     canRequestRevision: true,
     status: 'failed',
     state: 'failed',
-    step: 'binding',
+    step: 'designing',
     reason: 'plan',
+    planningFailure,
+    note: 'Internal validation detail: refusing unsupported tasks[0]',
     proof: undefined,
     plan: undefined,
     design: undefined,
-  };
+  } as const;
+}
+
+it('puts clarification before retry and uses the retained workbook', async () => {
+  const current = failedPlan('unverified-tasks');
+  const send = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/shell/import/revise'
+      ? Response.json({}, { status: 202 })
+      : Response.json({
+          import: { ...current, status: 'running', state: 'running' },
+        }),
+  );
+  vi.stubGlobal('fetch', send);
   component = mount(Page, {
     target: document.body,
     props: { data: { current } as never, params: {}, form: null },
@@ -860,9 +876,229 @@ it('allows clarification after a new planner refuses a workbook design before re
   await tick();
   expect(
     document.querySelector('label[for="workbook-revision"]')?.textContent,
-  ).toBe('Ask for a revision');
-  expect(document.body.textContent).toContain('Try again');
+  ).toBe('Clarify what you need');
+  const note =
+    document.querySelector<HTMLTextAreaElement>('#workbook-revision');
+  const retry = [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Try again',
+  );
+  if (!note?.form || !retry)
+    throw new Error('Clarification and retry did not render');
+  expect(
+    note.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(retry.classList.contains('smrt-app-shell__btn-primary')).toBe(false);
+  expect(document.body.textContent).toContain('which sheet or columns you use');
+  expect(document.body.textContent).not.toContain('tasks[0]');
+  note.value = 'Record inspections using the Equipment sheet.';
+  note.dispatchEvent(new Event('input', { bubbles: true }));
+  await tick();
+  note.form.requestSubmit();
+  await vi.waitFor(() => {
+    expect(document.querySelector('#workbook-revision')).toBeNull();
+  });
+  expect(send.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual(
+    [
+      [
+        '/api/shell/import/revise',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            id: current.id,
+            revision: current.revision,
+            note: note.value,
+          }),
+        },
+      ],
+    ],
+  );
   expect(document.body.textContent).not.toContain('Apply the import');
+});
+
+it.each([
+  ['invalid-format', 'returned a response the import could not read'],
+  ['unsupported-source', 'Identify the worksheet and columns'],
+  ['unverified-design', 'verify the proposed app against the workbook'],
+  ['unverified-binding', 'Name the sheets and columns'],
+  ['currency-required', 'Add an explicit currency code'],
+  ['currency-conflict', 'Correct the currency codes'],
+  ['unknown-code', 'The assistant could not plan this workbook'],
+])('guides recovery from %s without sending internal details or assuming a currency', async (reason, guidance) => {
+  await mountPage({
+    ...failedPlan(reason),
+    ...(reason === 'currency-conflict' ? { canSpecifyCurrency: true } : {}),
+  } as ImportState);
+  const progress = document.querySelector(
+    '[data-smrt-component="ImportProgress"]',
+  );
+  const detail = progress?.querySelector(
+    '[role="status"] [data-smrt-part="description"]',
+  );
+  expect(detail?.textContent).toContain(guidance);
+  expect(document.body.textContent).not.toContain('tasks[0]');
+  expect(document.querySelector('#workbook-currency')).toBeNull();
+  if (reason === 'currency-conflict') {
+    expect(document.querySelector('#workbook-revision')).toBeNull();
+    expect(document.body.textContent).not.toContain('Try again');
+    expect(document.querySelector('input[type="file"]')).not.toBeNull();
+  }
+});
+
+it('confirms a currency against the exact retained workbook revision', async () => {
+  const current = {
+    ...failedPlan('currency-required'),
+    canSpecifyCurrency: true,
+    step: 'binding',
+  };
+  const pending = Promise.withResolvers<Response>();
+  const send = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/shell/import/revise'
+      ? pending.promise
+      : Response.json({
+          import: { ...current, status: 'running', state: 'running' },
+        }),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  const code = document.querySelector<HTMLInputElement>('#workbook-currency');
+  const note =
+    document.querySelector<HTMLTextAreaElement>('#workbook-revision');
+  const form = code?.form;
+  const confirm = form?.querySelector('button');
+  if (!code || !note || !form || !confirm)
+    throw new Error('Failure recovery forms did not render');
+  expect(code.labels?.[0]?.textContent).toBe('Workbook currency code');
+  expect(code.value).toBe('');
+  expect(confirm.disabled).toBe(true);
+  expect(
+    code.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  code.value = 'C1';
+  code.dispatchEvent(new Event('input', { bubbles: true }));
+  await tick();
+  expect(confirm.disabled).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+  code.value = ' eur ';
+  code.dispatchEvent(new Event('input', { bubbles: true }));
+  await tick();
+  expect(confirm.disabled).toBe(false);
+  form.requestSubmit();
+  await tick();
+  expect(code.disabled).toBe(true);
+  expect(note.disabled).toBe(true);
+  pending.resolve(Response.json({}, { status: 202 }));
+  await vi.waitFor(() => {
+    expect(document.querySelector('#workbook-currency')).toBeNull();
+  });
+  expect(send.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual(
+    [
+      [
+        '/api/shell/import/revise',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            id: current.id,
+            revision: current.revision,
+            currency: 'EUR',
+          }),
+        },
+      ],
+    ],
+  );
+  expect(document.body.textContent).not.toContain('Apply the import');
+});
+
+it.each([
+  'failed',
+  'review',
+] as const)('requests sales setup for the exact %s revision', async (status) => {
+  const current = {
+    ...failedPlan('unverified-design'),
+    status,
+    ...(status === 'review' && { state: 'done', step: 'review', reason: null }),
+    saleSetups: [
+      {
+        id: 'retail',
+        sourceLabel: 'Retail History',
+        targetLabel: 'Warehouse',
+        balances: [{ id: 'available', label: 'Available units' }],
+      },
+      {
+        id: 'wholesale',
+        sourceLabel: 'Wholesale History',
+        targetLabel: 'Warehouse',
+        balances: [
+          { id: 'opening', label: 'Opening count' },
+          { id: 'physical', label: 'Physical count' },
+        ],
+      },
+    ],
+  };
+  const send = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/shell/import/revise'
+      ? Response.json({}, { status: 202 })
+      : Response.json({
+          import: { ...current, status: 'running', state: 'running' },
+        }),
+  );
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  const pair = document.querySelector<HTMLSelectElement>('#workbook-sale-pair');
+  const balance = document.querySelector<HTMLSelectElement>(
+    '#workbook-sale-balance',
+  );
+  const currency = document.querySelector<HTMLInputElement>(
+    '#workbook-sale-currency',
+  );
+  const form = pair?.form;
+  const submit = form?.querySelector('button');
+  if (!pair || !balance || !currency || !form || !submit)
+    throw new Error('Sales setup form did not render');
+  expect(form.textContent).toContain('Historical sales stay as separate rows');
+  expect(form.textContent).toContain('Wholesale History with Warehouse');
+  expect(submit.disabled).toBe(true);
+  expect(balance.disabled).toBe(true);
+  pair.value = 'wholesale';
+  pair.dispatchEvent(new Event('change', { bubbles: true }));
+  await tick();
+  expect(balance.value).toBe('');
+  expect(balance.textContent).toContain('Physical count');
+  balance.value = 'physical';
+  balance.dispatchEvent(new Event('change', { bubbles: true }));
+  currency.value = 'gbp';
+  currency.dispatchEvent(new Event('input', { bubbles: true }));
+  await tick();
+  expect(submit.disabled).toBe(false);
+  form.requestSubmit();
+  await vi.waitFor(() => {
+    expect(document.querySelector('#workbook-sales-setup')).toBeNull();
+  });
+  expect(send.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual(
+    [
+      [
+        '/api/shell/import/revise',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            id: current.id,
+            revision: current.revision,
+            saleSetup: { id: 'wholesale', onHand: 'physical', currency: 'GBP' },
+          }),
+        },
+      ],
+    ],
+  );
 });
 it('shows measured elapsed time separately for designing and mapping', async () => {
   vi.useFakeTimers();
@@ -1159,7 +1395,7 @@ it('shows the success state with the review action when the import passed its ch
   );
   expect(document.querySelector('[aria-current="step"]')).toBeNull();
 });
-it('marks the stage that failed with a short reason and offers retry', async () => {
+it('marks the failed stage and announces the reason separately from its title', async () => {
   await mountPage(
     running('loading', {
       state: 'failed',
@@ -1173,12 +1409,21 @@ it('marks the stage that failed with a short reason and offers retry', async () 
       ],
     }),
   );
-  expect(document.querySelector('h2')?.textContent).toBe(
+  const status = document.querySelector(
+    '[data-state="failed"] [role="status"]',
+  );
+  expect(status?.querySelector('h2')?.textContent).toBe(
     'The import could not finish',
   );
   const failedStep = document.querySelector('.smrt-stepper__failed');
   expect(failedStep?.textContent).toContain('Loading your data');
-  expect(failedStep?.textContent).toContain('AI planning failed.');
+  expect(failedStep?.querySelector('.smrt-stepper__detail')).toBeNull();
+  expect(failedStep?.querySelector('.smrt-stepper__sr')?.textContent).toBe(
+    ', failed',
+  );
+  expect(status?.querySelector('p')?.textContent).toContain(
+    'could not finish planning this import',
+  );
   expect(failedStep?.querySelector('[role="progressbar"]')).toBeNull();
   expect(document.body.textContent).toContain('Try again');
 });

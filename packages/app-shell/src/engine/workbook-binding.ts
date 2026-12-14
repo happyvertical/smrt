@@ -96,6 +96,15 @@ function appendReference(
   return field;
 }
 
+interface WorkbookBindingOptions {
+  /** ISO currency supplied explicitly by the verified owner. */
+  ownerCurrency?: string;
+}
+
+interface VerifiedWorkbookBindingOptions extends WorkbookBindingOptions {
+  onHandColumn?: string;
+}
+
 const maxSalesEvidenceWork = 2_000_000;
 
 function moneyEvidence(
@@ -116,6 +125,16 @@ function moneyEvidence(
     }
   }
   return { column, codes, marked: formatted || codes.size > 0 };
+}
+
+function currencyFromEvidence(
+  codes: ReadonlySet<string>,
+  ownerCurrency: string | undefined,
+): string | null | undefined {
+  const [source] = codes;
+  if (codes.size > 1 || (source && ownerCurrency && source !== ownerCurrency))
+    return null;
+  return source ?? ownerCurrency;
 }
 
 function currencyScale(currency: string): number | undefined {
@@ -140,17 +159,64 @@ function measureValue(
     return result.value;
 }
 
+function measureValues(
+  catalog: WorkbookCatalog,
+  column: WorkbookCatalogColumn,
+  type: 'integer' | 'money',
+  minimum: number,
+  money?: PlanField['money'],
+) {
+  if (!column.complete || column.uncachedFormulaCount) return;
+  const field: PlanField = { ...sourceField(column, true), type, money };
+  const result: number[] = [];
+  for (const cell of catalogColumnCells(catalog, column.id)) {
+    const value = measureValue(cell, field, minimum);
+    if (value === undefined) return;
+    result.push(value);
+  }
+  return result;
+}
+
+/** Opening stock choices with verified whole balances for every source row. */
+export function verifiedWorkbookStockColumns(
+  catalog: WorkbookCatalog,
+  stock: WorkbookCatalogRegion,
+  excluded: ReadonlySet<string>,
+  onHandColumn?: string,
+): WorkbookCatalogColumn[] {
+  if (stock.summaryRows?.length) return [];
+  const candidates = stock.columns.filter(
+    ({ id, kind, complete, uncachedFormulaCount }) =>
+      kind === 'integer' &&
+      complete &&
+      !uncachedFormulaCount &&
+      !excluded.has(id) &&
+      (onHandColumn === undefined || id === onHandColumn),
+  );
+  if (stock.rows * candidates.length * 3 > maxSalesEvidenceWork) return [];
+  return candidates.filter(
+    (column) =>
+      !moneyEvidence(catalog, column).marked &&
+      measureValues(catalog, column, 'integer', 0)?.length === stock.rows,
+  );
+}
+
 function resolveSales(
   catalog: WorkbookCatalog,
   stock: WorkbookCatalogRegion,
   history: WorkbookCatalogRegion,
   product: string,
   excluded: Set<string>,
+  { ownerCurrency, onHandColumn }: VerifiedWorkbookBindingOptions,
 ): WorkbookBindings['sales'] {
   if (stock.summaryRows?.length || history.summaryRows?.length) return null;
   const numeric = ({ id, kind }: WorkbookCatalogColumn) =>
     !excluded.has(id) && (kind === 'integer' || kind === 'number');
-  const stockColumns = stock.columns.filter(numeric);
+  const stockColumns = stock.columns.filter(
+    (column) =>
+      numeric(column) &&
+      (onHandColumn === undefined || column.id === onHandColumn),
+  );
   const historyColumns = history.columns.filter(numeric);
   let work =
     stock.rows * stockColumns.length + history.rows * historyColumns.length;
@@ -158,27 +224,11 @@ function resolveSales(
   // the workbook's upload limit. All successful comparisons use every row.
   if (work * 3 > maxSalesEvidenceWork) return null;
   work *= 3;
-  const values = (
-    column: WorkbookCatalogColumn,
-    type: 'integer' | 'money',
-    minimum: number,
-    money?: PlanField['money'],
-  ) => {
-    if (!column.complete || column.uncachedFormulaCount) return;
-    const field: PlanField = { ...sourceField(column, true), type, money };
-    const result: number[] = [];
-    for (const cell of catalogColumnCells(catalog, column.id)) {
-      const value = measureValue(cell, field, minimum);
-      if (value === undefined) return;
-      result.push(value);
-    }
-    return result;
-  };
-  const onHand = stockColumns.filter(
-    (column) =>
-      column.kind === 'integer' &&
-      !moneyEvidence(catalog, column).marked &&
-      values(column, 'integer', 0),
+  const onHand = verifiedWorkbookStockColumns(
+    catalog,
+    stock,
+    excluded,
+    onHandColumn,
   );
   if (onHand.length !== 1) return null;
 
@@ -187,18 +237,20 @@ function resolveSales(
   );
   const marked = evidence.filter(({ marked }) => marked);
   const currencies = new Set(marked.flatMap(({ codes }) => [...codes]));
-  if (currencies.size !== 1 || marked.length > 2) return null;
-  const [currency] = currencies;
+  const currency = currencyFromEvidence(currencies, ownerCurrency);
+  if (!currency || marked.length > 2) return null;
   const scale = currencyScale(currency);
   if (scale === undefined || scale > 6) return null;
   const money = { currency, scale };
   const quantities = evidence.flatMap(({ column, marked }) => {
     const units =
-      !marked && column.kind === 'integer' && values(column, 'integer', 1);
+      !marked &&
+      column.kind === 'integer' &&
+      measureValues(catalog, column, 'integer', 1);
     return units ? [{ id: column.id, units }] : [];
   });
   const amounts = evidence.flatMap(({ column, marked }) => {
-    const minor = values(column, 'money', 0, money);
+    const minor = measureValues(catalog, column, 'money', 0, money);
     return minor ? [{ id: column.id, marked, minor }] : [];
   });
   // Keep an apparent saved amount in the proof even when its values fail
@@ -263,7 +315,11 @@ function unclassifiedReceiptColumn(
 export function resolveVerifiedWorkbookBindings(
   catalog: WorkbookCatalog,
   intent: WorkbookIntent,
+  options: VerifiedWorkbookBindingOptions = {},
 ): WorkbookBindings | undefined {
+  const { ownerCurrency } = options;
+  if (ownerCurrency !== undefined && !isWorkbookCurrencyCode(ownerCurrency))
+    return;
   const links = new Map<string, WorkbookCatalogLink>();
   const lookups = new Map<string, string>();
   const bindLink = (from: string, to: string, sourceColumn?: string) => {
@@ -332,7 +388,14 @@ export function resolveVerifiedWorkbookBindings(
       ...(history?.headerColumns ?? []),
     ]);
     if (history?.headerColumns.includes(product.fromColumn)) return;
-    sales = resolveSales(catalog, opening, lines, product.fromColumn, excluded);
+    sales = resolveSales(
+      catalog,
+      opening,
+      lines,
+      product.fromColumn,
+      excluded,
+      options,
+    );
     if (!sales) return;
     if (
       history &&
@@ -380,7 +443,10 @@ export function lowerWorkbookBindings(
   catalog: WorkbookCatalog,
   intent: WorkbookIntent,
   bindings: WorkbookBindings,
+  { ownerCurrency }: WorkbookBindingOptions = {},
 ): { plan: ImportPlan; design: WorkbookDesign } {
+  if (ownerCurrency !== undefined && !isWorkbookCurrencyCode(ownerCurrency))
+    refuse('owner.currency', 'Choose a supported ISO currency code.');
   const regionById = new Map(
     catalog.regions.map((region) => [region.id, region]),
   );
@@ -662,16 +728,23 @@ export function lowerWorkbookBindings(
         ).codes,
       ]),
     );
-    if (currencies.size !== 1)
+    const currency = currencyFromEvidence(currencies, ownerCurrency);
+    if (currency === null)
+      refuse(
+        'source.currencyConflict',
+        'The source sales amounts and any owner declaration must use one currency.',
+      );
+    if (currency === undefined)
       refuse(
         'source.currency',
         'Use one explicit currency code on the source sales amounts.',
       );
-    const [currency] = currencies;
     if (selected.currency !== currency)
       refuse(
         'bindings.sales.currency',
-        'Use the currency identified in the workbook sales amounts.',
+        currencies.size
+          ? 'Use the currency identified in the workbook sales amounts.'
+          : 'Use the currency explicitly declared for the sales amounts.',
       );
     const scale = currencyScale(currency);
     if (scale === undefined || scale !== selected.scale)

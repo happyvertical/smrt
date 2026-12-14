@@ -307,7 +307,10 @@ async function findBatch(
  * commands (the loaded rows are large and never come back: "Put them back" is
  * not offered for an import).
  */
-async function retireBatch(batch: ChangeBatch): Promise<void> {
+async function retireBatch(
+  batch: ChangeBatch,
+  status: 'changed' | 'discarded' = 'discarded',
+): Promise<void> {
   scheduler.cancel(batch.id as string);
   importIndex.delete(batch.id as string);
   for (const card of await cardsOf(batch.id as string)) {
@@ -318,7 +321,7 @@ async function retireBatch(batch: ChangeBatch): Promise<void> {
   batch.status = 'discarded';
   batch.draftId = '';
   await batch.save();
-  emit(batch, 'discarded', 0);
+  emit(batch, status, 0);
 }
 
 /** One card per version of an adopted draft, appended for versions not yet carded. */
@@ -1339,7 +1342,7 @@ export async function workbookReviewBatch(
 /** Call inside serializeWorkbookReview once the new revision is durable. */
 export async function discardWorkbookReview(batch: ChangeBatch): Promise<void> {
   await discardNow(batch.draftId);
-  await retireBatch(batch);
+  await retireBatch(batch, 'changed');
 }
 
 /**

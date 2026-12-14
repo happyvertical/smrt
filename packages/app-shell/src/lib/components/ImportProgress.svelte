@@ -3,8 +3,7 @@
  * ImportProgress - where a workbook import is: one heading, its stages as
  * a vertical stepper, and a bar that fills as stages finish. Counts come from
  * the importer (sheets and rows read, tables planned, records loaded, tables
- * checked); a stage with nothing measurable shows an indeterminate bar. The
- * same component serves the Import page and the welcome flow's import.
+ * checked); a stage with nothing measurable shows an indeterminate bar.
  */
 import { Stepper } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
@@ -20,10 +19,13 @@ interface Props {
   current: ImportState;
   /** Overrides the uploaded name (the page knows the file it just chose). */
   fileName?: string;
+  /** Localized explanation from the import status, when available. */
+  failureDescription?: string;
   /** Buttons that belong to the state: pause/cancel, review/apply, retry. */
   actions?: Snippet;
 }
-const { current, fileName, actions }: Props = $props();
+const { current, fileName, failureDescription, actions }: Props = $props();
+const titleId = $props.id();
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
@@ -130,7 +132,7 @@ const steps = $derived(
     // Show elapsed time while the assistant works without a measurable count.
     const unmeasured = here && !failed && !paused && line(id) === undefined;
     const detail = failedHere
-      ? failureReason
+      ? undefined
       : (line(id) ??
         (unmeasured && MODEL_STAGES.includes(id) && elapsed > 0
           ? shellT(
@@ -179,8 +181,11 @@ const title = $derived(
           : shellT(ShellM['app_shell.import_progress.title']),
 );
 </script>
-<section class="smrt-app-shell__import-progress" data-smrt-component="ImportProgress" data-state={ready ? 'ready' : failed ? 'failed' : paused ? 'paused' : 'running'}>
-  <h2 class="smrt-app-shell__import-title" role="status">{title}</h2>
+<section class="smrt-app-shell__import-progress" aria-labelledby={titleId} data-smrt-component="ImportProgress" data-state={ready ? 'ready' : failed ? 'failed' : paused ? 'paused' : 'running'}>
+  <div class="smrt-app-shell__import-status" role="status">
+    <h2 id={titleId} class="smrt-app-shell__import-title">{title}</h2>
+    {#if failed}<p class="smrt-app-shell__import-description" data-smrt-part="description">{failureDescription ?? failureReason}</p>{/if}
+  </div>
   <div class="smrt-app-shell__import-bar" role="progressbar" aria-label={shellT(ShellM['app_shell.page.import_progress'])} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} data-failed={failed ? 'true' : undefined}>
     <span class="smrt-app-shell__import-fill" style:inline-size="{percent}%"></span>
   </div>
@@ -193,10 +198,15 @@ const title = $derived(
   .smrt-app-shell__import-progress {
     display: flex;
     flex-direction: column;
-    gap: var(--smrt-spacing-4);
+    gap: var(--smrt-spacing-4, 1rem);
     max-inline-size: 36rem;
   }
-  .smrt-app-shell__import-title {
+  .smrt-app-shell__import-status {
+    display: grid;
+    gap: var(--smrt-spacing-2, 0.5rem);
+  }
+  .smrt-app-shell__import-title,
+  .smrt-app-shell__import-description {
     margin: 0;
     overflow-wrap: anywhere;
   }

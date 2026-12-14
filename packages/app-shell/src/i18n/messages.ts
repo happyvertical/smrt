@@ -5,6 +5,38 @@ export const M = defineMessages({
     'Keep historical rows separate',
   'app_shell.workbook_design.currency_missing':
     'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
+  'app_shell.workbook_design.currency_conflict':
+    'The workbook gives conflicting currencies for amounts used together. Correct the currency codes in the headers or cell formats, then upload the corrected file.',
+  'app_shell.workbook_design.currency_required':
+    'The workbook needs a currency code for these amounts. Enter the currency the amounts are already in to continue with your saved workbook.',
+  'app_shell.workbook_design.currency_label': 'Workbook currency code',
+  'app_shell.workbook_design.currency_help':
+    'Enter a three-letter code, such as CAD, to label the selected workbook amounts as entered.',
+  'app_shell.workbook_design.currency_submit': 'Confirm currency',
+  'app_shell.workbook_design.sale_setup_title': 'Set up sales',
+  'app_shell.workbook_design.sale_setup_help':
+    'Historical sales stay as separate rows and retain the workbook’s stock balances. After you review and apply the proposal, posting a new sale deducts its items from stock.',
+  'app_shell.workbook_design.sale_setup_pair': 'Sales and stock tables',
+  'app_shell.workbook_design.sale_setup_pair_name': '{source} with {target}',
+  'app_shell.workbook_design.sale_setup_pick_pair':
+    'Choose sales and stock tables',
+  'app_shell.workbook_design.sale_setup_balance': 'Current stock column',
+  'app_shell.workbook_design.sale_setup_pick_balance': 'Choose a column',
+  'app_shell.workbook_design.sale_setup_submit': 'Rebuild with sales',
+  'app_shell.workbook_design.invalid_format':
+    'The assistant returned a response the import could not read.',
+  'app_shell.workbook_design.unsupported_source':
+    'The import could not use the workbook data named in the proposal. Identify the worksheet and columns that belong in the app.',
+  'app_shell.workbook_design.unverified_design':
+    'The import could not verify the proposed app against the workbook. Describe what the workbook tracks and what the app should do.',
+  'app_shell.workbook_design.unverified_tasks':
+    'The import could not verify that a suggested task is supported by the workbook. Describe what you do day to day and which sheet or columns you use.',
+  'app_shell.workbook_design.unverified_binding':
+    'The import could not verify how the proposed app maps to the workbook. Name the sheets and columns that should supply the records and links.',
+  'app_shell.workbook_design.clarification_label': 'Clarify what you need',
+  'app_shell.workbook_design.clarification_help':
+    'Your workbook is saved. Tell the assistant what you need, using worksheet or column names where helpful.',
+  'app_shell.workbook_design.clarification_submit': 'Plan with clarification',
   'app_shell.workbook_design.operation_choices': 'Tasks you can add',
   'app_shell.workbook_design.operation_help':
     'Choose a task to rebuild the proposal for review.',

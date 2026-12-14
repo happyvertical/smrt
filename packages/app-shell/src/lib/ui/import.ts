@@ -14,6 +14,15 @@ export type ImportPlanFailureReason =
   | 'engine_transport'
   | 'engine_unknown';
 
+export type WorkbookPlanningFailure =
+  | 'invalid-format'
+  | 'unsupported-source'
+  | 'unverified-design'
+  | 'unverified-tasks'
+  | 'unverified-binding'
+  | 'currency-required'
+  | 'currency-conflict';
+
 export function safeImportPlanFailure(
   reason: unknown,
 ): ImportPlanFailureReason {
@@ -72,8 +81,16 @@ export interface ImportState {
   revision?: string;
   canRequestRevision?: true;
   canKeepHistoryRows?: true;
+  canSpecifyCurrency?: true;
   /** Choices offered for this exact revision. */
   operationChoices?: WorkbookOperationChoice[];
+  /** Source-backed sale setups for this exact review or recoverable failure. */
+  saleSetups?: {
+    id: string;
+    sourceLabel: string;
+    targetLabel: string;
+    balances: { id: string; label: string }[];
+  }[];
   /** New runs track app design and source mapping separately. */
   plannerVersion?: 2;
   id: string;
@@ -83,6 +100,7 @@ export interface ImportState {
   stopReason: string | null;
   draftId: string | null;
   note?: string;
+  planningFailure?: WorkbookPlanningFailure;
   noteReason?:
     | ImportPlanFailureReason
     | 'engine_connection'

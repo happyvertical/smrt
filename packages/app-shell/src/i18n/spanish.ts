@@ -6,6 +6,40 @@ export const spanishMessages = {
   'app_shell.workbook_design.currency_missing':
     'Añade un código de moneda explícito, como (CAD) o (USD), al encabezado del precio o importe de venta, o usa un formato de celda con el código de moneda. Sube el archivo corregido. Tu hoja de cálculo actual está guardada.',
   'app_shell.workbook_design.operation_choices': 'Tareas que puedes añadir',
+  'app_shell.workbook_design.currency_conflict':
+    'El libro indica monedas contradictorias para importes que se usan juntos. Corrige los códigos de moneda en los encabezados o formatos de celda y sube el archivo corregido.',
+  'app_shell.workbook_design.currency_required':
+    'El libro necesita un código de moneda para estos importes. Indica la moneda en la que ya están expresados para continuar con el libro guardado.',
+  'app_shell.workbook_design.currency_label': 'Código de moneda del libro',
+  'app_shell.workbook_design.currency_help':
+    'Introduce un código de tres letras, como CAD, para identificar la moneda de los importes seleccionados tal como se ingresaron.',
+  'app_shell.workbook_design.currency_submit': 'Confirmar moneda',
+  'app_shell.workbook_design.sale_setup_title': 'Configurar ventas',
+  'app_shell.workbook_design.sale_setup_help':
+    'Las ventas históricas se conservan como filas separadas y se mantienen los saldos de existencias del libro. Una vez que revises y apliques la propuesta, contabilizar una venta nueva deducirá sus artículos de las existencias.',
+  'app_shell.workbook_design.sale_setup_pair': 'Tablas de ventas y existencias',
+  'app_shell.workbook_design.sale_setup_pair_name': '{source} con {target}',
+  'app_shell.workbook_design.sale_setup_pick_pair':
+    'Elige las tablas de ventas y existencias',
+  'app_shell.workbook_design.sale_setup_balance':
+    'Columna de existencias actuales',
+  'app_shell.workbook_design.sale_setup_pick_balance': 'Elige una columna',
+  'app_shell.workbook_design.sale_setup_submit': 'Reconstruir con ventas',
+  'app_shell.workbook_design.invalid_format':
+    'El asistente devolvió una respuesta que la importación no pudo leer.',
+  'app_shell.workbook_design.unsupported_source':
+    'La importación no pudo usar los datos del libro indicados en la propuesta. Identifica la hoja y las columnas que debería usar la aplicación.',
+  'app_shell.workbook_design.unverified_design':
+    'La importación no pudo verificar la aplicación propuesta con los datos del libro. Describe qué registras en el libro y qué debe hacer la aplicación.',
+  'app_shell.workbook_design.unverified_tasks':
+    'La importación no pudo verificar que el libro permita una tarea sugerida. Describe lo que haces a diario y qué hoja o columnas utilizas.',
+  'app_shell.workbook_design.unverified_binding':
+    'La importación no pudo verificar la correspondencia entre la aplicación propuesta y el libro. Indica las hojas y columnas de origen de los registros y sus vínculos.',
+  'app_shell.workbook_design.clarification_label': 'Aclara lo que necesitas',
+  'app_shell.workbook_design.clarification_help':
+    'Tu libro está guardado. Dile al asistente qué necesitas e indica los nombres de las hojas o columnas si ayudan a aclararlo.',
+  'app_shell.workbook_design.clarification_submit':
+    'Planificar con la aclaración',
   'app_shell.workbook_design.operation_help':
     'Elige una tarea para reconstruir la propuesta y revisarla.',
   'app_shell.workbook_design.operation_sale': 'Registrar una venta',

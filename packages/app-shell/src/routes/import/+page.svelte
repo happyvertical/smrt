@@ -40,6 +40,10 @@ let busy = $state(false);
 let reading = $state(false);
 let dragging = $state(false);
 let revisionNote = $state('');
+let currencyCode = $state('');
+let salePair = $state('');
+let saleBalance = $state('');
+let saleCurrency = $state('');
 let revising = $state(false);
 let pageTitle: HTMLHeadingElement;
 let latestStatusRead = 0;
@@ -49,11 +53,69 @@ const active = $derived(
     !['discarded', 'published', 'cancelled'].includes(current.status),
 );
 const review = $derived(current?.status === 'review');
+const failed = $derived(current?.status === 'failed');
+const planningFailure = $derived(current?.planningFailure);
 const canRevise = $derived(
   current?.revision &&
     (current.canRequestRevision || current.design) &&
-    (review || current.status === 'failed'),
+    (review || failed),
 );
+const canClarify = $derived(
+  failed && canRevise && planningFailure !== 'currency-conflict',
+);
+const canSpecifyCurrency = $derived(
+  failed &&
+    current?.revision &&
+    planningFailure === 'currency-required' &&
+    current.canSpecifyCurrency === true,
+);
+const currencyValid = $derived(/^[A-Za-z]{3}$/.test(currencyCode.trim()));
+const saleSetups = $derived(
+  current?.revision && (review || failed) ? (current.saleSetups ?? []) : [],
+);
+const selectedSale = $derived(
+  saleSetups.length === 1
+    ? saleSetups[0]
+    : saleSetups.find(({ id }) => id === salePair),
+);
+const saleSetupValid = $derived(
+  selectedSale?.balances.some(({ id }) => id === saleBalance) &&
+    /^[A-Za-z]{3}$/.test(saleCurrency.trim()),
+);
+const failureDescription = $derived.by(() => {
+  if (!failed || !current) return undefined;
+  switch (planningFailure) {
+    case 'invalid-format':
+      return shellT(ShellM['app_shell.workbook_design.invalid_format']);
+    case 'unsupported-source':
+      return shellT(ShellM['app_shell.workbook_design.unsupported_source']);
+    case 'unverified-design':
+      return shellT(ShellM['app_shell.workbook_design.unverified_design']);
+    case 'unverified-tasks':
+      return shellT(ShellM['app_shell.workbook_design.unverified_tasks']);
+    case 'unverified-binding':
+      return shellT(ShellM['app_shell.workbook_design.unverified_binding']);
+    case 'currency-required':
+      return shellT(
+        ShellM[
+          canSpecifyCurrency
+            ? 'app_shell.workbook_design.currency_required'
+            : 'app_shell.workbook_design.currency_missing'
+        ],
+      );
+    case 'currency-conflict':
+      return shellT(ShellM['app_shell.workbook_design.currency_conflict']);
+    default:
+      if (planningFailure !== undefined) return undefined;
+      if (current.reason === 'plan' && current.plannerVersion === 2)
+        return shellT(
+          ShellM[
+            'app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_'
+          ],
+        );
+      return currentNote;
+  }
+});
 const operationChoices = $derived(
   current?.revision && (review || current.status === 'failed')
     ? (current.operationChoices?.filter(
@@ -118,10 +180,36 @@ async function refresh() {
 async function revise(event: SubmitEvent) {
   event.preventDefault();
   const note = revisionNote.trim();
-  if (!canRevise || !note || note.length > 2000) return;
+  if (!(review ? canRevise : canClarify) || !note || note.length > 2000) return;
   await requestRevision({ note });
 }
-async function requestRevision(change: { note: string } | { choice: string }) {
+async function specifyCurrency(event: SubmitEvent) {
+  event.preventDefault();
+  if (!canSpecifyCurrency || !currencyValid) return;
+  await requestRevision({ currency: currencyCode.trim().toUpperCase() });
+}
+function clearSaleSelection() {
+  saleBalance = '';
+  saleCurrency = '';
+}
+async function setUpSale(event: SubmitEvent) {
+  event.preventDefault();
+  if (!saleSetupValid || !selectedSale) return;
+  await requestRevision({
+    saleSetup: {
+      id: selectedSale.id,
+      onHand: saleBalance,
+      currency: saleCurrency.trim().toUpperCase(),
+    },
+  });
+}
+async function requestRevision(
+  change:
+    | { note: string }
+    | { choice: string }
+    | { currency: string }
+    | { saleSetup: { id: string; onHand: string; currency: string } },
+) {
   if (
     !current?.revision ||
     busy ||
@@ -131,7 +219,7 @@ async function requestRevision(change: { note: string } | { choice: string }) {
         : !operationChoices.some(({ id }) => id === change.choice)))
   )
     return;
-  if ('choice' in change) pageTitle.focus();
+  if (!('note' in change)) pageTitle.focus();
   busy = true;
   revising = true;
   error = '';
@@ -156,6 +244,11 @@ async function requestRevision(change: { note: string } | { choice: string }) {
     } else {
       current = undefined;
       if ('note' in change) revisionNote = '';
+      if ('currency' in change) currencyCode = '';
+      if ('saleSetup' in change) {
+        salePair = '';
+        clearSaleSelection();
+      }
     }
     await Promise.all([refresh(), invalidate(DEPENDS.changes)]);
   } catch {
@@ -215,6 +308,9 @@ async function upload(file: File | undefined) {
           shellT(ShellM['app_shell.page.the_import_could_not_start']),
       );
     revisionNote = '';
+    currencyCode = '';
+    salePair = '';
+    clearSaleSelection();
     await refresh();
   } catch (cause) {
     error =
@@ -255,6 +351,42 @@ async function action(name: string) {
     <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={() => requestRevision({ choice: 'keep-history-rows' })}>{shellT(ShellM['app_shell.workbook_design.keep_history_rows'])}</button>
   {/if}
 {/snippet}
+{#snippet revisionForm(clarification: boolean)}
+  <form class="smrt-app-shell__card workbook-form" onsubmit={revise}>
+    <label class="smrt-app-shell__field" for="workbook-revision">{shellT(ShellM[clarification ? 'app_shell.workbook_design.clarification_label' : 'app_shell.workbook_design.revision_label'])}</label>
+    <p id="workbook-revision-help">{shellT(ShellM[clarification ? 'app_shell.workbook_design.clarification_help' : 'app_shell.workbook_design.revision_help'])}</p>
+    <textarea id="workbook-revision" aria-describedby="workbook-revision-help" bind:value={revisionNote} maxlength="2000" required disabled={busy} rows="3"></textarea>
+    <Button type="submit" disabled={busy || !revisionNote.trim()}>{shellT(ShellM[clarification ? 'app_shell.workbook_design.clarification_submit' : 'app_shell.workbook_design.revision_submit'])}</Button>
+  </form>
+{/snippet}
+{#snippet saleSetupForm()}
+  <form class="smrt-app-shell__card workbook-form" aria-labelledby="workbook-sales-setup" onsubmit={setUpSale}>
+    <h2 id="workbook-sales-setup">{shellT(ShellM['app_shell.workbook_design.sale_setup_title'])}</h2>
+    <p>{shellT(ShellM['app_shell.workbook_design.sale_setup_help'])}</p>
+    {#if saleSetups.length > 1}
+      <label for="workbook-sale-pair">{shellT(ShellM['app_shell.workbook_design.sale_setup_pair'])}</label>
+      <select id="workbook-sale-pair" bind:value={salePair} onchange={clearSaleSelection} required disabled={busy}>
+        <option value="" disabled>{shellT(ShellM['app_shell.workbook_design.sale_setup_pick_pair'])}</option>
+        {#each saleSetups as option (option.id)}
+          <option value={option.id}>{shellT(ShellM['app_shell.workbook_design.sale_setup_pair_name'], { source: option.sourceLabel, target: option.targetLabel })}</option>
+        {/each}
+      </select>
+    {:else if selectedSale}
+      <p>{shellT(ShellM['app_shell.workbook_design.sale_setup_pair_name'], { source: selectedSale.sourceLabel, target: selectedSale.targetLabel })}</p>
+    {/if}
+    <label for="workbook-sale-balance">{shellT(ShellM['app_shell.workbook_design.sale_setup_balance'])}</label>
+    <select id="workbook-sale-balance" bind:value={saleBalance} required disabled={busy || !selectedSale}>
+      <option value="" disabled>{shellT(ShellM['app_shell.workbook_design.sale_setup_pick_balance'])}</option>
+      {#each selectedSale?.balances ?? [] as balance (balance.id)}
+        <option value={balance.id}>{balance.label}</option>
+      {/each}
+    </select>
+    <label for="workbook-sale-currency">{shellT(ShellM['app_shell.workbook_design.currency_label'])}</label>
+    <p id="workbook-sale-currency-help">{shellT(ShellM['app_shell.workbook_design.currency_help'])}</p>
+    <input id="workbook-sale-currency" aria-describedby="workbook-sale-currency-help" bind:value={saleCurrency} maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck={false} required disabled={busy || !selectedSale} />
+    <Button type="submit" disabled={busy || !saleSetupValid}>{shellT(ShellM['app_shell.workbook_design.sale_setup_submit'])}</Button>
+  </form>
+{/snippet}
 <svelte:head><title>{shellT(ShellM["app_shell.page.import_a_workbook"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
   <header class="smrt-app-shell__head" data-smrt-part="header"><h1 bind:this={pageTitle} tabindex="-1">{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
@@ -285,16 +417,34 @@ async function action(name: string) {
       <p role="status" data-smrt-part="status">{shellT(ShellM[waiting===1?'app_shell.import.waiting_one':'app_shell.import.waiting_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(waiting)})} <a href="/changes">{shellT(ShellM["app_shell.page.review_them"])}</a></p>
     {/if}
     {#if current}
-      {#if current.status === 'failed'}<ImportProgress {current} />
-      {:else}<p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>{/if}
-      {#if currentNote !== undefined}<p role="status">{currentNote}</p>{/if}
-      {#if current.status === 'failed' && (current.reason === 'engine' || current.reason === 'plan')}
-        {#if currentNote === undefined}<p>{shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"])}</p>{/if}
-        {#if current.noteReason === 'engine_auth' || current.noteReason === 'engine_setup' || current.noteReason === 'restart_failed'}<a href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
-        <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
-        {@render keepHistoryRows()}
-        <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
-      {:else if current.status === 'failed' && current.findings?.length}<p>{shellT(ShellM["app_shell.page.correct_the_workbook_using_the_findings_below_then_choose_the_corrected_fil"])}</p>{/if}
+      {#if failed}
+        <ImportProgress {current} {failureDescription} />
+        {#key current.revision ?? current.id}
+          {#if saleSetups.length}{@render saleSetupForm()}{/if}
+          {#if canSpecifyCurrency}
+            <form class="smrt-app-shell__card workbook-form" onsubmit={specifyCurrency}>
+              <label class="smrt-app-shell__field" for="workbook-currency">{shellT(ShellM['app_shell.workbook_design.currency_label'])}</label>
+              <p id="workbook-currency-help">{shellT(ShellM['app_shell.workbook_design.currency_help'])}</p>
+              <input id="workbook-currency" aria-describedby="workbook-currency-help" bind:value={currencyCode} maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck={false} required disabled={busy} />
+              <Button type="submit" disabled={busy || !currencyValid}>{shellT(ShellM['app_shell.workbook_design.currency_submit'])}</Button>
+            </form>
+          {/if}
+          {#if canClarify}{@render revisionForm(true)}{/if}
+        {/key}
+        {#if current.reason === 'engine' || current.reason === 'plan'}
+          <div class="smrt-app-shell__actions">
+            {#if current.noteReason === 'engine_auth' || current.noteReason === 'engine_setup' || current.noteReason === 'restart_failed'}<a class="smrt-app-shell__btn" href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
+            {#if planningFailure !== 'currency-conflict'}
+              <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
+              {@render keepHistoryRows()}
+            {/if}
+            <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
+          </div>
+        {:else if current.findings?.length}<p>{shellT(ShellM["app_shell.page.correct_the_workbook_using_the_findings_below_then_choose_the_corrected_fil"])}</p>{/if}
+      {:else}
+        <p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>
+        {#if currentNote !== undefined}<p role="status">{currentNote}</p>{/if}
+      {/if}
     {/if}
     <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label={shellT(ShellM["app_shell.page.workbook_drop_zone"])}
       ondragover={(event) => { event.preventDefault(); dragging = true; }} ondragleave={() => { dragging = false; }}
@@ -307,6 +457,7 @@ async function action(name: string) {
   {#if current}
     {#key current.revision ?? current.id}
       <ImportReview {current}>
+        {#if review && saleSetups.length}{@render saleSetupForm()}{/if}
         {#if operationChoices.length}
           <section class="smrt-app-shell__card" aria-labelledby="{pageId}-operations" data-smrt-part="panel">
             <h2 id="{pageId}-operations">{shellT(ShellM['app_shell.workbook_design.operation_choices'])}</h2>
@@ -326,15 +477,35 @@ async function action(name: string) {
             </ul>
           </section>
         {/if}
-        {#if canRevise}
-          <form class="smrt-app-shell__card" onsubmit={revise}>
-            <label class="smrt-app-shell__field" for="workbook-revision">{shellT(ShellM['app_shell.workbook_design.revision_label'])}</label>
-            <p id="workbook-revision-help">{shellT(ShellM['app_shell.workbook_design.revision_help'])}</p>
-            <textarea id="workbook-revision" aria-describedby="workbook-revision-help" bind:value={revisionNote} maxlength="2000" required disabled={busy} rows="3"></textarea>
-            <Button type="submit" disabled={busy || !revisionNote.trim()}>{shellT(ShellM['app_shell.workbook_design.revision_submit'])}</Button>
-          </form>
-        {/if}
+        {#if review && canRevise}{@render revisionForm(false)}{/if}
       </ImportReview>
     {/key}
   {/if}
 </div>
+
+<style>
+  .workbook-form {
+    display: grid;
+    justify-items: start;
+    gap: var(--smrt-spacing-2, 0.5rem);
+    max-inline-size: 36rem;
+    margin-block: var(--smrt-spacing-4, 1rem);
+  }
+  .workbook-form label {
+    font-weight: var(--smrt-typography-weight-bold, 700);
+  }
+  .workbook-form h2,
+  .workbook-form p {
+    margin: 0;
+  }
+  .workbook-form textarea {
+    inline-size: 100%;
+  }
+  .workbook-form input {
+    inline-size: 8rem;
+    max-inline-size: 100%;
+  }
+  .workbook-form select {
+    max-inline-size: 100%;
+  }
+</style>

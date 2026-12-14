@@ -82,6 +82,7 @@ import {
 import {
   bindingVariables,
   intentVariables,
+  isWorkbookCurrencyCode,
   validateWorkbookBindings,
   validateWorkbookIntent,
   WORKBOOK_BINDINGS_GUIDE,
@@ -98,10 +99,18 @@ import {
   type WorkbookProposal,
   WorkbookProposalError,
 } from '../../engine/workbook-proposal.ts';
+import {
+  discoverWorkbookSaleSetups,
+  resolveWorkbookSaleSetup,
+} from '../../engine/workbook-sale-setup.ts';
 import { M as ShellM } from '../../i18n/messages.js';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { type AppImport, AppImportCollection } from '../objects/AppImport.ts';
-import { type ImportState, safeImportPlanFailure } from '../ui/import.ts';
+import {
+  type ImportState,
+  safeImportPlanFailure,
+  type WorkbookPlanningFailure,
+} from '../ui/import.ts';
 import { workbookSourceSchemas } from './approved-import.ts';
 import { assistantEngine, engineLabel } from './assistant/engine.ts';
 import {
@@ -252,11 +261,55 @@ function stageResponse<T>(
   }
 }
 
-function stageResponseDiagnostic(output: unknown) {
+function stageResponseIssue(phase: PlanningPhase, output: unknown) {
   const problem = (output as { problem?: unknown } | null)?.problem;
-  return knownStageProblem(problem)
+  const diagnostic = knownStageProblem(problem)
     ? stageResponseProblems[problem]
     : undefined;
+  const planningFailure: WorkbookPlanningFailure =
+    problem === 'json' || problem === 'grammar'
+      ? 'invalid-format'
+      : phase === 'binding'
+        ? 'unverified-binding'
+        : problem === 'tasks'
+          ? 'unverified-tasks'
+          : 'unverified-design';
+  return { diagnostic, planningFailure };
+}
+
+function safePlanningFailure(
+  value: unknown,
+): WorkbookPlanningFailure | undefined {
+  switch (value) {
+    case 'invalid-format':
+    case 'unsupported-source':
+    case 'unverified-design':
+    case 'unverified-tasks':
+    case 'unverified-binding':
+    case 'currency-required':
+    case 'currency-conflict':
+      return value;
+  }
+}
+
+function declaredCurrency(value: unknown) {
+  if (typeof value !== 'string' || !isWorkbookCurrencyCode(value)) return;
+  const scale = new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: value,
+  }).resolvedOptions().maximumFractionDigits;
+  if (scale !== undefined) return { currency: value, scale };
+}
+
+function withDeclaredCurrency(
+  value: unknown,
+  money: ReturnType<typeof declaredCurrency>,
+) {
+  if (!money || !value || typeof value !== 'object' || !('sales' in value))
+    return value;
+  const { sales } = value;
+  if (!sales || typeof sales !== 'object' || Array.isArray(sales)) return value;
+  return { ...value, sales: { ...sales, ...money } };
 }
 
 interface BoundIntent {
@@ -287,15 +340,46 @@ type OperationChoice = {
   targetLabel: string;
 };
 
+type SaleSetupRequest = {
+  id: string;
+  onHand: string;
+  currency: string;
+};
+
+function saleSetupRequest(value: unknown): SaleSetupRequest | undefined {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3)
+    return;
+  const { id, onHand, currency } = value as Partial<SaleSetupRequest>;
+  if (
+    typeof id === 'string' &&
+    operationChoicePattern.test(id) &&
+    typeof onHand === 'string' &&
+    onHand.length > 0 &&
+    onHand.length <= 64 &&
+    typeof currency === 'string' &&
+    declaredCurrency(currency)
+  )
+    return { id, onHand, currency };
+}
+
 type RevisionInput = {
   sourceDigest: string;
   prior?: WorkbookDesignReview;
 } & (
-  | { note: string; intent?: WorkbookIntent; choice?: never }
+  | { note: string; intent?: WorkbookIntent; choice?: never; currency?: never }
   | {
       choice: string;
       forced: BoundIntent;
       bindingsDigest?: string;
+      saleSetup?: { ownerCurrency: string; onHandColumn: string };
+      note?: never;
+      intent?: never;
+      currency?: never;
+    }
+  | {
+      currency: string;
+      forced: BoundIntent;
+      choice?: never;
       note?: never;
       intent?: never;
     }
@@ -310,6 +394,7 @@ interface Detail {
   acceptedIntent?: AcceptedIntent;
   operationChoices?: OperationChoice[];
   planningPhase?: PlanningPhase;
+  planningFailure?: WorkbookPlanningFailure;
   findings?: Finding[];
   proof?: RunImportResult;
   note?: string;
@@ -947,6 +1032,7 @@ export function createShellImportService(options: ShellImportOptions) {
         untranslatedFormulas: untranslatedFormulas(plan, book),
         findings: [],
         feedback: undefined,
+        planningFailure: undefined,
         proposal: undefined,
         design: undefined,
         sourceDigest: undefined,
@@ -1352,6 +1438,31 @@ export function createShellImportService(options: ShellImportOptions) {
       : undefined;
   }
 
+  function currencyRevision(row: AppImport) {
+    const input = details(row).revisionInput;
+    return input?.currency === undefined ? undefined : input;
+  }
+
+  function checkedCurrencyRevision(
+    row: AppImport,
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+    intent: WorkbookIntent,
+  ) {
+    const input = currencyRevision(row);
+    if (!input) return;
+    const money = declaredCurrency(input.currency);
+    const forced = checkedIntent(row, input.forced, evidence);
+    if (
+      !money ||
+      !intent.sales ||
+      JSON.stringify(forced) !== JSON.stringify(intent)
+    )
+      throw new Error(
+        'The saved currency does not belong to this workbook revision.',
+      );
+    return money;
+  }
+
   function verifiedOperationBindings(
     row: AppImport,
     evidence: Awaited<ReturnType<typeof stageBook>>,
@@ -1361,7 +1472,11 @@ export function createShellImportService(options: ShellImportOptions) {
     if (!revision) return;
     const forced = checkedIntent(row, revision.forced, evidence);
     if (JSON.stringify(forced) !== JSON.stringify(intent)) return;
-    const bindings = resolveVerifiedWorkbookBindings(evidence.catalog, intent);
+    const bindings = resolveVerifiedWorkbookBindings(
+      evidence.catalog,
+      intent,
+      revision.saleSetup,
+    );
     if (
       bindings &&
       digest(JSON.stringify(bindings)) === revision.bindingsDigest
@@ -1461,6 +1576,7 @@ export function createShellImportService(options: ShellImportOptions) {
       {
         engine: engineLabel(engine),
         planningPhase: phase,
+        planningFailure: undefined,
         reason: null,
         noteReason: undefined,
         note: undefined,
@@ -1514,7 +1630,17 @@ export function createShellImportService(options: ShellImportOptions) {
     row: AppImport,
     phase: PlanningPhase,
     diagnostic = 'The response could not be validated against the workbook.',
-    { repeat = true, workbook = false } = {},
+    {
+      repeat = true,
+      workbook = false,
+      planningFailure = phase === 'design'
+        ? 'unverified-design'
+        : 'unverified-binding',
+    }: {
+      repeat?: boolean;
+      workbook?: boolean;
+      planningFailure?: WorkbookPlanningFailure;
+    } = {},
   ) {
     const issue = {
       code: `workbook-${phase}`,
@@ -1526,6 +1652,7 @@ export function createShellImportService(options: ShellImportOptions) {
       {},
       {
         planningPhase: phase,
+        planningFailure,
         reason: workbook ? 'workbook' : 'plan',
         note: workbook ? diagnostic : stagedRefusal[phase],
         feedback: { ...issue, fragment: '', rule: '' },
@@ -1537,6 +1664,14 @@ export function createShellImportService(options: ShellImportOptions) {
       diagnostics: [issue],
     };
   }
+  const refuseResponse = (
+    row: AppImport,
+    phase: PlanningPhase,
+    output: unknown,
+  ) => {
+    const { diagnostic, planningFailure } = stageResponseIssue(phase, output);
+    return refuseStage(row, phase, diagnostic, { planningFailure });
+  };
   const refuseOperation = (row: AppImport, phase: PlanningPhase) =>
     refuseStage(row, phase, operationRefusal, { repeat: false });
   const stagedDefinition: WorkflowDefinition = {
@@ -1553,17 +1688,17 @@ export function createShellImportService(options: ShellImportOptions) {
         expectedOutputTokens: stageOutputBudget.design,
         execute: async (context) => {
           const { row } = await workerRow(context);
-          const operation = selectedOperation(row);
+          const forced =
+            selectedOperation(row)?.forced ?? currencyRevision(row)?.forced;
           let evidence: Awaited<ReturnType<typeof stageBook>>;
           let intent: WorkbookIntent | undefined;
           try {
             evidence = await stageBook(row);
             if (acceptedIntent(row, context.runId, evidence))
               return { accepted: true };
-            if (operation)
-              intent = checkedIntent(row, operation.forced, evidence);
+            if (forced) intent = checkedIntent(row, forced, evidence);
           } catch (error) {
-            if (operation) return { operationUnverified: true };
+            if (forced) return { operationUnverified: true };
             if (!(error instanceof WorkbookCatalogError)) throw error;
             return { unsupported: true };
           }
@@ -1599,6 +1734,7 @@ export function createShellImportService(options: ShellImportOptions) {
               requireExplicitReceipt: true,
               resolveRelatedCreate: true,
               resolveHistoryRole: true,
+              resolveSalesTask: true,
             }),
           );
           if (result.problem)
@@ -1620,16 +1756,18 @@ export function createShellImportService(options: ShellImportOptions) {
               row,
               'design',
               'The workbook has unsupported source regions.',
+              { repeat: false, planningFailure: 'unsupported-source' },
             );
             return { failure: result.note, diagnostics: result.diagnostics };
           }
           if ((output as { accepted?: boolean } | null)?.accepted !== true)
-            return refuseStage(row, 'design', stageResponseDiagnostic(output));
+            return refuseResponse(row, 'design', output);
           try {
             if (!acceptedIntent(row, context.runId, await stageBook(row)))
               throw new Error('The checked app design could not be recovered.');
           } catch (error) {
-            if (selectedOperation(row)) return refuseOperation(row, 'design');
+            if (selectedOperation(row) || currencyRevision(row))
+              return refuseOperation(row, 'design');
             throw error;
           }
           return { note: 'The app design was saved for workbook binding.' };
@@ -1650,9 +1788,11 @@ export function createShellImportService(options: ShellImportOptions) {
           const intent = acceptedIntent(row, context.runId, evidence);
           if (!intent)
             throw new Error('The checked app design is unavailable.');
+          const money = checkedCurrencyRevision(row, evidence, intent);
           const verified = resolveVerifiedWorkbookBindings(
             evidence.catalog,
             intent,
+            { ownerCurrency: money?.currency },
           );
           if (verified) return { bindings: verified, verified: true };
           const detail = details(row);
@@ -1662,7 +1802,9 @@ export function createShellImportService(options: ShellImportOptions) {
             example: bindingExample,
             // Existing prompt overrides may still reference the old variable.
             schema: `the typed response contract. Adjust this example to the design: ${bindingExample}`,
-            guide: WORKBOOK_BINDINGS_GUIDE,
+            guide: money
+              ? `${WORKBOOK_BINDINGS_GUIDE} The owner specified ${money.currency} with ${money.scale} decimal places for this workbook's sales amounts.`
+              : WORKBOOK_BINDINGS_GUIDE,
             ownerRequest: JSON.stringify(detail.revisionInput?.note ?? null),
             feedback:
               detail.planningPhase === 'binding'
@@ -1681,7 +1823,11 @@ export function createShellImportService(options: ShellImportOptions) {
                 : '{}',
           });
           const result = stageResponse(text, (value) =>
-            validateWorkbookBindings(value, evidence.catalog, intent),
+            validateWorkbookBindings(
+              withDeclaredCurrency(value, money),
+              evidence.catalog,
+              intent,
+            ),
           );
           return { bindings: result.value, problem: result.problem };
         },
@@ -1693,23 +1839,26 @@ export function createShellImportService(options: ShellImportOptions) {
           let evidence: Awaited<ReturnType<typeof stageBook>>;
           let intent: WorkbookIntent;
           let binding: unknown;
+          let money: ReturnType<typeof declaredCurrency>;
           try {
             evidence = await stageBook(row);
             const accepted = acceptedIntent(row, context.runId, evidence);
             if (!accepted)
               throw new Error('The checked app design is unavailable.');
             intent = accepted;
+            money = checkedCurrencyRevision(row, evidence, intent);
             binding = operation
               ? verifiedOperationBindings(row, evidence, intent)
-              : proposed;
+              : withDeclaredCurrency(proposed, money);
           } catch (error) {
-            if (operation) return refuseOperation(row, 'binding');
+            if (operation || currencyRevision(row))
+              return refuseOperation(row, 'binding');
             throw error;
           }
           if (!binding)
             return operation
               ? refuseOperation(row, 'binding')
-              : refuseStage(row, 'binding', stageResponseDiagnostic(output));
+              : refuseResponse(row, 'binding', output);
           if (
             (operation || verified) &&
             details(row).planningPhase !== 'binding'
@@ -1719,6 +1868,7 @@ export function createShellImportService(options: ShellImportOptions) {
               { stage: 'binding' },
               {
                 planningPhase: 'binding',
+                planningFailure: undefined,
                 reason: null,
                 feedback: undefined,
                 noteReason: undefined,
@@ -1740,18 +1890,31 @@ export function createShellImportService(options: ShellImportOptions) {
               evidence.catalog,
               intent,
               bindings,
+              {
+                ownerCurrency:
+                  operation?.saleSetup?.ownerCurrency ?? money?.currency,
+              },
             );
             mapping = prepareWorkbookDesign(lowered.plan, lowered.design);
           } catch (error) {
             if (
               error instanceof WorkbookBindingError &&
-              error.path === 'source.currency'
+              ['source.currency', 'source.currencyConflict'].includes(
+                error.path,
+              )
             )
               return refuseStage(
                 row,
                 'binding',
                 ShellM['app_shell.workbook_design.currency_missing'],
-                { repeat: false, workbook: true },
+                {
+                  repeat: false,
+                  workbook: true,
+                  planningFailure:
+                    error.path === 'source.currencyConflict'
+                      ? 'currency-conflict'
+                      : 'currency-required',
+                },
               );
             if (
               error instanceof WorkbookBindingError &&
@@ -1761,7 +1924,11 @@ export function createShellImportService(options: ShellImportOptions) {
                 row,
                 'binding',
                 'Correct unsupported cells or save missing formula results in the spreadsheet, then upload it again. Your workbook is saved.',
-                { repeat: false, workbook: true },
+                {
+                  repeat: false,
+                  workbook: true,
+                  planningFailure: 'unsupported-source',
+                },
               );
             if (
               !(error instanceof WorkbookBindingError) &&
@@ -1950,6 +2117,7 @@ export function createShellImportService(options: ShellImportOptions) {
             }
           : {}),
         proof: undefined,
+        planningFailure: undefined,
         reason: pending || retainedRevision ? 'engine' : 'app',
         noteReason:
           pending || retainedRevision ? 'restart_failed' : 'recovery_failed',
@@ -2064,6 +2232,7 @@ export function createShellImportService(options: ShellImportOptions) {
             revisionInput: undefined,
             acceptedIntent: undefined,
             operationChoices: undefined,
+            planningFailure: undefined,
           },
         );
         return run;
@@ -2120,6 +2289,10 @@ export function createShellImportService(options: ShellImportOptions) {
         {
           ...detail,
           feedback: undefined,
+          planningFailure:
+            run.status === 'failed' && ['plan', 'workbook'].includes(reason)
+              ? safePlanningFailure(detail.planningFailure)
+              : undefined,
           reason,
           noteReason,
           note:
@@ -2155,25 +2328,40 @@ export function createShellImportService(options: ShellImportOptions) {
     row.status === 'review' && detail.proof?.ok === true;
   const isRecoverablePlan = (row: AppImport, detail: Detail) =>
     row.status === 'failed' && detail.reason === 'plan';
-  function acceptedReviewIntent(row: AppImport, detail: Detail) {
+  function currentAcceptedIntent(row: AppImport, detail: Detail) {
     const accepted = detail.acceptedIntent;
     if (
       detail.workflow === 2 &&
       !detail.revisionAdmission &&
       !detail.retry &&
-      (isProvenReview(row, detail) || isRecoverablePlan(row, detail)) &&
       accepted &&
       accepted.runId === row.runId &&
       matchesIntentIdentity(row, accepted)
     )
       return accepted;
   }
+  function acceptedReviewIntent(row: AppImport, detail: Detail) {
+    if (isProvenReview(row, detail) || isRecoverablePlan(row, detail))
+      return currentAcceptedIntent(row, detail);
+  }
+  function acceptedCurrencyIntent(row: AppImport, detail: Detail) {
+    if (
+      row.status !== 'failed' ||
+      detail.reason !== 'workbook' ||
+      detail.planningPhase !== 'binding' ||
+      detail.planningFailure !== 'currency-required' ||
+      detail.revisionInput?.currency !== undefined
+    )
+      return undefined;
+    const accepted = currentAcceptedIntent(row, detail);
+    if (accepted?.intent?.sales) return accepted;
+  }
   function canKeepHistoryRows(row: AppImport, detail: Detail) {
     return (
       acceptedReviewIntent(row, detail)?.intent?.history?.kind === 'receipts'
     );
   }
-  async function operationReviewCheckpoint(row: AppImport, detail: Detail) {
+  async function bindingReviewCheckpoint(row: AppImport, detail: Detail) {
     const run = await readV2Run(db, row, row.runId);
     const completed = row.status === 'review';
     if (
@@ -2199,6 +2387,122 @@ export function createShellImportService(options: ShellImportOptions) {
           state.outputs.length === 2))
     );
   }
+  function canSetUpSale(row: AppImport, detail: Detail) {
+    return (
+      detail.workflow === 2 &&
+      Boolean(detail.revision && detail.origin && detail.uploadedDigest) &&
+      !detail.revisionAdmission &&
+      !detail.retry &&
+      !detail.proposal &&
+      (isProvenReview(row, detail) ||
+        isRecoverablePlan(row, detail) ||
+        (row.status === 'failed' &&
+          detail.planningFailure === 'currency-required'))
+    );
+  }
+  async function checkSaleSetupRun(row: AppImport, detail: Detail) {
+    if (!canSetUpSale(row, detail)) return false;
+    if (row.status === 'review' || detail.planningPhase === 'binding')
+      return bindingReviewCheckpoint(row, detail);
+    const run = await readV2Run(db, row, row.runId);
+    if (
+      run?.definitionKey !== V2_WORKFLOW_KEY ||
+      run.definitionVersion !== stagedDefinition.version ||
+      run.status !== 'failed'
+    )
+      return false;
+    const checkpoint = await readAiRunCheckpoint(db, row.runId, v2Scope(row));
+    const state = checkpoint?.state;
+    const importRef = [
+      'import',
+      row.id,
+      detail.revisionInput ? detail.revision : null,
+    ];
+    return (
+      checkpoint?.definitionVersion === stagedDefinition.version &&
+      isWorkflowCheckpointState(state) &&
+      state.inputRef === importRef.filter(Boolean).join(':') &&
+      state.stepIndex === 0 &&
+      state.approval === null &&
+      !state.approvals
+    );
+  }
+  function saleSetupCandidates(
+    row: AppImport,
+    detail: Detail,
+    evidence: Awaited<ReturnType<typeof stageBook>>,
+  ) {
+    const accepted = currentAcceptedIntent(row, detail);
+    if (
+      detail.uploadedDigest !== evidence.sourceDigest ||
+      (detail.sourceDigest && detail.sourceDigest !== evidence.sourceDigest) ||
+      (detail.acceptedIntent && !accepted)
+    )
+      throw reviewAgain();
+    const intent = accepted && checkedIntent(row, accepted, evidence);
+    return discoverWorkbookSaleSetups(evidence.catalog, intent).map(
+      ({ key, sourceLabel, targetLabel, balances }) => ({
+        key,
+        intent,
+        choice: {
+          id: digest(
+            JSON.stringify([
+              row.ownerId,
+              row.tenantId,
+              row.id,
+              row.runId,
+              detail.revision,
+              evidence.sourceDigest,
+              evidence.catalogDigest,
+              key,
+            ]),
+          ),
+          sourceLabel,
+          targetLabel,
+          balances: balances.map(({ key: id, label }) => ({ id, label })),
+        },
+      }),
+    );
+  }
+  async function reviewSaleSetups(row: AppImport, owner: Principal) {
+    const detail = details(row);
+    if (!canSetUpSale(row, detail)) return;
+    return serializeWorkbookReview(owner, async () => {
+      const current = await latest(owner);
+      if (!current || current.id !== row.id || current.runId !== row.runId)
+        return;
+      const fresh = details(current);
+      if (
+        fresh.revision !== detail.revision ||
+        !(await checkSaleSetupRun(current, fresh)) ||
+        (current.status === 'review' &&
+          !(await workbookReviewBatch(
+            owner,
+            current.id as string,
+            current.draftId,
+          )))
+      )
+        return;
+      return saleSetupCandidates(current, fresh, await stageBook(current)).map(
+        ({ choice }) => choice,
+      );
+    }).catch(() => undefined);
+  }
+  async function canSpecifyCurrency(row: AppImport, owner: Principal) {
+    const detail = details(row);
+    if (!acceptedCurrencyIntent(row, detail)) return false;
+    return serializeWorkbookReview(owner, async () => {
+      const current = await latest(owner);
+      if (!current || current.id !== row.id || current.runId !== row.runId)
+        return false;
+      const fresh = details(current);
+      return (
+        fresh.revision === detail.revision &&
+        Boolean(acceptedCurrencyIntent(current, fresh)) &&
+        (await bindingReviewCheckpoint(current, fresh))
+      );
+    }).catch(() => false);
+  }
   async function reviewOperationChoices(row: AppImport, owner: Principal) {
     const detail = details(row);
     if (!detail.operationChoices?.length || !acceptedReviewIntent(row, detail))
@@ -2214,7 +2518,7 @@ export function createShellImportService(options: ShellImportOptions) {
         fresh.revision !== detail.revision ||
         (fresh.sourceDigest && fresh.sourceDigest !== fresh.uploadedDigest) ||
         !acceptedReviewIntent(current, fresh) ||
-        !(await operationReviewCheckpoint(current, fresh)) ||
+        !(await bindingReviewCheckpoint(current, fresh)) ||
         (current.status === 'review' &&
           !(await workbookReviewBatch(
             owner,
@@ -2302,11 +2606,16 @@ export function createShellImportService(options: ShellImportOptions) {
     input: Record<string, unknown>,
   ) => {
     const choice = typeof input.choice === 'string' ? input.choice : '';
+    const currency = declaredCurrency(input.currency);
+    const setup = saleSetupRequest(input.saleSetup);
+    const fields = ['note', 'choice', 'currency', 'saleSetup'].filter((key) =>
+      Object.hasOwn(input, key),
+    );
     if (
       typeof input.id !== 'string' ||
       typeof input.revision !== 'string' ||
       Object.keys(input).length !== 3 ||
-      Object.hasOwn(input, 'choice') === Object.hasOwn(input, 'note') ||
+      fields.length !== 1 ||
       (Object.hasOwn(input, 'choice') &&
         choice !== keepHistoryRows &&
         !operationChoicePattern.test(choice))
@@ -2315,8 +2624,18 @@ export function createShellImportService(options: ShellImportOptions) {
         400,
         'Choose the workbook review you want to revise.',
       );
+    if (fields[0] === 'currency' && !currency)
+      throw new HttpError(
+        400,
+        'Enter a valid three-letter currency code, such as CAD.',
+      );
+    if (fields[0] === 'saleSetup' && !setup)
+      throw new HttpError(
+        400,
+        'Choose a stock balance and enter a valid three-letter currency code.',
+      );
     const note = typeof input.note === 'string' ? input.note.trim() : '';
-    if (!choice && (!note || note.length > 2000))
+    if (fields[0] === 'note' && (!note || note.length > 2000))
       throw new HttpError(
         400,
         'Describe the changes in 1 to 2,000 characters.',
@@ -2335,7 +2654,7 @@ export function createShellImportService(options: ShellImportOptions) {
         409,
         'Workbook imports need AI usage tracking. Turn it on before importing.',
       );
-    if (!choice) {
+    if (!choice && !currency && !setup) {
       try {
         await (options.ready ?? assistant.ready)(owner);
       } catch {
@@ -2363,6 +2682,8 @@ export function createShellImportService(options: ShellImportOptions) {
         (!prior && detail.workflow !== 2) ||
         !(
           isProvenReview(row, detail) ||
+          (currency && acceptedCurrencyIntent(row, detail)) ||
+          (setup && canSetUpSale(row, detail)) ||
           (row.status === 'failed' &&
             !detail.retry &&
             (detail.revisionInput ||
@@ -2377,7 +2698,78 @@ export function createShellImportService(options: ShellImportOptions) {
         throw reviewAgain();
       const revision = randomUUID();
       let revisionInput: RevisionInput;
-      if (choice) {
+      if (setup) {
+        if (!detail.origin || !(await checkSaleSetupRun(row, detail)))
+          throw reviewAgain();
+        const evidence = await stageBook(row).catch(() => {
+          throw savedWorkbookUnavailable();
+        });
+        if (source !== evidence.sourceDigest) throw reviewAgain();
+        const candidate = saleSetupCandidates(row, detail, evidence).find(
+          ({ choice }) =>
+            choice.id === setup.id &&
+            choice.balances.some(({ id }) => id === setup.onHand),
+        );
+        if (!candidate) throw reviewAgain();
+        const selection = {
+          key: candidate.key,
+          onHandColumn: setup.onHand,
+          currency: setup.currency,
+        };
+        const verified = resolveWorkbookSaleSetup(
+          evidence.catalog,
+          selection,
+          candidate.intent,
+        );
+        if (!verified)
+          throw new HttpError(
+            409,
+            'The saved workbook could not verify that stock balance, product link, and currency together. Check your selections and the workbook amounts.',
+          );
+        revisionInput = {
+          choice: setup.id,
+          forced: {
+            version: 1,
+            ownerId: row.ownerId,
+            tenantId: row.tenantId,
+            importId: row.id as string,
+            revision,
+            origin: detail.origin,
+            sourceDigest: evidence.sourceDigest,
+            catalogDigest: evidence.catalogDigest,
+            intent: verified.intent,
+          },
+          sourceDigest: source,
+          prior,
+          bindingsDigest: digest(JSON.stringify(verified.bindings)),
+          saleSetup: {
+            ownerCurrency: selection.currency,
+            onHandColumn: selection.onHandColumn,
+          },
+        };
+      } else if (currency) {
+        const accepted = acceptedCurrencyIntent(row, detail);
+        if (!accepted || !(await bindingReviewCheckpoint(row, detail)))
+          throw reviewAgain();
+        const evidence = await stageBook(row).catch(() => {
+          throw savedWorkbookUnavailable();
+        });
+        if (source !== evidence.sourceDigest) throw reviewAgain();
+        let intent: WorkbookIntent;
+        try {
+          intent = checkedIntent(row, accepted, evidence);
+        } catch {
+          throw reviewAgain();
+        }
+        if (!intent.sales) throw reviewAgain();
+        const { runId: _runId, ...bound } = accepted;
+        revisionInput = {
+          currency: currency.currency,
+          sourceDigest: source,
+          prior,
+          forced: { ...bound, revision, intent },
+        };
+      } else if (choice) {
         const accepted = acceptedReviewIntent(row, detail);
         if (!accepted) throw reviewAgain();
         const keepingRows = choice === keepHistoryRows;
@@ -2391,7 +2783,7 @@ export function createShellImportService(options: ShellImportOptions) {
             throw reviewAgain();
         } else if (
           !detail.operationChoices?.some(({ id }) => id === choice) ||
-          !(await operationReviewCheckpoint(row, detail))
+          !(await bindingReviewCheckpoint(row, detail))
         )
           throw reviewAgain();
         const evidence = await stageBook(row).catch(() => {
@@ -2465,6 +2857,7 @@ export function createShellImportService(options: ShellImportOptions) {
           acceptedIntent: undefined,
           operationChoices: undefined,
           planningPhase: undefined,
+          planningFailure: undefined,
           sourceDigest: undefined,
           sourceSchemas: undefined,
           design: undefined,
@@ -2533,6 +2926,7 @@ export function createShellImportService(options: ShellImportOptions) {
             revisionInput: undefined,
             acceptedIntent: undefined,
             operationChoices: undefined,
+            planningFailure: undefined,
           },
         );
       });
@@ -2731,6 +3125,7 @@ export function createShellImportService(options: ShellImportOptions) {
         acceptedIntent: _acceptedIntent,
         operationChoices: _operationChoices,
         planningPhase,
+        planningFailure: storedPlanningFailure,
         retry,
         feedback: _feedback,
         revisionAdmission: _revisionAdmission,
@@ -2743,6 +3138,17 @@ export function createShellImportService(options: ShellImportOptions) {
         ...review
       } = detail;
       const operationChoices = await reviewOperationChoices(row, owner);
+      const saleSetups = await reviewSaleSetups(row, owner);
+      const planningFailure =
+        workflow === 2 &&
+        run?.status === 'failed' &&
+        row.status === 'failed' &&
+        ['plan', 'workbook'].includes(review.reason ?? '')
+          ? safePlanningFailure(storedPlanningFailure)
+          : undefined;
+      const specifyCurrency =
+        planningFailure === 'currency-required' &&
+        (await canSpecifyCurrency(row, owner));
       return {
         id: row.runId,
         state: row.status === 'failed' ? 'failed' : (run?.status ?? row.status),
@@ -2753,6 +3159,9 @@ export function createShellImportService(options: ShellImportOptions) {
         ...review,
         ...(workflow === 2 ? { plannerVersion: 2 as const } : {}),
         ...(operationChoices?.length ? { operationChoices } : {}),
+        ...(saleSetups?.length ? { saleSetups } : {}),
+        ...(planningFailure ? { planningFailure } : {}),
+        ...(specifyCurrency ? { canSpecifyCurrency: true as const } : {}),
         ...(canKeepHistoryRows(row, detail) &&
         run?.status === (row.status === 'review' ? 'done' : 'failed')
           ? { canKeepHistoryRows: true as const }
@@ -2822,7 +3231,7 @@ export function createShellImportService(options: ShellImportOptions) {
               409,
               'Workbook imports need AI usage tracking. Turn it on before importing.',
             );
-          if (!revisionInput?.choice)
+          if (!revisionInput?.choice && !revisionInput?.currency)
             await (options.ready ?? assistant.ready)(owner);
           await readWorkbook(
             await readFile(file(row.id as string)),
@@ -2858,6 +3267,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 ? operationChoices
                 : undefined,
               retry: { from, id: attempt },
+              planningFailure: undefined,
               reason: null,
               noteReason: undefined,
               note: undefined,
@@ -2929,6 +3339,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 revisionAdmission: undefined,
                 acceptedIntent: undefined,
                 operationChoices: undefined,
+                planningFailure: undefined,
               },
             );
           });

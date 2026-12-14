@@ -5634,10 +5634,54 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Mapping workbook data',
     },
     {
+      key: 'app_shell.workbook_design.clarification_help',
+      locale: 'en',
+      template:
+        'Your workbook is saved. Tell the assistant what you need, using worksheet or column names where helpful.',
+    },
+    {
+      key: 'app_shell.workbook_design.clarification_label',
+      locale: 'en',
+      template: 'Clarify what you need',
+    },
+    {
+      key: 'app_shell.workbook_design.clarification_submit',
+      locale: 'en',
+      template: 'Plan with clarification',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_conflict',
+      locale: 'en',
+      template:
+        'The workbook gives conflicting currencies for amounts used together. Correct the currency codes in the headers or cell formats, then upload the corrected file.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_help',
+      locale: 'en',
+      template:
+        'Enter a three-letter code, such as CAD, to label the selected workbook amounts as entered.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_label',
+      locale: 'en',
+      template: 'Workbook currency code',
+    },
+    {
       key: 'app_shell.workbook_design.currency_missing',
       locale: 'en',
       template:
         'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_required',
+      locale: 'en',
+      template:
+        'The workbook needs a currency code for these amounts. Enter the currency the amounts are already in to continue with your saved workbook.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_submit',
+      locale: 'en',
+      template: 'Confirm currency',
     },
     {
       key: 'app_shell.workbook_design.data',
@@ -5653,6 +5697,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_design.inferred',
       locale: 'en',
       template: 'Inferred',
+    },
+    {
+      key: 'app_shell.workbook_design.invalid_format',
+      locale: 'en',
+      template: 'The assistant returned a response the import could not read.',
     },
     {
       key: 'app_shell.workbook_design.keep_history_rows',
@@ -5740,6 +5789,47 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Rebuild proposal',
     },
     {
+      key: 'app_shell.workbook_design.sale_setup_balance',
+      locale: 'en',
+      template: 'Current stock column',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_help',
+      locale: 'en',
+      template:
+        'Historical sales stay as separate rows and retain the workbook’s stock balances. After you review and apply the proposal, posting a new sale deducts its items from stock.',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pair',
+      locale: 'en',
+      template: 'Sales and stock tables',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pair_name',
+      locale: 'en',
+      template: '{source} with {target}',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pick_balance',
+      locale: 'en',
+      template: 'Choose a column',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pick_pair',
+      locale: 'en',
+      template: 'Choose sales and stock tables',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_submit',
+      locale: 'en',
+      template: 'Rebuild with sales',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_title',
+      locale: 'en',
+      template: 'Set up sales',
+    },
+    {
       key: 'app_shell.workbook_design.source_captions',
       locale: 'en',
       template: 'Worksheet headings',
@@ -5764,6 +5854,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_design.title',
       locale: 'en',
       template: 'Proposed app',
+    },
+    {
+      key: 'app_shell.workbook_design.unsupported_source',
+      locale: 'en',
+      template:
+        'The import could not use the workbook data named in the proposal. Identify the worksheet and columns that belong in the app.',
+    },
+    {
+      key: 'app_shell.workbook_design.unverified_binding',
+      locale: 'en',
+      template:
+        'The import could not verify how the proposed app maps to the workbook. Name the sheets and columns that should supply the records and links.',
+    },
+    {
+      key: 'app_shell.workbook_design.unverified_design',
+      locale: 'en',
+      template:
+        'The import could not verify the proposed app against the workbook. Describe what the workbook tracks and what the app should do.',
+    },
+    {
+      key: 'app_shell.workbook_design.unverified_tasks',
+      locale: 'en',
+      template:
+        'The import could not verify that a suggested task is supported by the workbook. Describe what you do day to day and which sheet or columns you use.',
     },
     {
       key: 'app_shell.workbook_design.visible',

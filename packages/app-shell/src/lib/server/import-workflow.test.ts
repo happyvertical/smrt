@@ -2619,7 +2619,10 @@ it('retains a selected operation with failed binding verification without fallin
   expect((await getHost()).def.models).toEqual({});
 }, 90_000);
 
-it('keeps ambiguous dollar-denominated sales unpublished with workbook correction guidance', async () => {
+it.each([
+  'currency-required',
+  'currency-conflict',
+] as const)('reports %s for retained sales data and only accepts a missing currency declaration', async (planningFailure) => {
   service.dispose();
   service = install('staged');
   const stock = sourceSheet('Stock', [
@@ -2628,7 +2631,11 @@ it('keeps ambiguous dollar-denominated sales unpublished with workbook correctio
     ['B', 6],
   ]);
   const lines = sourceSheet('History', [
-    ['SKU', 'Units', 'Rate'],
+    [
+      'SKU',
+      'Units',
+      planningFailure === 'currency-conflict' ? 'Rate (USD)' : 'Rate',
+    ],
     ['A', 2, 5],
     ['B', 1, 8],
     ['A', 1, 5],
@@ -2642,7 +2649,8 @@ it('keeps ambiguous dollar-denominated sales unpublished with workbook correctio
       type: 'number',
       value,
       formatKind: 'currency',
-      numberFormat: '$0.00',
+      numberFormat:
+        planningFailure === 'currency-conflict' ? '[$CAD-1009]0.00' : '$0.00',
     });
   }
   const book = createWorkbook([stock, lines]);
@@ -2687,6 +2695,161 @@ it('keeps ambiguous dollar-denominated sales unpublished with workbook correctio
             scale: 2,
           },
         };
+  const started = await service.start(
+    h.owner,
+    new Request('http://shell/api/shell/import', {
+      method: 'POST',
+      body: bytes as BodyInit,
+    }),
+  );
+  const runner = await worker();
+  const failed = await end();
+  expect(failed).toMatchObject({
+    status: 'failed',
+    reason: 'workbook',
+    planningFailure,
+    note: 'app_shell.workbook_design.currency_missing',
+  });
+  expect(failed.proof).toBeUndefined();
+  expect(calls).toBe(2);
+  expect(await getDraftSlot()).toBeNull();
+  expect((await getHost()).def.models).toEqual({});
+  const row = await importRow();
+  const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+  expect(readFileSync(source)).toEqual(Buffer.from(bytes));
+  const input = { id: started.id, revision: failed.revision, currency: 'CAD' };
+  if (planningFailure === 'currency-conflict') {
+    expect(failed).not.toHaveProperty('canSpecifyCurrency');
+    await expect(
+      service.action(h.owner, 'revise', input),
+    ).rejects.toMatchObject({
+      code: 'refused',
+      details: { reason: 'changed' },
+    });
+    expect(readFileSync(source)).toEqual(Buffer.from(bytes));
+    return;
+  }
+  expect(failed).toMatchObject({ canSpecifyCurrency: true });
+  await expect(service.action(h.member, 'revise', input)).rejects.toMatchObject(
+    { status: 403 },
+  );
+  await expect(
+    service.action({ ...h.owner, tenantId: randomUUID() }, 'revise', input),
+  ).rejects.toMatchObject({ status: 403 });
+  await expect(
+    service.action(h.owner, 'revise', { ...input, revision: randomUUID() }),
+  ).rejects.toMatchObject({ code: 'refused' });
+  await expect(
+    service.action(h.owner, 'revise', { ...input, note: 'Use CAD' }),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    service.action(h.owner, 'revise', { ...input, currency: 'ZZZ' }),
+  ).rejects.toMatchObject({ status: 400 });
+  await runner.stop();
+  writeFileSync(
+    source,
+    Buffer.concat([Buffer.from(bytes), Buffer.from('changed')]),
+  );
+  await expect(service.action(h.owner, 'revise', input)).rejects.toMatchObject({
+    status: 409,
+  });
+  writeFileSync(source, bytes);
+  await service.action(h.owner, 'revise', input);
+  const admitted = await service.current(h.owner);
+  expect(admitted?.revision).not.toBe(input.revision);
+  expect(admitted).not.toHaveProperty('planningFailure');
+  expect(admitted).not.toHaveProperty('canSpecifyCurrency');
+  expect(admitted).not.toHaveProperty('revisionInput');
+  const saved = await importRow();
+  expect(JSON.parse(saved.detail).revisionInput).toMatchObject({
+    currency: 'CAD',
+    forced: { intent, revision: admitted?.revision },
+  });
+  await expect(service.action(h.owner, 'revise', input)).rejects.toMatchObject({
+    code: 'refused',
+  });
+  expect(readFileSync(source)).toEqual(Buffer.from(bytes));
+
+  service.dispose();
+  service = install('staged');
+  await service.recover();
+  answer = () => {
+    throw new Error(
+      'The currency declaration and verified source data suffice for proof',
+    );
+  };
+  await worker();
+  const revised = await end();
+  expect(revised).toMatchObject({
+    status: 'review',
+    proof: { ok: true },
+    proposal: {
+      money: { currency: 'CAD', scale: 2 },
+      history: { rows: 3, revenue: 2300 },
+    },
+  });
+  expect(calls).toBe(2);
+  expect(revised).not.toHaveProperty('planningFailure');
+  expect((await getHost()).def.models).toEqual({});
+  expect(readFileSync(source)).toEqual(Buffer.from(bytes));
+  const applyDigest = await digestToApply();
+  expect(await runAs(h.owner, () => applyOwnBatch(applyDigest))).toMatchObject({
+    status: 'approved',
+  });
+}, 120_000);
+
+it.each([
+  'review',
+  'failed',
+] as const)('sets up stock-backed sales from a retained %s without another model call', async (beforeStatus) => {
+  service.dispose();
+  service = install('staged');
+  const stock = sourceSheet('Inventory', [
+    ['SKU', 'Available', 'Reorder threshold'],
+    ['A', 10, 3],
+    ['B', 6, 2],
+  ]);
+  const lines = sourceSheet('Prior sales', [
+    ['SKU', 'Units', 'Rate'],
+    ['A', 2, 5],
+    ['B', 1, 8],
+    ['A', 1, 5],
+  ]);
+  for (const [row, value] of [
+    [2, 5],
+    [3, 8],
+    [4, 5],
+  ]) {
+    lines.cells.set(row, 3, {
+      type: 'number',
+      value,
+      formatKind: 'currency',
+      numberFormat: '$0.00',
+    });
+  }
+  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
+    createWorkbook([stock, lines]),
+  );
+  answer = () => ({
+    ...stagedIntent,
+    regions: [
+      ...stagedIntent.regions,
+      { region: 'r2', role: 'history', visibility: 'visible' },
+    ],
+    history: { region: 'r2', kind: 'rows' },
+    ...(beforeStatus === 'failed'
+      ? {
+          tasks: [
+            {
+              key: 'record_sale',
+              label: 'Enter sale',
+              kind: 'create',
+              region: 'r2',
+            },
+          ],
+        }
+      : {}),
+  });
   await service.start(
     h.owner,
     new Request('http://shell/api/shell/import', {
@@ -2695,21 +2858,56 @@ it('keeps ambiguous dollar-denominated sales unpublished with workbook correctio
     }),
   );
   await worker();
-  const failed = await end();
-  expect(failed).toMatchObject({
-    status: 'failed',
-    reason: 'workbook',
-    note: 'app_shell.workbook_design.currency_missing',
+  const initial = await end();
+  expect(initial.status).toBe(beforeStatus);
+  expect(initial.proposal).toBeUndefined();
+  const [setup] = initial.saleSetups ?? [];
+  expect(setup?.balances.map(({ label }) => label)).toEqual([
+    'Available',
+    'Reorder threshold',
+  ]);
+  const request = {
+    id: initial.id,
+    revision: initial.revision,
+    saleSetup: { id: setup.id, onHand: setup.balances[0].id, currency: 'CAD' },
+  };
+  const beforeCalls = calls;
+  await expect(
+    service.action(h.member, 'revise', request),
+  ).rejects.toMatchObject({ status: 403 });
+  await expect(
+    service.action(h.owner, 'revise', {
+      ...request,
+      saleSetup: { ...request.saleSetup, onHand: 'r2c1' },
+    }),
+  ).rejects.toMatchObject({ code: 'refused' });
+  const notifications: string[] = [];
+  const off = subscribe((event) => {
+    if (event.type === 'changes') notifications.push(event.status);
   });
-  expect(failed.proof).toBeUndefined();
-  expect(calls).toBe(2);
-  expect(await getDraftSlot()).toBeNull();
-  expect((await getHost()).def.models).toEqual({});
-  const row = await importRow();
-  expect(readFileSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toEqual(
-    Buffer.from(bytes),
-  );
-}, 60_000);
+  try {
+    await service.action(h.owner, 'revise', request);
+    const revised = await end();
+    expect(revised).toMatchObject({
+      status: 'review',
+      proof: { ok: true },
+      proposal: {
+        money: { currency: 'CAD' },
+        history: { rows: 3, revenue: 2300 },
+      },
+    });
+    expect(revised.id).not.toBe(initial.id);
+    expect(revised.saleSetups).toBeUndefined();
+    expect(calls).toBe(beforeCalls);
+    expect(notifications).not.toContain('discarded');
+    expect((await getHost()).def.models).toEqual({});
+    await expect(
+      service.action(h.owner, 'revise', request),
+    ).rejects.toMatchObject({ code: 'refused' });
+  } finally {
+    off();
+  }
+}, 120_000);
 
 it('offers safe operations during clarification of an accepted design', async () => {
   service.dispose();
@@ -3048,6 +3246,7 @@ it('refuses a verified binding for unsupported source cells without retrying it'
   expect(failed).toMatchObject({
     status: 'failed',
     reason: 'workbook',
+    planningFailure: 'unsupported-source',
     note: expect.stringContaining('Your workbook is saved'),
   });
   expect(texts).toHaveLength(1);
@@ -3196,6 +3395,7 @@ it('retains a refused binding, carries its design through retry, and makes owner
     reason: 'plan',
     status: 'failed',
     canRequestRevision: true,
+    planningFailure: 'unverified-binding',
     revision: expect.any(String),
     note: expect.stringContaining('which tables or fields belong together'),
   });
@@ -3261,6 +3461,56 @@ it('allows an owner to clarify a design refusal before an app candidate exists',
   expect(await end()).toMatchObject({ status: 'review', proof: { ok: true } });
   expect(texts[next]).toContain('Previous validated design: null');
 }, 60_000);
+
+it.each([
+  [
+    'unverified-tasks',
+    { ...stagedIntent, tasks: [...stagedIntent.tasks, ...stagedIntent.tasks] },
+  ],
+  ['invalid-format', { properties: { leaked: 'Private fixture text' } }],
+])(
+  'persists the safe %s planning diagnosis and clears it for a new attempt',
+  async (planningFailure, reply) => {
+    service.dispose();
+    service = install('staged');
+    answer = () => reply;
+    const started = await service.start(h.owner, await contactsRequest());
+    const runner = await worker();
+    const failed = await end();
+    expect(failed).toMatchObject({
+      id: started.id,
+      reason: 'plan',
+      canRequestRevision: true,
+      planningFailure,
+    });
+    expect(JSON.stringify(failed)).not.toContain('Private fixture text');
+    expect(failed).not.toHaveProperty('feedback');
+    expect(calls).toBe(2);
+    const row = await importRow();
+    const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+    const bytes = readFileSync(source);
+    await runner.stop();
+    service.dispose();
+    service = install('staged');
+    await service.recover();
+    expect(await service.current(h.owner)).toMatchObject({
+      id: started.id,
+      revision: failed.revision,
+      planningFailure,
+    });
+    await service.action(h.owner, 'retry');
+    expect(await service.current(h.owner)).not.toHaveProperty(
+      'planningFailure',
+    );
+    expect(readFileSync(source)).toEqual(bytes);
+    answer = () => stagedIntent;
+    await worker();
+    const reviewed = await end();
+    expect(reviewed).toMatchObject({ status: 'review', proof: { ok: true } });
+    expect(reviewed).not.toHaveProperty('planningFailure');
+  },
+  90_000,
+);
 
 it('stops a staged binding, fences revision while paused, and resumes its accepted design', async () => {
   service.dispose();

@@ -153,6 +153,56 @@ function saleBindings(): WorkbookBindings {
 }
 
 describe('workbook intent', () => {
+  it('keeps the supported sale when a fresh design also suggests writing directly to its historical lines', () => {
+    const design = saleDesign();
+    design.history = { region: sales.id, kind: 'rows' };
+    design.tasks.push({
+      key: 'record_sale',
+      label: 'Record another sale',
+      kind: 'create',
+      region: sales.id,
+    });
+
+    const resolved = validateWorkbookIntent(design, catalog, {
+      requireExplicitReceipt: true,
+      resolveHistoryRole: true,
+      resolveSalesTask: true,
+    });
+    expect(resolved.sales).toEqual(design.sales);
+    expect(resolved.tasks).toEqual(design.tasks.slice(0, 2));
+    expect(design.tasks.at(-1)?.kind).toBe('create');
+    expect(() =>
+      validateWorkbookIntent(design, catalog, { resolveHistoryRole: true }),
+    ).toThrow(expect.objectContaining({ path: 'intent.tasks.2.kind' }));
+  });
+
+  it('keeps a read-only task when the direct sales-history write is the only task proposed', () => {
+    const design = saleDesign();
+    design.history = { region: sales.id, kind: 'rows' };
+    design.tasks = [
+      {
+        key: 'record_sale',
+        label: 'Record another sale',
+        kind: 'create',
+        region: sales.id,
+      },
+    ];
+
+    const options = { resolveHistoryRole: true, resolveSalesTask: true };
+    const resolved = validateWorkbookIntent(design, catalog, options);
+    expect(resolved.tasks).toEqual([
+      {
+        key: 'browse_sale_history',
+        label: sales.label,
+        kind: 'browse',
+        region: sales.id,
+      },
+    ]);
+    expect(() =>
+      validateWorkbookIntent({ ...design, sales: null }, catalog, options),
+    ).toThrow(expect.objectContaining({ path: 'intent.tasks.0.kind' }));
+  });
+
   it('keeps portable length checks on the wire and rejects blank design text on the host', () => {
     const wire = workbookIntentSchema(catalog);
     expect(wire.properties.goal).toEqual({

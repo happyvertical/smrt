@@ -174,7 +174,7 @@ function historicalMeasures(catalog: WorkbookCatalog, region: string) {
   return { quantities, amounts, extensions };
 }
 
-function salesLinks(catalog: WorkbookCatalog) {
+export function salesLinks(catalog: WorkbookCatalog) {
   const byHistory = new Map<string, ReturnType<typeof historicalMeasures>>();
   return catalog.links.filter((link) => {
     const { fromRegion, toRegion, fromColumn, toColumn } = link;
@@ -559,6 +559,30 @@ function withDeclaredHistoryRoles(intent: WorkbookIntent): WorkbookIntent {
   };
 }
 
+function withDedicatedSaleTask(
+  intent: WorkbookIntent,
+  catalog: WorkbookCatalog,
+): WorkbookIntent {
+  if (!intent.sales) return intent;
+  const { historyRegion } = intent.sales;
+  // The sales operation owns transaction creation and its stock updates.
+  // A second generic write to the imported sales history cannot implement it.
+  const tasks = intent.tasks.filter(
+    (task) => task.region !== historyRegion || task.kind === 'browse',
+  );
+  if (tasks.length === intent.tasks.length) return intent;
+  if (!tasks.length) {
+    const label = catalog.regions.find(({ id }) => id === historyRegion)?.label;
+    tasks.push({
+      key: 'browse_sale_history',
+      label: label?.trim().slice(0, 100) || 'Sales history',
+      region: historyRegion,
+      kind: 'browse',
+    });
+  }
+  return { ...intent, tasks };
+}
+
 export function validateWorkbookIntent(
   input: unknown,
   catalog: WorkbookCatalog,
@@ -566,6 +590,7 @@ export function validateWorkbookIntent(
     requireExplicitReceipt = false,
     resolveRelatedCreate = false,
     resolveHistoryRole = false,
+    resolveSalesTask = false,
   } = {},
 ): WorkbookIntent {
   const accepts = new Ajv({ strict: false }).compile<WorkbookIntent>(
@@ -590,7 +615,12 @@ export function validateWorkbookIntent(
       'Assign each source region one role and make at least one region visible.',
     );
   }
-  let intent = resolveHistoryRole ? withDeclaredHistoryRoles(shaped) : shaped;
+  const prepared = resolveSalesTask
+    ? withDedicatedSaleTask(shaped, catalog)
+    : shaped;
+  let intent = resolveHistoryRole
+    ? withDeclaredHistoryRoles(prepared)
+    : prepared;
   const regions = new Map(
     intent.regions.map((region) => [region.region, region]),
   );
@@ -931,7 +961,7 @@ function intentGuide(related: boolean, sales: boolean, receipts: boolean) {
   return `Name the owner's day-to-day work in their requested language or the workbook's language. Use workbook terms and name each task for a distinct outcome. Recommend future work where evidence supports it, and mark assumptions inferred. For an archive or report-only request, use browse tasks and sales:null.
 Assign every region once and make at least one visible. Primary is the main work, related is ongoing work under a parent, history preserves past records, and reference supports lookups. Ground activities in actual region and column IDs. Ask only questions that affect the design.
 Prioritize the next useful action. Use create for independent entries on a primary region. For history and reference, choose browse. Task and report keys are distinct lowercase identifiers with underscores.${related ? ' Use a related task for ongoing work within a parent. Choose its exact {region,parent} from taskParents and give the child a related role. Omit parent on create and browse.' : ''}
-${sales ? 'Choose sales:null unless the owner workflow supports future sales, whole stock balances, prior sold lines and known currency. Select stockRegion and historyRegion from one salesChoices entry. For sales, give the stock region a primary or reference role and the sold lines a history role. For that pair, use only its inlineReceiptIds or linkedReceiptIds when choosing a receipt. If neither list has a genuine receipt ID, use rows. The sales setup adds its own sale entry and revenue reports. Ask about ambiguous business meaning or currency.\n' : ''}For history, choose a region with the history role. Use null if no separate history is useful.${receipts ? ' Receipts need a genuine transaction ID and stable header details. Select the line receipt ID from receiptGroups for inline grouping and include it in headerColumns alongside stable header fields. For headers in a separate history region, choose an exact listed link [lineRegion,lineColumn,headerRegion,headerColumn]. Use lineColumn as receipt, include headerRegion and omit headerColumns. For sales, the header region must be separate from stock. Keep per-line details on the lines. Choose rows when the business meaning is unclear or likely header details conflict, and ask about the conflict.' : ''}
+${sales ? 'Choose sales:null unless the owner workflow supports future sales, whole stock balances and prior sold lines. Select stockRegion and historyRegion from one salesChoices entry. Give stock a primary or reference role and sold lines a history role. The sales choice creates the stock-backed Record a sale action and revenue reports. Do not add a sale write to tasks: the sales history only supports browse. The system reserves record_sale. Ask about ambiguous currency instead of guessing it. For the chosen pair, use only its inlineReceiptIds or linkedReceiptIds when selecting a true receipt identity. Keep separate rows when the workbook only has product, date, quantity or channel.\n' : ''}For history, choose a region with the history role. Use null if no separate history is useful.${receipts ? ' Receipts need a genuine transaction ID and stable header details. Select the line receipt ID from receiptGroups for inline grouping and include it in headerColumns alongside stable header fields. For headers in a separate history region, choose an exact listed link [lineRegion,lineColumn,headerRegion,headerColumn]. Use lineColumn as receipt, include headerRegion and omit headerColumns. For sales, the header region must be separate from stock. Keep per-line details on the lines. Choose rows when the business meaning is unclear or likely header details conflict, and ask about the conflict.' : ''}
 Reports are optional. Omit field to count rows. Include a numeric field ID to sum; any groupBy column must come from the same region.`;
 }
 

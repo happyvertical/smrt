@@ -42,6 +42,21 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   checks, read-back proof and owner Apply. If the exact bindings fail checks, the
   run stops with findings. A refused stage keeps the workbook and offers Try
   again or an owner clarification.
+- New failures expose allowlisted host categories for the failed Design or Bind
+  stage. Model/provider text is kept out of the projection. A direct write into
+  the historical sales sheet is omitted when a fresh design already admits a
+  dedicated stock-backed sale task. Imported history stays read-only.
+- **Set up sales** is offered for a recoverable failure or a browsable staged
+  workbook when the catalog can support a stock-backed sales setup. The owner
+  selects the opening balance field and confirms an ISO currency on the saved
+  workbook. The revision keeps sales history as individual source lines and
+  reconstructs the exact binding without a model call. For a sales binding
+  blocked only by missing source currency, the owner can also confirm currency
+  separately. The binding keeps existing explicit source currency authoritative,
+  rejects conflicts, and does not convert amounts. Both controls are scoped to
+  the current owner, run, revision and workbook digest. They need fresh proof
+  and owner Apply. Preparing a revision refreshes the superseded Changes batch
+  without announcing a discard.
 - The import row stores the accepted intent before the workflow records its
   call checkpoint. The private envelope pins its format, owner, tenant, import,
   run, revision, origin, XLSX SHA-256 and catalog SHA-256. Each stage revalidates

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   lowerWorkbookBindings,
   resolveVerifiedWorkbookBindings,
+  verifiedWorkbookStockColumns,
   WorkbookBindingError,
 } from './workbook-binding.ts';
 import {
@@ -450,30 +451,136 @@ describe('workbook catalog and binding', () => {
     ).toThrow(message);
   });
 
-  it('will not turn a dollar symbol or inconsistent amount labels into a USD sale', () => {
+  it('fills missing source currency only from the typed owner declaration', () => {
     const { book, intent, bindings } = salesFixture();
     const ledger = book.sheets[1];
     ledger.cells.set('E4', { type: 'text', value: 'Styckpris' });
-    for (const [row, value] of [
-      [5, 5],
-      [6, 8],
-      [7, 5],
-    ]) {
-      ledger.cells.set(row, 5, {
+    [5, 8, 5].forEach((value, index) => {
+      ledger.cells.set(index + 5, 5, {
         type: 'number',
         value,
         formatKind: 'currency',
         numberFormat: '$0.00',
       });
+    });
+    const catalog = buildWorkbookCatalog(book, 1000);
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toBeUndefined();
+    expect(() => lowerWorkbookBindings(catalog, intent, bindings)).toThrow(
+      expect.objectContaining({ path: 'source.currency' }),
+    );
+
+    const options = { ownerCurrency: 'CAD' };
+    expect(resolveVerifiedWorkbookBindings(catalog, intent, options)).toEqual(
+      bindings,
+    );
+    const { plan } = lowerWorkbookBindings(catalog, intent, bindings, options);
+    const amounts = plan.tables.flatMap(({ fields }) =>
+      fields.filter(({ type }) => type === 'money').map(({ money }) => money),
+    );
+    expect(amounts).toEqual([
+      { currency: 'CAD', scale: 2 },
+      { currency: 'CAD', scale: 2 },
+    ]);
+    expect(checkPlan(plan, book).ok).toBe(true);
+    const sales = bindings.sales;
+    if (!sales) throw new Error('Missing fixture sales binding');
+    expect(() =>
+      lowerWorkbookBindings(
+        catalog,
+        intent,
+        { ...bindings, sales: { ...sales, currency: 'USD' } },
+        options,
+      ),
+    ).toThrow(expect.objectContaining({ path: 'bindings.sales.currency' }));
+  });
+
+  it('preserves explicit workbook currency and refuses conflicting declarations and amounts', () => {
+    const { book, catalog, intent, bindings } = salesFixture();
+    const agreed = { ownerCurrency: 'CAD' };
+    expect(resolveVerifiedWorkbookBindings(catalog, intent, agreed)).toEqual(
+      bindings,
+    );
+    expect(lowerWorkbookBindings(catalog, intent, bindings, agreed)).toEqual(
+      lowerWorkbookBindings(catalog, intent, bindings),
+    );
+
+    const conflict = { ownerCurrency: 'USD' };
+    expect(
+      resolveVerifiedWorkbookBindings(catalog, intent, conflict),
+    ).toBeUndefined();
+    expect(() =>
+      lowerWorkbookBindings(catalog, intent, bindings, conflict),
+    ).toThrow(expect.objectContaining({ path: 'source.currencyConflict' }));
+
+    book.sheets[1].cells.set('F4', { type: 'text', value: 'Belopp (USD)' });
+    const mixed = buildWorkbookCatalog(book, 1000);
+    for (const options of [undefined, agreed, conflict]) {
+      expect(
+        resolveVerifiedWorkbookBindings(mixed, intent, options),
+      ).toBeUndefined();
+      expect(() =>
+        lowerWorkbookBindings(mixed, intent, bindings, options),
+      ).toThrow(expect.objectContaining({ path: 'source.currencyConflict' }));
     }
+  });
+
+  it.each([
+    'XYZ',
+    'cad',
+    ' CAD ',
+    '$',
+    '',
+  ])('refuses unsupported or malformed owner currency %s', (ownerCurrency) => {
+    const { catalog, intent, bindings } = salesFixture();
+    expect(
+      resolveVerifiedWorkbookBindings(catalog, intent, { ownerCurrency }),
+    ).toBeUndefined();
     expect(() =>
-      lowerWorkbookBindings(buildWorkbookCatalog(book, 1000), intent, bindings),
-    ).toThrow('Use one explicit currency code');
-    ledger.cells.set('E4', { type: 'text', value: 'Styckpris (CAD)' });
-    ledger.cells.set('F4', { type: 'text', value: 'Belopp (USD)' });
+      lowerWorkbookBindings(catalog, intent, bindings, { ownerCurrency }),
+    ).toThrow(expect.objectContaining({ path: 'owner.currency' }));
+  });
+
+  it('uses the declared currency scale without changing the source amounts', () => {
+    const { book, intent, bindings, lines, total } = salesFixture();
+    const ledger = book.sheets[1];
+    ledger.cells.set('E4', { type: 'text', value: 'Styckpris' });
+    [5.125, 8, 5].forEach((value, index) => {
+      ledger.cells.set(index + 5, 5, {
+        type: 'number',
+        value,
+        formatKind: 'currency',
+        numberFormat: '$0.00',
+      });
+    });
+    ledger.cells.set('F5', { type: 'number', value: 10.25, formula });
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const sales = bindings.sales;
+    if (!sales) throw new Error('Missing fixture sales binding');
+    const options = { ownerCurrency: 'KWD' };
+    const precise = {
+      ...bindings,
+      sales: { ...sales, currency: 'KWD', scale: 3 },
+    };
+    expect(resolveVerifiedWorkbookBindings(catalog, intent, options)).toEqual(
+      precise,
+    );
+    const { plan } = lowerWorkbookBindings(catalog, intent, precise, options);
+    const proof = checkPlan(plan, book);
+    expect(proof.ok).toBe(true);
+    expect(proof.facts.sums[lines.key][total.key]).toBe(23250);
     expect(() =>
-      lowerWorkbookBindings(buildWorkbookCatalog(book, 1000), intent, bindings),
-    ).toThrow('Use one explicit currency code');
+      lowerWorkbookBindings(
+        catalog,
+        intent,
+        { ...precise, sales: { ...precise.sales, scale: 2 } },
+        options,
+      ),
+    ).toThrow(expect.objectContaining({ path: 'bindings.sales.scale' }));
+    expect(() =>
+      lowerWorkbookBindings(catalog, intent, bindings, {
+        ownerCurrency: 'CAD',
+      }),
+    ).toThrow(expect.objectContaining({ path: 'bindings.sales.unitPrice' }));
   });
 
   it('requires an explicit currency and leaves ambiguous numeric assignments open', () => {
@@ -508,8 +615,54 @@ describe('workbook catalog and binding', () => {
     stock.cells.set('C2', { type: 'text', value: 'Andra' });
     stock.cells.set('C3', { type: 'number', value: 3 });
     stock.cells.set('C4', { type: 'number', value: 4 });
+    const ambiguous = buildWorkbookCatalog(book, 1000);
+    expect(resolveVerifiedWorkbookBindings(ambiguous, intent)).toBeUndefined();
     expect(
-      resolveVerifiedWorkbookBindings(buildWorkbookCatalog(book, 1000), intent),
+      resolveVerifiedWorkbookBindings(ambiguous, intent, {
+        ownerCurrency: 'CAD',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('uses only the exact verified stock balance selected by its source column ID', () => {
+    const { book, opening, intent, bindings, lines } = salesFixture();
+    const stock = book.sheets[0];
+    stock.cells.set('C2', { type: 'text', value: 'Andra' });
+    stock.cells.set('C3', { type: 'number', value: 3 });
+    stock.cells.set('C4', { type: 'number', value: 4 });
+    const catalog = buildWorkbookCatalog(book, 1000);
+    const region = catalog.regions.find(({ id }) => id === opening.id);
+    if (!region) throw new Error('Missing opening stock fixture');
+    const [sku, onHand, alternate] = region.columns;
+    const excluded = new Set([sku.id]);
+    expect(verifiedWorkbookStockColumns(catalog, region, excluded)).toEqual([
+      onHand,
+      alternate,
+    ]);
+    expect(resolveVerifiedWorkbookBindings(catalog, intent)).toBeUndefined();
+    expect(
+      resolveVerifiedWorkbookBindings(catalog, intent, {
+        onHandColumn: onHand.id,
+      }),
+    ).toEqual(bindings);
+    expect(
+      resolveVerifiedWorkbookBindings(catalog, intent, {
+        onHandColumn: alternate.id,
+      })?.sales,
+    ).toEqual({ ...bindings.sales, onHand: alternate.id });
+
+    for (const onHandColumn of ['unknown', sku.id, lines.columns[0].id]) {
+      expect(
+        resolveVerifiedWorkbookBindings(catalog, intent, { onHandColumn }),
+      ).toBeUndefined();
+    }
+    stock.cells.set('C4', { type: 'number', value: -1 });
+    const negative = buildWorkbookCatalog(book, 1000);
+    expect(resolveVerifiedWorkbookBindings(negative, intent)).toEqual(bindings);
+    expect(
+      resolveVerifiedWorkbookBindings(negative, intent, {
+        onHandColumn: alternate.id,
+      }),
     ).toBeUndefined();
   });
 
