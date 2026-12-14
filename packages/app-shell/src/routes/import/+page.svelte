@@ -352,7 +352,7 @@ async function action(name: string) {
   {/if}
 {/snippet}
 {#snippet revisionForm(clarification: boolean)}
-  <form class="smrt-app-shell__card workbook-form" onsubmit={revise}>
+  <form class="smrt-app-shell__card smrt-app-shell__workbook-form" onsubmit={revise}>
     <label class="smrt-app-shell__field" for="workbook-revision">{shellT(ShellM[clarification ? 'app_shell.workbook_design.clarification_label' : 'app_shell.workbook_design.revision_label'])}</label>
     <p id="workbook-revision-help">{shellT(ShellM[clarification ? 'app_shell.workbook_design.clarification_help' : 'app_shell.workbook_design.revision_help'])}</p>
     <textarea id="workbook-revision" aria-describedby="workbook-revision-help" bind:value={revisionNote} maxlength="2000" required disabled={busy} rows="3"></textarea>
@@ -360,7 +360,7 @@ async function action(name: string) {
   </form>
 {/snippet}
 {#snippet saleSetupForm()}
-  <form class="smrt-app-shell__card workbook-form" aria-labelledby="workbook-sales-setup" onsubmit={setUpSale}>
+  <form class="smrt-app-shell__card smrt-app-shell__workbook-form" aria-labelledby="workbook-sales-setup" onsubmit={setUpSale}>
     <h2 id="workbook-sales-setup">{shellT(ShellM['app_shell.workbook_design.sale_setup_title'])}</h2>
     <p>{shellT(ShellM['app_shell.workbook_design.sale_setup_help'])}</p>
     {#if saleSetups.length > 1}
@@ -422,7 +422,7 @@ async function action(name: string) {
         {#key current.revision ?? current.id}
           {#if saleSetups.length}{@render saleSetupForm()}{/if}
           {#if canSpecifyCurrency}
-            <form class="smrt-app-shell__card workbook-form" onsubmit={specifyCurrency}>
+            <form class="smrt-app-shell__card smrt-app-shell__workbook-form" onsubmit={specifyCurrency}>
               <label class="smrt-app-shell__field" for="workbook-currency">{shellT(ShellM['app_shell.workbook_design.currency_label'])}</label>
               <p id="workbook-currency-help">{shellT(ShellM['app_shell.workbook_design.currency_help'])}</p>
               <input id="workbook-currency" aria-describedby="workbook-currency-help" bind:value={currencyCode} maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck={false} required disabled={busy} />
@@ -486,29 +486,31 @@ async function action(name: string) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
-  .workbook-form {
+  .smrt-app-shell__workbook-form {
     display: grid;
     justify-items: start;
     gap: var(--smrt-spacing-2, 0.5rem);
     max-inline-size: 36rem;
     margin-block: var(--smrt-spacing-4, 1rem);
   }
-  .workbook-form label {
-    font-weight: var(--smrt-typography-weight-bold, 700);
-  }
-  .workbook-form h2,
-  .workbook-form p {
+  .smrt-app-shell__workbook-form h2,
+  .smrt-app-shell__workbook-form p {
     margin: 0;
   }
-  .workbook-form textarea {
+  .smrt-app-shell__workbook-form textarea {
     inline-size: 100%;
   }
-  .workbook-form input {
+  .smrt-app-shell__workbook-form input {
     inline-size: 8rem;
     max-inline-size: 100%;
   }
-  .workbook-form select {
+  .smrt-app-shell__workbook-form select {
     max-inline-size: 100%;
+  }
+}
+@layer smrt.theme {
+  .smrt-app-shell__workbook-form label {
+    font-weight: var(--smrt-typography-weight-bold, 700);
   }
 }
 </style>
