@@ -12,6 +12,7 @@ import {
   MemoryVersionStore,
   type SalePostingDef,
 } from './index.ts';
+import { onPglite } from './pglite-env.ts';
 
 const store = new MemoryVersionStore();
 const dir = mkdtempSync(join(tmpdir(), 'smrt-sales-'));
@@ -83,6 +84,7 @@ beforeAll(async () => {
       unitPrice: { type: 'money', required: true, money },
     },
   });
+  if (onPglite) return;
   await expect(
     execute({
       type: 'defineSalePosting',
@@ -118,7 +120,17 @@ afterAll(async () => {
   rmSync(dir, { force: true, recursive: true });
 });
 
-describe('local sale posting', () => {
+it.skipIf(!onPglite)(
+  'refuses a valid sale binding on a nonlocal backend',
+  async () => {
+    await expect(
+      execute({ type: 'defineSalePosting', definition: binding }),
+    ).rejects.toThrow(/available only in a local app/);
+    expect(host.describe().salePosting).toBeUndefined();
+  },
+);
+
+describe.skipIf(onPglite)('local sale posting', () => {
   it('posts a saved sale of two different products, combines duplicate lines, and reopens safely', async () => {
     const a = await createProduct(10);
     const b = await createProduct(6);

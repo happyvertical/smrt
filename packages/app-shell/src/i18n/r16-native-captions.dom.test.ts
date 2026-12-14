@@ -121,7 +121,14 @@ it('keeps the list heading, authored labels, count and navigation in the real Sp
 
 it('uses the whole create heading and document title with the existing form controls', async () => {
   const setLocale = await render(ModelCreate, {
-    data: { ...captionData(true), prefill: {}, returnTo: null },
+    data: {
+      ...captionData(true),
+      prefill: {},
+      returnTo: null,
+      inventory: null,
+      addLater: false,
+      canCreate: true,
+    },
   });
   expect(document.title).toBe('Add a record to Categorías');
   expect(text('h1')).toBe(document.title);
@@ -139,7 +146,14 @@ it('uses the whole create heading and document title with the existing form cont
 
 it('uses the model caption in the read-only route without giving staff a create control', async () => {
   const setLocale = await render(ModelCreate, {
-    data: { ...captionData(false), prefill: {}, returnTo: null },
+    data: {
+      ...captionData(false),
+      prefill: {},
+      returnTo: null,
+      inventory: null,
+      addLater: false,
+      canCreate: true,
+    },
   });
   await setLocale('es');
   expect(target.querySelector('form')).toBeNull();
