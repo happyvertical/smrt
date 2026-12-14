@@ -8,6 +8,7 @@ const shellT = shellI18n.t;
 import ComposeSale from '#lib/components/ComposeSale.svelte';
 import RecordForm from '#lib/components/RecordForm.svelte';
 import { can } from '#lib/ui/access.js';
+import { modelHref } from '#lib/ui/menu.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -35,7 +36,11 @@ const caption = $derived(
         inventory={data.inventory}
         references={data.references}
       />
-    {:else if can(description, data.model, 'create')}
+    {:else if data.canCreate && can(description, data.model, 'create')}
+      {#if data.addLater}
+        <p>{shellT(ShellM['app_shell.sale.draft_hint'])}</p>
+        <p><a class="smrt-app-shell__link" href={`${modelHref(data.model)}/new`}>{shellT(ShellM['app_shell.sale.add_now'])}</a></p>
+      {/if}
       <RecordForm
         model={data.model}
         {description}

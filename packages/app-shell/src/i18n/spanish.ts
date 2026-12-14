@@ -1,5 +1,9 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.sale.add_later': 'Añadir artículos más tarde',
+  'app_shell.sale.add_now': 'Añadir artículos ahora',
+  'app_shell.sale.draft_hint':
+    'Guarda la venta y ábrela para añadir artículos y registrarla.',
   'app_shell.sale.add_item': 'Añadir artículo',
   'app_shell.sale.post': 'Registrar venta',
   'app_shell.sale.posting': 'Registrando venta…',

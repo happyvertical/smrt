@@ -66,6 +66,12 @@ let {
 
 const info = $derived(description.models[model]);
 const specs = $derived(formFields(info));
+const sale = $derived(description.salePosting?.sale);
+const writeSpecs = $derived(
+  sale?.model === model
+    ? specs.filter(({ name }) => name !== sale.gross && name !== sale.request)
+    : specs,
+);
 const uid = `f-${Math.random().toString(36).slice(2, 8)}`;
 const editing = $derived(record !== null);
 const canUpdate = $derived(!locked && can(description, model, 'update'));
@@ -110,7 +116,12 @@ async function save(event: SubmitEvent) {
   event.preventDefault();
   formError = '';
   saved = false;
-  const only = record ? changedFields(info.fields, values, record) : undefined;
+  const writable = writeSpecs.map(({ name }) => name);
+  const only = record
+    ? changedFields(info.fields, values, record).filter((name) =>
+        writable.includes(name),
+      )
+    : writable;
   if (record && only?.length === 0) {
     saved = true;
     changing = false;
@@ -131,10 +142,17 @@ async function save(event: SubmitEvent) {
       saved = true;
       changing = false;
     } else {
-      await records.create(model, data, description.mode);
+      const result = await records.create(model, data, description.mode);
       touched = false;
       await invalidate(DEPENDS.records);
-      await goto(returnTo ?? modelHref(model));
+      const list = modelHref(model);
+      const id = result.data?.id;
+      await goto(
+        returnTo ??
+          (sale?.model === model && typeof id === 'string'
+            ? `${list}/${encodeURIComponent(id)}`
+            : list),
+      );
     }
   } catch (e) {
     const message =
@@ -242,7 +260,7 @@ function askDelete() {
   {#if formError}
     <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" id="{uid}-err">{localizeStoredMessage(formError,shellT)}</p>
   {/if}
-  {#each specs as spec (spec.name)}
+  {#each writeSpecs as spec (spec.name)}
     {@const field = info.fields[spec.name]}
     {#if field.calculated}
       <div class="smrt-app-shell__field"><p class="smrt-app-shell__label">{spec.label} <small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.calculated"])}</small></p>
@@ -266,7 +284,7 @@ function askDelete() {
   {/if}
 
   <div class="smrt-app-shell__actions">
-    <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={saving || specs.length === 0}>
+    <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={saving || writeSpecs.length === 0}>
       {saving ? shellT(ShellM["app_shell.record_form.saving"]) : editing ? shellT(ShellM["app_shell.record_form.save_changes"]) : shellT(ShellM["app_shell.record_form.create"])}
     </button>
     {#if editing}

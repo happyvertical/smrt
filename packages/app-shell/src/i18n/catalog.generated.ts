@@ -5068,6 +5068,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Add item',
     },
     {
+      key: 'app_shell.sale.add_later',
+      locale: 'en',
+      template: 'Add items later',
+    },
+    {
+      key: 'app_shell.sale.add_now',
+      locale: 'en',
+      template: 'Add items now',
+    },
+    {
+      key: 'app_shell.sale.draft_hint',
+      locale: 'en',
+      template: 'Save the sale first, then open it to add items and post.',
+    },
+    {
       key: 'app_shell.sale.invalid',
       locale: 'en',
       template:

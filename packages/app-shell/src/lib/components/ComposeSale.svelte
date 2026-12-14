@@ -162,6 +162,7 @@ async function post(event: SubmitEvent) {
 
 {#if inventory.records.length === 0}
   <p class="smrt-app-shell__muted" role="status">{t(M['app_shell.sale.no_stock'])}</p>
+  <a class="smrt-app-shell__link" href={`${modelHref(posting.sale.model)}/new?items=later`}>{t(M['app_shell.sale.add_later'])}</a>
 {:else}
   <form onsubmit={post} novalidate data-smrt-component="ComposeSale">
     {#if inventory.truncated}
@@ -204,6 +205,9 @@ async function post(event: SubmitEvent) {
       <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={submitting}>
         {submitting ? t(M['app_shell.sale.posting']) : t(M['app_shell.sale.post'])}
       </button>
+      {#if !disabled}
+        <a class="smrt-app-shell__btn" href={`${modelHref(posting.sale.model)}/new?items=later`}>{t(M['app_shell.sale.add_later'])}</a>
+      {/if}
       <a class="smrt-app-shell__btn" href={modelHref(posting.sale.model)}>{t(M['app_shell.record_form.back_to_list'])}</a>
     </div>
   </form>

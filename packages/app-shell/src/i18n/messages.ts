@@ -1,5 +1,9 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.sale.add_later': 'Add items later',
+  'app_shell.sale.add_now': 'Add items now',
+  'app_shell.sale.draft_hint':
+    'Save the sale first, then open it to add items and post.',
   'app_shell.sale.add_item': 'Add item',
   'app_shell.sale.post': 'Post sale',
   'app_shell.sale.posting': 'Posting sale…',

@@ -23,17 +23,17 @@ export const load: PageServerLoad = async (event) => {
   // record page); finishing returns to that record.
   const link = parseLinkParam(url.searchParams.get('with'), info);
   const posting = description.salePosting;
-  const stock = posting?.stock.model;
+  const sale = posting?.sale.model === params.model;
+  const saleOwner = sale && description.mode === 'live' && !description.staff;
+  const addLater = saleOwner && url.searchParams.get('items') === 'later';
   const inventory =
-    stock &&
-    posting.sale.model === params.model &&
-    description.mode === 'live' &&
-    !description.staff &&
-    !link
-      ? await loadRelated(fetch, stock, 500, description.mode)
+    posting && saleOwner && !link && !addLater
+      ? await loadRelated(fetch, posting.stock.model, 500, description.mode)
       : null;
   return {
     inventory,
+    addLater,
+    canCreate: !sale || saleOwner,
     model: params.model,
     prefill: link ? { [link.field]: link.id } : {},
     returnTo: link
