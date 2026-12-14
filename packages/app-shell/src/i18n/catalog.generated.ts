@@ -5653,7 +5653,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.workbook_design.currency_conflict',
       locale: 'en',
       template:
-        'The workbook gives conflicting currencies for amounts used together. Correct the currency codes in the headers or cell formats, then upload the corrected file.',
+        'The workbook gives conflicting currencies for amounts used together. Correct the codes in the currency columns, amount headers, or cell formats, then upload the corrected file.',
     },
     {
       key: 'app_shell.workbook_design.currency_help',

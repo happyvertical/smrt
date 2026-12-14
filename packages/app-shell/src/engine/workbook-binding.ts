@@ -26,6 +26,7 @@ import {
 } from './workbook-design.ts';
 import {
   isWorkbookCurrencyCode,
+  isWorkbookCurrencyLabel,
   type WorkbookBindings,
   type WorkbookIntent,
   workbookLabelCurrencyCodes,
@@ -99,6 +100,7 @@ function appendReference(
 interface WorkbookBindingOptions {
   /** ISO currency supplied explicitly by the verified owner. */
   ownerCurrency?: string;
+  unifiedSales?: boolean;
 }
 
 interface VerifiedWorkbookBindingOptions extends WorkbookBindingOptions {
@@ -443,7 +445,7 @@ export function lowerWorkbookBindings(
   catalog: WorkbookCatalog,
   intent: WorkbookIntent,
   bindings: WorkbookBindings,
-  { ownerCurrency }: WorkbookBindingOptions = {},
+  { ownerCurrency, unifiedSales = false }: WorkbookBindingOptions = {},
 ): { plan: ImportPlan; design: WorkbookDesign } {
   if (ownerCurrency !== undefined && !isWorkbookCurrencyCode(ownerCurrency))
     refuse('owner.currency', 'Choose a supported ISO currency code.');
@@ -746,6 +748,30 @@ export function lowerWorkbookBindings(
           ? 'Use the currency identified in the workbook sales amounts.'
           : 'Use the currency explicitly declared for the sales amounts.',
       );
+    if (unifiedSales && intent.history?.kind === 'receipts') {
+      const receiptSources = [history];
+      if (intent.history.headerRegion)
+        receiptSources.push(
+          region(intent.history.headerRegion, 'intent.history'),
+        );
+      if (
+        receiptSources.some((source) =>
+          source.columns.some(
+            ({ id, label }) =>
+              isWorkbookCurrencyLabel(label) &&
+              catalogColumnCells(catalog, id).some((cell) => {
+                const code =
+                  typeof cell?.value === 'string' ? cell.value.trim() : '';
+                return isWorkbookCurrencyCode(code) && code !== currency;
+              }),
+          ),
+        )
+      )
+        refuse(
+          'source.currencyConflict',
+          'The receipt currency disagrees with the sales amounts. Correct the source currency codes before grouping these receipts.',
+        );
+    }
     const scale = currencyScale(currency);
     if (scale === undefined || scale !== selected.scale)
       refuse(

@@ -232,6 +232,8 @@ export const isWorkbookBuyerLabel = (label: string) =>
   buyerLabel.test(evidenceLabel(label));
 const currencyLabel =
   /^(?:currency(?: code)?|devise|code devise|moneda|codigo de moneda|valuta|valutakod|wahrung)$/;
+export const isWorkbookCurrencyLabel = (label: string) =>
+  currencyLabel.test(evidenceLabel(label));
 const dateLabel =
   /^(?:(?:sale|sales|receipt|order|invoice|transaction) date|date(?: de (?:vente|transaction|facture|commande))?|fecha(?: de (?:venta|compra))?|datum)$/;
 
@@ -244,7 +246,7 @@ function isCalendarDate(value: string) {
 function receiptContext(column: WorkbookCatalogColumn) {
   const label = evidenceLabel(column.label);
   if (isWorkbookBuyerLabel(column.label)) return 'buyer';
-  if (currencyLabel.test(label)) return 'currency';
+  if (isWorkbookCurrencyLabel(column.label)) return 'currency';
   if (
     column.kind === 'date' ||
     dateLabel.test(label) ||

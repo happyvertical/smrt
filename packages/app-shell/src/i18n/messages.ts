@@ -6,7 +6,7 @@ export const M = defineMessages({
   'app_shell.workbook_design.currency_missing':
     'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
   'app_shell.workbook_design.currency_conflict':
-    'The workbook gives conflicting currencies for amounts used together. Correct the currency codes in the headers or cell formats, then upload the corrected file.',
+    'The workbook gives conflicting currencies for amounts used together. Correct the codes in the currency columns, amount headers, or cell formats, then upload the corrected file.',
   'app_shell.workbook_design.currency_required':
     'The workbook needs a currency code for these amounts. Enter the currency the amounts are already in to continue with your saved workbook.',
   'app_shell.workbook_design.currency_label': 'Workbook currency code',

@@ -7,7 +7,7 @@ export const spanishMessages = {
     'Añade un código de moneda explícito, como (CAD) o (USD), al encabezado del precio o importe de venta, o usa un formato de celda con el código de moneda. Sube el archivo corregido. Tu hoja de cálculo actual está guardada.',
   'app_shell.workbook_design.operation_choices': 'Tareas que puedes añadir',
   'app_shell.workbook_design.currency_conflict':
-    'El libro indica monedas contradictorias para importes que se usan juntos. Corrige los códigos de moneda en los encabezados o formatos de celda y sube el archivo corregido.',
+    'El libro indica monedas contradictorias para importes que se usan juntos. Corrige los códigos en las columnas de moneda, los encabezados de importe o los formatos de celda y sube el archivo corregido.',
   'app_shell.workbook_design.currency_required':
     'El libro necesita un código de moneda para estos importes. Indica la moneda en la que ya están expresados para continuar con el libro guardado.',
   'app_shell.workbook_design.currency_label': 'Código de moneda del libro',

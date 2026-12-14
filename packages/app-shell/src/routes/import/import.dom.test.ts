@@ -1065,7 +1065,7 @@ it.each([
   ['unverified-design', 'verify the proposed app against the workbook'],
   ['unverified-binding', 'Name the sheets and columns'],
   ['currency-required', 'Add an explicit currency code'],
-  ['currency-conflict', 'Correct the currency codes'],
+  ['currency-conflict', 'Correct the codes in the currency columns'],
   ['unknown-code', 'The assistant could not plan this workbook'],
 ])('guides recovery from %s without sending internal details or assuming a currency', async (reason, guidance) => {
   await mountPage({

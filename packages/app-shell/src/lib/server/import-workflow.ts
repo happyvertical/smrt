@@ -1909,6 +1909,8 @@ export function createShellImportService(options: ShellImportOptions) {
               evidence.catalog,
               intent,
             );
+            const unifiedSales =
+              details(row).salesProjection === 'unified-sale-v1';
             const lowered = lowerWorkbookBindings(
               evidence.catalog,
               intent,
@@ -1916,10 +1918,11 @@ export function createShellImportService(options: ShellImportOptions) {
               {
                 ownerCurrency:
                   operation?.saleSetup?.ownerCurrency ?? money?.currency,
+                unifiedSales,
               },
             );
             mapping = prepareWorkbookDesign(lowered.plan, lowered.design, {
-              unifiedSales: details(row).salesProjection === 'unified-sale-v1',
+              unifiedSales,
             });
           } catch (error) {
             if (
