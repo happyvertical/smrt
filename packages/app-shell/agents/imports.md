@@ -24,10 +24,14 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   closed `WorkbookIntent` over a bounded workbook catalog. The owner's
   explicit revision note and prior accepted intent are passed separately.
   Activities distinguish workbook observations from inferred uses.
-  The second stage accepts the closed `WorkbookBindings` and lowers the
-  selected catalog IDs into the existing plan and design. The exact spreadsheet
-  checks, read-back proof and owner Apply gate remain in use. A refused stage
-  keeps the workbook and offers Try again or an owner clarification.
+  The separate Bind and load stage resolves exact bindings supported by the
+  accepted intent and catalog. It calls the configured model when the workbook
+  still requires a binding choice. Both paths validate the same catalog-specific
+  `WorkbookBindings` contract and lower the selected IDs into the existing plan
+  and design. The workflow records both stage checks and still requires workbook
+  checks, read-back proof and owner Apply. If the exact bindings fail checks, the
+  run stops with findings. A refused stage keeps the workbook and offers Try
+  again or an owner clarification.
 - The import row stores the accepted intent before the workflow records its
   call checkpoint. The private envelope pins its format, owner, tenant, import,
   run, revision, origin, XLSX SHA-256 and catalog SHA-256. Each stage revalidates
@@ -43,8 +47,8 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   move between definitions and already approved receipts retain their format.
 - `import-assistant.ts` binds the owner's `assistant` preference (`api`,
   `chatgpt`, `claude-code`, `codex`) at `best`, using chat's public
-  `runWorkflowStepTurn`. Each attempt opens a tool-free child turn, linked by
-  a handoff; calls/usage roll into the workflow budget and retain its fence.
+  `runWorkflowStepTurn`. Each model attempt opens a tool-free child turn linked
+  by a handoff. Calls and usage roll into the workflow budget and retain its fence.
   ChatGPT planning and API planning with a selected target pass the owner's
   connection as a core tracked binding. The planning prompt supplies usage
   tags and budgets. A failed bound call returns to the import's recovery path.
@@ -68,9 +72,12 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   The mapping schema belongs to spreadsheets, and `validatePlan` is the
   semantic authority for mappings. The shell validates the design companion.
   Legacy checks can request up to three repeats. Each v2 stage allows one
-  repeat and caps output at 2,500 tokens for design or 4,000 for bindings.
-  Repair information is bounded to host-authored diagnostics and finding
-  locations. There is no workflow approval hold.
+  model repeat and caps output at 2,500 tokens for design or 4,000 for bindings.
+  The binding model sees a JSON result example and bounded workbook choices,
+  with the exact schema supplied through the typed format request. Stage replies
+  are checked against that schema in the workflow. A repair gets host-authored
+  diagnostics and bounded finding locations from its own stage. There is no
+  workflow approval hold.
 - Input is `import:<id>` or `import:<id>:<revision>`. The host reads the
   owner/tenant-scoped `AppImport` and private file. Model input for v2 is bounded
   catalog evidence, including source region and column IDs, workbook labels,

@@ -2298,15 +2298,61 @@ const stagedBindings = {
   sales: null,
   history: null,
 };
-async function contactsRequest() {
+const relatedIntent = {
+  ...stagedIntent,
+  regions: [
+    ...stagedIntent.regions,
+    { region: 'r2', role: 'related', visibility: 'visible' },
+  ],
+  tasks: [
+    ...stagedIntent.tasks,
+    {
+      key: 'add_note',
+      label: 'Add note',
+      kind: 'related',
+      region: 'r2',
+      parent: 'r1',
+    },
+  ],
+};
+const relatedBindings = {
+  ...stagedBindings,
+  lookups: [{ region: 'r1', column: 'r1c3' }],
+  links: [
+    {
+      fromRegion: 'r2',
+      fromColumn: 'r2c1',
+      toRegion: 'r1',
+      toColumn: 'r1c3',
+    },
+  ],
+};
+async function contactsRequest(mode?: 'ambiguous-link' | 'bad-cell') {
   const book = createWorkbook();
-  book.sheets.push(
-    sourceSheet('Contacts', [
-      ['Name', 'Email'],
-      ['Ada', 'ada@example.test'],
-      ['Grace', 'grace@example.test'],
-    ]),
-  );
+  const contacts =
+    mode === 'ambiguous-link'
+      ? sourceSheet('Contacts', [
+          ['Name', 'Email', 'Contact ID', 'External ID'],
+          ['Ada', 'ada@example.test', 'C100', 'C100'],
+          ['Grace', 'grace@example.test', 'C200', 'C200'],
+        ])
+      : sourceSheet('Contacts', [
+          ['Name', 'Email'],
+          ['Ada', 'ada@example.test'],
+          ['Grace', 'grace@example.test'],
+        ]);
+  book.sheets.push(contacts);
+  if (mode === 'ambiguous-link')
+    book.sheets.push(
+      sourceSheet('Notes', [
+        ['Contact ID', 'Note'],
+        ['C100', 'Called'],
+        ['C100', 'Sent follow-up'],
+        ['C200', 'Sent a reply'],
+      ]),
+    );
+  if (mode === 'bad-cell')
+    contacts.cells.set(2, 2, { type: 'error', value: '#DIV/0!' });
   const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(book);
   return new Request('http://shell/api/shell/import', {
     method: 'POST',
@@ -2320,30 +2366,14 @@ async function importRow() {
   return row;
 }
 
-it('runs the two registered tool-free stages and seals the same proven Apply path for new uploads', async () => {
+it('tracks both stages and seals Contacts for owner Apply with only a design call', async () => {
   // Leave an actual legacy run in the same database as the staged run.
   const legacy = await service.start(h.owner, await request());
   await service.action(h.owner, 'cancel');
   service.dispose();
   service = install('staged');
   testEngine = 'codex';
-  answer = async (index) => {
-    if (index === 0) return stagedIntent;
-    const row = await importRow();
-    expect(JSON.parse(row.detail).acceptedIntent).toMatchObject({
-      version: 1,
-      ownerId: h.owner.id,
-      tenantId: h.owner.tenantId,
-      importId: row.id,
-      runId: row.runId,
-      revision: expect.any(String),
-      sourceDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
-      catalogDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
-      origin: 'http://shell',
-      intent: stagedIntent,
-    });
-    return stagedBindings;
-  };
+  answer = (index) => (index === 0 ? stagedIntent : stagedBindings);
   const started = await service.start(h.owner, await contactsRequest());
   await worker();
   const review = await end();
@@ -2374,17 +2404,33 @@ it('runs the two registered tool-free stages and seals the same proven Apply pat
     definitionKey: 'app-shell.import.v2',
     status: 'done',
   });
-  expect(texts).toHaveLength(2);
+  const row = await importRow();
+  expect(JSON.parse(row.detail).acceptedIntent).toMatchObject({
+    version: 1,
+    ownerId: h.owner.id,
+    tenantId: h.owner.tenantId,
+    importId: row.id,
+    runId: row.runId,
+    revision: expect.any(String),
+    sourceDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+    catalogDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
+    origin: 'http://shell',
+    intent: stagedIntent,
+  });
+  expect(texts).toHaveLength(1);
   expect(texts[0]).toContain('Design an app that helps the owner work');
   expect(texts[0]).toContain('Owner request: null');
   expect(texts[0]).not.toContain('headerColumns');
-  expect(texts[1]).toContain('Choose only the workbook bindings');
-  expect(texts[1]).toContain('Find contact records');
-  expect(offeredTools).toEqual([[], []]);
+  expect(offeredTools).toEqual([[]]);
   const run = await getRunTrajectory(h.db, started.id);
   expect(
     run?.entries.flatMap(({ event }) =>
       event?.type === 'handoff' ? [event.name] : [],
+    ),
+  ).toEqual(['Design the app']);
+  expect(
+    run?.entries.flatMap(({ event }) =>
+      event?.type === 'check' && event.status === 'passed' ? [event.name] : [],
     ),
   ).toEqual(['Design the app', 'Bind and load']);
   expect(Object.keys((await getHost()).describe().models)).toEqual([]);
@@ -2392,15 +2438,89 @@ it('runs the two registered tool-free stages and seals the same proven Apply pat
   expect((await getHost()).describe().models).toHaveProperty('Contacts');
 }, 90_000);
 
+it('refuses a verified binding when workbook checks fail without retrying it', async () => {
+  service.dispose();
+  service = install('staged');
+  answer = (index) => (index === 0 ? stagedIntent : stagedBindings);
+  const started = await service.start(
+    h.owner,
+    await contactsRequest('bad-cell'),
+  );
+  await worker();
+  expect(await end()).toMatchObject({
+    status: 'failed',
+    reason: 'workbook',
+    findings: expect.arrayContaining([
+      expect.objectContaining({ code: 'coerce-failed', cell: 'B2' }),
+    ]),
+  });
+  expect(texts).toHaveLength(1);
+  expect(await getDraftSlot()).toBeNull();
+  const row = await importRow();
+  expect(existsSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toBe(true);
+  const run = await getRunTrajectory(h.db, started.id);
+  expect(
+    run?.entries.flatMap(({ event }) =>
+      event?.type === 'check' && event.name === 'Bind and load'
+        ? [event.status]
+        : [],
+    ),
+  ).toEqual(['failed']);
+}, 60_000);
+
+it('uses stage-specific diagnostics to repair an uncertain binding without exposing model output', async () => {
+  service.dispose();
+  service = install('staged');
+  const privateValue = 'private copied schema literal';
+  const designDiagnostic =
+    'Choose tasks supported by the selected regions and listed links.';
+  const bindingDiagnostic =
+    'The response described a JSON schema. Return the actual choices as one JSON object.';
+  answer = (index) =>
+    [
+      {
+        ...relatedIntent,
+        tasks: [{ ...relatedIntent.tasks[0], region: 'invented-id' }],
+      },
+      relatedIntent,
+      { type: 'object', properties: { data: { const: privateValue } } },
+      relatedBindings,
+    ][index];
+  const started = await service.start(
+    h.owner,
+    await contactsRequest('ambiguous-link'),
+  );
+  await worker();
+  expect(await end()).toMatchObject({ status: 'review', proof: { ok: true } });
+  expect(texts).toHaveLength(4);
+  expect(texts[1]).toContain(designDiagnostic);
+  expect(texts[2]).toContain(
+    '{"version":1,"lookups":[],"links":[],"sales":null,"history":null}',
+  );
+  expect(texts[2]).toContain('Find contact records');
+  expect(texts[2]).toContain('Previous check: {}');
+  expect(texts[2]).not.toContain('additionalProperties');
+  expect(texts[2]).not.toContain(designDiagnostic);
+  expect(texts[3]).toContain(bindingDiagnostic);
+  expect(texts[3]).not.toContain(designDiagnostic);
+  expect(texts.join('\n')).not.toContain(privateValue);
+  expect(
+    JSON.stringify(await readAiRunCheckpoint(h.db, started.id)),
+  ).not.toContain(privateValue);
+}, 60_000);
+
 it('replays a committed intent without another design call when the step checkpoint still says call', async () => {
   service.dispose();
   service = install('staged');
   answer = async (index) => {
-    if (index === 0) return stagedIntent;
+    if (index === 0) return relatedIntent;
     if (index === 1) await hold();
-    return stagedBindings;
+    return relatedBindings;
   };
-  const started = await service.start(h.owner, await contactsRequest());
+  const started = await service.start(
+    h.owner,
+    await contactsRequest('ambiguous-link'),
+  );
   const first = await worker({ shutdownTimeout: 1, leaseTickMs: 10000 });
   await until(async () => !!release);
   const jobs = await SmrtJobCollection.create({ db: h.db });
@@ -2451,11 +2571,11 @@ it.each([
   service.dispose();
   service = install('staged');
   answer = async (index) => {
-    if (index === 0) return stagedIntent;
+    if (index === 0) return relatedIntent;
     await hold();
-    return stagedBindings;
+    return relatedBindings;
   };
-  await service.start(h.owner, await contactsRequest());
+  await service.start(h.owner, await contactsRequest('ambiguous-link'));
   await worker();
   await until(async () => !!release);
   const row = await importRow();
@@ -2476,8 +2596,11 @@ it('retains a refused binding, carries its design through retry, and makes owner
   service.dispose();
   service = install('staged');
   answer = (index) =>
-    index === 0 ? stagedIntent : { private: 'discard this invalid output' };
-  const started = await service.start(h.owner, await contactsRequest());
+    index === 0 ? relatedIntent : { private: 'discard this invalid output' };
+  const started = await service.start(
+    h.owner,
+    await contactsRequest('ambiguous-link'),
+  );
   await worker();
   const failed = await end();
   expect(failed).toMatchObject({
@@ -2506,7 +2629,7 @@ it('retains a refused binding, carries its design through retry, and makes owner
   ).toHaveLength(1);
 
   const next = calls;
-  answer = (index) => (index === next ? stagedIntent : stagedBindings);
+  answer = (index) => (index === next ? relatedIntent : relatedBindings);
   const note = 'Rename the landing task Find contacts';
   await expect(
     service.action(h.owner, 'revise', {
@@ -2554,11 +2677,14 @@ it('stops a staged binding, fences revision while paused, and resumes its accept
   service.dispose();
   service = install('staged');
   answer = async (index) => {
-    if (index === 0) return stagedIntent;
+    if (index === 0) return relatedIntent;
     if (index === 1) await hold();
-    return stagedBindings;
+    return relatedBindings;
   };
-  const started = await service.start(h.owner, await contactsRequest());
+  const started = await service.start(
+    h.owner,
+    await contactsRequest('ambiguous-link'),
+  );
   const runner = await worker();
   await until(async () => !!release);
   const inProgress = await service.current(h.owner);
