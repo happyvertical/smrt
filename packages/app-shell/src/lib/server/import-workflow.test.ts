@@ -1881,8 +1881,6 @@ it('reopens a durable revision admission and retains the upload after a failed p
   expect((await getHost()).def.models).toEqual({});
 
   answer = () => designedOrders('Search customers');
-  const next = calls;
-  answer = (index) => (index === next ? stagedIntent : stagedBindings);
   await service.action(h.owner, 'revise', {
     id: failed.id,
     revision,
