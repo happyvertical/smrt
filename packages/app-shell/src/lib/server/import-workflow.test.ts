@@ -2364,7 +2364,7 @@ async function contactsRequest(
       ]),
     );
   if (mode === 'bad-cell')
-    contacts.cells.set(2, 2, { type: 'error', value: '#DIV/0!' });
+    contacts.cells.set(2, 2, { type: 'error', value: null, error: '#DIV/0!' });
   if (mode === 'caption')
     contacts.cells.set(1, 1, { type: 'text', value: contactsCaption });
   const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(book);
@@ -2435,7 +2435,7 @@ it('tracks both stages and seals Contacts for owner Apply with only a design cal
   expect(texts).toHaveLength(1);
   expect(texts[0]).toContain('Design an app that helps the owner work');
   expect(texts[0]).toContain('Owner request: null');
-  expect(texts[0]).not.toContain('headerColumns');
+  expect(texts[0]).not.toContain('"lookups"');
   expect(offeredTools).toEqual([[]]);
   const run = await getRunTrajectory(h.db, started.id);
   expect(
@@ -2473,7 +2473,7 @@ it('discloses excluded caption locations after proof without exposing caption te
   expect((await getHost()).describe().models).toHaveProperty('Contacts');
 }, 90_000);
 
-it('refuses a verified binding when workbook checks fail without retrying it', async () => {
+it('refuses a verified binding for unsupported source cells without retrying it', async () => {
   service.dispose();
   service = install('staged');
   answer = (index) => (index === 0 ? stagedIntent : stagedBindings);
@@ -2482,25 +2482,31 @@ it('refuses a verified binding when workbook checks fail without retrying it', a
     await contactsRequest('bad-cell'),
   );
   await worker();
-  expect(await end()).toMatchObject({
+  const failed = await end();
+  const run = await getRunTrajectory(h.db, started.id);
+  expect(
+    run?.entries.flatMap(({ event }) =>
+      event?.type === 'check' && event.name === 'Bind and load'
+        ? [{ status: event.status, payload: event.payload }]
+        : [],
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      status: 'failed',
+      payload: expect.objectContaining({
+        failure: expect.stringContaining('Correct unsupported cells'),
+      }),
+    }),
+  ]);
+  expect(failed).toMatchObject({
     status: 'failed',
     reason: 'workbook',
-    findings: expect.arrayContaining([
-      expect.objectContaining({ code: 'coerce-failed', cell: 'B2' }),
-    ]),
+    note: expect.stringContaining('Your workbook is saved'),
   });
   expect(texts).toHaveLength(1);
   expect(await getDraftSlot()).toBeNull();
   const row = await importRow();
   expect(existsSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toBe(true);
-  const run = await getRunTrajectory(h.db, started.id);
-  expect(
-    run?.entries.flatMap(({ event }) =>
-      event?.type === 'check' && event.name === 'Bind and load'
-        ? [event.status]
-        : [],
-    ),
-  ).toEqual(['failed']);
 }, 60_000);
 
 it('uses stage-specific diagnostics to repair an uncertain binding without exposing model output', async () => {
@@ -2729,6 +2735,12 @@ it('stops a staged binding, fences revision while paused, and resumes its accept
     state: 'stopped',
     status: 'paused',
     step: 'binding',
+  });
+  await expect(service.current(h.member)).rejects.toMatchObject({
+    status: 403,
+  });
+  await expect(service.action(h.member, 'resume')).rejects.toMatchObject({
+    status: 403,
   });
   await expect(
     service.action(h.owner, 'revise', {

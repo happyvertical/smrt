@@ -1404,7 +1404,7 @@ export function createShellImportService(options: ShellImportOptions) {
     row: AppImport,
     phase: PlanningPhase,
     diagnostic = 'The response could not be validated against the workbook.',
-    repeat = true,
+    { repeat = true, workbook = false } = {},
   ) {
     const issue = {
       code: `workbook-${phase}`,
@@ -1416,8 +1416,8 @@ export function createShellImportService(options: ShellImportOptions) {
       {},
       {
         planningPhase: phase,
-        reason: 'plan',
-        note: stagedRefusal[phase],
+        reason: workbook ? 'workbook' : 'plan',
+        note: workbook ? diagnostic : stagedRefusal[phase],
         feedback: { ...issue, fragment: '', rule: '' },
       },
     );
@@ -1583,6 +1583,16 @@ export function createShellImportService(options: ShellImportOptions) {
             mapping = prepareWorkbookDesign(lowered.plan, lowered.design);
           } catch (error) {
             if (
+              error instanceof WorkbookBindingError &&
+              ['source.cells', 'source.formulas'].includes(error.path)
+            )
+              return refuseStage(
+                row,
+                'binding',
+                'Correct unsupported cells or save missing formula results in the spreadsheet, then upload it again. Your workbook is saved.',
+                { repeat: false, workbook: true },
+              );
+            if (
               !(error instanceof WorkbookBindingError) &&
               !(error instanceof WorkbookIntentError) &&
               !(error instanceof WorkbookProposalError) &&
@@ -1593,7 +1603,7 @@ export function createShellImportService(options: ShellImportOptions) {
               row,
               'binding',
               'The selected fields do not satisfy the workbook’s binding rules.',
-              !verified,
+              { repeat: !verified },
             );
           }
           const ensureActive = async () => {
