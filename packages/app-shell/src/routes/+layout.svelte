@@ -66,6 +66,9 @@ $effect(() => {
 });
 
 const live = new LiveUpdates(shellT, () => localeStore.locale);
+const pillChanges = $derived(
+  data.changes?.batchId === live.appliedBatchId ? null : data.changes,
+);
 
 /**
  * The chat reply block's Apply: the owner's own click, on the same digest-pinned
@@ -210,7 +213,7 @@ onMount(() => {
 
 {#snippet headerEnd()}
   {#if showStatusLinks}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
-  {#if showStatusLinks}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
+  {#if showStatusLinks}<ChangesPill changes={pillChanges} current={page.url.pathname === '/changes'} />{/if}
 {/snippet}
 
 <svelte:head>

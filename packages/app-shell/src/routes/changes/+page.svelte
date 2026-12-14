@@ -29,7 +29,7 @@ import type {
   ChangeCardView as ChangeCardViewType,
   ChangesState,
 } from '#lib/ui/types.js';
-import { goto, invalidate, invalidateAll } from '$app/navigation';
+import { goto, invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -200,7 +200,12 @@ async function apply() {
     busy = false;
     return;
   }
-  busy = false;
+  // Refresh the Home and layout data before telling the owner Apply finished.
+  try {
+    await goto('/', { invalidateAll: true });
+  } finally {
+    busy = false;
+  }
   toaster.success(shellT(ShellM['app_shell.page.applied_your_app_is_live']), {
     duration: 8000,
     action: {
@@ -208,9 +213,6 @@ async function apply() {
       run: () => goto('/history'),
     },
   });
-  // Back to the records, with the new structure in place.
-  await goto('/', { invalidateAll: true });
-  await invalidateAll();
 }
 </script>
 

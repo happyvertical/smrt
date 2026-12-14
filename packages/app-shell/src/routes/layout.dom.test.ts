@@ -785,6 +785,40 @@ describe('changes waiting pill', () => {
     expect(pill()?.getAttribute('data-state')).toBe('blocked');
     expect(pill()?.getAttribute('aria-label')).toContain('Needs a look');
   });
+  it('clears only the committed batch while the layout reload is pending', async () => {
+    const stream = new EventTarget();
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        constructor() {
+          Object.assign(this, {
+            addEventListener: stream.addEventListener.bind(stream),
+          });
+        }
+        close() {}
+      },
+    );
+    const applied = (batchId: string) =>
+      stream.dispatchEvent(
+        new MessageEvent('shell', {
+          data: JSON.stringify({
+            type: 'changes',
+            status: 'applied',
+            batchId,
+            generation: 4,
+            count: 0,
+          }),
+        }),
+      );
+    await render(data({ changes: waiting(9) }));
+    applied('an-earlier-batch');
+    await tick();
+    expect(pill()?.textContent).toMatch(/9\s*changes waiting/);
+    applied('b1');
+    await tick();
+    expect(pill()).toBeNull();
+  });
+
   it('is hidden in a plugin view', async () => {
     await render(data({ changes: waiting(2), embedded: true }));
     expect(pill()).toBeNull();

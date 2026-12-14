@@ -198,8 +198,10 @@ or an outside MCP client) can approve its own call. The risky ones
 ## Workbook-designed Home
 
 A designed workbook can install a Home title, task links and navigation as part
-of the same versioned definition as its records. Create and browse tasks open
-the existing new-record and searchable record-list pages. A related task
+of the same versioned definition as its records. Home shows the app title
+once and presents its tasks in the saved order. Primary models without a
+browse task have their own links. Create and browse tasks open the existing
+new-record and searchable record-list pages. A related task
 opens a searchable parent picker and starts the same prefilled form as Add
 on the parent record. Secondary models are available under **Other records**.
 This placement does not change what a caller can access. Staff see only tasks
@@ -511,12 +513,13 @@ a restart). All routes are owner-session, same-origin; there is no ``,
   `/changes` and History read that one count. The pill (`ChangesPill`) sits in
   the header's end slot next to the Assistant button, links to `/changes`, reads
   "N changes waiting" (below 480px "N waiting"), and is absent when nothing
-  waits. It shows a spinner while checking and "needs a look" when blocked.
+  waits. An applied event clears the matching pill while the layout refreshes.
+  It shows a spinner while checking and "needs a look" when blocked.
 - `/changes`: one card per active change in workbook order, with Remove (x),
   Quick edit (name, choice options; no default) and, on the right, what will
   change, Apply and Discard all. Apply sends the reviewed `digest` as `expect`;
   a 409 refreshes the state and asks the owner to review again. A successful
-  Apply toasts "Applied. Your app is live" and lands on the records. Discard is
+  Apply refreshes Home before showing "Applied. Your app is live". Discard is
   instant with "Put them back". Removed cards list with Put back.
 - `ChangeCard` shows Comment (`oncomment`, editable cards only) and a `more`
   snippet that `ChangeCardExtras` fills: the comment thread ("Changing this…"

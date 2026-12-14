@@ -32,11 +32,47 @@ const tasks = $derived(
     ? experience.tasks.filter((task) => canOpenTask(description, task))
     : [],
 );
-const title = $derived(experience?.title ?? description?.name);
+const appTitle = $derived(
+  description?.name ??
+    data.productName ??
+    shellT(ShellM['app_shell.page.my_app']),
+);
+const experienceTitle = $derived(experience?.title.trim());
+const title = $derived(
+  experienceTitle &&
+    normalizeHeading(experienceTitle) !== 'home' &&
+    normalizeHeading(experienceTitle) !==
+      normalizeHeading(shellT(ShellM['app_shell.menu.home_3a7869']))
+    ? experienceTitle
+    : appTitle,
+);
+const experienceDescription = $derived(experience?.description?.trim());
+const subtitle = $derived(
+  experienceDescription &&
+    normalizeHeading(experienceDescription) !== normalizeHeading(title) &&
+    normalizeHeading(experienceDescription) !==
+      normalizeHeading(experienceTitle)
+    ? experienceDescription
+    : undefined,
+);
+const browseModels = $derived.by(() => {
+  const taskModels = new Set(
+    tasks.filter((task) => task.kind === 'browse').map((task) => task.model),
+  );
+  return navigation.primary.filter((model) => !taskModels.has(model));
+});
+
+function normalizeHeading(value = ''): string {
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]+$/, '')
+    .toLowerCase();
+}
 const hello = $derived(greeting(data.session.user));
 </script>
 
-<svelte:head><title>{title ?? data.productName ?? shellT(ShellM["app_shell.page.my_app"])}</title></svelte:head>
+<svelte:head><title>{title}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellHome">
   {#if !data.session.authenticated}
@@ -78,8 +114,8 @@ const hello = $derived(greeting(data.session.user));
     <header class="smrt-app-shell__head" data-smrt-part="header">
       <div>
         <h1>{title}</h1>
-        {#if experience?.description}
-          <p class="smrt-app-shell__sub">{experience.description}</p>
+        {#if subtitle}
+          <p class="smrt-app-shell__sub">{subtitle}</p>
         {:else if !experience}
           <p class="smrt-app-shell__sub">{hello}</p>
         {/if}
@@ -119,9 +155,9 @@ const hello = $derived(greeting(data.session.user));
           {/each}
         </ul>
       {/if}
-      {#if !tasks.length && navigation.primary.length}
+      {#if browseModels.length}
         <nav aria-label={shellT(ShellM['app_shell.page.your_data'])}>
-          {@render modelLinks(navigation.primary, description)}
+          {@render modelLinks(browseModels, description)}
         </nav>
       {/if}
       {#if navigation.secondary.length}
@@ -153,7 +189,7 @@ const hello = $derived(greeting(data.session.user));
 {#snippet modelLinks(names: string[], app: Description)}
   <ul class="smrt-app-shell-home__models">
     {#each names as model (model)}
-      <li><a class="smrt-app-shell__link" href={modelHref(model)}>{app.models[model].label}</a></li>
+      <li><a class="smrt-app-shell__link" href={modelHref(model)}>{app.models[model].label || model}</a></li>
     {/each}
   </ul>
 {/snippet}
