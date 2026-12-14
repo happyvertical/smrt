@@ -301,7 +301,9 @@ binder requires one explicit source ISO currency code for sales prices and
 amounts and the currency’s standard precision. A bare currency symbol cannot
 establish the code. If source currency cannot be verified, preserve the upload
 and ask the owner to label or format the original amount columns and upload a
-corrected workbook.
+corrected workbook. In the unified Sales projection, grouped receipts also
+require explicit ISO codes in saved receipt currency columns to match the
+proved sales amount currency.
 
 Stop/resume status is saved only after the workflow transition succeeds.
 A done run with successful proof reconciles to review even from a stale paused
