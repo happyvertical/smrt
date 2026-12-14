@@ -1,5 +1,26 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.workbook_design.title': 'Proposed app',
+  'app_shell.workbook_design.previous':
+    'This is your previous proposal. The revised app has yet to pass its checks.',
+  'app_shell.workbook_design.activities': 'What the assistant understood',
+  'app_shell.workbook_design.observed': 'From the workbook',
+  'app_shell.workbook_design.inferred': 'Inferred',
+  'app_shell.workbook_design.tasks': 'What you can do',
+  'app_shell.workbook_design.data': 'How your data is organized',
+  'app_shell.workbook_design.visible': 'Shown in navigation',
+  'app_shell.workbook_design.supporting': 'Supporting data',
+  'app_shell.workbook_design.questions': 'Questions to consider',
+  'app_shell.workbook_design.receipt_history':
+    'The workbook supports {headers} historical receipts with {lines} items.',
+  'app_shell.workbook_design.revision_label': 'Ask for a revision',
+  'app_shell.workbook_design.revision_help':
+    'Tell the assistant what to change. You can review the rebuilt proposal after it checks the app and the import again.',
+  'app_shell.workbook_design.revision_submit': 'Rebuild proposal',
+  'app_shell.workbook_design.revision_changed':
+    'The proposal changed. Review the latest version, then send your revision again.',
+  'app_shell.workbook_design.revision_failed':
+    'Could not confirm the revision request. Check the import status before trying again.',
   'app_shell.sale.add_later': 'Add items later',
   'app_shell.sale.add_now': 'Add items now',
   'app_shell.sale.draft_hint':

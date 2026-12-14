@@ -5604,6 +5604,91 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Use an API key',
     },
     {
+      key: 'app_shell.workbook_design.activities',
+      locale: 'en',
+      template: 'What the assistant understood',
+    },
+    {
+      key: 'app_shell.workbook_design.data',
+      locale: 'en',
+      template: 'How your data is organized',
+    },
+    {
+      key: 'app_shell.workbook_design.inferred',
+      locale: 'en',
+      template: 'Inferred',
+    },
+    {
+      key: 'app_shell.workbook_design.observed',
+      locale: 'en',
+      template: 'From the workbook',
+    },
+    {
+      key: 'app_shell.workbook_design.previous',
+      locale: 'en',
+      template:
+        'This is your previous proposal. The revised app has yet to pass its checks.',
+    },
+    {
+      key: 'app_shell.workbook_design.questions',
+      locale: 'en',
+      template: 'Questions to consider',
+    },
+    {
+      key: 'app_shell.workbook_design.receipt_history',
+      locale: 'en',
+      template:
+        'The workbook supports {headers} historical receipts with {lines} items.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_changed',
+      locale: 'en',
+      template:
+        'The proposal changed. Review the latest version, then send your revision again.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_failed',
+      locale: 'en',
+      template:
+        'Could not confirm the revision request. Check the import status before trying again.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_help',
+      locale: 'en',
+      template:
+        'Tell the assistant what to change. You can review the rebuilt proposal after it checks the app and the import again.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_label',
+      locale: 'en',
+      template: 'Ask for a revision',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_submit',
+      locale: 'en',
+      template: 'Rebuild proposal',
+    },
+    {
+      key: 'app_shell.workbook_design.supporting',
+      locale: 'en',
+      template: 'Supporting data',
+    },
+    {
+      key: 'app_shell.workbook_design.tasks',
+      locale: 'en',
+      template: 'What you can do',
+    },
+    {
+      key: 'app_shell.workbook_design.title',
+      locale: 'en',
+      template: 'Proposed app',
+    },
+    {
+      key: 'app_shell.workbook_design.visible',
+      locale: 'en',
+      template: 'Shown in navigation',
+    },
+    {
       key: 'app_shell.workbook_sales.posting',
       locale: 'en',
       template:

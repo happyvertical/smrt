@@ -38,12 +38,20 @@ let pollFailed = $state(false);
 let busy = $state(false);
 let reading = $state(false);
 let dragging = $state(false);
+let revisionNote = $state('');
+let revising = $state(false);
+let latestStatusRead = 0;
 const active = $derived(
   current &&
     ['running', 'stopped'].includes(current.state) &&
     !['discarded', 'published', 'cancelled'].includes(current.status),
 );
 const review = $derived(current?.status === 'review');
+const canRevise = $derived(
+  current?.revision &&
+    current.design &&
+    (review || current.status === 'failed'),
+);
 // The import's changes wait like any others: Apply is the same digest-pinned
 // route as the Changes waiting page, using the one `changes` the layout loads.
 const changes = $derived(data.changes ?? null);
@@ -86,8 +94,10 @@ async function apply() {
   await invalidateAll();
 }
 async function refresh() {
+  const read = ++latestStatusRead;
   const response = await fetch('/api/shell/import');
   const body = await response.json();
+  if (read !== latestStatusRead) return;
   if (!response.ok || body?.import === undefined)
     throw new Error(
       body?.error ??
@@ -95,6 +105,44 @@ async function refresh() {
     );
   current = body.import;
   pollFailed = false;
+}
+async function revise(event: SubmitEvent) {
+  event.preventDefault();
+  if (!current?.revision || !canRevise || busy) return;
+  const note = revisionNote.trim();
+  if (!note || note.length > 2000) return;
+  busy = true;
+  revising = true;
+  error = '';
+  ++latestStatusRead;
+  try {
+    const response = await fetch('/api/shell/import/revise', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: current.id,
+        revision: current.revision,
+        note,
+      }),
+    });
+    if (!response.ok) {
+      const refusal = await response.json().catch(() => null);
+      if (response.status === 409) current = undefined;
+      error =
+        response.status === 409 && refusal?.reason === 'changed'
+          ? ShellM['app_shell.workbook_design.revision_changed']
+          : ShellM['app_shell.workbook_design.revision_failed'];
+    } else {
+      current = undefined;
+      revisionNote = '';
+    }
+    await Promise.all([refresh(), invalidate(DEPENDS.changes)]);
+  } catch {
+    error ||= ShellM['app_shell.workbook_design.revision_failed'];
+  } finally {
+    revising = false;
+    busy = false;
+  }
 }
 onMount(() => {
   let stopped = false;
@@ -192,7 +240,7 @@ async function action(name: string) {
     <ImportProgress {current}>
       {#snippet actions()}
         {#if review}
-          <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>
+          {#if !revising}<a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>{/if}
           <Button disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
           <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
         {:else}
@@ -226,5 +274,18 @@ async function action(name: string) {
       <p>{shellT(ShellM["app_shell.page.up_to_25_mb_change_the_cell_limit_in"])} <a href="/settings/import">{shellT(ShellM["app_shell.page.import_settings"])}</a>.</p>
     </section>
   {/if}
-  {#if current}<ImportReview {current} />{/if}
+  {#if current}
+    {#key current.revision ?? current.id}
+      <ImportReview {current}>
+        {#if canRevise}
+          <form class="smrt-app-shell__card" onsubmit={revise}>
+            <label class="smrt-app-shell__field" for="workbook-revision">{shellT(ShellM['app_shell.workbook_design.revision_label'])}</label>
+            <p id="workbook-revision-help">{shellT(ShellM['app_shell.workbook_design.revision_help'])}</p>
+            <textarea id="workbook-revision" aria-describedby="workbook-revision-help" bind:value={revisionNote} maxlength="2000" required disabled={busy} rows="3"></textarea>
+            <Button type="submit" disabled={busy || !revisionNote.trim()}>{shellT(ShellM['app_shell.workbook_design.revision_submit'])}</Button>
+          </form>
+        {/if}
+      </ImportReview>
+    {/key}
+  {/if}
 </div>

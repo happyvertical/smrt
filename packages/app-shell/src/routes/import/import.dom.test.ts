@@ -158,6 +158,100 @@ function ready(): ImportState {
     },
   };
 }
+it.each([
+  202, 409,
+])('shows the latest proposal after a revision request returns %s', async (status) => {
+  const current = {
+    ...ready(),
+    revision: 'review-one',
+    design: {
+      design: {
+        version: 1,
+        goal: 'Keep track of customer orders',
+        activities: [
+          {
+            label: 'Look up customers',
+            status: 'inferred',
+            evidence: [{ table: 'customers' }],
+          },
+        ],
+        questions: ['Who can enter new orders?'],
+        models: [],
+        tasks: [],
+        history: { kind: 'rows' },
+      },
+      experience: {
+        title: 'Order desk',
+        navigation: [],
+        tasks: [
+          {
+            id: 'customers',
+            label: 'Find customer',
+            kind: 'browse',
+            model: 'Customer',
+          },
+        ],
+      },
+      history: { kind: 'rows' },
+    },
+  } satisfies ImportState;
+  const rebuilt = {
+    ...current,
+    revision: 'review-two',
+    design: {
+      ...current.design,
+      design: { ...current.design.design, goal: 'Give orders priority' },
+    },
+  };
+  const send = vi.fn(async (url: string) => {
+    if (url === '/api/shell/import/revise')
+      return Response.json(status === 409 ? { reason: 'changed' } : {}, {
+        status,
+      });
+    if (url === '/api/shell/import') return Response.json({ import: rebuilt });
+    return Response.json({ records: [] });
+  });
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { current } as never, params: {}, form: null },
+  });
+  await tick();
+  expect(document.body.textContent).toContain('Proposed app');
+  expect(document.body.textContent).toContain('Look up customers · Inferred');
+  expect(document.body.textContent).toContain('Find customer');
+  const note =
+    document.querySelector<HTMLTextAreaElement>('#workbook-revision');
+  if (!note?.form) throw new Error('The revision form is missing');
+  note.value = '  Give orders priority  ';
+  note.dispatchEvent(new Event('input', { bubbles: true }));
+  await tick();
+  note.form.requestSubmit();
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain('Give orders priority');
+  });
+  expect(document.body.textContent).not.toContain(
+    'Keep track of customer orders',
+  );
+  const revisedNote =
+    document.querySelector<HTMLTextAreaElement>('#workbook-revision');
+  expect(revisedNote?.value).toBe(
+    status === 409 ? '  Give orders priority  ' : '',
+  );
+  if (status === 409)
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'The proposal changed.',
+    );
+  expect(send).toHaveBeenCalledWith('/api/shell/import/revise', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id: current.id,
+      revision: 'review-one',
+      note: 'Give orders priority',
+    }),
+  });
+});
 it('shows source columns, links, choice and money metadata, cached formula proof and totals with labels', async () => {
   const current = ready();
   current.findings = [

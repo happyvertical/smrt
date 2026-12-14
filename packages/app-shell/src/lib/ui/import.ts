@@ -5,6 +5,7 @@ import type {
   UntranslatedFormula,
 } from '@happyvertical/smrt-spreadsheets/import';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
+import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
 export type ImportPlanFailureReason =
   | 'engine_auth'
   | 'engine_limit'
@@ -60,6 +61,8 @@ export interface WorkbookProposalReview {
 
 export interface ImportState {
   proposal?: WorkbookProposalReview;
+  design?: WorkbookDesignReview;
+  revision?: string;
   id: string;
   state: string;
   status: string;

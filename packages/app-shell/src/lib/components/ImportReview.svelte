@@ -19,10 +19,12 @@ const {
 
 import type { GeneratedExpression } from '@happyvertical/smrt-core';
 import { columnName } from '@happyvertical/spreadsheets';
+import type { Snippet } from 'svelte';
 import { createLocalizedFormula } from '../ui/formula.ts';
 import { createLocalizedImport, type ImportState } from '../ui/import.ts';
 
-let { current }: { current: ImportState } = $props();
+let { current, children }: { current: ImportState; children?: Snippet } =
+  $props();
 // Loaded draft rows and link labels from the workbook-ordered preview read.
 let rows = $state<Record<string, Record<string, unknown>[]>>({});
 let expanded = $state<Record<string, boolean>>({});
@@ -93,6 +95,39 @@ async function showAll(key: string) {
 }
 </script>
 <div data-smrt-component="AppShellImportReview" class="smrt-app-shell__page">
+  {#if current.design && (current.status === 'review' || current.status === 'failed')}
+    {@const { design, experience, history } = current.design}
+    <section class="smrt-app-shell__card" data-smrt-part="panel">
+      <h2>{shellT(ShellM['app_shell.workbook_design.title'])}</h2>
+      {#if current.status === 'failed'}<p>{shellT(ShellM['app_shell.workbook_design.previous'])}</p>{/if}
+      <p><strong>{experience.title}</strong></p>
+      <p>{design.goal}</p>
+      {#if design.activities.length}
+        <h3>{shellT(ShellM['app_shell.workbook_design.activities'])}</h3>
+        <ul>{#each design.activities as activity}
+          <li>{activity.label} · {shellT(ShellM[activity.status === 'observed' ? 'app_shell.workbook_design.observed' : 'app_shell.workbook_design.inferred'])}
+            {#if activity.evidence.length} · {activity.evidence.map(({ table, field }) => fieldLabel(current.plan, table, field)).join(', ')}{/if}
+          </li>
+        {/each}</ul>
+      {/if}
+      {#if experience.tasks.length}
+        <h3>{shellT(ShellM['app_shell.workbook_design.tasks'])}</h3>
+        <ul>{#each experience.tasks as task (task.id)}<li>{task.label}</li>{/each}</ul>
+      {/if}
+      {#if current.plan && design.models.length}
+        <h3>{shellT(ShellM['app_shell.workbook_design.data'])}</h3>
+        <ul>{#each design.models as model (model.table)}
+          <li>{fieldLabel(current.plan, model.table)} · {shellT(ShellM[model.visibility === 'visible' ? 'app_shell.workbook_design.visible' : 'app_shell.workbook_design.supporting'])}</li>
+        {/each}</ul>
+      {/if}
+      {#if design.questions.length}
+        <h3>{shellT(ShellM['app_shell.workbook_design.questions'])}</h3>
+        <ul>{#each design.questions as question}<li>{question}</li>{/each}</ul>
+      {/if}
+      {#if history.kind === 'receipts'}<p>{shellT(ShellM['app_shell.workbook_design.receipt_history'], { headers: history.headers, lines: history.lines })}</p>{/if}
+    </section>
+  {/if}
+  {@render children?.()}
   {#if current.proposal}
     {@const proposal = current.proposal}
     <section class="smrt-app-shell__card" data-smrt-part="panel">

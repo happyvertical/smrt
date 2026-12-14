@@ -1,5 +1,26 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.workbook_design.title': 'Aplicación propuesta',
+  'app_shell.workbook_design.previous':
+    'Esta es tu propuesta anterior. La aplicación revisada aún debe pasar las comprobaciones.',
+  'app_shell.workbook_design.activities': 'Lo que entendió el asistente',
+  'app_shell.workbook_design.observed': 'Del libro de cálculo',
+  'app_shell.workbook_design.inferred': 'Deducción',
+  'app_shell.workbook_design.tasks': 'Qué puedes hacer',
+  'app_shell.workbook_design.data': 'Cómo se organizan tus datos',
+  'app_shell.workbook_design.visible': 'En la navegación',
+  'app_shell.workbook_design.supporting': 'Datos de apoyo',
+  'app_shell.workbook_design.questions': 'Preguntas a considerar',
+  'app_shell.workbook_design.receipt_history':
+    'El libro de cálculo respalda {headers} recibos históricos con {lines} artículos.',
+  'app_shell.workbook_design.revision_label': 'Pedir una revisión',
+  'app_shell.workbook_design.revision_help':
+    'Dile al asistente qué cambiar. Podrás revisar la propuesta cuando vuelva a comprobar la aplicación y la importación.',
+  'app_shell.workbook_design.revision_submit': 'Reconstruir propuesta',
+  'app_shell.workbook_design.revision_changed':
+    'La propuesta cambió. Revisa la última versión y vuelve a enviar tu solicitud.',
+  'app_shell.workbook_design.revision_failed':
+    'No se pudo confirmar la solicitud de revisión. Comprueba el estado de la importación antes de reintentar.',
   'app_shell.sale.add_later': 'Añadir artículos más tarde',
   'app_shell.sale.add_now': 'Añadir artículos ahora',
   'app_shell.sale.draft_hint':

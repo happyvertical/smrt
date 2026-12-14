@@ -832,9 +832,12 @@ tools; reported usage counts toward the import budget, and calls without usage
 are recorded as uncosted. The model returns a plan; only the workflow's checked
 load can change the draft.
 
-The `app-shell.import` background workflow proposes a plan from bounded workbook
-facts, checks it, loads a fresh draft and proves row counts, source column sums
-and calculated fields against cached workbook values. Progress shows Reading,
+The `app-shell.import` background workflow uses bounded workbook evidence to
+propose what the app should help people do and how to bring in the data. Review
+shows what the assistant observed, what it inferred, the proposed tasks, and
+open questions. The workflow checks the mapping, loads a fresh draft, and
+proves row counts, source-column sums, and calculated fields against cached
+workbook values. Progress shows Reading,
 Planning, Checking, Loading and Proving. Stop saves resumable work; Cancel ends
 it. Interrupted work resumes on startup. A budget stop offers a bounded Resume.
 Planning shows elapsed time; completed stages remain visible between polls.
@@ -847,7 +850,11 @@ instead. Cancel/discard removes the file.
 The same page shows each table's rows read/skipped/loaded, typed fields and
 source columns, links, choices, calculations, reports, findings with sheet/cell
 examples and totals proof. **Formulas not translated** lists source formulas
-kept as saved values; those fields do not recalculate. **Review and apply** opens the changes waiting view; only the owner's Apply can change live data. **Discard import**
+kept as saved values; those fields do not recalculate. Use **Ask for a revision**
+to give the assistant feedback and rebuild the staged app from the saved
+workbook. Any previous approval is stale once a revision is accepted. Review the
+new app and its proof before applying. Only the owner's Apply can change live
+data. **Discard import**
 removes the draft and stored workbook. Failed proof also removes its draft.
 Models keep readable names such as `Customers` and `Orders`; plan fields become
 camelCase (`orderNo`, `unitPrice`, `qty`). Name collisions use numeric suffixes,
@@ -863,8 +870,9 @@ For a supported local workbook that links historical sales rows to product
 stock by a stable key, the proposal can include editable Stock, Historical sales,
 Sales and Sale lines models. The checked review separates historical revenue
 from opening balances. Apply keeps a private, versioned record of the reviewed
-mapping. Historical sale rows stay independent and leave the workbook's on-hand
-values as supplied.
+mapping. The app can group historical rows into receipts when the workbook's
+identifiers and header values support the grouping. Otherwise the history stays
+at row level. Imported history leaves the workbook's on-hand values as supplied.
 
 Open **Sales → New** to add several items and **Post sale** together, or select **Add items later** to save the sale and enter items from
 its related list. Posting writes the sale total and deducts stock in one
@@ -881,7 +889,9 @@ The API accepts a raw binary workbook at `POST /api/shell/import`, returning
 The state includes a machine-readable `reason` (`engine`, `plan`, `workbook`, `budget`,
 `paused`, `app`, or null) and timestamped `progress` stages.
 `POST /api/shell/import/stop|resume|retry|cancel|discard` controls it. All are owner-only;
-writes check the same origin. The adapter-node build's entry wrapper defaults
+`POST /api/shell/import/revise` accepts `{ id, revision, note }` for the current
+reviewed proposal or a recoverable failed revision. `id` and `revision` come
+from the state returned by `GET`. Writes check the same origin. The adapter-node build's entry wrapper defaults
 `BODY_SIZE_LIMIT` to 25 MiB before loading its handler (also for desktop starts).
 Operators may supply a lower ceiling. No listening service is added.
 See [import invariants](agents/imports.md) for ownership, recovery and validation.
