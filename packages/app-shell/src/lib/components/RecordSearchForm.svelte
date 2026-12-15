@@ -32,6 +32,7 @@ let {
 const { t } = useI18n();
 let selected = $state(untrack(() => field));
 let value = $state(untrack(() => query));
+let inputWidth = $state(0);
 const selectedField = $derived(
   options.find((option) => option.name === selected),
 );
@@ -72,7 +73,7 @@ const searchLabel = $derived(
     {@render fieldPicker()}
   {/if}
   <div class="smrt-app-shell__record-search__entry">
-    <div class="smrt-app-shell__record-search__input-group" data-integrated={selectedField?.def.type !== 'choice' || undefined}>
+    <div class="smrt-app-shell__record-search__input-group" bind:clientWidth={inputWidth} data-integrated={selectedField?.def.type !== 'choice' || undefined}>
       {#key selected}
         {#if selectedField?.def.type === 'choice'}
           <Select
@@ -91,7 +92,7 @@ const searchLabel = $derived(
           <Input
             class="record-search__query"
             aria-label={searchLabel}
-            placeholder={searchLabel}
+            placeholder={inputWidth < 280 ? (selectedField?.label ?? searchLabel) : searchLabel}
             title={searchLabel}
             type="search"
             name="q"

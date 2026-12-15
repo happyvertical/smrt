@@ -74,7 +74,7 @@ it('submits a named search icon only for a value and preserves the form context'
   expect(submit.textContent?.trim()).toBe('');
   expect(submit.disabled).toBe(true);
   expect(search.getAttribute('aria-label')).toBe('Search by Customer name');
-  expect(search.placeholder).toBe('Search by Customer name');
+  expect(search.placeholder).toBe('Customer name');
 
   search.value = 'Alder Run';
   search.dispatchEvent(new Event('input', { bubbles: true }));
