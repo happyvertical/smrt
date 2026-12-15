@@ -121,7 +121,9 @@ it('keeps the list heading, authored labels, count and navigation in the real Sp
   ).toBe(true);
   fields?.click();
   await tick();
-  expect(text('a[href="/m/Category/new?with=customer%3Aaccount.1"]')).toBe(
+  const create = 'a[href="/m/Category/new?with=customer%3Aaccount.1"]';
+  expect(text(create)).toBe('Añadir');
+  expect(target.querySelector(create)?.getAttribute('aria-label')).toBe(
     'Añadir un registro en Categorías',
   );
   const status = 'p[role="status"][data-smrt-part="status"]';

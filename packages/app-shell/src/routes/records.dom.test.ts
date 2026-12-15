@@ -80,15 +80,19 @@ describe('record list search', () => {
     expect(new FormData(form).get('where')).toBe('customer:customer1');
     expect(new FormData(form).get('q')).toBe('saved %_');
     expect(new FormData(form).has('page')).toBe(false);
-    expect(
-      [...form.querySelectorAll('select[name="searchField"] option')].map(
-        (option) => option.textContent,
-      ),
-    ).toEqual(['Name', 'Priority', 'Status']);
+    const fields = [...form.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Fields',
+    );
+    assert(fields);
+    fields.click();
+    await tick();
     const searchField = form.querySelector<HTMLSelectElement>(
-      'select[name="searchField"]',
+      '[role="dialog"] select[aria-label="Search field"]',
     );
     assert(searchField);
+    expect(
+      [...searchField.options].map((option) => option.textContent),
+    ).toEqual(['Name', 'Priority', 'Status']);
     searchField.value = 'status';
     searchField.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
@@ -165,9 +169,9 @@ describe('record list search', () => {
         ),
     );
     vi.stubGlobal('fetch', remove);
-    const deleteButton = [
-      ...container.querySelectorAll<HTMLButtonElement>('tbody button'),
-    ].find((button) => button.textContent?.includes('Delete'));
+    const deleteButton = container.querySelector<HTMLButtonElement>(
+      'tbody button[aria-label="Delete Saved order"]',
+    );
     assert(deleteButton);
     deleteButton.click();
     await tick();
@@ -321,7 +325,7 @@ describe('record list search', () => {
     });
   });
 
-  it('keeps capped browse results and local sorting in the shared table', async () => {
+  it('keeps local sorting and omits the limit note below the browse cap', async () => {
     component = mount(ModelPage, {
       target: container,
       props: {
@@ -351,7 +355,9 @@ describe('record list search', () => {
     expect(container.querySelector('header')?.textContent).toContain(
       '2 records',
     );
-    expect(container.textContent).toContain('Browse shows up to 500 records.');
+    expect(container.textContent).not.toContain(
+      'Browse shows up to 500 records.',
+    );
     expect(table.querySelector('tbody a')?.getAttribute('href')).toBe(
       '/m/Customer/bea',
     );
@@ -448,8 +454,10 @@ it('changes and resets visible fields without losing the record link or row acti
     '/m/Customer/ada',
   );
   expect(
-    container.querySelector('[data-column-id="$actions"] button')?.textContent,
-  ).toContain('Delete');
+    container
+      .querySelector('[data-column-id="$actions"] button')
+      ?.getAttribute('aria-label'),
+  ).toBe('Delete Ada');
 
   checkbox('Notes')?.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
