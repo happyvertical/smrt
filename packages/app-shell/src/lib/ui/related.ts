@@ -145,14 +145,23 @@ export function saleItemRelation(
 }
 
 export function relatedColumnsFor(
-  description: Pick<Description, 'models' | 'salePosting'>,
+  description: Pick<Description, 'models' | 'salePosting' | 'transactions'>,
   target: string,
   relation: Pick<Relation, 'model' | 'field'>,
 ): Column[] {
   const info = description.models[relation.model];
   const columns = relatedColumns(info, relation.field);
   const line = saleItemRelation(description.salePosting, target, relation);
-  if (!line) return columns;
+  if (!line) {
+    const reference = relatedDocumentReference(description, relation);
+    const def = reference ? info.fields[reference] : undefined;
+    return reference && def
+      ? [
+          { name: reference, label: fieldLabel(reference, def), def },
+          ...columns.filter(({ name }) => name !== reference),
+        ].slice(0, TAB_COLUMNS)
+      : columns;
+  }
   // A sale item is identified by its product. Ancillary sheet text (such as
   // a unit of measure) should not displace it or the amounts.
   const primary = [line.product, line.quantity, line.unitPrice].flatMap(
@@ -170,6 +179,24 @@ export function relatedColumnsFor(
     ...rest.filter(({ def }) => def.type === 'money'),
     ...rest.filter(({ def }) => def.type !== 'money'),
   ].slice(0, TAB_COLUMNS);
+}
+
+export function relatedDocumentReference(
+  description: Pick<Description, 'models' | 'transactions'>,
+  relation: Pick<Relation, 'model' | 'field'>,
+) {
+  const document = description.transactions?.find(
+    ({ model, kind }) =>
+      model === relation.model &&
+      (kind === 'invoice' || kind === 'purchase-order'),
+  );
+  const field = document?.header.reference;
+  const def = field
+    ? description.models[relation.model]?.fields[field]
+    : undefined;
+  return field && field !== relation.field && def && !def.hidden
+    ? field
+    : undefined;
 }
 
 /** Models whose records label the reference cells of these columns. */

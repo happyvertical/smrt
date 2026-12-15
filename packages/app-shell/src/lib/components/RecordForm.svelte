@@ -59,7 +59,7 @@ interface Props {
   editHeading?: Snippet;
   /** A validated return to the list the record was opened from. */
   listHref?: string;
-  listBackLabel?: string;
+  listBackLabel?: string | null;
   /** The exact parent selected before this bound line form opened. */
   fixedParent?: {
     field: string;
@@ -271,7 +271,7 @@ function askDelete() {
         <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.this_model_has_no_fields_yet_ask_the_assistant_to_add_some"])}</p>
       {/if}
     {/if}
-    {#if canUpdate || canDelete || !readDetails}
+    {#if canUpdate || canDelete || (!readDetails && listBackLabel !== null)}
       <div class="smrt-app-shell__actions">
         {#if canUpdate}
           <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={specs.length === 0} onclick={() => {
@@ -281,7 +281,7 @@ function askDelete() {
             {shellT(ShellM["app_shell.record_form.edit"])}
           </button>
         {/if}
-        {#if !readDetails}
+        {#if !readDetails && listBackLabel !== null}
           <a class="smrt-app-shell__btn" href={listHref ?? modelHref(model)}>{listBackLabel ?? shellT(ShellM["app_shell.record_form.back_to_list"])}</a>
         {/if}
         {@render deleteButton()}

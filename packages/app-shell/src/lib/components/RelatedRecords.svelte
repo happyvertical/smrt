@@ -25,6 +25,7 @@ import {
   prefilledNewHref,
   type RelatedData,
   relatedColumnsFor,
+  relatedDocumentReference,
   reverseRelations,
 } from '#lib/ui/related.js';
 import type { Description, RecordRow } from '#lib/ui/types.js';
@@ -132,6 +133,7 @@ function onTabKeys(event: KeyboardEvent) {
     {@const loaded = data.get(key)}
     {@const rows = orderRows(relInfo, loaded?.records ?? [])}
     {@const columns = relatedColumnsFor(description, model, rel)}
+    {@const documentReference = relatedDocumentReference(description, rel)}
     {@const lower = relInfo.label.toLowerCase()}
     {@const one = singularLabel(relInfo.label).toLowerCase()}
     <div class="smrt-related__panel" data-smrt-part="body">
@@ -148,13 +150,15 @@ function onTabKeys(event: KeyboardEvent) {
               {#each rows as row (row.id)}
                 <tr>
                   {#each columns as col, c (col.name)}
+                    {@const value = cellText(col.def, row[col.name], description.models, lookup)}
                     <td>
                       {#if c === 0}
-                        <a class="smrt-app-shell__link" href="{modelHref(rel.model)}/{encodeURIComponent(row.id)}" data-smrt-part="link">
-                          {cellText(col.def, row[col.name], description.models, lookup) || recordLabel(relInfo, row)}
+                        <a class="smrt-app-shell__link" href="{modelHref(rel.model)}/{encodeURIComponent(row.id)}" data-smrt-part="link"
+                          aria-label={col.name === documentReference && !value ? recordLabel(relInfo, row) : undefined}>
+                          {value || (col.name === documentReference ? '—' : recordLabel(relInfo, row))}
                         </a>
                       {:else}
-                        {cellText(col.def, row[col.name], description.models, lookup)}
+                        {value}
                       {/if}
                     </td>
                   {/each}

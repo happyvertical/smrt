@@ -90,6 +90,7 @@ const addLineHref = $derived(
 );
 const baseHref = $derived(modelHref(data.model));
 const listHref = $derived(data.returnTo ?? baseHref);
+const backLabel = $derived(data.parentOrigin?.label ?? modelLabel);
 const recordHref = $derived(
   `${baseHref}/${encodeURIComponent(data.record.id)}`,
 );
@@ -171,14 +172,19 @@ async function postSavedSale() {
       <header class="smrt-app-shell__head"><div class="smrt-app-shell__heading-label"><h1>{title}</h1><ContextHelpButton /></div></header>
     {/snippet}
     {#snippet transactionActions()}
+      {#if transaction && canPrint && transaction.kind === 'sale' && !description?.staff && transaction.postingState !== 'draft'}
+        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{recordHref}/print?draft=invoice" data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
+      {/if}
       {#if transaction && canPrint}
-        <a class="smrt-app-shell__btn" class:smrt-app-shell__btn-primary={!canPost} href="{recordHref}/print" data-sveltekit-reload>{t(printLabels[transaction.kind])}</a>
-        {#if transaction.kind === 'sale' && !description?.staff && transaction.postingState !== 'draft'}
-          <a class="smrt-app-shell__btn" href="{recordHref}/print?draft=invoice" data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
-        {/if}
+        {@const label = t(printLabels[transaction.kind])}
+        <a class="smrt-app-shell__btn smrt-app-shell__detail-print" href="{recordHref}/print" aria-label={label} title={label} data-sveltekit-reload>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM7 12h.01" />
+          </svg>
+        </a>
       {/if}
       {#if canIssue}
-        <a class="smrt-app-shell__btn" href="{recordHref}/issue" data-sveltekit-reload>
+        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{recordHref}/issue" data-sveltekit-reload>
           {t(transaction?.kind === 'invoice'
             ? M['app_shell.transaction_issue.invoice']
             : M['app_shell.transaction_issue.purchase_order'])}
@@ -195,20 +201,17 @@ async function postSavedSale() {
       {#if transaction}
         <TransactionDetail
           {transaction}
-          {modelLabel}
           {addLineHref}
           actions={canPrint || canPost || canIssue || canReviewLegacyNumber ? transactionActions : undefined}
         />
         {@render postProblem()}
       {/if}
     {/snippet}
-    {#if transaction}
-      <a class="smrt-app-shell__link smrt-app-shell__transaction-back" href={listHref}>
-        <span aria-hidden="true">←</span> {t(M['app_shell.transaction_detail.back'], { model: modelLabel })}
-      </a>
-    {:else}
-      {@render genericHeading()}
-    {/if}
+    <a class="smrt-app-shell__link smrt-app-shell__transaction-back" href={data.parentOrigin?.href ?? listHref} aria-label={t(M['app_shell.transaction_detail.back'], { model: backLabel })}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      {backLabel}
+    </a>
+    {#if !transaction}{@render genericHeading()}{/if}
     <RecordForm
       model={data.model}
       {description}
@@ -217,9 +220,7 @@ async function postSavedSale() {
       referenceLinks={data.referenceLinks}
       {locked}
       listHref={data.parentOrigin?.href ?? listHref}
-      listBackLabel={data.parentOrigin
-        ? t(M['app_shell.transaction_detail.back'], { model: data.parentOrigin.label })
-        : undefined}
+      listBackLabel={null}
       readDetails={transaction ? transactionDetails : undefined}
       editHeading={transaction ? transactionHeading : undefined}
     />
@@ -256,7 +257,23 @@ async function postSavedSale() {
     align-items: center;
     gap: var(--smrt-spacing-xs, 0.25rem);
     min-block-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
-    text-underline-offset: 0.15em;
+    padding-inline: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
+    margin-block-end: var(--smrt-spacing-sm, 0.5rem);
+  }
+  .smrt-app-shell__detail-print {
+    padding-inline: var(--smrt-spacing-sm, 0.5rem);
+  }
+}
+@layer smrt.theme {
+  .smrt-app-shell__transaction-back {
+    color: var(--smrt-color-on-surface-variant);
+    text-decoration: none;
+    font-weight: var(--smrt-typography-weight-semibold);
+    border-radius: var(--smrt-control-radius);
+  }
+  .smrt-app-shell__transaction-back:hover {
+    background: var(--smrt-surface-control);
+    color: var(--smrt-color-on-surface);
   }
 }
 </style>

@@ -102,6 +102,48 @@ function related(
 }
 
 describe('related records', () => {
+  it('shows an actual related invoice reference or an unknown value, with usable links', async () => {
+    const info = shop();
+    info.models.Order.fields = {
+      issuer: { type: 'text', label: 'Issuer' },
+      ...info.models.Order.fields,
+      number: { type: 'text', label: 'Invoice number' },
+    };
+    info.transactions = [
+      {
+        kind: 'invoice',
+        model: 'Order',
+        header: { reference: 'number' },
+        lines: {
+          model: 'OrderLine',
+          parentField: 'invoice',
+          subject: 'name',
+          quantity: 'qty',
+          unitPrice: 'price',
+        },
+      },
+    ];
+    related(
+      [
+        { ...orders[0], issuer: 'Bridgeleaf Farm Services', number: '' },
+        { ...orders[1], issuer: 'Bridgeleaf Farm Services', number: 'INV-2' },
+      ],
+      { description: info },
+    );
+    await tick();
+    expect(container.querySelector('th')?.textContent).toBe('Invoice number');
+    const links = [...container.querySelectorAll('tbody td:first-child a')];
+    expect(
+      links.map((link) => [
+        link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['INV-2', '/m/Order/o2'],
+      ['—', '/m/Order/o1'],
+    ]);
+  });
+
   it('identifies historical and newly posted sale items by product in the Sale details', async () => {
     const info = shop();
     const money = {

@@ -2,19 +2,17 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
-import { formatDate } from '#lib/ui/columns.js';
 import type { TransactionDocument } from '#lib/ui/transaction-document.js';
 import { formatTransactionMoney } from '#lib/ui/transaction-print.js';
 import { M } from '../../i18n/messages.js';
 
 interface Props {
   transaction: TransactionDocument;
-  modelLabel: string;
   actions?: Snippet;
   addLineHref?: string;
 }
 
-let { transaction, modelLabel, actions, addLineHref }: Props = $props();
+let { transaction, actions, addLineHref }: Props = $props();
 const i18n = useI18n();
 const { t } = i18n;
 const itemsHeading = $props.id();
@@ -22,6 +20,21 @@ const itemsHeading = $props.id();
 const header = $derived(transaction.header);
 const heading = $derived(header.counterparty ?? transaction.title);
 const reference = $derived(header.reference ?? transaction.title);
+// Workbook history names its unnumbered records "Sale N"; keep any
+// explicitly mapped document reference verbatim.
+const referenceCaption = $derived(
+  transaction.archived && !header.reference
+    ? reference.replace(/^Sale ([0-9]+)$/, '#$1')
+    : reference,
+);
+const dateFormat = $derived(
+  new Intl.DateTimeFormat(i18n.locale, {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }),
+);
 const status = $derived(
   transaction.postingState === 'draft'
     ? t(M['app_shell.transaction_detail.draft_sale'])
@@ -63,13 +76,14 @@ function quantity(value: number | undefined) {
 
 <header class="smrt-app-shell__head smrt-app-shell__transaction-header">
   <div class="smrt-app-shell__transaction-identity">
-    <p class="smrt-app-shell__muted smrt-app-shell__transaction-reference">{modelLabel}{#if reference !== heading} <span aria-hidden="true">/</span> {reference}{/if}</p>
     <div class="smrt-app-shell__heading-label"><h1>{heading}</h1><ContextHelpButton /></div>
-    {#if header.date || status}
-      <p class="smrt-app-shell__transaction-meta">
-        {#if header.date}<time datetime={header.date}>{formatDate(header.date, i18n.locale)}</time>{/if}
-        {#if status}<span class="smrt-app-shell__transaction-status">{status}</span>{/if}
-      </p>
+    {#if reference !== heading || header.date || status || transaction.archived}
+      <div class="smrt-app-shell__transaction-meta">
+        {#if reference !== heading}<span>{referenceCaption}</span>{/if}
+        {#if header.date}<time datetime={header.date}>{dateFormat.format(new Date(header.date))}</time>{/if}
+        {#if status}<span>{status}</span>{/if}
+        {#if transaction.archived}<span>{t(M['app_shell.transaction_detail.archived_sale'])}</span>{/if}
+      </div>
     {/if}
   </div>
   {#if actions}<div class="smrt-app-shell__actions">{@render actions()}</div>{/if}
@@ -95,7 +109,7 @@ function quantity(value: number | undefined) {
     {#if header.dueDate}
       <div>
         <dt>{t(M['app_shell.transaction_detail.due_date'])}</dt>
-        <dd><time datetime={header.dueDate}>{formatDate(header.dueDate, i18n.locale)}</time></dd>
+        <dd><time datetime={header.dueDate}>{dateFormat.format(new Date(header.dueDate))}</time></dd>
       </div>
     {/if}
     {#if header.terms}
@@ -110,7 +124,7 @@ function quantity(value: number | undefined) {
 {#snippet totalRow(label: string, value: Amount, primary = false)}
   <div class:smrt-app-shell__transaction-primary={primary}>
     <dt>{label}</dt>
-    <dd>{value ? formatTransactionMoney(value, i18n.locale) : '—'}</dd>
+    <dd>{value ? formatTransactionMoney(value, i18n.locale, 'symbol') : '—'}</dd>
   </div>
 {/snippet}
 
@@ -137,18 +151,22 @@ function quantity(value: number | undefined) {
             {@const subject = line.subject ?? t(M['app_shell.sale.line'], { number: numberFormat.format(index + 1) })}
             <tr>
               <th scope="row" class="smrt-app-shell__transaction-subject">
-                <strong>{subject}</strong>
-                {#if line.unit}<small>{line.unit}</small>{/if}
-                {#if line.productHref || line.lineHref}
-                  <div class="smrt-app-shell__transaction-line-links">
+                <div class="smrt-app-shell__transaction-line-links">
+                  <div>
                     {#if line.productHref}
-                      <a class="smrt-app-shell__link" href={line.productHref} aria-label={t(M['app_shell.transaction_detail.product_for'], { item: subject })}>{t(M['app_shell.transaction_detail.product'])}</a>
+                      <a class="smrt-app-shell__link smrt-app-shell__transaction-product" href={line.productHref} title={t(M['app_shell.transaction_detail.product_for'], { item: subject })}>{subject}</a>
+                    {:else}
+                      <strong>{subject}</strong>
                     {/if}
-                    {#if line.lineHref}
-                      <a class="smrt-app-shell__link" href={line.lineHref} aria-label={t(M['app_shell.transaction_detail.line_for'], { item: subject })}>{t(M['app_shell.transaction_detail.line'])}</a>
-                    {/if}
+                    {#if line.unit}<small>{line.unit}</small>{/if}
                   </div>
-                {/if}
+                  {#if line.lineHref}
+                    {@const label = t(M['app_shell.transaction_detail.line_for'], { item: subject })}
+                    <a class="smrt-app-shell__link smrt-app-shell__transaction-line" href={line.lineHref} aria-label={label} title={label}>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                    </a>
+                  {/if}
+                </div>
               </th>
               <td class="smrt-app-shell__transaction-number">{quantity(line.quantity)}</td>
               <td class="smrt-app-shell__transaction-number">{lineMoney(line.unitPrice)}</td>
@@ -175,9 +193,6 @@ function quantity(value: number | undefined) {
   {#if transaction.issues.includes('totals-mismatch')}
     <p class="smrt-app-shell__transaction-note">{t(M['app_shell.transaction_detail.totals_mismatch'])}</p>
   {/if}
-  {#if transaction.archived}
-    <p class="smrt-app-shell__transaction-note">{t(M['app_shell.transaction_detail.archived_sale'])}</p>
-  {/if}
 </section>
 
 <style>
@@ -185,24 +200,21 @@ function quantity(value: number | undefined) {
 
 @layer smrt.structure {
   .smrt-app-shell__transaction-header {
-    margin-block: var(--smrt-spacing-lg, 1rem);
+    margin-block: var(--smrt-spacing-sm, 0.5rem) var(--smrt-spacing-lg, 1rem);
   }
   .smrt-app-shell__transaction-identity {
     min-inline-size: 0;
     flex: 1 1 18rem;
-  }
-  .smrt-app-shell__transaction-reference {
-    margin: 0 0 var(--smrt-spacing-xs, 0.25rem);
   }
   .smrt-app-shell__transaction-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--smrt-spacing-sm, 0.5rem);
-    margin: var(--smrt-spacing-sm, 0.5rem) 0 0;
+    margin-block-start: var(--smrt-spacing-xs, 0.25rem);
   }
-  .smrt-app-shell__transaction-status {
-    padding: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
+  .smrt-app-shell__transaction-meta > :not(:first-child) {
+    padding-inline-start: var(--smrt-spacing-sm, 0.5rem);
   }
   .smrt-app-shell__transaction-facts {
     display: grid;
@@ -252,13 +264,14 @@ function quantity(value: number | undefined) {
   }
   .smrt-app-shell__transaction-line-links {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-md, 0.75rem);
-    margin-block-start: var(--smrt-spacing-xs, 0.25rem);
-  }
-  .smrt-app-shell__transaction-line-links a {
-    display: inline-flex;
     align-items: center;
+    gap: var(--smrt-spacing-xs, 0.25rem);
+  }
+  .smrt-app-shell__transaction-line {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-inline-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
     min-block-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
   }
   .smrt-app-shell__transaction-totals {
@@ -276,6 +289,7 @@ function quantity(value: number | undefined) {
   .smrt-app-shell__transaction-totals dd {
     margin: 0;
     margin-inline-start: auto;
+    padding-inline-end: var(--smrt-transaction-cell-space);
     white-space: nowrap;
   }
   .smrt-app-shell__transaction-totals .smrt-app-shell__transaction-primary {
@@ -299,10 +313,8 @@ function quantity(value: number | undefined) {
   .smrt-app-shell__transaction-meta {
     color: var(--smrt-color-on-surface-variant);
   }
-  .smrt-app-shell__transaction-status {
-    border: var(--smrt-hairline);
-    border-radius: var(--smrt-radius-full, 100vmax);
-    font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  .smrt-app-shell__transaction-meta > :not(:first-child) {
+    border-inline-start: var(--smrt-hairline);
   }
   .smrt-app-shell__transaction-facts dt, .smrt-app-shell__transaction-subject small, .smrt-app-shell__transaction-note {
     color: var(--smrt-color-on-surface-variant);
@@ -329,11 +341,18 @@ function quantity(value: number | undefined) {
   .smrt-app-shell__transaction-subject {
     font-weight: normal;
   }
-  .smrt-app-shell__transaction-line-links {
-    font-size: var(--smrt-typography-body-small-size, 0.875rem);
-  }
-  .smrt-app-shell__transaction-line-links a {
+  .smrt-app-shell__transaction-product {
+    color: var(--smrt-color-on-surface);
+    font-weight: var(--smrt-typography-weight-semibold);
+    text-decoration-color: var(--smrt-color-outline);
     text-underline-offset: 0.15em;
+  }
+  .smrt-app-shell__transaction-line {
+    color: var(--smrt-color-on-surface-variant);
+    border-radius: var(--smrt-control-radius);
+  }
+  .smrt-app-shell__transaction-line:hover {
+    background: var(--smrt-surface-control);
   }
   .smrt-app-shell__transaction-totals dd {
     text-align: end;

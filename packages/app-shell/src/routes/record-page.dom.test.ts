@@ -254,6 +254,10 @@ function linkByText(text: string) {
   );
 }
 
+function linkByLabel(label: string) {
+  return container.querySelector(`a[aria-label="${label}"]`);
+}
+
 describe('transaction document', () => {
   it('reads as one posted sale with authorized product and line links', async () => {
     transactionPage(historicalSale);
@@ -271,25 +275,23 @@ describe('transaction document', () => {
         cell.textContent?.trim(),
       ),
     ).toEqual(['Item / unit', 'Qty', 'Unit price', 'Amount']);
-    expect(container.querySelector('th[scope="row"] strong')?.textContent).toBe(
+    expect(container.querySelector('th[scope="row"] a')?.textContent).toBe(
       'Basil',
     );
     expect(container.querySelector('th[scope="row"] small')?.textContent).toBe(
       'bunch',
     );
     expect(container.querySelectorAll('tbody td')[0]?.textContent).toBe('8');
-    expect(linkByText('View product')?.getAttribute('href')).toBe(
-      '/m/Stock/basil',
-    );
-    expect(linkByText('View line details')?.getAttribute('href')).toBe(
-      '/m/SaleItem/basil-line',
-    );
+    expect(linkByText('Basil')?.getAttribute('href')).toBe('/m/Stock/basil');
+    expect(
+      linkByLabel('View line details for Basil')?.getAttribute('href'),
+    ).toBe('/m/SaleItem/basil-line');
     const totals = [...container.querySelectorAll('dt')].map((cell) =>
       cell.textContent?.trim(),
     );
     expect(totals).toEqual(['Sale total']);
-    expect(container.querySelector('dd')?.textContent).toMatch(/CAD\s+72\.00/);
-    const print = linkByText('Open printable sale summary');
+    expect(container.querySelector('dd')?.textContent).toMatch(/CA\$72\.00/);
+    const print = linkByLabel('Open printable sale summary');
     expect(print?.getAttribute('href')).toBe('/m/Sale/sale2/print');
     expect(print?.hasAttribute('data-sveltekit-reload')).toBe(true);
     expect(linkByText('Prepare invoice')?.getAttribute('href')).toBe(
@@ -301,6 +303,49 @@ describe('transaction document', () => {
     expect(byText('Edit')).toBeUndefined();
     expect(byText('Delete')).toBeUndefined();
     expect(byText('Post sale')).toBeUndefined();
+  });
+
+  it('presents Sale 34 with one contextual return and matching receipt currency', async () => {
+    transactionPage({
+      ...historicalSale,
+      title: 'Sale 34',
+      header: { counterparty: 'Saturday Market', date: '2026-09-19' },
+      lines: [
+        {
+          ...historicalSale.lines[0],
+          subject: 'Acorn squash',
+          unit: 'each',
+          quantity: 24,
+          unitPrice: cad('475'),
+          amount: cad('11400'),
+        },
+      ],
+      totals: { total: cad('11400') },
+    });
+    await tick();
+    expect(container.querySelector('h1')?.textContent).toBe('Saturday Market');
+    expect(container.querySelector('header')?.textContent).toContain('#34');
+    expect(container.querySelector('time')?.textContent).toBe('Sep 19, 2026');
+    expect(container.querySelector('header')?.textContent).toContain(
+      'Imported historical sale.',
+    );
+    expect(
+      container.querySelectorAll('a[aria-label="Back to Sales"]'),
+    ).toHaveLength(1);
+    expect(linkByLabel('Back to Sales')?.textContent?.trim()).toBe('Sales');
+    expect(
+      linkByLabel('Open printable sale summary')?.querySelector('svg'),
+    ).not.toBeNull();
+    expect(
+      linkByText('Prepare invoice')?.classList.contains(
+        'smrt-app-shell__btn-primary',
+      ),
+    ).toBe(true);
+    expect(container.querySelector('tbody')?.textContent).toContain('CA$4.75');
+    expect(container.querySelector('tbody')?.textContent).toContain(
+      'CA$114.00',
+    );
+    expect(container.querySelector('dd')?.textContent).toBe('CA$114.00');
   });
 
   it('keeps published document links out of the draft app view', async () => {
@@ -325,7 +370,7 @@ describe('transaction document', () => {
     expect(container.textContent).toContain('Draft sale');
     expect(container.textContent).toContain('No items yet.');
     expect(container.querySelector('dd')?.textContent).toBe('—');
-    expect(linkByText('Open printable sale summary')).toBeUndefined();
+    expect(linkByLabel('Open printable sale summary')).toBeNull();
     expect(linkByText('Prepare invoice')).toBeUndefined();
     expect(linkByText('Add item')?.getAttribute('href')).toBe(
       '/m/SaleItem/new?with=sale%3Asale2&returnTo=%2Fm%2FSale%2Fsale2',
@@ -416,11 +461,13 @@ describe('transaction document', () => {
     });
     await tick();
     expect(container.querySelector('h1')?.textContent).toBe('Basil');
-    expect(linkByText('Back to Sale 2')?.getAttribute('href')).toBe(
+    expect(linkByLabel('Back to Sale 2')?.getAttribute('href')).toBe(
       '/m/Sale/sale2?returnTo=%2Fm%2FSale%3Fsort%3Ddate',
     );
     expect(linkByText('Back to list')).toBeUndefined();
-    expect(linkByText('Sale 2')?.getAttribute('href')).toBe('/m/Sale/sale2');
+    expect(
+      container.querySelector('dd a[href="/m/Sale/sale2"]')?.textContent,
+    ).toBe('Sale 2');
     expect(byText('Edit')).toBeUndefined();
     expect(byText('Delete')).toBeUndefined();
   });

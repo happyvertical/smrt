@@ -24,7 +24,7 @@ const title = $derived(
   <header class="smrt-app-shell__head">
     <h1>{title}</h1>
   </header>
-  <TransactionDetail transaction={data.document} modelLabel={data.modelLabel} />
+  <TransactionDetail transaction={data.document} />
   {#if form?.message}
     <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{form.message}</p>
   {/if}
