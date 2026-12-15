@@ -6202,6 +6202,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Items are unavailable.',
     },
     {
+      key: 'app_shell.transaction_detail.meta_imported',
+      locale: 'en',
+      template: 'Imported',
+    },
+    {
+      key: 'app_shell.transaction_detail.meta_posted',
+      locale: 'en',
+      template: 'Posted',
+    },
+    {
       key: 'app_shell.transaction_detail.no_items',
       locale: 'en',
       template: 'No items yet.',
