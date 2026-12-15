@@ -34,11 +34,12 @@ export const productStockForms = [
   {
     ...productStockSetupOperation,
     title: 'Add stock product',
-    consequence: 'Create one product and its stock-keeping unit.',
+    consequence:
+      'Create one product and its stock-keeping unit. Leave the SKU code blank to generate one.',
     success: 'Stock product added.',
     fields: {
       name: { label: 'Product name' },
-      skuCode: { label: 'SKU code' },
+      skuCode: { label: 'SKU code (optional)' },
     },
   },
 ] as const;

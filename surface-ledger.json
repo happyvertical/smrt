@@ -3147,6 +3147,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-products#./stock-setup",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-products#.",
+      "@happyvertical/smrt-products#./collections"
+    ],
+    "reason": "Give headless hosts the Products-owned stock setup operation and its native recipe metadata. The root loads Svelte consumer modules and the collections entry serves model access."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#./stores",
     "grandfathered": true
   },

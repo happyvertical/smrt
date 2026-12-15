@@ -94,6 +94,7 @@ const libEntries = {
 	stores: resolve(packageDir, 'src/stores.ts'),
 	generated: resolve(packageDir, 'src/generated.ts'),
 	utils: resolve(packageDir, 'src/utils.ts'),
+	'stock-setup': resolve(packageDir, 'src/stock-setup.ts'),
 	collections: resolve(packageDir, 'src/collections.ts'),
 	// The `@happyvertical/smrt-web` reference store (#1761). A DEDICATED entry /
 	// public subpath, deliberately NOT re-exported from the always-loaded
