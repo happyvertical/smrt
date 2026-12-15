@@ -173,3 +173,8 @@ own authentication and persistence callbacks; never import backend models into
 this entry or expose ledger mutations as CRUD. Package `typecheck` includes
 Svelte checks and `test` includes DOM component tests. See README for the public
 props, service contracts, and additive schema upgrade requirements.
+
+Named location intake uses the existing owner-approved `setupLocation` operation with
+`mode: 'named'`. It reuses exactly one active tenant-owned exact-name match, rejects
+ambiguous/inactive matches, or inserts a deterministic tenant/name identity. Omit
+mode to retain the original first/sole-location behavior. Replay binds name and mode.

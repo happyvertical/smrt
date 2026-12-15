@@ -20,8 +20,15 @@ interface LocationIdentity {
 
 const namespace = 'inventory.stock.setup-location';
 
-async function locationKey(tenantId: string) {
-  const digest = await sha256Hex(JSON.stringify([namespace, 1, tenantId]));
+async function locationKey(tenantId: string, name?: string) {
+  const digest = await sha256Hex(
+    JSON.stringify([
+      namespace,
+      1,
+      tenantId,
+      ...(name === undefined ? [] : [name]),
+    ]),
+  );
   const code = `LOC-${digest.slice(0, 16).toUpperCase()}`;
   // Set the UUIDv8 version and RFC 4122 variant without changing the code.
   const variant = ((Number.parseInt(digest[16], 16) & 0x3) | 0x8).toString(16);
@@ -46,8 +53,12 @@ async function findExisting(
   locations: InventoryLocationCollection,
   tenantId: string,
   name: string,
+  named = false,
 ): Promise<LocationIdentity | undefined> {
-  const matches = await locations.list({ where: { tenantId }, limit: 2 });
+  const matches = await locations.list({
+    where: { tenantId, ...(named ? { name } : {}) },
+    limit: 2,
+  });
   const [location] = matches;
   if (!location) return;
   if (
@@ -65,6 +76,7 @@ async function createOrReuse(
   tx: DatabaseInterface,
   tenantId: string,
   name: string,
+  named = false,
 ): Promise<LocationIdentity> {
   if (!isTransactionHandle(tx) || !tx.transaction)
     throw new OperationError(
@@ -72,10 +84,13 @@ async function createOrReuse(
       'Location setup requires a database transaction.',
     );
   const locations = await InventoryLocationCollection.create({ db: tx });
-  const existing = await findExisting(locations, tenantId, name);
+  const existing = await findExisting(locations, tenantId, name, named);
   if (existing) return existing;
 
-  const identity = { ...(await locationKey(tenantId)), name };
+  const identity = {
+    ...(await locationKey(tenantId, named ? name : undefined)),
+    name,
+  };
   try {
     // A different owner token can race the same first location. Keep the
     // transaction usable for a re-read if the strict insert loses.
@@ -87,7 +102,7 @@ async function createOrReuse(
     });
     return identity;
   } catch (error) {
-    const concurrent = await findExisting(locations, tenantId, name);
+    const concurrent = await findExisting(locations, tenantId, name, named);
     if (concurrent) return concurrent;
     throw error;
   }
@@ -99,8 +114,9 @@ export async function setupStockLocation(
   { tenantId, actor }: OperationContext,
   input: Record<string, unknown>,
 ): Promise<LocationIdentity> {
-  const { operationId, name } = input;
+  const { operationId, name, mode } = input;
   if (
+    (mode !== undefined && mode !== 'named') ||
     typeof operationId !== 'string' ||
     !operationId.length ||
     operationId.length > 256 ||
@@ -123,7 +139,7 @@ export async function setupStockLocation(
       'Location setup requires a database transaction.',
     );
 
-  let location: LocationIdentity;
+  let location: LocationIdentity & { mode?: string };
   try {
     location = await runOnce(
       {
@@ -135,7 +151,10 @@ export async function setupStockLocation(
         // Hashing the name into the claim key would admit a changed request.
         content: { version: 1 },
       },
-      (tx) => createOrReuse(tx, tenantId, name),
+      async (tx) => ({
+        ...(await createOrReuse(tx, tenantId, name, mode === 'named')),
+        ...(mode === 'named' ? { mode } : {}),
+      }),
     );
   } catch (error) {
     if (error instanceof RunOnceClaimError)
@@ -145,10 +164,10 @@ export async function setupStockLocation(
       );
     throw error;
   }
-  if (location.name !== name)
+  if (location.name !== name || location.mode !== mode)
     throw new OperationError(
       'conflict',
       'This operation ID was used for a different location name.',
     );
-  return location;
+  return { id: location.id, code: location.code, name: location.name };
 }

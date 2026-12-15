@@ -56,7 +56,8 @@ export const INVENTORY_STOCK_OPERATIONS = [
   {
     name: 'setupLocation',
     tool: 'inventory_stock_setup_location',
-    description: 'Set up the first stock location.',
+    description:
+      'Set up the first stock location or resolve an explicitly reviewed location name.',
     permission: 'inventory.stock.setup-location',
     effect: 'write',
     idempotent: true,
@@ -68,6 +69,7 @@ export const INVENTORY_STOCK_OPERATIONS = [
       properties: {
         operationId: id,
         name: { type: 'string', minLength: 1, maxLength: 80 },
+        mode: { type: 'string', enum: ['named'] },
       },
       required: ['operationId', 'name'],
       additionalProperties: false,

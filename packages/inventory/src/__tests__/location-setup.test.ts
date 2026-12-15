@@ -74,6 +74,98 @@ describe(`Inventory native location setup on ${databaseType}`, () => {
     expect(resolveActorProfileId).not.toHaveBeenCalled();
   }
 
+  it('resolves separately reviewed names with replay and tenant isolation', async () => {
+    const surface = await create();
+    const named = { ...input, mode: 'named' };
+    const [first, concurrent] = await Promise.all([
+      surface.invoke('setupLocation', context, named),
+      surface.invoke('setupLocation', context, {
+        ...named,
+        operationId: 'concurrent-name',
+      }),
+    ]);
+    expect(concurrent).toEqual(first);
+    const second = await surface.invoke('setupLocation', context, {
+      ...named,
+      operationId: 'dock',
+      name: 'Receiving dock',
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(await surface.invoke('setupLocation', context, named)).toEqual(
+      first,
+    );
+    expect(
+      await surface.invoke('setupLocation', context, {
+        ...named,
+        operationId: 'another-review',
+      }),
+    ).toEqual(first);
+    await expect(
+      surface.invoke('setupLocation', context, input),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      surface.invoke('setupLocation', context, {
+        ...named,
+        name: 'Changed name',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    const other = await surface.invoke(
+      'setupLocation',
+      { ...context, tenantId: otherTenant },
+      named,
+    );
+    expect(other.id).not.toBe(first.id);
+    expect(await locations()).toHaveLength(2);
+    const denied = await create(() => false);
+    await expect(
+      denied.invoke('setupLocation', context, named),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await stockIsUntouched();
+  });
+
+  it('rolls back named location and replay evidence with the caller transaction', async () => {
+    if (!db.transaction) throw new Error('Test requires transactions');
+    await expect(
+      db.transaction(async (tx) => {
+        const surface = await inventoryStockRecipeSurface({
+          resolveActorProfileId,
+        }).create(
+          { database: async () => tx, secretMasterKey: async () => null },
+          { permit: () => true },
+        );
+        await surface.invoke('setupLocation', context, {
+          ...input,
+          mode: 'named',
+        });
+        throw new Error('outer failure');
+      }),
+    ).rejects.toThrow('outer failure');
+    expect(await locations()).toHaveLength(0);
+    const surface = await create();
+    await surface.invoke('setupLocation', context, { ...input, mode: 'named' });
+    expect(await locations()).toHaveLength(1);
+  });
+
+  it('refuses inactive and ambiguous exact names among multiple locations', async () => {
+    const surface = await create();
+    await withTenant({ tenantId }, async () => {
+      const collection = await InventoryLocationCollection.create({ db });
+      await collection.create({ code: 'A', name: 'Duplicate' });
+      await collection.create({ code: 'B', name: 'Duplicate' });
+      await collection.create({ code: 'C', name: 'Closed', active: false });
+    });
+    for (const name of ['Duplicate', 'Closed']) {
+      await expect(
+        surface.invoke('setupLocation', context, {
+          operationId: name,
+          name,
+          mode: 'named',
+        }),
+      ).rejects.toMatchObject({ code: 'conflict' });
+    }
+    expect(await locations()).toHaveLength(3);
+  });
+
   it('validates a binding location only while it is active and owned by the admitted tenant', async () => {
     const location = await withTenant({ tenantId }, async () => {
       const locations = await InventoryLocationCollection.create({ db });
