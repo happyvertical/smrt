@@ -41,9 +41,19 @@ interface RecognitionConstructor {
 }
 type VoiceBrowser = Pick<Window, 'speechSynthesis'> & {
   SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
-  SpeechRecognition?: RecognitionConstructor;
-  webkitSpeechRecognition?: RecognitionConstructor;
+  SpeechRecognition?: unknown;
+  webkitSpeechRecognition?: unknown;
 };
+
+function localRecognition(input: unknown): input is RecognitionConstructor {
+  // A browser may ship the recognition constructor without local capability.
+  if (typeof input !== 'function' || !input.prototype) return false;
+  return (
+    'processLocally' in input.prototype &&
+    'available' in input &&
+    typeof input.available === 'function'
+  );
+}
 
 export function createAssistantVoice(
   browser: VoiceBrowser,
@@ -63,8 +73,10 @@ export function createAssistantVoice(
 
   const synthesis = browser.speechSynthesis;
   const Utterance = browser.SpeechSynthesisUtterance;
-  const Recognition =
-    browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+  const Recognition = [
+    browser.SpeechRecognition,
+    browser.webkitSpeechRecognition,
+  ].find(localRecognition);
   let dictation: ControlState = 'unavailable';
   let dictationReason = initialVoiceState.dictationReason;
   let recognition: LocalRecognition | undefined;
@@ -161,10 +173,7 @@ export function createAssistantVoice(
   }
 
   async function probeDictation() {
-    if (
-      !Recognition?.available ||
-      !('processLocally' in Recognition.prototype)
-    ) {
+    if (!Recognition?.available) {
       dictationReason = 'browser';
       publish();
       return;

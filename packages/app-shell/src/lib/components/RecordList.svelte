@@ -141,11 +141,12 @@ const canDelete = $derived(!picker && can(description, model, 'delete'));
 
 const recordColumnId = '$record';
 const actionsColumnId = '$actions';
+const recordColumnWidth = 'clamp(8.25rem, 30cqi, 10rem)';
 const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
   const fields: DataTableColumn<RecordRow>[] = columns.map((column, index) => ({
     id: column.name,
     label: column.label,
-    minWidth: index === 0 ? '10rem' : undefined,
+    minWidth: index === 0 ? recordColumnWidth : undefined,
     align: ['integer', 'number', 'money'].includes(column.def.type)
       ? 'right'
       : undefined,
@@ -155,7 +156,7 @@ const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
     fields.push({
       id: recordColumnId,
       label: singularLabel(info.label),
-      minWidth: '10rem',
+      minWidth: recordColumnWidth,
     });
   if (
     picker ||
@@ -500,9 +501,25 @@ async function confirmDelete() {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-record-list__table {
+    container-type: inline-size;
+  }
+
   .smrt-record-list__table :global([data-smrt-part='cell']),
   .smrt-record-list__table :global([data-smrt-part='sort']) {
     overflow-wrap: normal;
+  }
+
+  @container (max-width: 44rem) {
+    .smrt-record-list__table :global([data-smrt-part='cell']) {
+      padding-inline: var(--smrt-spacing-2);
+    }
+  }
+
+  @container (max-width: 28rem) {
+    .smrt-record-list__table :global([data-smrt-part='cell']) {
+      padding-inline: var(--smrt-spacing-1);
+    }
   }
 
   .smrt-record-list__row-actions {

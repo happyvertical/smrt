@@ -339,9 +339,7 @@ describe('transaction document', () => {
       linkByLabel('Open printable sale summary')?.querySelector('svg'),
     ).not.toBeNull();
     expect(
-      linkByText('Prepare invoice')?.classList.contains(
-        'smrt-app-shell__btn-primary',
-      ),
+      linkByText('Prepare invoice')?.classList.contains('smrt-button__primary'),
     ).toBe(true);
     expect(container.querySelector('tbody')?.textContent).toContain('CA$4.75');
     expect(container.querySelector('tbody')?.textContent).toContain(
