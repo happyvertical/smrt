@@ -102,13 +102,16 @@ Apps already on devices need one reinstall of a build that includes this before 
 
 Safeguards beyond the checksum:
 
-- `installUpdate` rejects unless the WebView's current page is on `server.url`'s origin.
+- `installUpdate` rejects unless the WebView's current top-level page is on `server.url`'s origin
+  (it does not see frames); the URL/path allow-list is the load-bearing control.
 - A `/` entry in `updates` is ignored; list real prefixes. Redirects are not followed (any 3xx
   fails), the download is capped at 300 MB (also by `Content-Length`) and 10 minutes, and only
   one install runs at a time.
 - After the checksum, the archive must be this app's package, versionCode equal to `build` and
-  newer than the installed version, signed by the same certificates as the installed app.
-- With no system package installer to pin the intent to, the call rejects instead of sending an
+  newer than the installed version, signed by the same certificates as the installed app. The
+  signer comparison is strict, so a key-rotation release is refused and needs a manual reinstall.
+- The intent is pinned to the system package installer (Google or AOSP, else the system default);
+  with none, the call rejects instead of sending an
   implicit intent. Rejections carry fixed messages; detail goes to logcat.
 
 ## Emailed sign-in links (opt-in)
