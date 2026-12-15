@@ -7,12 +7,14 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   detectMonorepoRoot,
@@ -372,6 +374,95 @@ Gamma content.
       ]);
 
       expect(markdown).not.toContain('## Data shape rules');
+    });
+  });
+
+  describe('application design standard section (#6000)', () => {
+    let svelteDir: string;
+    beforeEach(() => {
+      svelteDir = mkdtempSync(join(tmpdir(), 'smrt-svelte-design-'));
+    });
+    afterEach(() => {
+      rmSync(svelteDir, { recursive: true, force: true });
+    });
+
+    const sveltePackage = (directory?: string): PackageInfo => ({
+      name: '@happyvertical/smrt-svelte',
+      version: '9.9.9',
+      readme: null,
+      agentMd: null,
+      directory,
+    });
+
+    it('carries the design standard of the installed smrt-svelte, headings one level down', () => {
+      mkdirSync(join(svelteDir, 'agents'));
+      writeFileSync(
+        join(svelteDir, 'agents', 'design-standard.md'),
+        [
+          '# SMRT & HappyVertical Application Design Standard (#6000)',
+          '',
+          '## 1. Shell & Navigation Law',
+          '',
+          '- Headerless `AppShell` (`header={false}`).',
+          '',
+          'See [workspace shell](workspace.md#app-shell-and-owner-setup-app).',
+          '',
+        ].join('\n'),
+      );
+
+      const markdown = generateMarkdown([sveltePackage(svelteDir)]);
+
+      expect(markdown).toContain('## Application design standard\n');
+      expect(markdown).toContain('### 1. Shell & Navigation Law');
+      expect(markdown).toContain('Headerless `AppShell` (`header={false}`)');
+      expect(markdown).not.toContain(
+        '# SMRT & HappyVertical Application Design Standard (#6000)',
+      );
+      expect(markdown).toContain(
+        'workspace shell (`@happyvertical/smrt-svelte` `agents/workspace.md`)',
+      );
+      expect(markdown.indexOf('## Application design standard')).toBeLessThan(
+        markdown.indexOf('## Installed SMRT Packages'),
+      );
+    });
+
+    it('points at the standard when the installed smrt-svelte predates the file', () => {
+      const markdown = generateMarkdown([sveltePackage(svelteDir)]);
+
+      expect(markdown).toContain('## Application design standard');
+      expect(markdown).toContain('does not ship `agents/design-standard.md`');
+      expect(markdown).toContain(
+        'https://github.com/happyvertical/smrt/blob/main/agents/design-standard.md',
+      );
+    });
+
+    it('is left out when smrt-svelte is not installed', () => {
+      const markdown = generateMarkdown([
+        { name: '@test/pkg-a', version: '1.0.0', readme: null, agentMd: null },
+      ]);
+
+      expect(markdown).not.toContain('## Application design standard');
+    });
+
+    it('keeps root agents/design-standard.md and packages/smrt-svelte/agents/design-standard.md byte-identical', () => {
+      const repoRoot = fileURLToPath(
+        new URL('../../../../../', import.meta.url),
+      );
+      const rootDoc = readFileSync(
+        join(repoRoot, 'agents', 'design-standard.md'),
+        'utf-8',
+      );
+      const packageDoc = readFileSync(
+        join(
+          repoRoot,
+          'packages',
+          'smrt-svelte',
+          'agents',
+          'design-standard.md',
+        ),
+        'utf-8',
+      );
+      expect(packageDoc).toBe(rootDoc);
     });
   });
 

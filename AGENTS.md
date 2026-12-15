@@ -33,9 +33,9 @@
 Broken pin, hook, gate, stale generated file, or conflicting package rule: **fix
 it in the current branch** as its own `Drive-by fixes` commit. No workarounds
 (shims, `--no-verify`, disabled gates, substitute toolchains); a validation
-command that cannot run as documented is the bug. Drive-bys within the kernel's
-ten-line envelope are mandatory; beyond it, an issue must name why the work cannot
-ship here. Full rules: [agents/fix-it-here.md](agents/fix-it-here.md).
+command that cannot run as documented is the bug. Drive-bys <=10 lines are
+mandatory; larger ones need an issue naming why they cannot ship here:
+[agents/fix-it-here.md](agents/fix-it-here.md).
 
 pnpm/TypeScript monorepo: `@smrt()` objects generate persistence, REST, CLI, MCP,
 and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-MAP.md).
@@ -56,7 +56,7 @@ and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-
 - Numeric defaults define schema: `= 0` is integer, `= 0.0` decimal. Money is
   integer minor units; rates/confidence are decimals. PostgreSQL/DuckDB integers
   materialize as BIGINT, but hydrated values must remain JavaScript-safe integers.
-- UI/API/MCP parity is mandatory: [rule](agents/ui-api-mcp-parity.md).
+- UI/API/MCP parity is mandatory: [rule](agents/ui-api-mcp-parity.md). App UX/IA: [agents/design-standard.md](agents/design-standard.md).
 - Extend serialization via `transformJSON()`, never `toJSON()`.
 - Use `@foreignKey(Target)` within a package and qualified `@crossPackageRef`
   across packages. STI discriminators are `@scope/pkg:Class` (apps scoped).
@@ -72,8 +72,8 @@ and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-
   private-state access. JSON fields use guarded string get/set helpers.
 - Runtime checks table existence and the migrate fingerprint, never creates
   application schema. Use migrations and `smrt doctor --db` / `db:status --parity`.
-  Existing int4 deployments need the maintenance-window `db:migrate-int8` flow;
-  parity treats int4/int8 as equivalent (CLI guidance).
+  Existing int4 DBs use maintenance-window `db:migrate-int8`; parity treats
+  int4/int8 as equivalent.
 - Release automation generates changesets; never author them. Dependency
   overrides target the advisory range; ignored GHSAs also need an
   `audit-policy.json` record (`pnpm audit:policy`).
@@ -87,5 +87,5 @@ linked `agents/<module>.md`. No nested AGENTS (ancestry is additive).
 [WORKFLOW.md](WORKFLOW.md) routes to the lifecycle skills (`implement`, `claim-issue`,
 `review-cycle`, `ship`, `resolve`); Work/buzz variants need an explicit Work tracker.
 
-Capabilities belong in the owning package or SDK, never a downstream helper. Knowledge commands, artifacts, and freshness:
+Put capabilities in the owning package or SDK, never downstream helpers. Knowledge/freshness:
 [agents/knowledge-artifacts.md](agents/knowledge-artifacts.md).

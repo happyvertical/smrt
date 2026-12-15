@@ -564,19 +564,28 @@ const DATA_SHAPE_DOC = join('agents', 'data-shape-rules.md');
 const DATA_SHAPE_DOC_URL =
   'https://github.com/happyvertical/smrt/blob/main/packages/core/agents/data-shape-rules.md';
 
-/**
- * The data-shape rules section (#4938): the seven rules, how each is kept and
- * how an app hardens a smrt class, taken from the installed `smrt-core`'s
- * `agents/data-shape-rules.md` so it matches the installed version. Read from
- * disk on every run, so `docs:agents` always carries the current text. When
- * `smrt-core` is installed but predates the file, the section is a pointer.
- * Without `smrt-core` there is nothing to document and the section is empty.
- */
-export function renderDataShapeSection(packages: PackageInfo[]): string[] {
-  const core = packages.find((pkg) => pkg.name === '@happyvertical/smrt-core');
-  if (!core) return [];
-  const lines = [`## ${DATA_SHAPE_SECTION_HEADING}`, ''];
-  const file = core.directory ? join(core.directory, DATA_SHAPE_DOC) : null;
+/** Heading of the application design standard section of the framework document (#6000). */
+export const DESIGN_STANDARD_SECTION_HEADING = 'Application design standard';
+const DESIGN_STANDARD_DOC = join('agents', 'design-standard.md');
+const DESIGN_STANDARD_DOC_URL =
+  'https://github.com/happyvertical/smrt/blob/main/agents/design-standard.md';
+
+function renderPackagePolicySection(options: {
+  packages: PackageInfo[];
+  packageName: string;
+  heading: string;
+  relativeDocPath: string;
+  fallbackUrl: string;
+  fallbackNoun: string;
+}): string[] {
+  const pkg = options.packages.find(
+    (entry) => entry.name === options.packageName,
+  );
+  if (!pkg) return [];
+  const lines = [`## ${options.heading}`, ''];
+  const file = pkg.directory
+    ? join(pkg.directory, options.relativeDocPath)
+    : null;
   let body: string | null = null;
   if (file && existsSync(file)) {
     try {
@@ -587,7 +596,7 @@ export function renderDataShapeSection(packages: PackageInfo[]): string[] {
   }
   if (body === null) {
     lines.push(
-      `The installed \`@happyvertical/smrt-core\` (${core.version}) does not ship \`${DATA_SHAPE_DOC.replace(/\\/g, '/')}\`. Update it, then run \`smrt docs:agents\` again. The rules are at ${DATA_SHAPE_DOC_URL}`,
+      `The installed \`${options.packageName}\` (${pkg.version}) does not ship \`${options.relativeDocPath.replace(/\\/g, '/')}\`. Update it, then run \`smrt docs:agents\` again. The ${options.fallbackNoun} are at ${options.fallbackUrl}`,
       '',
     );
     return lines;
@@ -619,12 +628,49 @@ export function renderDataShapeSection(packages: PackageInfo[]): string[] {
     const text = raw.replace(
       /\[([^\]]+)\]\(([a-z0-9-]+\.md)(?:#[^)]*)?\)/g,
       (_all, label: string, target: string) =>
-        `${label} (\`@happyvertical/smrt-core\` \`agents/${target}\`)`,
+        `${label} (\`${options.packageName}\` \`agents/${target}\`)`,
     );
     lines.push(/^#{2,5} /.test(text) ? `#${text}` : text);
   }
   lines.push('');
   return lines;
+}
+
+/**
+ * The data-shape rules section (#4938): the seven rules, how each is kept and
+ * how an app hardens a smrt class, taken from the installed `smrt-core`'s
+ * `agents/data-shape-rules.md` so it matches the installed version. Read from
+ * disk on every run, so `docs:agents` always carries the current text. When
+ * `smrt-core` is installed but predates the file, the section is a pointer.
+ * Without `smrt-core` there is nothing to document and the section is empty.
+ */
+export function renderDataShapeSection(packages: PackageInfo[]): string[] {
+  return renderPackagePolicySection({
+    packages,
+    packageName: '@happyvertical/smrt-core',
+    heading: DATA_SHAPE_SECTION_HEADING,
+    relativeDocPath: DATA_SHAPE_DOC,
+    fallbackUrl: DATA_SHAPE_DOC_URL,
+    fallbackNoun: 'rules',
+  });
+}
+
+/**
+ * The application design standard section (#6000): shell chrome, sticky
+ * `<SectionBar>`, single-job routes, `@container` responsiveness, and Svelte 5
+ * context/queue laws taken from the installed `smrt-svelte`'s
+ * `agents/design-standard.md`. When `smrt-svelte` is installed without the
+ * file, emits a pointer; when `smrt-svelte` is not installed, returns `[]`.
+ */
+export function renderDesignStandardSection(packages: PackageInfo[]): string[] {
+  return renderPackagePolicySection({
+    packages,
+    packageName: '@happyvertical/smrt-svelte',
+    heading: DESIGN_STANDARD_SECTION_HEADING,
+    relativeDocPath: DESIGN_STANDARD_DOC,
+    fallbackUrl: DESIGN_STANDARD_DOC_URL,
+    fallbackNoun: 'rules',
+  });
 }
 
 export function generateMarkdown(
@@ -648,6 +694,7 @@ export function generateMarkdown(
   }
 
   lines.push(...renderDataShapeSection(packages));
+  lines.push(...renderDesignStandardSection(packages));
 
   if (rootDocs && rootDocs.length > 0) {
     lines.push('## Framework Documentation');

@@ -15,6 +15,7 @@ import {
   sep,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findDesignStandardViolations } from './design-standard-detector.js';
 import {
   type DetectorPackage,
   detectHandRolled,
@@ -112,7 +113,8 @@ interface Finding {
     | 'manifest'
     | 'auth-tenancy'
     | 'ui-shell'
-    | 'duplicate-detection';
+    | 'duplicate-detection'
+    | 'design-standard';
   code: string;
   title: string;
   evidence: Evidence[];
@@ -155,7 +157,7 @@ interface SourceFile {
   content: string;
 }
 
-const SOURCE_EXTENSIONS = /\.(tsx?|jsx?|svelte)$/;
+const SOURCE_EXTENSIONS = /\.(tsx?|jsx?|[mc][tj]s|svelte)$/;
 const SKIP_DIRS = new Set([
   'node_modules',
   'dist',
@@ -217,6 +219,7 @@ export async function reviewSmrtProject(
       ...findCustomHttpShells(sourceFiles, packageContexts, projectPath),
       ...findLocalAuthTenancy(sourceFiles, packageContexts, projectPath),
       ...findUiShellDrift(packageContexts, projectPath),
+      ...findDesignStandardViolations(sourceFiles, projectPath),
       ...findMissingManifestArtifacts(
         sourceFiles,
         packageContexts,
@@ -247,6 +250,7 @@ export async function reviewSmrtProject(
         'Prefer SvelteKit plus @happyvertical/smrt-svelte for app shells.',
         'Prefer @happyvertical/sql and @happyvertical/files/assets/content over direct durable node:fs storage.',
         'Prefer smrt-users, smrt-tenancy, and profile/audit packages over local static auth seams.',
+        'Follow the SMRT Application Design Standard: headerless AppShell, sticky SectionBar + SectionPage, single-job routes (<= 400 lines, <= 3 POST forms), @container-only component responsiveness, and **/.smrt/** Vite watch exclusion.',
       ],
       suggestedFollowUpIssues: findings.map((finding) => ({
         title: finding.suggestedIssueTitle,
