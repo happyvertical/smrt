@@ -77,12 +77,19 @@ function related(
     store?: I18nStore;
     description?: Description;
     others?: RelatedData[];
+    editableBoundLine?: boolean;
   } = {},
 ) {
   const props = {
     model: 'Customer',
     description: options.description ?? shop(),
     record: ada,
+    ...(options.editableBoundLine
+      ? {
+          parentEntryOnlyModels: ['Order'],
+          editableLineRelations: ['Order.customer'],
+        }
+      : {}),
     related: [
       {
         key: 'Order.customer',
@@ -102,6 +109,44 @@ function related(
 }
 
 describe('related records', () => {
+  it.each([
+    { internal: true, workbook: true, editableBoundLine: false, add: false },
+    { internal: false, workbook: true, editableBoundLine: false, add: true },
+    { internal: true, workbook: false, editableBoundLine: false, add: true },
+    { internal: true, workbook: true, editableBoundLine: true, add: true },
+  ])('gates only the generic add for internal workbook sources ($internal/$workbook/$editableBoundLine)', async ({
+    internal,
+    workbook,
+    editableBoundLine,
+    add,
+  }) => {
+    const info = shop();
+    info.experience = {
+      title: 'Customer documents',
+      navigation: [
+        {
+          model: 'Order',
+          visible: false,
+          ...(internal ? { internal: true } : {}),
+        },
+      ],
+      tasks: [],
+    };
+    if (workbook) {
+      info.models.Order.fields.workbookRow = { type: 'integer', hidden: true };
+      info.models.Order.fields.workbookLookup = { type: 'text', hidden: true };
+    }
+    related(orders, { description: info, editableBoundLine });
+    await tick();
+    const actions = [...container.querySelectorAll('a')];
+    expect(actions.some((a) => a.textContent?.trim() === 'Add order')).toBe(
+      add,
+    );
+    expect(actions.some((a) => a.getAttribute('href') === '/m/Order/o1')).toBe(
+      true,
+    );
+  });
+
   it('shows an actual related invoice reference or an unknown value, with usable links', async () => {
     const info = shop();
     info.models.Order.fields = {
