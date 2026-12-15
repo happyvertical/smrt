@@ -41,12 +41,18 @@ host-defined catalog.
 
 ## Configuration and hydration
 
-A caller needs the host's configuration-write permission before changing
-either field. The model validates effective selection on save. Bind a custom
-registry around the server's writes with `withProjectTypeRegistry(tenantId,
-registry, run)` from `@happyvertical/smrt-projects`, inside the host's active
-tenant context. Pass `null` for a global project with no active tenant.
-Unbound writes use the package's default registry.
+Authorize the caller for project configuration in the host before binding its
+registry around the server write. The binding uses `withProjectTypeRegistry(tenantId,
+registry, run)` from `@happyvertical/smrt-projects` inside the active tenant
+context. Pass `null` for a global project with no active tenant. To write a
+built-in preset such as `job`, explicitly bind `createDefaultProjectTypeRegistry()`.
+
+The model requires this binding when either configuration field changes and
+validates the new selection against the bound registry. Generated CRUD with
+ordinary project permissions can create a base project and edit the header
+of an existing project with its configuration intact. A header-only create
+disambiguates derived slugs. For an explicit key, use `update` or look up the
+stored project with `getOrUpsert({ slug, ...headerFields })` to preserve its configuration.
 
 ```ts
 const configuration = registry.validateSelection({

@@ -3,10 +3,7 @@ import {
   getCurrentTenant,
   TenantIsolationError,
 } from '@happyvertical/smrt-tenancy';
-import {
-  createDefaultProjectTypeRegistry,
-  type ProjectTypeRegistry,
-} from './project-types.js';
+import type { ProjectTypeRegistry } from './project-types.js';
 
 interface RegistryBinding {
   readonly tenantId: string | null;
@@ -19,7 +16,6 @@ const root = globalThis as typeof globalThis & {
 };
 root[REGISTRY_STORAGE] ??= new AsyncLocalStorage<RegistryBinding>();
 const registryStorage = root[REGISTRY_STORAGE];
-const defaultRegistry = createDefaultProjectTypeRegistry();
 
 function requireActiveTenant(tenantId: string | null): void {
   if ((getCurrentTenant()?.tenantId ?? null) !== tenantId)
@@ -29,7 +25,8 @@ function requireActiveTenant(tenantId: string | null): void {
 }
 
 /**
- * Bind the host's catalog inside the already established tenant context.
+ * Authorize configuration writes with the host's catalog after the caller
+ * passes the host's project configuration permission in the active tenant.
  * Pass null for a host operating on global projects without a tenant.
  */
 export function withProjectTypeRegistry<T>(
@@ -42,11 +39,11 @@ export function withProjectTypeRegistry<T>(
 }
 
 /** Resolve the catalog for a write after the model's tenant has been checked. */
-export function getProjectTypeRegistry(
+export function getProjectTypeWriteRegistry(
   projectTenant: string | null,
-): ProjectTypeRegistry {
+): ProjectTypeRegistry | undefined {
   const binding = registryStorage.getStore();
-  if (!binding) return defaultRegistry;
+  if (!binding) return undefined;
   requireActiveTenant(binding.tenantId);
   if (projectTenant !== binding.tenantId)
     throw new TenantIsolationError(

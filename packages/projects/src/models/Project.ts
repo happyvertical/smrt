@@ -8,6 +8,7 @@ import {
   smrt,
   usesPostgresDialect,
   ValidationError,
+  WriteInputError,
 } from '@happyvertical/smrt-core';
 import {
   getCurrentTenant,
@@ -16,7 +17,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import { hasTrackerEvidence } from '../project-board-evidence.js';
 import { assertProjectTenant } from '../project-scope.js';
-import { getProjectTypeRegistry } from '../project-type-scope.js';
+import { getProjectTypeWriteRegistry } from '../project-type-scope.js';
 import type {
   ProjectCapabilityOverrides,
   ProjectTypeSelection,
@@ -48,6 +49,17 @@ type LegacyBoardOptions = Pick<
   | 'statusOptions'
   | 'lastSyncedAt'
 >;
+
+class ProjectTypeWriteAuthorityError extends ValidationError {
+  readonly status = 403;
+
+  constructor() {
+    super(
+      'Changing the project type or its overrides requires configuration permission.',
+      'VALIDATION_PROJECT_TYPE_AUTHORITY_REQUIRED',
+    );
+  }
+}
 
 export interface ProjectOptions extends SmrtObjectOptions, LegacyBoardOptions {
   title?: string;
@@ -299,14 +311,33 @@ export class Project extends SmrtHierarchical {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
-    const registry = getProjectTypeRegistry(this.tenantId);
-    try {
-      registry.validateSelection(this.getProjectTypeSelection());
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      // An older host may still update the project header when both raw
-      // configuration fields are unchanged. The normal revision guard still
-      // decides whether this write can replace the current row.
+    const registry = getProjectTypeWriteRegistry(this.tenantId);
+    let rejection: ValidationError | undefined;
+    if (registry) {
+      try {
+        registry.validateSelection(this.getProjectTypeSelection());
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        rejection = new WriteInputError(
+          error.message,
+          'VALIDATION_PROJECT_TYPE',
+        );
+      }
+    } else if (
+      this.isPersisted ||
+      this.projectTypeKey !== null ||
+      this.capabilityOverrides !== null
+    ) {
+      rejection = new ProjectTypeWriteAuthorityError();
+    } else {
+      // A header-only create may disambiguate a derived slug, but it may
+      // not adopt a row by natural key and clear existing configuration.
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
+    }
+
+    if (rejection) {
+      // Unbound writers and older hosts may edit a header with unchanged
+      // raw configuration. The revision guard still protects the write.
       const previous =
         this.isPersisted && this.id
           ? await this.getCanonicalPersistedRow({
@@ -319,7 +350,7 @@ export class Project extends SmrtHierarchical {
         previous.project_type_key !== this.projectTypeKey ||
         previous.capability_overrides !== this.capabilityOverrides
       )
-        throw new ValidationError(error.message, 'VALIDATION_PROJECT_TYPE');
+        throw rejection;
     }
     await super.validateBeforeSave();
   }

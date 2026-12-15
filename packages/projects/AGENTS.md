@@ -105,9 +105,9 @@ without REST, MCP, CLI and WebMCP fails `project-questions-surface.test.ts`.
 ## Project types (#6252)
 
 `Project.projectTypeKey` selects a host preset; `kind` classifies the project
-and governance `projectType` names its SMRT class. Project writes validate
-against the tenant-bound registry. Older hosts preserve an existing unknown
-selection on unrelated edits. See [Project types and capabilities](PROJECT_TYPES.md)
+and governance `projectType` names its SMRT class. Configuration changes
+require a host-authorized tenant registry. Header edits preserve the stored
+selection, including an unknown selection. See [Project types and capabilities](PROJECT_TYPES.md)
 for the pure registry entry point, override storage, and operation permissions.
 
 ## Models

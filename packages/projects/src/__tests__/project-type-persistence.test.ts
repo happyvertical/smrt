@@ -1,4 +1,4 @@
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import { APIGenerator, getTestDatabase } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
@@ -17,6 +17,10 @@ import {
 const tenantA = '11111111-1111-4111-8111-111111111111';
 const tenantB = '22222222-2222-4222-8222-222222222222';
 
+const defaultRegistry = createDefaultProjectTypeRegistry();
+const authorityRequired = {
+  code: 'VALIDATION_PROJECT_TYPE_AUTHORITY_REQUIRED',
+};
 const typeKey = 'customer-job';
 const reports = { key: 'reports', permission: 'jobreports.read' };
 const time = { key: 'time', permission: 'jobtime.read' };
@@ -95,11 +99,16 @@ describe.each([
         projectTypeKey: typeKey,
         capabilityOverrides: '{"disable":["reports"]}',
       });
-      const defaultProject = await projects.create({
-        title: 'Default job',
-        kind: 'internal',
-        projectTypeKey: 'job',
-      });
+      const defaultProject = await withProjectTypeRegistry(
+        tenantA,
+        defaultRegistry,
+        () =>
+          projects.create({
+            title: 'Default job',
+            kind: 'internal',
+            projectTypeKey: 'job',
+          }),
+      );
       expect(defaultProject.projectTypeKey).toBe('job');
       expect(defaultProject.kind).toBe('internal');
     });
@@ -107,6 +116,114 @@ describe.each([
     const global = await projects.create({ title: 'Global project' });
     expect(global.projectTypeKey).toBeNull();
     expect(global.capabilityOverrides).toBeNull();
+  });
+
+  it('requires independently authorized configuration through generated REST CRUD', async () => {
+    const handle = new APIGenerator(
+      {
+        basePath: '/api',
+        resolvePrincipal: () => ({
+          authenticated: true,
+          userId: 'editor',
+          tenantId: tenantA,
+          permissions: ['projects.create', 'projects.update'],
+        }),
+      },
+      { db },
+    ).generateHandler();
+    const send = (
+      method: 'POST' | 'PATCH',
+      path: string,
+      body: Record<string, unknown>,
+      canConfigure = false,
+    ) => {
+      const request = new Request(`http://localhost/api/projects${path}`, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return canConfigure
+        ? withProjectTypeRegistry(tenantA, defaultRegistry, () =>
+            handle(request),
+          )
+        : handle(request);
+    };
+
+    await withTenant({ tenantId: tenantA }, async () => {
+      const header = await send('POST', '', { title: 'A regular project' });
+      expect(header.status).toBe(201);
+      const { id, slug } = (await header.json()) as {
+        id: string;
+        slug: string;
+      };
+      const path = `/${id}`;
+      const selection = {
+        projectTypeKey: 'job',
+        capabilityOverrides: '{"disable":["questions"]}',
+      };
+      const denied = await send('PATCH', path, {
+        title: 'Denied edit',
+        ...selection,
+      });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({
+        error: authorityRequired,
+      });
+      expect(await projects.get(id, { cache: false })).toMatchObject({
+        title: 'A regular project',
+        projectTypeKey: null,
+        capabilityOverrides: null,
+      });
+      expect(
+        (await send('POST', '', { title: 'Rejected creation', ...selection }))
+          .status,
+      ).toBe(403);
+      expect(await projects.findByTitle('Rejected creation')).toBeNull();
+      expect((await send('PATCH', path, selection, true)).status).toBe(200);
+      const invalid = await send('PATCH', path, { projectTypeKey: ' ' }, true);
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toMatchObject({
+        error: { code: 'VALIDATION_PROJECT_TYPE' },
+      });
+      expect(
+        (await send('PATCH', path, { title: 'Header edit', ...selection }))
+          .status,
+      ).toBe(200);
+      expect(
+        (
+          await send('PATCH', path, {
+            projectTypeKey: null,
+            capabilityOverrides: null,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await send('PATCH', path, {
+            capabilityOverrides: '{"enable":["questions"]}',
+          })
+        ).status,
+      ).toBe(403);
+      // A derived duplicate remains creatable. An explicit key can still
+      // address the configured row through the owning lookup-and-update path.
+      const duplicate = await send('POST', '', { title: 'A regular project' });
+      expect(duplicate.status).toBe(201);
+      expect(await duplicate.json()).toMatchObject({
+        id: expect.not.stringMatching(id),
+        slug: expect.stringContaining(`${slug}-`),
+        projectTypeKey: null,
+      });
+      await expect(
+        projects.create({ title: 'Explicit collision', slug }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_UNIQUE_CONSTRAINT' });
+      expect(
+        await projects.getOrUpsert({ slug, title: 'Header upsert' }),
+      ).toMatchObject({ id, title: 'Header upsert', ...selection });
+      expect(await projects.get(id, { cache: false })).toMatchObject({
+        title: 'Header upsert',
+        ...selection,
+      });
+    });
   });
 
   it('isolates active tenant catalogs and restores scope after nested and parallel calls', async () => {
@@ -163,7 +280,7 @@ describe.each([
           title: 'Request ended',
           projectTypeKey: typeKey,
         }),
-      ).rejects.toMatchObject({ code: 'VALIDATION_PROJECT_TYPE' });
+      ).rejects.toMatchObject(authorityRequired);
     });
   });
 
@@ -187,7 +304,11 @@ describe.each([
         ),
       ).toEqual({ projectType: null, capabilities: [] });
 
-      const edited = await projects.update(id, { title: 'Older host edit' });
+      const edited = await withProjectTypeRegistry(
+        tenantA,
+        defaultRegistry,
+        () => projects.update(id, { title: 'Older host edit' }),
+      );
       expect(edited).toMatchObject({
         title: 'Older host edit',
         projectTypeKey: typeKey,
@@ -208,14 +329,14 @@ describe.each([
       });
       await expect(
         projects.update(id, { projectTypeKey: 'job' }),
-      ).rejects.toMatchObject({ code: 'VALIDATION_PROJECT_TYPE' });
+      ).rejects.toMatchObject(authorityRequired);
       await expect(
         projects.create({
           title: 'Attempted copy',
           projectTypeKey: typeKey,
           capabilityOverrides: '{"enable":["reports"]}',
         }),
-      ).rejects.toMatchObject({ code: 'VALIDATION_PROJECT_TYPE' });
+      ).rejects.toMatchObject(authorityRequired);
 
       // Simulate malformed historical text. An unrelated header update
       // preserves the bytes, while assigning another invalid override fails.
@@ -229,12 +350,14 @@ describe.each([
       ).toMatchObject({ capabilityOverrides: '[malformed' });
       await expect(
         projects.update(id, { capabilityOverrides: '[changed' }),
-      ).rejects.toMatchObject({ code: 'VALIDATION_PROJECT_TYPE' });
+      ).rejects.toMatchObject(authorityRequired);
       expect(
-        await projects.update(id, {
-          projectTypeKey: 'job',
-          capabilityOverrides: null,
-        }),
+        await withProjectTypeRegistry(tenantA, defaultRegistry, () =>
+          projects.update(id, {
+            projectTypeKey: 'job',
+            capabilityOverrides: null,
+          }),
+        ),
       ).toMatchObject({ projectTypeKey: 'job', capabilityOverrides: null });
     });
   });
@@ -242,11 +365,20 @@ describe.each([
   it('validates bulk writes and rolls the batch back on an unknown key', async () => {
     await withTenant({ tenantId: tenantA }, async () => {
       await expect(
-        projects.createMany([
-          { title: 'Valid peer', projectTypeKey: 'job' },
-          { title: 'Invalid peer', projectTypeKey: typeKey },
-        ]),
+        withProjectTypeRegistry(tenantA, defaultRegistry, () =>
+          projects.createMany([
+            { title: 'Valid peer', projectTypeKey: 'job' },
+            { title: 'Invalid peer', projectTypeKey: typeKey },
+          ]),
+        ),
       ).rejects.toMatchObject({ code: 'VALIDATION_PROJECT_TYPE' });
+      expect(await projects.list()).toEqual([]);
+      await expect(
+        projects.createMany([
+          { title: 'Valid header peer' },
+          { title: 'Unbound peer', projectTypeKey: 'job' },
+        ]),
+      ).rejects.toMatchObject(authorityRequired);
       expect(await projects.list()).toEqual([]);
     });
   });
