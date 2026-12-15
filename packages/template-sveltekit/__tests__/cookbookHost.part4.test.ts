@@ -1645,7 +1645,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     ...cookbook,
     recipes: [...cookbook.recipes, recipe.id],
   };
-  const configure = (version: string) =>
+  const configure = (version: string, setupOperation = 'setMine') =>
     createCookbookHost({
       runtime,
       cli,
@@ -1680,7 +1680,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
           },
         ],
         readOnlyModels: [CUSTOMER, PROFILE, NATIVE_TIMELINE],
-        setupOperations: [{ recipeId: recipe.id, operation: 'setMine' }],
+        setupOperations: [{ recipeId: recipe.id, operation: setupOperation }],
         references: {
           [NATIVE_TIMELINE]: {
             labelField: 'label',
@@ -1950,7 +1950,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   const preview = await review.json();
   expect(review.status, JSON.stringify(preview)).toBe(200);
   expect(preview.approval.operations).toMatchObject([
-    { recipeId: recipe.id, operations: ['get', 'setMine'] },
+    { recipeId: recipe.id, operations: ['get'] },
   ]);
   expect(
     (
@@ -1973,11 +1973,44 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     json(await host.load(e)),
   );
   expect(layout.status).toBe(200);
+  const assistantTools = (await layout.json()).assistantToolCatalog.map(
+    (tool: { definition: { name: string } }) => tool.definition.name,
+  );
+  expect(assistantTools).toContain('language_settings_get');
+  expect(assistantTools).not.toContain('language_settings_set_mine');
+  const directSetup = await sessionRequest(
+    '/api/recipes/language-settings/mine',
+    'POST',
+    { locale: null },
+    (e) => host.recipeSurfaces?.rest(e),
+  );
+  expect([403, 404]).toContain(directSetup.status);
+  const mcpSetup = await mcp('tools/call', {
+    name: 'language_settings_set_mine',
+    arguments: { locale: null },
+  });
+  expect(mcpSetup.body.error || mcpSetup.body.result?.isError).toBeTruthy();
+  expect(await languageRow()).toEqual([
+    { value: JSON.stringify({ defaultLocale: 'en', enabledLocales: ['en'] }) },
+  ]);
+  const newSetup = { ...setupInput, input: { locale: null } };
+  const afterApprovalSetupReview = await setup({
+    ...newSetup,
+    action: 'preview',
+  });
+  expect(afterApprovalSetupReview.status).toBe(200);
+  const reviewedAfterApproval = await afterApprovalSetupReview.json();
+  const confirmedAfterApproval = await setup({
+    ...newSetup,
+    action: 'approve',
+    revision: reviewedAfterApproval.revision,
+    digest: reviewedAfterApproval.digest,
+  });
   expect(
-    (await layout.json()).assistantToolCatalog.map(
-      (tool: { definition: { name: string } }) => tool.definition.name,
-    ),
-  ).toContain('language_settings_get');
+    confirmedAfterApproval.status,
+    await confirmedAfterApproval.text(),
+  ).toBe(200);
+  expect(await languageRow()).toEqual([]);
   const native = host.recipeSurfaces;
   if (!native) throw new Error('Expected native recipe surface');
   const denied = await native.allowed({
@@ -2053,6 +2086,9 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   expect(listed.some(({ name }) => name === 'language_settings_get')).toBe(
     true,
   );
+  expect(listed.some(({ name }) => name === 'language_settings_set_mine')).toBe(
+    false,
+  );
   expect(listed.some(({ name }) => name.startsWith('customer_'))).toBe(false);
 
   await state.refresh(tenantId);
@@ -2117,4 +2153,5 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   );
   expect((await rest()).status).toBe(404);
   expect((await state.nativeState(tenantId))?.approval).toBeUndefined();
+  expect(() => configure('1.0.1', 'not-installed')).toThrow(/setup operation/i);
 });

@@ -808,6 +808,8 @@ cookbook revision. Repeat those arguments with `action: 'approve'`, the digest
 and the revision. The selected operation also requires its existing package
 permission in the direct human owner session and in the live tenant role.
 The host checks the review and runs the package write and its audit in one
-SQLite transaction. Setup approval applies only to that call. Ordinary recipe
-REST, server, assistant, and MCP operations continue to use the tenant's
-durably approved bindings.
+SQLite transaction. Setup approval applies only to that call. A nominated
+setup operation is reserved for this route, including after full cookbook
+approval. Ordinary recipe REST, server, assistant, MCP and delegated operations
+use the tenant's durably approved bindings. An existing approval that included
+a newly reserved operation needs fresh review.

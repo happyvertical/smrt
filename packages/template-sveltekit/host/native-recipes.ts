@@ -43,11 +43,13 @@ export type NativeRecipeSettings = Record<
   Record<string, Record<string, unknown>>
 >;
 
+type SetupOperation = { recipeId: string; operation: string };
+
 /** A static, manifest-verified package registry supplied by the compiled host. */
 export interface NativeCookbookRecipeOptions {
   providers: readonly RecipeSurfaceProvider[];
-  /** Package writes an owner may separately review before approving a complete cookbook. */
-  setupOperations?: readonly { recipeId: string; operation: string }[];
+  /** Package writes used exclusively through a separate owner-reviewed setup. */
+  setupOperations?: readonly SetupOperation[];
   installed: readonly InstalledRecipeRelationships[];
   authorizeBinding?: (
     candidate: ResolvedRecipeBinding,
@@ -164,6 +166,23 @@ export function createNativeCookbookRecipes(options: {
       provider,
     ]),
   );
+  const setupOperations = (installed.setupOperations ?? []).map((setup) => {
+    const provider = byRecipe.get(setup.recipeId);
+    if (
+      !provider?.operations.includes(setup.operation) ||
+      !provider.registration?.operations.some(
+        ({ name }) => name === setup.operation,
+      )
+    )
+      throw new Error(
+        'A native setup operation must match its installed provider.',
+      );
+    return { ...setup };
+  });
+  const isSetup = (recipeId: string, operation: string) =>
+    setupOperations.some(
+      (entry) => entry.recipeId === recipeId && entry.operation === operation,
+    );
 
   async function relationshipInput(
     tenantId: string,
@@ -207,6 +226,7 @@ export function createNativeCookbookRecipes(options: {
       choices?: readonly RecipeRelationshipSelection[];
       selections?: readonly RecipeRelationshipSelection[];
     },
+    setup?: SetupOperation,
   ) {
     const active = new Set(input.cookbook.recipes);
     const mounted = new Set(input.scope.modelIds);
@@ -255,14 +275,21 @@ export function createNativeCookbookRecipes(options: {
             },
           ],
         };
-      operations.push({
-        recipeId: identity.recipeId,
-        packageName: identity.packageName,
-        offerId: identity.offerId,
-        contractId: identity.interface,
-        contractVersion: identity.version,
-        operations: [...provider.operations].sort(),
-      });
+      const admitted = provider.operations.filter((operation) =>
+        setup
+          ? setup.recipeId === identity.recipeId &&
+            setup.operation === operation
+          : !isSetup(identity.recipeId, operation),
+      );
+      if (admitted.length)
+        operations.push({
+          recipeId: identity.recipeId,
+          packageName: identity.packageName,
+          offerId: identity.offerId,
+          contractId: identity.interface,
+          contractVersion: identity.version,
+          operations: admitted.sort(),
+        });
     }
     for (const [recipeId, bindings] of Object.entries(settings))
       for (const bindingId of Object.keys(bindings))
@@ -291,7 +318,24 @@ export function createNativeCookbookRecipes(options: {
       authority: {
         operations,
         selections: result.plan.selections,
-        delegations: recipeTransactionDelegations(result.plan),
+        delegations: setup
+          ? []
+          : recipeTransactionDelegations(result.plan).filter((delegation) => {
+              if (isSetup(delegation.recipeId, delegation.sourceOperation))
+                return false;
+              const binding = result.plan.bindings.find(
+                ({ consumer, binding }) =>
+                  consumer.id === delegation.recipeId &&
+                  binding.id === delegation.bindingId,
+              );
+              return (
+                !!binding &&
+                !isSetup(
+                  binding.provider.identity.recipeId,
+                  binding.operations[delegation.operation],
+                )
+              );
+            }),
         settings,
       } satisfies NativeRecipeAuthority,
     };
@@ -414,7 +458,7 @@ export function createNativeCookbookRecipes(options: {
     approval: ApprovedRecipeSurface;
   }>();
   const setupReviewKey = randomBytes(32);
-  const setupMount = installed.setupOperations?.length
+  const setupMount = setupOperations.length
     ? createRecipeSurfaceMount(
         {
           databaseConfig: () => setupGrant.getStore()?.database,
@@ -422,7 +466,7 @@ export function createNativeCookbookRecipes(options: {
         },
         {
           providers: installed.providers.filter(({ surface }) =>
-            installed.setupOperations?.some(
+            setupOperations.some(
               ({ recipeId }) => surface.recipeId === recipeId,
             ),
           ),
@@ -475,6 +519,7 @@ export function createNativeCookbookRecipes(options: {
       await relationshipInput(tenantId, setupCatalog, cookbook, {}, database),
       {},
       {},
+      { recipeId, operation: operationName },
     );
     if (!resolved.ok) return null;
     const approved = resolved.authority.operations.find(
@@ -671,12 +716,7 @@ export function createNativeCookbookRecipes(options: {
       )
         return json({ code: 'invalid_request' }, 400);
       const { recipeId, operation, input, action, revision, digest } = body;
-      if (
-        !installed.setupOperations?.some(
-          (entry) =>
-            entry.recipeId === recipeId && entry.operation === operation,
-        )
-      )
+      if (!isSetup(recipeId, operation))
         return json({ code: 'not_found' }, 404);
 
       try {
