@@ -246,12 +246,20 @@ calculates line amounts and the subtotal from the saved quantities and unit
 prices. Enter the document total and any applicable tax or discount on the
 header.
 
-From a complete saved sale, choose **Prepare invoice** to review the sale and
-enter missing invoice facts. The print preview takes its items and prices
-from that sale and calculates their exact subtotal. Enter tax and discount
-to include them in the preview total. The preview keeps entered details for
-the page visit. Use the separate invoice editor to keep a draft as an app
-record.
+Owners can choose **Prepare invoice** on a complete saved sale. Review the
+buyer, confirmed business defaults, and any dates, terms, or adjustments that
+apply. **Save draft invoice** copies the sale’s exact quantities, units, item
+prices, and source links into a compatible invoice and opens the saved record.
+To link a customer, choose the record explicitly or use the sale’s existing
+relationship when it points to the same customer table. Enter a billing
+address when needed. A blank tax or discount stays unknown, and zero records
+that an adjustment does not apply. **Preview draft invoice** uses the current
+form for printing and remains available while you add an invoice template.
+
+For a purchase order, choose a supplier in the draft form or start from the
+supplier’s linked purchase orders. Confirmed organization details fill the
+matching editable fields. Enter the dates and the purchase items for this
+order.
 
 ## Settings
 

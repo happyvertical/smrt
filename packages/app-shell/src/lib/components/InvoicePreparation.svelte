@@ -11,6 +11,12 @@ import {
   formatTransactionMoney,
   type TransactionPaper,
 } from '#lib/ui/transaction-print.js';
+import { goto } from '$app/navigation';
+import {
+  documentDueDate,
+  type InvoiceDraftFields,
+} from '../../engine/transaction-draft-fields.ts';
+import type { InvoiceDraftDescription } from '../../engine/transaction-drafts.ts';
 import { M } from '../../i18n/messages.js';
 import TransactionPrint from './TransactionPrint.svelte';
 
@@ -20,26 +26,82 @@ let {
   backHref,
   invoices,
   templateName,
+  attemptId,
 }: {
   sale: TransactionDocument;
   paper: TransactionPaper;
   backHref: string;
-  invoices: { model: string; label: string }[];
+  invoices: ({ model: string; label: string } & Omit<
+    InvoiceDraftDescription,
+    'review'
+  >)[];
   templateName: string | null;
+  attemptId: string | null;
 } = $props();
 
 const i18n = useI18n();
 const { t } = i18n;
 let activePaper = $state(untrack(() => paper));
-let facts = $state<InvoiceDraftFacts>(
-  untrack(() => ({ counterparty: sale.header.counterparty ?? '' })),
+let target = $state(untrack(() => invoices[0]?.model ?? ''));
+const destination = $derived(
+  invoices.find((invoice) => invoice.model === target),
 );
+type DraftOption = Omit<InvoiceDraftDescription, 'review'>;
+const defaults = (option: DraftOption | undefined) => ({
+  counterparty: sale.header.counterparty ?? '',
+  ...option?.defaults,
+});
+let facts = $state<InvoiceDraftFacts & InvoiceDraftFields>(
+  untrack(() => defaults(destination)),
+);
+let dueEdited = $state(false);
+const dueDate = $derived(
+  dueEdited ? facts.dueDate : documentDueDate(facts.date, destination?.dueDays),
+);
+const selectedBuyer = $derived(
+  destination?.customerOptions?.find(({ id }) => id === facts.counterpartyId)
+    ?.label,
+);
+const taxRate = $derived(
+  destination?.taxRate === undefined
+    ? undefined
+    : new Intl.NumberFormat(i18n.locale, {
+        style: 'percent',
+        maximumFractionDigits: 2,
+      }).format(destination.taxRate / 10000),
+);
+let saving = $state(false);
+let saveProblem = $state<'failed' | 'stale'>();
+function chooseDestination(model: string) {
+  target = model;
+  facts = defaults(invoices.find((invoice) => invoice.model === model));
+  dueEdited = false;
+  submitted = false;
+  saveProblem = undefined;
+}
 let preview = $state(false);
 let submitted = $state(false);
 let heading: HTMLHeadingElement | undefined = $state();
 let previewRegion: HTMLDivElement | undefined = $state();
 const prepared = $derived(
-  prepareInvoiceDraft(sale, facts, t(M['app_shell.invoice_preparation.draft'])),
+  prepareInvoiceDraft(
+    sale,
+    {
+      organization: facts.organization,
+      organizationAddress: facts.organizationAddress,
+      counterparty: destination?.counterpartyModel
+        ? (selectedBuyer ?? destination.buyerLabel)
+        : facts.counterparty,
+      counterpartyAddress: facts.counterpartyAddress,
+      reference: facts.reference,
+      date: facts.date,
+      dueDate,
+      terms: facts.terms,
+      tax: facts.tax,
+      discount: facts.discount,
+    },
+    t(M['app_shell.invoice_preparation.draft']),
+  ),
 );
 const itemSubtotal = $derived(
   prepareInvoiceDraft(sale, {}, '').document?.totals.subtotal,
@@ -123,6 +185,58 @@ async function openPreview(event: SubmitEvent) {
   previewRegion?.focus();
 }
 
+async function saveDraft() {
+  submitted = true;
+  saveProblem = undefined;
+  if (!destination || !attemptId || !prepared.document || saving) return;
+  saving = true;
+  const { revision, fields } = destination;
+  const model = destination.model;
+  const values = { ...facts, dueDate };
+  const submittedFacts: InvoiceDraftFields = {};
+  for (const field of fields) {
+    const value = values[field];
+    if (value !== undefined) submittedFacts[field] = value;
+  }
+  try {
+    const response = await fetch(
+      `/api/shell/invoice-drafts/${encodeURIComponent(sale.model)}/${encodeURIComponent(sale.id)}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          targetModel: model,
+          expectedRevision: revision,
+          attemptId,
+          facts: submittedFacts,
+        }),
+      },
+    );
+    if (!response.ok) {
+      saveProblem = response.status === 409 ? 'stale' : 'failed';
+      return;
+    }
+    const result = await response.json();
+    if (
+      result.model !== model ||
+      typeof result.id !== 'string' ||
+      !/^[A-Za-z0-9_.:-]{1,128}$/.test(result.id) ||
+      ['.', '..', 'new'].includes(result.id)
+    ) {
+      saveProblem = 'failed';
+      return;
+    }
+    const search = new URL(backHref, location.origin).search;
+    await goto(
+      `${modelHref(result.model)}/${encodeURIComponent(result.id)}${search}`,
+    );
+  } catch {
+    saveProblem = 'failed';
+  } finally {
+    saving = false;
+  }
+}
+
 async function editDraft() {
   preview = false;
   await tick();
@@ -153,7 +267,7 @@ async function editDraft() {
       <a href={backHref}>{t(M['app_shell.invoice_preparation.back_to_sale'])}</a>
       <header>
         <h1 bind:this={heading} tabindex="-1">{t(M['app_shell.invoice_preparation.title'])}</h1>
-        <p>{t(M['app_shell.invoice_preparation.review_fields'])}</p>
+        <p>{t(destination ? M['app_shell.invoice_preparation.review_saved'] : M['app_shell.invoice_preparation.review_fields'])}</p>
       </header>
       <div class="smrt-app-shell__invoice-preparation__card">
         <h2>{sale.title}</h2>
@@ -171,26 +285,56 @@ async function editDraft() {
       </div>
       <form class="smrt-app-shell__invoice-preparation__card" onsubmit={openPreview}>
         <h2>{t(M['app_shell.invoice_preparation.review_title'])}</h2>
+        {#if invoices.length > 1}
+          <div class="smrt-app-shell__invoice-preparation__field">
+            <label for="invoice-destination">{t(M['app_shell.invoice_preparation.destination'])}</label>
+            <select id="invoice-destination" value={target} disabled={saving} onchange={(event) => chooseDestination(event.currentTarget.value)}>
+              {#each invoices as invoice (invoice.model)}
+                <option value={invoice.model}>{invoice.label}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
         {#if sourceAmount}
           <p id="invoice-draft-amount-help">{t(M['app_shell.invoice_preparation.amount_help'], { currency: sourceAmount.currency })}</p>
         {/if}
         <div class="smrt-app-shell__invoice-preparation__fields">
-          {#each fields as field (field.key)}
+          {#if destination?.counterpartyModel && destination.customerOptions?.length}
+            <div class="smrt-app-shell__invoice-preparation__field">
+              <label for="invoice-draft-customer">{t(M['app_shell.invoice_preparation.customer'])}</label>
+              <select id="invoice-draft-customer" bind:value={facts.counterpartyId} disabled={saving}>
+                <option value="">{t(M['app_shell.invoice_preparation.no_customer_link'])}</option>
+                {#each destination.customerOptions as customer (customer.id)}
+                  <option value={customer.id}>{customer.label}</option>
+                {/each}
+              </select>
+            </div>
+          {/if}
+          {#each fields.filter(({ key }) => !destination || (key !== 'reference' && destination.fields.includes(key))) as field (field.key)}
             <div class="smrt-app-shell__invoice-preparation__field">
               <label for={`invoice-draft-${field.id}`}>{t(field.message)}</label>
               {#if field.type === 'textarea'}
-                <textarea id={`invoice-draft-${field.id}`} rows="2" maxlength="500" bind:value={facts[field.key]}></textarea>
+                <textarea id={`invoice-draft-${field.id}`} rows="2" maxlength="500" disabled={saving} bind:value={facts[field.key]}></textarea>
+              {:else if field.key === 'dueDate'}
+                <input id={`invoice-draft-${field.id}`} type="date" value={dueDate ?? ''} disabled={saving} oninput={(event) => {
+                  dueEdited = true;
+                  facts.dueDate = event.currentTarget.value;
+                }} />
               {:else if field.type === 'date'}
-                <input id={`invoice-draft-${field.id}`} type="date" bind:value={facts[field.key]} />
+                <input id={`invoice-draft-${field.id}`} type="date" disabled={saving} bind:value={facts[field.key]} />
               {:else}
                 <input
                   id={`invoice-draft-${field.id}`}
                   type="text"
+                  disabled={saving}
                   inputmode={field.type === 'decimal' ? 'decimal' : undefined}
                   maxlength={field.type === 'decimal' ? 24 : 200}
                   aria-describedby={field.type === 'decimal' ? 'invoice-draft-amount-help' : undefined}
                   bind:value={facts[field.key]}
                 />
+              {/if}
+              {#if field.key === 'tax' && taxRate !== undefined}
+                <small>{t(M['app_shell.invoice_preparation.tax_basis'], { rate: taxRate })}</small>
               {/if}
             </div>
           {/each}
@@ -198,19 +342,21 @@ async function editDraft() {
         {#if submitted && prepared.problem}
           <p role="alert">{t(problemKeys[prepared.problem])}</p>
         {/if}
-        <button type="submit" class="smrt-app-shell__invoice-preparation__submit">{t(M['app_shell.invoice_preparation.preview'])}</button>
-        <p>{t(M['app_shell.invoice_preparation.unsaved_preview'])}</p>
+        {#if saveProblem}
+          <p role="alert">{t(saveProblem === 'stale' ? M['app_shell.invoice_preparation.save_stale'] : M['app_shell.invoice_preparation.save_failed'])}</p>
+        {/if}
+        {#if destination}
+          <button type="button" class="smrt-app-shell__invoice-preparation__submit" disabled={saving} onclick={saveDraft}>
+            {t(saving ? M['app_shell.invoice_preparation.saving'] : M['app_shell.invoice_preparation.save'])}
+          </button>
+        {/if}
+        <button type="submit" class="smrt-app-shell__invoice-preparation__submit" disabled={saving}>{t(M['app_shell.invoice_preparation.preview'])}</button>
+        {#if !destination}<p>{t(M['app_shell.invoice_preparation.unsaved_preview'])}</p>{/if}
       </form>
+      {#if !destination}
       <section class="smrt-app-shell__invoice-preparation__card">
         <h2>{t(M['app_shell.invoice_preparation.keep_records'])}</h2>
-        {#if invoices.length}
-          <p>{t(M['app_shell.invoice_preparation.transfer'])}</p>
-          {#each invoices as invoice (invoice.model)}
-            <a class="smrt-app-shell__invoice-preparation__link" href={`${modelHref(invoice.model)}/new`}>
-              {invoices.length === 1 ? t(M['app_shell.document_draft.invoice']) : invoice.label}
-            </a>
-          {/each}
-        {:else if templateName}
+        {#if templateName}
           <p>{t(M['app_shell.invoice_preparation.add_template'], { template: templateName })}</p>
           <a href="/templates">{t(M['app_shell.invoice_preparation.templates'])}</a>
         {:else}
@@ -221,6 +367,7 @@ async function editDraft() {
           </p>
         {/if}
       </section>
+      {/if}
     </div>
   </main>
 {/if}
@@ -265,7 +412,7 @@ async function editDraft() {
   .smrt-app-shell__invoice-preparation__field label {
     display: block;
   }
-  .smrt-app-shell__invoice-preparation__field :is(input, textarea) {
+  .smrt-app-shell__invoice-preparation__field :is(input, textarea, select) {
     inline-size: 100%;
     min-block-size: max(var(--smrt-control-height, 2.5rem), var(--smrt-touch-target-min, 2.75rem));
     padding: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
@@ -279,9 +426,6 @@ async function editDraft() {
     margin-block: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
     padding: var(--smrt-spacing-sm, 0.5rem) var(--smrt-spacing-md, 0.75rem);
     cursor: pointer;
-  }
-  .smrt-app-shell__invoice-preparation__link + .smrt-app-shell__invoice-preparation__link {
-    margin-inline-start: var(--smrt-spacing-md, 0.75rem);
   }
   @media (max-width: 30rem) {
     .smrt-app-shell__invoice-preparation__fields {
@@ -320,7 +464,7 @@ async function editDraft() {
   .smrt-app-shell__invoice-preparation__field label {
     font-weight: 600;
   }
-  .smrt-app-shell__invoice-preparation__field :is(input, textarea) {
+  .smrt-app-shell__invoice-preparation__field :is(input, textarea, select) {
     border: thin solid var(--smrt-color-outline, GrayText);
     border-radius: var(--smrt-radius-sm, 0.25rem);
     background: var(--smrt-color-surface, Field);

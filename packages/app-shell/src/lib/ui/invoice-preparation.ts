@@ -1,3 +1,4 @@
+import { documentDate } from '../../engine/transaction-draft-fields.ts';
 import { inputToMinor } from './money.ts';
 import type { TransactionDocument } from './transaction-document.ts';
 
@@ -6,15 +7,6 @@ export type InvoiceDraftFacts = Omit<Header, 'status'> & {
   tax?: string;
   discount?: string;
 };
-
-function canonicalDate(value: string) {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    Number.isFinite(parsed.valueOf()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-}
 
 /** Reuse the verified line amounts and accept only owner-entered invoice facts. */
 export function prepareInvoiceDraft(
@@ -45,8 +37,8 @@ export function prepareInvoiceDraft(
   const date = header.date?.trim();
   const due = header.dueDate?.trim();
   if (
-    (date && !canonicalDate(date)) ||
-    (due && !canonicalDate(due)) ||
+    (date && !documentDate(date)) ||
+    (due && !documentDate(due)) ||
     (date && due && due < date)
   )
     return { problem: 'date' } as const;

@@ -120,5 +120,9 @@ it('prepares invoice only from an owner-authorized printable sale', async () => 
   await expect(load(event as never)).resolves.toMatchObject({
     draftInvoice: { sale, invoices: [], templateName: null },
   });
-  expect(service.options).toHaveBeenCalledExactlyOnceWith({ models: {} }, sale);
+  expect(service.options).toHaveBeenCalledExactlyOnceWith(
+    runtime,
+    owner.principal,
+    sale,
+  );
 });

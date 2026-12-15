@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { hostFor } from '#lib/server/host.js';
 import { callerOf, loadError } from '#lib/server/http.js';
 import { documentDrafts } from '#lib/ui/document-drafts.js';
 import { DEPENDS } from '#lib/ui/events.js';
@@ -10,11 +11,12 @@ import {
 } from '#lib/ui/load.js';
 import { modelHref } from '#lib/ui/menu.js';
 import { parseLinkParam } from '#lib/ui/related.js';
+import { purchaseOrderDraftDefaults } from '../../../../engine/transaction-drafts.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
   // The owner, or staff: the record route re-checks every write per model.
-  await callerOf(event).catch((cause) => loadError(cause, event));
+  const who = await callerOf(event).catch((cause) => loadError(cause, event));
   const { params, parent, depends, fetch, url } = event;
   depends(DEPENDS.records);
   const description = needOwner((await parent()).description);
@@ -26,6 +28,10 @@ export const load: PageServerLoad = async (event) => {
   const draft = documentDrafts(description).find(
     (document) => document.model === params.model,
   );
+  const defaults =
+    draft?.kind === 'purchase-order' && who.kind === 'owner'
+      ? purchaseOrderDraftDefaults((await hostFor('live')).def, params.model)
+      : {};
   const posting = description.salePosting;
   const sale = posting?.sale.model === params.model;
   const saleOwner = sale && description.mode === 'live' && !description.staff;
@@ -52,6 +58,7 @@ export const load: PageServerLoad = async (event) => {
     model: params.model,
     documentDraft: draft?.label ?? null,
     prefill: {
+      ...defaults,
       ...draft?.prefill,
       ...(link ? { [link.field]: link.id } : {}),
     },

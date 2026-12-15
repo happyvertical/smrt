@@ -58,10 +58,10 @@ export const load: PageServerLoad = async (event) => {
   const a4 = `${recordPath}/print?${search}`;
   search.set('paper', 'letter');
   const draftInvoice =
-    draft === 'invoice'
+    draft === 'invoice' && who.kind === 'owner'
       ? {
           sale: document,
-          ...(await readInvoiceDraftOptions(host.describe(), document)),
+          ...(await readInvoiceDraftOptions(host, who.principal, document)),
         }
       : null;
   return {
