@@ -262,6 +262,12 @@ if (!isMainThread && workerData?.appWorker) {
           ? { code: 'forbidden' as const }
           : {}),
         ...(e instanceof AppLimitError ? { limit: limitOf(e) } : {}),
+        ...(op === 'createInvoiceDraft' &&
+        e instanceof EngineError &&
+        e.code === 'refused' &&
+        e.details?.reason === 'invoice-origin-removed'
+          ? { draftOriginRemoved: true as const }
+          : {}),
         ...(RuntimeReportError && e instanceof RuntimeReportError
           ? {
               reportError: {

@@ -182,6 +182,8 @@ export type WorkerReply =
       busy?: true;
       /** The executor outside the process could not run the method: nothing ran or was written. */
       unavailable?: true;
+      /** The reviewed invoice is gone. The UI must review before saving again. */
+      draftOriginRemoved?: true;
       /** Set only on a cap refusal (#5198). */
       limit?: LimitInfo;
       reportError?: {

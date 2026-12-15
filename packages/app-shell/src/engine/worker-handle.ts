@@ -52,7 +52,7 @@ export class AppCallError extends Error {
   readonly stale: boolean;
   /** Set when the worker refused the caller (#5188). */
   readonly code?: 'unauthorized' | 'forbidden';
-  /** A cap refusal's details (`code: 'app_limit'` and the numbers), else undefined. */
+  /** Allowlisted context for cap and invoice draft refusals. */
   readonly details?: Record<string, unknown>;
   constructor(
     message: string,
@@ -544,7 +544,11 @@ export class AppWorker {
           r.error,
           r.user,
           r.stale === true,
-          r.limit ? limitDetails(r.limit) : undefined,
+          r.limit
+            ? limitDetails(r.limit)
+            : r.draftOriginRemoved
+              ? { reason: 'invoice-origin-removed' }
+              : undefined,
           r.code,
         ),
       );
