@@ -516,5 +516,13 @@ describe('authorized transaction document', () => {
       issues: ['total-unavailable'],
       printable: false,
     });
+
+    host.def.transactionViewDisabled = ['Consignment'];
+    host.get.mockClear();
+    expect(await read()).toBeNull();
+    expect(host.get).not.toHaveBeenCalled();
+    delete host.def.transactionViewDisabled;
+    host.getSalePostingState.mockResolvedValue('historical');
+    expect(await read()).toMatchObject({ kind: 'sale', printable: true });
   });
 });

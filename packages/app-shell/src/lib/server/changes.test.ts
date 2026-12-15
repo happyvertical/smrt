@@ -30,6 +30,7 @@ import {
   previewChanges,
   removeChangeCard,
   removeDependentCards,
+  requestApply,
   restoreChangeCard,
   restoreDiscardedChanges,
   runChecksFor,
@@ -313,6 +314,78 @@ describe('remove, put back, quick edit', () => {
       ),
     ).rejects.toThrow(/another window/);
   });
+});
+
+it('keeps the transaction roles in a rebuilt card and the actual Apply approval', async () => {
+  const rate = { type: 'money', money: { currency: 'CAD', scale: 2 } } as const;
+  await liveDo({
+    type: 'defineModel',
+    name: 'ReviewInvoice',
+    label: 'Review Invoices',
+  });
+  await liveDo({
+    type: 'defineModel',
+    name: 'ReviewLine',
+    label: 'Review Lines',
+    fields: {
+      invoice: {
+        type: 'reference',
+        ref: 'ReviewInvoice',
+        label: 'Invoice link',
+      },
+      item: { type: 'text' },
+      units: { type: 'integer', label: 'Units sold' },
+      rate: { ...rate, label: 'Unit rate' },
+    },
+  });
+  const definition = {
+    kind: 'invoice',
+    model: 'ReviewInvoice',
+    header: {},
+    lines: {
+      model: 'ReviewLine',
+      parentField: 'invoice',
+      subject: 'item',
+      quantity: 'units',
+      unitPrice: 'rate',
+    },
+  } as const;
+  await liveDo({ type: 'defineTransaction', definition });
+  await asOwner(() => addField('transactionReviewScratch'));
+  await asOwner(() =>
+    runCommand(
+      {
+        type: 'defineTransaction',
+        definition: { ...definition, kind: 'order' },
+      },
+      h.owner,
+    ),
+  );
+  await asOwner(() =>
+    runCommand({ type: 'removeTransaction', model: 'ReviewInvoice' }, h.owner),
+  );
+
+  const original = await state();
+  await asOwner(() => removeChangeCard(original.cards[0].id));
+  const rebuilt = await state();
+  const details = [
+    'Set up the transaction view for Review Invoices using Review Lines, linked by Invoice link, with Units sold and Unit rate for line amounts',
+    'Remove the transaction view for Review Invoices linked to Review Lines by Invoice link, using Units sold and Unit rate for line amounts. Keep the saved records.',
+  ];
+  expect(
+    rebuilt.cards
+      .filter((card) => card.status === 'active')
+      .map((card) => card.summary),
+  ).toEqual(details);
+  const live = await getHost();
+  expect(live.def.transactions).toContainEqual(definition);
+  const approved = await asOwner(() =>
+    requestApply(rebuilt.digest, h.owner.id),
+  );
+  expect(approved.preview).toMatchObject({ changes: details });
+  await asOwner(() => applyOwnBatch(rebuilt.digest));
+  expect(live.def.transactions).toBeUndefined();
+  expect(live.def.transactionViewDisabled).toEqual(['ReviewInvoice']);
 });
 
 describe('apply and undo', () => {

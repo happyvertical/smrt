@@ -200,7 +200,7 @@ describe.skipIf(onPglite)('local sale posting', () => {
     await expect(execute({ type: 'undo' })).rejects.toThrow(
       /cannot change after a sale is posted/,
     );
-    await execute({
+    const defineTransaction = {
       type: 'defineTransaction',
       definition: {
         kind: 'sale',
@@ -214,14 +214,29 @@ describe.skipIf(onPglite)('local sale posting', () => {
           unitPrice: 'unitPrice',
         },
       },
-    });
+    } as const;
+    await execute(defineTransaction);
     await execute({ type: 'removeTransaction', model: 'Sale' });
+    await host.close();
+    host = await AppHost.open(dir, { store });
     expect(host.describe().transactions).toBeUndefined();
+    expect(host.def.transactionViewDisabled).toEqual(['Sale']);
     await expect(
       host.update(owner(), 'SaleLine', lines[0], { quantity: 9 }),
     ).rejects.toThrow();
     expect(host.describe().salePosting).toEqual(binding);
     expect(await stock(a)).toBe(8);
+    await execute({ type: 'undo' });
+    expect(host.describe().transactions).toEqual([
+      defineTransaction.definition,
+    ]);
+    expect(host.def.transactionViewDisabled).toBeUndefined();
+    await execute({ type: 'removeTransaction', model: 'Sale' });
+    await execute(defineTransaction);
+    expect(host.def.transactionViewDisabled).toBeUndefined();
+    expect(host.describe().transactions).toEqual([
+      defineTransaction.definition,
+    ]);
   });
 
   it('refuses invalid numerics, shortage, concurrent oversell and non-owner access', async () => {

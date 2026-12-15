@@ -132,6 +132,12 @@ export const M = defineMessages({
     'Set up Home tasks and navigation',
   'app_shell.command_summary.remove_transaction':
     'Remove the transaction view for {modelName}',
+  'app_shell.command_summary.define_transaction':
+    'Set up the transaction view for {modelName}',
+  'app_shell.command_summary.define_transaction_roles':
+    'Set up the transaction view for {modelName} using {lineModel}, linked by {parentField}, with {quantity} and {unitPrice} for line amounts',
+  'app_shell.command_summary.remove_transaction_roles':
+    'Remove the transaction view for {modelName} linked to {lineModel} by {parentField}, using {quantity} and {unitPrice} for line amounts. Keep the saved records.',
   'app_shell.reducer.removing_transaction': 'Removing a transaction view',
   'app_shell.document_draft.invoice': 'Draft invoice',
   'app_shell.document_draft.purchase_order': 'Draft purchase order',

@@ -1184,6 +1184,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Clean up older changes',
     },
     {
+      key: 'app_shell.command_summary.define_transaction',
+      locale: 'en',
+      template: 'Set up the transaction view for {modelName}',
+    },
+    {
+      key: 'app_shell.command_summary.define_transaction_roles',
+      locale: 'en',
+      template:
+        'Set up the transaction view for {modelName} using {lineModel}, linked by {parentField}, with {quantity} and {unitPrice} for line amounts',
+    },
+    {
       key: 'app_shell.command_summary.enable_recipe_af7384',
       locale: 'en',
       template: 'Enable recipe: {value1}',
@@ -1282,6 +1293,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.command_summary.remove_transaction',
       locale: 'en',
       template: 'Remove the transaction view for {modelName}',
+    },
+    {
+      key: 'app_shell.command_summary.remove_transaction_roles',
+      locale: 'en',
+      template:
+        'Remove the transaction view for {modelName} linked to {lineModel} by {parentField}, using {quantity} and {unitPrice} for line amounts. Keep the saved records.',
     },
     {
       key: 'app_shell.command_summary.removed_4118fb',

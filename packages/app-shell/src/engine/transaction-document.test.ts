@@ -129,6 +129,59 @@ it('validates only explicit visible fields and compatible money on distinct mode
   }
 });
 
+it('validates disabled view markers and removes them when their model is removed', async () => {
+  for (const invalid of ['Dispatch', ['Missing'], ['Dispatch', 'Dispatch']])
+    expect(
+      validate({ ...legacy, transactionViewDisabled: invalid }).join(),
+    ).toContain('distinct generated model names');
+  expect(
+    validate({
+      ...legacy,
+      transactions: [binding],
+      transactionViewDisabled: ['Dispatch'],
+    }).join(),
+  ).toContain('both enabled and disabled');
+  await withApp(async (host) => {
+    const actor = hostOwner(host);
+    await host.execute(actor, define, author);
+    await host.execute(
+      actor,
+      { type: 'removeTransaction', model: 'Dispatch' },
+      author,
+    );
+    expect(host.def.transactionViewDisabled).toEqual(['Dispatch']);
+    await host.execute(actor, { type: 'removeModel', model: 'Detail' }, author);
+    await host.execute(
+      actor,
+      { type: 'removeModel', model: 'Dispatch' },
+      author,
+    );
+    expect(host.def.transactionViewDisabled).toBeUndefined();
+    await host.execute(actor, { type: 'undo' }, author);
+    expect(host.def.transactionViewDisabled).toEqual(['Dispatch']);
+  });
+});
+
+it('allows a compatible bound quantity conversion and explains an invalid conversion', async () => {
+  await withApp(async (host) => {
+    const actor = hostOwner(host);
+    await host.execute(actor, define, author);
+    const command = {
+      type: 'changeFieldType',
+      model: 'Detail',
+      field: 'count',
+    } as const;
+    await expect(
+      host.execute(actor, { ...command, to: { type: 'text' } }, author),
+    ).rejects.toThrow(
+      /transaction view for Dispatch: Detail.count must be a visible number or integer field for quantity/,
+    );
+    await host.execute(actor, { ...command, to: { type: 'number' } }, author);
+    expect(host.describe().models.Detail.fields.count.type).toBe('number');
+    expect(host.describe().transactions).toEqual([binding]);
+  });
+});
+
 it('requires approval, carries exact roles through rename and round-trips the definition', async () => {
   await withApp(async (host, directory) => {
     const actor = hostOwner(host);

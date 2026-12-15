@@ -164,7 +164,10 @@ import {
 import type { SalePostingResult, SalePostingState } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
-import { renameTransactionField } from './transaction-document.ts';
+import {
+  clearTransactionViewDisabled,
+  renameTransactionField,
+} from './transaction-document.ts';
 import {
   assertWorkbookSalesAppend,
   type WorkbookSalesAppend,
@@ -1809,6 +1812,7 @@ export class AppHost extends EventEmitter {
         );
         if (position < 0) d.transactions.push(binding);
         else d.transactions[position] = binding;
+        clearTransactionViewDisabled(d, binding?.model);
         this.assertValid(d);
         return change(
           `define ${binding.kind} transaction for ${binding.model}`,
@@ -1827,6 +1831,9 @@ export class AppHost extends EventEmitter {
         const remaining = bindings.filter(({ model }) => model !== cmd.model);
         if (remaining.length) d.transactions = remaining;
         else delete d.transactions;
+        d.transactionViewDisabled ??= [];
+        d.transactionViewDisabled.push(cmd.model);
+        this.assertValid(d);
         return change(`remove transaction view for ${cmd.model}`, d, {
           preview: { definition: binding },
         });
@@ -2041,16 +2048,18 @@ export class AppHost extends EventEmitter {
       }
       case 'changeFieldType': {
         const st = this.storage(cmd.model, cmd.field);
-        this.refuseDependents(cmd.model, cmd.field);
+        this.refuseDependents(cmd.model, cmd.field, {
+          includeTransactions: false,
+        });
         const to: FieldDef = { ...st.fd, ...cmd.to, hidden: false };
         if (cmd.to.type !== 'choice' && !cmd.to.choices) delete to.choices;
         if (cmd.to.type !== 'reference' && !cmd.to.ref) delete to.ref;
         if (cmd.to.type !== 'money' && cmd.to.money === undefined)
           delete to.money;
+        const d = this.clone();
+        d.models[cmd.model].fields[cmd.field] = shown(to);
+        this.assertValid(d);
         if (st.fd.calculated) {
-          const d = this.clone();
-          d.models[cmd.model].fields[cmd.field] = shown(to);
-          this.assertValid(d);
           return change(
             `change ${cmd.model}.${cmd.field} ${st.fd.type} -> ${to.type}`,
             d,
@@ -2090,9 +2099,6 @@ export class AppHost extends EventEmitter {
           failing: unknown[];
           failingCount: number;
         }>('previewConversion', st.table, 'id', st.column, to);
-        const d = this.clone();
-        d.models[cmd.model].fields[cmd.field] = shown(to);
-        this.assertValid(d);
         return change(
           `change ${cmd.model}.${cmd.field} ${st.fd.type} -> ${to.type}`,
           d,
@@ -2145,6 +2151,7 @@ export class AppHost extends EventEmitter {
         const rows = await this.callApp<number>('countRows', table);
         const d = this.clone();
         delete d.models[cmd.model];
+        clearTransactionViewDisabled(d, cmd.model);
         this.assertValid(d);
         return change(`remove model ${cmd.model}`, d, {
           preview: {
@@ -2274,8 +2281,12 @@ export class AppHost extends EventEmitter {
     };
   }
 
-  private refuseDependents(model: string, field: string) {
-    const deps = fieldDependents(this.def, model, field);
+  private refuseDependents(
+    model: string,
+    field: string,
+    options?: { includeTransactions: boolean },
+  ) {
+    const deps = fieldDependents(this.def, model, field, options);
     if (deps.length)
       throw new EngineError(
         `${model}.${field} is used by: ${deps.join(', ')}`,

@@ -171,6 +171,15 @@ function bindingProblem(
 
 /** Legacy format-1 definitions may omit the transaction contract. */
 export function transactionProblem(def: AppDefinition): string | undefined {
+  const disabled: unknown = def.transactionViewDisabled;
+  if (
+    disabled !== undefined &&
+    (!Array.isArray(disabled) ||
+      disabled.length > Object.keys(def.models).length ||
+      disabled.some((name) => !appModel(def, name)) ||
+      new Set(disabled).size !== disabled.length)
+  )
+    return 'transactionViewDisabled must contain distinct generated model names';
   const bindings: unknown = def.transactions;
   if (bindings === undefined) return;
   if (
@@ -181,11 +190,31 @@ export function transactionProblem(def: AppDefinition): string | undefined {
   const headers = new Set<string>();
   for (const entry of bindings) {
     const problem = bindingProblem(def, entry);
-    if (problem) return `transaction binding: ${problem}`;
+    if (problem) {
+      const model =
+        isObject(entry) && appModel(def, entry.model) ? entry.model : undefined;
+      return model
+        ? `transaction view for ${model}: ${problem}`
+        : `transaction binding: ${problem}`;
+    }
     const { model } = entry as TransactionBinding;
+    if (Array.isArray(disabled) && disabled.includes(model))
+      return `transaction view for ${model} cannot be both enabled and disabled`;
     if (headers.has(model)) return `duplicate transaction binding for ${model}`;
     headers.add(model);
   }
+}
+
+/** Stop carrying the explicit opt-out when the model or its view is replaced. */
+export function clearTransactionViewDisabled(
+  def: AppDefinition,
+  model: string,
+): void {
+  const remaining = def.transactionViewDisabled?.filter(
+    (name) => name !== model,
+  );
+  if (remaining?.length) def.transactionViewDisabled = remaining;
+  else delete def.transactionViewDisabled;
 }
 
 /** Carry an exact role through the same migration that renames its column. */

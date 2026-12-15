@@ -16,6 +16,7 @@ export function fieldDependents(
   def: AppDefinition,
   model: string,
   field: string,
+  { includeTransactions = true } = {},
 ): string[] {
   const calculated = Object.entries(def.models[model].fields)
     .filter(
@@ -28,7 +29,7 @@ export function fieldDependents(
     .map(([name]) => `calculated field ${model}.${name}`);
   return [
     ...calculated,
-    ...(def.transactions ?? [])
+    ...(includeTransactions ? (def.transactions ?? []) : [])
       .filter(
         (transaction) =>
           (transaction.model === model &&

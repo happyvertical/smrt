@@ -3,7 +3,7 @@ import type { Command } from '../../engine/commands.ts';
 import { interfaceCount } from '../../i18n/count.js';
 import { createLocalizedFields, fieldLabel, humanize } from './fields.ts';
 import { createLocalizedFormula } from './formula.ts';
-import type { FieldDef } from './types.ts';
+import type { FieldDef, TransactionBinding } from './types.ts';
 /** Presentation provenance only; never persisted on domain or transport objects. */
 export type ParsedVersionSummary =
   | { kind: 'recognized'; summary: string }
@@ -19,6 +19,7 @@ export interface SummaryDefinition {
     }
   >;
   reports?: Record<string, { label?: string; spec?: { title?: string } }>;
+  transactions?: readonly TransactionBinding[];
 }
 
 import {
@@ -166,22 +167,50 @@ export function createLocalizedCommandSummary(
         );
       case 'setAppExperience':
         return shellTranslate('app_shell.command_summary.set_app_experience');
-      case 'defineTransaction': {
-        const definition = command.definition as { model?: string } | undefined;
-        const model = definition?.model;
-        const label =
-          model &&
-          (after?.models[model]?.label ??
-            before?.models[model]?.label ??
-            model);
-        return label
-          ? `Set up transaction details for ${label}`
-          : 'Set up transaction details';
+      case 'defineTransaction':
+      case 'removeTransaction': {
+        const removing = command.type === 'removeTransaction';
+        const explicit = command.definition as TransactionBinding | undefined;
+        const name = String(explicit?.model ?? command.model ?? '');
+        const definition = removing ? before : (after ?? before);
+        const binding =
+          explicit ??
+          definition?.transactions?.find((entry) => entry.model === name);
+        const label = text(
+          definition?.models[name]?.label,
+          humanize(name) || modelName,
+        );
+        const relation = binding?.lines;
+        if (!relation)
+          return shellTranslate(
+            removing
+              ? 'app_shell.command_summary.remove_transaction'
+              : 'app_shell.command_summary.define_transaction',
+            { modelName: label },
+          );
+        const line = definition?.models[relation.model];
+        return shellTranslate(
+          removing
+            ? 'app_shell.command_summary.remove_transaction_roles'
+            : 'app_shell.command_summary.define_transaction_roles',
+          {
+            modelName: label,
+            lineModel: text(line?.label, humanize(relation.model)),
+            parentField: text(
+              line?.fields[relation.parentField]?.label,
+              humanize(relation.parentField),
+            ),
+            quantity: text(
+              line?.fields[relation.quantity]?.label,
+              humanize(relation.quantity),
+            ),
+            unitPrice: text(
+              line?.fields[relation.unitPrice]?.label,
+              humanize(relation.unitPrice),
+            ),
+          },
+        );
       }
-      case 'removeTransaction':
-        return shellTranslate('app_shell.command_summary.remove_transaction', {
-          modelName,
-        });
       case 'defineSalePosting':
         return 'Set up sales and stock posting';
       case 'defineReport':
@@ -337,6 +366,12 @@ export function createLocalizedCommandSummary(
         name: m[2],
         model: m[2],
       });
+    m = summary.match(/^remove transaction view for (\w+)$/);
+    if (m) return format({ type: 'removeTransaction', model: m[1] });
+    m = summary.match(
+      /^define (?:sale|order|invoice|purchase-order) transaction for (\w+)$/,
+    );
+    if (m) return format({ type: 'defineTransaction', model: m[1] });
     m = summary.match(/^(define|remove) report (\w+)$/);
     if (m)
       return format({

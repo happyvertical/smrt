@@ -136,6 +136,12 @@ export const spanishMessages = {
     'Configurar las tareas y la navegación de inicio',
   'app_shell.command_summary.remove_transaction':
     'Quitar la vista de transacciones de {modelName}',
+  'app_shell.command_summary.define_transaction':
+    'Configurar la vista de transacciones de {modelName}',
+  'app_shell.command_summary.define_transaction_roles':
+    'Configurar la vista de transacciones de {modelName} con {lineModel}, vinculada por {parentField}, con {quantity} y {unitPrice} para los importes',
+  'app_shell.command_summary.remove_transaction_roles':
+    'Quitar la vista de transacciones de {modelName} vinculada a {lineModel} por {parentField}, con {quantity} y {unitPrice} para los importes. Conservar los registros guardados.',
   'app_shell.reducer.removing_transaction':
     'Quitando una vista de transacciones',
   'app_shell.document_draft.invoice': 'Preparar factura',

@@ -121,6 +121,8 @@ export interface AppDefinition {
   reports?: Record<string, ReportDef>;
   salePosting?: SalePostingDef;
   transactions?: TransactionBinding[];
+  /** Models whose prior transaction view was explicitly removed. */
+  transactionViewDisabled?: string[];
   experience?: AppExperience;
 }
 

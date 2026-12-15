@@ -92,6 +92,7 @@ function bindingFor(
   def: AppDefinition,
   model: string,
 ): TransactionBinding | undefined {
+  if (def.transactionViewDisabled?.includes(model)) return;
   const explicit = def.transactions?.find((binding) => binding.model === model);
   const posting = def.salePosting;
   if (posting?.sale.model !== model) return explicit;

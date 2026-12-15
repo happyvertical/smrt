@@ -95,7 +95,9 @@ binding is included in templates and survives a field rename with the column.
 The owner can approve `removeTransaction { model }` to return that model to its
 standard record views and release the binding's schema dependencies. Undo
 restores the binding through version history. Saved records and the separate
-sale-posting setup are preserved.
+sale-posting setup are preserved. The app remembers this choice so a legacy
+sale-posting setup cannot restore the removed record and print views. Defining
+the transaction view again restores both views.
 Field changes that invalidate the binding fail validation. The host's
 `listRelatedExact` read requires both model grants and a visible reference.
 It queries that exact relationship through the normal data lane, orders by
