@@ -579,7 +579,7 @@ export const M = defineMessages({
   'app_shell.assistant_panel.apply': 'Apply',
   'app_shell.assistant_panel.apply_now': 'Apply now',
   'app_shell.assistant_panel.ask_me_to_build_or_change_something':
-    'Ask me to build or change something',
+    'Ask the assistant',
   'app_shell.assistant_panel.assistant': 'Assistant',
   'app_shell.assistant_panel.conversation': 'Conversation',
   'app_shell.assistant_panel.could_not_apply_try_again':
@@ -681,9 +681,14 @@ export const M = defineMessages({
   'app_shell.layout.see_history': 'See History',
   'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply':
     'These changes were different when you last looked. Review them, then Apply.',
-  'app_shell.layout.voice_mode': 'Voice mode',
-  'app_shell.layout.voice_mode_is_not_available_yet':
-    'Voice mode is not available yet',
+  'app_shell.layout.dictate_message': 'Dictate message',
+  'app_shell.layout.local_dictation_unavailable':
+    'Dictation unavailable: no on-device recognition for this language',
+  'app_shell.layout.microphone_access_denied':
+    'Dictation unavailable: microphone access denied',
+  'app_shell.layout.speak_replies': 'Speak replies',
+  'app_shell.layout.local_playback_unavailable':
+    'Speak replies unavailable: no on-device voice for this language',
   'app_shell.limit_notices.could_not_dismiss_try_again':
     'Could not dismiss. Try again.',
   'app_shell.limit_notices.dismiss': 'Dismiss',
