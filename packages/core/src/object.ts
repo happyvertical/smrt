@@ -1364,6 +1364,11 @@ export class SmrtObject extends SmrtClass {
     this._id = id;
   }
 
+  /** True when a caller supplied the id, including through the public setter. */
+  protected get hasExplicitId(): boolean {
+    return this._explicitId;
+  }
+
   /**
    * Whether this object is backed by an existing database row.
    *

@@ -70,16 +70,22 @@ export class Comment extends SmrtObject {
   pullRequestId?: string;
 
   #legacyIssueId?: string;
+  #assignedIssueId?: string;
   #inferredOwner?: 'workItemId' | 'pullRequestId';
   #inferredCommentId?: string;
 
   /** Compatibility accessor for comments addressed to a legacy issue or PR. */
   get issueId(): string | undefined {
-    return this.workItemId ?? this.pullRequestId ?? this.#legacyIssueId;
+    return (
+      this.workItemId ??
+      this.pullRequestId ??
+      this.#assignedIssueId ??
+      this.#legacyIssueId
+    );
   }
 
   set issueId(id: string | undefined) {
-    this.#legacyIssueId = id;
+    this.#assignedIssueId = id;
   }
 
   /**
@@ -117,7 +123,7 @@ export class Comment extends SmrtObject {
   constructor(options: CommentOptions = {}) {
     super(options);
     this.workItemId = options.workItemId;
-    this.#legacyIssueId = options.issueId;
+    this.#assignedIssueId = options.issueId;
     if (options.pullRequestId !== undefined)
       this.pullRequestId = options.pullRequestId;
     if (options.commentId !== undefined) this.commentId = options.commentId;
@@ -146,15 +152,20 @@ export class Comment extends SmrtObject {
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
     const { workItemId, pullRequestId } = this;
     const inferredOwner = this.#inferredOwner;
+    const priorLegacyId = this.#legacyIssueId;
+    const assignedId = this.#assignedIssueId;
     try {
       const saved = await super.save(options);
       if (this.#inferredOwner) this.#inferredCommentId = this.id ?? undefined;
       else this.#legacyIssueId = undefined;
+      if (this.#assignedIssueId === assignedId)
+        this.#assignedIssueId = undefined;
       return saved;
     } catch (error) {
       this.workItemId = workItemId;
       this.pullRequestId = pullRequestId;
       this.#inferredOwner = inferredOwner;
+      this.#legacyIssueId = priorLegacyId;
       throw error;
     }
   }
@@ -198,7 +209,8 @@ export class Comment extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
-    const legacyId = this.#legacyIssueId;
+    const assignedId = this.#assignedIssueId;
+    const legacyId = assignedId ?? this.#legacyIssueId;
     if (legacyId !== undefined) {
       const tenant = requireTenantId();
       if (this.tenantId && this.tenantId !== tenant) {
@@ -208,17 +220,27 @@ export class Comment extends SmrtObject {
       // A current persisted comment accepts canonical owner edits on this
       // instance. An inner save rolled back by its caller leaves no such row.
       const inferredOwner = this.#inferredOwner;
-      if (!(inferredOwner && (await this.hasCurrentStoredOwner(tenant)))) {
-        if (inferredOwner && this[inferredOwner] === legacyId) {
-          this[inferredOwner] = undefined;
-          this.#inferredOwner = undefined;
-        }
-        const explicitId = this.workItemId ?? this.pullRequestId;
-        if (explicitId && explicitId !== legacyId) {
-          throw new TypeError(
-            'Legacy issueId conflicts with the explicit comment owner.',
-          );
-        }
+      const hasStoredOwner =
+        inferredOwner && (await this.hasCurrentStoredOwner(tenant));
+      if (
+        !hasStoredOwner &&
+        inferredOwner &&
+        this[inferredOwner] === this.#legacyIssueId
+      ) {
+        this[inferredOwner] = undefined;
+        this.#inferredOwner = undefined;
+      }
+      const explicitId = this.workItemId ?? this.pullRequestId;
+      if (
+        (assignedId !== undefined || !hasStoredOwner) &&
+        explicitId &&
+        explicitId !== legacyId
+      ) {
+        throw new TypeError(
+          'Legacy issueId conflicts with the explicit comment owner.',
+        );
+      }
+      if (!hasStoredOwner) {
         if (!explicitId) {
           const workItem = await hasTenantOwner(
             this.db,
@@ -243,6 +265,7 @@ export class Comment extends SmrtObject {
             );
           }
           this.#inferredOwner = workItem ? 'workItemId' : 'pullRequestId';
+          this.#legacyIssueId = legacyId;
           this[this.#inferredOwner] = legacyId;
         }
       }

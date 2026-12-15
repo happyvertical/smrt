@@ -340,6 +340,22 @@ describe.each([
         issueId: original.id as string,
         body: 'Legacy comment',
       });
+      const firstRevision = comment.updated_at;
+      comment.issueId = replacement.id as string;
+      await expect(comment.save()).rejects.toMatchObject({
+        cause: expect.objectContaining({
+          message: expect.stringMatching(/issueId conflicts/i),
+        }),
+      });
+      expect(
+        await comments.get({ id: comment.id as string }, { cache: false }),
+      ).toMatchObject({
+        workItemId: original.id,
+        updated_at: firstRevision,
+      });
+      comment.issueId = original.id as string;
+      await comment.save();
+
       comment.workItemId = replacement.id as string;
       await comment.save();
       expect(await comments.get({ id: comment.id as string })).toMatchObject({
@@ -793,6 +809,166 @@ describe.each([
       });
     });
     expect(repositoryClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects a target change during the first awaited authorization read', async () => {
+    const parents = await seedParents(tenant);
+    const alternateProjectId = randomUUID();
+    await db.query(
+      'INSERT INTO projects (id, slug, tenant_id) VALUES (?, ?, ?)',
+      alternateProjectId,
+      alternateProjectId,
+      tenant,
+    );
+    const items = await WorkItemCollection.create({ db });
+    const issue = await inTenant(() =>
+      items.create({ ...parents, number: 29 }),
+    );
+    const id = issue.id as string;
+    const initialRevision = issue.updated_at;
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const transaction = db.transaction.bind(db);
+    const interceptor = vi.spyOn(db, 'transaction').mockImplementation((run) =>
+      transaction(async (tx) => {
+        const read = tx.get.bind(tx);
+        let paused = false;
+        const spy = vi
+          .spyOn(tx, 'get')
+          .mockImplementation(async (table, filter) => {
+            if (!paused && table === 'work_items' && filter.id === id) {
+              paused = true;
+              started.resolve();
+              await resume.promise;
+            }
+            return read(table, filter);
+          });
+        try {
+          return await run(tx);
+        } finally {
+          spy.mockRestore();
+        }
+      }),
+    );
+    const closeIssue = vi.fn();
+    const client = vi
+      .spyOn(Repository.prototype, 'getClient')
+      .mockResolvedValue({ closeIssue } as unknown as Awaited<
+        ReturnType<Repository['getClient']>
+      >);
+    try {
+      const operation = inTenant(() => issue.close());
+      const denied = expect(operation).rejects.toThrow(/target changed/i);
+      await Promise.race([started.promise, operation]);
+      issue.projectId = alternateProjectId;
+      resume.resolve();
+      await denied;
+      expect(client).not.toHaveBeenCalled();
+      expect(closeIssue).not.toHaveBeenCalled();
+      expect(
+        await inTenant(() => items.get({ id }, { cache: false })),
+      ).toMatchObject({
+        ...parents,
+        id,
+        number: 29,
+        state: 'open',
+        version: 0,
+        updated_at: initialRevision,
+      });
+    } finally {
+      resume.resolve();
+      interceptor.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  it('retains the persisted mirror association when an ordinary save omits the repository FK', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const client = vi.spyOn(Repository.prototype, 'getClient');
+    await inTenant(async () => {
+      const issue = await items.create({
+        ...parents,
+        number: 30,
+        title: 'Stored mirror',
+      });
+      issue.title = 'Ordinary save';
+      issue.repositoryId = undefined;
+      await issue.save();
+      const id = issue.id as string;
+      expect(await items.get({ id }, { cache: false })).toMatchObject({
+        ...parents,
+        number: 30,
+        title: 'Ordinary save',
+        version: 0,
+      });
+      await expect(issue.sync({ force: true })).rejects.toThrow(
+        /target differs/i,
+      );
+      expect(client).not.toHaveBeenCalled();
+      expect(await items.get({ id }, { cache: false })).toMatchObject({
+        ...parents,
+        number: 30,
+        title: 'Ordinary save',
+        version: 0,
+      });
+    });
+  });
+
+  it('preserves collection natural-key upsert without allowing an explicit UUID collision', async () => {
+    const items = await WorkItemCollection.create({ db });
+    const { repositoryId } = await seedParents(tenant);
+    const client = vi.spyOn(Repository.prototype, 'getClient');
+    await inTenant(async () => {
+      const local = await items.create({
+        title: 'Standalone key',
+        body: 'Before',
+      });
+      const updated = await items.getOrUpsert({
+        title: 'Standalone key',
+        body: 'New optional value',
+      });
+      expect(updated).toMatchObject({
+        id: local.id,
+        body: 'New optional value',
+      });
+      const mirror = await items.create({
+        title: 'Mirror key',
+        body: 'Before',
+        repositoryId,
+        number: 37,
+      });
+      const adopted = await items.getOrUpsert({
+        title: 'Mirror key',
+        body: 'Updated mirror',
+        number: 37,
+      });
+      expect(adopted.id).toBe(mirror.id);
+      expect(
+        await items.get({ id: mirror.id as string }, { cache: false }),
+      ).toMatchObject({
+        repositoryId,
+        number: 37,
+        body: 'Updated mirror',
+      });
+      adopted.repositoryId = undefined;
+      await expect(adopted.sync({ force: true })).rejects.toThrow(
+        /target differs/i,
+      );
+      await expect(
+        items.create({ id: mirror.id as string, title: 'Collision' }),
+      ).rejects.toThrow();
+      expect(await items.list()).toHaveLength(2);
+      expect(
+        await items.get({ id: mirror.id as string }, { cache: false }),
+      ).toMatchObject({
+        repositoryId,
+        number: 37,
+        body: 'Updated mirror',
+        title: 'Mirror key',
+      });
+      expect(client).not.toHaveBeenCalled();
+    });
   });
 
   it('checks delayed provider responses against the original target before persisting', async () => {

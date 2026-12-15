@@ -298,29 +298,44 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return Boolean(this.repositoryId);
   }
 
-  #storedRepositoryId?: string | null;
+  #storedRepository?: boolean;
   #mutationTarget?: DiscussionMutationTarget;
 
   override async initialize(): Promise<this> {
     await super.initialize();
-    if (this.isPersisted) this.#storedRepositoryId = this.repositoryId ?? null;
+    if (this.isPersisted) this.#storedRepository = Boolean(this.repositoryId);
     return this;
   }
 
   override async loadDataFromDb(data: Record<string, unknown>): Promise<void> {
     await super.loadDataFromDb(data);
-    this.#storedRepositoryId = this.repositoryId ?? null;
+    this.#storedRepository = Boolean(this.repositoryId);
   }
 
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
-    if (!this.isPersisted && this.id && !this.repositoryId) {
+    if (!this.isPersisted && this.hasExplicitId && !this.repositoryId) {
       this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
     this.assertMutationTarget();
     const target = this.#mutationTarget;
     const saved = await super.save(options);
-    this.#storedRepositoryId =
-      (target ? target.repositoryId : this.repositoryId) ?? null;
+    if (target) {
+      this.#storedRepository = target.repositoryId !== undefined;
+    } else {
+      // Undefined FK values can be omitted by an update or natural-key upsert.
+      // Only the saved row can tell us what association remained.
+      this.#storedRepository = undefined;
+      try {
+        const stored = await this.db.get(this.tableName, {
+          id: this.id,
+          tenant_id: this.tenantId,
+        });
+        if (stored) this.#storedRepository = stored.repository_id != null;
+      } catch {
+        // The save completed. The next sync needs a verified stored target
+        // because there is no usable association snapshot.
+      }
+    }
     return saved;
   }
 
@@ -332,11 +347,13 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   }
 
   protected isStandaloneSync(): boolean {
-    return !this.repositoryId && this.#storedRepositoryId == null;
+    return (
+      !this.repositoryId &&
+      (!this.isPersisted || this.#storedRepository === false)
+    );
   }
 
-  private assertMutationTarget(): void {
-    const target = this.#mutationTarget;
+  private assertMutationTarget(target = this.#mutationTarget): void {
     if (
       target &&
       (this.id !== target.id ||
@@ -352,28 +369,37 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     }
   }
 
-  protected async requireDiscussionTenant(): Promise<string> {
+  protected async requireDiscussionTenant(
+    target:
+      | Pick<DiscussionMutationTarget, 'id' | 'repositoryId' | 'projectId'>
+      | this = this,
+  ): Promise<string> {
     const tenant = requireTenantId();
     if (this.tenantId && this.tenantId !== tenant) {
       throw new TenantIsolationError('Discussion belongs to another tenant.');
     }
     if (
       this.isPersisted &&
-      this.id &&
-      !(await this.db.get(this.tableName, { id: this.id, tenant_id: tenant }))
+      target.id &&
+      !(await this.db.get(this.tableName, { id: target.id, tenant_id: tenant }))
     ) {
       throw new TenantIsolationError(
         'Stored discussion does not belong to this tenant.',
       );
     }
     if (
-      (this.projectId &&
-        !(await hasTenantOwner(this.db, 'projects', this.projectId, tenant))) ||
-      (this.repositoryId &&
+      (target.projectId &&
+        !(await hasTenantOwner(
+          this.db,
+          'projects',
+          target.projectId,
+          tenant,
+        ))) ||
+      (target.repositoryId &&
         !(await hasTenantOwner(
           this.db,
           'repositories',
-          this.repositoryId,
+          target.repositoryId,
           tenant,
         )))
     ) {
@@ -385,44 +411,51 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   }
 
   private async requireMutationTarget(): Promise<DiscussionMutationTarget> {
-    const tenant = await this.requireDiscussionTenant();
+    const tenantId = requireTenantId();
     if (!this.isPersisted || !this.id || !this.updated_at) {
       throw new TypeError('Save the discussion before running a mutation.');
     }
-    const repositoryId = this.repositoryId;
-    const number = this.number;
-    const stored = await this.db.get(this.tableName, {
+    const target: DiscussionMutationTarget = {
       id: this.id,
-      tenant_id: tenant,
-      repository_id: repositoryId ?? null,
-      project_id: this.projectId ?? null,
-      number,
+      tenantId,
+      repositoryId: this.repositoryId ?? undefined,
+      projectId: this.projectId ?? undefined,
+      number: this.number,
+      revision:
+        this.updated_at instanceof Date
+          ? this.updated_at.toISOString()
+          : this.updated_at,
+    };
+    await this.requireDiscussionTenant(target);
+    this.assertMutationTarget(target);
+
+    const stored = await this.db.get(this.tableName, {
+      id: target.id,
+      tenant_id: target.tenantId,
+      repository_id: target.repositoryId ?? null,
+      project_id: target.projectId ?? null,
+      number: target.number,
     });
+    this.assertMutationTarget(target);
     if (!stored) {
       throw new RuntimeError(
         'Provider target differs from the stored discussion.',
         'RUNTIME_REVISION_CONFLICT',
       );
     }
-    const current = stored.updated_at;
+    const revision = new Date(target.revision).getTime();
     if (
-      !current ||
-      new Date(current as string | Date).getTime() !==
-        new Date(this.updated_at).getTime()
+      !stored.updated_at ||
+      !this.updated_at ||
+      new Date(stored.updated_at as string | Date).getTime() !== revision ||
+      new Date(this.updated_at).getTime() !== revision
     ) {
       throw new RuntimeError(
         'Revision conflict before updating the provider.',
         'RUNTIME_REVISION_CONFLICT',
       );
     }
-    return {
-      id: this.id,
-      tenantId: tenant,
-      revision: this.updated_at,
-      repositoryId: stored.repository_id == null ? undefined : repositoryId,
-      projectId: this.projectId ?? undefined,
-      number,
-    };
+    return target;
   }
 
   protected async claimProviderMutation(
@@ -459,6 +492,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
           const target = await bound.requireMutationTarget();
           bound.#mutationTarget = target;
           try {
+            bound.assertMutationTarget();
             let client: IRepository | undefined;
             if (target.repositoryId) {
               restore = await bound.claimProviderMutation(target.revision);
