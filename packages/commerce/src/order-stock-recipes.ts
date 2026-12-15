@@ -14,6 +14,7 @@ import {
   type ReceivePurchaseOrderLineInput,
   receivePurchaseOrderLine,
   type ShipPostedOrderInput,
+  type StockOrderComposition,
   shipPostedOrderFulfillment,
 } from './order-actions.js';
 
@@ -87,17 +88,38 @@ async function recipeContext(
   const skuUnits = Object.entries(normalized.skuUnits).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   );
-  const compositionKey = await deterministicId([
-    'commerce-order-composition-v1',
-    policy,
-    normalized.id,
-    normalized.locationId,
-    JSON.stringify(skuUnits),
+  const identity = [policy, normalized.id, normalized.locationId];
+  const [key, legacyKey] = await Promise.all([
+    deterministicId(['commerce-order-composition-v2', ...identity]),
+    deterministicId([
+      'commerce-order-composition-v1',
+      ...identity,
+      JSON.stringify(skuUnits),
+    ]),
   ]);
+  const approvedUnits = new Map(skuUnits);
+  const composition: StockOrderComposition = {
+    key,
+    legacyKey,
+    checkLines(lines, unlinkedLineCount = 0) {
+      if (!lines.length || unlinkedLineCount !== 0)
+        throw new OperationError(
+          'invalid',
+          'Each Commerce order line requires an approved SKU and unit',
+        );
+      for (const line of lines) {
+        if (approvedUnits.get(line.skuId) !== line.unit)
+          throw new OperationError(
+            'invalid',
+            'Commerce order SKU and unit must match the approved stock binding',
+          );
+      }
+    },
+  };
   return {
-    compositionKey,
+    composition,
     locationId: normalized.locationId,
-    skuUnits: new Map(skuUnits),
+    skuUnits: approvedUnits,
   };
 }
 
@@ -115,7 +137,7 @@ export async function createMarketDraftOrder(
     input,
     'market-order-draft',
     approved.skuUnits,
-    approved.compositionKey,
+    approved.composition,
   );
 }
 
@@ -133,30 +155,11 @@ export async function createStockedDraftPurchaseOrder(
     input,
     'purchase-order-draft',
     approved.skuUnits,
-    approved.compositionKey,
+    approved.composition,
   );
 }
 
 type ApprovedStock = Awaited<ReturnType<typeof recipeContext>>;
-
-function requireApprovedLines(
-  approved: ApprovedStock,
-  lines: readonly Pick<CommerceStockLine, 'skuId' | 'unit'>[],
-  unlinkedLineCount = 0,
-): void {
-  if (!lines.length || unlinkedLineCount !== 0)
-    throw new OperationError(
-      'invalid',
-      'Each Commerce order line requires an approved SKU and unit',
-    );
-  for (const line of lines) {
-    if (approved.skuUnits.get(line.skuId) !== line.unit)
-      throw new OperationError(
-        'invalid',
-        'Commerce order SKU and unit must match the approved stock binding',
-      );
-  }
-}
 
 async function stockOperationId(
   operation: CommerceRecipeStockOperation,
@@ -202,14 +205,9 @@ async function postStockedSale(
     scope.database,
     principal,
     input,
-    approved.compositionKey,
+    approved.composition,
   );
   const { receipt } = result;
-  requireApprovedLines(
-    approved,
-    receipt.lines,
-    receipt.unlinkedLineCount ?? -1,
-  );
   if (!result.replayed) {
     for (const line of receipt.lines)
       await scope.invoke(
@@ -267,10 +265,9 @@ export async function shipWarehouseFulfillment(
     scope.database,
     principal,
     input,
-    approved.compositionKey,
+    approved.composition,
   );
   const { receipt } = result;
-  requireApprovedLines(approved, receipt.lines);
   if (!result.replayed) {
     for (const line of receipt.lines) {
       await scope.invoke('stock', 'fulfill', {
@@ -295,21 +292,15 @@ export async function issueStockedPurchaseOrder(
   input: CommerceOrderActionInput,
 ) {
   const approved = await recipeContext(scope, binding, 'purchase-receipt');
-  const result = await issuePurchaseOrder(
+  return issuePurchaseOrder(
     scope.database,
     principal,
     {
       ...input,
       locationId: approved.locationId,
     },
-    approved.compositionKey,
+    approved.composition,
   );
-  requireApprovedLines(
-    approved,
-    result.receipt.lines,
-    result.receipt.unlinkedLineCount ?? -1,
-  );
-  return result;
 }
 
 /** Record the explicit delivered quantity and receive it through the approved port. */
@@ -320,7 +311,7 @@ export async function receiveStockedPurchaseLine(
   input: ReceivePurchaseOrderLineInput,
 ) {
   const approved = await recipeContext(scope, binding, 'purchase-receipt');
-  requireApprovedLines(approved, [input]);
+  approved.composition.checkLines([input]);
   if (input.locationId !== approved.locationId)
     throw new OperationError(
       'invalid',
@@ -330,7 +321,7 @@ export async function receiveStockedPurchaseLine(
     scope.database,
     principal,
     input,
-    approved.compositionKey,
+    approved.composition,
   );
   if (!result.replayed) {
     await scope.invoke(

@@ -545,6 +545,35 @@ describe('Commerce order actions', () => {
     expect(entries).toHaveLength(2);
   });
 
+  it('refuses warehouse fulfillment of a market sale under the same stock binding', async () => {
+    const { contractId, line } = await orderWithLine('sale');
+    const binding = {
+      id: 'shared-dock',
+      locationId: 'warehouse',
+      skuUnits: { [line.skuId]: 'kg' },
+    };
+    const sale = { contractId, operationId: 'market-sale', effectiveAt };
+    await stockTransaction(
+      (scope) => postMarketSale(scope, principal, binding, sale),
+      async () => {},
+    );
+    await expect(
+      stockTransaction(
+        (scope) =>
+          shipWarehouseFulfillment(scope, principal, binding, {
+            ...sale,
+            operationId: 'warehouse-shipment',
+            fulfillmentId: 'unused-fulfillment',
+          }),
+        async () => {
+          throw new Error('An incompatible policy cannot move stock');
+        },
+      ),
+    ).rejects.toThrow('same approved context');
+    const actions = await CommerceOrderActionCollection.create({ db });
+    expect(await actions.list({ where: { contractId } })).toHaveLength(1);
+  });
+
   it('routes only explicit, approved PO deliveries to receive stock', async () => {
     const { contractId, line, receivedLine } = await orderWithLine(
       'purchase',
@@ -614,6 +643,94 @@ describe('Commerce order actions', () => {
     expect(replay.replayed).toBe(true);
     expect(entries).toHaveLength(1);
   });
+  it('accepts v1 issue and replay evidence only with the exact original approval', async () => {
+    const { contractId, line, receivedLine } = await orderWithLine('purchase');
+    const binding = {
+      id: 'legacy-dock',
+      locationId: receivedLine.locationId,
+      skuUnits: { [line.skuId]: 'kg' },
+    };
+    const v1 = await deterministicId([
+      'commerce-order-composition-v1',
+      'purchase-receipt',
+      binding.id,
+      binding.locationId,
+      JSON.stringify([[line.skuId, 'kg']]),
+    ]);
+    const issue = { contractId, operationId: 'legacy-issue', effectiveAt };
+    const issued = await issuePurchaseOrder(
+      db,
+      principal,
+      { ...issue, locationId: binding.locationId },
+      v1,
+    );
+    const earlier = {
+      ...receivedLine,
+      contractId,
+      operationId: 'legacy-partial',
+      effectiveAt,
+      quantity: 2,
+    };
+    const earlierReceipt = await receivePurchaseOrderLine(
+      db,
+      principal,
+      earlier,
+      v1,
+    );
+    const next = { ...earlier, operationId: 'next-partial', quantity: 3 };
+    const widened = {
+      ...binding,
+      skuUnits: { ...binding.skuUnits, unrelated: 'each' },
+    };
+    const effects: CommerceRecipeStockMovement[] = [];
+    const receive = (
+      approval: typeof binding,
+      input: typeof earlier,
+      actor = principal,
+    ) =>
+      stockTransaction(
+        (scope) => receiveStockedPurchaseLine(scope, actor, approval, input),
+        async (_scope, _operation, movement) => {
+          effects.push(movement);
+        },
+      );
+
+    expect(
+      await stockTransaction(
+        (scope) => issueStockedPurchaseOrder(scope, principal, binding, issue),
+        async () => {
+          throw new Error('Issue must leave stock untouched');
+        },
+      ),
+    ).toEqual({ ...issued, replayed: true });
+    expect(await receive(binding, earlier)).toEqual({
+      ...earlierReceipt,
+      replayed: true,
+    });
+    await expect(
+      receive(binding, earlier, { ...principal, actorId: 'different-clerk' }),
+    ).rejects.toThrow('Operation ID is already used');
+    await expect(receive(widened, earlier)).rejects.toThrow(
+      'Operation ID is already used',
+    );
+    await expect(receive(widened, next)).rejects.toThrow(
+      'same approved context',
+    );
+    expect(effects).toEqual([]);
+
+    const continued = await receive(binding, next);
+    expect(continued.receipt).toMatchObject({
+      issueId: issued.receipt.id,
+      remainingQuantity: 5,
+    });
+    expect(continued.receipt.compositionKey).not.toBe(v1);
+    expect(await receive(binding, next)).toEqual({
+      ...continued,
+      replayed: true,
+    });
+    expect(effects).toHaveLength(1);
+  });
+
   async function draftSurface(
     kind: 'sale' | 'purchase',
     skuUnits: Record<string, string>,
@@ -1015,11 +1132,10 @@ describe('Commerce order actions', () => {
       replayed: false,
       receipt: {
         compositionKey: await deterministicId([
-          'commerce-order-composition-v1',
+          'commerce-order-composition-v2',
           'market-draft',
           'stock-market-v1',
           'approved-dock',
-          JSON.stringify([[line.skuId, 'kg']]),
         ]),
       },
     });

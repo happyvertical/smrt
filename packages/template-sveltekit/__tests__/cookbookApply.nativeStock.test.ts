@@ -23,6 +23,7 @@ import {
   CustomerCollection,
   commerceStockRecipeSurface,
   commerceStockRelationshipRegistrations,
+  commerceVendorRecipeSurface,
   ensureCommerceTenant,
   FulfillmentCollection,
   FulfillmentLineItemCollection,
@@ -152,18 +153,49 @@ async function discovery() {
       surface: await definition.create(registryHost, { permit: () => false }),
     };
   };
+  const { productStockRecipeSurface } = await import(
+    '../../products/dist/lib/stock-setup.js'
+  );
+  const registerSetup = (
+    manifest: InstalledRecipeRelationships,
+    definition: RecipeSurfaceDefinition,
+  ) => {
+    const declared = manifest.recipes.find(
+      ({ id }) => id === definition.recipeId,
+    );
+    const offers = declared?.relationships?.offers;
+    assert(offers?.length === 1);
+    const { id, interface: contract, version } = offers[0];
+    registered.set(definition.recipeId, definition);
+    return register(definition.recipeId, {
+      offerId: id,
+      interface: contract,
+      version,
+    });
+  };
+  const vendorSetup = await registerSetup(
+    commerceManifest,
+    commerceVendorRecipeSurface(),
+  );
+  const productSetup = await registerSetup(
+    productsManifest,
+    productStockRecipeSurface(),
+  );
   const stockOffer = StockRecipe.relationships.offers[0];
   const installed: InstalledRecipeRelationships[] = [
     {
       ...commerceManifest,
       events: commerceStockRelationshipRegistrations.events,
       triggers: commerceStockRelationshipRegistrations.triggers,
-      offers: await Promise.all(
-        commerceStockRelationshipRegistrations.offers.map(
-          ({ recipeId, offerId, interface: contract, version }) =>
-            register(recipeId, { offerId, interface: contract, version }),
-        ),
-      ),
+      offers: [
+        ...(await Promise.all(
+          commerceStockRelationshipRegistrations.offers.map(
+            ({ recipeId, offerId, interface: contract, version }) =>
+              register(recipeId, { offerId, interface: contract, version }),
+          ),
+        )),
+        vendorSetup,
+      ],
     },
     {
       ...inventoryManifest,
@@ -175,7 +207,7 @@ async function discovery() {
         }),
       ],
     },
-    productsManifest,
+    { ...productsManifest, offers: [productSetup] },
   ];
   const allRecipes = installed.flatMap(({ recipes }) => recipes);
   const models = [...new Set(allRecipes.flatMap(({ models }) => models))];
@@ -302,14 +334,15 @@ async function approve(
     args: { proposal },
     context: {},
   });
-  expect(await saved(db, tenantId)).toBeNull();
+  const previous = await saved(db, tenantId);
   await expect(
     approval.decide({ id: viewer, tenantId }, request.id, true),
   ).rejects.toThrow();
+  expect(await saved(db, tenantId)).toEqual(previous);
   await approval.decide({ id: owner, tenantId }, request.id, true);
   const entry = await approval.consume(tenantId, request.id);
   await db.query(
-    'INSERT INTO fixture_stock_approval VALUES (?, ?)',
+    'INSERT INTO fixture_stock_approval VALUES (?, ?) ON CONFLICT (tenant_id) DO UPDATE SET definition = excluded.definition',
     tenantId,
     JSON.stringify(entry.args.proposal),
   );
@@ -394,7 +427,11 @@ function start(
   };
 }
 
-async function seed(db: DatabaseInterface, quantity: number) {
+async function seed(
+  db: DatabaseInterface,
+  quantity: number,
+  name = 'Synthetic lentils',
+) {
   await ensureCommerceTenant(db, tenantId);
   const products = await ObjectRegistry.getCollection(
     '@happyvertical/smrt-products:Product',
@@ -404,7 +441,7 @@ async function seed(db: DatabaseInterface, quantity: number) {
     '@happyvertical/smrt-products:Sku',
     { db },
   );
-  const product = await products.create({ name: 'Synthetic lentils' });
+  const product = await products.create({ name });
   assert(product.id);
   const code = randomUUID();
   const sku = await skus.create({ productId: product.id, code });
@@ -750,7 +787,52 @@ it('executes scanner-approved market sales and PO receipts through real package 
           unit: 'box',
         }),
       ).rejects.toMatchObject({ code: 'invalid' });
+      const extra = await seed(reopened, 1, 'Synthetic barley');
+      expect(extra.productId).not.toBe(item.productId);
+      const expanded = {
+        ...item.settings,
+        skuUnits: { ...item.settings.skuUnits, [extra.skuId]: 'each' },
+      };
+      await approve(reopened, data, approval.cookbook, {
+        ...expanded,
+        skuUnits: { ...expanded.skuUnits, [item.skuId]: 'box' },
+      });
+      await expect(
+        reversed.invoke(recipes.purchase, 'receiveStockedPurchaseLine', {
+          ...receipt,
+          unit: 'box',
+        }),
+      ).rejects.toMatchObject({ code: 'invalid' });
+      await approve(reopened, data, approval.cookbook, {
+        ...expanded,
+        locationId: extra.settings.locationId,
+      });
+      await expect(
+        reversed.invoke(recipes.purchase, 'receiveStockedPurchaseLine', {
+          ...receipt,
+          locationId: extra.settings.locationId,
+        }),
+      ).rejects.toMatchObject({ code: 'invalid' });
       expect(await quantities(reopened, item)).toEqual([7, 0]);
+      expect(await quantities(reopened, extra)).toEqual([1, 0]);
+      const reopenedActions = await ObjectRegistry.getCollection(
+        '@happyvertical/smrt-commerce:CommerceOrderAction',
+        { db: reopened },
+      );
+      expect(
+        await reopenedActions.list({
+          where: { contractId: purchase.contractId },
+        }),
+      ).toHaveLength(1);
+
+      await approve(reopened, data, approval.cookbook, expanded);
+      await expect(
+        reversed.invoke(recipes.purchase, 'receiveStockedPurchaseLine', {
+          ...receipt,
+          skuId: extra.skuId,
+          unit: 'each',
+        }),
+      ).rejects.toMatchObject({ code: 'invalid' });
       expect(
         await reversed.rest(
           recipes.purchase,
@@ -908,6 +990,34 @@ it.each([
         operationId: randomUUID(),
         effectiveAt,
       };
+      const extra = await seed(current, 1, 'Synthetic barley');
+      expect(extra.productId).not.toBe(item.productId);
+      const expanded = {
+        ...item.settings,
+        skuUnits: { ...item.settings.skuUnits, [extra.skuId]: 'each' },
+      };
+      await approve(current, data, cookbook, {
+        ...expanded,
+        skuUnits: { ...expanded.skuUnits, [item.skuId]: 'box' },
+      });
+      await expect(
+        app.invoke(recipes.warehouse, 'shipWarehouseFulfillment', shipment),
+      ).rejects.toMatchObject({ code: 'invalid' });
+      await approve(current, data, cookbook, {
+        ...expanded,
+        locationId: extra.settings.locationId,
+      });
+      await expect(
+        app.invoke(recipes.warehouse, 'shipWarehouseFulfillment', shipment),
+      ).rejects.toMatchObject({ code: 'invalid' });
+      expect(
+        (await fulfillments.get({ id: fulfillment.id }, { cache: false }))
+          ?.status,
+      ).toBe(FulfillmentStatus.PENDING);
+      expect(await quantities(current, item)).toEqual([7, 3]);
+      expect(await quantities(current, extra)).toEqual([1, 0]);
+
+      await approve(current, data, cookbook, expanded);
       expect(
         await app.rest(recipes.warehouse, 'shipWarehouseFulfillment', shipment),
       ).toMatchObject({ replayed: false });

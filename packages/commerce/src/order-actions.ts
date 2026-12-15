@@ -98,6 +98,38 @@ export interface CommerceStockLine {
   quantity: number;
 }
 
+/** @internal Trusted approval used only by package-native stock recipes. */
+export interface StockOrderComposition {
+  key: string;
+  legacyKey: string;
+  checkLines(
+    lines: readonly Pick<CommerceStockLine, 'skuId' | 'unit'>[],
+    unlinkedLineCount?: number,
+  ): void;
+}
+
+type OrderComposition = string | StockOrderComposition;
+
+function checkComposedLines(
+  composition: OrderComposition | undefined,
+  lines: readonly CommerceStockLine[],
+  unlinkedLineCount?: number,
+) {
+  if (typeof composition === 'object')
+    composition.checkLines(lines, unlinkedLineCount);
+}
+
+function matchesComposition(
+  retained: string | undefined,
+  current: string | undefined,
+  composition: OrderComposition | undefined,
+) {
+  return (
+    retained === current ||
+    (typeof composition === 'object' && retained === composition.legacyKey)
+  );
+}
+
 interface ActionReceiptBase
   extends CommerceOrderActionInput,
     CommerceOrderPrincipal {
@@ -295,8 +327,11 @@ async function runAction<Request extends ActionRequest>(
     receiptSequence?: number;
     remainingUnits?: string;
   }>,
-  compositionKey?: string,
+  composition?: OrderComposition,
 ): Promise<CommerceOrderActionResult<ReceiptFor<Request['kind']>>> {
+  const approval = typeof composition === 'object' ? composition : undefined;
+  const compositionKey =
+    typeof composition === 'string' ? composition : approval?.key;
   const tenantId = identifier(principal.tenantId, 'Tenant ID');
   const tenant = getTenantId();
   if (tenant && tenant !== tenantId)
@@ -325,7 +360,16 @@ async function runAction<Request extends ActionRequest>(
       { cache: false },
     );
     if (prior) {
-      if (prior.requestJson !== requestJson) {
+      if (
+        prior.requestJson !== requestJson &&
+        (!approval ||
+          prior.requestJson !==
+            JSON.stringify({
+              ...base,
+              compositionKey: approval.legacyKey,
+              ...request,
+            }))
+      ) {
         const message =
           'Operation ID is already used by a different order action';
         if (
@@ -335,10 +379,21 @@ async function runAction<Request extends ActionRequest>(
           throw new CommerceDraftOperationConflictError(message);
         invalid(message);
       }
+      const receipt: Receipt = retainedReceipt(prior, request.kind);
+      if (approval) {
+        if (receipt.kind === 'purchase-receive') {
+          approval.checkLines([receipt.line]);
+        } else {
+          approval.checkLines(
+            receipt.lines,
+            receipt.kind === 'sale-post' || receipt.kind === 'purchase-issue'
+              ? (receipt.unlinkedLineCount ?? -1)
+              : 0,
+          );
+        }
+      }
       return {
-        receipt: retainedReceipt(prior, request.kind) as ReceiptFor<
-          Request['kind']
-        >,
+        receipt: receipt as ReceiptFor<Request['kind']>,
         replayed: true,
       };
     }
@@ -414,7 +469,7 @@ export async function createStockRecipeDraft(
   input: CommerceMarketDraftInput | CommercePurchaseDraftInput,
   kind: DraftRequest['kind'],
   approvedUnits: ReadonlyMap<string, string>,
-  compositionKey: string,
+  composition: StockOrderComposition,
 ): Promise<
   CommerceOrderActionResult<MarketDraftReceipt | PurchaseDraftReceipt>
 > {
@@ -571,7 +626,7 @@ export async function createStockRecipeDraft(
               : { ...fields, kind: request.kind, vendorId: request.vendorId },
         };
       },
-      compositionKey,
+      composition,
     ),
   );
 }
@@ -581,7 +636,7 @@ export async function postSale(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: CommerceOrderActionInput,
-  compositionKey?: string,
+  composition?: OrderComposition,
 ): Promise<CommerceOrderActionResult<SalePostReceipt>> {
   return runAction(
     db,
@@ -601,6 +656,11 @@ export async function postSale(
           )
             invalid('Only a draft Order with a customer can be posted');
           const linkedLines = await stockLines(tx, base.tenantId, lines);
+          checkComposedLines(
+            composition,
+            linkedLines,
+            lines.length - linkedLines.length,
+          );
           order.status = ContractStatus.ACCEPTED;
           order.issueDate = new Date(base.effectiveAt);
           await order.save();
@@ -614,7 +674,7 @@ export async function postSale(
           };
         },
       ),
-    compositionKey,
+    composition,
   );
 }
 
@@ -623,7 +683,7 @@ export async function issuePurchaseOrder(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: IssuePurchaseOrderInput,
-  compositionKey?: string,
+  composition?: OrderComposition,
 ): Promise<CommerceOrderActionResult<PurchaseIssueReceipt>> {
   const locationId =
     input.locationId === undefined
@@ -647,6 +707,11 @@ export async function issuePurchaseOrder(
           )
             invalid('Only a draft PurchaseOrder with a vendor can be issued');
           const linkedLines = await stockLines(tx, base.tenantId, lines);
+          checkComposedLines(
+            composition,
+            linkedLines,
+            lines.length - linkedLines.length,
+          );
           order.status = ContractStatus.SENT;
           order.issueDate = new Date(base.effectiveAt);
           await order.save();
@@ -661,7 +726,7 @@ export async function issuePurchaseOrder(
           };
         },
       ),
-    compositionKey,
+    composition,
   );
 }
 
@@ -670,7 +735,7 @@ export async function receivePurchaseOrderLine(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: ReceivePurchaseOrderLineInput,
-  compositionKey?: string,
+  composition?: OrderComposition,
 ): Promise<CommerceOrderActionResult<PurchaseLineReceipt>> {
   const line = {
     lineId: identifier(input.lineId, 'Order line ID'),
@@ -700,7 +765,13 @@ export async function receivePurchaseOrderLine(
         );
         if (!issue) invalid('PurchaseOrder has no Commerce issue evidence');
         const issued = retainedReceipt(issue, 'purchase-issue');
-        if (issued.compositionKey !== base.compositionKey)
+        if (
+          !matchesComposition(
+            issued.compositionKey,
+            base.compositionKey,
+            composition,
+          )
+        )
           invalid(
             'Receipt must use the same approved context as the PurchaseOrder issue',
           );
@@ -743,7 +814,7 @@ export async function receivePurchaseOrderLine(
           receiptSequence: (last?.receiptSequence ?? 0) + 1,
         };
       }),
-    compositionKey,
+    composition,
   );
 }
 
@@ -752,7 +823,7 @@ export async function shipPostedOrderFulfillment(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: ShipPostedOrderInput,
-  compositionKey: string,
+  composition: OrderComposition,
 ): Promise<CommerceOrderActionResult<ShipPostedOrderReceipt>> {
   const fulfillmentId = identifier(input.fulfillmentId, 'Fulfillment ID');
   return runAction(
@@ -777,7 +848,13 @@ export async function shipPostedOrderFulfillment(
         );
         if (!sale) invalid('Shipment requires Commerce sale evidence');
         const posted = retainedReceipt(sale, 'sale-post');
-        if (posted.compositionKey !== base.compositionKey)
+        if (
+          !matchesComposition(
+            posted.compositionKey,
+            base.compositionKey,
+            composition,
+          )
+        )
           invalid(
             'Shipment must use the same approved context as sale posting',
           );
@@ -821,6 +898,7 @@ export async function shipPostedOrderFulfillment(
             'Shipment lines must exactly match posted lines and quantities',
           );
 
+        checkComposedLines(composition, posted.lines);
         fulfillment.markShipped();
         fulfillment.shippedAt = new Date(base.effectiveAt);
         await fulfillment.save();
@@ -834,6 +912,6 @@ export async function shipPostedOrderFulfillment(
           },
         };
       }),
-    compositionKey,
+    composition,
   );
 }

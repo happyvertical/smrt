@@ -54,10 +54,19 @@ identity and the unit approved for every linked Products SKU. The package
 takes actor and tenant from the permitted operation context. The host provides
 its transaction and scoped sibling invoker, and rolls back if any sibling
 operation fails. Exact retries in the original approved scope return the
-retained action without running a second effect. The scope identity includes
-the selected policy, saved provider binding, location, and SKU/unit mapping.
-The runtime must verify the recipe registration and reject a second active
-owner for the same event and effect, including legacy dispatch.
+retained action without running a second effect. The scope identity pins the
+selected policy, saved provider binding and location. Commerce also checks each
+affected frozen line against the current approved SKU and unit. Adding another
+SKU to the approval preserves work on already approved lines. Changing a used
+unit or choosing another location requires resolving the existing order before
+continuing under the new approval.
+
+Earlier v1 receipts hashed the whole SKU/unit map. Their original approval
+can still replay them and continue orders that use them. The earlier map
+cannot be recovered from its digest, so a changed map cannot authorize a
+continuation against v1 evidence. The runtime must verify the recipe
+registration and reject a second active owner for the same event and effect,
+including legacy dispatch.
 
 ## Native order drafts
 
