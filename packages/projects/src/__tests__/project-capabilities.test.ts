@@ -422,6 +422,101 @@ describe.each([
     });
   });
 
+  it('rejects same-tenant duplicate explicit board keys without changing the original binding or metadata', async () => {
+    await withTenant({ tenantId: tenantA }, async () => {
+      const root = await projects.create({ title: 'Shared parent' });
+      if (!root.id) throw new Error('Expected a saved parent');
+      const parentId = root.id;
+      const owner = await projects.create({ title: 'Board owner', parentId });
+      const alternate = await projects.create({
+        title: 'Other owner',
+        parentId,
+      });
+      if (!owner.id || !alternate.id)
+        throw new Error('Expected saved children');
+      const ownerId = owner.id;
+      const alternateId = alternate.id;
+      const key = { slug: 'board-identity', context: 'planning' };
+      const originalFields = {
+        projectId: ownerId,
+        providerProjectId: 'original-board',
+        title: 'Original board',
+        tokenConfigKey: 'ORIGINAL_TRACKER_CONFIG',
+        statuses: [{ name: 'Ready' }],
+        statusOptions: { Ready: 'ready-option' },
+        isDefault: true,
+      };
+      const created = await boards.create({ ...key, ...originalFields });
+      if (!created.id) throw new Error('Expected a saved board');
+      const boardId = created.id;
+      const load = () => boards.get(boardId, { cache: false });
+      const timestamps = (await load())?.updated_at;
+      const expected = {
+        id: boardId,
+        tenantId: tenantA,
+        updated_at: timestamps,
+        ...originalFields,
+      };
+      const rejection = await boards
+        .create({
+          ...key,
+          projectId: alternateId,
+          providerProjectId: 'replacement',
+          title: 'Replacement board',
+          tokenConfigKey: 'REPLACEMENT_TRACKER_CONFIG',
+          statuses: [{ name: 'Changed' }],
+        })
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+
+      // Check durable data first so the regression identifies the takeover.
+      expect(await load()).toMatchObject(expected);
+      expect(rejection).toMatchObject({ code: 'VALIDATION_UNIQUE_CONSTRAINT' });
+      await expect(
+        boards.create({ ...key, ...originalFields }),
+      ).rejects.toMatchObject({
+        code: 'VALIDATION_UNIQUE_CONSTRAINT',
+      });
+      expect(await load()).toMatchObject(expected);
+      expect(await boards.list()).toHaveLength(1);
+      expect((await owner.getBoard())?.id).toBe(boardId);
+      expect(await alternate.getBoard()).toBeNull();
+      expect(
+        (await root.getChildren()).map((child) => [child.id, child.parentId]),
+      ).toEqual(
+        expect.arrayContaining([
+          [ownerId, parentId],
+          [alternateId, parentId],
+        ]),
+      );
+
+      const updated = await boards.getOrUpsert({
+        ...key,
+        title: 'Intentional edit',
+      });
+      expect(updated).toMatchObject({
+        id: boardId,
+        projectId: ownerId,
+        tenantId: tenantA,
+        title: 'Intentional edit',
+      });
+      const first = await boards.create({
+        projectId: ownerId,
+        title: 'Duplicate board title',
+      });
+      const second = await boards.create({
+        projectId: alternateId,
+        title: 'Duplicate board title',
+      });
+      expect(second.id).not.toBe(first.id);
+      expect(second.slug).toMatch(/^duplicate-board-title-/);
+      expect(second.projectId).toBe(alternateId);
+      expect(getProject).not.toHaveBeenCalled();
+    });
+  });
+
   it('uses the sole or unique default board, with explicit tenant and provider qualification', async () => {
     const project = await projects.create({
       tenantId: tenantA,

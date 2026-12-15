@@ -167,6 +167,9 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    if (!this.isPersisted) {
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
+    }
     if ((this.externalProjectRef ?? null) !== this.#externalProjectRefAtAsk)
       throw new TypeError(
         'Project question correlation cannot change after ask.',
