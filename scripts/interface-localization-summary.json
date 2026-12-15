@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 91,
-  "catalogCount": 64,
-  "aggregateCount": 68,
-  "english": 19807,
-  "spanish": 19807,
+  "packageCount": 93,
+  "catalogCount": 65,
+  "aggregateCount": 69,
+  "english": 19828,
+  "spanish": 19828,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1156,
-      "spanish": 1156
+      "english": 1176,
+      "spanish": 1176
     },
     "approvals": {
       "kind": "interface",
@@ -58,6 +58,11 @@
     },
     "assets-local": {
       "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "attention": {
+      "kind": "host",
       "english": 0,
       "spanish": 0
     },
@@ -330,6 +335,11 @@
       "kind": "framework",
       "english": 0,
       "spanish": 0
+    },
+    "smrt-manual": {
+      "kind": "interface",
+      "english": 1,
+      "spanish": 1
     },
     "smrt-mobile": {
       "kind": "framework",

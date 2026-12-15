@@ -43,6 +43,10 @@
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
   },
+  "attention": {
+    "kind": "host",
+    "reason": "Svelte components render host labels and snippets, projected record text, and counts. The source and consuming application own the display content and localized accessible names."
+  },
   "bookings": {
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
@@ -270,6 +274,10 @@
   "smrt-playground": {
     "kind": "interface",
     "reason": "Published ./svelte exports PlaygroundHost, so its search, theme, loading/error, mode and plural-count chrome is shipped interface copy. Pure catalog added; standalone host/src preview routes remain developer application demonstrations. App-supplied titles, descriptions and mock records remain caller content."
+  },
+  "smrt-manual": {
+    "kind": "interface",
+    "reason": "The package catalogs the default accessible name for Manual navigation in English and Spanish. Hosts own chapter text, URLs, and explicit navigation labels."
   },
   "smrt-product-kit": {
     "kind": "interface",

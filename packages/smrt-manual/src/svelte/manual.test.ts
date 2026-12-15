@@ -1,7 +1,35 @@
 import { render } from 'svelte/server';
 import { expect, it } from 'vitest';
+import { messageCatalog } from '../i18n/catalog.js';
 import { createProductManual } from '../index.js';
+import ManualNavigationHarness from './__tests__/ManualNavigationHarness.svelte';
 import { ManualChapter, ManualNavigation } from './index.js';
+
+it('uses the request locale for the default label and preserves explicit host copy', () => {
+  const locale = 'es';
+  const snapshot = {
+    locale,
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((message) => message.locale === locale)
+        .map(({ key, template }) => [key, template]),
+    ),
+  };
+
+  expect(
+    render(ManualNavigationHarness, { props: { snapshot } }).body,
+  ).toContain('aria-label="Capítulos del manual"');
+  expect(
+    render(ManualNavigationHarness, { props: { snapshot, label: 'Help' } })
+      .body,
+  ).toContain('aria-label="Help"');
+  expect(
+    render(ManualNavigationHarness, { props: { snapshot, label: '' } }).body,
+  ).toContain('aria-label=""');
+  expect(render(ManualNavigation, { props: { chapters: [] } }).body).toContain(
+    'aria-label="Manual chapters"',
+  );
+});
 
 it('renders the current chapter in a labelled navigation and maps citations to real anchors', async () => {
   const manual = createProductManual({
