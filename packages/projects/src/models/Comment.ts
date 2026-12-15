@@ -10,6 +10,7 @@ import {
   foreignKey,
   SmrtObject,
   type SmrtObjectOptions,
+  type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
 import {
@@ -137,6 +138,19 @@ export class Comment extends SmrtObject {
         : fieldName,
       options,
     );
+  }
+
+  override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    const { workItemId, pullRequestId } = this;
+    try {
+      const saved = await super.save(options);
+      this.#legacyIssueId = undefined;
+      return saved;
+    } catch (error) {
+      this.workItemId = workItemId;
+      this.pullRequestId = pullRequestId;
+      throw error;
+    }
   }
 
   protected override async validateBeforeSave(): Promise<void> {

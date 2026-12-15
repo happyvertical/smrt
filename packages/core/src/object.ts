@@ -1433,14 +1433,20 @@ export class SmrtObject extends SmrtClass {
    * the transaction rejects, allowing the same instance to be corrected and
    * retried without a false revision conflict. Domain-field mutations remain
    * caller-owned so the caller can inspect or amend them before retrying.
+   * When native DuckDB refuses a nested transaction, an opt-in caller can
+   * join it. A failure then aborts the enclosing transaction.
    */
   public async withTransaction<T>(
     operation: (bound: this) => Promise<T>,
+    options: { joinCallerDuckDbTransaction?: boolean } = {},
   ): Promise<T> {
     const database = this.db;
     if (!database.transaction) {
       throw new Error('Object transaction requires transaction support');
     }
+    const joinDuckDb =
+      options.joinCallerDuckDbTransaction === true &&
+      this.isPositivelyNativeDuckDb();
     const persistence = {
       id: this._id,
       slug: this._slug,
@@ -1460,7 +1466,21 @@ export class SmrtObject extends SmrtClass {
       return await withEmbeddedWriteTransaction(
         database,
         isEmbeddedDatabase(database),
-        (transaction) => this.withDatabase(transaction, operation),
+        (transaction) =>
+          this.withDatabase(transaction, async (bound) => {
+            try {
+              return await operation(bound);
+            } catch (error) {
+              if (joinDuckDb && transaction === database) {
+                await abortJoinedDuckDbTransaction(
+                  transaction,
+                  'SMRT object operation failed in a joined caller transaction',
+                );
+              }
+              throw error;
+            }
+          }),
+        joinDuckDb,
       );
     } catch (error) {
       this._id = persistence.id;

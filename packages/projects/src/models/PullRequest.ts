@@ -201,14 +201,15 @@ export class PullRequest extends RepositoryDiscussion {
       throw new Error('Pull request is not mergeable');
     }
 
-    const client = await this.getClient();
-    await client.mergePullRequest(this.number, method);
+    await this.withProviderMutation(async (client, number) => {
+      await client.mergePullRequest(number, method);
 
-    this.merged = true;
-    this.mergedAt = new Date();
-    this.state = 'closed';
-    this.lastSyncedAt = new Date();
-    await this.save();
+      this.merged = true;
+      this.mergedAt = new Date();
+      this.state = 'closed';
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -219,12 +220,13 @@ export class PullRequest extends RepositoryDiscussion {
       throw new Error('Pull request is not a draft');
     }
 
-    const client = await this.getClient();
-    await client.markPRReady(this.number);
+    await this.withProviderMutation(async (client, number) => {
+      await client.markPRReady(number);
 
-    this.draft = false;
-    this.lastSyncedAt = new Date();
-    await this.save();
+      this.draft = false;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -235,12 +237,13 @@ export class PullRequest extends RepositoryDiscussion {
       throw new Error('Pull request is already a draft');
     }
 
-    const client = await this.getClient();
-    await client.convertPRToDraft(this.number);
+    await this.withProviderMutation(async (client, number) => {
+      await client.convertPRToDraft(number);
 
-    this.draft = true;
-    this.lastSyncedAt = new Date();
-    await this.save();
+      this.draft = true;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -249,8 +252,9 @@ export class PullRequest extends RepositoryDiscussion {
    * @param reviewers - User logins to request review from
    */
   async requestReviewers(reviewers: string[]): Promise<void> {
-    const client = await this.getClient();
-    await client.requestReview(this.number, reviewers);
+    await this.withProviderMutation(async (client, number) => {
+      await client.requestReview(number, reviewers);
+    });
   }
 
   /**

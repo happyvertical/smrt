@@ -34,6 +34,7 @@ import type {
 } from '../types';
 import type { Issue } from './Issue';
 import type { PullRequest } from './PullRequest';
+import { loadTenantRepository } from './work-item-ownership';
 
 export interface RepositoryOptions extends SmrtObjectOptions {
   owner?: string;
@@ -422,7 +423,12 @@ export class Repository extends SmrtObject {
     if (this.tenantId !== tenantId) {
       throw new TenantIsolationError('Repository belongs to another tenant.');
     }
-    const client = await this.getClient();
+    const repository = await loadTenantRepository(
+      this.db,
+      repositoryId,
+      tenantId,
+    );
+    const client = await repository.getClient();
     const created = await client.createPullRequest(data);
 
     // Create SMRT PullRequest from remote data

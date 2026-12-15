@@ -196,12 +196,7 @@ export async function migrateWorkItems(
           const consistent =
             (!row.project_id || row.p_tenant === tenant) &&
             (!row.repository_id || row.r_tenant === tenant);
-          if (
-            !CANONICAL_UUID.test(id) ||
-            !tenant ||
-            !consistent ||
-            archive.has(discriminator)
-          ) {
+          if (!tenant || !consistent || archive.has(discriminator)) {
             result.archivedDiscussions++;
             continue;
           }
@@ -209,6 +204,10 @@ export async function migrateWorkItems(
             throw new Error(
               `Unclassified legacy discussion discriminator ${JSON.stringify(discriminator)}. Verify its deployment lineage and supply legacyReplacements, or explicitly retain it with archiveDiscriminators, before retrying.`,
             );
+          }
+          if (!CANONICAL_UUID.test(id)) {
+            result.archivedDiscussions++;
+            continue;
           }
           const projected = target === 'work_items' ? DISCUSSION : PULL_REQUEST;
           const destination =

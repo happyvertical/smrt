@@ -52,7 +52,7 @@ begin, stop writers and reconcile those writes before an application rollback.
 
 ## Recover an interrupted forge update
 
-A provider-backed issue command checks the stored revision before writing to
+A provider-backed issue or pull request command checks the stored revision before writing to
 the forge and keeps its database transaction open until the local write
 finishes. A timeout or interruption can leave the forge updated while the
 database transaction rolls back. Reload the work item and inspect the forge
@@ -60,3 +60,12 @@ before retrying. Use `sync({ force: true })` to reconcile issue state, body,
 labels, assignees, and comment count. Check the provider comment by its
 content and author before reposting. For a synthesis or rollback failure,
 inspect the prior body and history before applying another change.
+
+If a pull request merge was interrupted, inspect the forge for its merged
+state and merge commit before retrying. Reload the pull request and run
+`sync({ force: true })` to reconcile its local state. Check the forge for
+draft status and existing review requests before repeating those commands.
+
+A forge command can join its caller's transaction on native DuckDB. A failed
+operation aborts that enclosing transaction, even if the caller catches the
+error. After rollback, reload the discussion before attempting another update.

@@ -14,11 +14,15 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snapshotObjectRegistryState } from '../../../core/src/test-utils.js';
 import {
+  Comment,
   CommentCollection,
   Issue,
   IssueCollection,
   migrateWorkItems,
+  type PullRequest,
   PullRequestCollection,
+  Repository,
+  RepositoryCollection,
   WorkItem,
   WorkItemCollection,
   WorkItemEventCollection,
@@ -54,6 +58,7 @@ describe.each([
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     disableTenancy();
     await db?.close?.();
   });
@@ -364,7 +369,7 @@ describe.each([
       });
       expect(await comments.list()).toEqual([]);
 
-      vi.spyOn(fresh, 'getClient').mockResolvedValue(
+      vi.spyOn(Repository.prototype, 'getClient').mockResolvedValue(
         client as unknown as Awaited<ReturnType<WorkItem['getClient']>>,
       );
       client.closeIssue.mockRejectedValueOnce(new Error('Forge unavailable'));
@@ -377,6 +382,108 @@ describe.each([
       expect(client.closeIssue).toHaveBeenCalledTimes(2);
       expect(await items.get({ id: stale.id as string })).toMatchObject({
         version: 1,
+        state: 'closed',
+      });
+    });
+  });
+
+  it('fences stale pull request commands before calling the forge and preserves fresh commands', async () => {
+    const parents = await seedParents(tenant);
+    const prs = await PullRequestCollection.create({ db });
+    const client = {
+      mergePullRequest: vi.fn(),
+      markPRReady: vi.fn(),
+      convertPRToDraft: vi.fn(),
+      requestReview: vi.fn(),
+    };
+    const forge = client as unknown as Awaited<
+      ReturnType<PullRequest['getClient']>
+    >;
+    await inTenant(async () => {
+      const stale = await prs.create({
+        ...parents,
+        draft: false,
+        number: 41,
+        title: 'Stale PR',
+      });
+      const staleDraft = await prs.create({
+        ...parents,
+        draft: true,
+        number: 42,
+        title: 'Stale draft',
+      });
+      const current = await prs.get({ id: stale.id as string });
+      const currentDraft = await prs.get({ id: staleDraft.id as string });
+      if (!current || !currentDraft)
+        throw new Error('Missing persisted pull requests.');
+      current.draft = true;
+      current.mergeable = false;
+      currentDraft.draft = false;
+      await current.save();
+      await currentDraft.save();
+
+      const staleClient = vi.spyOn(stale, 'getClient').mockResolvedValue(forge);
+      const staleDraftClient = vi
+        .spyOn(staleDraft, 'getClient')
+        .mockResolvedValue(forge);
+      const repositoryClient = vi
+        .spyOn(Repository.prototype, 'getClient')
+        .mockResolvedValue(forge);
+      for (const mutate of [
+        () => stale.merge(),
+        () => stale.convertToDraft(),
+        () => stale.requestReviewers(['alex']),
+        () => staleDraft.markReady(),
+      ]) {
+        await expect(mutate()).rejects.toThrow(/revision conflict/i);
+      }
+      expect(staleClient).not.toHaveBeenCalled();
+      expect(repositoryClient).not.toHaveBeenCalled();
+      expect(staleDraftClient).not.toHaveBeenCalled();
+      for (const call of Object.values(client))
+        expect(call).not.toHaveBeenCalled();
+      expect(await prs.get({ id: stale.id as string })).toMatchObject({
+        ...parents,
+        tenantId: tenant,
+        state: 'open',
+        draft: true,
+        mergeable: false,
+        merged: false,
+        updated_at: current.updated_at,
+      });
+      expect(await prs.get({ id: staleDraft.id as string })).toMatchObject({
+        ...parents,
+        tenantId: tenant,
+        state: 'open',
+        draft: false,
+        merged: false,
+        updated_at: currentDraft.updated_at,
+      });
+
+      const fresh = await prs.create({ ...parents, draft: true, number: 43 });
+      vi.spyOn(Repository.prototype, 'getClient').mockResolvedValue(forge);
+      await fresh.markReady();
+      expect((await prs.get({ id: fresh.id as string }))?.draft).toBe(false);
+      await fresh.convertToDraft();
+      expect((await prs.get({ id: fresh.id as string }))?.draft).toBe(true);
+      await fresh.markReady();
+      await fresh.requestReviewers(['alex']);
+      await fresh.merge('squash');
+      expect(client.markPRReady).toHaveBeenCalledTimes(2);
+      expect(client.markPRReady).toHaveBeenCalledWith(43);
+      expect(client.convertPRToDraft).toHaveBeenCalledExactlyOnceWith(43);
+      expect(client.requestReview).toHaveBeenCalledExactlyOnceWith(43, [
+        'alex',
+      ]);
+      expect(client.mergePullRequest).toHaveBeenCalledExactlyOnceWith(
+        43,
+        'squash',
+      );
+      expect(await prs.get({ id: fresh.id as string })).toMatchObject({
+        ...parents,
+        tenantId: tenant,
+        draft: false,
+        merged: true,
         state: 'closed',
       });
     });
@@ -421,6 +528,158 @@ describe.each([
     });
   });
 
+  it('refuses edited provider numbers and parents and resolves a changed persisted forge endpoint afresh', async () => {
+    const repositories = await RepositoryCollection.create({ db });
+    const items = await WorkItemCollection.create({ db });
+    const closeIssue = vi.fn();
+    const repositoryClient = vi
+      .spyOn(Repository.prototype, 'getClient')
+      .mockImplementation(async function (this: Repository) {
+        return {
+          closeIssue: (number: number) =>
+            closeIssue(this.baseUrl || this.name, number),
+        } as unknown as Awaited<ReturnType<Repository['getClient']>>;
+      });
+    try {
+      await inTenant(async () => {
+        const repo = await repositories.create({
+          owner: 'forge',
+          name: 'before',
+        });
+        const alternate = await repositories.create({
+          owner: 'forge',
+          name: 'other',
+        });
+        const issue = await items.create({
+          repositoryId: repo.id as string,
+          number: 17,
+        });
+        const originalClient = await issue.getClient();
+        expect(originalClient).toBeTruthy();
+        repositoryClient.mockClear();
+        issue.number = 19;
+        await expect(issue.close()).rejects.toThrow(/provider target differs/i);
+        issue.number = 17;
+        issue.repositoryId = alternate.id as string;
+        await expect(issue.close()).rejects.toThrow(/provider target differs/i);
+        expect(repositoryClient).not.toHaveBeenCalled();
+        expect(closeIssue).not.toHaveBeenCalled();
+        expect(await items.get({ id: issue.id as string })).toMatchObject({
+          repositoryId: repo.id,
+          number: 17,
+          state: 'open',
+          version: 0,
+        });
+
+        issue.repositoryId = repo.id as string;
+        await db.query(
+          'UPDATE repositories SET base_url = ? WHERE id = ?',
+          'https://after.example',
+          repo.id,
+        );
+        await issue.close();
+        expect(closeIssue).toHaveBeenCalledExactlyOnceWith(
+          'https://after.example',
+          17,
+        );
+      });
+    } finally {
+      repositoryClient.mockRestore();
+    }
+  });
+
+  it('checks stored repository ownership before creating or discovering a pull request', async () => {
+    const repositories = await RepositoryCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const repository = await inTenant(() =>
+      repositories.create({ owner: 'forge', name: 'original' }),
+    );
+    const createPullRequest = vi.fn();
+    const searchIssues = vi.fn();
+    const client = vi
+      .spyOn(Repository.prototype, 'getClient')
+      .mockResolvedValue({
+        createPullRequest,
+        searchIssues,
+      } as unknown as Awaited<ReturnType<Repository['getClient']>>);
+    try {
+      repository.tenantId = other;
+      await withTenant({ tenantId: other }, async () => {
+        await expect(
+          repository.createPullRequest({
+            title: 'PR',
+            headRef: 'topic',
+            baseRef: 'main',
+          }),
+        ).rejects.toThrow(/tenant/i);
+        await expect(prs.discover({ repository })).rejects.toThrow(/tenant/i);
+        expect(await prs.list()).toEqual([]);
+      });
+      expect(client).not.toHaveBeenCalled();
+      expect(createPullRequest).not.toHaveBeenCalled();
+      expect(searchIssues).not.toHaveBeenCalled();
+    } finally {
+      client.mockRestore();
+    }
+  });
+
+  it.skipIf(type !== 'duckdb')(
+    'joins a caller-owned DuckDB transaction for a fresh forge write',
+    async () => {
+      const parents = await seedParents(tenant);
+      const items = await WorkItemCollection.create({ db });
+      const item = await inTenant(() =>
+        items.create({ ...parents, number: 5 }),
+      );
+      const closeIssue = vi.fn();
+      await inTenant(() =>
+        db.transaction(async (tx) => {
+          const scoped = await WorkItemCollection.create({ db: tx });
+          const bound = await scoped.get({ id: item.id as string });
+          if (!bound) throw new Error('Expected a transaction-bound issue.');
+          vi.spyOn(Repository.prototype, 'getClient').mockResolvedValue({
+            closeIssue,
+          } as unknown as Awaited<ReturnType<WorkItem['getClient']>>);
+          await bound.close();
+        }),
+      );
+      expect(closeIssue).toHaveBeenCalledExactlyOnceWith(5);
+      expect(
+        await inTenant(() => items.get({ id: item.id as string })),
+      ).toMatchObject({ state: 'closed', version: 1 });
+    },
+  );
+
+  it.skipIf(type !== 'sqlite')(
+    're-resolves an inferred legacy comment owner after a failed save',
+    async () => {
+      const item = await inTenant(createItem);
+      const prs = await PullRequestCollection.create({ db });
+      const comments = await CommentCollection.create({ db });
+      await db.query(`CREATE TRIGGER fail_test_comment BEFORE INSERT ON work_item_comments
+      WHEN NEW.body = 'reject write' BEGIN SELECT RAISE(ABORT, 'test insertion failed'); END`);
+      await inTenant(async () => {
+        const comment = new Comment({
+          db,
+          issueId: item.id as string,
+          body: 'reject write',
+        });
+        await comment.initialize();
+        await expect(comment.save()).rejects.toThrow();
+        expect(comment.workItemId).toBeUndefined();
+        expect(comment.pullRequestId).toBeUndefined();
+        await prs.create({ id: item.id as string, title: 'Now ambiguous' });
+        comment.body = 'try again';
+        await expect(comment.save()).rejects.toMatchObject({
+          cause: expect.objectContaining({
+            message: expect.stringMatching(/ambiguous/i),
+          }),
+        });
+        expect(await comments.list()).toEqual([]);
+      });
+    },
+  );
+
   async function legacyTables() {
     const idType = type === 'sqlite' ? 'TEXT' : 'UUID';
     await db.query(`CREATE TABLE issues (
@@ -433,6 +692,33 @@ describe.each([
        issue_id ${idType}, tenant_id ${idType}, comment_id TEXT, body TEXT
     )`);
   }
+
+  it.skipIf(type !== 'sqlite')(
+    'requires explicit disposition for a known-tenant unknown discriminator with a text id',
+    async () => {
+      await legacyTables();
+      const discriminator = '@unknown/legacy:Issue';
+      await db.query(
+        'INSERT INTO issues (id, slug, _meta_type, tenant_id) VALUES (?, ?, ?, ?)',
+        'legacy-text-id',
+        'legacy-text-id',
+        discriminator,
+        tenant,
+      );
+      await expect(migrateWorkItems(db)).rejects.toThrow(
+        /unclassified legacy discussion/i,
+      );
+      expect(
+        await migrateWorkItems(db, { archiveDiscriminators: [discriminator] }),
+      ).toMatchObject({
+        ran: true,
+        result: { workItems: 0, archivedDiscussions: 1 },
+      });
+      expect((await db.query('SELECT id FROM issues')).rows).toEqual([
+        { id: 'legacy-text-id' },
+      ]);
+    },
+  );
 
   it('rolls back earlier migrated rows when a later canonical key conflicts', async () => {
     await legacyTables();

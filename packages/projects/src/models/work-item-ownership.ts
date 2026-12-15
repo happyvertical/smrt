@@ -36,3 +36,22 @@ export async function hasTenantOwner(
   );
   return rows.length > 0;
 }
+
+export async function loadTenantRepository(
+  db: DatabaseInterface,
+  id: string,
+  tenant: string,
+) {
+  const { RepositoryCollection } = await import('../collections/Repositories');
+  const repositories = await RepositoryCollection.create({ db });
+  const repository = await repositories.get(
+    { id, tenantId: tenant },
+    { cache: false },
+  );
+  if (!repository) {
+    throw new TenantIsolationError(
+      'Stored repository does not belong to this tenant.',
+    );
+  }
+  return repository;
+}

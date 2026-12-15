@@ -3785,6 +3785,20 @@
           "isStatic": false,
           "isPublic": true
         },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
         "isQuestion": {
           "name": "isQuestion",
           "async": true,

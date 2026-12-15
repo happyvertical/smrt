@@ -13,6 +13,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import { PullRequest } from '../models/PullRequest';
 import type { Repository } from '../models/Repository';
+import { loadTenantRepository } from '../models/work-item-ownership';
 import type { SDKPullRequest, SearchFilters } from '../types';
 
 const logger = createLogger({ level: 'info' });
@@ -43,7 +44,12 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
     if (repository.tenantId !== tenantId) {
       throw new TenantIsolationError('Repository belongs to another tenant.');
     }
-    const repoClient = await repository.getClient();
+    const storedRepository = await loadTenantRepository(
+      this.db,
+      repositoryId,
+      tenantId,
+    );
+    const repoClient = await storedRepository.getClient();
 
     // Note: searchIssues with type filter would get PRs in GitHub
     // For now, we'll search for all and filter

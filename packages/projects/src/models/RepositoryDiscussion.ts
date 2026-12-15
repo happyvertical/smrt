@@ -39,7 +39,7 @@ import type {
 } from '../types';
 import type { Comment } from './Comment';
 import type { Repository } from './Repository';
-import { hasTenantOwner } from './work-item-ownership';
+import { hasTenantOwner, loadTenantRepository } from './work-item-ownership';
 
 /**
  * Resolved AI configuration produced by {@link loadEnvConfig} for the
@@ -320,16 +320,33 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return tenant;
   }
 
-  private async requireProviderRevision(): Promise<Date | string> {
+  private async requireProviderRevision(): Promise<{
+    revision: Date | string;
+    repositoryId: string;
+    number: number;
+  }> {
     const tenant = await this.requireDiscussionTenant();
     if (!this.isPersisted || !this.id || !this.updated_at) {
       throw new TypeError('Save the discussion before updating the provider.');
     }
-    const stored = await this.db.get(this.tableName, {
-      id: this.id,
-      tenant_id: tenant,
-    });
-    const current = stored?.updated_at;
+    const repositoryId = this.repositoryId;
+    const number = this.number;
+    const stored =
+      repositoryId &&
+      (await this.db.get(this.tableName, {
+        id: this.id,
+        tenant_id: tenant,
+        repository_id: repositoryId,
+        project_id: this.projectId ?? null,
+        number,
+      }));
+    if (!repositoryId || !stored) {
+      throw new RuntimeError(
+        'Provider target differs from the stored discussion.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
+    const current = stored.updated_at;
     if (
       !current ||
       new Date(current as string | Date).getTime() !==
@@ -340,7 +357,11 @@ export abstract class RepositoryDiscussion extends SmrtObject {
         'RUNTIME_REVISION_CONFLICT',
       );
     }
-    return this.updated_at;
+    return {
+      revision: this.updated_at,
+      repositoryId,
+      number,
+    };
   }
 
   protected async claimProviderMutation(
@@ -350,18 +371,32 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return undefined;
   }
 
-  private async withProviderMutation<T>(
-    operation: (client?: IRepository) => Promise<T>,
+  private async withOptionalProviderMutation<T>(
+    operation: (client: IRepository | undefined, number: number) => Promise<T>,
   ): Promise<T> {
-    if (!this.hasRepository()) return operation();
+    return this.hasRepository()
+      ? this.withProviderMutation(operation)
+      : operation(undefined, this.number);
+  }
 
+  protected async withProviderMutation<T>(
+    operation: (client: IRepository, number: number) => Promise<T>,
+  ): Promise<T> {
     let restore: (() => void) | undefined;
     try {
-      return await this.withTransaction(async (bound) => {
-        const revision = await bound.requireProviderRevision();
-        restore = await bound.claimProviderMutation(revision);
-        return operation(await bound.getClient());
-      });
+      return await this.withTransaction(
+        async (bound) => {
+          const target = await bound.requireProviderRevision();
+          restore = await bound.claimProviderMutation(target.revision);
+          const repository = await loadTenantRepository(
+            bound.db,
+            target.repositoryId,
+            requireTenantId(),
+          );
+          return operation(await repository.getClient(), target.number);
+        },
+        { joinCallerDuckDbTransaction: true },
+      );
     } catch (error) {
       restore?.();
       throw error;
@@ -525,9 +560,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       });
     }
 
-    return this.withProviderMutation(async (client) => {
-      if (!client) throw new Error('The discussion has no repository client.');
-      const created = await client.addComment(this.number, body);
+    return this.withProviderMutation(async (client, number) => {
+      const created = await client.addComment(number, body);
       return this.persistComment({
         ...owner,
         tenantId,
@@ -648,9 +682,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
 
     // Apply changes if requested
     if (options.apply) {
-      await this.withProviderMutation(async (client) => {
-        if (client)
-          await client.updateIssue(this.number, { body: synthesized });
+      await this.withOptionalProviderMutation(async (client, number) => {
+        if (client) await client.updateIssue(number, { body: synthesized });
         if (this.synthesisCount === 0) this.originalBody = this.body;
         this.body = synthesized;
         this.synthesisCount++;
@@ -806,9 +839,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       };
     }
 
-    await this.withProviderMutation(async (client) => {
-      if (client)
-        await client.updateIssue(this.number, { body: this.originalBody });
+    await this.withOptionalProviderMutation(async (client, number) => {
+      if (client) await client.updateIssue(number, { body: this.originalBody });
       this.body = this.originalBody;
       this.originalBody = '';
       this.synthesisCount = 0;
@@ -945,8 +977,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * Close this issue
    */
   async close(): Promise<void> {
-    await this.withProviderMutation(async (client) => {
-      await client?.closeIssue(this.number);
+    await this.withOptionalProviderMutation(async (client, number) => {
+      await client?.closeIssue(number);
       this.state = 'closed';
       this.lastSyncedAt = new Date();
       await this.save();
@@ -959,8 +991,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param labels - Label names to add
    */
   async addLabels(labels: string[]): Promise<void> {
-    await this.withProviderMutation(async (client) => {
-      await client?.addLabels(this.number, labels);
+    await this.withOptionalProviderMutation(async (client, number) => {
+      await client?.addLabels(number, labels);
       this.labels = [...new Set([...this.labels, ...labels])];
       await this.save();
     });
@@ -972,8 +1004,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param label - Label name to remove
    */
   async removeLabel(label: string): Promise<void> {
-    await this.withProviderMutation(async (client) => {
-      await client?.removeLabel(this.number, label);
+    await this.withOptionalProviderMutation(async (client, number) => {
+      await client?.removeLabel(number, label);
       this.labels = this.labels.filter((l) => l !== label);
       await this.save();
     });
@@ -985,8 +1017,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param assignees - User logins to assign
    */
   async assign(assignees: string[]): Promise<void> {
-    await this.withProviderMutation(async (client) => {
-      await client?.assignIssue(this.number, assignees);
+    await this.withOptionalProviderMutation(async (client, number) => {
+      await client?.assignIssue(number, assignees);
       this.assignees = [...new Set([...this.assignees, ...assignees])];
       await this.save();
     });
