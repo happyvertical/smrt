@@ -95,6 +95,14 @@ export const spanishMessages = {
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
   'app_shell.appearance.colour': 'Color',
   'app_shell.appearance.colour_default': 'Predeterminado',
+  'app_shell.appearance.colour_default_help':
+    'La opción predeterminada usa el color del producto.',
+  'app_shell.appearance.palette_blue': 'Azul',
+  'app_shell.appearance.palette_violet': 'Violeta',
+  'app_shell.appearance.palette_teal': 'Verde azulado',
+  'app_shell.appearance.palette_green': 'Verde',
+  'app_shell.appearance.palette_orange': 'Naranja',
+  'app_shell.appearance.palette_rose': 'Rosa',
   'app_shell.appearance.colour_fixed':
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',

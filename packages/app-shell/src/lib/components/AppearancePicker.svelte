@@ -13,6 +13,7 @@ import {
   getThemeContext,
   getThemeOptions,
   resolvePalette,
+  type ShippedPaletteId,
   ThemeThumbnail,
 } from '@happyvertical/smrt-ui/themes';
 import '@happyvertical/smrt-ui/themes/styles/fonts.css';
@@ -30,7 +31,9 @@ interface Props {
   accent?: AccentSwatch | null;
 }
 const { onpick, accent = null }: Props = $props();
-const { t } = useI18n();
+const uid = $props.id();
+const paletteDefaultHelpId = `${uid}-palette-default-help`;
+const { t, hasMessage } = useI18n();
 const theme = getThemeContext();
 const presets = getThemeOptions();
 const schemeOptions = $derived([
@@ -61,6 +64,22 @@ const densityOptions = $derived([
   },
 ]);
 const palettes = getPaletteOptions();
+const paletteLabelKeys = {
+  blue: ShellM['app_shell.appearance.palette_blue'],
+  violet: ShellM['app_shell.appearance.palette_violet'],
+  teal: ShellM['app_shell.appearance.palette_teal'],
+  green: ShellM['app_shell.appearance.palette_green'],
+  orange: ShellM['app_shell.appearance.palette_orange'],
+  rose: ShellM['app_shell.appearance.palette_rose'],
+} satisfies Record<ShippedPaletteId, string>;
+function paletteLabel(option: (typeof palettes)[number]): string {
+  if (Object.hasOwn(paletteLabelKeys, option.value)) {
+    return t(paletteLabelKeys[option.value as ShippedPaletteId]);
+  }
+  return option.labelKey && hasMessage(option.labelKey)
+    ? t(option.labelKey)
+    : option.label;
+}
 const paletteFixed = $derived(theme.state.theme.fixedPalette ?? false);
 const paletteSelected = $derived(
   theme.state.palettePicked ? theme.state.palette : null,
@@ -134,13 +153,14 @@ const resolved = $derived(theme.state.resolvedScheme);
             name="theme-palette"
             value=""
             checked={!paletteFixed && onDefault}
+            aria-describedby={paletteDefaultHelpId}
             onchange={() => {
               theme.clearPalette();
               onpick?.();
             }}
           />
-          <span class="smrt-app-shell-appearance__dot" data-theme={preset} data-color-scheme={resolved} aria-hidden="true"></span>
-          <span class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.colour_default'])}</span>
+          <span class="smrt-app-shell-appearance__dot" data-default data-theme={preset} data-color-scheme={resolved} aria-hidden="true"></span>
+          <span class="smrt-app-shell-appearance__swatch-name">{t(ShellM['app_shell.appearance.colour_default'])}</span>
         </label>
       {/if}
       {#each palettes as option (option.value)}
@@ -157,12 +177,14 @@ const resolved = $derived(theme.state.resolvedScheme);
             }}
           />
           <span class="smrt-app-shell-appearance__dot" aria-hidden="true"></span>
-          <span class="smrt-app-shell__sr-only">{option.label}</span>
+          <span class="smrt-app-shell-appearance__swatch-name">{paletteLabel(option)}</span>
         </label>
       {/each}
     </div>
     {#if paletteFixed}
-      <p class="smrt-app-shell__muted">{t(ShellM['app_shell.appearance.colour_fixed'])}</p>
+      <p class="smrt-app-shell__muted smrt-app-shell-appearance__palette-help">{t(ShellM['app_shell.appearance.colour_fixed'])}</p>
+    {:else}
+      <p id={paletteDefaultHelpId} class="smrt-app-shell__muted smrt-app-shell-appearance__palette-help">{t(ShellM['app_shell.appearance.colour_default_help'])}</p>
     {/if}
   </fieldset>
   <SegmentedControl
@@ -196,12 +218,21 @@ const resolved = $derived(theme.state.resolvedScheme);
     gap: var(--smrt-spacing-3);
   }
   .smrt-app-shell-appearance__swatch {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--smrt-spacing-2);
+    padding: var(--smrt-spacing-2);
+    min-inline-size: 2.75rem;
+    max-inline-size: 100%;
     cursor: pointer;
+  }
+  .smrt-app-shell-appearance__swatch-name {
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .smrt-app-shell-appearance__palette-help {
+    margin-block: var(--smrt-spacing-2) 0;
   }
   .smrt-app-shell-appearance__dot {
     inline-size: 1.75rem;
@@ -245,18 +276,32 @@ const resolved = $derived(theme.state.resolvedScheme);
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-app-shell-swatch, var(--smrt-color-primary));
   }
+  .smrt-app-shell-appearance__dot[data-default] {
+    background-image: linear-gradient(
+      135deg,
+      var(--smrt-app-shell-swatch, var(--smrt-color-primary)) 50%,
+      var(--smrt-color-surface-container-highest) 50%
+    );
+  }
   .smrt-app-shell-appearance__swatch {
-    border: 0.125rem solid transparent;
-    border-radius: var(--smrt-radius-full);
+    color: var(--smrt-color-on-surface);
+    border-radius: var(--smrt-radius-medium);
   }
-  .smrt-app-shell-appearance__swatch[data-selected='true'] {
-    border-color: var(--smrt-color-on-surface);
+  .smrt-app-shell-appearance__swatch-name {
+    font-size: var(--smrt-typography-label-medium-size);
   }
-  .smrt-app-shell-appearance__swatch:has(:focus-visible) {
-    outline: medium solid var(--smrt-color-primary);
+  .smrt-app-shell-appearance__swatch[data-selected='true'] .smrt-app-shell-appearance__dot {
+    outline: 0.125rem solid var(--smrt-color-on-surface);
     outline-offset: 0.125rem;
   }
+  .smrt-app-shell-appearance__swatch:has(:focus-visible) {
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
+  }
   fieldset:disabled .smrt-app-shell-appearance__swatch {
+    color: var(--smrt-color-on-surface-variant);
+  }
+  fieldset:disabled .smrt-app-shell-appearance__dot {
     opacity: 0.38;
   }
   .smrt-app-shell-appearance__tile {

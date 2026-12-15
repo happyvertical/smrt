@@ -50,6 +50,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Default',
     },
     {
+      key: 'app_shell.appearance.colour_default_help',
+      locale: 'en',
+      template: 'Default uses the product colour.',
+    },
+    {
       key: 'app_shell.appearance.colour_fixed',
       locale: 'en',
       template: 'The HappyVertical look keeps its own colours.',
@@ -83,6 +88,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.appearance.light',
       locale: 'en',
       template: 'Light',
+    },
+    {
+      key: 'app_shell.appearance.palette_blue',
+      locale: 'en',
+      template: 'Blue',
+    },
+    {
+      key: 'app_shell.appearance.palette_green',
+      locale: 'en',
+      template: 'Green',
+    },
+    {
+      key: 'app_shell.appearance.palette_orange',
+      locale: 'en',
+      template: 'Orange',
+    },
+    {
+      key: 'app_shell.appearance.palette_rose',
+      locale: 'en',
+      template: 'Rose',
+    },
+    {
+      key: 'app_shell.appearance.palette_teal',
+      locale: 'en',
+      template: 'Teal',
+    },
+    {
+      key: 'app_shell.appearance.palette_violet',
+      locale: 'en',
+      template: 'Violet',
     },
     {
       key: 'app_shell.appearance.scheme',

@@ -95,6 +95,14 @@ export const M = defineMessages({
     'You can view records in {model}. Ask the owner if you need to add a record.',
   'app_shell.appearance.colour': 'Colour',
   'app_shell.appearance.colour_default': 'Default',
+  'app_shell.appearance.colour_default_help':
+    'Default uses the product colour.',
+  'app_shell.appearance.palette_blue': 'Blue',
+  'app_shell.appearance.palette_violet': 'Violet',
+  'app_shell.appearance.palette_teal': 'Teal',
+  'app_shell.appearance.palette_green': 'Green',
+  'app_shell.appearance.palette_orange': 'Orange',
+  'app_shell.appearance.palette_rose': 'Rose',
   'app_shell.appearance.colour_fixed':
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',

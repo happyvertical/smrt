@@ -1,6 +1,15 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { getThemeOptions, themeScript } from '@happyvertical/smrt-ui/themes';
-import { type ComponentProps, mount, tick, unmount } from 'svelte';
+import {
+  type Component,
+  type ComponentProps,
+  mount,
+  tick,
+  unmount,
+} from 'svelte';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
+import I18nHarness from '../../i18n/__tests__/AcceptedFindingsHarness.svelte';
+import { messageCatalog } from '../../i18n/catalog.js';
 import AppearancePickerHarness from './AppearancePickerHarness.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
@@ -26,10 +35,15 @@ afterEach(async () => {
 });
 const mountPicker = async (
   props: ComponentProps<typeof AppearancePickerHarness>,
+  store = createI18nContext(),
 ) => {
-  component = mount(AppearancePickerHarness, {
+  component = mount(I18nHarness, {
     target: document.body,
-    props,
+    props: {
+      store,
+      component: AppearancePickerHarness as Component<Record<string, unknown>>,
+      viewProps: props,
+    },
   });
   await tick();
 };
@@ -155,6 +169,91 @@ it('a product accent leads the colour row as Default and is selected until anoth
   );
   expect(document.documentElement.hasAttribute('data-palette-picked')).toBe(
     false,
+  );
+});
+
+it('shows localized palette labels and describes Default separately from Blue', async () => {
+  const store = createI18nContext();
+  const snapshot = (locale: string) => ({
+    locale,
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((message) => message.locale === locale)
+        .map(({ key, template }) => [key, template]),
+    ),
+  });
+  store.snapshot = snapshot('en');
+  await mountPicker({}, store);
+
+  const labels = () =>
+    radios().map((radio) =>
+      radio.labels?.[0]
+        ?.querySelector('span:not([aria-hidden], .smrt-app-shell__sr-only)')
+        ?.textContent?.trim(),
+    );
+  expect(labels()).toEqual([
+    'Default',
+    'Blue',
+    'Violet',
+    'Teal',
+    'Green',
+    'Orange',
+    'Rose',
+  ]);
+  const [defaultRadio, blueRadio] = radios();
+  expect(defaultRadio.value).toBe('');
+  expect(blueRadio.value).toBe('blue');
+  expect(
+    defaultRadio.labels?.[0]?.querySelector(
+      '[data-default][aria-hidden="true"]',
+    ),
+  ).toBeTruthy();
+  expect(blueRadio.labels?.[0]?.querySelector('[data-default]')).toBeNull();
+  const help = document.getElementById(
+    defaultRadio.getAttribute('aria-describedby') ?? '',
+  );
+  expect(help?.textContent?.trim()).toBe('Default uses the product colour.');
+  expect(checked()).toBe('');
+
+  store.snapshot = snapshot('es');
+  await tick();
+  expect(labels()).toEqual([
+    'Predeterminado',
+    'Azul',
+    'Violeta',
+    'Verde azulado',
+    'Verde',
+    'Naranja',
+    'Rosa',
+  ]);
+  expect(help?.textContent?.trim()).toBe(
+    'La opción predeterminada usa el color del producto.',
+  );
+  blueRadio.labels?.[0]?.click();
+  await tick();
+  expect(checked()).toBe('blue');
+  defaultRadio.labels?.[0]?.click();
+  await tick();
+  expect(checked()).toBe('');
+
+  document
+    .querySelector<HTMLInputElement>(
+      'input[name="theme-preset"][value="happyvertical"]',
+    )
+    ?.click();
+  await tick();
+  expect(radios().map((radio) => radio.value)).toEqual([
+    'blue',
+    'violet',
+    'teal',
+    'green',
+    'orange',
+    'rose',
+  ]);
+  expect(radios().every((radio) => radio.matches(':disabled'))).toBe(true);
+  expect(help?.isConnected).toBe(false);
+  expect(document.body.textContent).toContain(
+    'El aspecto HappyVertical mantiene sus propios colores.',
   );
 });
 
