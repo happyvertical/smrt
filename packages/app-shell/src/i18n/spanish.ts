@@ -1,5 +1,18 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.invoice_preparation.save': 'Guardar borrador de factura',
+  'app_shell.invoice_preparation.saving': 'Guardando borrador…',
+  'app_shell.invoice_preparation.destination': 'Lista de facturas',
+  'app_shell.invoice_preparation.no_customer_link':
+    'Conservar el nombre del comprador de la venta',
+  'app_shell.invoice_preparation.tax_basis':
+    'Impuesto predeterminado de la empresa, {rate} del subtotal de los artículos',
+  'app_shell.invoice_preparation.save_failed':
+    'No se pudo guardar el borrador. Inténtalo de nuevo.',
+  'app_shell.invoice_preparation.save_stale':
+    'Los datos del borrador cambiaron. Vuelve a cargar la página y revísalos.',
+  'app_shell.invoice_preparation.review_saved':
+    'Revisa el comprador, la dirección de facturación, los datos de la empresa, las fechas y las condiciones de pago antes de guardar. El borrador usa los artículos y precios registrados en la venta.',
   'app_shell.transaction_print.preview': 'Vista previa de impresión',
   'app_shell.transaction_print.back': 'Volver al registro',
   'app_shell.transaction_print.action': 'Imprimir o guardar PDF',

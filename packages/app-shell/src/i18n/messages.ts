@@ -1,5 +1,18 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.invoice_preparation.save': 'Save draft invoice',
+  'app_shell.invoice_preparation.saving': 'Saving draft…',
+  'app_shell.invoice_preparation.destination': 'Invoice list',
+  'app_shell.invoice_preparation.no_customer_link':
+    'Keep the buyer name from the sale',
+  'app_shell.invoice_preparation.tax_basis':
+    'Business tax default, {rate} of the item subtotal',
+  'app_shell.invoice_preparation.save_failed':
+    'The draft could not be saved. Try again.',
+  'app_shell.invoice_preparation.save_stale':
+    'The draft details changed. Reload the page and review them again.',
+  'app_shell.invoice_preparation.review_saved':
+    'Review the buyer, billing address, business details, dates and payment terms before saving. The draft uses the sale’s recorded items and prices.',
   'app_shell.transaction_print.preview': 'Print preview',
   'app_shell.transaction_print.back': 'Back to record',
   'app_shell.transaction_print.action': 'Print or save PDF',
