@@ -49,8 +49,7 @@ bootstrap is `ensureCommerceTenant(db, tenantId, { cookbook })`, which returns
 it; see [money data upgrade](agents/money-upgrade.md).
 See [Contract money persistence](agents/contract-money.md) for the Contract
 aggregate and purchase recoverability.
-See [order actions](agents/order-actions.md) for posting, conventional PO issue,
-and explicit partial receiving with transaction-bound evidence.
+See [order actions](agents/order-actions.md).
 
 ## Ledger Integration
 

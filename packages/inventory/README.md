@@ -362,7 +362,7 @@ sibling writes their own retry protection when needed. A failed posting during
 the write phase causes the enclosing transaction to roll back even if the
 callback catches the error.
 
-Before enabling these commands, apply the normal SMRT package migration to
+Before enabling these commands, apply the normal s-m-r-t package migration to
 install `inventory_stock_operation_receipts` and verify schema parity. The
 movement and receipt are written in the same transaction as the stock level.
 Existing movements retain their original `occurredAt` and `created_at` values.
