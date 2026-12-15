@@ -884,11 +884,13 @@ it('projects legacy saved reasoning safely without rewriting it or borrowing a l
     role: 'user',
     content: 'Show literal `</think>`.',
   });
+  const threadId = thread.id;
+  if (!threadId) throw new Error('The synthetic thread has no ID.');
   const oldMessages = await AssistantMessageCollection.create({
     db: await getShellDb(),
   });
   const old = await oldMessages.create({
-    threadId: thread.id,
+    threadId,
     seq: 2,
     role: 'assistant',
     content: 'private old sentinel</think>Verified old answer.',
@@ -928,13 +930,13 @@ it('projects legacy saved reasoning safely without rewriting it or borrowing a l
     content: 'real tool result',
     toolCallId: 'reused',
   });
-  const shown = await viewMessages(thread.id as string);
+  const shown = await viewMessages(threadId);
   expect(shown[0].content).toContain('`</think>`');
   expect(shown[1].content).toBe('Verified old answer.');
   expect((await oldMessages.get(old.id as string))?.content).toContain(
     'private old sentinel',
   );
-  const history = await historyFor(thread.id as string);
+  const history = await historyFor(threadId);
   expect(history[1]).toEqual({
     role: 'assistant',
     content: 'Verified old answer.',
