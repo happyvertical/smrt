@@ -12,9 +12,11 @@ const { cellText, indexReferences, orderRows } = $derived(
   createLocalizedColumns(shellT, shellI18n.locale),
 );
 
+import { can } from '#lib/ui/access.js';
 import { createLocalizedColumns } from '#lib/ui/columns.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { withRecordReturn } from '#lib/ui/record-return.js';
 import {
   arrangeTabs,
   countLabel,
@@ -38,6 +40,9 @@ interface Props {
   references?: Record<string, RecordRow[]>;
   lockedRelation?: { model: string; field: string };
   excludedRelationKey?: string;
+  parentEntryOnlyModels?: string[];
+  editableLineRelations?: string[];
+  parentHref?: string;
 }
 
 let {
@@ -48,9 +53,22 @@ let {
   references = {},
   lockedRelation,
   excludedRelationKey,
+  parentEntryOnlyModels = [],
+  editableLineRelations = [],
+  parentHref,
 }: Props = $props();
 const canAdd = (model: string, field: string) =>
-  lockedRelation?.model !== model || lockedRelation.field !== field;
+  can(description, model, 'create') &&
+  (lockedRelation?.model !== model || lockedRelation.field !== field) &&
+  (!parentEntryOnlyModels.includes(model) ||
+    editableLineRelations.includes(`${model}.${field}`));
+
+function addHref(model: string, field: string) {
+  const href = prefilledNewHref(model, field, record.id);
+  return parentHref && parentEntryOnlyModels.includes(model)
+    ? withRecordReturn(href, parentHref)
+    : href;
+}
 
 const info = $derived(description.models[model]);
 const relations = $derived(
@@ -151,7 +169,7 @@ function onTabKeys(event: KeyboardEvent) {
       {/if}
       <div class="smrt-related__actions">
         {#if canAdd(rel.model, rel.field)}
-          <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
+          <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={addHref(rel.model, rel.field)} data-smrt-part="trigger">
             {shellT(ShellM["app_shell.related_records.add"])} {one}
           </a>
         {/if}
@@ -174,7 +192,7 @@ function onTabKeys(event: KeyboardEvent) {
           <li>
             <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span>
             {#if canAdd(rel.model, rel.field)}
-              · <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
+              · <a class="smrt-app-shell__link" href={addHref(rel.model, rel.field)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
             {/if}
           </li>
         {/each}

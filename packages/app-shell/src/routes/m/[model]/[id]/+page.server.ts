@@ -9,7 +9,10 @@ import {
   principalOfCaller,
 } from '#lib/server/http.js';
 import { protectedSaleLocked } from '#lib/server/sale-record-locks.js';
-import { readTransactionDocument } from '#lib/server/transactions.js';
+import {
+  readTransactionDocument,
+  transactionEntryAllowed,
+} from '#lib/server/transactions.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { recordLabel } from '#lib/ui/fields.js';
 import {
@@ -21,7 +24,11 @@ import {
   needOwner,
 } from '#lib/ui/load.js';
 import { modelHref } from '#lib/ui/menu.js';
-import { recordReturnHref } from '#lib/ui/record-return.js';
+import {
+  recordParentHref,
+  recordParentReturn,
+  recordReturnHref,
+} from '#lib/ui/record-return.js';
 import {
   columnReferenceModels,
   relatedColumnsFor,
@@ -29,6 +36,10 @@ import {
   saleItemRelation,
   TAB_ROWS,
 } from '#lib/ui/related.js';
+import {
+  isTransactionLineModel,
+  isTransactionParentField,
+} from '#lib/ui/transaction-lines.js';
 import type { Description, ModelInfo, RecordRow } from '#lib/ui/types.js';
 import { recordLabelFields } from '../../../../engine/record-search-contract.js';
 import type { PageServerLoad } from './$types';
@@ -46,6 +57,7 @@ function isProfileSegment(value: unknown): value is string {
 }
 
 async function resolveReferenceLinks(
+  host: Awaited<ReturnType<typeof hostFor>>,
   who: AuthenticatedCaller,
   info: ModelInfo,
   record: RecordRow,
@@ -66,7 +78,6 @@ async function resolveReferenceLinks(
 
   // Use the same host and caller as the record GET. Keep the exact reads
   // independent of the editor's bounded options, and send only link text and href.
-  const host = await hostFor('live');
   const caller = await principalOfCaller(who, host.def);
   const found = await Promise.all(
     candidates.map(async ({ field, model, id }) => {
@@ -94,6 +105,8 @@ export const load: PageServerLoad = async (event) => {
   const info = needModel(description, params.model);
   await assertNativeRecordId(params.id, event);
   const host = await hostFor(description.mode);
+  const rawReturn = event.url.searchParams.get('returnTo');
+  const listReturn = recordReturnHref(params.model, rawReturn);
   const [record, references, transaction] = await Promise.all([
     loadApi<RecordRow>(
       fetch,
@@ -101,31 +114,27 @@ export const load: PageServerLoad = async (event) => {
       description.mode,
     ),
     loadReferences(fetch, info.fields, description.models, description.mode),
-    readTransactionDocument(host, who, params.model, params.id),
+    readTransactionDocument(host, who, params.model, params.id, listReturn),
   ]);
+  const principal = await principalOfCaller(who, host.def);
+  const lineLocked =
+    isTransactionLineModel(host.def, params.model) &&
+    !(await transactionEntryAllowed(() =>
+      host.checkTransactionLineParents(principal, params.model, params.id),
+    ));
   const posting = description.salePosting;
   const saleLocked =
     (host.def.salePosting?.sale.model === params.model ||
       host.def.salePosting?.line.model === params.model) &&
-    (await protectedSaleLocked(
-      host,
-      await principalOfCaller(who, host.def),
-      params.model,
-      record,
-    ));
+    (await protectedSaleLocked(host, principal, params.model, record));
   const relevantDocument = host.def.transactions?.some(
     ({ kind, model, lines }) =>
       (kind === 'invoice' || kind === 'purchase-order') &&
       (model === params.model || lines.model === params.model),
   );
   const documentLocked = relevantDocument
-    ? (
-        await host.documentRecordState(
-          await principalOfCaller(who, host.def),
-          params.model,
-          params.id,
-        )
-      ).locked
+    ? (await host.documentRecordState(principal, params.model, params.id))
+        .locked
     : false;
   // Other relationships retain their ordinary bounded browse previews. The
   // transaction's line items have their own exact, authorized document read.
@@ -133,7 +142,7 @@ export const load: PageServerLoad = async (event) => {
     ({ key }) => key !== transaction?.lineRelationKey,
   );
   const [referenceLinks, related] = await Promise.all([
-    resolveReferenceLinks(who, info, record, description.models),
+    resolveReferenceLinks(host, who, info, record, description.models),
     Promise.all(
       relations.map(async (r) => {
         const out = await loadRelated(
@@ -199,9 +208,55 @@ export const load: PageServerLoad = async (event) => {
       }),
     ),
   );
+  const parentOrigin = Object.entries(referenceLinks).flatMap(
+    ([field, link]) => {
+      const model = info.fields[field].ref;
+      const id = record[field];
+      if (
+        !model ||
+        typeof id !== 'string' ||
+        !isTransactionParentField(host.def, params.model, field, model)
+      )
+        return [];
+      const href = recordParentReturn(model, id, rawReturn);
+      return href ? [{ href, label: link.label }] : [];
+    },
+  )[0];
+  const transactionLineModels = Object.keys(description.models).filter(
+    (model) => isTransactionLineModel(host.def, model),
+  );
+  // Only the actual editable parent can offer line creation, even when an
+  // unreadable or disabled transaction view falls back to generic relations.
+  const lineRelations = reverseRelations(
+    description.models,
+    params.model,
+  ).filter(({ model, field }) =>
+    isTransactionParentField(host.def, model, field, params.model),
+  );
+  const editableLineRelations =
+    saleLocked || documentLocked || !lineRelations.length
+      ? []
+      : (
+          await Promise.all(
+            lineRelations.map(async ({ model, field, key }) =>
+              (await transactionEntryAllowed(() =>
+                host.checkTransactionParentForCreate(
+                  principal,
+                  model,
+                  field,
+                  record.id,
+                ),
+              ))
+                ? key
+                : undefined,
+            ),
+          )
+        ).filter((key): key is string => key !== undefined);
+
   return {
     saleLocked,
     documentLocked,
+    lineLocked,
     model: params.model,
     record,
     references,
@@ -209,9 +264,10 @@ export const load: PageServerLoad = async (event) => {
     related,
     relatedReferences,
     transaction,
-    returnTo: recordReturnHref(
-      params.model,
-      event.url.searchParams.get('returnTo'),
-    ),
+    returnTo: listReturn,
+    parentOrigin,
+    parentHref: recordParentHref(params.model, record.id, listReturn),
+    transactionLineModels,
+    editableLineRelations,
   };
 };

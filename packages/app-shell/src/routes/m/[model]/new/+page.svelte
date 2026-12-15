@@ -50,7 +50,11 @@ const caption = $derived(
         prefill={data.prefill}
         returnTo={data.returnTo}
         openOnCreate={Boolean(data.documentDraft)}
+        fixedParent={data.transactionParent}
       />
+    {:else if data.parentEntryOnly}
+      <p role="status">{shellT(ShellM['app_shell.transaction_detail.open_editable_parent'])}</p>
+      <a class="smrt-app-shell__link" href={modelHref(data.model)}>{shellT(ShellM['app_shell.record_form.back_to_list'])}</a>
     {:else}
       <p class="smrt-app-shell__muted" role="status">
         {shellT(ShellM['app_shell.model.read_only'], { model: info.label })}

@@ -6,7 +6,11 @@ import type {
 } from '../../engine/definition.ts';
 import { PermissionDeniedError } from '../../engine/errors.ts';
 import { slugFor } from '../../engine/permissions.ts';
-import { enginePrincipal } from '../../engine/principal.ts';
+import {
+  type EnginePrincipal,
+  enginePrincipal,
+} from '../../engine/principal.ts';
+import type { TransactionDocument } from '../../engine/transaction-projection.ts';
 import type { AuthenticatedCaller } from './http.ts';
 import { principalOfCaller } from './http.ts';
 import { readTransactionDocument } from './transactions.ts';
@@ -120,7 +124,9 @@ function fixture(kind: TransactionBinding['kind'] = 'purchase-order') {
     rows: [{ ...line }],
     overflow: false,
   }));
-  const listByIds = vi.fn(async (_actor, model: string) =>
+  const listByIds = vi.fn<
+    (actor: EnginePrincipal, model: string) => Promise<Row[]>
+  >(async (_actor, model) =>
     model === 'Catalog'
       ? [{ id: 'product-1', display: 'Layer feed', secret: 'PRIVATE' }]
       : [{ id: 'buyer-1', name: 'South Farm' }],
@@ -524,5 +530,76 @@ describe('authorized transaction document', () => {
     delete host.def.transactionViewDisabled;
     host.getSalePostingState.mockResolvedValue('historical');
     expect(await read()).toMatchObject({ kind: 'sale', printable: true });
+  });
+});
+
+describe('contextual issued line drilldown', () => {
+  it.each([
+    'invoice',
+    'purchase-order',
+  ] as const)('keeps %s values frozen and links only its readable current rows', async (kind) => {
+    const { host, grant } = fixture(kind);
+    grant('Consignment', 'ConsignmentEntry');
+    host.listByIds.mockResolvedValue([
+      { ...line, item: 'changed-live-name', cost: 1000 },
+      { id: 'line-moved', consign: 'different-parent' },
+    ]);
+    const document: TransactionDocument = {
+      id: header.id,
+      model: 'Consignment',
+      kind,
+      title: 'Issued 1',
+      header: { status: 'Issued' },
+      lines: [
+        { id: 'line-1', subject: 'Historical label', quantity: 2 },
+        { id: 'line-moved', subject: 'Moved snapshot row' },
+        { id: 'line-missing', subject: 'Missing snapshot row' },
+      ],
+      lineRelationKey: 'ConsignmentEntry.consign',
+      totals: {},
+      issues: [],
+      printable: true,
+      archived: false,
+      issued: true,
+    };
+    const reader = {
+      ...host,
+      documentRecordState: vi
+        .fn()
+        .mockResolvedValue({ issued: true, document }),
+    };
+    const result = await readTransactionDocument(
+      reader,
+      caller,
+      'Consignment',
+      header.id,
+      '/m/Consignment?sort=created%3Aasc&page=2',
+    );
+    expect(
+      result?.lines.map(({ subject, lineHref }) => [subject, lineHref]),
+    ).toEqual([
+      [
+        'Historical label',
+        '/m/ConsignmentEntry/line-1?returnTo=%2Fm%2FConsignment%2Fdocument-1%3FreturnTo%3D%252Fm%252FConsignment%253Fsort%253Dcreated%25253Aasc%2526page%253D2',
+      ],
+      ['Moved snapshot row', undefined],
+      ['Missing snapshot row', undefined],
+    ]);
+    expect(document.lines[0].lineHref).toBeUndefined();
+    expect(host.listRelatedExact).not.toHaveBeenCalled();
+
+    host.listByIds.mockClear();
+    grant('Consignment');
+    const withoutLinePermission = await readTransactionDocument(
+      reader,
+      caller,
+      'Consignment',
+      header.id,
+      '/m/Consignment',
+    );
+    expect(
+      withoutLinePermission?.lines.every(({ lineHref }) => !lineHref),
+    ).toBe(true);
+    expect(host.listByIds).not.toHaveBeenCalled();
   });
 });

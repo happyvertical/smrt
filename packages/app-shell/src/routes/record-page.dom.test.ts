@@ -240,6 +240,9 @@ function transactionPage(
     ],
     relatedReferences: {},
     returnTo: '/m/Sale?searchField=buyer&q=Juniper&sort=date&page=2',
+    parentHref: '/m/Sale/sale2',
+    editableLineRelations:
+      transaction.postingState === 'draft' && !staff ? ['SaleItem.sale'] : [],
     saleLocked: transaction.postingState !== 'draft',
     transaction,
   });
@@ -325,7 +328,7 @@ describe('transaction document', () => {
     expect(linkByText('Open printable sale summary')).toBeUndefined();
     expect(linkByText('Prepare invoice')).toBeUndefined();
     expect(linkByText('Add item')?.getAttribute('href')).toBe(
-      '/m/SaleItem/new?with=sale%3Asale2',
+      '/m/SaleItem/new?with=sale%3Asale2&returnTo=%2Fm%2FSale%2Fsale2',
     );
     expect(byText('Post sale')).toBeDefined();
     byText('Edit')?.click();
@@ -362,7 +365,33 @@ describe('transaction document', () => {
     expect(linkByText('Prepare invoice')).toBeUndefined();
   });
 
-  it('titles a sale line using the verified product label and links back to its sale', async () => {
+  it('offers review when a saved sale is blocked by changes waiting', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          { error: 'Stored diagnostic', code: 'changes_waiting' },
+          { status: 409 },
+        ),
+      ),
+    );
+    transactionPage({
+      ...historicalSale,
+      archived: false,
+      postingState: 'draft',
+      printable: false,
+    });
+    await tick();
+    byText('Post sale')?.click();
+    await vi.waitFor(() => {
+      const alert = container.querySelector('[role="alert"]');
+      expect(alert?.querySelector('a')?.getAttribute('href')).toBe('/changes');
+      expect(alert?.textContent).not.toContain('Stored diagnostic');
+    });
+    expect(container.querySelector('h1')?.textContent).toBe('Juniper Kitchen');
+  });
+
+  it('titles a sale line by product and gives it a contextual Back action', async () => {
     page({
       description: sales(),
       model: 'SaleItem',
@@ -380,12 +409,77 @@ describe('transaction document', () => {
       related: [],
       relatedReferences: {},
       saleLocked: true,
+      parentOrigin: {
+        label: 'Sale 2',
+        href: '/m/Sale/sale2?returnTo=%2Fm%2FSale%3Fsort%3Ddate',
+      },
     });
     await tick();
     expect(container.querySelector('h1')?.textContent).toBe('Basil');
+    expect(linkByText('Back to Sale 2')?.getAttribute('href')).toBe(
+      '/m/Sale/sale2?returnTo=%2Fm%2FSale%3Fsort%3Ddate',
+    );
+    expect(linkByText('Back to list')).toBeUndefined();
     expect(linkByText('Sale 2')?.getAttribute('href')).toBe('/m/Sale/sale2');
     expect(byText('Edit')).toBeUndefined();
     expect(byText('Delete')).toBeUndefined();
+  });
+});
+
+describe('new transaction line form', () => {
+  function openLine(data: Record<string, unknown>) {
+    component = mount(NewPage, {
+      target: container,
+      props: {
+        data: {
+          description: sales(),
+          model: 'SaleItem',
+          parentEntryOnly: true,
+          prefill: {},
+          references: {},
+          ...data,
+        },
+      } as never,
+    });
+  }
+
+  it('offers a clear return and no submit for direct entry without editable parent', async () => {
+    openLine({ canCreate: false, transactionParent: null });
+    await tick();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      'Open an editable transaction',
+    );
+    expect(container.querySelector('button[type="submit"]')).toBeNull();
+    expect(linkByText('Back to list')?.getAttribute('href')).toBe(
+      '/m/SaleItem',
+    );
+  });
+
+  it('submits its fixed readable parent and cancels back to the original context', async () => {
+    const fetchRecord = vi.fn(async (_: string, _init: RequestInit) =>
+      Response.json({ id: 'new-line' }, { status: 201 }),
+    );
+    vi.stubGlobal('fetch', fetchRecord);
+    const href = '/m/Sale/sale2?returnTo=%2Fm%2FSale%3Fsort%3Ddate';
+    openLine({
+      canCreate: true,
+      returnTo: href,
+      prefill: { sale: 'different-sale' },
+      transactionParent: { id: 'sale2', field: 'sale', label: 'Sale 2', href },
+    });
+    await tick();
+    expect(linkByText('Sale 2')?.getAttribute('href')).toBe(href);
+    expect(linkByText('Cancel')?.getAttribute('href')).toBe(href);
+    expect(container.querySelectorAll('select')).toHaveLength(1);
+    const create = container.querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    );
+    expect(create?.disabled).toBe(false);
+    create?.click();
+    await vi.waitFor(() => expect(fetchRecord).toHaveBeenCalledOnce());
+    expect(JSON.parse(String(fetchRecord.mock.calls[0][1].body))).toMatchObject(
+      { sale: 'sale2' },
+    );
   });
 });
 

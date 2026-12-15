@@ -19,6 +19,7 @@ import {
 } from './api/shell/records/[model]/+server.ts';
 import { GET as get } from './api/shell/records/[model]/[id]/+server.ts';
 import { load } from './m/[model]/[id]/+page.server.ts';
+import { load as loadNew } from './m/[model]/new/+page.server.ts';
 
 let h: ShellHarness;
 let client: string;
@@ -183,6 +184,7 @@ it('loads exact transaction items in the record view under the same staff grants
         day: { type: 'date' },
         code: { type: 'text' },
         payable: price,
+        status: { type: 'choice', choices: ['Draft', 'Issued'] },
       },
     },
     {
@@ -206,6 +208,7 @@ it('loads exact transaction items in the record view under the same staff grants
           date: 'day',
           reference: 'code',
           total: 'payable',
+          status: 'status',
         },
         lines: {
           model: 'Entry',
@@ -218,7 +221,15 @@ it('loads exact transaction items in the record view under the same staff grants
     },
   ];
   await runAs(h.owner, () =>
-    addCommandsCard(commands, 'Purchase orders', h.owner),
+    addCommandsCard(commands.slice(0, 2), 'Purchase order tables', h.owner),
+  );
+  await applyWaiting(h.owner);
+  const legacyIssued = await seed('Purchase', {
+    supplier: 'Historical',
+    status: 'Issued',
+  });
+  await runAs(h.owner, () =>
+    addCommandsCard(commands.slice(2), 'Map purchase orders', h.owner),
   );
   await applyWaiting(h.owner);
   const purchase = await seed('Purchase', {
@@ -282,6 +293,100 @@ it('loads exact transaction items in the record view under the same staff grants
 
   await allowRead('Entry');
   expect((await staffDescription(h.member)).transactions).toHaveLength(1);
-  const authorized = await profile(h.member, 'Purchase', purchase);
+  const authorized = await profile(
+    h.member,
+    'Purchase',
+    purchase,
+    undefined,
+    context,
+  );
   expect(authorized?.transaction).toEqual(ownerData?.transaction);
+  const href = ownerData?.transaction?.lines[0]?.lineHref ?? '';
+  const origin = new URL(href, 'http://localhost').searchParams.get('returnTo');
+  const parentHref = `/m/Purchase/${purchase}?returnTo=${encodeURIComponent(context)}`;
+  expect(origin).toBe(parentHref);
+  const drilldown = await profile(
+    h.owner,
+    'Entry',
+    item,
+    undefined,
+    origin ?? undefined,
+  );
+  expect(drilldown?.parentOrigin).toMatchObject({ href: parentHref });
+  for (const falseOrigin of ['/m/Purchase/wrong-id', `/m/Visit/${visit}`]) {
+    expect(
+      (await profile(h.owner, 'Entry', item, undefined, falseOrigin))
+        ?.parentOrigin,
+    ).toBeUndefined();
+  }
+
+  async function newLine(who: Principal, query: URLSearchParams) {
+    const owner = who === h.owner;
+    return loadNew({
+      ...request(`/m/Entry/new?${query}`, who),
+      params: { model: 'Entry' },
+      depends: () => {},
+      parent: async () => ({
+        description: owner
+          ? await (
+              await describeApp(request('/api/shell/describe', who) as never)
+            ).json()
+          : await staffDescription(who),
+      }),
+      fetch: async (path: string) => {
+        const event = request(path, who);
+        const name = event.url.pathname.split('/').at(-1);
+        return list({ ...event, params: { model: name } } as never);
+      },
+    } as never);
+  }
+  for (const withParam of [
+    '',
+    'purchase:..',
+    'description:x',
+    'purchase:missing',
+  ]) {
+    expect(
+      await newLine(h.owner, new URLSearchParams({ with: withParam })),
+    ).toMatchObject({
+      parentEntryOnly: true,
+      canCreate: false,
+      transactionParent: null,
+      references: {},
+    });
+  }
+  const entryQuery = new URLSearchParams({
+    with: `purchase:${purchase}`,
+    returnTo: parentHref,
+  });
+  expect(await newLine(h.owner, entryQuery)).toMatchObject({
+    parentEntryOnly: true,
+    canCreate: true,
+    returnTo: parentHref,
+    transactionParent: { field: 'purchase', id: purchase, href: parentHref },
+    prefill: { purchase },
+    references: {},
+  });
+  expect(await newLine(h.member, entryQuery)).toMatchObject({
+    parentEntryOnly: true,
+    canCreate: false,
+    transactionParent: null,
+    references: {},
+  });
+  const createGrant = await grant(
+    request(
+      '/api/shell/access',
+      h.owner,
+      { model: 'Entry', action: 'create', allowed: true },
+      'PUT',
+    ) as never,
+  );
+  expect(createGrant.status).toBe(200);
+  expect(await newLine(h.member, entryQuery)).toMatchObject({
+    canCreate: true,
+    transactionParent: { id: purchase, field: 'purchase' },
+  });
+  await expect(
+    newLine({ ...h.owner, tenantId: 'wrong-tenant' }, entryQuery),
+  ).rejects.toMatchObject({ status: 403 });
 });

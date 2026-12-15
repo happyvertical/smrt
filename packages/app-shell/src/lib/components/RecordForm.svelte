@@ -59,6 +59,14 @@ interface Props {
   editHeading?: Snippet;
   /** A validated return to the list the record was opened from. */
   listHref?: string;
+  listBackLabel?: string;
+  /** The exact parent selected before this bound line form opened. */
+  fixedParent?: {
+    field: string;
+    id: string;
+    label: string;
+    href: string;
+  } | null;
 }
 
 let {
@@ -74,6 +82,8 @@ let {
   readDetails,
   editHeading,
   listHref,
+  listBackLabel,
+  fixedParent,
 }: Props = $props();
 
 const info = $derived(description.models[model]);
@@ -139,7 +149,15 @@ async function save(event: SubmitEvent) {
     changing = false;
     return;
   }
-  const { data, errors: found } = serializeForm(info.fields, values, only);
+  const submittedValues =
+    fixedParent && !record
+      ? { ...values, [fixedParent.field]: fixedParent.id }
+      : values;
+  const { data, errors: found } = serializeForm(
+    info.fields,
+    submittedValues,
+    only,
+  );
   errors = found;
   if (Object.keys(found).length) {
     formError = ShellM['app_shell.record_form.fix_the_highlighted_fields'];
@@ -264,7 +282,7 @@ function askDelete() {
           </button>
         {/if}
         {#if !readDetails}
-          <a class="smrt-app-shell__btn" href={listHref ?? modelHref(model)}>{shellT(ShellM["app_shell.record_form.back_to_list"])}</a>
+          <a class="smrt-app-shell__btn" href={listHref ?? modelHref(model)}>{listBackLabel ?? shellT(ShellM["app_shell.record_form.back_to_list"])}</a>
         {/if}
         {@render deleteButton()}
       </div>
@@ -283,7 +301,12 @@ function askDelete() {
   {/if}
   {#each writeSpecs as spec (spec.name)}
     {@const field = info.fields[spec.name]}
-    {#if field.calculated}
+    {#if fixedParent?.field === spec.name && !editing}
+      <div class="smrt-app-shell__field">
+        <p class="smrt-app-shell__label">{spec.label}</p>
+        <a class="smrt-app-shell__link" href={fixedParent.href}>{fixedParent.label}</a>
+      </div>
+    {:else if field.calculated}
       <div class="smrt-app-shell__field"><p class="smrt-app-shell__label">{spec.label} <small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.calculated"])}</small></p>
         <output aria-label={spec.label}>{record ? cellText(field, record[spec.name]) : ''}</output>
         <p class="smrt-app-shell__muted">{formulaWords(field.calculated, info.fields)}{#if !record} {shellT(ShellM["app_shell.record_form.available_after_saving"])}{/if}</p>
@@ -312,7 +335,7 @@ function askDelete() {
       <button type="button" class="smrt-app-shell__btn" disabled={saving} onclick={cancelEdit}>{shellT(ShellM["app_shell.record_form.cancel"])}</button>
       {@render deleteButton()}
     {:else}
-      <a class="smrt-app-shell__btn" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.cancel"])}</a>
+      <a class="smrt-app-shell__btn" href={returnTo ?? modelHref(model)}>{shellT(ShellM["app_shell.record_form.cancel"])}</a>
     {/if}
   </div>
   <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? shellT(ShellM["app_shell.record_form.saved"]) : ''}</p>

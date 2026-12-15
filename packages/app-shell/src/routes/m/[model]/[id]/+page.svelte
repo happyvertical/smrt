@@ -7,6 +7,7 @@ import { can } from '#lib/ui/access.js';
 import { ApiError, api } from '#lib/ui/api.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { modelHref } from '#lib/ui/menu.js';
+import { withRecordReturn } from '#lib/ui/record-return.js';
 import { prefilledNewHref, reverseRelations } from '#lib/ui/related.js';
 import type { TransactionDocument } from '#lib/ui/transaction-document.js';
 import { invalidateAll } from '$app/navigation';
@@ -32,6 +33,7 @@ const showSaleStatus = $derived(posting?.sale.model === data.model);
 const locked = $derived(
   data.saleLocked ||
     data.documentLocked ||
+    data.lineLocked ||
     transaction?.postingState === 'posted' ||
     transaction?.postingState === 'historical',
 );
@@ -73,8 +75,16 @@ const addLineHref = $derived(
   lineRelation &&
     description &&
     !locked &&
-    can(description, lineRelation.model, 'create')
-    ? prefilledNewHref(lineRelation.model, lineRelation.field, data.record.id)
+    can(description, lineRelation.model, 'create') &&
+    data.editableLineRelations?.includes(lineRelation.key)
+    ? withRecordReturn(
+        prefilledNewHref(
+          lineRelation.model,
+          lineRelation.field,
+          data.record.id,
+        ),
+        data.parentHref,
+      )
     : undefined,
 );
 const baseHref = $derived(modelHref(data.model));
@@ -101,10 +111,12 @@ const printLabels = {
 } satisfies Record<TransactionDocument['kind'], string>;
 let busy = $state(false);
 let problem = $state('');
+let reviewChanges = $state(false);
 
 async function postSavedSale() {
   busy = true;
   problem = '';
+  reviewChanges = false;
   try {
     await api(`/api/shell/sales/${encodeURIComponent(data.record.id)}/post`, {
       method: 'POST',
@@ -112,8 +124,13 @@ async function postSavedSale() {
     });
     await invalidateAll();
   } catch (error) {
-    problem =
-      error instanceof ApiError ? error.message : t(M['app_shell.sale.retry']);
+    reviewChanges =
+      error instanceof ApiError && error.code === 'changes_waiting';
+    problem = reviewChanges
+      ? t(M['app_shell.sale.changes_waiting'])
+      : error instanceof ApiError
+        ? error.message
+        : t(M['app_shell.sale.retry']);
   } finally {
     busy = false;
   }
@@ -121,6 +138,17 @@ async function postSavedSale() {
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>
+
+{#snippet postProblem()}
+  {#if problem}
+    <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">
+      {problem}
+      {#if reviewChanges}
+        <a class="smrt-app-shell__link" href="/changes">{t(M['app_shell.sale.review_changes'])}</a>
+      {/if}
+    </p>
+  {/if}
+{/snippet}
 
 {#snippet postSale()}
   <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={postSavedSale}>
@@ -170,9 +198,7 @@ async function postSavedSale() {
           {addLineHref}
           actions={canPrint || canPost || canIssue || canReviewLegacyNumber ? transactionActions : undefined}
         />
-        {#if problem}
-          <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>
-        {/if}
+        {@render postProblem()}
       {/if}
     {/snippet}
     {#if transaction}
@@ -189,7 +215,10 @@ async function postSavedSale() {
       references={data.references}
       referenceLinks={data.referenceLinks}
       {locked}
-      {listHref}
+      listHref={data.parentOrigin?.href ?? listHref}
+      listBackLabel={data.parentOrigin
+        ? t(M['app_shell.transaction_detail.back'], { model: data.parentOrigin.label })
+        : undefined}
       readDetails={transaction ? transactionDetails : undefined}
       editHeading={transaction ? transactionHeading : undefined}
     />
@@ -200,6 +229,9 @@ async function postSavedSale() {
       related={data.related}
       references={data.relatedReferences}
       excludedRelationKey={transaction?.lineRelationKey}
+      parentEntryOnlyModels={data.transactionLineModels}
+      editableLineRelations={data.editableLineRelations}
+      parentHref={data.parentHref}
       lockedRelation={showSaleStatus && locked && posting
         ? { model: posting.line.model, field: posting.line.sale } : undefined}
     />
@@ -207,9 +239,7 @@ async function postSavedSale() {
       {#if showSaleStatus && locked}
         <p role="status">{t(M['app_shell.sale.posted'])}</p>
       {:else if canPost}
-        {#if problem}
-          <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>
-        {/if}
+        {@render postProblem()}
         {@render postSale()}
       {/if}
     {/if}

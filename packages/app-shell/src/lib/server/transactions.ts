@@ -12,9 +12,26 @@ import {
   transactionSegment,
 } from '../../engine/transaction-projection.ts';
 import { modelHref } from '../ui/menu.ts';
+import { recordParentHref, withRecordReturn } from '../ui/record-return.ts';
 import { type AuthenticatedCaller, principalOfCaller } from './http.ts';
 
 const MAX_DOCUMENT_LINES = 500;
+export async function transactionEntryAllowed(check: () => Promise<void>) {
+  try {
+    await check();
+    return true;
+  } catch (error) {
+    if (
+      error instanceof EngineError &&
+      ['invalid', 'not_found', 'refused', 'forbidden', 'unauthorized'].includes(
+        error.code,
+      )
+    )
+      return false;
+    throw error;
+  }
+}
+
 type TransactionReader = Partial<Pick<AppHost, 'documentRecordState'>> &
   Pick<
     AppHost,
@@ -50,6 +67,7 @@ export async function readTransactionDocument(
   caller: AuthenticatedCaller,
   model: string,
   id: string,
+  listReturn?: string,
 ): Promise<TransactionDocument | null> {
   const def = host.def;
   const binding = transactionBindingFor(def, model);
@@ -62,7 +80,43 @@ export async function readTransactionDocument(
     host.documentRecordState
       ? await host.documentRecordState(principal, model, id)
       : undefined;
-  if (state?.issued) return state.document;
+  const parentHref =
+    listReturn !== undefined
+      ? recordParentHref(model, id, listReturn)
+      : undefined;
+  const { model: lineModel, parentField } = binding.lines;
+  function lineLink(lineId: string) {
+    const href = recordHref(lineModel, lineId);
+    return href && parentHref ? withRecordReturn(href, parentHref) : href;
+  }
+  if (state?.issued) {
+    const document = state.document;
+    // Frozen line values belong to the issued document. The optional link
+    // requires a current readable row under the exact same mapped parent.
+    if (
+      !document ||
+      !parentHref ||
+      document.lineRelationKey !== `${lineModel}.${parentField}` ||
+      !holds(principal, slugFor(def, lineModel, 'get'))
+    )
+      return document;
+    const ids = document.lines.map(({ id }) => id).filter(transactionSegment);
+    if (ids.length === 0) return document;
+    const rows = await host
+      .listByIds(principal, lineModel, ids)
+      .catch(() => []);
+    if (host.def !== def) return null;
+    const readable = new Set(
+      rows.filter((line) => line[parentField] === id).map((line) => line.id),
+    );
+    return {
+      ...document,
+      lines: document.lines.map((line) => ({
+        ...line,
+        lineHref: readable.has(line.id) ? lineLink(line.id) : undefined,
+      })),
+    };
+  }
 
   const protectedSale = def.salePosting?.sale.model === model;
   const [related, postingState] = await Promise.all([
@@ -89,7 +143,7 @@ export async function readTransactionDocument(
         : [],
   );
   if (host.def !== def) return null;
-  return projectTransactionDocument({
+  const document = projectTransactionDocument({
     def,
     binding,
     id,
@@ -100,4 +154,12 @@ export async function readTransactionDocument(
     recordHref,
     counterpartyFallback: state?.buyer,
   });
+  if (!parentHref || !document) return document;
+  return {
+    ...document,
+    lines: document.lines.map((line) => ({
+      ...line,
+      lineHref: line.lineHref ? lineLink(line.id) : undefined,
+    })),
+  };
 }
