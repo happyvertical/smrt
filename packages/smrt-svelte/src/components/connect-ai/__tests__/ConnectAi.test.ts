@@ -183,6 +183,32 @@ it('selects a saved API key without handling it in the component', async () => {
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
+it.each([
+  undefined,
+  'compact',
+] as const)('names keyless Ollama and selects it only on click (%s)', async (presentation) => {
+  const user = userEvent.setup();
+  const info = {
+    ...state(),
+    apiReady: true,
+    apiLocalProvider: 'ollama' as const,
+  };
+  const api = client(info);
+  render(ConnectAi, {
+    props: { client: api, apiKeyHref: '/settings', presentation },
+  });
+  const use = await screen.findByRole('button', { name: 'Use Ollama' });
+  expect(
+    screen.getByText('Ollama is ready on this computer.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText('An API key is configured.'),
+  ).not.toBeInTheDocument();
+  expect(api.choose).not.toHaveBeenCalled();
+  await user.click(use);
+  expect(api.choose).toHaveBeenCalledWith('api', expect.any(AbortSignal));
+});
+
 it('starts ChatGPT, shows only its validated link, selects a signed-in account and signs out', async () => {
   const user = userEvent.setup();
   const info = state();

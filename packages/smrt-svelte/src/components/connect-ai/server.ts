@@ -23,7 +23,7 @@ export interface ConnectAiServerBinding {
   chatgpt: Pick<ChatGPTPlanConnection, 'status' | 'start' | 'signOut'> &
     Partial<Pick<ChatGPTPlanConnection, 'cancel'>>;
   /** Resolve the current user's API binding through inference. Never return a key. */
-  apiStatus(): Promise<InferenceEngineStatus>;
+  apiStatus(): Promise<InferenceEngineStatus & { localProvider?: 'ollama' }>;
 }
 
 /** Fetch-style request event, structurally compatible with SvelteKit. */
@@ -98,6 +98,9 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         ...(chatgpt.error ? { error: { code: chatgpt.error.code } } : {}),
       },
       apiReady: api.configured,
+      ...(api.configured && api.localProvider === 'ollama'
+        ? { apiLocalProvider: 'ollama' as const }
+        : {}),
     };
   };
   return {

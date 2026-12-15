@@ -92,7 +92,18 @@ export function workbookApplyStore(
     },
     async list() {
       const { rows } = await db.query(
-        `SELECT ${columns} FROM ${table} WHERE tenant_id = ? AND owner_id = ? ORDER BY created_at DESC, id DESC LIMIT 20`,
+        `SELECT ${columns} FROM ${table} AS review
+         WHERE tenant_id = ? AND owner_id = ?
+           AND (receipt IS NOT NULL OR NOT EXISTS (
+             SELECT 1 FROM ${table} AS applied
+             WHERE applied.tenant_id = review.tenant_id
+               AND applied.owner_id = review.owner_id
+               AND applied.source_digest = review.source_digest
+               AND applied.source_key = review.source_key
+               AND applied.digest = review.digest
+               AND applied.receipt IS NOT NULL
+           ))
+         ORDER BY created_at DESC, id DESC LIMIT 20`,
         tenantId,
         actorId,
       );
@@ -109,6 +120,16 @@ export function workbookApplyStore(
         authority,
       );
       return rows[0] ? read(rows[0]) : null;
+    },
+    async appliedEvidence() {
+      const { rows } = await db.query(
+        `SELECT plan FROM ${table} WHERE tenant_id = ? AND receipt IS NOT NULL LIMIT 101`,
+        tenantId,
+      );
+      if (rows.length > 100) return null;
+      return rows.map(
+        (row) => (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
+      );
     },
     async appliedByContent(sourceDigest: string) {
       const { rows } = await db.query(

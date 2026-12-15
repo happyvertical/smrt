@@ -11,4 +11,8 @@ let { data }: PageProps = $props();
 </script>
 <InferenceSettingsPage {data} />
 
+{#if data.defaults.mode === 'local' && data.defaults.provider === 'ollama'}
+  <Button href="/settings#connect-ai" variant="secondary">{t('ui.connect_ai.title')}</Button>
+{/if}
+
 {#if (data.onboarding && !data.onboarding.completed) || page.url.searchParams.get('returnTo') === 'onboarding'}<Button href="/onboarding">{t(M['cookbook.onboarding.return'])}</Button>{/if}

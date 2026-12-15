@@ -827,6 +827,51 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       digest: confirmed.digest,
     };
 
+    const workflow = '/api/onboarding';
+    type Setup = {
+      revision: string;
+      step: string;
+      completed: boolean;
+      rerunning: boolean;
+    };
+    const done = await active.dataOf<Setup>(workflow);
+    const restart = await active.dataOf<Setup>(workflow, {
+      action: 'restart',
+      revision: done.revision,
+    });
+    expect(restart).toMatchObject({
+      step: 'template',
+      completed: true,
+      rerunning: true,
+    });
+    expect((await active.workbook('apply', decision)).status).toBe(409);
+    expect((await active.workbook('reconfirm', previous)).status).toBe(409);
+    expect(
+      (await ok('load', { proposalId: decision.proposalId }))?.receipt,
+    ).toBeNull();
+    expect(
+      await active.dataOf<Setup>(workflow, {
+        action: 'cancel',
+        revision: restart.revision,
+      }),
+    ).toMatchObject({ step: 'done', completed: true, rerunning: false });
+
+    const adapter = await getSpreadsheets({ type: 'xlsx' });
+    const resavedBytes = await adapter.write(
+      createWorkbook([stock, sales, createSheet('Metadata')]),
+    );
+    expect(sha256(resavedBytes)).not.toBe(sha256(bytes));
+    const resaved = await ok('inspect', {
+      bytes: resavedBytes,
+      filename: 'copy.xlsx',
+    });
+    const resavedInput = { ...input, uploadId: resaved.uploadId };
+    const resavedReview = await ok('preview', resavedInput);
+    const preexisting = await ok('save', {
+      ...resavedInput,
+      digest: resavedReview.digest,
+    });
+
     async function tally(table: string) {
       const db = await active.runtime().database();
       const [row] = (
@@ -893,13 +938,87 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     expect(
       (await ok('save', { ...repeated, digest: reReviewed.digest })).receipt,
     ).toEqual(applied.receipt);
-    const revised = { ...repeated, openingOn: '2026-12-03' };
-    const revisedReview = await ok('preview', revised);
+    const priorView = await ok('load', { proposalId: previous.proposalId });
+    expect(priorView).toMatchObject({
+      proposalId: confirmed.proposalId,
+      receipt: applied.receipt,
+      canApply: false,
+      canReconfirm: false,
+    });
+    const savedList = await ok('list', {});
+    expect(savedList.map(({ proposalId }) => proposalId).sort()).toEqual(
+      [confirmed.proposalId, preexisting.proposalId].sort(),
+    );
+    expect(
+      (await ok('load', { proposalId: preexisting.proposalId }))?.canApply,
+    ).toBe(false);
+    expect(
+      (
+        await active.workbook('apply', {
+          proposalId: preexisting.proposalId,
+          digest: preexisting.digest,
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await active.workbook('preview', {
+          ...repeated,
+          openingOn: '2026-12-03',
+        })
+      ).status,
+    ).toBe(409);
+
+    const reimport = await ok('inspect', {
+      bytes: resavedBytes,
+      filename: 'resaved-after-apply.xlsx',
+    });
+    expect(reimport.priorAppliedProposalId).toBeUndefined();
+    expect(
+      (
+        await active.workbook('preview', {
+          ...input,
+          uploadId: reimport.uploadId,
+        })
+      ).status,
+    ).toBe(409);
     expect(
       (
         await active.workbook('save', {
-          ...revised,
-          digest: revisedReview.digest,
+          ...input,
+          uploadId: reimport.uploadId,
+          digest: resavedReview.digest,
+        })
+      ).status,
+    ).toBe(409);
+    const historyOnly = await active.workbook('preview', {
+      uploadId: reimport.uploadId,
+      mapping: { sales: mapping.sales },
+    });
+    expect(historyOnly.status).toBe(409);
+    expect(await historyOnly.json()).toMatchObject({
+      message: expect.stringContaining('historical sales'),
+    });
+    stock.cells.set('C2', { type: 'number', value: 9 });
+    const editedBytes = await adapter.write(createWorkbook([stock, sales]));
+    const edited = await ok('inspect', {
+      bytes: editedBytes,
+      filename: 'changed.xlsx',
+    });
+    expect(
+      (
+        await active.workbook('preview', {
+          ...input,
+          uploadId: edited.uploadId,
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await active.workbook('save', {
+          ...input,
+          uploadId: edited.uploadId,
+          digest: reviewed.digest,
         })
       ).status,
     ).toBe(409);
@@ -932,6 +1051,48 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         )
       ).status,
     ).toBe(403);
+
+    const distinctStock = createSheet('Stock');
+    const distinctSales = createSheet('Sales');
+    write(distinctStock, [
+      ['ID', 'Name', 'On hand', 'Location'],
+      ['Z', 'Spoons', 3, 'Shop'],
+    ]);
+    write(distinctSales, [
+      [
+        'Date',
+        'Document',
+        'Row',
+        'ID',
+        'Name',
+        'Quantity',
+        'Unit price',
+        'Customer',
+      ],
+      ['2026-12-03', 'Receipt 8', '8-1', 'Z', 'Spoons', 1, 3.5, 'Canteen'],
+    ]);
+    const distinct = await ok('inspect', {
+      bytes: await adapter.write(
+        createWorkbook([distinctStock, distinctSales]),
+      ),
+      filename: 'unrelated.xlsx',
+    });
+    const separateInput = { ...input, uploadId: distinct.uploadId };
+    const separateReview = await ok('preview', separateInput);
+    const separate = await ok('save', {
+      ...separateInput,
+      digest: separateReview.digest,
+    });
+    const second = await ok('apply', {
+      proposalId: separate.proposalId,
+      digest: separate.digest,
+    });
+    expect(second.receipt?.openings).toHaveLength(1);
+    expect(second.receipt?.sales).toMatchObject([
+      { currency: 'CAD', amountMinor: 350 },
+    ]);
+    expect(await tally('inventory_stock_movements')).toBe(3);
+    expect(await tally('historical_sales')).toBe(2);
   } finally {
     await app?.close();
     disableTenancy();

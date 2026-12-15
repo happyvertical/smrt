@@ -58,6 +58,36 @@ async function bytes(quantity = 4, change: { unitPrice?: number; secondId?: stri
   return adapter.write(createWorkbook([stock, sales]));
 }
 
+async function recordedSales({
+  count = 1,
+  quantity = 1,
+  unitPrice = '1.25',
+  amount = '1.25',
+} = {}) {
+  const sheet = createSheet('Orders archive');
+  const rows = [
+    ['Date', 'Reference', 'Line', 'Item code', 'Item', 'Sold', 'Price', 'Total'],
+    ...Array.from({ length: count }, (_, index) => [
+      '2026-12-01',
+      'Receipt 7',
+      `7-${index + 1}`,
+      'ABC',
+      'Mugs',
+      quantity,
+      unitPrice,
+      amount,
+    ]),
+  ];
+  rows.forEach((values, row) => {
+    values.forEach((value, column) => {
+      sheet.cells.set(row + 1, column + 1, cell(value));
+    });
+  });
+  return (await getSpreadsheets({ type: 'xlsx' })).write(
+    createWorkbook([sheet]),
+  );
+}
+
 describe('native workbook preview', () => {
   it('profiles the shipped sample without guessing its unit', async () => {
     const input = await readFile(new URL('../fixtures/native-stock-market/opening-stock.xlsx', import.meta.url));
@@ -172,6 +202,78 @@ describe('native workbook preview', () => {
     await expect(previewNativeWorkbook(input, {
       sales: { ...mapping.sales, product: undefined },
     }, 'product-code')).rejects.toMatchObject({ code: 'invalid_mapping', row: 2 });
+  });
+
+  it.each([0.30000000000000004, 1e-7])(
+    'refuses a mapped source total when quantity %s cannot be stored',
+    async (quantity) => {
+      await expect(
+        previewNativeWorkbook(
+          await recordedSales({ quantity }),
+          { sales: { ...mapping.sales, lineTotal: 8 } },
+          'quantity-limits',
+        ),
+      ).rejects.toMatchObject({
+        code: 'invalid_mapping',
+        row: 2,
+        message: expect.stringContaining('sale quantity'),
+      });
+    },
+  );
+
+  it('accepts 100 lines per reviewed transaction and refuses a 101st', async () => {
+    const sales = { ...mapping.sales, lineTotal: 8 };
+    const input = await recordedSales({ count: 101 });
+    const limited = await previewNativeWorkbook(
+      input,
+      { sales: { ...sales, lastRow: 101 } },
+      'many-lines',
+    );
+    expect(limited.summary).toMatchObject({ saleLines: 100, saleTransactions: 1 });
+    await expect(
+      previewNativeWorkbook(input, { sales }, 'many-lines'),
+    ).rejects.toMatchObject({
+      code: 'invalid_mapping',
+      row: 102,
+      message: expect.stringContaining('at most 100 lines'),
+    });
+    const separate = await previewNativeWorkbook(
+      input,
+      { sales: { ...sales, transaction: { mode: 'row' } } },
+      'many-lines',
+    );
+    expect(separate.summary).toMatchObject({ saleLines: 101, saleTransactions: 101 });
+  });
+
+  it('uses exact ISO minor units for original prices and amounts and refuses codes with no minor unit', async () => {
+    const input = await recordedSales({
+      quantity: 1.234567890123,
+      unitPrice: '1.234',
+      amount: '2.990',
+    });
+    const sales = { ...mapping.sales, lineTotal: 8 };
+    const result = await previewNativeWorkbook(
+      input,
+      { sales: { ...sales, currency: { value: 'IQD' } } },
+      'currency-limits',
+    );
+    expect(result.sales[0]).toMatchObject({
+      quantity: 1.234567890123,
+      currency: 'IQD',
+      unitPriceMinor: 1234,
+      amountMinor: 2990,
+    });
+    await expect(
+      previewNativeWorkbook(
+        input,
+        { sales: { ...sales, currency: { value: 'XDR' } } },
+        'currency-limits',
+      ),
+    ).rejects.toMatchObject({
+      code: 'invalid_mapping',
+      row: 2,
+      message: expect.stringContaining('supported three-letter currency'),
+    });
   });
 
   it('refuses bounded-read, unsupported identity, and ambiguous mappings', async () => {

@@ -85,3 +85,9 @@ Zero opening quantities retain the item without adding a movement. Existing
 applied workbooks can be reopened by their receipt. A changed workbook on the
 same lineage requires reconciliation and cannot overwrite its original opening
 or sales receipts.
+
+A workbook saved again in a spreadsheet editor may have different file bytes.
+The host checks reviewed opening and historical identities against applied
+receipts before accepting another source. Reconcile possible overlaps using
+the existing receipt. A separate opening or historical import needs distinct
+explicit source identities.

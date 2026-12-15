@@ -695,7 +695,10 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       model: 'qwen3:4b',
     };
     await save(local);
-    await expect(status()).resolves.toMatchObject({ apiReady: true });
+    await expect(status()).resolves.toMatchObject({
+      apiReady: true,
+      apiLocalProvider: 'ollama',
+    });
     expect(
       (
         await request(
@@ -711,6 +714,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     });
 
     await save({ ...local, baseUrl: 'http://localhost.evil.test:11434' });
+    await expect(status()).resolves.not.toHaveProperty('apiLocalProvider');
     await expect(status()).resolves.toMatchObject({
       apiReady: false,
       engine: 'api',

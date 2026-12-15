@@ -41,7 +41,7 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
   {#if data.hasNativeRecipes}<Button href="/operations">{t(M['cookbook.native.operations'])}</Button>{/if}
   <OwnerApprovalsSettings approvals={data.approvals} {transport} ondecided={invalidateAll} onsettled={invalidateAll} />
   <Button href="/onboarding?restart=1">{t(M['cookbook.settings.template'])}</Button>
-  <ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" />
+  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" /></div>
   <Toggle label={shellT(ShellM["template_sveltekit.page.prebuilt_components"])} checked={data.prebuilt.enabled} disabled={busy} onchange={async enabled => {
     busy = true;
     saveFailed = false;

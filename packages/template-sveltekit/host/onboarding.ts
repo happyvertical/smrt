@@ -1,6 +1,7 @@
 /** Resumable local-owner composition. The cookbook service remains the mutation authority. */
 import { createHash, randomUUID } from 'node:crypto';
 import type { AssistantApprovalView } from '@happyvertical/smrt-chat/assistant-turn';
+import { withEmbeddedWriteQueue } from '@happyvertical/smrt-core';
 import {
   createCookbookEngine,
   type EngineCatalog,
@@ -55,33 +56,49 @@ export async function createCookbookOnboarding(options: {
   await db.query(
     `CREATE TABLE IF NOT EXISTS ${TABLE} (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, revision TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id))`,
   );
-  async function read(actor: Actor): Promise<Saved> {
-    await db.query(
-      `INSERT INTO ${TABLE} (tenant_id, user_id, revision, state) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-      actor.tenantId,
-      actor.userId,
-      randomUUID(),
-      JSON.stringify({ ...initial, preview: null }),
-    );
+  async function readPersisted(actor: Actor, executor: DatabaseInterface) {
     const row = (
-      await db.query(
+      await executor.query(
         `SELECT revision, state FROM ${TABLE} WHERE tenant_id = ? AND user_id = ?`,
         actor.tenantId,
         actor.userId,
       )
     ).rows[0];
+    return row
+      ? {
+          ...(JSON.parse(String(row.state)) as Saved),
+          revision: String(row.revision),
+        }
+      : null;
+  }
+  async function read(actor: Actor): Promise<Saved> {
+    const existing = await readPersisted(actor, db);
+    if (existing) return existing;
+    // Share the local write queue with workbook apply and later setup revisions.
+    await withEmbeddedWriteQueue(db, true, () =>
+      db.query(
+        `INSERT INTO ${TABLE} (tenant_id, user_id, revision, state) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        actor.tenantId,
+        actor.userId,
+        randomUUID(),
+        JSON.stringify({ ...initial, preview: null }),
+      ),
+    );
+    const row = await readPersisted(actor, db);
     if (!row) throw new Error('Onboarding unavailable');
-    return { ...JSON.parse(String(row.state)), revision: String(row.revision) };
+    return row;
   }
   async function save(actor: Actor, before: Saved, after: Saved) {
     const revision = randomUUID();
-    const result = await db.query(
-      `UPDATE ${TABLE} SET revision = ?, state = ? WHERE tenant_id = ? AND user_id = ? AND revision = ? RETURNING revision`,
-      revision,
-      JSON.stringify(after),
-      actor.tenantId,
-      actor.userId,
-      before.revision,
+    const result = await withEmbeddedWriteQueue(db, true, () =>
+      db.query(
+        `UPDATE ${TABLE} SET revision = ?, state = ? WHERE tenant_id = ? AND user_id = ? AND revision = ? RETURNING revision`,
+        revision,
+        JSON.stringify(after),
+        actor.tenantId,
+        actor.userId,
+        before.revision,
+      ),
     );
     if (result.rows.length !== 1) throw new Error('Onboarding changed');
     return { ...after, revision };
@@ -311,6 +328,14 @@ export async function createCookbookOnboarding(options: {
   }
   return {
     handle,
+    async isFinished(actor: Actor, executor: DatabaseInterface) {
+      const state = await readPersisted(actor, executor);
+      return (
+        state?.completed === true &&
+        state.rerunning === false &&
+        state.step === 'done'
+      );
+    },
     async load(event: { locals: unknown }) {
       const actor = await options.authorize(event);
       return actor ? project(actor, await read(actor)) : null;

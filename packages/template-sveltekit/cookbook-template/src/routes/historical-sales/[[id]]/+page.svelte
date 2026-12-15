@@ -13,7 +13,7 @@ const { t } = useI18n();
 
 <svelte:head><title>{t(M['cookbook.history.title'])}</title></svelte:head>
 
-<main class="history">
+<main class="history" class:history-document={!!data.sale}>
   {#if data.sale}
     {@const sale = data.sale}
     <nav aria-label={t(M['cookbook.history.title'])}>
@@ -112,10 +112,27 @@ const { t } = useI18n();
   caption { text-align: start; font-weight: 600; }
   th, td { padding: var(--smrt-spacing-2) var(--smrt-spacing-3); text-align: start; }
   .table-wrap { overflow-x: auto; }
+  @page { margin: 16mm; }
   @media print {
-    :global(body:has(.history) header), :global(body:has(.history) aside), nav, form { display: none; }
-    .history { margin: 0; }
+    /* Match the live order document: shell branches must leave print flow. */
+    :global(body:has(.history-document) *:not(.history-document):not(.history-document *):not(:has(.history-document))) { display: none !important; }
+    :global(body:has(.history-document)),
+    :global(body:has(.history-document) *:has(.history-document)) {
+      display: block !important; position: static !important;
+      inline-size: auto !important; max-inline-size: none !important;
+      block-size: auto !important; min-block-size: 0 !important;
+      margin: 0 !important; padding: 0 !important;
+      overflow: visible !important; transform: none !important;
+      contain: none !important;
+    }
+    nav, form { display: none !important; }
+    .history-document { display: block; position: static; margin: 0; max-inline-size: none; color: black; background: white; }
+    .history-document > :global(*) { margin-block: 0 5mm; }
     .table-wrap { overflow: visible; }
+    table { table-layout: fixed; font-size: 10pt; }
+    th, td { overflow-wrap: anywhere; padding: 2mm; vertical-align: top; }
+    th:first-child { inline-size: 40%; }
+    thead { display: table-header-group; }
     tr { break-inside: avoid; }
   }
 </style>

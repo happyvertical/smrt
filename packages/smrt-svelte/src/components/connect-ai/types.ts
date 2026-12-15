@@ -28,6 +28,8 @@ export interface ConnectAiState {
     account?: { label: string };
   };
   apiReady: boolean;
+  /** A ready, owner-configured keyless local API engine. */
+  apiLocalProvider?: 'ollama';
   /**
    * A hosted deployment: the server has no CLI to find and no browser to sign
    * in with, so only the owner's own API key is offered (no ChatGPT row, no

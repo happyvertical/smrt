@@ -322,7 +322,10 @@ const useLocal = (server: ConnectAiLocalServer) =>
 const useApi = () =>
   act(async () => {
     await client.choose('api', active.signal);
-    message = () => t(L['ui.localized.connect_ai.using_your_api_key']);
+    message = () =>
+      info?.apiLocalProvider === 'ollama'
+        ? t(M['ui.connect_ai.simple_using'], { server: 'Ollama' })
+        : t(L['ui.localized.connect_ai.using_your_api_key']);
   });
 async function pickModel(event: Event) {
   const value = (event.currentTarget as HTMLSelectElement).value;
@@ -481,12 +484,12 @@ onMount(() => {
     {@const api = apiRow(compactInfo)}
     {#if api === 'in-use'}
       <p class="smrt-connect-ai__api">
-        <span class="smrt-app-shell__badge smrt-app-shell__badge-ok">{t(M['ui.connect_ai.in_use'])}</span> {t(M['ui.connect_ai.compact_api_saved'])}
+        <span class="smrt-app-shell__badge smrt-app-shell__badge-ok">{t(M['ui.connect_ai.in_use'])}</span> {t(M[compactInfo.apiLocalProvider === 'ollama' ? 'ui.connect_ai.ollama_saved' : 'ui.connect_ai.compact_api_saved'])}
       </p>
     {:else if api === 'available'}
       <p class="smrt-connect-ai__api">
-        {t(M['ui.connect_ai.compact_api_available'])}
-        <Button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-small" disabled={busy} onclick={useApi}>{t(M['ui.connect_ai.use_key'])}</Button>
+        {t(M[compactInfo.apiLocalProvider === 'ollama' ? 'ui.connect_ai.ollama_saved' : 'ui.connect_ai.compact_api_available'])}
+        <Button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-small" disabled={busy} onclick={useApi}>{t(M[compactInfo.apiLocalProvider === 'ollama' ? 'ui.connect_ai.use_ollama' : 'ui.connect_ai.use_key'])}</Button>
       </p>
     {:else if !ready}
       <p class="smrt-connect-ai__api smrt-app-shell__muted">{t(M['ui.connect_ai.not_ready'])}</p>
@@ -572,11 +575,11 @@ onMount(() => {
       <li>
         <Card>
           <div class="smrt-connect-ai__row">
-            <div><h3>{t(M['ui.connect_ai.api'])}</h3><p>{t(info.apiReady ? M['ui.connect_ai.api_saved'] : M['ui.connect_ai.api_missing'])}</p></div>
+            <div><h3>{info.apiLocalProvider === 'ollama' ? 'Ollama' : t(M['ui.connect_ai.api'])}</h3><p>{t(info.apiLocalProvider === 'ollama' ? M['ui.connect_ai.ollama_saved'] : info.apiReady ? M['ui.connect_ai.api_saved'] : M['ui.connect_ai.api_missing'])}</p></div>
             {#if info.apiReady && info.engine === 'api'}
               <Badge>{t(M['ui.connect_ai.in_use'])}</Badge>
             {:else if info.apiReady}
-              <Button disabled={busy} onclick={() => act(() => client.choose('api', active.signal))}>{t(M['ui.connect_ai.use_key'])}</Button>
+              <Button disabled={busy} onclick={useApi}>{t(M[info.apiLocalProvider === 'ollama' ? 'ui.connect_ai.use_ollama' : 'ui.connect_ai.use_key'])}</Button>
             {:else}
               <Button href={safeHref(apiKeyHref) ?? undefined} variant="secondary">{t(M['ui.connect_ai.save_key'])}</Button>
             {/if}

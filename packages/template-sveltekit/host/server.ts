@@ -412,17 +412,17 @@ export function createCookbookHost(options: CookbookHostOptions) {
   ]);
   const preferenceStore = async () =>
     createPreferenceStore({ db: await runtime.database() });
+  const readLocalSelection = createCookbookLocalSelection({
+    isLocal: async () => (await runtime.resolvedRuntime()).profile === 'local',
+    isOwner: (tenantId, userId) => isOwner(tenantId, userId),
+    readDefaults: async () =>
+      (await createInferencePreferences(await preferenceStore()).read())
+        .choices,
+  });
   const inference = createInferenceSettingsHost({
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
-    readLocalSelection: createCookbookLocalSelection({
-      isLocal: async () =>
-        (await runtime.resolvedRuntime()).profile === 'local',
-      isOwner: (tenantId, userId) => isOwner(tenantId, userId),
-      readDefaults: async () =>
-        (await createInferencePreferences(await preferenceStore()).read())
-          .choices,
-    }),
+    readLocalSelection,
     overrides: () => runtime.classOptions('InferenceOverride'),
     // This host runs only on the single-owner local profile (see initialize).
     applicationScope: () => true,
@@ -1204,10 +1204,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
       })
     : undefined;
   const workbookImport = recipeSurfaces?.workbookOwner
-    ? createWorkbookApply(recipeSurfaces.workbookOwner, async (event) => {
+    ? createWorkbookApply(recipeSurfaces.workbookOwner, async (owner, tx) => {
         const { onboarding } = await ready();
-        const setup = await onboarding?.load(event);
-        return !!setup?.completed && !setup.rerunning && setup.step === 'done';
+        return (
+          (await onboarding?.isFinished(
+            { tenantId: owner.tenantId, userId: owner.actorId },
+            tx,
+          )) === true
+        );
       })
     : undefined;
   const publishedDefinitions = new Map<
@@ -2770,7 +2774,17 @@ export function createCookbookHost(options: CookbookHostOptions) {
             ),
         },
         chatgpt: await chatgpt(),
-        apiStatus: () => apiStatus({ event, principal }),
+        apiStatus: async () => {
+          const status = await apiStatus({ event, principal });
+          if (!status.configured || options.assistant?.ai) return status;
+          const { tenantId, userId } = principal;
+          const local = await withTenant({ tenantId, userId }, () =>
+            readLocalSelection({ tenantId, userId }),
+          );
+          return local?.mode === 'local' && local.target?.provider === 'ollama'
+            ? { ...status, localProvider: 'ollama' as const }
+            : status;
+        },
       };
     },
   });

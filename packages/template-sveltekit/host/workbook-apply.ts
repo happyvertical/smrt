@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { withEmbeddedWriteTransaction } from '@happyvertical/smrt-core';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { withTenant } from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import type { RequestEvent } from '@sveltejs/kit';
 import type {
   NativeWorkbookMapping,
@@ -21,6 +22,7 @@ import type {
   WorkbookOwnerAccess,
   WorkbookWriteScope,
 } from './workbook-apply-types.js';
+import { conflictingWorkbookEvidence } from './workbook-import-overlap.js';
 
 const reviewVersion = 1;
 const uploadLimit = 4;
@@ -246,7 +248,10 @@ async function applyPlan(
 
 export function createWorkbookApply(
   access: WorkbookOwnerAccess,
-  setupCompleted: (event: RequestEvent) => Promise<boolean>,
+  setupCompleted: (
+    owner: WorkbookOwner,
+    tx: DatabaseInterface,
+  ) => Promise<boolean>,
 ) {
   const uploads = new Map<string, Upload>();
   const store = (owner: WorkbookOwner, db = owner.database) =>
@@ -257,17 +262,22 @@ export function createWorkbookApply(
     const applied = await store(owner).appliedByContent(
       inspection.sourceDigest,
     );
-    let priorAppliedProposalId: string | undefined;
-    if (applied) {
-      try {
-        unchangedPlan(applied.plan, applied.digest);
-        await owner.authority(owner.database, required(applied.plan));
-        priorAppliedProposalId = applied.proposalId;
-      } catch (error) {
-        if (!isAuthorityUnavailable(error)) throw error;
-      }
-    }
+    const priorAppliedProposalId =
+      applied && (await availableApplied(owner, applied))
+        ? applied.proposalId
+        : undefined;
     return { uploadId, filename, inspection, draft, priorAppliedProposalId };
+  }
+
+  async function availableApplied(owner: WorkbookOwner, entry: StoredWorkbook) {
+    try {
+      unchangedPlan(entry.plan, entry.digest);
+      await owner.authority(owner.database, required(entry.plan));
+      return true;
+    } catch (error) {
+      if (!isAuthorityUnavailable(error)) throw error;
+      return false;
+    }
   }
 
   function readUpload(owner: WorkbookOwner, id: string) {
@@ -352,6 +362,17 @@ export function createWorkbookApply(
     };
   }
 
+  async function requireCompletedSetup(
+    owner: WorkbookOwner,
+    tx: DatabaseInterface,
+  ) {
+    if (!(await setupCompleted(owner, tx)))
+      throw new OperationError(
+        'conflict',
+        'Finish app setup before applying the saved workbook.',
+      );
+  }
+
   function compatibleReview(entry: StoredWorkbook, scope: WorkbookWriteScope) {
     return entry.plan.contractFingerprint
       ? entry.plan.contractFingerprint === scope.contractFingerprint
@@ -361,10 +382,11 @@ export function createWorkbookApply(
   async function savedView(
     owner: WorkbookOwner,
     entry: StoredWorkbook,
+    superseded = false,
   ): Promise<SavedWorkbookView> {
     let canApply = false;
     let canReconfirm = false;
-    if (!entry.receipt) {
+    if (!entry.receipt && !superseded) {
       try {
         const scope = await owner.authority(
           owner.database,
@@ -387,6 +409,29 @@ export function createWorkbookApply(
       canApply,
       canReconfirm,
     };
+  }
+
+  async function checkDistinctEvidence(
+    repository: ReturnType<typeof store>,
+    plan: WorkbookPlan,
+  ) {
+    const earlier = await repository.appliedEvidence();
+    if (!earlier)
+      throw new OperationError(
+        'conflict',
+        'Review prior workbook receipts before importing another source.',
+      );
+    for (const applied of earlier) {
+      const overlap = conflictingWorkbookEvidence(plan.preview, applied);
+      if (overlap) {
+        const role =
+          overlap === 'opening' ? 'opening stock' : 'historical sales';
+        throw new OperationError(
+          'conflict',
+          `This workbook may repeat applied ${role}. Open the prior import receipt and reconcile the source before importing.`,
+        );
+      }
+    }
   }
 
   async function savedExact(
@@ -481,6 +526,21 @@ export function createWorkbookApply(
       requireSameOrigin(request.event);
       const owner = await access(request.event);
       const plan = await mappingPlan(owner, request);
+      const repository = store(owner);
+      const applied = await repository.appliedFor(plan);
+      if (applied.length) {
+        if (
+          applied.length !== 1 ||
+          !applied[0].owned ||
+          applied[0].digest !== reviewDigest(plan)
+        )
+          throw new OperationError(
+            'conflict',
+            'This workbook source was already applied. Open its saved receipt to reconcile changes.',
+          );
+      } else {
+        await checkDistinctEvidence(repository, plan);
+      }
       const upload = readUpload(owner, request.uploadId);
       if (upload)
         upload.draft = {
@@ -523,6 +583,7 @@ export function createWorkbookApply(
             await repository.appliedFor(plan),
           );
           if (existing) return existing;
+          await checkDistinctEvidence(repository, plan);
           await repository.save(checked);
           return checked;
         },
@@ -531,10 +592,33 @@ export function createWorkbookApply(
     },
     async load({ event, proposalId }: ScopedRequest & { proposalId: string }) {
       const owner = await access(event);
+      const repository = store(owner);
       const entry = uuid.test(proposalId)
-        ? await store(owner).get(proposalId)
+        ? await repository.get(proposalId)
         : null;
-      return entry ? savedView(owner, entry) : null;
+      if (!entry) return null;
+      if (entry.receipt) return savedView(owner, entry);
+      const applied = await repository.appliedByContent(
+        entry.plan.preview.sourceDigest,
+      );
+      if (
+        applied?.digest === entry.digest &&
+        applied.plan.preview.sourceKey === entry.plan.preview.sourceKey
+      ) {
+        // An exact superseded URL can open the canonical receipt. With an
+        // unavailable current scope the original remains auditable and inert.
+        return (await availableApplied(owner, applied))
+          ? savedView(owner, applied)
+          : savedView(owner, entry, true);
+      }
+      try {
+        if (applied) return savedView(owner, entry, true);
+        await checkDistinctEvidence(repository, entry.plan);
+      } catch (error) {
+        if (!isAuthorityUnavailable(error)) throw error;
+        return savedView(owner, entry, true);
+      }
+      return savedView(owner, entry);
     },
     async reconfirm({
       event,
@@ -543,15 +627,11 @@ export function createWorkbookApply(
     }: ScopedRequest & { proposalId: string; digest: string }) {
       requireSameOrigin(event);
       const owner = await access(event);
-      if (!(await setupCompleted(event)))
-        throw new OperationError(
-          'conflict',
-          'Finish app setup before reviewing the saved workbook.',
-        );
       const revised = await withEmbeddedWriteTransaction(
         owner.database,
         true,
         async (tx) => {
+          await requireCompletedSetup(owner, tx);
           const repository = store(owner, tx);
           const entry = uuid.test(proposalId)
             ? await repository.get(proposalId)
@@ -588,6 +668,7 @@ export function createWorkbookApply(
               'Open the saved receipt for this applied workbook.',
             );
           }
+          await checkDistinctEvidence(repository, entry.plan);
           if (entry.authority === authority.fingerprint) return entry;
           const pending = await repository.pending(
             entry.digest,
@@ -660,6 +741,7 @@ export function createWorkbookApply(
         { tenantId: owner.tenantId, userId: owner.actorId },
         () =>
           withEmbeddedWriteTransaction(owner.database, true, async (tx) => {
+            await requireCompletedSetup(owner, tx);
             const repository = store(owner, tx);
             const entry = uuid.test(proposalId)
               ? await repository.get(proposalId)
@@ -687,6 +769,7 @@ export function createWorkbookApply(
               await repository.appliedFor(entry.plan),
             );
             if (replay) return replay;
+            await checkDistinctEvidence(repository, entry.plan);
             const receipt = await applyPlan(entry.plan, scope);
             await repository.complete(entry.proposalId, receipt);
             return savedView(owner, { ...entry, receipt });

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
 import {
   type Cell,
   getSpreadsheets,
@@ -18,6 +19,7 @@ const limits = {
   maxColumns: 128,
 };
 const maxRowsPerRole = 1_000;
+const maxLinesPerHistoricalSale = 100;
 const digest = (value: string | Uint8Array) =>
   createHash('sha256').update(value).digest('hex');
 
@@ -559,19 +561,11 @@ function workbookDate(value: Cell['value'] | undefined, row: number): string {
   return date;
 }
 
-const currencies = new Set(Intl.supportedValuesOf('currency'));
 function minorAmount(
   value: Cell['value'] | undefined,
-  currency: string,
+  digits: number,
   row: number,
 ): number {
-  if (!currencies.has(currency))
-    invalid('Choose a supported three-letter currency code.', row);
-  const digits =
-    new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2;
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
     // XLSX formula caches use binary floats. Admit only representation noise
     // around a whole minor unit and preserve authored extra decimal places.
@@ -599,13 +593,21 @@ function minorAmount(
   return amount;
 }
 
-function extendedMinorPrice(price: number, qty: number, row: number): number {
-  const decimal = /^(\d+)(?:\.(\d{1,12}))?$/.exec(String(qty));
-  if (!decimal)
-    invalid('Choose a line total column for this quantity and price.', row);
-  const fraction = decimal[2] ?? '';
+// Workbook apply passes String(quantity) to Commerce's historical sale command.
+function historicalQuantityText(qty: number, row: number): string {
+  const text = String(qty);
+  if (!/^(?:0|[1-9]\d{0,17})(?:\.\d{1,12})?$/u.test(text))
+    invalid(
+      'Use a sale quantity with up to 12 decimal places and no exponent.',
+      row,
+    );
+  return text;
+}
+
+function extendedMinorPrice(price: number, qty: string, row: number): number {
+  const [whole, fraction = ''] = qty.split('.');
   const divisor = 10n ** BigInt(fraction.length);
-  const product = BigInt(price) * BigInt(decimal[1] + fraction);
+  const product = BigInt(price) * BigInt(whole + fraction);
   if (
     product % divisor !== 0n ||
     product / divisor > BigInt(Number.MAX_SAFE_INTEGER)
@@ -674,7 +676,10 @@ export async function previewNativeWorkbook(
   const rows = new Set<string>();
   const products = new Map<string, string>();
   const skuProducts = new Map<string, string>();
-  const transactions = new Map<string, string>();
+  const transactions = new Map<
+    string,
+    { signature: string; lineCount: number }
+  >();
   const buyersSeen = new Set<string>();
   const stockRows = new Set<number>();
   const salesTotals = new Map<string, number>();
@@ -793,15 +798,19 @@ export async function previewNativeWorkbook(
           'currency',
           row,
         ).toUpperCase();
+        const digits = ISO_4217_MINOR_UNITS.get(currency);
+        if (digits == null)
+          invalid('Choose a supported three-letter currency code.', row);
+        const quantityText = historicalQuantityText(line.quantity, row);
         const unitPriceMinor = minorAmount(
           read(map.unitPrice)?.value,
-          currency,
+          digits,
           row,
         );
         const amountMinor =
           map.lineTotal === undefined
-            ? extendedMinorPrice(unitPriceMinor, line.quantity, row)
-            : minorAmount(read(map.lineTotal)?.value, currency, row);
+            ? extendedMinorPrice(unitPriceMinor, quantityText, row)
+            : minorAmount(read(map.lineTotal)?.value, digits, row);
         const total = (salesTotals.get(currency) ?? 0) + amountMinor;
         if (!Number.isSafeInteger(total))
           invalid('The total for this currency is too large.', row);
@@ -863,13 +872,19 @@ export async function previewNativeWorkbook(
               : sourceRowId;
         const signature = JSON.stringify([date, currency]);
         const prior = transactions.get(transactionKey);
-        if (prior !== undefined && prior !== signature)
+        if (prior && prior.signature !== signature)
           throw new NativeWorkbookError(
             'ambiguous_row',
             'The same transaction ID uses more than one date or currency.',
             row,
           );
-        transactions.set(transactionKey, signature);
+        const lineCount = (prior?.lineCount ?? 0) + 1;
+        if (lineCount > maxLinesPerHistoricalSale)
+          invalid(
+            'A sale can contain at most 100 lines. Review how the rows are grouped.',
+            row,
+          );
+        transactions.set(transactionKey, { signature, lineCount });
         sales.push({
           ...line,
           sourceRowId,
