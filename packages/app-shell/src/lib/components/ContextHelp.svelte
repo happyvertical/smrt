@@ -1,6 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { tick } from 'svelte';
+import { onMount, tick } from 'svelte';
 import { M } from '../../i18n/messages.js';
 import type { ContextHelpReply, HelpContext } from '../help.js';
 import ContextHelpButton, {
@@ -76,8 +76,19 @@ $effect(() => {
   return () => controller.abort();
 });
 
+onMount(() => {
+  const content = panel?.closest('main');
+  if (!content) return;
+  // On a phone, opening Assistant makes the whole page inert.
+  const observer = new MutationObserver(() => {
+    if (content.hasAttribute('inert')) close(false);
+  });
+  observer.observe(content, { attributes: true, attributeFilter: ['inert'] });
+  return () => observer.disconnect();
+});
+
 async function show(from: HTMLElement | undefined) {
-  if (open) return;
+  if (open || panel?.closest('[inert]')) return;
   restore = from;
   open = true;
   await tick();
@@ -99,7 +110,7 @@ async function show(from: HTMLElement | undefined) {
   heading?.focus();
 }
 
-function close() {
+function close(restoreFocus = true) {
   if (!open) return;
   open = false;
   if (inTopLayer && panel) {
@@ -109,7 +120,7 @@ function close() {
   }
   // Remove old context from memory immediately, before a subsequent open.
   clearHelp();
-  if (restore?.isConnected) restore.focus();
+  if (restoreFocus && restore?.isConnected) restore.focus();
 }
 
 export function getControl(): ContextHelpControl {
@@ -124,7 +135,8 @@ export function getControl(): ContextHelpControl {
 }
 
 function shortcuts(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.repeat) return;
+  if (event.defaultPrevented || event.repeat || panel?.closest('[inert]'))
+    return;
   if (event.key === 'Escape' && open) {
     event.preventDefault();
     close();
@@ -160,7 +172,7 @@ function shortcuts(event: KeyboardEvent) {
       class="smrt-context-help__icon"
       aria-label={t(M['app_shell.help.context.close'])}
       title={t(M['app_shell.help.context.close'])}
-      onclick={close}
+      onclick={() => close()}
     ><span aria-hidden="true">×</span></button>
   </header>
   {#if open}

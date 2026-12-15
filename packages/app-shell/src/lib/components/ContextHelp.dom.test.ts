@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ContextHelpReply } from '../help.ts';
 import ContextHelp from './ContextHelp.svelte';
 
-let container: HTMLDivElement;
+let container: HTMLElement;
 let component: ReturnType<typeof mount>;
 beforeEach(() => {
-  container = document.createElement('div');
+  container = document.createElement('main');
   document.body.appendChild(container);
   component = mount(ContextHelp, {
     target: container,
@@ -153,4 +153,32 @@ it('keeps inline Help usable if the browser denies opening a popover', async () 
   await tick();
   expect(hidePopover).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(button);
+});
+
+it('closes Help when phone Assistant makes the page inert and leaves its focus alone', async () => {
+  const fetchMock = vi.fn().mockImplementation(async () => reply());
+  vi.stubGlobal('fetch', fetchMock);
+  const button = container.querySelector<HTMLButtonElement>('[aria-controls]');
+  const panel = container.querySelector('aside');
+  if (!button || !panel) throw new Error('Page Help did not mount');
+
+  await tick();
+  const composer = document.createElement('input');
+  document.body.appendChild(composer);
+  try {
+    button.click();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(panel.querySelector('h2')),
+    );
+    container.setAttribute('inert', '');
+    composer.focus();
+    await vi.waitFor(() => expect(panel.hidden).toBe(true));
+    shortcut('F1');
+    await tick();
+    expect(panel.hidden).toBe(true);
+    expect(document.activeElement).toBe(composer);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  } finally {
+    composer.remove();
+  }
 });
