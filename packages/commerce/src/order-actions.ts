@@ -2,6 +2,8 @@ import { ObjectRegistry } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { getTenantId } from '@happyvertical/smrt-tenancy';
 import { deterministicId } from './billing/units.js';
+import { FulfillmentCollection } from './collections/FulfillmentCollection.js';
+import { FulfillmentLineItemCollection } from './collections/FulfillmentLineItemCollection.js';
 import { withLockedContract } from './contract-money.js';
 import {
   COMMERCE_ORDER_ACTION_WRITE,
@@ -12,7 +14,11 @@ import { Order, PurchaseOrder } from './models/Contract.js';
 import type { ContractLineItem } from './models/ContractLineItem.js';
 import { MoneyValidationError, numberDecimal } from './money.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
-import { ContractStatus } from './types/index.js';
+import {
+  ContractStatus,
+  FulfillmentStatus,
+  FulfillmentType,
+} from './types/index.js';
 
 /** Trusted identity supplied by the authorized host, separately from command input. */
 export interface CommerceOrderPrincipal {
@@ -54,17 +60,21 @@ interface ActionReceiptBase
   extends CommerceOrderActionInput,
     CommerceOrderPrincipal {
   id: string;
+  /** Opaque identity of the trusted recipe scope when composed. */
+  compositionKey?: string;
 }
 
 export interface SalePostReceipt extends ActionReceiptBase {
   kind: 'sale-post';
   lines: CommerceStockLine[];
+  unlinkedLineCount?: number;
 }
 
 export interface PurchaseIssueReceipt extends ActionReceiptBase {
   kind: 'purchase-issue';
   locationId: string | null;
   lines: CommerceStockLine[];
+  unlinkedLineCount?: number;
 }
 
 export interface PurchaseLineReceipt extends ActionReceiptBase {
@@ -74,16 +84,32 @@ export interface PurchaseLineReceipt extends ActionReceiptBase {
   remainingQuantity: number;
 }
 
+export interface ShipPostedOrderInput extends CommerceOrderActionInput {
+  fulfillmentId: string;
+}
+
+export interface ShipPostedOrderReceipt extends ActionReceiptBase {
+  kind: 'fulfillment-ship';
+  fulfillmentId: string;
+  saleActionId: string;
+  lines: CommerceStockLine[];
+}
+
 /** Immutable action evidence; exact replay returns the original receipt. */
 export interface CommerceOrderActionResult<Receipt> {
   receipt: Receipt;
   replayed: boolean;
 }
 
-type Receipt = SalePostReceipt | PurchaseIssueReceipt | PurchaseLineReceipt;
+type Receipt =
+  | SalePostReceipt
+  | PurchaseIssueReceipt
+  | PurchaseLineReceipt
+  | ShipPostedOrderReceipt;
 type ReceiptFor<Kind> = Extract<Receipt, { kind: Kind }>;
 type ActionRequest =
   | { kind: 'sale-post' }
+  | { kind: 'fulfillment-ship'; fulfillmentId: string }
   | { kind: 'purchase-issue'; locationId: string | null }
   | {
       kind: 'purchase-receive';
@@ -184,6 +210,7 @@ async function runAction<Request extends ActionRequest>(
     receiptSequence?: number;
     remainingUnits?: string;
   }>,
+  compositionKey?: string,
 ): Promise<CommerceOrderActionResult<ReceiptFor<Request['kind']>>> {
   const tenantId = identifier(principal.tenantId, 'Tenant ID');
   const tenant = getTenantId();
@@ -201,6 +228,9 @@ async function runAction<Request extends ActionRequest>(
     operationId,
     contractId: identifier(input.contractId, 'Order ID'),
     effectiveAt: effectiveInstant(input.effectiveAt),
+    ...(compositionKey === undefined
+      ? {}
+      : { compositionKey: identifier(compositionKey, 'Composition key') }),
   };
   const requestJson = JSON.stringify({ ...base, ...request });
   return withTenantMoneyRuntime(root, tenantId, async ({ db }) => {
@@ -249,6 +279,7 @@ export async function postSale(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: CommerceOrderActionInput,
+  compositionKey?: string,
 ): Promise<CommerceOrderActionResult<SalePostReceipt>> {
   return runAction(
     db,
@@ -272,10 +303,16 @@ export async function postSale(
           order.issueDate = new Date(base.effectiveAt);
           await order.save();
           return {
-            receipt: { ...base, kind: 'sale-post', lines: linkedLines },
+            receipt: {
+              ...base,
+              kind: 'sale-post',
+              lines: linkedLines,
+              unlinkedLineCount: lines.length - linkedLines.length,
+            },
           };
         },
       ),
+    compositionKey,
   );
 }
 
@@ -284,6 +321,7 @@ export async function issuePurchaseOrder(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: IssuePurchaseOrderInput,
+  compositionKey?: string,
 ): Promise<CommerceOrderActionResult<PurchaseIssueReceipt>> {
   const locationId =
     input.locationId === undefined
@@ -316,10 +354,12 @@ export async function issuePurchaseOrder(
               kind: 'purchase-issue',
               locationId,
               lines: linkedLines,
+              unlinkedLineCount: lines.length - linkedLines.length,
             },
           };
         },
       ),
+    compositionKey,
   );
 }
 
@@ -328,6 +368,7 @@ export async function receivePurchaseOrderLine(
   db: DatabaseInterface,
   principal: CommerceOrderPrincipal,
   input: ReceivePurchaseOrderLineInput,
+  compositionKey?: string,
 ): Promise<CommerceOrderActionResult<PurchaseLineReceipt>> {
   const line = {
     lineId: identifier(input.lineId, 'Order line ID'),
@@ -357,6 +398,10 @@ export async function receivePurchaseOrderLine(
         );
         if (!issue) invalid('PurchaseOrder has no Commerce issue evidence');
         const issued = retainedReceipt(issue, 'purchase-issue');
+        if (issued.compositionKey !== base.compositionKey)
+          invalid(
+            'Receipt must use the same approved context as the PurchaseOrder issue',
+          );
         const scheduled = issued.lines.find(
           (ordered) => ordered.lineId === line.lineId,
         );
@@ -396,5 +441,97 @@ export async function receivePurchaseOrderLine(
           receiptSequence: (last?.receiptSequence ?? 0) + 1,
         };
       }),
+    compositionKey,
+  );
+}
+
+/** Ship an existing fulfillment against a posted order in its original composed scope. */
+export async function shipPostedOrderFulfillment(
+  db: DatabaseInterface,
+  principal: CommerceOrderPrincipal,
+  input: ShipPostedOrderInput,
+  compositionKey: string,
+): Promise<CommerceOrderActionResult<ShipPostedOrderReceipt>> {
+  const fulfillmentId = identifier(input.fulfillmentId, 'Fulfillment ID');
+  return runAction(
+    db,
+    principal,
+    input,
+    { kind: 'fulfillment-ship', fulfillmentId } as const,
+    (tx, actions, base) =>
+      withLockedContract(tx, base.tenantId, base.contractId, async (order) => {
+        if (
+          !(order instanceof Order) ||
+          order.status !== ContractStatus.ACCEPTED
+        )
+          invalid('Shipment requires an accepted Order');
+        const sale = await actions.get(
+          {
+            tenantId: base.tenantId,
+            contractId: base.contractId,
+            kind: 'sale-post',
+          },
+          { cache: false },
+        );
+        if (!sale) invalid('Shipment requires Commerce sale evidence');
+        const posted = retainedReceipt(sale, 'sale-post');
+        if (posted.compositionKey !== base.compositionKey)
+          invalid(
+            'Shipment must use the same approved context as sale posting',
+          );
+        if (base.effectiveAt < posted.effectiveAt)
+          invalid('Shipment effective time cannot precede sale posting');
+
+        const fulfillment = await (
+          await FulfillmentCollection.create({ db: tx })
+        ).get({ id: fulfillmentId, tenantId: base.tenantId }, { cache: false });
+        if (
+          !fulfillment ||
+          fulfillment.tenantId !== base.tenantId ||
+          fulfillment.contractId !== base.contractId ||
+          fulfillment.fulfillmentType !== FulfillmentType.SHIPMENT ||
+          (fulfillment.status !== FulfillmentStatus.PENDING &&
+            fulfillment.status !== FulfillmentStatus.PROCESSING)
+        )
+          invalid(
+            'Shipment requires a pending or processing fulfillment for this Order',
+          );
+        const items = await (
+          await FulfillmentLineItemCollection.create({ db: tx })
+        ).findByFulfillment(fulfillmentId);
+        const shippedItems = new Map(
+          items.map((item) => [item.contractLineItemId, item]),
+        );
+        if (
+          !posted.lines.length ||
+          items.length !== posted.lines.length ||
+          shippedItems.size !== posted.lines.length ||
+          posted.lines.some((line) => {
+            const item = shippedItems.get(line.lineId);
+            return (
+              !item ||
+              item.tenantId !== base.tenantId ||
+              item.quantityFulfilled !== line.quantity
+            );
+          })
+        )
+          invalid(
+            'Shipment lines must exactly match posted lines and quantities',
+          );
+
+        fulfillment.markShipped();
+        fulfillment.shippedAt = new Date(base.effectiveAt);
+        await fulfillment.save();
+        return {
+          receipt: {
+            ...base,
+            kind: 'fulfillment-ship',
+            fulfillmentId,
+            saleActionId: posted.id,
+            lines: posted.lines,
+          },
+        };
+      }),
+    compositionKey,
   );
 }

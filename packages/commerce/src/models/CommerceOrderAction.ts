@@ -12,7 +12,11 @@ export const COMMERCE_ORDER_ACTION_WRITE = Symbol(
   'commerce order action write',
 );
 
-type ActionKind = 'sale-post' | 'purchase-issue' | 'purchase-receive';
+type ActionKind =
+  | 'sale-post'
+  | 'purchase-issue'
+  | 'purchase-receive'
+  | 'fulfillment-ship';
 
 /** Append-only evidence of a posted sale, issued purchase order or explicit receipt. */
 @TenantScoped({ mode: 'required' })

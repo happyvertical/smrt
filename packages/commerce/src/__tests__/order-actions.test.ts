@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect } from 'vitest';
 import { ContractCollection } from '../collections/ContractCollection.js';
 import { ContractLineItemCollection } from '../collections/ContractLineItemCollection.js';
 import { CustomerCollection } from '../collections/CustomerCollection.js';
+import { FulfillmentCollection } from '../collections/FulfillmentCollection.js';
+import { FulfillmentLineItemCollection } from '../collections/FulfillmentLineItemCollection.js';
 import { VendorCollection } from '../collections/VendorCollection.js';
 import { Order, PurchaseOrder } from '../models/Contract.js';
 import {
@@ -15,7 +17,21 @@ import {
   postSale,
   receivePurchaseOrderLine,
 } from '../order-actions.js';
-import { ContractStatus } from '../types/index.js';
+import {
+  acceptWarehouseSale,
+  type CommerceRecipeStockMovement,
+  type CommerceRecipeStockScope,
+  issueStockedPurchaseOrder,
+  postMarketSale,
+  receiveStockedPurchaseLine,
+  shipWarehouseFulfillment,
+} from '../order-stock-recipes.js';
+import { commerceStockRecipeSurface } from '../order-stock-surface.js';
+import {
+  ContractStatus,
+  FulfillmentStatus,
+  FulfillmentType,
+} from '../types/index.js';
 import {
   seedV2Tenant,
   tenantIt,
@@ -296,5 +312,334 @@ describe('Commerce order actions', () => {
     const received = await receivePurchaseOrderLine(db, principal, input);
     expect(received.replayed).toBe(false);
     expect(received.receipt.remainingQuantity).toBe(0);
+  });
+  function stockTransaction<T>(
+    operation: (scope: CommerceRecipeStockScope) => Promise<T>,
+    invoke: (
+      scope: CommerceRecipeStockScope,
+      action: string,
+      input: CommerceRecipeStockMovement,
+    ) => Promise<void>,
+  ): Promise<T> {
+    if (!db.transaction) throw new Error('Test adapter requires transactions');
+    return db.transaction(async (tx) => {
+      const scope: CommerceRecipeStockScope = {
+        database: tx,
+        invoke: async (_bindingId, action, input) =>
+          invoke(scope, action, input),
+      };
+      return operation(scope);
+    });
+  }
+
+  it('rolls back later-line market rejection and refuses changed recipe mode or location on retry', async () => {
+    const { contractId, line } = await orderWithLine('sale', 3);
+    await (await ContractLineItemCollection.create({ db })).create({
+      contractId,
+      description: 'Second line',
+      skuId: line.skuId,
+      unit: 'kg',
+      quantity: 2,
+      unitPrice: 100,
+    });
+    const input = { contractId, operationId: 'market-post', effectiveAt };
+    const binding = {
+      id: 'approved-provider',
+      locationId: 'market',
+      skuUnits: { [line.skuId]: 'kg' },
+    };
+    await db.query(
+      'CREATE TABLE test_stock_calls (operation_id TEXT PRIMARY KEY, qty REAL)',
+    );
+    const attempted: string[] = [];
+    await expect(
+      stockTransaction(
+        (scope) => postMarketSale(scope, principal, binding, input),
+        async ({ database }, action, effect) => {
+          expect(action).toBe('issue');
+          attempted.push(effect.operationId);
+          if (attempted.length === 2)
+            throw new Error('later line is unavailable');
+          await database.query(
+            'INSERT INTO test_stock_calls VALUES (?, ?)',
+            effect.operationId,
+            effect.qty,
+          );
+        },
+      ),
+    ).rejects.toThrow('later line is unavailable');
+    expect(await status(contractId)).toBe(ContractStatus.DRAFT);
+    expect((await db.query('SELECT * FROM test_stock_calls')).rows).toEqual([]);
+
+    const committed: string[] = [];
+    const invoke = async (
+      { database }: CommerceRecipeStockScope,
+      action: string,
+      effect: CommerceRecipeStockMovement,
+    ) => {
+      expect(action).toBe('issue');
+      committed.push(effect.operationId);
+      await database.query(
+        'INSERT INTO test_stock_calls VALUES (?, ?)',
+        effect.operationId,
+        effect.qty,
+      );
+    };
+    await stockTransaction(
+      (scope) => postMarketSale(scope, principal, binding, input),
+      invoke,
+    );
+    expect(new Set(committed)).toEqual(new Set(attempted));
+    expect(await status(contractId)).toBe(ContractStatus.ACCEPTED);
+    const replay = await stockTransaction(
+      (scope) => postMarketSale(scope, principal, binding, input),
+      invoke,
+    );
+    expect(replay.replayed).toBe(true);
+    expect(committed).toHaveLength(2);
+    await expect(
+      stockTransaction(
+        (scope) =>
+          postMarketSale(
+            scope,
+            principal,
+            { ...binding, locationId: 'other-market' },
+            input,
+          ),
+        invoke,
+      ),
+    ).rejects.toThrow('different order action');
+    await expect(
+      stockTransaction(
+        (scope) => acceptWarehouseSale(scope, principal, binding, input),
+        invoke,
+      ),
+    ).rejects.toThrow('different order action');
+    await expect(
+      postMarketSale(
+        { database: db, invoke: async () => undefined },
+        principal,
+        binding,
+        input,
+      ),
+    ).rejects.toThrow('trusted database transaction');
+  });
+
+  it('matches whole-line warehouse shipments to the exact reservation source and remaining custody', async () => {
+    const { contractId, line, receivedLine } = await orderWithLine('sale', 3);
+    const input = { contractId, operationId: 'warehouse-accept', effectiveAt };
+    const binding = {
+      id: 'approved-warehouse',
+      locationId: 'warehouse',
+      skuUnits: { [line.skuId]: 'kg' },
+    };
+    const entries: Array<{
+      action: string;
+      effect: CommerceRecipeStockMovement;
+    }> = [];
+    const invoke = async (
+      _scope: CommerceRecipeStockScope,
+      action: string,
+      effect: CommerceRecipeStockMovement,
+    ) => {
+      entries.push({ action, effect });
+    };
+    const accepted = await stockTransaction(
+      (scope) => acceptWarehouseSale(scope, principal, binding, input),
+      invoke,
+    );
+    expect(entries.map((entry) => entry.action)).toEqual(['reserve']);
+    const fulfillments = await FulfillmentCollection.create({ db });
+    const fulfillment = await fulfillments.create({
+      contractId,
+      fulfillmentType: FulfillmentType.SHIPMENT,
+    });
+    if (!fulfillment.id) throw new Error('Missing test fulfillment ID');
+    const item = await (
+      await FulfillmentLineItemCollection.create({ db })
+    ).create({
+      fulfillmentId: fulfillment.id,
+      contractLineItemId: receivedLine.lineId,
+      quantityFulfilled: 2,
+    });
+    const shipment = {
+      contractId,
+      fulfillmentId: fulfillment.id,
+      operationId: 'ship',
+      effectiveAt,
+    };
+    await expect(
+      stockTransaction(
+        (scope) =>
+          shipWarehouseFulfillment(scope, principal, binding, shipment),
+        invoke,
+      ),
+    ).rejects.toThrow('exactly match posted lines');
+    item.quantityFulfilled = 3;
+    await item.save();
+    await expect(
+      stockTransaction(
+        (scope) =>
+          shipWarehouseFulfillment(scope, principal, binding, shipment),
+        async () => {
+          throw new Error('reservation unavailable');
+        },
+      ),
+    ).rejects.toThrow('reservation unavailable');
+    expect(
+      (await fulfillments.get({ id: fulfillment.id }, { cache: false }))
+        ?.status,
+    ).toBe(FulfillmentStatus.PENDING);
+    const shipped = await stockTransaction(
+      (scope) => shipWarehouseFulfillment(scope, principal, binding, shipment),
+      invoke,
+    );
+    expect(shipped.receipt.saleActionId).toBe(accepted.receipt.id);
+    expect(entries.map((entry) => entry.action)).toEqual([
+      'reserve',
+      'fulfill',
+    ]);
+    expect(entries[1]?.effect).toMatchObject({
+      sourceId: entries[0]?.effect.sourceId,
+      reservationOperationId: entries[0]?.effect.operationId,
+      qty: 3,
+    });
+    expect(entries[1]?.effect.operationId).not.toBe(
+      entries[0]?.effect.operationId,
+    );
+    expect(
+      (await fulfillments.get({ id: fulfillment.id }, { cache: false }))
+        ?.status,
+    ).toBe(FulfillmentStatus.SHIPPED);
+    expect(
+      (
+        await stockTransaction(
+          (scope) =>
+            shipWarehouseFulfillment(scope, principal, binding, shipment),
+          invoke,
+        )
+      ).replayed,
+    ).toBe(true);
+    expect(entries).toHaveLength(2);
+  });
+
+  it('routes only explicit, approved PO deliveries to receive stock', async () => {
+    const { contractId, line, receivedLine } = await orderWithLine(
+      'purchase',
+      10,
+    );
+    const binding = {
+      id: 'approved-site',
+      locationId: receivedLine.locationId,
+      skuUnits: { [line.skuId]: 'kg' },
+    };
+    const issue = { contractId, operationId: 'issue-stock-order', effectiveAt };
+    const entries: CommerceRecipeStockMovement[] = [];
+    const invoke = async (
+      _scope: CommerceRecipeStockScope,
+      action: string,
+      effect: CommerceRecipeStockMovement,
+    ) => {
+      expect(action).toBe('receive');
+      entries.push(effect);
+    };
+    await stockTransaction(
+      (scope) => issueStockedPurchaseOrder(scope, principal, binding, issue),
+      invoke,
+    );
+    expect(entries).toHaveLength(0);
+    const input = {
+      ...receivedLine,
+      contractId,
+      operationId: 'partial',
+      effectiveAt,
+      quantity: 4,
+    };
+    await expect(
+      stockTransaction(
+        (scope) =>
+          receiveStockedPurchaseLine(scope, principal, binding, {
+            ...input,
+            unit: 'case',
+          }),
+        invoke,
+      ),
+    ).rejects.toThrow('approved stock binding');
+    await expect(
+      stockTransaction(
+        (scope) =>
+          receiveStockedPurchaseLine(
+            scope,
+            principal,
+            { ...binding, id: 'other-provider' },
+            input,
+          ),
+        invoke,
+      ),
+    ).rejects.toThrow('same approved context');
+    const first = await stockTransaction(
+      (scope) => receiveStockedPurchaseLine(scope, principal, binding, input),
+      invoke,
+    );
+    expect(first.receipt.remainingQuantity).toBe(6);
+    expect(entries).toMatchObject([
+      { sourceId: first.receipt.id, qty: 4, locationId: binding.locationId },
+    ]);
+    const replay = await stockTransaction(
+      (scope) => receiveStockedPurchaseLine(scope, principal, binding, input),
+      invoke,
+    );
+    expect(replay.replayed).toBe(true);
+    expect(entries).toHaveLength(1);
+  });
+  it('exposes a market recipe operation using the host-approved binding and caller custody', async () => {
+    const { contractId, line } = await orderWithLine('sale', 2);
+    const binding = {
+      id: 'approved-site',
+      locationId: 'market-dock',
+      skuUnits: { [line.skuId]: 'kg' },
+    };
+    const definition = commerceStockRecipeSurface(
+      'commerce.market-stock',
+      async () => binding,
+    );
+    const calls: CommerceRecipeStockMovement[] = [];
+    const host = {
+      database: async () => db,
+      secretMasterKey: async () => null,
+      transaction: <T>(run: (scope: CommerceRecipeStockScope) => Promise<T>) =>
+        stockTransaction(run, async (_scope, _action, movement) => {
+          calls.push(movement);
+        }),
+    };
+    const surface = await definition.create(host, {
+      permit: ({ context, operation }) =>
+        context.actor.id === principal.actorId &&
+        operation.permission === 'commerce.stock.post-market-sale',
+    });
+    const context = {
+      tenantId: principal.tenantId,
+      actor: { type: 'user' as const, id: principal.actorId },
+    };
+    const input = { contractId, operationId: 'market-surface', effectiveAt };
+    await expect(
+      surface.invoke(
+        'postMarketSale',
+        { ...context, actor: { ...context.actor, id: 'other' } },
+        input,
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      surface.invoke('postMarketSale', context, {
+        ...input,
+        locationId: 'other',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    const result = await surface.invoke('postMarketSale', context, input);
+    expect(result.receipt).toMatchObject({
+      actorId: principal.actorId,
+      tenantId: principal.tenantId,
+    });
+    expect(calls).toMatchObject([{ locationId: binding.locationId, qty: 2 }]);
   });
 });

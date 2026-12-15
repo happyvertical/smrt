@@ -441,6 +441,8 @@ export {
 } from './money.js';
 export * from './observed-purchase-price.js';
 export * from './order-actions.js';
+export * from './order-stock-recipes.js';
+export * from './order-stock-surface.js';
 export {
   loadOrdinaryCreditAccountingSnapshot,
   type OrdinaryCreditReviewScope,
@@ -510,6 +512,7 @@ export {
 export {
   AgreementsRecipe,
   CustomersRecipe,
+  commerceStockRelationshipRegistrations,
   EstimatesRecipe,
   FulfillmentRecipe,
   InvoicingRecipe,

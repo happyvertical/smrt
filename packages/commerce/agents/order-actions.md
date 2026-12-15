@@ -37,3 +37,24 @@ operation under one admitted transaction and pass its executor to Commerce.
 On an effect failure, abort the enclosing transaction to roll back the order
 status and action evidence together with the effect. The recipe uses the
 receipt ID as its durable source and the frozen linked lines as its inputs.
+
+## Stock recipe policies
+
+The market, warehouse, and purchase stock recipes use the approved
+`@happyvertical/smrt-inventory:stock` interface version 1 through a named
+`stock` binding. The market recipe issues available stock when posting a sale.
+The warehouse recipe reserves available stock at acceptance and consumes those
+exact reservations for a saved shipment covering all the posted lines. The
+purchase recipe invokes receive only after an explicit receipt against the
+issued PO. Each effect key derives from the Commerce action ID and source line.
+Warehouse shipment evidence links to the sale action whose reservations it used.
+
+Load `commerceStockRecipeSurface` with the trusted saved provider and location
+identity and the unit approved for every linked Products SKU. The package
+takes actor and tenant from the permitted operation context. The host provides
+its transaction and scoped sibling invoker, and rolls back if any sibling
+operation fails. Exact retries in the original approved scope return the
+retained action without running a second effect. The scope identity includes
+the selected policy, saved provider binding, location, and SKU/unit mapping.
+The runtime must verify the recipe registration and reject a second active
+owner for the same event and effect, including legacy dispatch.

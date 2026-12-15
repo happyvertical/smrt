@@ -1,0 +1,228 @@
+import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
+import {
+  createOperationSurface,
+  type HostOperationDefinition,
+  type OperationContext,
+  OperationError,
+  type OperationSchema,
+  type OperationSurface,
+  type RecipeSurfaceDefinition,
+  type RecipeSurfaceHost,
+} from '@happyvertical/smrt-core/operation-surface';
+import { MoneyValidationError } from './money.js';
+import type {
+  CommerceOrderActionInput,
+  ReceivePurchaseOrderLineInput,
+  ShipPostedOrderInput,
+} from './order-actions.js';
+import {
+  acceptWarehouseSale,
+  type CommerceRecipeStockBinding,
+  type CommerceRecipeStockScope,
+  issueStockedPurchaseOrder,
+  postMarketSale,
+  receiveStockedPurchaseLine,
+  shipWarehouseFulfillment,
+} from './order-stock-recipes.js';
+
+export type CommerceStockRecipeId =
+  | 'commerce.market-stock'
+  | 'commerce.warehouse-stock'
+  | 'commerce.purchase-stock';
+
+type OperationName =
+  | 'postMarketSale'
+  | 'acceptWarehouseSale'
+  | 'shipWarehouseFulfillment'
+  | 'issueStockedPurchaseOrder'
+  | 'receiveStockedPurchaseLine';
+
+const id = { type: 'string', minLength: 1, maxLength: 256 };
+const order = {
+  contractId: id,
+  operationId: id,
+  effectiveAt: { type: 'string', minLength: 1, maxLength: 64 },
+};
+
+function operation(
+  name: OperationName,
+  command: string,
+  description: string,
+  fields: Record<string, OperationSchema> = {},
+): HostOperationDefinition<OperationName> {
+  return {
+    name,
+    tool: `commerce_${command.replaceAll('-', '_')}`,
+    description,
+    permission: `commerce.stock.${command}`,
+    effect: 'write',
+    idempotent: true,
+    openWorld: false,
+    http: { method: 'POST', path: `/commerce/stock/${command}` },
+    cli: { command: ['commerce-stock', command] },
+    inputSchema: {
+      type: 'object',
+      properties: { ...order, ...fields },
+      required: [...Object.keys(order), ...Object.keys(fields)],
+      additionalProperties: false,
+    },
+  };
+}
+
+const operationsByRecipe: Record<
+  CommerceStockRecipeId,
+  readonly HostOperationDefinition<OperationName>[]
+> = {
+  'commerce.market-stock': [
+    operation(
+      'postMarketSale',
+      'post-market-sale',
+      'Post a market sale and issue available stock.',
+    ),
+  ],
+  'commerce.warehouse-stock': [
+    operation(
+      'acceptWarehouseSale',
+      'accept-warehouse-sale',
+      'Accept a warehouse sale and reserve its stock.',
+    ),
+    operation(
+      'shipWarehouseFulfillment',
+      'ship-warehouse-fulfillment',
+      'Ship a warehouse fulfillment and consume its reservations.',
+      {
+        fulfillmentId: id,
+      },
+    ),
+  ],
+  'commerce.purchase-stock': [
+    operation(
+      'issueStockedPurchaseOrder',
+      'issue-purchase-order',
+      'Issue a purchase order to its vendor.',
+    ),
+    operation(
+      'receiveStockedPurchaseLine',
+      'receive-purchase-line',
+      'Receive the delivered quantity against an issued purchase order line.',
+      {
+        lineId: id,
+        skuId: id,
+        unit: id,
+        locationId: id,
+        quantity: { type: 'number' },
+      },
+    ),
+  ],
+};
+
+// The operation-surface package is browser-safe and keeps its SDK handle
+// opaque. The coordinator checks SDK transaction provenance before using it.
+type CommerceStockRecipeHost = RecipeSurfaceHost & {
+  transaction?<T>(
+    body: (scope: {
+      database: unknown;
+      invoke: CommerceRecipeStockScope['invoke'];
+    }) => Promise<T>,
+  ): Promise<T>;
+};
+
+/** Mount one package-owned Commerce stock policy using approved binding settings. */
+export function commerceStockRecipeSurface(
+  recipeId: CommerceStockRecipeId,
+  loadApprovedBinding: (
+    context: OperationContext,
+  ) => Promise<CommerceRecipeStockBinding>,
+): RecipeSurfaceDefinition {
+  const operations = operationsByRecipe[recipeId];
+  return {
+    recipeId,
+    operations,
+    permissions: operations.map(({ permission, description }) => ({
+      slug: permission,
+      name: description,
+      description,
+      category: 'commerce',
+    })),
+    async create(host: CommerceStockRecipeHost, hooks) {
+      return createOperationSurface<OperationName>({
+        ...hooks,
+        operations,
+        async run(name, context, input) {
+          if (!host.transaction)
+            throw new OperationError(
+              'unavailable',
+              'Commerce stock requires a bound recipe transaction',
+            );
+          const binding = await loadApprovedBinding(context);
+          const principal = {
+            tenantId: context.tenantId,
+            actorId: context.actor.id,
+          };
+          try {
+            return await host.transaction<Record<string, unknown>>(
+              async (transaction) => {
+                const scope = {
+                  database: transaction.database as DatabaseInterface,
+                  invoke: transaction.invoke.bind(transaction),
+                };
+                const orderInput = input as unknown as CommerceOrderActionInput;
+                switch (name) {
+                  case 'postMarketSale':
+                    return {
+                      ...(await postMarketSale(
+                        scope,
+                        principal,
+                        binding,
+                        orderInput,
+                      )),
+                    };
+                  case 'acceptWarehouseSale':
+                    return {
+                      ...(await acceptWarehouseSale(
+                        scope,
+                        principal,
+                        binding,
+                        orderInput,
+                      )),
+                    };
+                  case 'shipWarehouseFulfillment':
+                    return {
+                      ...(await shipWarehouseFulfillment(
+                        scope,
+                        principal,
+                        binding,
+                        input as unknown as ShipPostedOrderInput,
+                      )),
+                    };
+                  case 'issueStockedPurchaseOrder':
+                    return {
+                      ...(await issueStockedPurchaseOrder(
+                        scope,
+                        principal,
+                        binding,
+                        orderInput,
+                      )),
+                    };
+                  case 'receiveStockedPurchaseLine':
+                    return {
+                      ...(await receiveStockedPurchaseLine(
+                        scope,
+                        principal,
+                        binding,
+                        input as unknown as ReceivePurchaseOrderLineInput,
+                      )),
+                    };
+                }
+              },
+            );
+          } catch (error) {
+            if (error instanceof MoneyValidationError)
+              throw new OperationError('invalid', error.publicMessage);
+            throw error;
+          }
+        },
+      }) as OperationSurface<string>;
+    },
+  };
+}
