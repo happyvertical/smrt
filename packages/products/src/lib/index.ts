@@ -25,6 +25,13 @@ export * from './components/index';
 export * from './generated/index';
 // Models - SMRT domain objects
 export * from './models/index';
+export {
+  productStockActivationModelIds,
+  productStockForms,
+  productStockProtectedModelIds,
+  productStockRecipeSurface,
+  productStockSetupOperation,
+} from './product-stock-setup.js';
 // Declared recipes
 export {
   ClothingProductsRecipe,

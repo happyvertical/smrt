@@ -47,6 +47,19 @@ There is deliberately no separate "catalog grouping above SKU" row (a la a "Navy
 
 Optional. With `withTenant(id, fn)` (from `@happyvertical/smrt-tenancy`), all queries auto-filter and inserts auto-stamp `tenantId`. Without it, models behave globally (`tenantId = null`). This lets the same package serve both shared reference catalogs and per-merchant SaaS catalogs.
 
+## Native stock product setup
+
+The `products.simple` recipe offers `setupStockProduct` to a separately
+authorized human owner. A confirmed submission supplies a product name, a
+stable operation ID and an optional SKU code. Products creates one
+tenant-owned Product and its linked SKU together. A blank code gets a stable
+machine code. The same reviewed submission replays the assigned identities,
+and a changed submission with the same operation ID conflicts.
+
+The owning package exports its setup operation, form and native activation
+and read-only model metadata. Use the returned SKU ID when approving the
+stock binding. The owner chooses each unit in that separate approval.
+
 ## Triple-Consumption Pattern
 
 Same codebase consumed three ways:
