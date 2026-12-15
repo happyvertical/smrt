@@ -4,11 +4,18 @@ type ControlState = 'off' | 'on' | 'unavailable';
 export type VoiceState = {
   playback: ControlState;
   dictation: ControlState;
-  microphoneDenied?: boolean;
+  dictationReason:
+    | 'browser'
+    | 'language'
+    | 'pack'
+    | 'permission'
+    | 'capture'
+    | 'page';
 };
 export const initialVoiceState: VoiceState = {
   playback: 'unavailable',
   dictation: 'unavailable',
+  dictationReason: 'language',
 };
 
 interface LocalRecognition {
@@ -59,7 +66,7 @@ export function createAssistantVoice(
   const Recognition =
     browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
   let dictation: ControlState = 'unavailable';
-  let microphoneDenied = false;
+  let dictationReason = initialVoiceState.dictationReason;
   let recognition: LocalRecognition | undefined;
   let utterance: SpeechSynthesisUtterance | undefined;
   let disposed = false;
@@ -87,7 +94,7 @@ export function createAssistantVoice(
     update({
       playback: localVoice() ? (enabled ? 'on' : 'off') : 'unavailable',
       dictation,
-      microphoneDenied,
+      dictationReason,
     });
   }
 
@@ -154,20 +161,32 @@ export function createAssistantVoice(
   }
 
   async function probeDictation() {
-    if (!Recognition?.available || !('processLocally' in Recognition.prototype))
+    if (
+      !Recognition?.available ||
+      !('processLocally' in Recognition.prototype)
+    ) {
+      dictationReason = 'browser';
+      publish();
       return;
+    }
     try {
       const result = await Recognition.available({
         langs: [language],
         processLocally: true,
         quality: 'dictation',
       });
-      if (disposed || result !== 'available') return;
-      dictation = 'off';
-      publish();
-    } catch {
-      // Missing permissions policy or unavailable language leaves dictation off.
+      if (disposed) return;
+      if (result === 'available') dictation = 'off';
+      else if (result === 'downloadable' || result === 'downloading')
+        dictationReason = 'pack';
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        ['NotAllowedError', 'SecurityError'].includes(error.name)
+      )
+        dictationReason = 'page';
     }
+    publish();
   }
 
   function toggleDictation() {
@@ -199,14 +218,23 @@ export function createAssistantVoice(
       active.onerror = ({ error }) => {
         if (recognition !== active) return;
         recognition = undefined;
-        microphoneDenied =
-          error === 'not-allowed' || error === 'service-not-allowed';
-        dictation =
-          microphoneDenied ||
-          error === 'language-not-supported' ||
-          error === 'audio-capture'
-            ? 'unavailable'
-            : 'off';
+        switch (error) {
+          case 'not-allowed':
+          case 'service-not-allowed':
+            dictationReason = 'permission';
+            break;
+          case 'audio-capture':
+            dictationReason = 'capture';
+            break;
+          case 'language-not-supported':
+            dictationReason = 'language';
+            break;
+          default:
+            dictation = 'off';
+            publish();
+            return;
+        }
+        dictation = 'unavailable';
         publish();
       };
       recognition = active;
@@ -216,8 +244,10 @@ export function createAssistantVoice(
     } catch (error) {
       recognition = undefined;
       dictation = 'unavailable';
-      microphoneDenied =
-        error instanceof Error && error.name === 'NotAllowedError';
+      dictationReason =
+        error instanceof Error && error.name === 'NotAllowedError'
+          ? 'permission'
+          : 'capture';
     }
     publish();
   }

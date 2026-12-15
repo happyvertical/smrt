@@ -170,6 +170,14 @@ let appShell = $state<ReturnType<typeof AppShell>>();
 let assistantDraft = $state('');
 let voice = $state.raw<ReturnType<typeof createAssistantVoice>>();
 let voiceState = $state.raw(initialVoiceState);
+const dictationUnavailableMessages = {
+  browser: ShellM['app_shell.layout.dictation_unavailable_browser'],
+  language: ShellM['app_shell.layout.local_dictation_unavailable'],
+  pack: ShellM['app_shell.layout.dictation_unavailable_pack'],
+  permission: ShellM['app_shell.layout.microphone_access_denied'],
+  capture: ShellM['app_shell.layout.dictation_unavailable_capture'],
+  page: ShellM['app_shell.layout.dictation_unavailable_page'],
+};
 
 $effect(() => {
   const owner = data.session.user?.id;
@@ -316,9 +324,7 @@ onMount(() => {
     ? {
         label: shellT(ShellM["app_shell.layout.dictate_message"]),
         state: voiceState.dictation,
-        unavailableLabel: voiceState.microphoneDenied
-          ? shellT(ShellM["app_shell.layout.microphone_access_denied"])
-          : shellT(ShellM["app_shell.layout.local_dictation_unavailable"]),
+        unavailableLabel: shellT(dictationUnavailableMessages[voiceState.dictationReason]),
         onpress: () => {
           if (voiceState.dictation === 'off') appShell?.openPanel();
           voice?.toggleDictation();

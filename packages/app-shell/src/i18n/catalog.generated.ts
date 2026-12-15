@@ -2697,10 +2697,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Dictate message',
     },
     {
+      key: 'app_shell.layout.dictation_unavailable_browser',
+      locale: 'en',
+      template:
+        'Dictation unavailable: this browser does not support on-device dictation',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_capture',
+      locale: 'en',
+      template: 'Dictation unavailable: no microphone could be opened',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_pack',
+      locale: 'en',
+      template: 'Dictation unavailable: an on-device language pack is required',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_page',
+      locale: 'en',
+      template: 'Dictation unavailable: this page blocks on-device recognition',
+    },
+    {
       key: 'app_shell.layout.local_dictation_unavailable',
       locale: 'en',
       template:
-        'Dictation unavailable: no on-device recognition for this language',
+        'Dictation unavailable: on-device recognition is unavailable for this language',
     },
     {
       key: 'app_shell.layout.local_playback_unavailable',

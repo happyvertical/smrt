@@ -324,7 +324,15 @@ export const M = defineMessages({
     'These changes were different when you last looked. Review them, then Apply.',
   'app_shell.layout.dictate_message': 'Dictate message',
   'app_shell.layout.local_dictation_unavailable':
-    'Dictation unavailable: no on-device recognition for this language',
+    'Dictation unavailable: on-device recognition is unavailable for this language',
+  'app_shell.layout.dictation_unavailable_browser':
+    'Dictation unavailable: this browser does not support on-device dictation',
+  'app_shell.layout.dictation_unavailable_pack':
+    'Dictation unavailable: an on-device language pack is required',
+  'app_shell.layout.dictation_unavailable_capture':
+    'Dictation unavailable: no microphone could be opened',
+  'app_shell.layout.dictation_unavailable_page':
+    'Dictation unavailable: this page blocks on-device recognition',
   'app_shell.layout.microphone_access_denied':
     'Dictation unavailable: microphone access denied',
   'app_shell.layout.speak_replies': 'Speak replies',
