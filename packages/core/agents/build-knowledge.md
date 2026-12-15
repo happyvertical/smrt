@@ -575,7 +575,7 @@ applied by the build yet). Each consumed package's manifest is read from the
 nearest `node_modules` at or above the project, as the consumer plugin does,
 so hoisted and workspace installs host too; a package without a readable JSON
 manifest is named in a warning rather than silently hosting nothing. `smrt({ expose })` replaces the derived list. No
-cookbook and no `expose` keeps `svelteKit: true` (nothing hosted). The producer's
+cookbook and no `expose` keeps `svelteKit: true` (nothing hosted) unless the host opts into `requireExposure: true`, which rejects a missing source. Startup reports whether exposure came from `expose` or the cookbook. An explicit `[]` closes consumed-package REST routes. The producer's
 `@happyvertical/smrt-virt-web` still covers only the app's own models; read
 package models from `@smrt/web`. `smrt({ objectsDir })` is passed to the hosting
 contribution too: the producer and consumer share one `routesDir`, and the

@@ -53,6 +53,7 @@ let {
   resolveExport: suppliedResolveExport,
   oncookbookchange,
   recipeOrder,
+  shellComponent,
   entryPath,
   sectionPath,
   href,
@@ -66,6 +67,9 @@ let {
   panelLabel,
   ...shellProps
 }: CookbookAppProps = $props();
+// The public prop hides Svelte's branded internal parameter. Svelte supplies
+// it when rendering the component, including across linked app checkouts.
+const Shell = $derived((shellComponent ?? AppShell) as typeof AppShell);
 const parentI18n = tryGetI18nContext();
 const ownI18n = untrack(() => createI18nContext(shellProps.i18n, parentI18n));
 $effect(() => {
@@ -323,7 +327,7 @@ setCookbookContext({
 } satisfies CookbookContext);
 </script>
 
-<AppShell
+<Shell
   {...shellProps}
   panel={assistant && !embed ? assistantPanel : panel}
   panelEnabled={assistant ? !embed : panelEnabled}
@@ -355,7 +359,7 @@ setCookbookContext({
   slotItems={[...slotItems, ...recipeSlotItems]}
 >
   {@render children()}
-</AppShell>
+</Shell>
 
 {#snippet assistantPanel({ open }: { open: boolean })}
   {#if assistant && !embed}

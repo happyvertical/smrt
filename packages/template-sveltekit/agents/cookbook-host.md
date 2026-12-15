@@ -1,5 +1,7 @@
 # Local cookbook host
 
+The CLI starter compiles the app's initial recipes and policies from `smrt.application.json` and takes its REST allowlist from `hostedModels`. The app owns its SvelteKit layout and routes. Use `smrt cookbook apply --runtime-composition` for the runtime-composed starter and its onboarding recipe picker. [Cookbook graduation](../../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host) covers existing hosts.
+
 The real-HTTP CLI fixture in `__tests__/cookbookHost.part*.test.ts` (one suite in four files, see below) models a compatible
 app-tool host for both stream protocols: it accepts the secured flags, preflights
 successfully, and calls the app MCP endpoint. Claude has built-ins absent; native

@@ -1,5 +1,8 @@
 import { describe, it } from 'vitest';
-import { proveCookbookApply } from './support/cookbookApplyProof.js';
+import {
+  proveCookbookApply,
+  proveProductionStarter,
+} from './support/cookbookApplyProof.js';
 
 describe('complete bundled cookbook hosts', () => {
   it.each(['bakery'])(
@@ -8,3 +11,9 @@ describe('complete bundled cookbook hosts', () => {
     600_000,
   );
 });
+
+it(
+  'builds and serves a fresh production starter without smrt.cookbook.json',
+  () => proveProductionStarter('bakery'),
+  600_000,
+);

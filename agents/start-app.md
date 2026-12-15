@@ -12,6 +12,12 @@ models, routes and permissions, then choose the pieces that fit the job.
 | Inspect a dynamic shell example | See [smrt-app-shell](../packages/app-shell) for an installed application host that builds owner-defined sections from a versioned definition. |
 | Build or update an app-owned UI | Reuse `AppShell` from `@happyvertical/smrt-svelte/app` and the [model-driven screens](../packages/smrt-svelte/agents/screens.md) for list, detail and edit views. Keep the existing app's routes, session setup, preferences and authorized model exposure as the source of truth. |
 
+A cookbook seeds the bundled starter. Add production navigation and features
+in the app's SvelteKit layout and routes, and declare hosted package models
+in `smrt.application.json`. Pass `--runtime-composition` when the app should use
+`smrt.cookbook.json` for recipe composition and onboarding. Existing bundled
+hosts can adopt the app-owned configuration through [Cookbook graduation](../packages/cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host).
+
 For unrelated architecture and package-fit questions, use
 [architecture discovery](architecture-discovery.md). For an ordinary edit in an
 existing app, start with its own guidance and the model, page or flow under

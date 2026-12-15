@@ -32,6 +32,8 @@ describe('app starter orientation', () => {
     }
     const guide = readFileSync(join(root, 'agents/start-app.md'), 'utf8');
     expect(guide).toContain(DEFAULT_TEMPLATE);
+    expect(guide).toContain('smrt.application.json');
+    expect(guide).toContain('--runtime-composition');
     expect(guide).toContain('https://github.com/happyvertical/smrt-start');
     expect(
       existsSync(join(root, 'packages/template-sveltekit/cookbook-template')),
@@ -49,6 +51,8 @@ describe('app starter orientation', () => {
     const reference = generateMarkdown([]);
     expect(reference).toContain(APP_START_GUIDE_URL);
     expect(reference).toContain(DEFAULT_TEMPLATE);
+    expect(reference).toContain('smrt.application.json');
+    expect(reference).toContain('--runtime-composition');
     expect(reference).toContain('existing models, pages, and workflows');
     expect(reference).toContain('knowledge:architecture-context');
   });

@@ -3,6 +3,7 @@
  * Types live in `@happyvertical/smrt-types`; see `agents/cookbook.md`.
  */
 
+export { cookbookApiModelRefs } from './api-model-refs.js';
 export { parseRecipeExportRef } from './export-ref.js';
 export * from './validate.js';
 

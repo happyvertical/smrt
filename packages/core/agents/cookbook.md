@@ -1,6 +1,8 @@
 # Cookbook v1 contract (#3747, #3748)
 
-[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for the scaffold and shell choices.
+Use a cookbook in the planner or to seed a project. Production applications own
+navigation, routes and their explicit hosted model list.
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) covers the scaffold and shell choices. See [Cookbook graduation](../../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host) for the transition.
 
 A cookbook is the portable JSON document that says what an app is made of.
 Defined once here so the CLI (`smrt cookbook validate|apply`) and the cookbook

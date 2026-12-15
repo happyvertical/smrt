@@ -3,7 +3,10 @@
  * lives in core (`validateCookbook`); this adds what needs manifests.
  */
 
-import { parseCookbookText } from '@happyvertical/smrt-core/cookbook';
+import {
+  cookbookApiModelRefs,
+  parseCookbookText,
+} from '@happyvertical/smrt-core/cookbook';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import {
   candidatePackageForRecipe,
@@ -18,6 +21,8 @@ export interface CookbookReport {
   cookbook?: Cookbook;
   /** Packages the cookbook's recipes, features and policies need. */
   packages: string[];
+  /** Explicit provider REST allowlist for a new application. */
+  hostedModels?: string[];
 }
 
 const unresolvedHint = (index: RecipeIndex, packageName: string) =>
@@ -124,6 +129,20 @@ export function validateCookbookText(
     warnings,
     cookbook: errors.length === 0 ? cookbook : undefined,
     packages: [...packages].sort(),
+    hostedModels: cookbookApiModelRefs(
+      cookbook,
+      new Map(
+        cookbook.recipes.flatMap((id) => {
+          const owner = index.recipes.get(id)?.packageName;
+          const entry =
+            owner &&
+            index.packages
+              .get(owner)
+              ?.manifest.recipes?.find((recipe) => recipe.id === id);
+          return entry ? [[id, entry] as const] : [];
+        }),
+      ),
+    ),
   };
 }
 

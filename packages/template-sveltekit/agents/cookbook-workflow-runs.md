@@ -1,5 +1,7 @@
 # Cookbook workflow runs
 
+Host this workflow when the app explicitly offers runtime recipe composition. Production navigation, page routes and the explicit hosted model list belong to the application.
+
 `host/workflow-runs.ts` (`createCookbookWorkflowRuns`) is the cookbook host's
 change workflow on `@happyvertical/smrt-workflows` (#4994; concepts:
 [AI runs](../../../docs/content/ai-runs.md)). It owns only the cookbook
