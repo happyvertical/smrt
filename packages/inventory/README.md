@@ -366,3 +366,32 @@ Before enabling these commands, apply the normal SMRT package migration to
 install `inventory_stock_operation_receipts` and verify schema parity. The
 movement and receipt are written in the same transaction as the stock level.
 Existing movements retain their original `occurredAt` and `created_at` values.
+
+
+## Composing the stock recipe
+
+The `inventory.stock` recipe offers `@happyvertical/smrt-inventory:stock` v1.
+It maps `receive`, `correct`, `issue`, `reserve`, and `fulfill` to the shipped
+`postReceipt`, `postCorrection`, `postIssue`, `postReservation`, and
+`postFulfillment` operations. `inventoryStockRecipeSurface({ resolveActorProfileId })`
+mounts them with individual `inventory.stock.*` permissions. The host resolves
+a trusted Profile ID for the authenticated principal and active tenant. The
+command schemas take canonical package IDs and accept business source
+attribution, effective time, reason, and note.
+
+`postIssue` deducts available stock immediately. `postReservation` holds
+available stock for an explicit source type and ID. `postFulfillment` takes
+that source, the reservation operation ID, and the full reserved quantity.
+It checks tenant, SKU, location, lot, source, and quantity against the original
+reservation and consumes it once. It rejects a partial fulfillment or another
+operation ID attempting to fulfill the same reservation. Exact retries return
+the committed movement. Use dedicated locations for legacy pooled allocations
+if both workflows are installed. A mounted correction can target available,
+work-in-progress, quality hold, and damaged stock.
+
+When composing with another recipe, pass `requireTransaction: true` and return
+the SDK transaction handle from the host's `database()`. The Inventory
+operation joins that connection through a savepoint. Let a failing participant
+abort the outer business transaction. Standalone mounts can use the root
+database and each command starts its own transaction. The existing operation
+receipt migration covers these operations.

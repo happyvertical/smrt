@@ -146,6 +146,21 @@ export interface StockCorrectionInput extends StockPostingInput {
   reasonCode: StockMovementReason;
 }
 
+export interface StockIssueInput extends StockPostingInput {
+  qty: number;
+}
+
+export interface StockReservationInput extends StockIssueInput {
+  sourceType: string;
+  sourceId: string;
+}
+
+export interface StockFulfillmentInput extends StockReservationInput {
+  reservationOperationId: string;
+}
+
+type PostingKind = 'receipt' | 'correction' | 'issue' | 'reserve' | 'fulfill';
+
 export interface StockPostingResult {
   movementId: string;
   effectiveAt: string;
@@ -158,6 +173,28 @@ export class StockOperationConflictError extends Error {
   constructor() {
     super('Stock operation ID was already used for a different request');
   }
+}
+
+export class StockReservationConflictError extends Error {
+  override name = 'StockReservationConflictError';
+
+  constructor() {
+    super(
+      'Stock reservation is unavailable, does not match, or has already been fulfilled',
+    );
+  }
+}
+
+export class StockPostingValidationError extends Error {
+  override name = 'StockPostingValidationError';
+}
+
+export class StockPostingTargetError extends Error {
+  override name = 'StockPostingTargetError';
+}
+
+export class StockTransactionRequiredError extends Error {
+  override name = 'StockTransactionRequiredError';
 }
 
 class StockOperationReceiptCollection extends SmrtCollection<StockOperationReceipt> {
@@ -330,7 +367,9 @@ export class StockService {
 
     if (typeof underlying?.transaction !== 'function') {
       if (options.requireTransaction)
-        throw new Error('Stock operation requires a database transaction');
+        throw new StockTransactionRequiredError(
+          'Stock operation requires a database transaction',
+        );
       warnNonTransactional();
       return work(this);
     }
@@ -417,7 +456,7 @@ export class StockService {
 
   /** Receive stock once per operation ID in the trusted ambient tenant. */
   async postReceipt(input: StockReceiptInput): Promise<StockPostingResult> {
-    assertPositiveQty(input.qty, 'postReceipt');
+    assertPostingQty(input.qty);
     return this.post(
       'receipt',
       input,
@@ -431,7 +470,11 @@ export class StockService {
   async postCorrection(
     input: StockCorrectionInput,
   ): Promise<StockPostingResult> {
-    assertNonZeroDelta(input.delta, 'postCorrection');
+    if (!Number.isFinite(input.delta) || input.delta === 0) {
+      throw new StockPostingValidationError(
+        'Correction delta must be a non-zero finite number',
+      );
+    }
     return this.post(
       'correction',
       input,
@@ -441,16 +484,70 @@ export class StockService {
     );
   }
 
+  /** Issue stock directly from available units without creating a reservation. */
+  async postIssue(input: StockIssueInput): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    return this.post(
+      'issue',
+      input,
+      'available',
+      -input.qty,
+      input.reasonCode ?? 'issue',
+    );
+  }
+
+  /** Move available units into an allocation owned by the given source. */
+  async postReservation(
+    input: StockReservationInput,
+  ): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    assertReservationSource(input);
+    return this.post(
+      'reserve',
+      input,
+      'available',
+      -input.qty,
+      input.reasonCode ?? 'reservation',
+    );
+  }
+
+  /** Fulfill the full quantity of an exact reservation, once. */
+  async postFulfillment(
+    input: StockFulfillmentInput,
+  ): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    assertReservationSource(input);
+    if (
+      typeof input.reservationOperationId !== 'string' ||
+      !input.reservationOperationId.trim()
+    ) {
+      throw new StockPostingValidationError(
+        'A reservation operation ID is required',
+      );
+    }
+    return this.post(
+      'fulfill',
+      input,
+      'allocated',
+      -input.qty,
+      input.reasonCode ?? 'fulfillment',
+      input.reservationOperationId,
+    );
+  }
+
   private async post(
-    kind: 'receipt' | 'correction',
+    kind: PostingKind,
     input: StockPostingInput,
     state: StockState,
     delta: number,
     reasonCode: StockMovementReason,
+    reservationOperationId?: string,
   ): Promise<StockPostingResult> {
     const tenant = getCurrentTenant()?.tenantId;
     if (!tenant || !isTenancyEnabled() || isSystemContext()) {
-      throw new Error('Stock posting requires an active tenant scope');
+      throw new StockPostingValidationError(
+        'Stock posting requires an active tenant scope',
+      );
     }
     for (const value of [
       input.operationId,
@@ -459,7 +556,7 @@ export class StockService {
       reasonCode,
     ]) {
       if (typeof value !== 'string' || !value.trim()) {
-        throw new Error(
+        throw new StockPostingValidationError(
           'Stock posting requires an operation ID, SKU, location, and reason',
         );
       }
@@ -467,19 +564,19 @@ export class StockService {
     if (
       !['available', 'allocated', 'wip', 'qc_hold', 'damaged'].includes(state)
     ) {
-      throw new Error('Invalid stock state');
+      throw new StockPostingValidationError('Invalid stock state');
     }
     if (
       input.effectiveAt !== undefined &&
       typeof input.effectiveAt !== 'string' &&
       !(input.effectiveAt instanceof Date)
     ) {
-      throw new Error('Invalid stock effective date');
+      throw new StockPostingValidationError('Invalid stock effective date');
     }
     const effectiveAt =
       input.effectiveAt === undefined ? null : new Date(input.effectiveAt);
     if (effectiveAt && !Number.isFinite(effectiveAt.getTime())) {
-      throw new Error('Invalid stock effective date');
+      throw new StockPostingValidationError('Invalid stock effective date');
     }
     const { operationId, skuId, locationId } = input;
     const attribution = {
@@ -492,7 +589,9 @@ export class StockService {
     };
     for (const value of Object.values(attribution)) {
       if (value !== null && typeof value !== 'string') {
-        throw new Error('Invalid stock posting attribution');
+        throw new StockPostingValidationError(
+          'Invalid stock posting attribution',
+        );
       }
     }
     const fingerprint = stockDigest([
@@ -508,6 +607,7 @@ export class StockService {
       attribution.note,
       attribution.lotId,
       effectiveAt?.toISOString() ?? null,
+      ...(reservationOperationId === undefined ? [] : [reservationOperationId]),
     ]);
     const receiptId = stockReceiptId(tenant, operationId);
     return this.withTransaction(
@@ -542,30 +642,81 @@ export class StockService {
           limit: 1,
         });
         if (!sku || !location)
-          throw new Error(
+          throw new StockPostingTargetError(
             'Stock posting SKU or location is unavailable in this tenant',
           );
 
+        let fulfillmentKey: string | undefined;
+        if (reservationOperationId !== undefined) {
+          const reservation = await receipts.get(
+            stockReceiptId(tenant, reservationOperationId),
+          );
+          const movement =
+            reservation &&
+            reservation.tenantId === tenant &&
+            reservation.operationId === reservationOperationId
+              ? await tx.movements.get(reservation.movementId)
+              : null;
+          if (
+            !movement ||
+            movement.tenantId !== tenant ||
+            movement.fromState !== 'available' ||
+            movement.toState !== 'allocated' ||
+            movement.skuId !== skuId ||
+            movement.locationId !== locationId ||
+            movement.lotId !== attribution.lotId ||
+            Number(movement.qty) !== -delta ||
+            movement.sourceType !== attribution.sourceType ||
+            movement.sourceId !== attribution.sourceId
+          )
+            throw new StockReservationConflictError();
+          fulfillmentKey = stockReceiptId(
+            tenant,
+            reservationOperationId,
+            'fulfillment',
+          );
+          if (await receipts.get(fulfillmentKey))
+            throw new StockReservationConflictError();
+        }
+
         try {
           const recordedAt = new Date();
-          const movement = await writeStockDelta(
-            tx.txCollections(),
-            skuId,
-            locationId,
-            state,
-            delta,
-            attribution,
-            { occurredAt: effectiveAt ?? recordedAt, recordedAt },
-          );
+          const dates = { occurredAt: effectiveAt ?? recordedAt, recordedAt };
+          const movements = tx.txCollections();
+          const movement =
+            kind === 'reserve'
+              ? await transitionState(movements, {
+                  ...attribution,
+                  ...dates,
+                  skuId,
+                  locationId,
+                  fromState: 'available',
+                  toState: 'allocated',
+                  qty: -delta,
+                })
+              : await writeStockDelta(
+                  movements,
+                  skuId,
+                  locationId,
+                  state,
+                  delta,
+                  attribution,
+                  dates,
+                );
           const result = postingResult(movement);
-          await receipts.create({
-            id: receiptId,
+          const receipt = {
             tenantId: tenant,
             operationId,
             fingerprint,
             movementId: result.movementId,
             _insertOnly: true,
-          });
+          };
+          await receipts.create({ ...receipt, id: receiptId });
+          if (fulfillmentKey) {
+            // A separate unique key claims the reservation even if concurrent
+            // fulfillers present different operation IDs.
+            await receipts.create({ ...receipt, id: fulfillmentKey });
+          }
           return result;
         } catch (error) {
           // On adapters such as SQLite a caught statement failure can leave the
@@ -877,8 +1028,17 @@ function stockDigest(values: readonly unknown[]): string {
   return createHash('sha256').update(JSON.stringify(values)).digest('hex');
 }
 
-function stockReceiptId(tenant: string, operationId: string): string {
-  const hash = stockDigest(['inventory-stock-operation', tenant, operationId]);
+function stockReceiptId(
+  tenant: string,
+  operationId: string,
+  purpose?: 'fulfillment',
+): string {
+  const hash = stockDigest([
+    'inventory-stock-operation',
+    tenant,
+    operationId,
+    ...(purpose ? [purpose] : []),
+  ]);
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
 }
 
@@ -1020,8 +1180,10 @@ async function transitionState(
     sourceId?: string;
     actorProfileId?: string | null;
     note?: string;
+    occurredAt?: Date;
+    recordedAt?: Date;
   },
-): Promise<void> {
+): Promise<StockMovement> {
   const lotId = await requireLot(tx, args.skuId, args.lotId);
   await assertAvailable(
     tx.levels,
@@ -1043,7 +1205,6 @@ async function transitionState(
     locationId: args.locationId,
     state: args.fromState,
     delta: -args.qty,
-    enforceNonNegative: false,
   });
   await adjustLevel(tx.levels, {
     skuId: args.skuId,
@@ -1067,7 +1228,7 @@ async function transitionState(
     args.toState,
     args.qty,
   );
-  await writeMovement(tx.movements, {
+  return writeMovement(tx.movements, {
     skuId: args.skuId,
     lotId,
     locationId: args.locationId,
@@ -1079,6 +1240,8 @@ async function transitionState(
     sourceId: args.sourceId,
     actorProfileId: args.actorProfileId,
     note: args.note,
+    occurredAt: args.occurredAt,
+    recordedAt: args.recordedAt,
   });
 }
 
@@ -1172,6 +1335,26 @@ async function writeMovement(
 function assertPositiveQty(qty: number, op: string): void {
   if (!Number.isFinite(qty) || qty <= 0) {
     throw new Error(`${op}: qty must be a positive finite number (got ${qty})`);
+  }
+}
+
+function assertPostingQty(qty: number): void {
+  if (!Number.isFinite(qty) || qty <= 0) {
+    throw new StockPostingValidationError(
+      'Stock quantity must be a positive finite number',
+    );
+  }
+}
+
+function assertReservationSource(input: StockReservationInput): void {
+  if (
+    [input.sourceType, input.sourceId].some(
+      (value) => typeof value !== 'string' || !value.trim(),
+    )
+  ) {
+    throw new StockPostingValidationError(
+      'Reservation source type and ID are required',
+    );
   }
 }
 

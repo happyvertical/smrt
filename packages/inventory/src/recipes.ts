@@ -63,6 +63,22 @@ export class StockRecipe extends SmrtRecipe {
         'inventory.recipes.every_time_stock_came_in_went_out_or_moved',
     },
   ];
+  static relationships = {
+    offers: [
+      {
+        id: 'stock',
+        interface: '@happyvertical/smrt-inventory:stock',
+        version: 1,
+        operations: {
+          receive: 'postReceipt',
+          correct: 'postCorrection',
+          issue: 'postIssue',
+          reserve: 'postReservation',
+          fulfill: 'postFulfillment',
+        },
+      },
+    ],
+  } as const;
   static requiresAny = [['products.simple', 'products.clothing']];
   static options = {
     StockLevel: {

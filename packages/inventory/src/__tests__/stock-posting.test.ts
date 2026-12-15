@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveDatabase } from '@happyvertical/smrt-core';
+import type { OperationContext } from '@happyvertical/smrt-core/operation-surface';
 import {
   ProductCollection,
   SkuCollection,
@@ -13,13 +14,16 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { StockRecipe } from '../recipes.js';
 import {
   createStockService,
   InsufficientStockError,
   StockOperationConflictError,
   type StockReceiptInput,
+  StockReservationConflictError,
   type StockService,
 } from '../services/StockService.js';
+import { inventoryStockRecipeSurface } from '../stock/surface.js';
 
 const pglite = process.env.SMRT_TEST_PGLITE === '1';
 
@@ -312,6 +316,304 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
         }),
       ).toEqual(results.find((result) => result.status === 'fulfilled')?.value);
       expect(await stock.movements.findBySku(input.skuId)).toHaveLength(2);
+    });
+  });
+
+  it('issues available stock without borrowing a deferred reservation', async () => {
+    await withTenant({ tenantId }, async () => {
+      await stock.postReceipt(input);
+      const reserve = {
+        ...input,
+        qty: 6,
+        operationId: 'hold',
+        reasonCode: 'warehouse-hold',
+        sourceType: 'Order',
+        sourceId: 'order-1',
+      };
+      const held = await stock.postReservation(reserve);
+      expect(await stock.postReservation(reserve)).toEqual(held);
+      const issue = {
+        ...input,
+        qty: 4,
+        operationId: 'cash-sale',
+        reasonCode: 'market-sale',
+      };
+      const issued = await stock.postIssue(issue);
+      expect(await stock.postIssue(issue)).toEqual(issued);
+      await expect(
+        stock.postIssue({ ...issue, operationId: 'oversell', qty: 1 }),
+      ).rejects.toThrow(InsufficientStockError);
+      expect(
+        Number(
+          (
+            await stock.levels.getLevel(
+              input.skuId,
+              input.locationId,
+              'allocated',
+            )
+          )?.qty,
+        ),
+      ).toBe(6);
+      expect(
+        Number(
+          (await stock.levels.getLevel(input.skuId, input.locationId))?.qty,
+        ),
+      ).toBe(0);
+      expect(await stock.movements.get(issued.movementId)).toMatchObject({
+        fromState: 'available',
+        toState: null,
+        reasonCode: 'market-sale',
+      });
+    });
+  });
+
+  it('fulfills one owned reservation in full and rejects partial, foreign, and duplicate claims', async () => {
+    const targets = { skuId: input.skuId, locationId: input.locationId };
+    const reserve = {
+      ...targets,
+      qty: 4,
+      operationId: 'hold-1',
+      sourceType: 'Order',
+      sourceId: 'order-1',
+    };
+    await withTenant({ tenantId }, async () => {
+      await stock.postReceipt(input);
+      await stock.postReservation(reserve);
+      await stock.postReservation({
+        ...reserve,
+        operationId: 'hold-2',
+        sourceId: 'order-2',
+        qty: 6,
+      });
+      const fulfill = {
+        ...reserve,
+        operationId: 'ship-1',
+        reservationOperationId: 'hold-1',
+        reasonCode: 'warehouse-shipped',
+      };
+      await expect(
+        stock.postFulfillment({ ...fulfill, qty: 2 }),
+      ).rejects.toThrow(StockReservationConflictError);
+      await expect(
+        stock.postFulfillment({ ...fulfill, sourceId: 'order-2' }),
+      ).rejects.toThrow(StockReservationConflictError);
+      await expect(
+        stock.postFulfillment({
+          ...fulfill,
+          reservationOperationId: 'missing',
+        }),
+      ).rejects.toThrow(StockReservationConflictError);
+      const posting = await stock.postFulfillment(fulfill);
+      expect(await stock.postFulfillment(fulfill)).toEqual(posting);
+      await expect(
+        stock.postFulfillment({ ...fulfill, operationId: 'ship-again' }),
+      ).rejects.toThrow(StockReservationConflictError);
+      await expect(
+        stock.postFulfillment({ ...fulfill, reasonCode: 'changed' }),
+      ).rejects.toThrow(StockOperationConflictError);
+      expect(await stock.movements.get(posting.movementId)).toMatchObject({
+        fromState: 'allocated',
+        toState: null,
+        reasonCode: 'warehouse-shipped',
+        sourceId: 'order-1',
+      });
+      expect(
+        Number(
+          (
+            await stock.levels.getLevel(
+              input.skuId,
+              input.locationId,
+              'allocated',
+            )
+          )?.qty,
+        ),
+      ).toBe(6);
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(4);
+    });
+    await withTenant({ tenantId: randomUUID() }, async () => {
+      const foreign = await createTarget();
+      await expect(
+        stock.postFulfillment({
+          ...reserve,
+          ...foreign,
+          operationId: 'ship-1',
+          reservationOperationId: 'hold-1',
+        }),
+      ).rejects.toThrow(StockReservationConflictError);
+    });
+  });
+
+  it('commits only one fulfillment for concurrent attempts on the same reservation', async () => {
+    await withTenant({ tenantId }, async () => {
+      await stock.postReceipt(input);
+      const hold = {
+        skuId: input.skuId,
+        locationId: input.locationId,
+        operationId: 'contended-hold',
+        qty: 5,
+        sourceType: 'Order',
+        sourceId: 'order-1',
+      };
+      await stock.postReservation(hold);
+      // A pooled check alone would accept both attempts.
+      await stock.postReservation({
+        ...hold,
+        operationId: 'second-hold',
+        sourceId: 'order-2',
+      });
+      const first = {
+        ...hold,
+        operationId: 'fulfill-a',
+        reservationOperationId: hold.operationId,
+      };
+      const second = { ...first, operationId: 'fulfill-b' };
+      const contenders = await Promise.allSettled([
+        stock.postFulfillment(first),
+        stock.postFulfillment(second),
+      ]);
+      expect(
+        contenders.filter(({ status }) => status === 'fulfilled'),
+      ).toHaveLength(1);
+      const [winner, rejected] =
+        contenders[0].status === 'fulfilled'
+          ? [first, second]
+          : [second, first];
+      expect(await stock.postFulfillment(winner)).toEqual(
+        contenders.find(({ status }) => status === 'fulfilled')?.value,
+      );
+      await expect(stock.postFulfillment(rejected)).rejects.toThrow(
+        StockReservationConflictError,
+      );
+      expect(
+        Number(
+          (
+            await stock.levels.getLevel(
+              input.skuId,
+              input.locationId,
+              'allocated',
+            )
+          )?.qty,
+        ),
+      ).toBe(5);
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(4);
+    });
+  });
+
+  it('mounts the advertised commands under explicit grants and trusted attribution', async () => {
+    const context: OperationContext = {
+      tenantId,
+      actor: { type: 'user', id: randomUUID() },
+    };
+    const profile = randomUUID();
+    const definition = inventoryStockRecipeSurface({
+      resolveActorProfileId: ({ actor }) =>
+        actor.id === context.actor.id ? profile : null,
+    });
+    expect(definition.recipeId).toBe(StockRecipe.id);
+    expect(definition.operations.map(({ name }) => name)).toEqual(
+      Object.values(StockRecipe.relationships.offers[0].operations),
+    );
+    const surface = await definition.create(
+      { database: async () => db, secretMasterKey: async () => null },
+      {
+        permit: ({ operation }) =>
+          ['inventory.stock.receive', 'inventory.stock.correct'].includes(
+            operation.permission,
+          ),
+      },
+    );
+    const { actorProfileId: _actor, ...request } = input;
+    await expect(
+      surface.invoke('postReceipt', context, { ...request, tenantId }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    await expect(
+      surface.invoke('postReceipt', context, input),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    await expect(
+      surface.invoke(
+        'postReceipt',
+        { ...context, actor: { type: 'agent', id: 'unmapped' } },
+        request,
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      surface.invoke('postCorrection', context, {
+        operationId: 'correction',
+        skuId: input.skuId,
+        locationId: input.locationId,
+        delta: -1,
+        reasonCode: 'count',
+        state: 'allocated',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    await expect(
+      surface.invoke('postIssue', context, request),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await withTenant({ tenantId: randomUUID() }, async () => {
+      await expect(
+        surface.invoke('postReceipt', context, request),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    });
+    const response = await surface.rest(
+      new Request('http://test/inventory/stock/receive', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(request),
+      }),
+      { path: '/inventory/stock/receive', context },
+    );
+    expect(response.status).toBe(200);
+    const posted = await response.json();
+    expect(await surface.invoke('postReceipt', context, request)).toEqual(
+      posted,
+    );
+    await withTenant({ tenantId }, async () => {
+      expect(await stock.movements.get(posted.movementId)).toMatchObject({
+        actorProfileId: profile,
+        reasonCode: 'harvest',
+      });
+    });
+  });
+
+  it('joins the SDK transaction handle and rolls back the host and package writes together', async () => {
+    const definition = inventoryStockRecipeSurface({
+      resolveActorProfileId: () => randomUUID(),
+      requireTransaction: true,
+    });
+    const context: OperationContext = {
+      tenantId,
+      actor: { type: 'system', id: 'worker' },
+    };
+    const createSurface = (database: () => Promise<unknown>) =>
+      definition.create(
+        { database, secretMasterKey: async () => null },
+        { permit: () => true },
+      );
+    const { actorProfileId: _actor, ...request } = input;
+    const root = await createSurface(async () => db);
+    await expect(
+      root.invoke('postReceipt', context, request),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    const siblingId = randomUUID();
+    if (!db.transaction)
+      throw new Error('The test executor must support transactions');
+    await withTenant({ tenantId }, async () => {
+      await expect(
+        db.transaction?.(async (txDb) => {
+          const sibling = await ProductCollection.create({ db: txDb });
+          await sibling.create({ id: siblingId, name: 'Host write' });
+          const joined = await createSurface(async () => txDb);
+          await joined.invoke('postReceipt', context, request);
+          throw new Error('host rollback');
+        }),
+      ).rejects.toThrow('host rollback');
+      const siblings = await ProductCollection.create({ db });
+      expect(await siblings.get(siblingId)).toBeNull();
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
+      expect(
+        await stock.levels.getLevel(input.skuId, input.locationId),
+      ).toBeNull();
+      await stock.postReceipt(input);
     });
   });
 });

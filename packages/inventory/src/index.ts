@@ -113,15 +113,32 @@ export {
   type ReceiveLotInput,
   type RecordUsageInput,
   type StockCorrectionInput,
+  type StockFulfillmentInput,
+  type StockIssueInput,
   type StockMutationOptions,
   StockOperationConflictError,
   type StockPostingResult,
+  StockPostingTargetError,
+  StockPostingValidationError,
   type StockReceiptInput,
+  StockReservationConflictError,
+  type StockReservationInput,
   StockService,
   type StockServiceOptions,
+  StockTransactionRequiredError,
   type TraceNode,
   type TraceOptions,
 } from './services/index.js';
+export {
+  INVENTORY_STOCK_OPERATIONS,
+  type InventoryStockOperationName,
+} from './stock/operations.js';
+export {
+  createInventoryStockSurface,
+  type InventoryStockRecipeOptions,
+  type InventoryStockSurfaceOptions,
+  inventoryStockRecipeSurface,
+} from './stock/surface.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared types and enums
 // ─────────────────────────────────────────────────────────────────────────────
