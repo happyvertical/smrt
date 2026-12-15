@@ -406,6 +406,8 @@ export interface RecipeSurfaceHost {
    * Typed `unknown` because this module imports nothing.
    */
   database: () => Promise<unknown>;
+  /** Effective permissions bound by the host to the authenticated principal. */
+  permissions?: () => readonly string[];
   /** The runtime's own secrets master key, or null to use the environment. */
   secretMasterKey: () => Promise<string | null>;
 }

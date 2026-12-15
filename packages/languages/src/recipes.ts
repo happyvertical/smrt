@@ -5,6 +5,21 @@ import { LanguagePreferences } from './models/LanguagePreferences.js';
 /** Choose a language: your own, and the organisation's default. */
 export class LanguagesSettingsRecipe extends SmrtRecipe {
   static id = 'languages.settings';
+  static relationships = {
+    offers: [
+      {
+        id: 'settings',
+        interface: '@happyvertical/smrt-languages:settings',
+        version: 1,
+        operations: {
+          get: 'get',
+          setMine: 'setMine',
+          setTenant: 'setTenant',
+          resetTenant: 'resetTenant',
+        },
+      },
+    ],
+  };
   static help = './languages-settings.recipe.md';
   static label = 'Language';
   static labelKey = 'languages.recipe.language';

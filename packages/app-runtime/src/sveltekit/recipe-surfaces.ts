@@ -44,17 +44,66 @@ export interface RecipeSurfaceRequestEvent {
   locals: object;
 }
 
-export interface RecipeSurfaceMountOptions {
-  surfaces: readonly RecipeSurfaceDefinition[];
-  /**
-   * The recipe ids the application has applied, e.g.
-   * `async () => (await loadCookbookApp()).cookbook.recipes`. Absent: every
-   * surface passed in is on. A surface that is off answers 404.
-   */
-  recipes?: () => readonly string[] | Promise<readonly string[]>;
-  /** Wraps each permitted, valid call (audit). Secrets arrive redacted. */
-  around?: OperationSurfaceOptions<string>['around'];
+/** A package implementation statically admitted by the host. */
+export interface RecipeSurfaceProvider {
+  packageName: string;
+  packageVersion: string;
+  offerId: string;
+  contractId: string;
+  contractVersion: number;
+  operations: readonly string[];
+  surface: RecipeSurfaceDefinition;
 }
+
+/** An operation ceiling from the tenant's current owner-approved definition. */
+export interface ApprovedRecipeSurface {
+  recipeId: string;
+  packageName: string;
+  offerId: string;
+  contractId: string;
+  contractVersion: number;
+  operations: readonly string[];
+}
+
+type RecipeOperationAround = NonNullable<
+  OperationSurfaceOptions<string>['around']
+>;
+type RecipeProviderEvidence = Omit<
+  ApprovedRecipeSurface,
+  'recipeId' | 'operations'
+> & {
+  packageVersion: string;
+};
+
+export type RecipeSurfaceMountOptions = {
+  /** Wraps permitted, valid calls (audit). Input secrets arrive redacted. */
+  around?: (
+    call: Parameters<RecipeOperationAround>[0] & {
+      provider?: RecipeProviderEvidence;
+    },
+    run: Parameters<RecipeOperationAround>[1],
+  ) => ReturnType<RecipeOperationAround>;
+} & (
+  | {
+      surfaces: readonly RecipeSurfaceDefinition[];
+      /** Applied recipe ids; absent means all supplied surfaces are on. */
+      recipes?: () => readonly string[] | Promise<readonly string[]>;
+      providers?: never;
+      approvalFor?: never;
+    }
+  | {
+      providers: readonly RecipeSurfaceProvider[];
+      /** Reads current approvals by trusted tenant. A missing entry grants nothing. */
+      approvalFor: (
+        tenantId: string,
+      ) =>
+        | readonly ApprovedRecipeSurface[]
+        | null
+        | Promise<readonly ApprovedRecipeSurface[] | null>;
+      surfaces?: never;
+      recipes?: never;
+    }
+);
 
 export interface RecipeSurfaceMount {
   /**
@@ -116,11 +165,21 @@ function sessionPrincipal(locals: object): RecipeSurfacePrincipal | null {
         ? 'agent'
         : null;
   if (!type || !user?.id || !tenantId) return null;
-  return {
+  return snapshotPrincipal({
     tenantId,
     actor: { type, id: user.id },
-    permissions: [...(permissions ?? [])],
-  };
+    permissions: permissions ?? [],
+  });
+}
+
+function snapshotPrincipal(
+  principal: RecipeSurfacePrincipal,
+): RecipeSurfacePrincipal {
+  return Object.freeze({
+    tenantId: principal.tenantId,
+    actor: Object.freeze({ ...principal.actor }),
+    permissions: Object.freeze([...principal.permissions]),
+  });
 }
 
 const contextOf = (principal: RecipeSurfacePrincipal): OperationContext => ({
@@ -138,7 +197,32 @@ export function createRecipeSurfaceMount(
   runtime: Pick<SmrtSvelteKitRuntime, 'databaseConfig' | 'secretMasterKey'>,
   options: RecipeSurfaceMountOptions,
 ): RecipeSurfaceMount {
-  const { surfaces } = options;
+  const providers = new Map<string, RecipeSurfaceProvider>();
+  for (const provider of options.providers ?? []) {
+    const recipeId = provider.surface.recipeId;
+    if (
+      providers.has(recipeId) ||
+      !provider.packageName ||
+      !provider.packageVersion ||
+      !provider.offerId ||
+      !provider.contractId ||
+      !Number.isSafeInteger(provider.contractVersion) ||
+      provider.contractVersion < 1 ||
+      provider.operations.some(
+        (name) =>
+          !provider.surface.operations.some(
+            (operation) => operation.name === name,
+          ),
+      )
+    )
+      throw new TypeError('Invalid recipe surface provider.');
+    providers.set(recipeId, {
+      ...provider,
+      operations: [...provider.operations],
+    });
+  }
+  const surfaces =
+    options.surfaces ?? [...providers.values()].map(({ surface }) => surface);
   // At creation, so the runtime's startup sees the slugs: the local owner
   // gains them. Registration describes a permission and grants nothing.
   registerPermissionDefinitions(
@@ -155,29 +239,106 @@ export function createRecipeSurfaceMount(
     secretMasterKey: () => runtime.secretMasterKey(),
   };
 
-  const active = async (): Promise<readonly RecipeSurfaceDefinition[]> => {
+  const approvals = async (principal: RecipeSurfacePrincipal | null) => {
+    if (!principal || !options.approvalFor) return [];
+    try {
+      const current = await options.approvalFor(principal.tenantId);
+      return Array.isArray(current) ? current : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const approvedOperations = (
+    recipeId: string,
+    current: readonly ApprovedRecipeSurface[],
+  ): readonly string[] => {
+    const provider = providers.get(recipeId);
+    const matches = current.filter(
+      (approval) => approval?.recipeId === recipeId,
+    );
+    const approval = matches[0];
+    if (
+      !provider ||
+      matches.length !== 1 ||
+      approval.packageName !== provider.packageName ||
+      approval.offerId !== provider.offerId ||
+      approval.contractId !== provider.contractId ||
+      approval.contractVersion !== provider.contractVersion ||
+      !Array.isArray(approval.operations)
+    )
+      return [];
+    return approval.operations.filter((name) =>
+      provider.operations.includes(name),
+    );
+  };
+
+  const active = async (
+    principal: RecipeSurfacePrincipal | null = null,
+    current?: readonly ApprovedRecipeSurface[],
+  ): Promise<readonly RecipeSurfaceDefinition[]> => {
+    if (options.approvalFor) {
+      const approved = current ?? (await approvals(principal));
+      return surfaces.filter(
+        ({ recipeId }) => approvedOperations(recipeId, approved).length,
+      );
+    }
     if (!options.recipes) return surfaces;
     const applied = await options.recipes();
     return surfaces.filter((surface) => applied.includes(surface.recipeId));
   };
 
-  /** Bound to one principal: only its tenant, actor and permissions pass. */
+  const permits = async (
+    definition: RecipeSurfaceDefinition,
+    principal: RecipeSurfacePrincipal,
+    operation: RecipeSurfaceDefinition['operations'][number],
+    current?: readonly ApprovedRecipeSurface[],
+  ) =>
+    principal.permissions.includes(operation.permission) &&
+    (!options.approvalFor ||
+      approvedOperations(
+        definition.recipeId,
+        current ?? (await approvals(principal)),
+      ).includes(operation.name));
+
+  /** Bind one immutable identity and credential ceiling before loading provider code. */
   const bind = (
     definition: RecipeSurfaceDefinition,
     principal: RecipeSurfacePrincipal | null,
-  ) =>
-    definition.create(host, {
-      around: options.around,
-      permit: ({ operation, context }) =>
-        principal !== null &&
-        context.tenantId === principal.tenantId &&
-        context.actor.id === principal.actor.id &&
-        context.actor.type === principal.actor.type &&
-        principal.permissions.includes(operation.permission),
-    });
+  ) => {
+    const provider = providers.get(definition.recipeId);
+    const evidence: RecipeProviderEvidence | undefined =
+      provider &&
+      Object.freeze({
+        packageName: provider.packageName,
+        packageVersion: provider.packageVersion,
+        offerId: provider.offerId,
+        contractId: provider.contractId,
+        contractVersion: provider.contractVersion,
+      });
+    const around = options.around;
+    return definition.create(
+      principal ? { ...host, permissions: () => principal.permissions } : host,
+      {
+        around:
+          around &&
+          ((call, run) =>
+            around(evidence ? { ...call, provider: evidence } : call, run)),
+        permit: ({ operation, context }) =>
+          principal !== null &&
+          context.tenantId === principal.tenantId &&
+          context.actor.id === principal.actor.id &&
+          context.actor.type === principal.actor.type &&
+          permits(definition, principal, operation),
+      },
+    );
+  };
 
-  const find = async (recipeId: string) =>
-    (await active()).find((surface) => surface.recipeId === recipeId);
+  const find = async (
+    recipeId: string,
+    principal: RecipeSurfacePrincipal | null,
+  ) =>
+    (await active(principal)).find((surface) => surface.recipeId === recipeId);
 
   const invoke: RecipeSurfaceMount['invoke'] = async (
     recipeId,
@@ -185,9 +346,9 @@ export function createRecipeSurfaceMount(
     locals,
     input,
   ) => {
-    const definition = await find(recipeId);
-    if (!definition) throw new OperationError('not_found', 'Not found.');
     const principal = sessionPrincipal(locals);
+    const definition = await find(recipeId, principal);
+    if (!definition) throw new OperationError('not_found', 'Not found.');
     const surface = await bind(definition, principal);
     return surface.invoke(operation, principal && contextOf(principal), input);
   };
@@ -211,7 +372,8 @@ export function createRecipeSurfaceMount(
     async rest({ request, url, params, locals }) {
       const parts = (value: string) => value.split('/').filter(Boolean);
       const path = parts(params.path ?? '');
-      const definition = (await active()).find((surface) =>
+      const principal = sessionPrincipal(locals);
+      const definition = (await active(principal)).find((surface) =>
         surface.operations.some(
           (operation) => parts(operation.http.path)[0] === path[0],
         ),
@@ -224,7 +386,6 @@ export function createRecipeSurfaceMount(
           'Cross-origin requests are not accepted.',
           403,
         );
-      const principal = sessionPrincipal(locals);
       let surface: Awaited<ReturnType<typeof bind>>;
       try {
         surface = await bind(definition, principal);
@@ -238,12 +399,20 @@ export function createRecipeSurfaceMount(
     },
 
     async allowed(locals) {
-      const held = sessionPrincipal(locals)?.permissions ?? [];
+      const principal = sessionPrincipal(locals);
+      const current = await approvals(principal);
       return Object.fromEntries(
-        (await active()).map((surface) => [
+        (await active(principal, current)).map((surface) => [
           surface.recipeId,
           surface.operations
-            .filter((operation) => held.includes(operation.permission))
+            .filter(
+              (operation) =>
+                principal?.permissions.includes(operation.permission) &&
+                (!options.approvalFor ||
+                  approvedOperations(surface.recipeId, current).includes(
+                    operation.name,
+                  )),
+            )
             .map((operation) => operation.name),
         ]),
       );
@@ -253,10 +422,10 @@ export function createRecipeSurfaceMount(
 
     async language(locals) {
       const principal = sessionPrincipal(locals);
-      const definition = await find('languages.settings');
+      const definition = await find('languages.settings', principal);
       const read = definition?.operations.find((entry) => entry.name === 'get');
-      if (!principal || !read) return null;
-      if (!principal.permissions.includes(read.permission)) return null;
+      if (!principal || !definition || !read) return null;
+      if (!(await permits(definition, principal, read))) return null;
       const view = await invoke('languages.settings', 'get', locals);
       return {
         locale: String(view.locale),
@@ -265,10 +434,12 @@ export function createRecipeSurfaceMount(
       };
     },
 
-    async mcp(principal) {
+    async mcp(caller) {
+      const principal = snapshotPrincipal(caller);
       const tools: OperationHostTool[] = [];
       const toolScopes: Record<string, readonly string[]> = {};
-      for (const definition of await active()) {
+      const current = await approvals(principal);
+      for (const definition of await active(principal, current)) {
         let surface: Awaited<ReturnType<typeof bind>>;
         try {
           surface = await bind(definition, principal);
@@ -276,22 +447,34 @@ export function createRecipeSurfaceMount(
           // One surface that cannot start must not take the others' tools.
           continue;
         }
-        tools.push(
-          ...surface.mcpTools({
-            context: (caller) =>
-              caller.tenantId && caller.tenantId !== principal.tenantId
-                ? null
-                : contextOf(principal),
-          }),
-        );
-        Object.assign(toolScopes, surface.toolScopes());
+        const catalog = surface.mcpTools({
+          context: (caller) =>
+            caller.tenantId && caller.tenantId !== principal.tenantId
+              ? null
+              : contextOf(principal),
+        });
+        const scopes = surface.toolScopes();
+        if (!options.approvalFor) {
+          tools.push(...catalog);
+          Object.assign(toolScopes, scopes);
+          continue;
+        }
+        for (const operation of definition.operations) {
+          if (!(await permits(definition, principal, operation, current)))
+            continue;
+          const tool = catalog.find((entry) => entry.name === operation.tool);
+          if (!tool) continue;
+          tools.push(tool);
+          toolScopes[operation.tool] = scopes[operation.tool];
+        }
       }
       return { tools, toolScopes };
     },
 
-    async cli(argv, principal, readSecret) {
+    async cli(argv, caller, readSecret) {
+      const principal = snapshotPrincipal(caller);
       const [group, ...rest] = argv;
-      const definition = (await active()).find((surface) =>
+      const definition = (await active(principal)).find((surface) =>
         surface.operations.some((entry) => entry.cli.command[0] === group),
       );
       if (!definition) throw new TypeError('Unknown command.');
