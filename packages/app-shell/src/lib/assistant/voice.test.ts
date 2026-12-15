@@ -154,7 +154,7 @@ describe('assistant voice', () => {
     expect(active?.start).toHaveBeenCalledOnce();
     expect(h.update).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        microphoneDenied: true,
+        dictationReason: 'permission',
         dictation: 'unavailable',
         playback: 'off',
       }),

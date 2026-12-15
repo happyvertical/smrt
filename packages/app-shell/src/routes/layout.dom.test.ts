@@ -279,10 +279,66 @@ describe('desktop layout', () => {
     const voice = voiceToggle();
     expect(voice?.getAttribute('aria-disabled')).toBe('true');
     expect(voice?.getAttribute('aria-pressed')).toBeNull();
-    expect(voice?.title).toContain('no on-device recognition');
+    expect(voice?.title).toBe(
+      'Dictation unavailable: this browser does not support on-device dictation',
+    );
+    expect(voice?.getAttribute('aria-label')).toBe(voice?.title);
     voice?.click();
     await tick();
     expect(voice?.getAttribute('aria-pressed')).toBeNull();
+  });
+
+  it.each([
+    [
+      'downloadable',
+      'Dictation unavailable: an on-device language pack is required',
+    ],
+    [
+      'unavailable',
+      'Dictation unavailable: on-device recognition is unavailable for this language',
+    ],
+  ])('gives the reported %s reason as an accessible name and tooltip', async (status, reason) => {
+    class Recognition {
+      static available = vi.fn(async () => status);
+      get processLocally() {
+        return false;
+      }
+    }
+    vi.stubGlobal('SpeechRecognition', Recognition);
+    await render();
+    await vi.waitFor(() =>
+      expect(voiceToggle()?.getAttribute('aria-label')).toBe(reason),
+    );
+    expect(voiceToggle()?.title).toBe(reason);
+    expect(voiceToggle()?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('explains microphone permission denial after an explicit dictation click', async () => {
+    class Recognition {
+      static available = vi.fn(async () => 'available');
+      onerror?: (event: { error: string }) => void;
+      #local = false;
+      get processLocally() {
+        return this.#local;
+      }
+      set processLocally(value: boolean) {
+        this.#local = value;
+      }
+      start() {
+        this.onerror?.({ error: 'not-allowed' });
+      }
+    }
+    vi.stubGlobal('SpeechRecognition', Recognition);
+    await render();
+    const dictate = () =>
+      q<HTMLButtonElement>('button[aria-label="Dictate message"]');
+    await vi.waitFor(() => expect(dictate()).toBeTruthy());
+    dictate()?.click();
+    await tick();
+    const reason = 'Dictation unavailable: microphone access denied';
+    expect(voiceToggle()?.getAttribute('aria-label')).toBe(reason);
+    expect(voiceToggle()?.title).toBe(reason);
+    expect(voiceToggle()?.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('plays a new reply locally and cancels on navigation while remembering opt-in', async () => {

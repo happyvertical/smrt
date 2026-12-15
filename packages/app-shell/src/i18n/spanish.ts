@@ -799,7 +799,15 @@ export const spanishMessages = {
     'Reconectando con tu aplicación…',
   'app_shell.layout.dictate_message': 'Dictar mensaje',
   'app_shell.layout.local_dictation_unavailable':
-    'Dictado no disponible: el dispositivo no reconoce este idioma',
+    'Dictado no disponible: el reconocimiento en el dispositivo no está disponible para este idioma',
+  'app_shell.layout.dictation_unavailable_browser':
+    'Dictado no disponible: este navegador no admite el dictado en el dispositivo',
+  'app_shell.layout.dictation_unavailable_pack':
+    'Dictado no disponible: se necesita un paquete de idioma en el dispositivo',
+  'app_shell.layout.dictation_unavailable_capture':
+    'Dictado no disponible: no se pudo abrir ningún micrófono',
+  'app_shell.layout.dictation_unavailable_page':
+    'Dictado no disponible: esta página bloquea el reconocimiento en el dispositivo',
   'app_shell.layout.microphone_access_denied':
     'Dictado no disponible: se denegó el acceso al micrófono',
   'app_shell.layout.speak_replies': 'Leer las respuestas en voz alta',
