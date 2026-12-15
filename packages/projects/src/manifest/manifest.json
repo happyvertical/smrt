@@ -2370,7 +2370,7 @@
       ],
       "schema": {
         "tableName": "projects",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"project_type_key\" TEXT,\n  \"capability_overrides\" TEXT,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
         "columns": {
           "_sync_origin_device_id": {
             "type": "TEXT"
@@ -2454,6 +2454,16 @@
             "notNull": false,
             "unique": false
           },
+          "project_type_key": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "capability_overrides": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
           "lifecycle_state": {
             "type": "TEXT",
             "notNull": false,
@@ -2486,7 +2496,7 @@
             ]
           }
         ],
-        "version": "e824df99"
+        "version": "2dee876d"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -5259,6 +5269,28 @@
           "required": false,
           "description": "Whether this is client, product, or internal work."
         },
+        "projectTypeKey": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "The project type key declared by this host."
+          },
+          "required": false,
+          "description": "The project type key declared by this host."
+        },
+        "capabilityOverrides": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "JSON capability overrides for this project."
+          },
+          "required": false,
+          "description": "JSON capability overrides for this project."
+        },
         "lifecycleState": {
           "type": "text",
           "_meta": {
@@ -5372,6 +5404,36 @@
             }
           ],
           "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getProjectTypeSelection": {
+          "name": "getProjectTypeSelection",
+          "async": false,
+          "parameters": [],
+          "returnType": "ProjectTypeSelection",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "setCapabilityOverrides": {
+          "name": "setCapabilityOverrides",
+          "async": false,
+          "parameters": [
+            {
+              "name": "value",
+              "type": "ProjectCapabilityOverrides | null",
+              "optional": false,
+              "unionBranches": [
+                {
+                  "type": "ProjectCapabilityOverrides"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "returnType": "void",
           "isStatic": false,
           "isPublic": true
         },
@@ -5649,7 +5711,7 @@
       "displayLabelField": "title",
       "schema": {
         "tableName": "projects",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"project_type_key\" TEXT,\n  \"capability_overrides\" TEXT,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
         "columns": {
           "_sync_origin_device_id": {
             "type": "TEXT"
@@ -5733,6 +5795,16 @@
             "notNull": false,
             "unique": false
           },
+          "project_type_key": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "capability_overrides": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
           "lifecycle_state": {
             "type": "TEXT",
             "notNull": false,
@@ -5765,7 +5837,7 @@
             ]
           }
         ],
-        "version": "e824df99"
+        "version": "2dee876d"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
