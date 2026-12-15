@@ -792,7 +792,8 @@ use the tenant-scoped `references(model, locals)` and `modelRows(model, locals)`
 reads. The compiled host must declare the reference's model, read permission
 and projected fields in `references`. The browser supplies no fields or
 query. Projections respect package field read permissions and hidden fields
-in active recipes and the current cookbook. Hosts in this profile refuse
+in active recipes and the current cookbook. Declared datetime fields use UTC
+ISO 8601 strings with millisecond precision. Invalid datetime values are omitted. Hosts in this profile refuse
 terminal-based assistant execution. A separate CLI
 process must initialize the same exposure guard to use generated commands.
 

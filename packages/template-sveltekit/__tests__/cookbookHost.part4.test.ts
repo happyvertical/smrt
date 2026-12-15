@@ -14,7 +14,13 @@ import {
   readAssistantTurnStream,
 } from '@happyvertical/smrt-chat/assistant-turn';
 import { Customer } from '@happyvertical/smrt-commerce';
-import { field, ObjectRegistry, smrt } from '@happyvertical/smrt-core';
+import {
+  field,
+  ObjectRegistry,
+  SmrtCollection,
+  SmrtObject,
+  smrt,
+} from '@happyvertical/smrt-core';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
 import {
@@ -28,6 +34,8 @@ import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import {
   disableTenancy,
   enableTenancy,
+  TenantScoped,
+  tenantId as tenantField,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import {
@@ -1516,6 +1524,32 @@ describe('onboarding over real cookbook tools and owner ledger', () => {
   });
 });
 
+const NATIVE_TIMELINE = '@fixture/host:NativeTimeline';
+@TenantScoped({ mode: 'required' })
+@smrt({
+  packageName: '@fixture/host',
+  tableName: 'native_timeline_read_fixture',
+})
+class NativeTimeline extends SmrtObject {
+  @tenantField() tenantId = '';
+  @field() label = 'Recorded';
+  @field({ type: 'datetime' }) occurredAt = new Date(
+    '2026-12-10T01:02:03.456Z',
+  );
+  @field({ type: 'datetime', nullable: true }) absentAt: Date | null = null;
+  @field({ type: 'datetime' }) invalidAt = new Date('2026-12-10T01:02:03.456Z');
+  @field({ type: 'datetime' }) hiddenAt = new Date('2026-12-10T01:02:03.456Z');
+  @field({ type: 'datetime', readPermission: 'fixture.timeline.private' })
+  protectedAt = new Date('2026-12-10T01:02:03.456Z');
+  @field({ type: 'datetime', sensitive: true })
+  sensitiveAt = new Date('2026-12-10T01:02:03.456Z');
+}
+
+class NativeTimelines extends SmrtCollection<NativeTimeline> {
+  static readonly _itemClass = NativeTimeline;
+}
+ObjectRegistry.registerCollection(NATIVE_TIMELINE, NativeTimelines);
+
 it('persists owner-confirmed native recipes and excludes protected generic model transports', async () => {
   const runtime = host.runtime;
   const raw = new APIGenerator(
@@ -1582,7 +1616,11 @@ it('persists owner-confirmed native recipes and excludes protected generic model
         item.id === 'host.customers'
           ? {
               ...item,
+              models: [...item.models, NATIVE_TIMELINE],
               options: {
+                [NATIVE_TIMELINE]: {
+                  fields: { hiddenAt: { visibility: 'hidden' as const } },
+                },
                 [CUSTOMER]: {
                   fields: { notes: { visibility: 'hidden' as const } },
                 },
@@ -1594,6 +1632,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     ],
     models: [
       ...catalog.models,
+      { id: NATIVE_TIMELINE, name: 'NativeTimeline', packageId: 'host' },
       ...recipe.models.map((id) => ({
         id,
         name: id.split(':')[1],
@@ -1640,9 +1679,21 @@ it('persists owner-confirmed native recipes and excludes protected generic model
             ],
           },
         ],
-        readOnlyModels: [CUSTOMER, PROFILE],
+        readOnlyModels: [CUSTOMER, PROFILE, NATIVE_TIMELINE],
         setupOperations: [{ recipeId: recipe.id, operation: 'setMine' }],
         references: {
+          [NATIVE_TIMELINE]: {
+            labelField: 'label',
+            permission: 'customers.read',
+            readFields: [
+              'occurredAt',
+              'absentAt',
+              'invalidAt',
+              'hiddenAt',
+              'protectedAt',
+              'sensitiveAt',
+            ],
+          },
           [CUSTOMER]: {
             labelField: 'paymentTerms',
             permission: 'customers.read',
@@ -1981,6 +2032,22 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   const refs = await native.modelRows(CUSTOMER, referenceLocals);
   expect(refs).toEqual([
     { id: registered.id, paymentTerms: 'Net 30', status: 'active' },
+  ]);
+  const timeline = await withTenant({ tenantId }, async () =>
+    (await NativeTimelines.create({ db })).create({}),
+  );
+  await db.query(
+    'UPDATE native_timeline_read_fixture SET invalid_at = ? WHERE id = ?',
+    'not-a-date',
+    timeline.id,
+  );
+  expect(await native.modelRows(NATIVE_TIMELINE, referenceLocals)).toEqual([
+    {
+      id: timeline.id,
+      label: 'Recorded',
+      occurredAt: '2026-12-10T01:02:03.456Z',
+      absentAt: null,
+    },
   ]);
   const listed = (await mcp()).body.result.tools as { name: string }[];
   expect(listed.some(({ name }) => name === 'language_settings_get')).toBe(

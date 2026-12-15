@@ -103,6 +103,19 @@ function own<T>(
   return map && Object.hasOwn(map, key) ? map[key] : undefined;
 }
 
+function publicDatetime(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (value instanceof Date)
+    return Number.isFinite(value.getTime()) ? value.toISOString() : undefined;
+  if (typeof value !== 'string') return undefined;
+
+  // Some package serializers already emit the canonical wire value.
+  const instant = new Date(value);
+  return Number.isFinite(instant.getTime()) && instant.toISOString() === value
+    ? value
+    : undefined;
+}
+
 function fingerprint(value: unknown): string {
   return createHash('sha256')
     .update(
@@ -546,6 +559,7 @@ export function createNativeCookbookRecipes(options: {
                 ),
             ),
         );
+        const declared = await ObjectRegistry.getAllFields(model.qualifiedName);
         const collection = await runtime.getCollection(qualifiedName);
         const rows = await collection.list({ limit: 50 });
         return rows.flatMap((row) => {
@@ -561,7 +575,11 @@ export function createNativeCookbookRecipes(options: {
           for (const field of visible) {
             if (field === 'id' || Object.hasOwn(Object.prototype, field))
               continue;
-            const value = own(values, field);
+            const supplied = own(values, field);
+            const value =
+              declared.get(field)?.type === 'datetime'
+                ? publicDatetime(supplied)
+                : supplied;
             if (
               value === null ||
               typeof value === 'string' ||
