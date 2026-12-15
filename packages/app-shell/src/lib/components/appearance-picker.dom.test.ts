@@ -53,12 +53,47 @@ const radios = () => [
 const checked = () => radios().find((r) => r.checked)?.value;
 const ACCENT = { light: '#1a1a1a', dark: '#e6e6e6' };
 
+it.each([
+  ['en', ['Theme', 'Colour', 'Density', 'Mode']],
+  ['es', ['Tema', 'Color', 'Densidad', 'Modo']],
+] as const)('names the four visible groups in order (%s)', async (locale, names) => {
+  const store = createI18nContext();
+  store.snapshot = {
+    locale,
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((message) => message.locale === locale)
+        .map(({ key, template }) => [key, template]),
+    ),
+  };
+  await mountPicker({}, store);
+
+  const picker = document.querySelector(
+    '[data-smrt-component="AppearancePicker"]',
+  );
+  assert(picker);
+  const groups = [...picker.querySelectorAll('fieldset, [role="radiogroup"]')];
+  expect(groups).toHaveLength(names.length);
+  for (const [index, group] of groups.entries()) {
+    const labelId = group.getAttribute('aria-labelledby');
+    assert(labelId);
+    const label = document.getElementById(labelId);
+    assert(label);
+    expect(label.classList.contains('smrt-app-shell-appearance__legend')).toBe(
+      true,
+    );
+    expect(label.hidden).toBe(false);
+    expect(label.textContent?.trim()).toBe(names[index]);
+    expect(group.hasAttribute('aria-label')).toBe(false);
+  }
+});
+
 it('applies density immediately, caches it, and restores the owner’s saved choice', async () => {
   localStorage.removeItem('smrt-theme');
   await mountPicker({ persist: true });
   const option = (value: string) => {
     const input = document.querySelector<HTMLInputElement>(
-      `[aria-label="Density"] input[value="${value}"]`,
+      `[role="radiogroup"] input[value="${value}"]`,
     );
     assert(input);
     return input;

@@ -107,6 +107,8 @@ export const M = defineMessages({
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',
   'app_shell.appearance.scheme': 'Light or dark',
+  'app_shell.appearance.theme_label': 'Theme',
+  'app_shell.appearance.mode_label': 'Mode',
   'app_shell.appearance.light': 'Light',
   'app_shell.appearance.dark': 'Dark',
   'app_shell.appearance.system': 'Match my computer',

@@ -69,7 +69,7 @@ it('retries a failed density patch alongside a newer colour choice', async () =>
   await tick();
   document
     .querySelector<HTMLInputElement>(
-      '[aria-label="Density"] input[value="compact"]',
+      '[role="radiogroup"] input[value="compact"]',
     )
     ?.click();
   await tick();

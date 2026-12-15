@@ -605,9 +605,10 @@ values default to the smrt preset, the preset's colours and the computer's
 colour scheme, with Comfortable density. The layout resolves the owner's saved choice on the server
 and applies it in an inline script before first paint.
 
-The first welcome step ("Choose a look") and Settings > Appearance let the
-owner choose a preset, a palette, Light / Dark / Match my computer, and
-Comfortable / Compact. Default
+The first welcome step ("Choose a look") and Settings > Appearance show the
+same four groups in order. Theme chooses a preset, Colour chooses a palette,
+Density offers Comfortable or Compact, and Mode offers Light, Dark, or Match
+my computer. Default
 clears the palette pick and restores the product or preset colours, including
 Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
 `GET`/`PUT /api/shell/appearance` or the matching MCP tools

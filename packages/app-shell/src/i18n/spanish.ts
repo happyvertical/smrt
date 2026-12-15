@@ -107,6 +107,8 @@ export const spanishMessages = {
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',
   'app_shell.appearance.scheme': 'Claro u oscuro',
+  'app_shell.appearance.theme_label': 'Tema',
+  'app_shell.appearance.mode_label': 'Modo',
   'app_shell.appearance.light': 'Claro',
   'app_shell.appearance.dark': 'Oscuro',
   'app_shell.appearance.system': 'Igual que mi equipo',

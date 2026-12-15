@@ -1,6 +1,6 @@
 <!--
-  Choose a look: the built-in theme presets as preview tiles (each one
-  drawn with its own theme tokens), then Light / Dark / Match my computer.
+  Choose a theme, colour, density, and light or dark mode. Each theme tile
+  draws its preview with that theme's tokens.
   Picking applies at once to the whole page; the layout saves it for the owner
   (see AppearanceSync). The welcome step and Settings > Appearance share it.
 -->
@@ -32,10 +32,16 @@ interface Props {
 }
 const { onpick, accent = null }: Props = $props();
 const uid = $props.id();
+const themeLabelId = `${uid}-theme`;
+const colourLabelId = `${uid}-colour`;
+const densityLabelId = `${uid}-density`;
+const modeLabelId = `${uid}-mode`;
 const paletteDefaultHelpId = `${uid}-palette-default-help`;
 const { t, hasMessage } = useI18n();
 const theme = getThemeContext();
 const presets = getThemeOptions();
+const densityLabel = $derived(t(ShellM['app_shell.appearance.density']));
+const modeLabel = $derived(t(ShellM['app_shell.appearance.mode_label']));
 const schemeOptions = $derived([
   {
     value: 'light',
@@ -104,21 +110,8 @@ const resolved = $derived(theme.state.resolvedScheme);
 </script>
 
 <div class="smrt-app-shell-appearance__root" data-smrt-component="AppearancePicker">
-  <div class="smrt-app-shell-appearance__scheme-row">
-    <SegmentedControl
-      iconOnly
-      label={t(ShellM['app_shell.appearance.scheme'])}
-      value={colorScheme}
-      options={schemeOptions}
-      onvaluechange={(next) => {
-        theme.setColorScheme(next as ColorScheme);
-        onpick?.();
-      }}
-    />
-  </div>
-
-  <fieldset class="smrt-app-shell-appearance__group">
-    <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.theme'])}</legend>
+  <fieldset class="smrt-app-shell-appearance__group" aria-labelledby={themeLabelId}>
+    <legend id={themeLabelId} class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.theme_label'])}</legend>
     <div class="smrt-app-shell-appearance__tiles">
       {#each presets as { value: name, label } (name)}
         <div class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
@@ -142,8 +135,8 @@ const resolved = $derived(theme.state.resolvedScheme);
     </div>
   </fieldset>
 
-  <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed}>
-    <legend class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
+  <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed} aria-labelledby={colourLabelId}>
+    <legend id={colourLabelId} class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
     <div class="smrt-app-shell-appearance__swatches">
       {#if !paletteFixed}
         <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && onDefault} style:--smrt-app-shell-swatch={defaultColour}>
@@ -187,16 +180,36 @@ const resolved = $derived(theme.state.resolvedScheme);
       <p id={paletteDefaultHelpId} class="smrt-app-shell__muted smrt-app-shell-appearance__palette-help">{t(ShellM['app_shell.appearance.colour_default_help'])}</p>
     {/if}
   </fieldset>
-  <SegmentedControl
-    label={t(ShellM['app_shell.appearance.density'])}
-    value={theme.state.config.density ?? 'comfortable'}
-    options={densityOptions}
-    onvaluechange={(next) => {
-      if (!isAppearanceDensity(next)) return;
-      theme.updateConfig({ density: next });
-      onpick?.();
-    }}
-  />
+  <div class="smrt-app-shell-appearance__segments">
+    <span id={densityLabelId} class="smrt-app-shell-appearance__legend">{densityLabel}</span>
+    <SegmentedControl
+      label={densityLabel}
+      labelledBy={densityLabelId}
+      value={theme.state.config.density ?? 'comfortable'}
+      options={densityOptions}
+      onvaluechange={(next) => {
+        if (!isAppearanceDensity(next)) return;
+        theme.updateConfig({ density: next });
+        onpick?.();
+      }}
+    />
+  </div>
+
+  <div class="smrt-app-shell-appearance__segments">
+    <span id={modeLabelId} class="smrt-app-shell-appearance__legend">{modeLabel}</span>
+    <SegmentedControl
+      iconOnly
+      tooltipPlacement="below"
+      label={modeLabel}
+      labelledBy={modeLabelId}
+      value={colorScheme}
+      options={schemeOptions}
+      onvaluechange={(next) => {
+        theme.setColorScheme(next as ColorScheme);
+        onpick?.();
+      }}
+    />
+  </div>
 </div>
 
 <style>
@@ -210,6 +223,11 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__group {
     margin: 0;
     padding: 0;
+    min-inline-size: 0;
+  }
+  .smrt-app-shell-appearance__segments {
+    display: grid;
+    justify-items: start;
     min-inline-size: 0;
   }
   .smrt-app-shell-appearance__swatches {

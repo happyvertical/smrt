@@ -90,6 +90,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Light',
     },
     {
+      key: 'app_shell.appearance.mode_label',
+      locale: 'en',
+      template: 'Mode',
+    },
+    {
       key: 'app_shell.appearance.palette_blue',
       locale: 'en',
       template: 'Blue',
@@ -133,6 +138,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.appearance.theme',
       locale: 'en',
       template: 'Look',
+    },
+    {
+      key: 'app_shell.appearance.theme_label',
+      locale: 'en',
+      template: 'Theme',
     },
     {
       key: 'app_shell.appearance.title',
