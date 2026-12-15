@@ -740,6 +740,33 @@ describe('bounded replies and trusted operation results', () => {
     });
     await applyWaiting(h.owner);
   });
+  it('keeps verified write receipts on direct commands', async () => {
+    const out = await drive({
+      principal: h.owner,
+      text: 'Please create a receipt check.',
+      model: scripted([
+        () =>
+          say(
+            '',
+            call('receiptcheck_create', {
+              title: 'Verified action command fixture',
+            }),
+          ),
+        () => say('I made several unsupported changes.'),
+      ]).model,
+    });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: true });
+    expect(out.events).not.toContainEqual({ type: 'no_app_tools' });
+    expect(
+      out.events.some(
+        (event) =>
+          event.type === 'text' && event.delta.startsWith('Added a record'),
+      ),
+    ).toBe(true);
+  });
+
   it('filters split Qwen output from progress, persistence and model replay', async () => {
     const { model, requests } = scripted([
       (request) => {
@@ -970,4 +997,84 @@ it('does not emit or save canceled provider text', async () => {
       (message) => message.role !== 'assistant',
     ),
   ).toBe(true);
+});
+
+describe('explicit write requests without confirmed writes', () => {
+  it.each([
+    [
+      'QA_CONTROL_NOOP Please add a new customer called QA No Tool Target. Put Tuesday pickup in their notes.',
+      'I have successfully added a customer. The customer has been created.',
+      'No record change was confirmed.',
+    ],
+    [
+      'QA_CONTROL_NOOP Perform the requested synthetic no-op.',
+      'I have successfully added a customer. The customer has been created.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Haz la acción indicada.',
+      'El registro se eliminó correctamente.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Por favor, elimina el registro de prueba.',
+      'El registro se eliminó correctamente.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+  ])('keeps unsupported success out of the stream and replay for %s', async (request, proposed, expected) => {
+    const { model } = scripted([
+      (callRequest) => {
+        callRequest.onText(proposed);
+        return say(proposed);
+      },
+    ]);
+    const out = await drive({ principal: h.owner, text: request, model });
+    expect(out.stop).toBe('complete');
+    expect(out.events).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'tool_call' })]),
+    );
+    const answer = out.events.findIndex((event) => event.type === 'text');
+    expect(out.events[answer - 1]).toEqual({ type: 'no_app_tools' });
+    expect(out.events[answer]).toEqual({ type: 'text', delta: expected });
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      proposed,
+    );
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
+      proposed,
+    );
+  });
+
+  it.each([
+    [
+      'Update the record called Bridge.',
+      'Which Bridge record should I update?',
+    ],
+    [
+      '¿Podrías actualizar el registro de Flores?',
+      '¿Cuál de los dos registros de Flores quieres actualizar?',
+    ],
+    ['How do I edit a record?', 'Open it, then choose Edit.'],
+    [
+      '¿Cómo puedo eliminar un registro?',
+      'Abre el registro y revisa sus acciones.',
+    ],
+    ['Which fields are on this form?', 'The fields are Name and Notes.'],
+    ['Give me a sample status string.', 'Example: `I saved the document.`'],
+    [
+      'What could a success message say?',
+      'For example, “The record was created.”',
+    ],
+  ])('preserves a question, how-to answer, or read answer for %s', async (request, reply) => {
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([() => say(reply)]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: reply });
+    expect(
+      (await viewMessages(out.threadId)).some(
+        (message) => message.content === reply,
+      ),
+    ).toBe(true);
+  });
 });

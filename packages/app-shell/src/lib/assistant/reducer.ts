@@ -280,19 +280,19 @@ export function createLocalizedReducer(
           else if (m.block === 'changes')
             items.push({ kind: 'changes', id: `m${seq}` });
           else if (m.role === 'assistant') {
-            if (m.content)
-              items.push({
-                kind: 'assistant',
-                id: `m${seq}`,
-                text: m.content,
-                streaming: false,
-              });
             if (m.noAppTools)
               items.push({
                 kind: 'note',
                 id: `m${seq}-outcome`,
                 tone: 'info',
                 text: NO_APP_TOOLS_NOTE,
+              });
+            if (m.content)
+              items.push({
+                kind: 'assistant',
+                id: `m${seq}`,
+                text: m.content,
+                streaming: false,
               });
           } else if (m.tool)
             items.push({

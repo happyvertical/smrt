@@ -737,3 +737,25 @@ it('settles matching calls out of order and ignores duplicated call and result f
   expect(new Set(tools.map(({ id }) => id)).size).toBe(3);
   expect(state.running).toBe(false);
 });
+
+it('puts the no-tool state before optional prose when reopening the thread', () => {
+  const reopened = reduce(initialState, {
+    type: 'loaded',
+    threadId: 'fixture-thread',
+    messages: [
+      { id: '1', seq: 1, role: 'user', content: 'How do I create a record?' },
+      {
+        id: '2',
+        seq: 2,
+        role: 'assistant',
+        content: 'Open the New form.',
+        noAppTools: true,
+      },
+    ],
+  });
+  expect(reopened.items.map(({ kind }) => kind)).toEqual([
+    'user',
+    'note',
+    'assistant',
+  ]);
+});

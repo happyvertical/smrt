@@ -53,6 +53,11 @@ import {
   ModelFailure,
   type ModelToolCall,
 } from './model.ts';
+import {
+  completedWriteClaim,
+  directMutationLanguage,
+  noWriteAnswer,
+} from './mutation-requests.ts';
 import { assistantMode, type ModeContext, STRUCTURAL_TOOLS } from './scope.ts';
 import {
   appendMessage,
@@ -332,6 +337,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   const { principal, thread, emit, signal } = options;
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   const hold = options.hold ?? holdForUser;
+  const mutationRequest = directMutationLanguage(options.text);
   let activeMs = 0;
   let tokens = 0;
 
@@ -803,28 +809,34 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     });
     // A generated record tool's preamble is not a receipt. Preserve only
     // the existing builder narration, whose changes still wait for review.
+    const noAppTools = !kept.length && !anyToolRan;
+    const unconfirmedWrite = mutationRequest ?? completedWriteClaim(safeAnswer);
     const content = kept.length
-      ? kept.every(({ name }) => STRUCTURAL_TOOLS.has(name))
+      ? !unconfirmedWrite &&
+        kept.every(({ name }) => STRUCTURAL_TOOLS.has(name))
         ? safeAnswer
         : ''
       : receipts.length
         ? receipts.join(' ')
-        : appLookupFailed && !appLookupSucceeded
-          ? 'The app lookup did not return a verified result.'
-          : safeAnswer;
+        : unconfirmedWrite
+          ? changedIn
+            ? ''
+            : noWriteAnswer(unconfirmedWrite, safeAnswer)
+          : appLookupFailed && !appLookupSucceeded
+            ? 'The app lookup did not return a verified result.'
+            : safeAnswer;
+    if (noAppTools) emit({ type: 'no_app_tools' });
     if (content) {
       const deltas =
         content === streamed && progress.length ? progress : [content];
       for (const delta of deltas) emit({ type: 'text', delta });
     }
-    const noAppTools = !kept.length && !anyToolRan;
     await appendMessage(thread, {
       role: 'assistant',
       content,
       ...(keptCalls.length ? { toolCalls: keptCalls } : {}),
       ...(noAppTools ? { meta: { noAppTools: true } } : {}),
     });
-    if (noAppTools) emit({ type: 'no_app_tools' });
     history.push({
       role: 'assistant',
       content,
