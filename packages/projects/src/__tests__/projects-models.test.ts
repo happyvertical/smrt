@@ -2996,6 +2996,42 @@ describe('smrt-projects models', () => {
           id: pausedAfterSaveBoard.id as string,
         });
         expect(reloadedPausedBoard?.projectId).toBe(owningProject.id);
+
+        // Ordinary save afterSave hook can still call board.sync() when lastSyncedAt is unset
+        const afterSaveSyncClient = projectClient({
+          getProject: vi.fn(async () => ({
+            title: 'Synced From AfterSave Hook',
+            description: 'hook sync succeeded',
+            owner: 'happyvertical',
+            url: 'https://github.com/orgs/happyvertical/projects/77',
+            statuses: [{ name: 'Todo' }],
+            fields: [],
+          })),
+        });
+        vi.mocked(getProject).mockResolvedValueOnce(afterSaveSyncClient);
+        const hookSyncBoard = new ProjectBoard({
+          db,
+          projectId: owningProject.id as string,
+          providerProjectId: 'aftersave-sync-board',
+          providerType: 'github',
+          tokenConfigKey: TOKEN_KEY,
+        });
+        await hookSyncBoard.initialize();
+        GlobalInterceptors.register({
+          name: 'test-board-aftersave-can-sync',
+          async afterSave(instance) {
+            if (instance === hookSyncBoard && !hookSyncBoard.lastSyncedAt) {
+              await hookSyncBoard.sync({ force: true });
+            }
+          },
+        });
+        try {
+          await hookSyncBoard.save();
+        } finally {
+          GlobalInterceptors.unregister('test-board-aftersave-can-sync');
+        }
+        expect(hookSyncBoard.title).toBe('Synced From AfterSave Hook');
+        expect(afterSaveSyncClient.getProject).toHaveBeenCalledTimes(1);
       } finally {
         GlobalInterceptors.unregister('test-board-first-save-owner-guards');
       }

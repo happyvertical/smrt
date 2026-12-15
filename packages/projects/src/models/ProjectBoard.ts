@@ -418,6 +418,11 @@ export class ProjectBoard extends SmrtObject {
    */
   private _client?: IProject;
   #binding?: { projectId: string; tenantId: string | null };
+  #activeSaveOwners: Array<{
+    projectId: string;
+    tenantId: string | null;
+    installed?: { projectId: string; tenantId: string | null };
+  }> = [];
 
   constructor(options: ProjectBoardOptions = {}) {
     super(options);
@@ -477,54 +482,62 @@ export class ProjectBoard extends SmrtObject {
 
   /** Persist board metadata only under the owning project's tenant. */
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    const expectedProjectId = this.projectId;
     const tenant = this.tenantId ?? getCurrentTenant()?.tenantId ?? null;
     this.assertBoardTenant(tenant);
     const { rows } = await this.db.query(
       'SELECT CAST(tenant_id AS VARCHAR) AS tenant_id FROM projects WHERE id = ?',
-      this.projectId,
+      expectedProjectId,
     );
     if (!rows.length || (rows[0].tenant_id ?? null) !== tenant) {
       throw new Error(
         'Project board requires an owning project in the same tenant.',
       );
     }
+    if (this.projectId !== expectedProjectId) {
+      throw new Error('A project board cannot change project or tenant.');
+    }
     this.tenantId = tenant;
-    const committedProjectId = this.projectId;
-    const committedTenantId = tenant;
-    const priorBinding = this.#binding;
     if (!this.isPersisted) {
       // An existing board keeps its owner even when a new board uses its key.
       this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
+    const attempt: {
+      projectId: string;
+      tenantId: string | null;
+      installed?: { projectId: string; tenantId: string | null };
+    } = {
+      projectId: expectedProjectId,
+      tenantId: tenant,
+    };
+    this.#activeSaveOwners.push(attempt);
     try {
-      await runWithPersistenceSaveGuard(
-        this,
-        (rowData) => {
-          if (
-            rowData.project_id !== committedProjectId ||
-            (rowData.tenant_id ?? null) !== committedTenantId
-          ) {
-            throw new Error('A project board cannot change project or tenant.');
-          }
-          if (!this.#binding) {
-            this.#binding = {
-              projectId: committedProjectId,
-              tenantId: committedTenantId,
-            };
-          }
-        },
-        () => super.save(options),
-      );
+      await super.save(options);
     } catch (error) {
-      if (!this.isPersisted) {
-        this.#binding = priorBinding;
+      if (
+        !this.isPersisted &&
+        attempt.installed &&
+        this.#binding === attempt.installed
+      ) {
+        this.#binding = undefined;
+      }
+      if (
+        error instanceof Error &&
+        error.cause instanceof Error &&
+        error.cause.message ===
+          'A project board cannot change project or tenant.'
+      ) {
+        throw error.cause;
       }
       throw error;
+    } finally {
+      const idx = this.#activeSaveOwners.lastIndexOf(attempt);
+      if (idx !== -1) this.#activeSaveOwners.splice(idx, 1);
     }
     if (this.isPersisted && !this.#binding) {
       this.#binding = {
-        projectId: committedProjectId,
-        tenantId: committedTenantId,
+        projectId: expectedProjectId,
+        tenantId: tenant,
       };
     }
     return this;
@@ -598,6 +611,33 @@ export class ProjectBoard extends SmrtObject {
   protected override normalizePersistenceData(
     data: Readonly<Record<string, unknown>>,
   ): Record<string, unknown> | undefined {
+    const rowProjectId = data.project_id;
+    const rowTenantId = (data.tenant_id ?? null) as string | null;
+    if (
+      this.#binding &&
+      (rowProjectId !== this.#binding.projectId ||
+        rowTenantId !== this.#binding.tenantId)
+    ) {
+      throw new Error('A project board cannot change project or tenant.');
+    }
+    const activeAttempt =
+      this.#activeSaveOwners[this.#activeSaveOwners.length - 1];
+    if (activeAttempt) {
+      if (
+        rowProjectId !== activeAttempt.projectId ||
+        rowTenantId !== activeAttempt.tenantId
+      ) {
+        throw new Error('A project board cannot change project or tenant.');
+      }
+      if (!this.#binding) {
+        const installed = {
+          projectId: activeAttempt.projectId,
+          tenantId: activeAttempt.tenantId,
+        };
+        this.#binding = installed;
+        activeAttempt.installed = installed;
+      }
+    }
     runActivePersistenceSaveGuards(this, data);
     return super.normalizePersistenceData(data);
   }

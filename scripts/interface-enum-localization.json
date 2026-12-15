@@ -5307,7 +5307,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectBoard",
       "field": "providerType",
       "sourcePath": "packages/projects/src/models/ProjectBoard.ts",
-      "sourceSha256": "e7489ff8fa5930737ee3c87ac26c61f37c5f143ebfa4bc42da2b400e0bbe24b0",
+      "sourceSha256": "611d54d4ec3613dd4ebedbd1608bb69f9e210ded13c3a5315eedc957ea63bfce",
       "values": [
         "github",
         "jira",
