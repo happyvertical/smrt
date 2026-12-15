@@ -575,6 +575,44 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
     });
   });
 
+  it('runs an admitted mounted operation once inside the host scope', async () => {
+    const context: OperationContext = {
+      tenantId,
+      actor: { type: 'user', id: randomUUID() },
+    };
+    const profileId = randomUUID();
+    const definition = inventoryStockRecipeSurface({
+      resolveActorProfileId: () => profileId,
+    });
+    const scopes: string[] = [];
+    const surface = await definition.create(
+      { database: async () => db, secretMasterKey: async () => null },
+      {
+        permit: ({ operation }) => operation.name === 'postReceipt',
+        async runScoped(call, run) {
+          expect(call.context).toEqual(context);
+          scopes.push(call.operation.name);
+          return run();
+        },
+        async around(_call, run) {
+          const result = await run();
+          await expect(Promise.resolve().then(run)).rejects.toMatchObject({
+            code: 'conflict',
+          });
+          return result;
+        },
+      },
+    );
+    const { actorProfileId: _actor, ...request } = input;
+    await expect(
+      surface.invoke('postReceipt', context, request),
+    ).resolves.toMatchObject({ movementId: expect.any(String) });
+    expect(scopes).toEqual(['postReceipt']);
+    await withTenant({ tenantId }, async () => {
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(1);
+    });
+  });
+
   it('joins the SDK transaction handle and rolls back the host and package writes together', async () => {
     const definition = inventoryStockRecipeSurface({
       resolveActorProfileId: () => randomUUID(),

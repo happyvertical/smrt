@@ -46,7 +46,7 @@ export interface InventoryStockSurfaceOptions
   extends InventoryStockRecipeOptions,
     Pick<
       OperationSurfaceOptions<InventoryStockOperationName>,
-      'permit' | 'around'
+      'permit' | 'around' | 'runScoped'
     > {
   database: () => DatabaseConfig | Promise<DatabaseConfig>;
 }
@@ -58,6 +58,7 @@ export function createInventoryStockSurface(
     operations: INVENTORY_STOCK_OPERATIONS,
     permit: options.permit,
     around: options.around,
+    runScoped: options.runScoped,
     async run(name, context, input) {
       const active = getCurrentTenant();
       if (
