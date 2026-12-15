@@ -1752,13 +1752,99 @@ it('persists owner-confirmed native recipes and excludes protected generic model
       })
     ).status,
   ).toBe(409);
-  const setupDecision = await setup({
-    ...setupInput,
-    action: 'approve',
-    revision: reviewed.revision,
-    digest: reviewed.digest,
-  });
+  const confirmSetup = ({
+    revision,
+    digest,
+  }: {
+    revision: number;
+    digest: string;
+  }) => setup({ ...setupInput, action: 'approve', revision, digest });
+  const languageRow = async () =>
+    (
+      await db.query(
+        'SELECT value FROM _smrt_language_preferences WHERE context = ?',
+        `${tenantId}/user/${owner.id}`,
+      )
+    ).rows;
+  const setupAudit = async () =>
+    (
+      await db.query(
+        "SELECT event FROM _smrt_cookbook_host_audit WHERE tenant_id = ? AND json_extract(event, '$.tool') = 'cookbook.native-setup'",
+        tenantId,
+      )
+    ).rows;
+
+  const membership = await (
+    await MembershipCollection.create({ db })
+  ).findByUserAndTenant(owner.id, tenantId);
+  const member = await (
+    await RoleCollection.create({ db })
+  ).findSystemRoleBySlug('member');
+  const ownerRoleId = membership?.roleId;
+  if (!membership || !member?.id || !ownerRoleId)
+    throw new Error('Setup test needs active owner and member roles');
+  membership.roleId = member.id;
+  await membership.save();
+  try {
+    // The original verified session still carries the former owner scopes.
+    expect((await confirmSetup(reviewed)).status).toBe(403);
+  } finally {
+    membership.roleId = ownerRoleId;
+    await membership.save();
+  }
+  expect(await languageRow()).toEqual([]);
+
+  await state.publishModels(
+    tenantId,
+    { ...nativeCookbook, recipes: cookbook.recipes },
+    reviewed.revision + 1,
+  );
+  expect((await confirmSetup(reviewed)).status).toBe(404);
+  await state.publishModels(tenantId, nativeCookbook, reviewed.revision + 2);
+  expect((await confirmSetup(reviewed)).status).toBe(409);
+  expect(await languageRow()).toEqual([]);
+
+  const auditReview = await setup({ ...setupInput, action: 'preview' });
+  expect(auditReview.status).toBe(200);
+  const auditProposal = await auditReview.json();
+  expect(await setupAudit()).toEqual([]);
+  // Abort audit only when the same SQLite transaction can see the package write.
+  await db.query(`
+    CREATE TRIGGER fail_native_setup_audit
+    BEFORE INSERT ON _smrt_cookbook_host_audit
+    WHEN json_extract(NEW.event, '$.tool') = 'cookbook.native-setup'
+      AND EXISTS (
+        SELECT 1 FROM _smrt_language_preferences
+        WHERE context = NEW.tenant_id || '/user/' || json_extract(NEW.event, '$.actor')
+      )
+    BEGIN SELECT RAISE(ABORT, 'setup fixture rejects audit'); END
+  `);
+  try {
+    const rejected = await confirmSetup(auditProposal);
+    expect(rejected.status).toBe(503);
+    expect(await rejected.json()).toEqual({ code: 'setup_unavailable' });
+  } finally {
+    await db.query('DROP TRIGGER fail_native_setup_audit');
+  }
+  expect(await languageRow()).toEqual([]);
+  expect(await setupAudit()).toEqual([]);
+
+  await host.shutdown();
+  host = configure('1.0.0');
+  await host.init();
+  expect(await languageRow()).toEqual([]);
+  expect(await setupAudit()).toEqual([]);
+  expect((await rest()).status).toBe(404);
+  expect((await confirmSetup(auditProposal)).status).toBe(409);
+
+  const retryReview = await setup({ ...setupInput, action: 'preview' });
+  expect(retryReview.status).toBe(200);
+  const setupDecision = await confirmSetup(await retryReview.json());
   expect(setupDecision.status, await setupDecision.text()).toBe(200);
+  expect(await languageRow()).toEqual([
+    { value: JSON.stringify({ defaultLocale: 'en', enabledLocales: ['en'] }) },
+  ]);
+  expect(await setupAudit()).toHaveLength(1);
   expect((await rest()).status).toBe(404);
   const preapprovalTools = (await mcp()).body.result.tools as {
     name: string;
