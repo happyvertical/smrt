@@ -2097,6 +2097,82 @@ The service applies `maxTenants`, resolves the global owner role, and inserts
 the tenant and membership with the supplied IDs. A collision aborts
 provisioning. Keep these IDs under server control.
 
+## Consent records (#6006)
+
+`ConsentRecordService` records versioned legal acceptance (terms, privacy
+policy, guardian consent) and revocable per-feature choices (for example AI
+processing of children's work) in an append-only, tenant-scoped
+`ConsentRecord` table (`users_consent_records`). The model is closed to
+generated REST, CLI and MCP; rows are written only by trusted host code. Consumers get
+the table through the package manifest: run `smrt app build` and your normal
+`db:migrate`.
+
+```ts
+import {
+  ConsentRecordService,
+  retryConsentSequenceConflict,
+} from '@happyvertical/smrt-users';
+
+// Wrap the WHOLE transaction: on a sequence conflict it rolls back and reruns.
+await retryConsentSequenceConflict(() =>
+  db.transaction(async (tx) => {
+    const user = await createOrJoinAccount(tx);
+    const consent = ConsentRecordService.create({ db: tx, transaction: 'caller' });
+    await consent.recordDocuments(
+      ['terms', 'privacy', 'guardian-consent'].map((documentId) => ({
+        tenantId: user.tenantId,
+        userId: user.id,
+        documentId,
+        version: LEGAL_VERSIONS[documentId], // server-chosen, never from the browser
+        source: 'invitation',
+      })),
+    );
+    await consent.recordFeature({
+      tenantId: user.tenantId,
+      userId: user.id,
+      featureId: 'ai-marking',
+      version: LEGAL_VERSIONS.aiMarking,
+      value: 'granted', // or 'declined'
+      source: 'invitation',
+    });
+  }),
+);
+
+// Gate: has this user accepted the current version?
+const { accepted } = await consent.documentAcceptance({
+  tenantId, userId, documentId: 'terms', version: LEGAL_VERSIONS.terms,
+});
+// Feature: later changes append a row; history is kept.
+await consent.isFeatureGranted({ tenantId, featureId: 'ai-marking' });
+```
+
+- **Subjects.** A `document` record is one user's answer to one document;
+  the latest row per `(tenant, user, document)` is in force. A `feature` record
+  is the tenant's choice, made by `userId`; the latest row per
+  `(tenant, feature)` is in force. Document values are `accepted`, `declined`,
+  `revoked`; feature values are `granted`, `declined`, `revoked`. No row means
+  the subject was never answered; the host decides what that means.
+- **Server-chosen fields.** `version`, `source`, `tenantId` and `userId` come
+  from trusted host code, never a request. `recordedAt` is set by the service.
+  `textHash` is an optional hash of the exact text shown.
+- **Immutable.** Updating or deleting a saved row throws. Change a choice by
+  appending another row.
+- **Sequence.** Each `(tenantId, subjectKey)` has a monotonic `sequence`
+  from 1, enforced by a unique index. Two concurrent appends to one subject
+  make the second fail with a unique violation; the failed transaction has
+  rolled back, so rerun the whole transaction with
+  `retryConsentSequenceConflict(work, attempts = 3)`. `isConsentSequenceConflict`
+  is the matching predicate. Retrying only the append inside a failed
+  PostgreSQL transaction cannot work.
+- **Caller-owned transaction.** `create({ db, transaction: 'caller' })` binds
+  the host executor, as `TenantInvitationService` does. The service never opens,
+  commits or nests a transaction, so appends commit or roll back with the
+  account creation. Every call names its `tenantId`; a different active tenant
+  context fails with `CONSENT_TENANT_MISMATCH`, and reads never cross tenants.
+- **Reads.** `latestForDocument`, `documentAcceptance` (true only when the
+  latest row is `accepted` for exactly the asked version), `latestForFeature`,
+  `isFeatureGranted`, `documentHistory`, `featureHistory`.
+
 ## Dependencies
 
 - `@happyvertical/smrt-core` -- ORM, `@smrt()` decorator, SmrtObject/SmrtCollection
