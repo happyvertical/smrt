@@ -92,3 +92,15 @@ ledger-backed Draft headers in the same app and tenant. Legacy number
 reservations and statuses such as Sent or Paid retain their existing values.
 Only the Issue action sets the official status through record writes. Older
 choice definitions support filtering Issued without adding it to record forms.
+
+Ordinary transaction line writes resolve the stored and proposed parent under
+the same lock and transaction as the write. A caller needs the action grant
+for the line and read access to the exact parent. Issued and adopted number
+reservations are immutable. For invoice and purchase-order parents, an
+explicit non-draft status also closes ordinary line edits. Stock-backed sales
+use their persisted posted total. Legacy drafts without a mapped status
+continue to use the applicable ledger or posting check.
+
+Use the parent-specific entry for a new transaction line. Delete proposals
+check that a known transaction record is editable before asking for approval.
+The approved write repeats the check against the current parent.

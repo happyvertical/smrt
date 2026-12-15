@@ -101,6 +101,44 @@ export function isOfficialDocumentBinding(
   return binding.kind === 'invoice' || binding.kind === 'purchase-order';
 }
 
+/** Exact transaction parent roles, including older definitions with sale posting alone. */
+export function transactionLineParents(
+  def: Pick<AppDefinition, 'transactions' | 'salePosting'>,
+  model: string,
+) {
+  const parents = (def.transactions ?? [])
+    .filter((binding) => binding.lines.model === model)
+    .map((binding) => ({
+      model: binding.model,
+      field: binding.lines.parentField,
+      status: isOfficialDocumentBinding(binding)
+        ? binding.header.status
+        : undefined,
+    }));
+  const posting = def.salePosting;
+  if (
+    posting?.line.model === model &&
+    !parents.some(
+      ({ model, field }) =>
+        model === posting.sale.model && field === posting.line.sale,
+    )
+  )
+    parents.push({
+      model: posting.sale.model,
+      field: posting.line.sale,
+      status: undefined,
+    });
+  return parents;
+}
+
+export function hasTransactionMutationGuard(def: AppDefinition, model: string) {
+  return (
+    def.salePosting?.sale.model === model ||
+    transactionLineParents(def, model).length > 0 ||
+    (def.transactions ?? []).some((binding) => binding.model === model)
+  );
+}
+
 /** A visible child field that stores the ID of a declared app model. */
 export function relatedParentModel(
   def: AppDefinition,

@@ -86,14 +86,28 @@ it.each([
   const issue = (id: string, input: Awaited<ReturnType<typeof review>>) =>
     host.issueDocument(owner(), 'Invoice', id, input);
   try {
+    const importedParent = randomUUID();
+    const importedLine = randomUUID();
     await host.execute(
       owner(),
       {
         type: 'importTemplate',
-        data: { format: 1, definition: template },
+        data: {
+          format: 1,
+          definition: template,
+          records: {
+            InvoiceLine: [{ id: importedLine, ...line(importedParent) }],
+            Invoice: [{ id: importedParent, status: 'Draft' }],
+          },
+        },
       },
       approved,
     );
+    expect(await host.get(owner(), 'InvoiceLine', importedLine)).toMatchObject({
+      document: importedParent,
+    });
+    await host.remove(owner(), 'InvoiceLine', importedLine);
+    await host.remove(owner(), 'Invoice', importedParent);
     await host.execute(
       owner(),
       {
@@ -120,9 +134,46 @@ it.each([
       (await host.create(owner(), 'Invoice', header(customer.id))).id,
     );
     await host.create(owner(), 'InvoiceLine', line(settled));
+    await host.update(owner(), 'Invoice', settled, { status: 'Sent' });
+    // Approving a bulk load does not permit combining editable and non-draft
+    // parents. No row or journal entry is saved when validation fails.
+    await expect(
+      host.execute(
+        owner(),
+        {
+          type: 'loadRecords',
+          model: 'InvoiceLine',
+          mode: 'insert',
+          rows: [
+            line(first, 'Must not persist'),
+            line(settled, 'Locked parent'),
+          ],
+        },
+        approved,
+      ),
+    ).rejects.toThrow(/Only draft documents/);
+    expect(await host.list(owner(), 'InvoiceLine')).toHaveLength(2);
+    await host.update(owner(), 'Invoice', settled, { status: 'Draft' });
     const originalRequest = await review(first);
     const invoice = await issue(first, originalRequest);
     await issue(settled, await review(settled));
+
+    const candidate = line(randomUUID());
+    await expect(rest('POST', 'invoice_lines', candidate)).rejects.toThrow(
+      /parent is unavailable/,
+    );
+    await expect(tool('invoiceline_create', candidate)).rejects.toThrow(
+      /parent is unavailable/,
+    );
+    await expect(
+      host.rest(owner(), {
+        method: 'DELETE',
+        url: `/api/invoice_lines/${firstLine}`,
+      }),
+    ).rejects.toMatchObject({ code: 'refused' });
+    await expect(
+      host.callAppTool(owner(), 'invoice_delete', { id: first }),
+    ).rejects.toMatchObject({ code: 'refused' });
 
     const copiedNumber = ` ${invoice.officialNumber.toLowerCase()} `;
     await expect(
@@ -185,6 +236,83 @@ it.each([
       isError: false,
       structuredContent: { terms: 'Net 15' },
     });
+    const childPermissions = ['get', 'create', 'update'].map((action) =>
+      slugFor(host.def, 'InvoiceLine', action),
+    );
+    const lineStaff = (permissions: string[], tenantId = host.tenantId) =>
+      enginePrincipal({
+        kind: 'user',
+        userId: randomUUID(),
+        tenantId,
+        permissions,
+      });
+    const authorized = lineStaff([
+      ...childPermissions,
+      slugFor(host.def, 'Invoice', 'get'),
+    ]);
+    const childOnly = lineStaff(childPermissions);
+    await expect(
+      host.checkTransactionParentForCreate(
+        authorized,
+        'InvoiceLine',
+        'document',
+        draft,
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      host.checkTransactionParentForCreate(
+        childOnly,
+        'InvoiceLine',
+        'document',
+        draft,
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      host.callAppTool(childOnly, 'invoiceline_create', line(draft)),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      host.callAppTool(
+        lineStaff(
+          [...childPermissions, slugFor(host.def, 'Invoice', 'get')],
+          randomUUID(),
+        ),
+        'invoiceline_create',
+        line(draft),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    const staffLine = await host.callAppTool(
+      authorized,
+      'invoiceline_create',
+      line(draft, 'Authorized'),
+    );
+    expect(staffLine.isError).toBe(false);
+    const staffLineId = (staffLine.structuredContent as { id: string }).id;
+    await expect(
+      host.checkTransactionLineParents(authorized, 'InvoiceLine', staffLineId),
+    ).resolves.toBeUndefined();
+    await expect(
+      host.checkTransactionLineParents(childOnly, 'InvoiceLine', staffLineId),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      host.update(childOnly, 'InvoiceLine', staffLineId, {
+        description: 'Denied',
+      }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      host.update(authorized, 'InvoiceLine', staffLineId, {
+        document: first,
+        description: 'Denied',
+      }),
+    ).rejects.toMatchObject({ code: 'refused' });
+    expect(await host.get(owner(), 'InvoiceLine', staffLineId)).toMatchObject({
+      document: draft,
+      description: 'Authorized',
+    });
+    await expect(
+      host.callAppTool(owner(), 'invoiceline_delete', { id: staffLineId }),
+    ).rejects.toMatchObject({ code: 'approval_required' });
+    await host.remove(owner(), 'InvoiceLine', staffLineId);
+
     const createdLine = await tool('invoiceline_create', line(draft));
     expect(createdLine).toMatchObject({
       isError: false,

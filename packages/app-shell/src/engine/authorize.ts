@@ -177,14 +177,17 @@ export function authorizeOp(
       break;
     case 'get':
     case 'getSalePostingState':
+    case 'checkTransactionLineParents':
       need(def, p, args[0], 'get');
       break;
+    case 'checkTransactionParentForCreate':
     case 'create':
       need(def, p, args[0], 'create');
       break;
     case 'update':
       need(def, p, args[0], 'update');
       break;
+    case 'checkRecordDelete':
     case 'remove':
       need(def, p, args[0], 'delete');
       break;

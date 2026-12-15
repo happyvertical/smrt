@@ -138,6 +138,70 @@ it.skipIf(!onPglite)(
 );
 
 describe.skipIf(onPglite)('local sale posting', () => {
+  it('checks generated child mutations and approval eligibility against the same sale as posting', async () => {
+    const product = await createProduct(10);
+    const old = await makeDraft([[product, 1, 400]]);
+    const other = await makeDraft([[product, 1, 400]]);
+    const [lineId] = old.lines;
+    const remove = (id: string, approved?: boolean) =>
+      host.rest(
+        owner(),
+        { method: 'DELETE', url: `/api/sale_lines/${id}` },
+        { approved },
+      );
+    await expect(remove(lineId)).rejects.toMatchObject({
+      code: 'approval_required',
+    });
+    await expect(host.postSale(owner(), old.sale)).resolves.toMatchObject({
+      gross: 400,
+      alreadyPosted: false,
+    });
+    await expect(remove(lineId)).rejects.toMatchObject({
+      code: 'refused',
+      message: expect.stringMatching(/Posted sale/),
+    });
+    await expect(remove(lineId, true)).resolves.toMatchObject({ status: 409 });
+    await expect(
+      host.callAppTool(owner(), 'sale_delete', { id: old.sale }),
+    ).rejects.toMatchObject({ code: 'refused' });
+    await expect(
+      host.callAppTool(owner(), 'saleline_update', {
+        id: lineId,
+        sale: other.sale,
+      }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: 'refused' } },
+    });
+    await expect(
+      host.callAppTool(owner(), 'saleline_update', {
+        id: other.lines[0],
+        sale: old.sale,
+      }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { error: { code: 'refused' } },
+    });
+    const [post, mutation] = await Promise.allSettled([
+      host.postSale(owner(), other.sale),
+      host.rest(owner(), {
+        method: 'PATCH',
+        url: `/api/sale_lines/${other.lines[0]}`,
+        body: JSON.stringify({ quantity: 2 }),
+      }),
+    ]);
+    expect(post.status).toBe('fulfilled');
+    expect(mutation.status).toBe('fulfilled');
+    if (mutation.status !== 'fulfilled') throw mutation.reason;
+    expect([200, 409]).toContain(mutation.value.status);
+    const gross = mutation.value.status === 200 ? 800 : 400;
+    await expect(host.postSale(owner(), other.sale)).resolves.toMatchObject({
+      gross,
+      alreadyPosted: true,
+    });
+    expect(await stock(product)).toBe(gross === 800 ? 7 : 8);
+  });
+
   it('posts a saved sale of two different products, combines duplicate lines, and reopens safely', async () => {
     const a = await createProduct(10);
     const b = await createProduct(6);

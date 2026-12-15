@@ -71,10 +71,12 @@ import {
   snapshotDocument,
 } from './runtime-document-operations.ts';
 import {
+  hasTransactionMutationGuard,
   ISSUED_DOCUMENT_STATUS,
   isOfficialDocumentBinding,
   issuedStatusField,
   relatedParentModel,
+  transactionLineParents,
 } from './transaction-document.ts';
 import type {
   CreateInvoiceDraftRequest,
@@ -177,6 +179,7 @@ import {
   DESKTOP_TENANT,
   type EnginePrincipal,
   holds,
+  mintSystemPrincipal,
   OWNER_SLUG,
 } from './principal.ts';
 import { searchModelRecords } from './record-search.ts';
@@ -956,7 +959,18 @@ export class AppRuntime {
     if ('table' in step)
       for (const [name, def] of Object.entries(this.def.models))
         if (tableFor(name, def) === step.table) models.add(name);
+    await this.lockTransactionMutations(tx, models);
     await this.guardOpaqueDocumentMutations(tx, models);
+    if (
+      (step.op === 'mergeRecords' || step.op === 'extractModel') &&
+      [...models].some(
+        (model) => transactionLineParents(this.def, model).length,
+      )
+    )
+      throw new EngineError(
+        'Write transaction lines with their exact parent.',
+        'refused',
+      );
     switch (step.op) {
       case 'appendWorkbookSales':
         if (this.database.kind !== 'sqlite')
@@ -991,7 +1005,19 @@ export class AppRuntime {
         else await undoExtract(this.def, tx, step.command, m.version);
         done.push(`-- ${up ? 'extract' : 'undo extract'} model`);
         break;
-      case 'loadRecords':
+      case 'loadRecords': {
+        const model = step.command.model;
+        const parents = transactionLineParents(this.def, model);
+        const checked = new Set<string>();
+        // The owner-approved structural change runs in the private boot lane.
+        // Ordinary worker calls always keep the initiating actor.
+        const principal = mintSystemPrincipal(this.tenantId);
+        const parentFields = (row: Row | undefined | null) =>
+          row
+            ? Object.fromEntries(
+                parents.map(({ field }) => [field, row[snake(field)]]),
+              )
+            : undefined;
         if (up)
           await applyLoad(
             this.def,
@@ -1006,13 +1032,37 @@ export class AppRuntime {
               ? { typeId: await this.personType(tx), ...this.tenantStamp() }
               : this.tenantStamp(),
             step.maxUpdates,
+            parents.length
+              ? (before, data) =>
+                  this.guardTransactionParents(
+                    tx,
+                    parents,
+                    parentFields(before),
+                    data,
+                    checked,
+                    principal,
+                  )
+              : undefined,
           );
         else {
           await assertCanUndoRows(this.def, tx, m.version);
-          await undoRows(this.def, tx, m.version);
+          await undoRows(this.def, tx, m.version, {
+            checkWrite: parents.length
+              ? (_, before, after) =>
+                  this.guardTransactionParents(
+                    tx,
+                    parents,
+                    parentFields(before),
+                    parentFields(after),
+                    checked,
+                    principal,
+                  )
+              : undefined,
+          });
         }
         done.push(`-- ${up ? 'load' : 'undo load'} records`);
         break;
+      }
       case 'calculation': {
         const clearing =
           !!step.from?.calculated && !!step.to && !step.to.calculated;
@@ -1559,12 +1609,24 @@ export class AppRuntime {
       }
     };
     let r: Awaited<ReturnType<typeof dispatch>>;
-    if (writes && target && this.documentBindings(target.model).length) {
+    if (
+      writes &&
+      target &&
+      hasTransactionMutationGuard(this.def, target.model)
+    ) {
       if (['create', 'update', 'delete'].includes(target.action)) {
         r = await this.generatedDocumentWrite(
           target.model,
           dispatch,
           (result) => !!result.isError,
+          false,
+          (error) => ({
+            isError: true,
+            content: [{ type: 'text', text: error.message }],
+            structuredContent: {
+              error: { code: error.code, message: error.message },
+            },
+          }),
         );
       } else {
         // Named methods use runMethod's own transaction and per-row write
@@ -1632,7 +1694,7 @@ export class AppRuntime {
         ([model, definition]) => routeFor(model, definition) === route,
       );
     const protectedModel =
-      target && this.documentBindings(target[0]).length > 0;
+      target && hasTransactionMutationGuard(this.def, target[0]);
     const arrayCount =
       method === 'POST' && (this.caps || protectedModel)
         ? this.arrayRestCount(req.body)
@@ -1693,6 +1755,27 @@ export class AppRuntime {
         dispatch,
         (result) => !result.ok,
         arrayCount !== undefined,
+        (error) => {
+          if (error.code === 'forbidden')
+            meter = {
+              tenantId: null,
+              callerKind: caller.kind,
+              limited: false,
+              refused: 'forbidden',
+            };
+          return new Response(
+            JSON.stringify({ error: error.message, code: error.code }),
+            {
+              status:
+                error.code === 'forbidden'
+                  ? 403
+                  : error.code === 'invalid'
+                    ? 400
+                    : 409,
+              headers: { 'content-type': 'application/json' },
+            },
+          );
+        },
       );
     } else {
       r =
@@ -2066,6 +2149,7 @@ export class AppRuntime {
     dispatch: (db: Handle) => Promise<T>,
     failed: (result: T) => boolean,
     opaque = false,
+    refusalResponse?: (error: EngineError) => T,
   ): Promise<T> {
     class RejectedDispatch extends Error {
       readonly result: T;
@@ -2078,13 +2162,17 @@ export class AppRuntime {
     try {
       return await this.documentWrite(async (tx) =>
         withCallerOwnedDatabaseTransaction(tx, async () => {
-          // Acquire before core loads the record. An update cannot read a row
-          // before issue and then save its stale instance after issue commits.
-          await lockDocumentIssuance(tx, this.documentScope());
-          if (opaque)
-            await assertDocumentModelsMutable(tx, this.documentScope(), [
-              model,
-            ]);
+          // Acquire before core loads the record so dispatch cannot save
+          // an earlier parent assignment after the parent changes.
+          await this.lockTransactionMutations(tx, [model]);
+          if (opaque) {
+            await this.guardOpaqueDocumentMutations(tx, [model]);
+            if (transactionLineParents(this.def, model).length)
+              throw new EngineError(
+                'Write transaction lines with their exact parent.',
+                'refused',
+              );
+          }
           let refusal: unknown;
           const result = await generatedDocumentMutation.run(
             async (instance, qualifiedName, saves) => {
@@ -2097,12 +2185,15 @@ export class AppRuntime {
                     'The generated document write escaped its target transaction.',
                     'refused',
                   );
-                await this.guardBoundDocument(
+                await this.guardTransactionMutation(
                   tx,
                   model,
                   instance.id ?? undefined,
                   saves ? (instance as unknown as Row) : undefined,
-                  true,
+                  {
+                    lockHeld: true,
+                    expectsRow: instance.isPersisted || !saves,
+                  },
                 );
               } catch (error) {
                 refusal = error;
@@ -2118,7 +2209,15 @@ export class AppRuntime {
           // Core catches dispatch exceptions to form a wire response. Re-raise
           // guard failures and roll back other error responses before returning
           // their original status and payload.
-          if (refusal !== undefined) throw refusal;
+          if (refusal !== undefined) {
+            if (
+              refusalResponse &&
+              refusal instanceof EngineError &&
+              !this.documentBindings(model).length
+            )
+              throw new RejectedDispatch(refusalResponse(refusal));
+            throw refusal;
+          }
           if (failed(result)) throw new RejectedDispatch(result);
           return result;
         }),
@@ -2138,25 +2237,49 @@ export class AppRuntime {
     );
   }
 
-  private async guardBoundDocument(
+  private transactionNeedsIssuanceLock(model: string): boolean {
+    return (
+      this.documentBindings(model).length > 0 ||
+      transactionLineParents(this.def, model).some(
+        (parent) => this.documentBindings(parent.model).length > 0,
+      )
+    );
+  }
+
+  private async lockTransactionMutations(db: Handle, models: Iterable<string>) {
+    const guarded = [...models].filter((model) =>
+      hasTransactionMutationGuard(this.def, model),
+    );
+    if (!guarded.length) return;
+    // SQLite uses its shared worker writer queue. On PostgreSQL, avoid
+    // row-locking SELECTs, which would require UPDATE access on the parent.
+    // Lock the schema's normal transaction writes before any ledger lock.
+    if (this.database.kind !== 'sqlite')
+      await db.query('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
+        'smrt-transaction-mutation',
+        this.database.schema,
+      ]);
+    if (guarded.some((model) => this.transactionNeedsIssuanceLock(model)))
+      await lockDocumentIssuance(db, this.documentScope());
+  }
+
+  private async guardTransactionMutation(
     db: Handle,
     model: string,
     id: string | undefined,
     data?: Row,
-    locked = false,
+    options: { lockHeld?: boolean; expectsRow?: boolean } = {},
   ) {
     const bindings = this.documentBindings(model);
-    if (!bindings.length) return;
+    if (!hasTransactionMutationGuard(this.def, model)) return;
     const scope = this.documentScope();
-    if (!locked) await lockDocumentIssuance(db, scope);
+    if (!options.lockHeld) await this.lockTransactionMutations(db, [model]);
     const records = id ? [{ model, recordId: id }] : [];
-    const lineBindings = bindings.filter(
-      (binding) => binding.lines.model === model,
-    );
+    const parents = transactionLineParents(this.def, model);
     const status = issuedStatusField(this.def, model);
     const reference = this.documentReferenceInput(model, data);
     const before =
-      id && (lineBindings.length || (status && data) || reference)
+      id && (parents.length || (status && data) || reference)
         ? await (await this.collection<SmrtObject & Row>(model, db)).get(
             { id },
             {
@@ -2164,15 +2287,25 @@ export class AppRuntime {
             },
           )
         : undefined;
+    if (parents.length && options.expectsRow && !before)
+      throw new EngineError(
+        'The transaction line is unavailable.',
+        'not_found',
+      );
     if (status && data && data[status] !== before?.[status])
       this.assertWritableDocumentStatus(model, data[status]);
-    for (const binding of lineBindings) {
-      const field = binding.lines.parentField;
-      for (const value of new Set([before?.[field], data?.[field]]))
-        if (typeof value === 'string' && value)
-          records.push({ model: binding.model, recordId: value });
+    await this.guardTransactionParents(db, parents, before, data);
+    if (bindings.length) await assertDocumentRecordsMutable(db, scope, records);
+    const sale = this.def.salePosting?.sale;
+    if (sale?.model === model) {
+      if (id) await this.assertUnpostedSale(db, sale, id);
+      if (
+        data &&
+        (data[sale.gross] != null ||
+          (data[sale.request] != null && data[sale.request] !== ''))
+      )
+        throw new EngineError('Posted sale fields are read-only.', 'refused');
     }
-    await assertDocumentRecordsMutable(db, scope, records);
     if (
       reference &&
       reference.value !== before?.[reference.field] &&
@@ -2187,6 +2320,146 @@ export class AppRuntime {
         'That document number is already reserved.',
         'refused',
       );
+  }
+
+  private async assertUnpostedSale(
+    db: Handle,
+    sale: NonNullable<AppDefinition['salePosting']>['sale'],
+    id: string,
+  ) {
+    const head = await readSaleHead(db, sale, id);
+    if (head && head.gross !== null)
+      throw new EngineError('Posted sale records are read-only.', 'refused');
+  }
+
+  private async guardTransactionParents(
+    db: Handle,
+    parents: ReturnType<typeof transactionLineParents>,
+    before: Row | null | undefined,
+    data: Row | undefined,
+    checked = new Set<string>(),
+    principal = currentOpPrincipal(),
+  ) {
+    if (!parents.length) return;
+    const links = (row: Row | undefined) => {
+      const selected = parents.flatMap((parent) => {
+        const value = row?.[parent.field];
+        if (value == null || value === '') return [];
+        if (!transactionSegment(value))
+          throw new EngineError(
+            'Select a valid transaction parent.',
+            'refused',
+          );
+        return [{ ...parent, id: value }];
+      });
+      if (selected.length !== 1)
+        throw new EngineError(
+          'Select one available transaction parent.',
+          'refused',
+        );
+      return selected;
+    };
+    const previous = before ? links(before) : [];
+    const next = data
+      ? links(
+          Object.fromEntries(
+            parents.map(({ field }) => [
+              field,
+              Object.hasOwn(data, field) ? data[field] : before?.[field],
+            ]),
+          ),
+        )
+      : [];
+    for (const parent of [...previous, ...next]) {
+      const key = JSON.stringify([parent.model, parent.field, parent.id]);
+      if (checked.has(key)) continue;
+      await this.assertEditableTransactionParent(db, parent, principal);
+      checked.add(key);
+    }
+  }
+
+  private async assertEditableTransactionParent(
+    db: Handle,
+    parent: ReturnType<typeof transactionLineParents>[number] & { id: string },
+    principal: EnginePrincipal,
+  ) {
+    if (!holds(principal, slugFor(this.def, parent.model, 'get')))
+      throw new PermissionDeniedError('The transaction parent is unavailable.');
+    // PostgreSQL IDs are UUIDs. Reject invalid inputs consistently before
+    // asking PostgreSQL to compare a UUID column.
+    if (
+      this.database.kind !== 'sqlite' &&
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
+        parent.id,
+      )
+    )
+      throw new EngineError(
+        'The transaction parent is unavailable.',
+        'refused',
+      );
+    const row = await (
+      await this.collection<SmrtObject & Row>(parent.model, db)
+    ).get({ id: parent.id }, { cache: false });
+    if (!row || row.id !== parent.id)
+      throw new EngineError(
+        'The transaction parent is unavailable.',
+        'refused',
+      );
+    const sale = this.def.salePosting?.sale;
+    if (sale?.model === parent.model)
+      await this.assertUnpostedSale(db, sale, parent.id);
+    if (this.documentBindings(parent.model).length)
+      await assertDocumentRecordsMutable(db, this.documentScope(), [
+        { model: parent.model, recordId: parent.id },
+      ]);
+    const status = parent.status ? row[parent.status] : undefined;
+    if (
+      typeof status === 'string' &&
+      status.trim() &&
+      status.trim().toLowerCase() !== 'draft'
+    )
+      throw new EngineError(
+        'Only draft documents can change their lines.',
+        'refused',
+      );
+  }
+
+  async checkTransactionParentForCreate(
+    model: string,
+    field: string,
+    id: string,
+  ) {
+    const parents = transactionLineParents(this.def, model);
+    if (
+      !transactionSegment(id) ||
+      !parents.some((parent) => parent.field === field)
+    )
+      throw new EngineError('Select a valid transaction parent.', 'refused');
+    await this.documentWrite((tx) =>
+      this.guardTransactionMutation(tx, model, undefined, { [field]: id }),
+    );
+  }
+
+  async checkTransactionLineParents(model: string, id: string) {
+    if (!transactionLineParents(this.def, model).length)
+      throw new EngineError('The transaction line is unavailable.', 'refused');
+    await this.checkRecordDelete(model, id, true);
+  }
+
+  async checkRecordDelete(model: string, id: string, exact: boolean) {
+    await this.documentWrite(async (tx) => {
+      await this.lockTransactionMutations(tx, [model]);
+      const row = await (await this.collection(model, tx)).get(
+        exact ? { id } : id,
+        { cache: false },
+      );
+      if (!row || !transactionSegment(row.id))
+        throw new EngineError('The record is unavailable.', 'not_found');
+      await this.guardTransactionMutation(tx, model, row.id, undefined, {
+        lockHeld: true,
+        expectsRow: true,
+      });
+    });
   }
 
   private documentReferenceInput(model: string, data: Row | undefined) {
@@ -2229,12 +2502,12 @@ export class AppRuntime {
     opts: { id?: string; refs?: boolean; capChecked?: boolean } = {},
     db: Handle = this.db,
   ): Promise<Row> {
-    if (this.documentBindings(model).length && db === this.db)
+    if (hasTransactionMutationGuard(this.def, model) && db === this.db)
       return this.documentWrite(
         (tx) => this.create(model, data, opts, tx),
         opts.capChecked,
       );
-    await this.guardBoundDocument(db, model, opts.id, data);
+    await this.guardTransactionMutation(db, model, opts.id, data);
     const base = await this.coerce(model, data, true, opts.refs !== false, db);
     if (recipeModelFor(model, this.def.models[model]))
       base.typeId = await this.personType(db);
@@ -2283,6 +2556,10 @@ export class AppRuntime {
     if (caller.kind !== 'guest')
       throw new PermissionDeniedError('guestCreate is for guest callers only');
     const md = this.modelDef(model);
+    if (transactionLineParents(this.def, model).length)
+      throw new PermissionDeniedError(
+        'Guest access cannot create transaction lines.',
+      );
     if (md.extends || recipeModelFor(model, md))
       throw new PermissionDeniedError('guest access denied');
     const table = tableFor(model, md);
@@ -2425,10 +2702,10 @@ export class AppRuntime {
     data: Row,
     db: Handle = this.db,
   ): Promise<Row> {
-    if (this.documentBindings(model).length && db === this.db)
+    if (hasTransactionMutationGuard(this.def, model) && db === this.db)
       return this.documentWrite((tx) => this.update(model, id, data, tx));
-    const bound = this.documentBindings(model).length > 0;
-    if (bound) await lockDocumentIssuance(db, this.documentScope());
+    const bound = hasTransactionMutationGuard(this.def, model);
+    if (bound) await this.lockTransactionMutations(db, [model]);
     const obj = await (await this.collection<SmrtObject & Row>(model, db)).get(
       id,
       { cache: false },
@@ -2437,7 +2714,10 @@ export class AppRuntime {
     if (bound) {
       if (!transactionSegment(obj.id))
         throw new AppError('The document record identifier is unavailable.');
-      await this.guardBoundDocument(db, model, obj.id, data, true);
+      await this.guardTransactionMutation(db, model, obj.id, data, {
+        lockHeld: true,
+        expectsRow: true,
+      });
     }
     const base = await this.coerce(model, data, false, true, db, id);
     for (const [k, v] of Object.entries(base)) obj[k] = v;
@@ -2452,11 +2732,11 @@ export class AppRuntime {
     id: string,
     db: Handle = this.db,
   ): Promise<{ deleted: string }> {
-    if (this.documentBindings(model).length && db === this.db)
+    if (hasTransactionMutationGuard(this.def, model) && db === this.db)
       return this.documentWrite((tx) => this.remove(model, id, tx));
     const del = async () => {
-      const bound = this.documentBindings(model).length > 0;
-      if (bound) await lockDocumentIssuance(db, this.documentScope());
+      const bound = hasTransactionMutationGuard(this.def, model);
+      if (bound) await this.lockTransactionMutations(db, [model]);
       const obj = await (await this.collection(model, db)).get(id, {
         cache: false,
       });
@@ -2464,7 +2744,10 @@ export class AppRuntime {
       if (bound) {
         if (!transactionSegment(obj.id))
           throw new AppError('The document record identifier is unavailable.');
-        await this.guardBoundDocument(db, model, obj.id, undefined, true);
+        await this.guardTransactionMutation(db, model, obj.id, undefined, {
+          lockHeld: true,
+          expectsRow: true,
+        });
       }
       await obj.delete();
       if (db === this.db) this.caps?.noteRemoved(model);
@@ -2478,36 +2761,97 @@ export class AppRuntime {
 
   /** Create records of a template with their ids (references stay valid). */
   async importRecords(records: Record<string, Row[]>) {
-    for (const model of Object.keys(records)) this.modelDef(model);
-    const body = async () => {
-      let n = 0;
+    const models = Object.keys(records);
+    for (const model of models) this.modelDef(model);
+    const guarded = models.some((model) =>
+      hasTransactionMutationGuard(this.def, model),
+    );
+    const rows = Object.entries(records).flatMap(([model, rows]) =>
+      rows.map((row) => ({ model, row })),
+    );
+    const ordered = guarded ? this.orderTemplateTransactionRows(rows) : rows;
+    const write = async (db: Handle) => {
       await this.caps?.checkAdd(
         Object.fromEntries(
-          Object.entries(records).map(([m, rows]) => [m, rows.length]),
+          Object.entries(records).map(([model, rows]) => [model, rows.length]),
         ),
-        this.db,
+        db,
         true,
       );
       try {
-        for (const [model, rows] of Object.entries(records)) {
-          for (const row of rows) {
-            const { id, createdAt: _c, ...data } = row;
-            for (const [f, fd] of Object.entries(this.fieldsOf(model)))
-              if (fd.calculated) delete data[f];
-            await this.create(model, data, {
+        for (const { model, row } of ordered) {
+          const { id, createdAt: _c, ...data } = row;
+          for (const [field, definition] of Object.entries(
+            this.fieldsOf(model),
+          ))
+            if (definition.calculated) delete data[field];
+          await this.create(
+            model,
+            data,
+            {
               id: typeof id === 'string' ? id : undefined,
               refs: false,
               capChecked: true,
-            });
-            n++;
-          }
+            },
+            db,
+          );
         }
       } finally {
         this.caps?.invalidate();
       }
-      return { records: n };
+      return { records: ordered.length };
     };
-    return this.caps ? this.caps.withWriteLock(body, this.db) : body();
+    if (guarded)
+      return this.documentWrite(async (tx) => {
+        await this.lockTransactionMutations(tx, models);
+        return write(tx);
+      });
+    return this.locked(() => write(this.db));
+  }
+
+  /** A template can list a line before its draft parent. Keep non-bound
+   * references on their existing import path and order exact supplied parents. */
+  private orderTemplateTransactionRows(rows: { model: string; row: Row }[]) {
+    type Entry = (typeof rows)[number];
+    const key = (model: string, id: string) => JSON.stringify([model, id]);
+    const byId = new Map<string, Entry>();
+    for (const entry of rows)
+      if (typeof entry.row.id === 'string')
+        byId.set(key(entry.model, entry.row.id), entry);
+    const children = new Map<Entry, Entry[]>();
+    const ready: Entry[] = [];
+    const byModel = new Map<
+      string,
+      ReturnType<typeof transactionLineParents>
+    >();
+    for (const entry of rows) {
+      let bindings = byModel.get(entry.model);
+      if (!bindings) {
+        bindings = transactionLineParents(this.def, entry.model);
+        byModel.set(entry.model, bindings);
+      }
+      const selected = bindings.filter(({ field }) =>
+        transactionSegment(entry.row[field]),
+      );
+      const parent = selected.length === 1 ? selected[0] : undefined;
+      const parentEntry =
+        parent && byId.get(key(parent.model, String(entry.row[parent.field])));
+      if (parentEntry) {
+        const group = children.get(parentEntry) ?? [];
+        group.push(entry);
+        children.set(parentEntry, group);
+      } else {
+        ready.push(entry);
+      }
+    }
+    for (let index = 0; index < ready.length; index++)
+      for (const child of children.get(ready[index]) ?? []) ready.push(child);
+    if (ready.length !== rows.length)
+      throw new EngineError(
+        'Template transaction parents form a cycle.',
+        'refused',
+      );
+    return ready;
   }
 
   /** Find or create the real `person` ProfileType (the type of every app Profile). */
@@ -3143,14 +3487,11 @@ export class AppRuntime {
               this.db,
               isEmbeddedDatabase(this.db),
               async (tx: Handle) => {
-                // Issue holds the document lock before updating a model
-                // table. Bound method writes take it in the same order.
-                if (
-                  writes.some(
-                    ({ model }) => this.documentBindings(model).length,
-                  )
-                )
-                  await lockDocumentIssuance(tx, this.documentScope());
+                // Take the same locks before the method's table locks.
+                await this.lockTransactionMutations(
+                  tx,
+                  writes.map(({ model }) => model),
+                );
                 // A server has other connections: hold their writes off until this
                 // transaction ends, so the re-read below stays true (the embedded
                 // databases have the one connection already).

@@ -114,6 +114,7 @@ import {
   writeDraftMarker,
 } from './draft.ts';
 import {
+  AppError,
   ApprovalRequiredError,
   CapacityError,
   ClaimLostError,
@@ -139,6 +140,7 @@ import {
   methodRunnerNotConfigured,
 } from './method-executor.ts';
 import type { MethodLease } from './method-slots.ts';
+import { toolTarget } from './permissions.ts';
 import {
   type EnginePrincipal,
   mintSystemPrincipal,
@@ -189,6 +191,7 @@ import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
 import {
   clearTransactionViewDisabled,
+  hasTransactionMutationGuard,
   renameTransactionField,
 } from './transaction-document.ts';
 import type {
@@ -4599,6 +4602,44 @@ export class AppHost extends EventEmitter {
     this.emit('records', { model });
     return r;
   }
+  checkTransactionParentForCreate(
+    principal: EnginePrincipal,
+    model: string,
+    field: string,
+    parentId: string,
+  ) {
+    return this.onApp<void>(
+      principal,
+      'checkTransactionParentForCreate',
+      model,
+      field,
+      parentId,
+    );
+  }
+
+  checkTransactionLineParents(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+  ) {
+    return this.onApp<void>(
+      principal,
+      'checkTransactionLineParents',
+      model,
+      id,
+    );
+  }
+
+  async checkRecordDelete(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    exact = false,
+  ) {
+    if (hasTransactionMutationGuard(this.def, model))
+      await this.onApp<void>(principal, 'checkRecordDelete', model, id, exact);
+  }
+
   async remove(principal: EnginePrincipal, model: string, id: string) {
     const r = await this.onApp<{ deleted: string }>(
       principal,
@@ -4819,12 +4860,23 @@ export class AppHost extends EventEmitter {
     args: Row = {},
     opts: { approved?: boolean } = {},
   ) {
-    if (isRiskyTool(name) && opts.approved !== true && !this.#autoApprove)
+    if (isRiskyTool(name) && opts.approved !== true && !this.#autoApprove) {
+      const target = toolTarget(this.def, name);
+      if (
+        target?.action === 'delete' &&
+        hasTransactionMutationGuard(this.def, target.model)
+      ) {
+        const id = args.id;
+        if (typeof id !== 'string' || !id)
+          throw new AppError('ID is required for delete');
+        await this.checkRecordDelete(principal, target.model, id);
+      }
       throw new ApprovalRequiredError({
         summary: `call ${name}`,
         risky: true,
         preview: { tool: name, args },
       });
+    }
     const r = await this.onApp<ToolResult>(principal, 'callTool', name, args);
     if (!r.isError) {
       const model =
@@ -4888,6 +4940,15 @@ export class AppHost extends EventEmitter {
         } satisfies RestResult;
       }
       if (method === 'DELETE' && opts.approved !== true && !this.#autoApprove) {
+        const model = restModelFor(this.def, req.url);
+        const [, id] = new URL(req.url, 'http://app.local').pathname
+          .slice('/api'.length)
+          .split('/')
+          .filter(Boolean);
+        if (model && hasTransactionMutationGuard(this.def, model)) {
+          if (!id) throw new AppError('Object ID required for delete');
+          await this.checkRecordDelete(principal, model, id, true);
+        }
         report(refusal('approval_required'));
         throw new ApprovalRequiredError({
           summary: `DELETE ${req.url}`,
