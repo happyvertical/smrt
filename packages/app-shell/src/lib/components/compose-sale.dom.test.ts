@@ -225,6 +225,7 @@ it('updates a second review when verification finishes and posts only on request
     checkState: 'ok',
     canApply: true,
   });
+  let saleAttempts = 0;
   const fetch = vi.fn<typeof globalThis.fetch>(async (path, init) => {
     if (path === '/api/shell/changes') return Response.json(layoutChanges);
     if (
@@ -234,10 +235,8 @@ it('updates a second review when verification finishes and posts only on request
       setLayoutChanges(noChanges());
       return Response.json(noChanges());
     }
-    const posts = fetch.mock.calls.filter(
-      ([url]) => url === '/api/shell/sales',
-    );
-    return posts.length <= 2
+    saleAttempts += 1;
+    return saleAttempts <= 2
       ? changesWaiting()
       : Response.json({ id: JSON.parse(String(init?.body)).id });
   });

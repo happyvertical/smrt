@@ -154,7 +154,7 @@ it.each([
   phone = width <= 768;
   component = mount(ContextHelpLayoutHarness, {
     target: container,
-    props: { data: data() } as never,
+    props: { data: data(), heading: 'Inventory and sales' } as never,
   });
   await tick();
 
