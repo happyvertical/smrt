@@ -322,6 +322,56 @@ describe.each([
     });
   });
 
+  it('accepts explicit owner corrections on the current committed legacy comment only', async () => {
+    const items = await WorkItemCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const comments = await CommentCollection.create({ db });
+    const original = await inTenant(createItem);
+    const replacement = await inTenant(() =>
+      items.create({ title: 'Replacement owner' }),
+    );
+    const pr = await inTenant(() => prs.create({ title: 'New kind of owner' }));
+    const foreign = await withTenant({ tenantId: other }, () =>
+      items.create({ title: 'Foreign owner' }),
+    );
+
+    await inTenant(async () => {
+      const comment = await comments.create({
+        issueId: original.id as string,
+        body: 'Legacy comment',
+      });
+      comment.workItemId = replacement.id as string;
+      await comment.save();
+      expect(await comments.get({ id: comment.id as string })).toMatchObject({
+        workItemId: replacement.id,
+      });
+
+      comment.workItemId = foreign.id as string;
+      await expect(comment.save()).rejects.toThrow(/tenant/i);
+      expect(await comments.get({ id: comment.id as string })).toMatchObject({
+        workItemId: replacement.id,
+      });
+
+      comment.workItemId = undefined;
+      comment.pullRequestId = pr.id as string;
+      await comment.save();
+      const current = await comments.get({ id: comment.id as string });
+      if (!current) throw new Error('Missing committed comment.');
+      expect(current).toMatchObject({ pullRequestId: pr.id });
+      current.body = 'Newer revision';
+      await current.save();
+      comment.pullRequestId = undefined;
+      comment.workItemId = original.id as string;
+      await expect(comment.save()).rejects.toMatchObject({
+        code: 'RUNTIME_REVISION_CONFLICT',
+      });
+      expect(await comments.get({ id: comment.id as string })).toMatchObject({
+        pullRequestId: pr.id,
+        body: 'Newer revision',
+      });
+    });
+  });
+
   it('fences stale issue commands before reaching the forge and rolls back a failed provider attempt', async () => {
     const { repositoryId } = await seedParents(tenant);
     const items = await WorkItemCollection.create({ db });
@@ -658,6 +708,199 @@ describe.each([
     expect(
       await inTenant(() => items.get({ id: item.id as string })),
     ).toMatchObject({ state: 'closed', version: 1 });
+  });
+
+  it('keeps standalone sync a pure tenantless no-op even on a stale instance', async () => {
+    const items = await WorkItemCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const [staleIssue, stalePR, freshIssue, freshPR] = await inTenant(
+      async () => {
+        const issue = await items.create({ title: 'Standalone issue' });
+        const pr = await prs.create({ title: 'Standalone PR' });
+        const oldIssue = await items.get({ id: issue.id as string });
+        const oldPR = await prs.get({ id: pr.id as string });
+        if (!oldIssue || !oldPR) throw new Error('Missing snapshots.');
+        issue.title = 'New issue revision';
+        pr.title = 'New PR revision';
+        await issue.save();
+        await pr.save();
+        return [oldIssue, oldPR, issue, pr] as const;
+      },
+    );
+    const query = vi.spyOn(db, 'query');
+    const get = vi.spyOn(db, 'get');
+    const transaction = vi.spyOn(db, 'transaction');
+    const repositoryClient = vi.spyOn(Repository.prototype, 'getClient');
+    try {
+      for (const row of [staleIssue, stalePR, freshIssue, freshPR]) {
+        expect(await row.sync({ force: true })).toBe(row);
+      }
+      await inTenant(async () => {
+        expect(await staleIssue.sync()).toBe(staleIssue);
+        expect(await stalePR.sync()).toBe(stalePR);
+      });
+      expect(query).not.toHaveBeenCalled();
+      expect(get).not.toHaveBeenCalled();
+      expect(transaction).not.toHaveBeenCalled();
+      expect(repositoryClient).not.toHaveBeenCalled();
+    } finally {
+      query.mockRestore();
+      get.mockRestore();
+      transaction.mockRestore();
+      repositoryClient.mockRestore();
+    }
+  });
+
+  it('supports first local mutation with a supplied UUID without adopting an existing mirror', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const repositoryClient = vi.spyOn(Repository.prototype, 'getClient');
+    const id = randomUUID();
+    const draft = new WorkItem({
+      db,
+      id,
+      title: 'First local mutation',
+      _skipLoad: true,
+    });
+    await draft.initialize();
+    await expect(draft.close()).rejects.toThrow(/tenant/i);
+    await inTenant(async () => {
+      await draft.close();
+      expect(await items.get({ id })).toMatchObject({
+        id,
+        tenantId: tenant,
+        state: 'closed',
+      });
+      const mirror = await items.create({
+        ...parents,
+        number: 27,
+        title: 'Mirror',
+      });
+      const spoof = new WorkItem({
+        db,
+        id: mirror.id as string,
+        title: 'Detached',
+        _skipLoad: true,
+      });
+      await spoof.initialize();
+      await expect(spoof.close()).rejects.toThrow();
+      expect(await items.get({ id: mirror.id as string })).toMatchObject({
+        ...parents,
+        number: 27,
+        title: 'Mirror',
+        state: 'open',
+        tenantId: tenant,
+      });
+    });
+    expect(repositoryClient).not.toHaveBeenCalled();
+  });
+
+  it('checks delayed provider responses against the original target before persisting', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const remote = {
+      id: 'id-from-provider',
+      title: 'Provider title',
+      body: 'Provider body',
+      state: 'closed',
+      author: { login: 'actor' },
+      labels: [],
+      assignees: [],
+      commentsCount: 0,
+      headRef: 'head',
+      baseRef: 'base',
+      merged: false,
+      mergeable: true,
+      draft: false,
+    };
+
+    await inTenant(async () => {
+      const issue = await items.create({
+        ...parents,
+        number: 31,
+        title: 'Stored issue',
+      });
+      const pr = await prs.create({
+        ...parents,
+        number: 32,
+        title: 'Stored PR',
+      });
+      const closing = await items.create({
+        ...parents,
+        number: 33,
+        title: 'Stored close target',
+      });
+      for (const scenario of [
+        {
+          row: issue,
+          method: 'getIssue',
+          run: () => issue.sync({ force: true }),
+          edit: () => {
+            issue.repositoryId = undefined;
+          },
+          collection: items,
+        },
+        {
+          row: pr,
+          method: 'getPullRequest',
+          run: () => pr.sync({ force: true }),
+          edit: () => {
+            pr.projectId = undefined;
+          },
+          collection: prs,
+        },
+        {
+          row: closing,
+          method: 'closeIssue',
+          run: () => closing.close(),
+          edit: () => {
+            closing.number = 34;
+          },
+          collection: items,
+        },
+      ]) {
+        const started = Promise.withResolvers<void>();
+        const finish = Promise.withResolvers<typeof remote>();
+        const sdk = vi.fn(() => {
+          started.resolve();
+          return finish.promise;
+        });
+        const client = vi
+          .spyOn(Repository.prototype, 'getClient')
+          .mockResolvedValue({ [scenario.method]: sdk } as unknown as Awaited<
+            ReturnType<Repository['getClient']>
+          >);
+        try {
+          const { id, number, title, updated_at } = scenario.row;
+          const operation = scenario.run();
+          const denied = expect(operation).rejects.toThrow(/target changed/i);
+          await Promise.race([started.promise, operation]);
+          scenario.edit();
+          finish.resolve(remote);
+          await denied;
+          expect(sdk).toHaveBeenCalledExactlyOnceWith(number);
+          expect(
+            await scenario.collection.get(
+              { id: id as string },
+              { cache: false },
+            ),
+          ).toMatchObject({
+            ...parents,
+            id,
+            number,
+            title,
+            state: 'open',
+            tenantId: tenant,
+            updated_at,
+            ...('version' in scenario.row ? { version: 0 } : {}),
+          });
+        } finally {
+          finish.resolve(remote);
+          client.mockRestore();
+        }
+      }
+    });
   });
 
   it('rejects detaching persisted mirror targets before any local or forge mutation', async () => {

@@ -4755,6 +4755,42 @@
           "isStatic": false,
           "isPublic": true
         },
+        "initialize": {
+          "name": "initialize",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "loadDataFromDb": {
+          "name": "loadDataFromDb",
+          "async": true,
+          "parameters": [
+            {
+              "name": "data",
+              "type": "Record<string, unknown>",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
         "getRepository": {
           "name": "getRepository",
           "async": true,
@@ -4930,20 +4966,6 @@
           "async": false,
           "parameters": [],
           "returnType": "string",
-          "isStatic": false,
-          "isPublic": true
-        },
-        "save": {
-          "name": "save",
-          "async": true,
-          "parameters": [
-            {
-              "name": "options",
-              "type": "SmrtSaveOptions",
-              "optional": true
-            }
-          ],
-          "returnType": "Promise<this>",
           "isStatic": false,
           "isPublic": true
         }
@@ -9203,6 +9225,42 @@
           "async": false,
           "parameters": [],
           "returnType": "boolean",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "initialize": {
+          "name": "initialize",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "loadDataFromDb": {
+          "name": "loadDataFromDb",
+          "async": true,
+          "parameters": [
+            {
+              "name": "data",
+              "type": "Record<string, unknown>",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
           "isStatic": false,
           "isPublic": true
         },
@@ -14251,6 +14309,42 @@
           "isStatic": false,
           "isPublic": true
         },
+        "initialize": {
+          "name": "initialize",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "loadDataFromDb": {
+          "name": "loadDataFromDb",
+          "async": true,
+          "parameters": [
+            {
+              "name": "data",
+              "type": "Record<string, unknown>",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
         "getRepository": {
           "name": "getRepository",
           "async": true,
@@ -14444,6 +14538,9 @@
             "update",
             "delete",
             "hasRepository",
+            "initialize",
+            "loadDataFromDb",
+            "save",
             "getRepository",
             "getClient",
             "clearCache",
@@ -14475,6 +14572,9 @@
             "update",
             "delete",
             "hasRepository",
+            "initialize",
+            "loadDataFromDb",
+            "save",
             "getRepository",
             "getClient",
             "clearCache",
@@ -14508,6 +14608,9 @@
             "update",
             "delete",
             "hasRepository",
+            "initialize",
+            "loadDataFromDb",
+            "save",
             "getRepository",
             "getClient",
             "clearCache",

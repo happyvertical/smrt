@@ -55,7 +55,7 @@ begin, stop writers and reconcile those writes before an application rollback.
 
 A discussion command checks the stored target and revision before choosing
 local or forge behavior. A pending in-memory repository edit does not change
-that target. Forge commands keep their database transaction open until the
+that target, and the command rechecks it before saving provider results. Forge commands keep their database transaction open until the
 local write finishes. A timeout or interruption can leave the forge updated while the
 database transaction rolls back. Reload the work item and inspect the forge
 before retrying. Use `sync({ force: true })` to reconcile issue state, body,
@@ -77,3 +77,11 @@ on the forge before retrying. If an earlier command detached a mirrored issue,
 restore its verified repository link and reconcile its forge state. When a
 legacy-addressed comment rolls back, retry with the original legacy ID or
 with an owner that the caller has explicitly resolved.
+
+A standalone discussion has no forge to sync. Calling sync returns the same
+instance without writing a local revision. Reload after a rejected provider
+command so a pending edit does not survive in the caller's object.
+
+To correct the owner of a committed legacy comment, set the explicit
+`workItemId` or `pullRequestId` on its current revision. Clear the prior owner
+field when switching types. The replacement must belong to the same tenant.

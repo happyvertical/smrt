@@ -124,6 +124,8 @@ export class PullRequest extends RepositoryDiscussion {
    * @returns This PR with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
+    if (this.isStandaloneSync()) return this;
+
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&

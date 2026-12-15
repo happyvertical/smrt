@@ -14,6 +14,7 @@ import {
   type SmrtCreateInput,
   SmrtObject,
   type SmrtObjectOptions,
+  type SmrtSaveOptions,
   smrt,
   config as smrtConfig,
 } from '@happyvertical/smrt-core';
@@ -147,6 +148,15 @@ export interface RepositoryDiscussionOptions extends SmrtObjectOptions {
   originalBody?: string;
   synthesisCount?: number;
   tenantId?: string | null;
+}
+
+interface DiscussionMutationTarget {
+  id: string;
+  tenantId: string;
+  repositoryId?: string;
+  projectId?: string;
+  number: number;
+  revision: Date | string;
 }
 
 @smrt({
@@ -288,6 +298,60 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return Boolean(this.repositoryId);
   }
 
+  #storedRepositoryId?: string | null;
+  #mutationTarget?: DiscussionMutationTarget;
+
+  override async initialize(): Promise<this> {
+    await super.initialize();
+    if (this.isPersisted) this.#storedRepositoryId = this.repositoryId ?? null;
+    return this;
+  }
+
+  override async loadDataFromDb(data: Record<string, unknown>): Promise<void> {
+    await super.loadDataFromDb(data);
+    this.#storedRepositoryId = this.repositoryId ?? null;
+  }
+
+  override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    if (!this.isPersisted && this.id && !this.repositoryId) {
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
+    }
+    this.assertMutationTarget();
+    const target = this.#mutationTarget;
+    const saved = await super.save(options);
+    this.#storedRepositoryId =
+      (target ? target.repositoryId : this.repositoryId) ?? null;
+    return saved;
+  }
+
+  protected override transformJSON(
+    data: Record<string, unknown>,
+  ): Record<string, unknown> {
+    this.assertMutationTarget();
+    return super.transformJSON(data);
+  }
+
+  protected isStandaloneSync(): boolean {
+    return !this.repositoryId && this.#storedRepositoryId == null;
+  }
+
+  private assertMutationTarget(): void {
+    const target = this.#mutationTarget;
+    if (
+      target &&
+      (this.id !== target.id ||
+        this.tenantId !== target.tenantId ||
+        (this.repositoryId ?? undefined) !== target.repositoryId ||
+        (this.projectId ?? undefined) !== target.projectId ||
+        this.number !== target.number)
+    ) {
+      throw new RuntimeError(
+        'Provider target changed during the discussion mutation.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
+  }
+
   protected async requireDiscussionTenant(): Promise<string> {
     const tenant = requireTenantId();
     if (this.tenantId && this.tenantId !== tenant) {
@@ -320,11 +384,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return tenant;
   }
 
-  private async requireMutationTarget(): Promise<{
-    revision: Date | string;
-    repositoryId?: string;
-    number: number;
-  }> {
+  private async requireMutationTarget(): Promise<DiscussionMutationTarget> {
     const tenant = await this.requireDiscussionTenant();
     if (!this.isPersisted || !this.id || !this.updated_at) {
       throw new TypeError('Save the discussion before running a mutation.');
@@ -356,8 +416,11 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       );
     }
     return {
+      id: this.id,
+      tenantId: tenant,
       revision: this.updated_at,
       repositoryId: stored.repository_id == null ? undefined : repositoryId,
+      projectId: this.projectId ?? undefined,
       number,
     };
   }
@@ -384,21 +447,34 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   private async withDiscussionMutation<T>(
     operation: (client: IRepository | undefined, number: number) => Promise<T>,
   ): Promise<T> {
-    if (!this.id && !this.repositoryId)
+    if (!this.isPersisted && !this.repositoryId) {
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
       return operation(undefined, this.number);
+    }
 
     let restore: (() => void) | undefined;
     try {
       return await this.withTransaction(
         async (bound) => {
           const target = await bound.requireMutationTarget();
-          if (!target.repositoryId) return operation(undefined, target.number);
-          restore = await bound.claimProviderMutation(target.revision);
-          const repository = await loadTenantRepository(
-            bound.db,
-            target.repositoryId,
-          );
-          return operation(await repository.getClient(), target.number);
+          bound.#mutationTarget = target;
+          try {
+            let client: IRepository | undefined;
+            if (target.repositoryId) {
+              restore = await bound.claimProviderMutation(target.revision);
+              const repository = await loadTenantRepository(
+                bound.db,
+                target.repositoryId,
+              );
+              client = await repository.getClient();
+            }
+            bound.assertMutationTarget();
+            const result = await operation(client, target.number);
+            bound.assertMutationTarget();
+            return result;
+          } finally {
+            bound.#mutationTarget = undefined;
+          }
         },
         { joinCallerDuckDbTransaction: true },
       );
@@ -472,6 +548,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @returns This issue with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
+    if (this.isStandaloneSync()) return this;
+
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&
