@@ -83,6 +83,7 @@ import {
   getHost,
   hostFor,
 } from './host.ts';
+import { stageWorkbookRefresh } from './import-refresh.ts';
 import { IMPORT_MAX_BYTES, importSettings } from './import-settings.ts';
 import {
   createShellImportService,
@@ -3520,6 +3521,70 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
       decisions: { saleHistory: { strategy: 'rows' } },
     }),
   ).toBeUndefined();
+
+  const live = await getHost();
+  const publicationVersion = live.version;
+  await live.execute(
+    hostOwner(live),
+    { type: 'undo', version: publicationVersion },
+    { author: h.owner.id },
+  );
+  expect(getBusinessSettings(live.def)).toBeUndefined();
+  const saleModel = grouped.proposal?.saleModel;
+  if (!saleModel) throw new Error('Expected the approved Sales model.');
+  expect(await live.countRows(hostOwner(live), saleModel)).toBe(5);
+  const refreshUpload = (body: Uint8Array) =>
+    new Request('http://shell/api/shell/import/refresh', {
+      method: 'POST',
+      body: body as BodyInit,
+    });
+  await expect(
+    stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(bytes)),
+  ).resolves.toEqual({ status: 'unchanged' });
+  expect(mapping.publication).toMatchObject({
+    current: publicationVersion,
+    sourceVersion: live.version,
+  });
+  expect(
+    mapping.publication.cards.flatMap(
+      ({ versions }: { versions: number[] }) => versions,
+    ),
+  ).not.toContain(publicationVersion);
+
+  // A new settings revision does not replace the workbook checkpoint.
+  const update = await runAs(h.owner, () =>
+    runCommand(
+      {
+        type: 'setBusinessSettings',
+        expectedRevision: 0,
+        patch: { organizationName: 'Renamed Test Farm' },
+      },
+      h.owner,
+    ),
+  );
+  expect(update).toMatchObject({ status: 'change_waiting' });
+  await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
+  const updatedSettings = getBusinessSettings(live.def);
+  expect(updatedSettings?.values.organizationName).toBe('Renamed Test Farm');
+  for (const [index, value] of ['A', 1, 5, 'Later customer'].entries())
+    lines.cells.set(8, index + 1, {
+      value,
+      type: typeof value === 'number' ? 'number' : 'text',
+    });
+  lines.cells.set(8, 5, {
+    type: 'date',
+    value: new Date('2025-12-15T00:00:00Z'),
+  });
+  const appended = await (await getSpreadsheets({ type: 'xlsx' })).write(
+    createWorkbook([stock, lines]),
+  );
+  await expect(
+    stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(appended)),
+  ).resolves.toMatchObject({ status: 'review', sales: 1, items: 1 });
+  await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
+  expect(getBusinessSettings(live.def)).toEqual(updatedSettings);
+  expect(await live.countRows(hostOwner(live), saleModel)).toBe(6);
+  expect((await receipts.get(row.id as string))?.mapping).toBe(stored?.mapping);
 }, 180_000);
 
 it('offers safe operations during clarification of an accepted design', async () => {

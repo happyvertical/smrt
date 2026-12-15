@@ -2853,6 +2853,8 @@ async function importPublication(
       name?: string;
       definition?: { sale?: { model?: string } };
     }>(card.commands);
+    // The owner approval covers this card, while the receipt pins workbook commands.
+    if (command?.type === 'setBusinessSettings') continue;
     const cards = imports.get(id) ?? [];
     cards.push({
       id: card.id as string,

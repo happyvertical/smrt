@@ -59,7 +59,7 @@ import { type Principal, principalFor, requireOwner, runAs } from './owner.ts';
 
 type SalesMapping = {
   format: 2;
-  publication: { current: number };
+  publication: { current: number; sourceVersion?: number };
   salesProjection: {
     engine: {
       sale: { model: string };
@@ -100,9 +100,13 @@ function approvedMapping(
   if (row.ownerId !== owner.id || row.tenantId !== owner.tenantId) return;
   try {
     const mapping = JSON.parse(row.mapping) as SalesMapping;
+    const { current, sourceVersion = current } = mapping.publication;
     if (
       mapping.format === 2 &&
-      Number.isSafeInteger(mapping.publication.current) &&
+      Number.isSafeInteger(current) &&
+      Number.isSafeInteger(sourceVersion) &&
+      sourceVersion > 0 &&
+      sourceVersion <= current &&
       mapping.salesProjection.engine.sale.model &&
       mapping.salesProjection.engine.line.model &&
       mapping.salesProjection.engine.revenue.report &&
@@ -136,7 +140,9 @@ export async function listWorkbookRefreshSources(owner: Principal) {
     return (
       await Promise.all(
         eligible.map(async ({ id, mapping }) => {
-          const original = await versions.get(mapping.publication.current);
+          const original = await versions.get(
+            mapping.publication.sourceVersion ?? mapping.publication.current,
+          );
           if (
             !original ||
             !sameSalesTarget(mapping, original.definition, live.def)
@@ -381,7 +387,9 @@ export async function stageWorkbookRefresh(
       await requireOwner(owner);
       const live = await getHost();
       const store = await getLiveStore();
-      const original = await store.get(mapping.publication.current);
+      const sourceVersion =
+        mapping.publication.sourceVersion ?? mapping.publication.current;
+      const original = await store.get(sourceVersion);
       if (!original || !sameSalesTarget(mapping, original.definition, live.def))
         throw compatibleError();
 
@@ -390,7 +398,7 @@ export async function stageWorkbookRefresh(
       let current = await store.get(live.version);
       let previous = mapping.etl.source.prefixFingerprints;
       let pinned = false;
-      while (current && current.version !== mapping.publication.current) {
+      while (current && current.version !== sourceVersion) {
         for (const step of current.migration?.steps ?? []) {
           if (
             step.op === 'appendWorkbookSales' &&

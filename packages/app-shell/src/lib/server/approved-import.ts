@@ -507,6 +507,13 @@ export async function saveApprovedImports(
         salesProjection.money.scale !== etl.bindings.sales?.scale)
     )
       throw inconsistent();
+    // The full batch head remains the publication receipt. Refresh depends only
+    // on the latest source card, so changes after that card can be undone independently.
+    const sourceVersion = [...applied.values()].reduce(
+      (latest, entries) =>
+        Math.max(latest, ...entries.map(({ version }) => version)),
+      0,
+    );
     const mapping = JSON.stringify({
       format: etl ? 2 : 1,
       etl,
@@ -532,6 +539,7 @@ export async function saveApprovedImports(
         digest,
         engineDigest,
         current,
+        ...(sourceVersion !== current ? { sourceVersion } : {}),
         cards: [...applied].map(([card, versions]) => ({
           id: card.id,
           revision: card.revision,
