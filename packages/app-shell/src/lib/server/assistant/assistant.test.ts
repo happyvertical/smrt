@@ -984,7 +984,7 @@ describe('bounded replies and trusted operation results', () => {
     ['bare detail before a denial', 'Acme Corp: Denver', 'All set.', 'denied'],
     [
       'a new historical read',
-      'Show me when the record was created.',
+      'When was the record created?',
       'The record was created on March 3.',
       'read',
     ],
@@ -995,14 +995,14 @@ describe('bounded replies and trusted operation results', () => {
       'canceled',
     ],
     [
-      'a new imperative read',
+      'a read-looking imperative without a report',
       'Summarize the record history.',
-      'The record was created on March 3.',
-      'read',
+      'All set.',
+      'unchanged',
     ],
     [
-      'a new Spanish imperative read',
-      'Resuma el historial del registro.',
+      'a new Spanish historical question',
+      '¿Cuándo se creó el registro?',
       'El registro se creó el 3 de marzo.',
       'read',
     ],
@@ -1020,13 +1020,13 @@ describe('bounded replies and trusted operation results', () => {
     ],
     [
       'a read followed only by a completion acknowledgment',
-      'Show me the record history.',
+      'Can you show me the record history?',
       'Done.',
       'unchanged',
     ],
     [
       'a read followed by an unsupported write claim',
-      'Show me the record history.',
+      'Can you show me the record history?',
       'I updated Open Range Ranch.',
       'unchanged',
     ],
@@ -1221,6 +1221,73 @@ describe('bounded replies and trusted operation results', () => {
       String(record.id),
     );
     expect(saved?.title).toBe(record.title);
+  });
+
+  it.each([
+    [
+      'an exact title among multiple rows',
+      'Open the Door Inc',
+      'Open the Door',
+    ],
+    [
+      'an exact targeted query without a full-title match',
+      'Search for Hope',
+      'Search for Hope',
+    ],
+  ])('keeps pending write intent for %s', async (_, reply, query) => {
+    const host = await getHost();
+    const title =
+      reply === 'Search for Hope' ? 'Search for Hope Foundation' : reply;
+    await host.create(hostOwner(host), 'ReceiptCheck', { title });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: `${title} Annex`,
+    });
+    const first = await drive({
+      principal: h.owner,
+      text: 'Update the record.',
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query })),
+        () => say(''),
+      ]).model,
+    });
+    expect(first.events).toContainEqual({
+      type: 'text',
+      delta: detailQuestion,
+    });
+    const thread = await getThread(h.owner.id, first.threadId);
+    if (!thread) throw new Error('The thread could not be reopened.');
+    const before = await host.list(hostOwner(host), 'ReceiptCheck');
+    const claim = 'You’re all set.';
+    const out = await drive({
+      principal: h.owner,
+      thread,
+      text: reply,
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query })),
+        (request) => {
+          expect(
+            JSON.parse(String(request.messages.at(-1)?.content)),
+          ).toMatchObject({
+            total: 2,
+            rows: expect.arrayContaining([
+              expect.objectContaining({ id: expect.any(String), title }),
+              expect.objectContaining({ title: `${title} Annex` }),
+            ]),
+          });
+          return say(claim);
+        },
+      ]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: detailQuestion });
+    expect(JSON.stringify(out.events)).not.toContain(claim);
+    const opened = await viewMessages(out.threadId);
+    expect(opened.at(-1)).toMatchObject({
+      role: 'assistant',
+      content: detailQuestion,
+    });
+    expect(JSON.stringify(opened)).not.toContain(claim);
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+    expect(await host.list(hostOwner(host), 'ReceiptCheck')).toEqual(before);
   });
 
   it('keeps verified write receipts on direct commands', async () => {

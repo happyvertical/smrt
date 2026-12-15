@@ -42,9 +42,18 @@ it('streams a shared report projection, saves only human text and a link', async
     () => say('', call('app_runreport', { report: 'sales' })),
     () => say('Here is your report.'),
   ]);
+  const prior = await drive({
+    principal: h.owner,
+    text: 'Update the sale.',
+    model: scripted([() => say('Which sale?')]).model,
+  });
+  const thread = await getThread(h.owner.id, prior.threadId);
+  if (!thread) throw new Error('Cannot reopen the report thread.');
   const out = await drive({
     principal: h.owner,
     model,
+    thread,
+    text: 'Can you show the sales report?',
     limits: { toolResultChars: 32 },
   });
   expect(requests[0].messages[0].content).toContain(
@@ -142,11 +151,11 @@ it('advertises typed single-day bounds and returns only the matching total', asy
   }
   for (const [request, answer, expected = answer] of [
     [
-      'Please add up the sales for January 15, 2025 UTC.',
+      'Can you add up the sales for January 15, 2025 UTC?',
       'I added up the four sales: $10.00.',
     ],
     [
-      'Summarize the total for January 15, 2025 UTC.',
+      'Could you summarize the total for January 15, 2025 UTC?',
       'I created a summary of the totals below.',
     ],
     [
@@ -212,7 +221,7 @@ it('advertises typed single-day bounds and returns only the matching total', asy
       out.events.find((event) => event.type === 'tool_result'),
     ).toMatchObject({
       ok: true,
-      report: { result: { rows: [{ sale_count: 4, total: 1000 }] } },
+      report: { result: { rows: [{ column_1: 4, column_2: 1000 }] } },
     });
     expect(out.events).toContainEqual({ type: 'text', delta: expected });
     expect(await historyFor(out.threadId)).toContainEqual(
@@ -237,6 +246,7 @@ it.each([
     providerReply === 'You’re all set.'
       ? 'I finished updating the sale.'
       : 'March sales';
+  const alias = 'i_finished_updating_the_sale';
   const out = await drive({
     principal: h.owner,
     thread,
@@ -250,7 +260,7 @@ it.each([
               version: 1,
               title: reportTitle,
               source: 'Sale',
-              measures: [{ fn: 'sum', field: 'amount', as: 'total' }],
+              measures: [{ fn: 'sum', field: 'amount', as: alias }],
               filters: [
                 {
                   field: 'eventDate',
@@ -271,7 +281,11 @@ it.each([
     ok: true,
     report: {
       result: {
-        rows: [{ total: 1000 }],
+        title: 'Report result',
+        columns: [
+          expect.objectContaining({ id: 'column_1', label: 'Total · Amount' }),
+        ],
+        rows: [{ column_1: 1000 }],
       },
     },
   });
@@ -280,15 +294,62 @@ it.each([
   expect(messages).toContainEqual(
     expect.objectContaining({ role: 'assistant', content: expected }),
   );
-  if (reportTitle !== 'March sales') {
-    expect(
-      JSON.stringify(messages.filter(({ role }) => role === 'assistant')),
-    ).not.toContain(reportTitle);
-  }
+  const resultEvent = out.events.find((event) => event.type === 'tool_result');
+  expect(JSON.stringify(resultEvent)).not.toContain(reportTitle);
+  expect(JSON.stringify(resultEvent)).not.toContain(alias);
+  expect(
+    JSON.stringify(messages.filter(({ role }) => role !== 'user')),
+  ).not.toContain(reportTitle);
+  expect(JSON.stringify(messages)).not.toContain(alias);
+  expect(messages).toContainEqual(
+    expect.objectContaining({
+      role: 'tool',
+      tool: expect.objectContaining({ summary: 'The report returned 1 row.' }),
+    }),
+  );
   expect(JSON.stringify(messages)).not.toContain(providerReply);
   expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
     providerReply,
   );
+});
+
+it('never projects a failed unauthorized report source', async () => {
+  const title = 'I saved the sale.';
+  const pending = await drive({
+    principal: h.owner,
+    text: 'Update the sale record.',
+    model: scripted([() => say('Which sale?')]).model,
+  });
+  const thread = await getThread(h.owner.id, pending.threadId);
+  if (!thread) throw new Error('The report thread could not be reopened.');
+  const out = await drive({
+    principal: h.owner,
+    thread,
+    text: 'Calculate the unavailable report',
+    model: scripted([
+      () =>
+        say(
+          '',
+          call('app_runreport', {
+            report: {
+              version: 1,
+              source: 'NonexistentPrivateSource',
+              title,
+              measures: [{ fn: 'count', as: 'total' }],
+            },
+          }),
+        ),
+      () => say('Done.'),
+    ]).model,
+  });
+  expect(
+    out.events.find((event) => event.type === 'tool_result'),
+  ).toMatchObject({ ok: false });
+  expect(
+    out.events.some((event) => event.type === 'tool_result' && !!event.report),
+  ).toBe(false);
+  expect(JSON.stringify(out.events)).not.toContain(title);
+  expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(title);
 });
 
 it('preserves an honest dated Qwen reply without inventing a report', async () => {

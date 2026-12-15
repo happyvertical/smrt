@@ -53,7 +53,7 @@ it.each([
   ['Resume Builder Ltd', true],
   ['Search Partners', true],
   ['When was the record created', false],
-  ['Summarise the record history.', false],
+  ['Summarise the record history.', true],
   ['Could you summarize the record history?', false],
   ['¿Puedes resumir el historial?', false],
   ['¿Cuándo se creó el registro?', false],
