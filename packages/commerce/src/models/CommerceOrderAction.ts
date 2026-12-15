@@ -34,6 +34,11 @@ type ActionKind =
   ],
 })
 export class CommerceOrderAction extends SmrtObject {
+  static readonly commandWriteContract = {
+    owner: 'Commerce order action commands',
+    refusal: 'Commerce order action history requires its owning commands',
+  } as const;
+
   @tenantId() tenantId = '';
   contractId = '';
   lineId = '';
@@ -60,9 +65,7 @@ export class CommerceOrderAction extends SmrtObject {
   }
 
   override async save(_options?: SmrtSaveOptions): Promise<this> {
-    throw new Error(
-      'Commerce order action history requires its owning commands',
-    );
+    throw new Error(CommerceOrderAction.commandWriteContract.refusal);
   }
 
   /** @internal Save new order action evidence exactly once. */

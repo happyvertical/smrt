@@ -734,11 +734,15 @@ describe('Commerce order actions', () => {
       }),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(await status(receipt.contractId)).toBe(ContractStatus.DRAFT);
-    expect(
-      await (await CommerceOrderActionCollection.create({ db })).list({
-        where: { contractId: receipt.contractId },
-      }),
-    ).toHaveLength(1);
+    const evidence = await (
+      await CommerceOrderActionCollection.create({ db })
+    ).list({
+      where: { contractId: receipt.contractId },
+    });
+    expect(evidence).toHaveLength(1);
+    await expect(evidence[0].delete()).rejects.toThrow(
+      'Commerce order action history cannot be deleted',
+    );
     expect(effects).toEqual([]);
   });
 
