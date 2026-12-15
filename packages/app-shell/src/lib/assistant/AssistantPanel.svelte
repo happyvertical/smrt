@@ -261,6 +261,14 @@ async function activate(focus: boolean) {
   scrollDown();
 }
 
+// The snippet's open state includes the phone tab as well as the desktop dock.
+let wasOpen = false;
+$effect.pre(() => {
+  const closing = wasOpen && !open;
+  wasOpen = open;
+  if (closing) untrack(() => oncancelvoice?.());
+});
+
 let shownBefore = false;
 $effect(() => {
   if (!open) return;
