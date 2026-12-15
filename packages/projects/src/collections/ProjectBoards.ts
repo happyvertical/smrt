@@ -1,4 +1,5 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
+import { isSystemContext } from '@happyvertical/smrt-tenancy';
 import { ProjectBoard } from '../models/ProjectBoard.js';
 import { assertProjectTenant } from '../project-scope.js';
 import type { ProjectProviderType } from '../types.js';
@@ -31,10 +32,33 @@ export class ProjectBoardCollection extends SmrtCollection<ProjectBoard> {
     providerType?: ProjectProviderType,
   ): Promise<ProjectBoard | null> {
     assertProjectTenant(tenantId);
+    return this.findUniqueProviderBoard(
+      providerProjectId,
+      { tenantId },
+      providerType,
+    );
+  }
+
+  /** Resolve a provider selector across all tenants in explicit system context. */
+  async findByProviderProjectIdInSystem(
+    providerProjectId: string,
+    providerType?: ProjectProviderType,
+  ): Promise<ProjectBoard | null> {
+    if (!isSystemContext()) {
+      throw new Error('Cross-tenant board lookup requires system context.');
+    }
+    return this.findUniqueProviderBoard(providerProjectId, {}, providerType);
+  }
+
+  private async findUniqueProviderBoard(
+    providerProjectId: string,
+    scope: { tenantId?: string | null },
+    providerType?: ProjectProviderType,
+  ): Promise<ProjectBoard | null> {
     if (!providerProjectId.trim()) return null;
     const boards = await this.list({
       where: {
-        tenantId,
+        ...scope,
         providerProjectId,
         ...(providerType ? { providerType } : {}),
       },

@@ -2559,6 +2559,25 @@
           "isStatic": false,
           "isPublic": true
         },
+        "findByProviderProjectIdInSystem": {
+          "name": "findByProviderProjectIdInSystem",
+          "async": true,
+          "parameters": [
+            {
+              "name": "providerProjectId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "providerType",
+              "type": "ProjectProviderType",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<ProjectBoard | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
         "findGlobalByProviderProjectId": {
           "name": "findGlobalByProviderProjectId",
           "async": true,

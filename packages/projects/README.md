@@ -113,6 +113,18 @@ values and preserves established values. Managed integrations keep their
 provider-ID binding and select a same-tenant match first, then a global match
 when the tenant has no match. Ambiguity fails before any provider call.
 
+Trusted maintenance jobs that use `syncAll`, `findWithItemsInStatus`,
+`findByProvider`, `getStatistics` or `getOrCreate` across tenants must run
+inside `withSystemContext(() => ...)` from `@happyvertical/smrt-tenancy`.
+Batch jobs use each selected project's owning tenant for provider operations.
+When a system lookup by provider ID matches boards in different scopes, choose
+an explicit tenant with `withTenant({ tenantId }, () => ...)` or load the board
+by UUID in its owning scope. A call with no context searches only global
+boards. If `getOrCreate` cannot find a global match in that mode, it requires
+an explicit context before creating anything. Use `withSystemContext` to
+create a global project for an unused provider ID, or `withTenant` to create
+one in a specific tenant.
+
 #### Existing databases
 
 Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call

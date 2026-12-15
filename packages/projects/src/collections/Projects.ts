@@ -8,11 +8,14 @@ import {
 } from '@happyvertical/smrt-core';
 import {
   getCurrentTenant,
+  isSystemContext,
   queryGlobal,
   queryWithGlobals,
+  withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { Project } from '../models/Project.js';
+import type { ProjectBoard } from '../models/ProjectBoard.js';
 import type { ProjectProviderType } from '../types.js';
 import {
   ProjectBoardAmbiguityError,
@@ -41,11 +44,18 @@ export class ProjectCollection extends SmrtCollection<Project> {
   /** Find projects with a board from this provider in the active scope. */
   async findByProvider(providerType: ProjectProviderType): Promise<Project[]> {
     const boards = await ProjectBoardCollection.create({ db: this.db });
-    const tenantId = getCurrentTenant()?.tenantId ?? null;
-    const rows = await boards.list({ where: { tenantId, providerType } });
+    const scope = trackerWhere();
+    const rows = await boards.list({ where: { ...scope, providerType } });
+    const owningProjects = new Set(
+      rows.map((board) => ownershipKey(board.projectId, board.tenantId)),
+    );
     const ids = [...new Set(rows.map((board) => board.projectId))];
     if (!ids.length) return [];
-    const projects = await this.list({ where: { tenantId, id: ids } });
+    const projects = (await this.list({ where: { ...scope, id: ids } })).filter(
+      (project) =>
+        project.id &&
+        owningProjects.has(ownershipKey(project.id, project.tenantId)),
+    );
     for (const project of projects) await this.loadCompatibilityBoard(project);
     return projects;
   }
@@ -63,35 +73,38 @@ export class ProjectCollection extends SmrtCollection<Project> {
     } = {},
   ): Promise<Project> {
     if (!projectId.trim()) throw new Error('Provider project ID is required.');
-    const tenantId = getCurrentTenant()?.tenantId ?? null;
+    const { tenantId } = trackerWhere();
+    if (tenantId === null) {
+      const existing = await this.findTrackerProject(
+        projectId,
+        options.providerType,
+      );
+      if (existing) return existing;
+      throw new Error(
+        'Creating a tracker project requires explicit tenant or system context.',
+      );
+    }
+
     const ensure = async (db: DatabaseInterface): Promise<Project> => {
       if (usesPostgresDialect(this.db)) {
         await db.query(
           "SELECT pg_advisory_xact_lock(hashtext('smrt-projects:provider-board'), hashtext(?))",
-          JSON.stringify([tenantId, projectId]),
+          // A system lookup overlaps each owning tenant's lookup.
+          projectId,
         );
       }
-      const boards = await ProjectBoardCollection.create({ db });
       const ctor = this.constructor as typeof ProjectCollection;
       const projects = await ctor.create({ ...this.options, db });
-      const board = await boards.findByProviderProjectId(
+      const existing = await projects.findTrackerProject(
         projectId,
-        tenantId,
         options.providerType,
       );
-      if (board) {
-        const project = await projects.get(board.projectId);
-        if (!project || project.tenantId !== tenantId) {
-          throw new Error('Tracker board has no owning project in its scope.');
-        }
-        await projects.loadCompatibilityBoard(project);
-        return project;
-      }
+      if (existing) return existing;
 
       const project = await projects.create({
         ...options,
         projectId,
-        tenantId,
+        tenantId: tenantId ?? null,
       });
       await project.sync({ force: true });
       return project;
@@ -103,38 +116,43 @@ export class ProjectCollection extends SmrtCollection<Project> {
       ensure,
     );
     // The transaction-bound instance is no longer usable after commit.
-    const project = await this.get(result.id as string);
-    if (!project) throw new Error('Tracker project was not committed.');
-    await this.loadCompatibilityBoard(project);
-    return project;
+    return inTrackerTenant(result.tenantId, async () => {
+      const project = await this.get({
+        id: result.id,
+        tenantId: result.tenantId,
+      });
+      if (!project) throw new Error('Tracker project was not committed.');
+      await this.loadCompatibilityBoard(project);
+      return project;
+    });
   }
 
   /** Sync the selected board of each project in the active scope. */
   async syncAll(options: { force?: boolean } = {}): Promise<Project[]> {
-    const projects = await this.list({
-      where: { tenantId: getCurrentTenant()?.tenantId ?? null },
-    });
+    const projects = await this.list({ where: trackerWhere() });
     const synced: Project[] = [];
     for (const project of projects) {
-      if (!(await project.getBoard())) continue;
-      await project.sync(options);
-      synced.push(project);
+      await inTrackerTenant(project.tenantId, async () => {
+        if (!(await project.getBoard())) return;
+        await project.sync(options);
+        synced.push(project);
+      });
     }
     return synced;
   }
 
   /** Find projects whose selected board has items in a status. */
   async findWithItemsInStatus(status: string): Promise<Project[]> {
-    const projects = await this.list({
-      where: { tenantId: getCurrentTenant()?.tenantId ?? null },
-    });
+    const projects = await this.list({ where: trackerWhere() });
     const matching: Project[] = [];
 
     for (const project of projects) {
       try {
-        if (!(await project.getBoard())) continue;
-        if ((await project.getItemsByStatus(status)).length)
-          matching.push(project);
+        await inTrackerTenant(project.tenantId, async () => {
+          if (!(await project.getBoard())) return;
+          if ((await project.getItemsByStatus(status)).length)
+            matching.push(project);
+        });
       } catch (error) {
         logger.warn(`Error accessing items for project ${project.id}`, {
           error: error instanceof Error ? error.message : error,
@@ -150,15 +168,16 @@ export class ProjectCollection extends SmrtCollection<Project> {
     itemsByStatus: Record<string, number>;
     itemsByType: Record<string, number>;
   }> {
-    const boards = await ProjectBoardCollection.create({ db: this.db });
-    const board = await boards.findByProviderProjectId(
-      projectId,
-      getCurrentTenant()?.tenantId ?? null,
-    );
+    const board = await findTrackerBoard(this.db, projectId);
     if (!board) throw new Error(`Project ${projectId} not found`);
 
-    const items = await board.listItems();
-    const statuses = await board.getStatuses();
+    const { items, statuses } = await inTrackerTenant(
+      board.tenantId,
+      async () => ({
+        items: await board.listItems(),
+        statuses: await board.getStatuses(),
+      }),
+    );
     const itemsByStatus: Record<string, number> = Object.create(null);
     for (const status of statuses) itemsByStatus[status.name] = 0;
 
@@ -198,12 +217,63 @@ export class ProjectCollection extends SmrtCollection<Project> {
     return queryWithGlobals<Project>(this, tenantId, 'Project.findWithGlobals');
   }
 
+  private async findTrackerProject(
+    projectId: string,
+    providerType: ProjectProviderType | undefined,
+  ): Promise<Project | null> {
+    const board = await findTrackerBoard(this.db, projectId, providerType);
+    if (!board) return null;
+    return inTrackerTenant(board.tenantId, async () => {
+      const project = await this.get({
+        id: board.projectId,
+        tenantId: board.tenantId,
+      });
+      if (!project)
+        throw new Error('Tracker board has no owning project in its scope.');
+      await this.loadCompatibilityBoard(project);
+      return project;
+    });
+  }
+
   private async loadCompatibilityBoard(project: Project): Promise<void> {
     try {
-      await project.getBoard();
+      await inTrackerTenant(project.tenantId, () => project.getBoard());
     } catch (error) {
       if (!(error instanceof ProjectBoardAmbiguityError)) throw error;
       // Canonical project reads still work when a caller must select a board.
     }
   }
+}
+
+// In a provider operation, missing context is a global view. Only the
+// explicit system marker authorizes enumeration of all owning tenants.
+function trackerWhere(): { tenantId?: string | null } {
+  return isSystemContext()
+    ? {}
+    : { tenantId: getCurrentTenant()?.tenantId ?? null };
+}
+
+function inTrackerTenant<T>(
+  tenantId: string | null,
+  operation: () => Promise<T>,
+): Promise<T> {
+  return tenantId !== null && isSystemContext()
+    ? withTenant({ tenantId }, operation)
+    : operation();
+}
+
+function ownershipKey(projectId: string, tenantId: string | null): string {
+  return JSON.stringify([projectId, tenantId]);
+}
+
+async function findTrackerBoard(
+  db: DatabaseInterface,
+  providerProjectId: string,
+  providerType?: ProjectProviderType,
+): Promise<ProjectBoard | null> {
+  const boards = await ProjectBoardCollection.create({ db });
+  const { tenantId } = trackerWhere();
+  return tenantId === undefined
+    ? boards.findByProviderProjectIdInSystem(providerProjectId, providerType)
+    : boards.findByProviderProjectId(providerProjectId, tenantId, providerType);
 }

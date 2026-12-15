@@ -4,6 +4,9 @@ import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
+  getCurrentTenant,
+  isSystemContext,
+  withSystemContext,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -121,6 +124,191 @@ describe.each([
     expect(stored.filter((project) => project.parentId === null)).toHaveLength(
       1,
     );
+  });
+
+  function stubTrackerProviders() {
+    const calls: Array<{ id: string; tenant: string | null; system: boolean }> =
+      [];
+    vi.stubEnv('PROJECT_SCOPE_TEST_TOKEN', 'fixture-token');
+    vi.mocked(getProject).mockImplementation(async ({ projectId }) => {
+      calls.push({
+        id: projectId,
+        tenant: getCurrentTenant()?.tenantId ?? null,
+        system: isSystemContext(),
+      });
+      return {
+        getProject: async () => ({
+          title: 'Provider title',
+          description: '',
+          owner: '',
+          url: '',
+          statuses: [{ name: 'Todo' }],
+          fields: [],
+        }),
+        listItems: async () => [{ id: 'item', status: 'Todo', type: 'Issue' }],
+        listStatuses: async () => [{ name: 'Todo' }],
+      } as never;
+    });
+    return calls;
+  }
+
+  async function seedTracker(
+    projectId: string,
+    label: string,
+    tenantId: string | null,
+  ) {
+    return projects.create({
+      projectId,
+      title: label,
+      tenantId,
+      tokenConfigKey: 'PROJECT_SCOPE_TEST_TOKEN',
+    });
+  }
+
+  it('runs trusted system batches in each board scope and limits tenant and bare views', async () => {
+    const alpha = await seedTracker('shared-provider-id', 'Alpha', tenantA);
+    const beta = await seedTracker('shared-provider-id', 'Beta', tenantB);
+    const global = await seedTracker('global-provider-id', 'Global', null);
+    await projects.create({ tenantId: tenantB, title: 'Boardless' });
+    const calls = stubTrackerProviders();
+    const expectedSystem = [
+      { id: 'global-provider-id', tenant: null, system: true },
+      { id: 'shared-provider-id', tenant: tenantA, system: false },
+      { id: 'shared-provider-id', tenant: tenantB, system: false },
+    ];
+    const ids = (rows: Project[]) => rows.map((project) => project.id).sort();
+    const allIds = [alpha.id, beta.id, global.id].sort();
+
+    expect(
+      ids(await withSystemContext(() => projects.findByProvider('github'))),
+    ).toEqual(allIds);
+    expect(
+      ids(
+        await withSystemContext(() => projects.findWithItemsInStatus('Todo')),
+      ),
+    ).toEqual(allIds);
+    expect(calls).toHaveLength(3);
+    expect(calls).toEqual(expect.arrayContaining(expectedSystem));
+
+    calls.length = 0;
+    expect(
+      ids(await withSystemContext(() => projects.syncAll({ force: true }))),
+    ).toEqual(allIds);
+    expect(calls).toHaveLength(3);
+    expect(calls).toEqual(expect.arrayContaining(expectedSystem));
+
+    calls.length = 0;
+    await withTenant({ tenantId: tenantA }, async () => {
+      expect(ids(await projects.findByProvider('github'))).toEqual([alpha.id]);
+      expect(ids(await projects.findWithItemsInStatus('Todo'))).toEqual([
+        alpha.id,
+      ]);
+      expect(ids(await projects.syncAll({ force: true }))).toEqual([alpha.id]);
+    });
+    expect(calls).toEqual([
+      { id: 'shared-provider-id', tenant: tenantA, system: false },
+      { id: 'shared-provider-id', tenant: tenantA, system: false },
+    ]);
+
+    calls.length = 0;
+    expect(ids(await projects.findByProvider('github'))).toEqual([global.id]);
+    expect(ids(await projects.findWithItemsInStatus('Todo'))).toEqual([
+      global.id,
+    ]);
+    expect(ids(await projects.syncAll({ force: true }))).toEqual([global.id]);
+    expect(calls).toEqual([
+      { id: 'global-provider-id', tenant: null, system: false },
+      { id: 'global-provider-id', tenant: null, system: false },
+    ]);
+  });
+
+  it('resolves unique system selectors, refuses collisions and requires explicit scope for creation', async () => {
+    const unique = await seedTracker('tenant-only', 'Tenant only', tenantA);
+    await seedTracker('colliding', 'Scoped collision', tenantA);
+    const global = await seedTracker('colliding', 'Global collision', null);
+    const calls = stubTrackerProviders();
+
+    await expect(projects.getStatistics('tenant-only')).rejects.toThrow(
+      /not found/,
+    );
+    await expect(projects.getOrCreate('tenant-only')).rejects.toThrow(
+      /explicit tenant or system context/,
+    );
+    expect((await projects.getOrCreate('colliding')).id).toBe(global.id);
+    await expect(
+      boards.findByProviderProjectIdInSystem('tenant-only'),
+    ).rejects.toThrow(/requires system context/);
+    await expect(
+      withSystemContext(() => projects.getStatistics('colliding')),
+    ).rejects.toThrow(/matches multiple boards/);
+    await expect(
+      withSystemContext(() => projects.getOrCreate('colliding')),
+    ).rejects.toThrow(/matches multiple boards/);
+    expect(calls).toEqual([]);
+    expect(
+      (await boards.list({ where: { tenantId: null } })).map(
+        (board) => board.providerProjectId,
+      ),
+    ).toEqual(['colliding']);
+    expect(
+      await withSystemContext(() =>
+        boards.list({ where: { providerProjectId: 'colliding' } }),
+      ),
+    ).toHaveLength(2);
+
+    const reused = await withSystemContext(() =>
+      projects.getOrCreate('tenant-only'),
+    );
+    expect(reused.id).toBe(unique.id);
+    expect(reused.projectId).toBe('tenant-only');
+    expect(
+      await withSystemContext(() => projects.getStatistics('tenant-only')),
+    ).toMatchObject({ totalItems: 1 });
+    expect(
+      await withTenant({ tenantId: tenantA }, () =>
+        projects.getStatistics('colliding'),
+      ),
+    ).toMatchObject({ totalItems: 1 });
+    expect(await projects.getStatistics('colliding')).toMatchObject({
+      totalItems: 1,
+    });
+    expect(calls).toEqual([
+      { id: 'tenant-only', tenant: tenantA, system: false },
+      { id: 'colliding', tenant: tenantA, system: false },
+      { id: 'colliding', tenant: null, system: false },
+    ]);
+
+    calls.length = 0;
+    const [created, concurrent] = await Promise.all([
+      withSystemContext(() =>
+        projects.getOrCreate('new-global', {
+          tokenConfigKey: 'PROJECT_SCOPE_TEST_TOKEN',
+        }),
+      ),
+      withSystemContext(() =>
+        projects.getOrCreate('new-global', {
+          tokenConfigKey: 'PROJECT_SCOPE_TEST_TOKEN',
+        }),
+      ),
+    ]);
+    expect(created.id).toBe(concurrent.id);
+    expect(created.tenantId).toBeNull();
+    expect(created.projectId).toBe('new-global');
+    expect((await projects.getOrCreate('new-global')).id).toBe(created.id);
+    expect(calls).toEqual([{ id: 'new-global', tenant: null, system: true }]);
+
+    const scoped = await withTenant({ tenantId: tenantB }, () =>
+      projects.getOrCreate('tenant-only', {
+        tokenConfigKey: 'PROJECT_SCOPE_TEST_TOKEN',
+      }),
+    );
+    expect(scoped.id).not.toBe(unique.id);
+    expect(scoped.tenantId).toBe(tenantB);
+    expect(calls).toContainEqual({
+      id: 'tenant-only',
+      tenant: tenantB,
+      system: false,
+    });
   });
 
   it('uses the sole or unique default board, with explicit tenant and provider qualification', async () => {

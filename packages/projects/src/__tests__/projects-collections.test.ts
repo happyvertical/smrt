@@ -18,6 +18,7 @@
 
 import { getRepository } from '@happyvertical/repos';
 import { getTestDatabase } from '@happyvertical/smrt-core';
+import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueCollection } from '../collections/Issues';
@@ -516,10 +517,9 @@ describe('smrt-projects collections', () => {
         .mockImplementation(async function (this: Project) {
           return this;
         });
-      const created = await projects.getOrCreate('p2', {
-        title: 'New',
-        owner: 'acme',
-      });
+      const created = await withSystemContext(() =>
+        projects.getOrCreate('p2', { title: 'New', owner: 'acme' }),
+      );
       expect(created.projectId).toBe('p2');
       expect(created.title).toBe('New');
       expect(syncSpy).toHaveBeenCalledWith({ force: true });
