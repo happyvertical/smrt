@@ -168,6 +168,10 @@ interface DiscussionMutationTarget {
   cli: false,
 })
 export abstract class RepositoryDiscussion extends SmrtObject {
+  // Preserve the managed timestamp fields in generated issue and pull request reads.
+  declare created_at: Date | null | undefined;
+  declare updated_at: Date | null | undefined;
+
   abstract tenantId: string | null;
 
   protected commentOwner(): { workItemId?: string; pullRequestId?: string } {

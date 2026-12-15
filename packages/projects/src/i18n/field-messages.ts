@@ -122,9 +122,29 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     template: 'Issue Id',
   },
   {
+    key: 'projects.fields.Comment.pullRequestId.description',
+    locale: 'en',
+    template: 'The pull request this comment is on.',
+  },
+  {
+    key: 'projects.fields.Comment.pullRequestId.label',
+    locale: 'en',
+    template: 'Pull request',
+  },
+  {
     key: 'projects.fields.Comment.url.label',
     locale: 'en',
     template: 'Url',
+  },
+  {
+    key: 'projects.fields.Comment.workItemId.description',
+    locale: 'en',
+    template: 'The work item this comment is on.',
+  },
+  {
+    key: 'projects.fields.Comment.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
   },
   {
     key: 'projects.fields.DevelopmentRequest.description.label',
@@ -400,6 +420,51 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Label.repositoryId.label',
     locale: 'en',
     template: 'Repository Id',
+  },
+  {
+    key: 'projects.fields.Lane.allowedTransitions.label',
+    locale: 'en',
+    template: 'Allowed transitions',
+  },
+  {
+    key: 'projects.fields.Lane.claimable.label',
+    locale: 'en',
+    template: 'Available to claim',
+  },
+  {
+    key: 'projects.fields.Lane.everUsed.label',
+    locale: 'en',
+    template: 'Previously used',
+  },
+  {
+    key: 'projects.fields.Lane.isDefault.label',
+    locale: 'en',
+    template: 'Default lane',
+  },
+  {
+    key: 'projects.fields.Lane.isOngoing.label',
+    locale: 'en',
+    template: 'Ongoing work lane',
+  },
+  {
+    key: 'projects.fields.Lane.name.label',
+    locale: 'en',
+    template: 'Lane name',
+  },
+  {
+    key: 'projects.fields.Lane.terminal.label',
+    locale: 'en',
+    template: 'Terminal lane',
+  },
+  {
+    key: 'projects.fields.Lane.wipLimit.label',
+    locale: 'en',
+    template: 'Work in progress limit',
+  },
+  {
+    key: 'projects.fields.Lane.workflowId.label',
+    locale: 'en',
+    template: 'Workflow',
   },
   {
     key: 'projects.fields.PreviewApproval.decidedAt.label',
@@ -1427,5 +1492,330 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.ProjectWaitingItem.urgency.label',
     locale: 'en',
     template: 'Urgency',
+  },
+  {
+    key: 'projects.fields.WorkItem.assignees.description',
+    locale: 'en',
+    template: 'The people working on it.',
+  },
+  {
+    key: 'projects.fields.WorkItem.assignees.label',
+    locale: 'en',
+    template: 'Assignees',
+  },
+  {
+    key: 'projects.fields.WorkItem.author.description',
+    locale: 'en',
+    template: 'Who raised the issue.',
+  },
+  {
+    key: 'projects.fields.WorkItem.author.label',
+    locale: 'en',
+    template: 'Author',
+  },
+  {
+    key: 'projects.fields.WorkItem.body.description',
+    locale: 'en',
+    template: 'The full description.',
+  },
+  {
+    key: 'projects.fields.WorkItem.body.label',
+    locale: 'en',
+    template: 'Body',
+  },
+  {
+    key: 'projects.fields.WorkItem.commentsCount.label',
+    locale: 'en',
+    template: 'Comments Count',
+  },
+  {
+    key: 'projects.fields.WorkItem.labels.description',
+    locale: 'en',
+    template: 'The labels attached to the issue.',
+  },
+  {
+    key: 'projects.fields.WorkItem.labels.label',
+    locale: 'en',
+    template: 'Labels',
+  },
+  {
+    key: 'projects.fields.WorkItem.lastSyncedAt.label',
+    locale: 'en',
+    template: 'Last Synced At',
+  },
+  {
+    key: 'projects.fields.WorkItem.neededBy.description',
+    locale: 'en',
+    template: 'When this work item is due, if it has a deadline.',
+  },
+  {
+    key: 'projects.fields.WorkItem.neededBy.label',
+    locale: 'en',
+    template: 'Needed by',
+  },
+  {
+    key: 'projects.fields.WorkItem.nodeId.label',
+    locale: 'en',
+    template: 'Node Id',
+  },
+  {
+    key: 'projects.fields.WorkItem.number.label',
+    locale: 'en',
+    template: 'Number',
+  },
+  {
+    key: 'projects.fields.WorkItem.originalBody.label',
+    locale: 'en',
+    template: 'Original Body',
+  },
+  {
+    key: 'projects.fields.WorkItem.priority.description',
+    locale: 'en',
+    template: 'How important this work item is when sorting a queue.',
+  },
+  {
+    key: 'projects.fields.WorkItem.priority.label',
+    locale: 'en',
+    template: 'Priority',
+  },
+  {
+    key: 'projects.fields.WorkItem.projectId.description',
+    locale: 'en',
+    template: 'The project this issue belongs to.',
+  },
+  {
+    key: 'projects.fields.WorkItem.projectId.label',
+    locale: 'en',
+    template: 'Project Id',
+  },
+  {
+    key: 'projects.fields.WorkItem.repositoryId.label',
+    locale: 'en',
+    template: 'Repository Id',
+  },
+  {
+    key: 'projects.fields.WorkItem.state.description',
+    locale: 'en',
+    template: 'open or closed.',
+  },
+  {
+    key: 'projects.fields.WorkItem.state.label',
+    locale: 'en',
+    template: 'State',
+  },
+  {
+    key: 'projects.fields.WorkItem.synthesisCount.label',
+    locale: 'en',
+    template: 'Synthesis Count',
+  },
+  {
+    key: 'projects.fields.WorkItem.title.description',
+    locale: 'en',
+    template: 'A short summary of the issue.',
+  },
+  {
+    key: 'projects.fields.WorkItem.title.label',
+    locale: 'en',
+    template: 'Title',
+  },
+  {
+    key: 'projects.fields.WorkItem.version.description',
+    locale: 'en',
+    template: 'Used to detect when someone else has changed this work item.',
+  },
+  {
+    key: 'projects.fields.WorkItem.version.label',
+    locale: 'en',
+    template: 'Version',
+  },
+  {
+    key: 'projects.fields.WorkItemAssignment.groupId.label',
+    locale: 'en',
+    template: 'Assigned group',
+  },
+  {
+    key: 'projects.fields.WorkItemAssignment.profileId.label',
+    locale: 'en',
+    template: 'Assigned profile',
+  },
+  {
+    key: 'projects.fields.WorkItemAssignment.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.expiresAtMs.label',
+    locale: 'en',
+    template: 'Expiration time in milliseconds',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.generation.label',
+    locale: 'en',
+    template: 'Claim generation',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.holderProfileId.label',
+    locale: 'en',
+    template: 'Claim holder profile',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.holderUserId.label',
+    locale: 'en',
+    template: 'Claim holder user',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.kind.label',
+    locale: 'en',
+    template: 'Claim type',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.state.label',
+    locale: 'en',
+    template: 'Claim state',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.version.label',
+    locale: 'en',
+    template: 'Claim version',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.actorId.label',
+    locale: 'en',
+    template: 'Actor ID',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.correlationId.label',
+    locale: 'en',
+    template: 'Correlation ID',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.data.label',
+    locale: 'en',
+    template: 'Event data',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.type.label',
+    locale: 'en',
+    template: 'Event type',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.version.label',
+    locale: 'en',
+    template: 'Work item version',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.connectionId.label',
+    locale: 'en',
+    template: 'Source connection',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.externalId.label',
+    locale: 'en',
+    template: 'External ID',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.href.label',
+    locale: 'en',
+    template: 'Source link',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.sourceDigest.label',
+    locale: 'en',
+    template: 'Source checksum',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.sourceRevision.label',
+    locale: 'en',
+    template: 'Source revision',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.sourceType.label',
+    locale: 'en',
+    template: 'Source type',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
+  },
+  {
+    key: 'projects.fields.WorkItemRequest.digest.label',
+    locale: 'en',
+    template: 'Request checksum',
+  },
+  {
+    key: 'projects.fields.WorkItemRequest.requestScope.label',
+    locale: 'en',
+    template: 'Request scope',
+  },
+  {
+    key: 'projects.fields.WorkItemRequest.result.label',
+    locale: 'en',
+    template: 'Request result',
+  },
+  {
+    key: 'projects.fields.WorkItemType.name.label',
+    locale: 'en',
+    template: 'Work item type name',
+  },
+  {
+    key: 'projects.fields.WorkItemWatch.watcherId.label',
+    locale: 'en',
+    template: 'Watcher ID',
+  },
+  {
+    key: 'projects.fields.WorkItemWatch.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowDefault.scopeKey.label',
+    locale: 'en',
+    template: 'Default scope',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowDefault.workItemTypeId.label',
+    locale: 'en',
+    template: 'Work item type',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowDefault.workflowId.label',
+    locale: 'en',
+    template: 'Workflow',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.laneId.label',
+    locale: 'en',
+    template: 'Workflow lane',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.workItemId.label',
+    locale: 'en',
+    template: 'Work item',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.workItemTypeId.label',
+    locale: 'en',
+    template: 'Work item type',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.workflowId.label',
+    locale: 'en',
+    template: 'Workflow',
+  },
+  {
+    key: 'projects.fields.Workflow.name.label',
+    locale: 'en',
+    template: 'Workflow name',
   },
 ];

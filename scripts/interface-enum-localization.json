@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "fields": 434,
-  "values": 1658,
-  "translated": 1648,
+  "fields": 436,
+  "values": 1663,
+  "translated": 1653,
   "blanks": 10,
   "rows": [
     {
@@ -5270,21 +5270,6 @@
     },
     {
       "package": "projects",
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "state",
-      "sourcePath": "packages/projects/src/models/Issue.ts",
-      "sourceSha256": "818f863e9f3d2a0d60a05d332fd579b48fd45880495832dd5705d6d50c851341",
-      "values": [
-        "open",
-        "closed"
-      ],
-      "keys": [
-        "projects.fields.Issue.state.values.open.label",
-        "projects.fields.Issue.state.values.closed.label"
-      ]
-    },
-    {
-      "package": "projects",
       "objectRef": "@happyvertical/smrt-projects:PreviewApproval",
       "field": "status",
       "sourcePath": "packages/projects/src/models/delivery-control-plane.ts",
@@ -5307,7 +5292,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectBoard",
       "field": "providerType",
       "sourcePath": "packages/projects/src/models/ProjectBoard.ts",
-      "sourceSha256": "df251c8c0a2baa3d5dc07320054ca5e426c6fbb2112203413de52c2f3810dad5",
+      "sourceSha256": "5f7f6c94cc08775639782ece2c71fc20f808a44a27a09fd7b666fcff75a9540d",
       "values": [
         "github",
         "jira",
@@ -5537,7 +5522,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectQuestion",
       "field": "ownerType",
       "sourcePath": "packages/projects/src/models/ProjectQuestion.ts",
-      "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
+      "sourceSha256": "4674230bc2a6fb1c104d3e0745a705b8c157b9f7f60ecf17a8a1929a9af780e1",
       "values": [
         "user",
         "agent",
@@ -5556,7 +5541,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectQuestion",
       "field": "status",
       "sourcePath": "packages/projects/src/models/ProjectQuestion.ts",
-      "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
+      "sourceSha256": "4674230bc2a6fb1c104d3e0745a705b8c157b9f7f60ecf17a8a1929a9af780e1",
       "values": [
         "open",
         "answered",
@@ -5577,7 +5562,7 @@
       "objectRef": "@happyvertical/smrt-projects:ProjectQuestion",
       "field": "visibility",
       "sourcePath": "packages/projects/src/models/ProjectQuestion.ts",
-      "sourceSha256": "9db895b088d7e18023496c011e6fd878c11751157aeacb33bc14d044b31df725",
+      "sourceSha256": "4674230bc2a6fb1c104d3e0745a705b8c157b9f7f60ecf17a8a1929a9af780e1",
       "values": [
         "internal",
         "client"
@@ -5664,7 +5649,7 @@
       "objectRef": "@happyvertical/smrt-projects:PullRequest",
       "field": "state",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "f39cce1145ed8b3d69ecaeb90d32a0dac6cf4d9c164541170c74bfc758d59fea",
+      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
       "values": [
         "open",
         "closed"
@@ -5679,7 +5664,7 @@
       "objectRef": "@happyvertical/smrt-projects:Repository",
       "field": "ciState",
       "sourcePath": "packages/projects/src/models/Repository.ts",
-      "sourceSha256": "d69dc1cb28e2c82c9a3f25d75e4ca6b8e57b67a89bf29658612adc28d178295a",
+      "sourceSha256": "84c6a8b49c7b25985c59f9005fdef7b3ff013173b70f623ebecf199a69a1af2c",
       "values": [
         "success",
         "failure",
@@ -5700,7 +5685,7 @@
       "objectRef": "@happyvertical/smrt-projects:Repository",
       "field": "providerType",
       "sourcePath": "packages/projects/src/models/Repository.ts",
-      "sourceSha256": "d69dc1cb28e2c82c9a3f25d75e4ca6b8e57b67a89bf29658612adc28d178295a",
+      "sourceSha256": "84c6a8b49c7b25985c59f9005fdef7b3ff013173b70f623ebecf199a69a1af2c",
       "values": [
         "github",
         "gitlab",
@@ -5712,6 +5697,53 @@
         "projects.fields.Repository.providerType.values.gitlab.label",
         "projects.fields.Repository.providerType.values.bitbucket.label",
         "projects.fields.Repository.providerType.values.azure.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "state",
+      "sourcePath": "packages/projects/src/models/WorkItem.ts",
+      "sourceSha256": "80696f98bdda15289ae1c516528722ca64dad3d71f5ded3a2a7aa1ca7a739b54",
+      "values": [
+        "open",
+        "closed"
+      ],
+      "keys": [
+        "projects.fields.WorkItem.state.values.open.label",
+        "projects.fields.WorkItem.state.values.closed.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:WorkItemClaim",
+      "field": "kind",
+      "sourcePath": "packages/projects/src/claims/models.ts",
+      "sourceSha256": "f94b0251cf74011d396875bd24e9bfd479badceab72c75b973ee16f37c10caae",
+      "values": [
+        "human",
+        "agent"
+      ],
+      "keys": [
+        "projects.fields.WorkItemClaim.kind.values.human.label",
+        "projects.fields.WorkItemClaim.kind.values.agent.label"
+      ]
+    },
+    {
+      "package": "projects",
+      "objectRef": "@happyvertical/smrt-projects:WorkItemClaim",
+      "field": "state",
+      "sourcePath": "packages/projects/src/claims/models.ts",
+      "sourceSha256": "f94b0251cf74011d396875bd24e9bfd479badceab72c75b973ee16f37c10caae",
+      "values": [
+        "active",
+        "released",
+        "expired"
+      ],
+      "keys": [
+        "projects.fields.WorkItemClaim.state.values.active.label",
+        "projects.fields.WorkItemClaim.state.values.released.label",
+        "projects.fields.WorkItemClaim.state.values.expired.label"
       ]
     },
     {

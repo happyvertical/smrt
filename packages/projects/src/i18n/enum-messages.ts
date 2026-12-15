@@ -189,4 +189,11 @@ export const enumEnglishMessages = {
   'projects.fields.ProjectWaitingItem.raisedByType.values.agent.label': 'Agent',
   'projects.fields.ProjectWaitingItem.raisedByType.values.system.label':
     'System',
+  'projects.fields.WorkItem.state.values.open.label': 'Open',
+  'projects.fields.WorkItem.state.values.closed.label': 'Closed',
+  'projects.fields.WorkItemClaim.kind.values.agent.label': 'Agent',
+  'projects.fields.WorkItemClaim.kind.values.human.label': 'Human',
+  'projects.fields.WorkItemClaim.state.values.active.label': 'Active',
+  'projects.fields.WorkItemClaim.state.values.expired.label': 'Expired',
+  'projects.fields.WorkItemClaim.state.values.released.label': 'Released',
 } as const;

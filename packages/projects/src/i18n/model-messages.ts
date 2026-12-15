@@ -14,4 +14,8 @@ export const modelEnglishMessages = {
   'projects.models.Repository.label': 'Repository',
   'projects.models.ProjectRepository.label': 'Project repository',
   'projects.models.WorkItem.label': 'Work item',
+  'projects.models.WorkItemAssignment.description':
+    'The current assignment. The canonical work item event stream preserves revisions.',
+  'projects.models.WorkItemAssignment.label': 'Work item assignment',
+  'projects.models.WorkItemWorkflowPlacement.label': 'Workflow placement',
 } as const;
