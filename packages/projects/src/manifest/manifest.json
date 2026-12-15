@@ -5635,6 +5635,20 @@
             "__statedOptions": []
           },
           "required": false
+        },
+        "created_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "updated_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
         }
       },
       "methods": {
@@ -10127,6 +10141,20 @@
           },
           "required": false,
           "default": 0
+        },
+        "created_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "updated_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
         }
       },
       "methods": {
@@ -15226,6 +15254,20 @@
           },
           "required": false,
           "default": 0
+        },
+        "created_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "updated_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
         }
       },
       "methods": {

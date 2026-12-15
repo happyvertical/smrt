@@ -96,7 +96,7 @@ export const ALLOWED = {
     "The ChatGPT sign-in engine: builds the chatgpt-plan client and adapts chat() for engine models; the tracked path reaches it through the target.",
   'packages/languages/src/jobs/translation-job.ts':
     "Builds an explicit-provider client from the prompt's provider, with usage recorded through withAiUsage and a prompt key (#4756); moves to getAiClient when the prompt declares a tier.",
-  'packages/projects/src/models/Issue.ts':
+  'packages/projects/src/models/RepositoryDiscussion.ts':
     "Builds an explicit-provider client from the prompt's provider, with usage recorded through withAiUsage and a prompt key (#4756); moves to getAiClient when the prompt declares a tier.",
 };
 

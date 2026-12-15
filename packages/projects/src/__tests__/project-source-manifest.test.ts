@@ -21,6 +21,42 @@ describe('project source runtime contract', () => {
     ]);
   });
 
+  it('retains managed timestamp projections on the issues and pull request models', () => {
+    const checkedInManifest = new URL(
+      '../manifest/manifest.json',
+      import.meta.url,
+    );
+    for (const path of [checkedInManifest, getTestManifestPath()]) {
+      const { objects } = JSON.parse(readFileSync(path, 'utf8'));
+      const base = objects['@happyvertical/smrt-projects:RepositoryDiscussion'];
+      expect(base.schema).toBeUndefined();
+      expect(base.decoratorConfig.api).toBe(false);
+
+      const workItem = objects['@happyvertical/smrt-projects:WorkItem'];
+      expect(workItem.collection).toBe('issues');
+      expect(workItem.decoratorConfig.api).toEqual({
+        path: 'issues',
+        include: ['list', 'get'],
+      });
+      for (const name of ['WorkItem', 'PullRequest']) {
+        const model = objects['@happyvertical/smrt-projects:' + name];
+        for (const key of ['created_at', 'updated_at']) {
+          expect(model.fields[key]).toMatchObject({
+            type: 'datetime',
+            required: false,
+          });
+          expect(model.schema.columns[key]).toMatchObject({
+            type: 'TIMESTAMP',
+            notNull: true,
+            default: 'current_timestamp',
+          });
+        }
+        expect(model.fields).not.toHaveProperty('createdAt');
+        expect(model.fields).not.toHaveProperty('updatedAt');
+      }
+    }
+  });
+
   it('registers governance fields without a Vite or Vitest transform', () => {
     const env = { ...process.env };
     delete env.VITEST;

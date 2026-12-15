@@ -8,4 +8,12 @@ export const modelContextSpanishMessages: Record<string, string> = {
     'Repositorio',
   'projects.models.ProjectRepository.contexts.projects.models.Project.plural_label':
     'Repositorios',
+  'projects.models.WorkItemAssignment.contexts.projects.models.WorkItem.label':
+    'Asignación',
+  'projects.models.WorkItemAssignment.contexts.projects.models.WorkItem.plural_label':
+    'Asignaciones',
+  'projects.models.WorkItemWorkflowPlacement.contexts.projects.models.WorkItem.label':
+    'Ubicación',
+  'projects.models.WorkItemWorkflowPlacement.contexts.projects.models.WorkItem.plural_label':
+    'Ubicaciones',
 };

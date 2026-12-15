@@ -198,4 +198,11 @@ export const enumSpanishMessages = {
     'Agente',
   'projects.fields.ProjectWaitingItem.raisedByType.values.system.label':
     'Sistema',
+  'projects.fields.WorkItem.state.values.open.label': 'Abierto',
+  'projects.fields.WorkItem.state.values.closed.label': 'Cerrado',
+  'projects.fields.WorkItemClaim.kind.values.agent.label': 'Agente',
+  'projects.fields.WorkItemClaim.kind.values.human.label': 'Humana',
+  'projects.fields.WorkItemClaim.state.values.active.label': 'Activa',
+  'projects.fields.WorkItemClaim.state.values.expired.label': 'Vencida',
+  'projects.fields.WorkItemClaim.state.values.released.label': 'Liberada',
 } as const;

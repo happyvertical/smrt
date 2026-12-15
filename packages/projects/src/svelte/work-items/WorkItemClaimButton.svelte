@@ -66,7 +66,7 @@ async function claim() {
 }
 </script>
 
-<div class="smrt-work-item-claim-control" data-smrt-component="WorkItemClaimButton">
+<div class="smrt-work-item-claim-control__root" data-smrt-component="WorkItemClaimButton">
 <Button type="button" density="touch" labelWhitespace="trim" class="smrt-work-item-claim-button"
   disabled={state === 'pending' || state === 'claimed'}
   aria-busy={state === 'pending'} onclick={claim}
@@ -81,7 +81,7 @@ async function claim() {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
-  .smrt-work-item-claim-control > :global(.smrt-work-item-claim-button) {
+  .smrt-work-item-claim-control__root > :global(.smrt-work-item-claim-button) {
     --smrt-work-item-claim-target-min: max(44px, 2.75rem, var(--smrt-touch-target-min, 0rem));
     min-block-size: var(--smrt-work-item-claim-target-min);
     min-inline-size: var(--smrt-work-item-claim-target-min);
