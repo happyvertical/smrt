@@ -2,6 +2,15 @@ import type { TransactionBinding } from '../../engine/definition.ts';
 import { selectColumns } from './columns.ts';
 import type { ModelInfo } from './types.ts';
 
+/** Official document first cells display the counterparty independently of
+ * the document title/number and its editable reference ID. */
+export function documentCounterpartyField(
+  transaction?: TransactionBinding,
+): string | undefined {
+  if (transaction?.kind === 'invoice' || transaction?.kind === 'purchase-order')
+    return transaction.header.counterparty;
+}
+
 /** Bound transaction fields are listed in reading order before extra columns. */
 export function transactionListColumns(
   info: Pick<ModelInfo, 'fields'>,

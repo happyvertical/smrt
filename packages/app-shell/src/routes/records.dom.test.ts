@@ -448,6 +448,103 @@ it('changes and resets visible fields without losing the record link or row acti
   expect(header('notes')).toBeNull();
 });
 
+it.each([
+  [
+    'Invoice',
+    'invoice',
+    'customer',
+    'Customer',
+    'INV-0001',
+    'INV-0002',
+    'Juniper Kitchen',
+    'Fieldstone Grocer',
+  ],
+  [
+    'PurchaseOrder',
+    'purchase-order',
+    'supplier',
+    'Supplier',
+    'PO-0001',
+    'PO-0002',
+    'North Farm Supply',
+    'South Farm Supply',
+  ],
+] as const)('renders %s counterparty, number, and status as independent cells', async (model, kind, field, label, firstNumber, secondNumber, firstName, secondName) => {
+  const app = description('live');
+  app.models[model] = {
+    ...app.models.Customer,
+    label: model === 'Invoice' ? 'Invoices' : 'Purchase Orders',
+    titleField: 'number',
+    fields: {
+      [field]: { type: 'reference', ref: label, label },
+      number: { type: 'text', label: 'Number' },
+      status: { type: 'choice', label: 'Status', choices: ['Draft', 'Issued'] },
+    },
+    ownFields: [field, 'number', 'status'],
+  };
+  app.transactions = [
+    {
+      model,
+      kind,
+      header: { counterparty: field, reference: 'number', status: 'status' },
+      lines: {
+        model: `${model}Line`,
+        parentField: 'document',
+        subject: 'description',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+      },
+    },
+  ];
+  component = mount(ModelPage, {
+    target: container,
+    props: {
+      data: {
+        description: app,
+        model,
+        rows: [
+          { id: 'one', number: firstNumber, status: 'Issued' },
+          { id: 'two', number: secondNumber, status: 'Issued' },
+          { id: 'draft', status: 'Draft' },
+          { id: 'private', [field]: 'private-party-id', status: 'Draft' },
+        ],
+        references: {},
+        counterpartyLabels: {
+          one: firstName,
+          two: secondName,
+          draft: 'Actual draft party',
+        },
+        lockedIds: ['one', 'two'],
+        pathname: `/m/${model}`,
+        persistent: {},
+      },
+    } as never,
+  });
+  await tick();
+  const partyCell = (id: string) =>
+    container.querySelector(
+      `td[data-column-id="${field}"] a[href="/m/${model}/${id}"]`,
+    );
+  // The accessible link retains the record title as a screen-reader hint.
+  // The visible first cell is always the authorized counterparty or placeholder.
+  const visibleParty = (id: string) =>
+    partyCell(id)?.firstChild?.textContent?.trim();
+  expect(visibleParty('one')).toBe(firstName);
+  expect(visibleParty('two')).toBe(secondName);
+  expect(visibleParty('draft')).toBe('Actual draft party');
+  expect(visibleParty('private')).toBe('—');
+  expect(container.textContent).not.toContain('private-party-id');
+  const value = (id: string, column: string) =>
+    partyCell(id)
+      ?.closest('tr')
+      ?.querySelector(`[data-column-id="${column}"]`)
+      ?.textContent?.trim();
+  expect(value('one', 'number')).toBe(firstNumber);
+  expect(value('two', 'number')).toBe(secondNumber);
+  expect(value('one', 'status')).toBe('Issued');
+  expect(value('draft', 'status')).toBe('Draft');
+});
+
 describe('record delete by copy', () => {
   it.each([
     'live',

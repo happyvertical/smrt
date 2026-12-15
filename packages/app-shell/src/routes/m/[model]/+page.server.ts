@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { readDocumentListCounterparties } from '#lib/server/document-list-counterparties.js';
 import { hostFor } from '#lib/server/host.js';
 import { callerOf, loadError, principalOfCaller } from '#lib/server/http.js';
 import { protectedSaleLockedIds } from '#lib/server/sale-record-locks.js';
@@ -39,11 +40,10 @@ function hasGeneratedDocumentRecords(
 
 async function recordLockIds(
   host: Awaited<ReturnType<typeof hostFor>>,
-  caller: Awaited<ReturnType<typeof callerOf>>,
+  principal: Awaited<ReturnType<typeof principalOfCaller>>,
   model: string,
   rows: RecordSearchResult['rows'],
 ) {
-  const principal = await principalOfCaller(caller, host.def);
   if (hasGeneratedDocumentRecords(host.def.transactions, model))
     return host.lockedDocumentRecords(
       principal,
@@ -161,11 +161,20 @@ export const load: PageServerLoad = async (event) => {
         } = await host.searchRecords(principal, params.model, input);
         const lockedIds = picker
           ? []
-          : await recordLockIds(host, caller, params.model, rows);
+          : await recordLockIds(host, principal, params.model, rows);
+        const counterpartyLabels = await readDocumentListCounterparties(
+          host,
+          principal,
+          transaction,
+          rows,
+          references,
+          lockedIds,
+        );
         return {
           ...pageParams,
           rows: displayIssuedRows(rows, lockedIds, transaction),
           references,
+          counterpartyLabels,
           searchForm,
           search: { total, page: foundPage, sort },
           searchError: null,
@@ -179,6 +188,7 @@ export const load: PageServerLoad = async (event) => {
       ...pageParams,
       rows: [],
       references: {} as RecordSearchResult['references'],
+      counterpartyLabels: {},
       searchForm,
       search: null,
       lockedIds: [],
@@ -200,18 +210,33 @@ export const load: PageServerLoad = async (event) => {
     (description.staff || description.salePosting || includesDocuments)
       ? await hostFor(description.mode)
       : null;
+  const principal = host
+    ? await principalOfCaller(caller, host.def)
+    : undefined;
   const posting = host?.def.salePosting;
   const lockedIds =
     host &&
+    principal &&
     (includesDocuments ||
       posting?.sale.model === params.model ||
       posting?.line.model === params.model)
-      ? await recordLockIds(host, caller, params.model, rows)
+      ? await recordLockIds(host, principal, params.model, rows)
       : [];
   return {
     ...pageParams,
     rows: displayIssuedRows(rows, lockedIds, transaction),
     references,
+    counterpartyLabels:
+      host && principal
+        ? await readDocumentListCounterparties(
+            host,
+            principal,
+            transaction,
+            rows,
+            references,
+            lockedIds,
+          )
+        : {},
     lockedIds,
     browseSort: transaction && sort ? sort : undefined,
     searchForm,

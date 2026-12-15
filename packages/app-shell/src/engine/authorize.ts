@@ -199,6 +199,10 @@ export function authorizeOp(
       if (!holds(p, OWNER_SLUG))
         deny('only the app owner can prepare or issue a document');
       break;
+    case 'documentListCounterparties':
+      need(def, p, args[0], 'list');
+      need(def, p, args[0], 'get');
+      break;
     case 'documentRecordState':
       need(def, p, args[0], 'get');
       break;

@@ -14,6 +14,13 @@ export interface DocumentScope {
   appId: string;
 }
 
+/** A bounded, authorized header label for a generated document list. */
+export interface DocumentCounterparty {
+  id: string;
+  label: string;
+  source: 'issued' | 'draft';
+}
+
 export interface DocumentIdentity {
   model: string;
   modelStamp: string;

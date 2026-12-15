@@ -12,6 +12,7 @@ import { dumpSchema } from './db/postgres-copy.ts';
 import type { AppDefinition } from './definition.ts';
 import { AppHost } from './host.ts';
 import { enginePrincipal, MemoryVersionStore } from './index.ts';
+import { slugFor } from './permissions.ts';
 
 const serverUrl = process.env.SMRT_TEST_POSTGRES_URL;
 const backends = [
@@ -208,6 +209,50 @@ it.each(
         second.id,
       ]),
     ).toEqual([first.id]);
+    const headerOnly = enginePrincipal({
+      kind: 'user',
+      tenantId: host.tenantId,
+      userId: 'header-only',
+      permissions: [
+        slugFor(host.def, 'Invoice', 'get'),
+        slugFor(host.def, 'Invoice', 'list'),
+      ],
+    });
+    const expectedDraft = {
+      id: second.id,
+      label: 'Juniper Kitchen',
+      source: 'draft',
+    };
+    const unknownId = randomUUID();
+    await expect(
+      host.documentListCounterparties(owner(), 'Invoice', [
+        first.id,
+        second.id,
+        unknownId,
+      ]),
+    ).resolves.toEqual(
+      expect.arrayContaining([
+        { id: first.id, label: 'Juniper Kitchen', source: 'issued' },
+        expectedDraft,
+      ]),
+    );
+    await expect(
+      host.documentListCounterparties(headerOnly, 'Invoice', [
+        first.id,
+        second.id,
+        unknownId,
+      ]),
+    ).resolves.toEqual([expectedDraft]);
+    await expect(
+      host.documentListCounterparties(denied, 'Invoice', [first.id]),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      host.documentListCounterparties(
+        owner(),
+        'Invoice',
+        Array.from({ length: 501 }, () => randomUUID()),
+      ),
+    ).rejects.toThrow(/at most 500/);
     if (beforeIssue) {
       await expect(
         host.restoreSnapshot(owner(), beforeIssue, approved),
@@ -283,6 +328,16 @@ it.each(
       officialNumber: 'PO-0001',
       totals: { total: { amountMinor: '1300' } },
     });
+    await host.update(owner(), 'Supplier', String(supplier.id), {
+      name: 'Renamed supplier',
+    });
+    await expect(
+      host.documentListCounterparties(owner(), 'PurchaseOrder', [
+        String(order.id),
+      ]),
+    ).resolves.toEqual([
+      { id: String(order.id), label: 'North Farm Supply', source: 'issued' },
+    ]);
 
     await host.execute(
       owner(),

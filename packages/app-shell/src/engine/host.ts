@@ -101,7 +101,10 @@ import {
   rewriteExpression,
   rewriteReports,
 } from './dependents.ts';
-import type { IssuedDocumentSnapshot } from './document-issuance.ts';
+import type {
+  DocumentCounterparty,
+  IssuedDocumentSnapshot,
+} from './document-issuance.ts';
 import {
   checkDraftPath,
   type DraftMarker,
@@ -4697,6 +4700,19 @@ export class AppHost extends EventEmitter {
     ids: string[],
   ) {
     return this.onApp<string[]>(principal, 'lockedDocumentRecords', model, ids);
+  }
+
+  documentListCounterparties(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<DocumentCounterparty[]>(
+      principal,
+      'documentListCounterparties',
+      model,
+      ids,
+    );
   }
 
   documentRecordState(principal: EnginePrincipal, model: string, id: string) {

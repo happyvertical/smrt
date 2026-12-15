@@ -7,6 +7,7 @@ import {
   assertDocumentKey,
   assertDocumentScope,
   copyDocumentLineage,
+  type DocumentCounterparty,
   type DocumentDraftOrigin,
   type DocumentIdentity,
   type DocumentScope,
@@ -148,6 +149,71 @@ export async function readIssuedDocument(
       'refused',
     );
   return snapshot;
+}
+
+/** Project only names and the line ACL key, never full snapshots or origin
+ * lineage. The worker bounds and authorizes the visible header ids first. */
+export async function readDocumentCounterparties(
+  db: DocumentDatabase,
+  dialect: 'sqlite' | 'postgres',
+  scope: DocumentScope,
+  document: Pick<DocumentIdentity, 'model' | 'modelStamp'>,
+  ids: readonly string[],
+): Promise<(DocumentCounterparty & { lineModel?: string })[]> {
+  assertDocumentScope(scope);
+  assertDocumentKey(document.model);
+  assertDocumentKey(document.modelStamp);
+  if (ids.length > 500)
+    throw new EngineError('Select at most 500 document records.');
+  if (!ids.length) return [];
+  ids.forEach(assertDocumentKey);
+  const jsonText = (column: 'r.payload' | 'o.payload', path: string) =>
+    dialect === 'sqlite'
+      ? `json_extract(${column}, '$.${path}')`
+      : `(CAST(${column} AS JSONB) #>> '{${path.replaceAll('.', ',')}}')`;
+  const placeholders = ids.map(() => '(?)').join(', ');
+  const { rows } = await db.query(
+    `WITH requested(id) AS (VALUES ${placeholders})
+     SELECT requested.id AS id,
+       CASE WHEN r.payload IS NOT NULL THEN 1 ELSE 0 END AS issued,
+       CASE
+         WHEN r.payload IS NOT NULL THEN ${jsonText('r.payload', 'header.counterparty')}
+         WHEN ${jsonText('o.payload', 'identity.model')} = ? THEN ${jsonText('o.payload', 'counterpartyLabel')}
+       END AS label,
+       ${jsonText('r.payload', 'lineModel')} AS line_model
+     FROM requested
+     LEFT JOIN _app_document_reservations r
+       ON r.record_id = requested.id AND r.tenant_id = ? AND r.app_id = ?
+       AND r.model_stamp = ? AND r.model_name = ?
+     LEFT JOIN _app_document_draft_origins o
+       ON o.record_id = requested.id AND o.tenant_id = ? AND o.app_id = ? AND o.model_stamp = ?
+     WHERE r.record_id IS NOT NULL OR o.record_id IS NOT NULL`,
+    [
+      ...ids,
+      document.model,
+      scope.tenantId,
+      scope.appId,
+      document.modelStamp,
+      document.model,
+      scope.tenantId,
+      scope.appId,
+      document.modelStamp,
+    ],
+  );
+  return rows.flatMap(({ id, issued, label, line_model }) =>
+    typeof id === 'string' && typeof label === 'string' && label.trim()
+      ? [
+          {
+            id,
+            label: label.trim(),
+            source: Number(issued) === 1 ? 'issued' : 'draft',
+            ...(typeof line_model === 'string'
+              ? { lineModel: line_model }
+              : {}),
+          },
+        ]
+      : [],
+  );
 }
 
 interface DocumentSeries extends DocumentScope {

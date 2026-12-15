@@ -259,6 +259,7 @@ const newHref = $derived(
         {description}
         rows={data.rows}
         references={data.references}
+        counterpartyLabels={data.counterpartyLabels}
         {search}
         {transaction}
         {browseSort}

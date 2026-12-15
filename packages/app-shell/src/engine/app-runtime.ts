@@ -34,10 +34,15 @@ import {
   listLockedDocumentRecords,
   lockDocumentIssuance,
   prepareDocumentIssuance,
+  readDocumentCounterparties,
   readDocumentDraftOrigin,
   readIssuedDocument,
 } from './db/document-issuance.ts';
-import type { DocumentIdentity, DocumentScope } from './document-issuance.ts';
+import type {
+  DocumentCounterparty,
+  DocumentIdentity,
+  DocumentScope,
+} from './document-issuance.ts';
 import type {
   RecordSearchInput,
   RecordSearchResult,
@@ -2420,6 +2425,44 @@ export class AppRuntime {
   async lockedDocumentRecords(model: string, ids: string[]) {
     if (!this.documentBindings(model).length) return [];
     return listLockedDocumentRecords(this.db, this.documentScope(), model, ids);
+  }
+
+  /** Visible invoice/PO header labels with the same issued line read gate as detail. */
+  async documentListCounterparties(
+    model: string,
+    ids: string[],
+  ): Promise<DocumentCounterparty[]> {
+    if (
+      !Array.isArray(ids) ||
+      ids.length > 500 ||
+      !ids.every(transactionSegment)
+    )
+      throw new AppError('Select at most 500 valid document ids.');
+    const binding = transactionBindingFor(this.def, model);
+    if (
+      !ids.length ||
+      (binding?.kind !== 'invoice' && binding?.kind !== 'purchase-order')
+    )
+      return [];
+    const dialect = this.database.kind === 'sqlite' ? 'sqlite' : 'postgres';
+    if (!(await documentLedgerPresent(this.db, dialect))) return [];
+    const principal = currentOpPrincipal();
+    const visible = await this.listByIds(model, [...new Set(ids)]);
+    const rows = await readDocumentCounterparties(
+      this.db,
+      dialect,
+      this.documentScope(),
+      { model, modelStamp: tableFor(model, this.modelDef(model)) },
+      visible.map(({ id }) => String(id)),
+    );
+    return rows.flatMap(({ id, label, source, lineModel }) =>
+      source === 'draft' ||
+      (lineModel &&
+        Object.hasOwn(this.def.models, lineModel) &&
+        holds(principal, slugFor(this.def, lineModel, 'list')))
+        ? [{ id, label, source }]
+        : [],
+    );
   }
 
   async officialHistoryState() {

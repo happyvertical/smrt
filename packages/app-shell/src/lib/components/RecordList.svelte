@@ -35,7 +35,10 @@ import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import { recordSearchSortFields } from '#lib/ui/record-search.js';
 import { prefilledNewHref } from '#lib/ui/related.js';
-import { transactionListColumns } from '#lib/ui/transaction-list.js';
+import {
+  documentCounterpartyField,
+  transactionListColumns,
+} from '#lib/ui/transaction-list.js';
 import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -47,6 +50,8 @@ interface Props {
   rows: RecordRow[];
   /** Records of referenced models, to show their labels. */
   references?: Record<string, RecordRow[]>;
+  /** Authorized names for generated invoice and PO first cells. */
+  counterpartyLabels?: Record<string, string>;
   search?: { page: number; total: number; sort?: DataTableSortRule };
   visibleFields?: ReadonlySet<string>;
   transaction?: TransactionBinding;
@@ -63,6 +68,7 @@ let {
   description,
   rows,
   references = {},
+  counterpartyLabels = {},
   search,
   visibleFields,
   transaction,
@@ -86,6 +92,7 @@ const columns = $derived(
     : transactionListColumns(info, transaction),
 );
 const locked = $derived(new Set(lockedIds));
+const documentParty = $derived(documentCounterpartyField(transaction));
 let localSort = $state<DataTableSortRule>();
 let sortedModel = $state<string>();
 $effect.pre(() => {
@@ -314,7 +321,9 @@ async function confirmDelete() {
         {:else if column.id === recordColumnId}
           {@render recordLink(row)}
         {:else}
-          {@const text = cellText(info.fields[column.id], row[column.id], description.models, lookup)}
+          {@const text = column.id === documentParty
+            ? (Object.hasOwn(counterpartyLabels, row.id) ? counterpartyLabels[row.id] : '—')
+            : cellText(info.fields[column.id], row[column.id], description.models, lookup)}
           {#if column.id === columns[0]?.name}
             {@render recordLink(row, text)}
           {:else if transaction && info.fields[column.id].type === 'money'}

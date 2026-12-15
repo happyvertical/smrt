@@ -49,3 +49,11 @@ lock, where the SDK invalidates the losing connection after `SQLITE_BUSY`.
 A separate process retry must reopen its connection and rerun the whole
 transaction. Requests on one live SQLite app host share the worker's
 transaction queue.
+
+Record lists display issued counterparties from the saved snapshot and unlinked
+draft buyers from the verified origin. The data worker batches at most 500
+visible header IDs and applies the header read grant. Issued names also require
+the line model read grant, as on the document detail page. Linked drafts show
+the authorized current Customer or Supplier name. An unresolved counterparty
+cell stays empty apart from its placeholder, with the document number in the
+separate Number column.
