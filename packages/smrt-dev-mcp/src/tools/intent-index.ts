@@ -7,6 +7,10 @@
  * so a new row with signals needs no code change (#4690).
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 export interface IntentSignal {
   /** Token kind: the text before the first colon (`import`, `call`, ...). */
   kind: string;
@@ -143,4 +147,54 @@ export function parseIntentIndex(markdown: string): IntentRow[] {
     });
   }
   return rows;
+}
+
+/** Relative location of the intent index inside this package's `dist/`. */
+export const PACKAGED_INTENT_INDEX = join(
+  'dist',
+  'knowledge',
+  'intents',
+  'index.md',
+);
+
+export function findIntentPackageRoot(): string | null {
+  let current = dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    const manifest = join(current, 'package.json');
+    if (existsSync(manifest)) {
+      try {
+        const json = JSON.parse(readFileSync(manifest, 'utf-8')) as {
+          name?: string;
+        };
+        if (json.name === '@happyvertical/smrt-dev-mcp') return current;
+      } catch {
+        // Keep walking.
+      }
+    }
+    const parent = dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+}
+
+/**
+ * Locations of the trusted default intent index, in resolution order (#4690):
+ * the packaged full index, then the monorepo's committed index when this
+ * package sits in `<repo>/packages/` of the smrt checkout. The reviewed
+ * project's own tree is never consulted.
+ */
+export function defaultIntentIndexCandidates(packageRoot?: string): string[] {
+  const root = packageRoot ?? findIntentPackageRoot();
+  if (!root) return [];
+  const candidates = [join(root, PACKAGED_INTENT_INDEX)];
+  const packagesDir = dirname(root);
+  if (basename(packagesDir) === 'packages') {
+    const repoRoot = dirname(packagesDir);
+    if (existsSync(join(repoRoot, 'pnpm-workspace.yaml'))) {
+      candidates.push(
+        join(repoRoot, 'docs', 'knowledge', 'intents', 'index.md'),
+      );
+    }
+  }
+  return candidates;
 }

@@ -1,12 +1,17 @@
 # smrt-kitchen: the local Kitchen plugin
 
-Plan a business app in conversation, then create the project on your machine.
+Choose Kitchen when you want to compose an app from smrt recipes or a
+Cookbook, validate the plan, and scaffold into a confirmed folder.
 Your own ChatGPT, Codex or Claude does the reasoning. This plugin adds a
 **local** tool server (`smrt kitchen mcp`, over stdio) that holds the plan and
 makes the changes, and a skill that tells the assistant how to run the
 interview. It needs no separate model, API key, hosted endpoint or browser key
 storage, and nothing leaves your machine except package-manifest lookups
 against the npm registry.
+
+Use [SMRT architecture discovery](../../agents/architecture-discovery.md) for
+freeform design and package-fit questions. For routine changes to an existing
+app, start with its local code and guidance.
 
 Tracked in happyvertical/smrt#3752 (epic #3747). The hosted, public-directory
 version is deferred in #3751.
@@ -116,8 +121,7 @@ opened as the project, `.agents/plugins/marketplace.json` lists the plugin from
 `.claude-plugin/marketplace.json` is also read by the app, so the plugin may
 appear under both sources; install it from either.
 
-Then start a new chat and try the default prompt "Use smrt Kitchen to plan an app
-for my bakery."
+Then start a new chat and try the default prompt "Use smrt Kitchen to plan my bakery app from recipes."
 
 ### Codex CLI
 

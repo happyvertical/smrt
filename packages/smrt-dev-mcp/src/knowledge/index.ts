@@ -55,9 +55,15 @@ import type {
   DomainKnowledgeTenant,
 } from '@happyvertical/smrt-types';
 import { TOOLS } from '../tool-catalog.js';
+import {
+  discoverIntents,
+  type IntentMatch,
+  renderIntentMatches,
+} from './intent-discovery.js';
 import { checkMcpToolDocumentation } from './mcp-docs.js';
 import { checkOkfBundleFreshness } from './okf-bundle.js';
 
+export { discoverIntents, type IntentMatch } from './intent-discovery.js';
 export * from './okf-bundle.js';
 
 export type KnowledgePackageKind = 'smrt' | 'sdk' | 'workspace';
@@ -311,6 +317,7 @@ export interface ReviewContextResult {
 }
 
 export interface ArchitectureContextResult {
+  intentMatches: IntentMatch[];
   selectedPackages: KnowledgePackage[];
   selectedSdkPackages: KnowledgePackage[];
   promptBundle: KnowledgePromptBundle;
@@ -1520,11 +1527,35 @@ export async function buildArchitectureContext(
     },
   );
 
+  const scope = options.scope;
+  const packageQuery = (options.packageName ?? options.package)?.toLowerCase();
+  const projectOnly =
+    scope === 'installed' || scope === 'local' || scope === 'package';
+  const includeHome =
+    projectOnly || packageQuery
+      ? (name: string) =>
+          (!packageQuery || name.toLowerCase().includes(packageQuery)) &&
+          (!projectOnly ||
+            selectedPackages.some((candidate) => candidate.name === name))
+      : undefined;
+  const intentMatches =
+    scope === 'sdk'
+      ? []
+      : discoverIntents({
+          rootDir: index.rootDir,
+          query: text,
+          browse: Boolean(packageQuery) && !text.trim(),
+          packages: index.packages,
+          includeHome,
+        });
+
   return {
+    intentMatches,
     selectedPackages,
     selectedSdkPackages,
     promptBundle: buildPromptBundle({
       title: 'SMRT architecture planning',
+      orientation: renderIntentMatches(intentMatches),
       task: 'Suggest the SMRT packages, HappyVertical SDK packages, object model, integration points, risks, and implementation slices for this project idea.',
       index,
       packages: selectedPackages,
@@ -4235,6 +4266,7 @@ function buildPromptBundle(options: {
   extraContext?: string;
   detail?: KnowledgeDetail;
   moduleDocHints?: ModuleDocHints;
+  orientation?: string[];
 }): KnowledgePromptBundle {
   const detail = options.detail ?? 'summary';
   const render = (pkg: KnowledgePackage) =>
@@ -4247,6 +4279,7 @@ function buildPromptBundle(options: {
     // A caller must see a discovery failure before any of the context below,
     // because zeroed metrics otherwise read as a real answer (#2143).
     ...renderDiagnosticsSection(options.index.diagnostics),
+    ...(options.orientation ?? []),
     '## Task',
     '',
     options.task,

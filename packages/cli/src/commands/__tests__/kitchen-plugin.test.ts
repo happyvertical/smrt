@@ -105,6 +105,27 @@ describe('smrt-kitchen plugin package', () => {
     });
   });
 
+  it('catalog descriptions route explicit recipe and Cookbook requests', () => {
+    const manifest = readJson(join(pluginRoot, 'plugin.json'));
+    const claude = readJson(join(repoRoot, '.claude-plugin/marketplace.json'));
+    const skill = readFileSync(
+      join(pluginRoot, 'skills/kitchen/SKILL.md'),
+      'utf8',
+    );
+    for (const description of [
+      manifest.description,
+      claude.plugins[0].description,
+      manifest.extensions['com.openai'].interface.shortDescription,
+      skill.match(/^description: (.+)$/m)?.[1],
+    ]) {
+      expect(description).toMatch(/recipes/i);
+      expect(description).toMatch(/cookbook/i);
+      expect(description).not.toMatch(/wants to design|what smrt can do/i);
+    }
+    expect(skill).toContain('ordinary edit');
+    expect(skill).toContain('freeform architecture');
+  });
+
   it('the skill names only tools the server has', () => {
     const skill = readFileSync(
       join(pluginRoot, 'skills/kitchen/SKILL.md'),

@@ -428,6 +428,10 @@ findings, package-level `reviewHints` (relationship features, generated MCP
 surface: context for a reviewer, not defects), and a prompt bundle.
 `task: "architecture"` ranks packages by the idea text (package names, object
 classes, tables, fields, tags) and returns the bundle plus recommendations.
+Its `intentMatches` list overlays the project's exported intent rows with
+matching rows from the full packaged index. Each match identifies the source
+index and digest, the packaged release when used, and locally installed or
+workspace home packages. Runtime exposure is unchecked.
 Replaces `build-review-context`, `build-domain-review-context`,
 `build-architecture-context`, and `build-domain-architecture-context`, which
 dispatched to the same code.

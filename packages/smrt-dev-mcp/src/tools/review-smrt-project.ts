@@ -3,24 +3,19 @@
  * Advisory only: scans manifests and source files, then reports alignment risks.
  */
 
-import { type Dirent, existsSync, readFileSync } from 'node:fs';
+import { type Dirent, existsSync } from 'node:fs';
 import { access, readdir, readFile } from 'node:fs/promises';
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   type DetectorPackage,
   detectHandRolled,
   type HandRolledFinding,
 } from './intent-detector.js';
-import { type IntentRow, parseIntentIndex } from './intent-index.js';
+import {
+  defaultIntentIndexCandidates,
+  type IntentRow,
+  parseIntentIndex,
+} from './intent-index.js';
 
 interface ReviewSmrtProjectArgs {
   directory?: string;
@@ -45,55 +40,10 @@ interface ReviewSmrtProjectArgs {
   packageRoot?: string;
 }
 
-/** Relative location of the intent index inside this package's `dist/`. */
-export const PACKAGED_INTENT_INDEX = join(
-  'dist',
-  'knowledge',
-  'intents',
-  'index.md',
-);
-
-function findOwnPackageRoot(): string | null {
-  let current = dirname(fileURLToPath(import.meta.url));
-  for (;;) {
-    const manifest = join(current, 'package.json');
-    if (existsSync(manifest)) {
-      try {
-        const json = JSON.parse(readFileSync(manifest, 'utf-8')) as {
-          name?: string;
-        };
-        if (json.name === '@happyvertical/smrt-dev-mcp') return current;
-      } catch {
-        // Keep walking.
-      }
-    }
-    const parent = dirname(current);
-    if (parent === current) return null;
-    current = parent;
-  }
-}
-
-/**
- * Locations of the trusted default intent index, in resolution order (#4690):
- * the packaged full index, then the monorepo's committed index when this
- * package sits in `<repo>/packages/` of the smrt checkout. The reviewed
- * project's own tree is never consulted.
- */
-export function defaultIntentIndexCandidates(packageRoot?: string): string[] {
-  const root = packageRoot ?? findOwnPackageRoot();
-  if (!root) return [];
-  const candidates = [join(root, PACKAGED_INTENT_INDEX)];
-  const packagesDir = dirname(root);
-  if (basename(packagesDir) === 'packages') {
-    const repoRoot = dirname(packagesDir);
-    if (existsSync(join(repoRoot, 'pnpm-workspace.yaml'))) {
-      candidates.push(
-        join(repoRoot, 'docs', 'knowledge', 'intents', 'index.md'),
-      );
-    }
-  }
-  return candidates;
-}
+export {
+  defaultIntentIndexCandidates,
+  PACKAGED_INTENT_INDEX,
+} from './intent-index.js';
 
 type Severity = 'high' | 'medium' | 'low';
 

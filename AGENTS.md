@@ -40,6 +40,16 @@ ship here. Full rules: [agents/fix-it-here.md](agents/fix-it-here.md).
 pnpm/TypeScript monorepo: `@smrt()` objects generate persistence, REST, CLI, MCP,
 and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-MAP.md).
 
+## Architecture orientation
+
+For freeform design or package fit, start with [CONTEXT-MAP.md](CONTEXT-MAP.md),
+the [component map](docs/knowledge/components/index.md) and the
+[intent map](docs/knowledge/intents/index.md). Follow the
+[architecture discovery guide](agents/architecture-discovery.md) for Dev MCP,
+CLI and release evidence. Choose Kitchen for explicit recipe composition,
+Cookbook planning or scaffolding. For ordinary changes in an existing app,
+start with its local guidance and implementation.
+
 ## Validation
 
 `pnpm install`, `pnpm build`; package checks first, then root: `pnpm test`,
