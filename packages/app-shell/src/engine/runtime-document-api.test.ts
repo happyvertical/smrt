@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parseRuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { importPGlite } from '@happyvertical/sql/pglite';
 import { expect, it } from 'vitest';
 import { SHIPPED_TEMPLATES } from '../lib/templates/shipped.ts';
@@ -225,13 +226,16 @@ it.each([
     ).toMatchObject({ total: 2 });
     expect(
       (
-        await host.runReport(owner(), {
-          version: 1,
-          title: 'Invoices by status',
-          source: 'Invoice',
-          dimensions: [{ field: 'status', as: 'status' }],
-          measures: [{ fn: 'count', as: 'count' }],
-        })
+        await host.runReport(
+          owner(),
+          parseRuntimeReportSpec({
+            version: 1,
+            title: 'Invoices by status',
+            source: 'Invoice',
+            dimensions: [{ field: 'status', as: 'status' }],
+            measures: [{ fn: 'count', as: 'count' }],
+          }),
+        )
       ).rows,
     ).toEqual(
       expect.arrayContaining([
@@ -282,11 +286,13 @@ it.each([
       "UPDATE u_invoices SET status = CASE WHEN CAST(id AS TEXT) = ? THEN 'Draft' ELSE 'Paid' END WHERE CAST(id AS TEXT) IN (?, ?)";
     if (client) {
       await withSchemaAdmin(database, (db) =>
-        db.query(legacySql.replace('u_invoices', `"${schema}".u_invoices`), [
-          first,
-          first,
-          settled,
-        ]),
+        db.transaction((tx) =>
+          tx.query(legacySql.replace('u_invoices', `"${schema}".u_invoices`), [
+            first,
+            first,
+            settled,
+          ]),
+        ),
       );
     } else {
       const db = new DatabaseSync(join(directory, 'app.db'));
