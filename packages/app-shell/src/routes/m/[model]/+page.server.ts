@@ -120,12 +120,10 @@ export const load: PageServerLoad = async (event) => {
   const browseField =
     !query.trim() &&
     options.find(({ name }) => name === transaction?.header.counterparty);
-  // Staff descriptions can omit parent bindings. Return the entry rule as
-  // a boolean, without disclosing a parent they are not allowed to read.
-  const parentEntryOnly = isTransactionLineModel(
-    description.staff ? (await hostFor(description.mode)).def : description,
-    params.model,
-  );
+  const pageHost = await hostFor(description.mode);
+  // A presentation can omit a binding. The active definition owns the rule,
+  // and this boolean does not disclose a parent the caller cannot read.
+  const parentEntryOnly = isTransactionLineModel(pageHost.def, params.model);
   const sort = recordSearchSort(
     info,
     url.searchParams.get('sort'),
@@ -176,7 +174,8 @@ export const load: PageServerLoad = async (event) => {
         locale: page.i18n.locale,
       };
       try {
-        const host = await hostFor('live');
+        const host =
+          description.mode === 'live' ? pageHost : await hostFor('live');
         const principal = await principalOfCaller(caller, host.def);
         const {
           rows,
@@ -239,7 +238,7 @@ export const load: PageServerLoad = async (event) => {
     loadReferences(fetch, info.fields, description.models, description.mode),
   ]);
   const includesDocuments = hasGeneratedDocumentRecords(
-    description.transactions,
+    pageHost.def.transactions,
     params.model,
   );
   const host =
@@ -249,7 +248,7 @@ export const load: PageServerLoad = async (event) => {
       description.staff ||
       description.salePosting ||
       includesDocuments)
-      ? await hostFor(description.mode)
+      ? pageHost
       : null;
   const principal = host
     ? await principalOfCaller(caller, host.def)
