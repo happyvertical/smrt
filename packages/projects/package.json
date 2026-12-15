@@ -11,6 +11,11 @@
     "dist",
     "SERVICE_TIME_MIGRATION.md",
     "PROJECT_TYPES.md",
+    "WORK_ITEMS.md",
+    "WORK_ITEMS_MIGRATION.md",
+    "WORK_ITEM_WORKFLOWS.md",
+    "WORK_ITEM_CLAIMS.md",
+    "WORK_ITEMS_SOURCES.md",
     "WORK_ITEM_CLAIMS.md",
     "WORK_ITEMS_SOURCES.md",
     "CLAUDE.md",
@@ -58,6 +63,19 @@
       "svelte": "./dist/svelte/questions/index.js",
       "import": "./dist/svelte/questions/index.js"
     },
+    "./work-items/operations": {
+      "types": "./dist/work-item-surface/operations.d.ts",
+      "import": "./dist/work-item-surface/operations.js"
+    },
+    "./work-items/cli": {
+      "types": "./dist/work-item-surface/cli.d.ts",
+      "import": "./dist/work-item-surface/cli.js"
+    },
+    "./svelte/work-items": {
+      "types": "./dist/svelte/work-items/index.d.ts",
+      "svelte": "./dist/svelte/work-items/index.js",
+      "import": "./dist/svelte/work-items/index.js"
+    },
     "./i18n/catalog": {
       "types": "./dist/i18n/catalog.d.ts",
       "import": "./dist/i18n/catalog.js"
@@ -79,7 +97,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
-    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/project-governance.test.ts src/__tests__/project-specification.test.ts src/__tests__/participant-development-request-service.test.ts src/__tests__/committed-participant-submissions.test.ts"
+    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/project-governance.test.ts src/__tests__/project-specification.test.ts src/__tests__/participant-development-request-service.test.ts src/__tests__/committed-participant-submissions.test.ts src/__tests__/work-item-native-postgres.test.ts"
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",

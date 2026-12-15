@@ -8,6 +8,10 @@ import { pathToFileURL } from 'node:url';
 
 export const PRIOR_RELEASE = '0.78.10';
 export const PRIOR_COMMIT = '32886b55a28b31212fd949f0d0d0ffc9e52ac822';
+const PUBLISHED_RELEASES = new Map([
+  [PRIOR_COMMIT, PRIOR_RELEASE],
+  ['fb8e99f1ef939372aac6f00ef4b4d0c71e753625', '0.78.11'],
+]);
 const appPackages = ['core', 'projects', 'sites', 'users'];
 
 export const tenantA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -102,7 +106,7 @@ export async function migrateSchema(build, db, name) {
 
 // All identifiers are from the literal fixture below. Bind the row data and omit
 // unspecified columns so the prior release supplies its own defaults.
-async function insert(db, table, row) {
+export async function insert(db, table, row) {
   const columns = Object.keys(row);
   await db.query(
     `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
@@ -250,11 +254,8 @@ export async function seedPriorRelease(root, url) {
     cwd: root,
     encoding: 'utf8',
   }).trim();
-  assert.equal(
-    head,
-    PRIOR_COMMIT,
-    `Build the clean v${PRIOR_RELEASE} checkout first`,
-  );
+  const release = PUBLISHED_RELEASES.get(head);
+  assert.ok(release, 'Build the clean v0.78.10 or v0.78.11 checkout first');
   const dirty = execFileSync(
     'git',
     ['status', '--porcelain', '--untracked-files=no'],
@@ -274,7 +275,7 @@ export async function seedPriorRelease(root, url) {
         'utf8',
       ),
     );
-    assert.equal(metadata.version, PRIOR_RELEASE);
+    assert.equal(metadata.version, release);
     assert.equal(
       manifest.packageName,
       metadata.name,
@@ -282,7 +283,7 @@ export async function seedPriorRelease(root, url) {
     );
     assert.equal(
       manifest.packageVersion,
-      PRIOR_RELEASE,
+      release,
       `Rebuild the ${name} manifest at v${PRIOR_RELEASE}`,
     );
   }
