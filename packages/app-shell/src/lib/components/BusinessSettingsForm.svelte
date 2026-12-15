@@ -84,11 +84,11 @@ function submit(event: SubmitEvent) {
 }
 </script>
 
-<form class="business-settings-form" onsubmit={submit}>
-  <fieldset disabled={busy} class="business-settings-fields">
+<form class="smrt-app-shell__business-settings-form" onsubmit={submit}>
+  <fieldset disabled={busy} class="smrt-app-shell__business-settings-fields">
     {#each textFields as key (key)}
       {#if !workbook || required?.includes(key)}
-        <div class="business-settings-field">
+        <div class="smrt-app-shell__business-settings-field">
           <label for="{uid}-{key}">{label(key)}</label>
           {#if key === 'organizationAddress'}
             <textarea id="{uid}-{key}" name={key} value={values[key] ?? ''} rows="3" maxlength="500" required={required?.includes(key)} autocomplete="street-address"></textarea>
@@ -102,11 +102,11 @@ function submit(event: SubmitEvent) {
       {/if}
     {/each}
     {#if !workbook}
-      <div class="business-settings-field">
+      <div class="smrt-app-shell__business-settings-field">
         <label for="{uid}-days">{label('invoiceDueDays')}</label>
         <input id="{uid}-days" name="invoiceDueDays" type="number" min="0" max="365" step="1" value={values.invoiceDueDays ?? ''} />
       </div>
-      <div class="business-settings-field">
+      <div class="smrt-app-shell__business-settings-field">
         <label for="{uid}-tax">{label('invoiceTax')}</label>
         <select id="{uid}-tax" bind:value={taxMode}>
           <option value="">{t(M['app_shell.business_settings.deferred'])}</option>
@@ -115,7 +115,7 @@ function submit(event: SubmitEvent) {
         </select>
       </div>
       {#if taxMode === 'rate'}
-        <div class="business-settings-field">
+        <div class="smrt-app-shell__business-settings-field">
           <label for="{uid}-rate">{t(M['app_shell.business_settings.tax_percent'])}</label>
           <input id="{uid}-rate" name="taxRate" type="number" min="0" max="100" step="0.01"
             value={values.invoiceTax?.mode === 'rate' ? values.invoiceTax.basisPoints / 100 : ''} required />
@@ -132,31 +132,31 @@ function submit(event: SubmitEvent) {
 </form>
 
 {#snippet numbering(key: NumberingKey, value: DocumentNumberingPolicy | undefined)}
-  <fieldset class="business-settings-fields business-numbering">
+  <fieldset class="smrt-app-shell__business-settings-fields smrt-app-shell__business-numbering">
     <legend>{label(key)}</legend>
-    <label class="business-checkbox">
+    <label class="smrt-app-shell__business-checkbox">
       <input type="checkbox" bind:checked={series[key]} />
       {t(M['app_shell.business_settings.set_policy'])}
     </label>
     {#if series[key]}
-      <div class="business-settings-field">
+      <div class="smrt-app-shell__business-settings-field">
         <label for="{uid}-{key}-prefix">{t(M['app_shell.business_settings.prefix'])}</label>
         <input id="{uid}-{key}-prefix" name="{key}-prefix" value={value?.prefix ?? ''}
           maxlength="20" pattern={'[A-Za-z0-9][A-Za-z0-9\\-]{0,19}'} required />
       </div>
-      <div class="business-settings-field">
+      <div class="smrt-app-shell__business-settings-field">
         <label for="{uid}-{key}-padding">{t(M['app_shell.business_settings.padding'])}</label>
         <input id="{uid}-{key}-padding" name="{key}-padding" type="number" min="1" max="12" step="1" value={value?.padding ?? ''} required />
       </div>
-      <div class="business-settings-field">
+      <div class="smrt-app-shell__business-settings-field">
         <label for="{uid}-{key}-start">{t(M['app_shell.business_settings.start'])}</label>
         <input id="{uid}-{key}-start" name="{key}-start" type="number" min="1" max="999999999999" step="1" value={value?.startAt ?? ''} required />
       </div>
-      <label class="business-checkbox">
+      <label class="smrt-app-shell__business-checkbox">
         <input type="checkbox" name="{key}-year" checked={value?.includeYear ?? false} />
         {t(M['app_shell.business_settings.include_year'])}
       </label>
-      <label class="business-checkbox">
+      <label class="smrt-app-shell__business-checkbox">
         <input type="checkbox" name="{key}-manual" checked={value?.allowManual ?? false} />
         {t(M['app_shell.business_settings.manual'])}
       </label>
@@ -165,35 +165,43 @@ function submit(event: SubmitEvent) {
 {/snippet}
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+
 @layer smrt.structure {
-  .business-settings-form,
-  .business-settings-fields,
-  .business-settings-field {
+  .smrt-app-shell__business-settings-form,
+  .smrt-app-shell__business-settings-fields,
+  .smrt-app-shell__business-settings-field {
     display: grid;
     gap: var(--smrt-spacing-2, 0.5rem);
   }
-  .business-settings-form {
+  .smrt-app-shell__business-settings-form {
     justify-items: start;
     max-inline-size: 36rem;
   }
-  .business-settings-fields {
-    border: 0;
+  .smrt-app-shell__business-settings-fields {
     margin: 0;
     min-inline-size: 0;
     padding: 0;
     width: 100%;
   }
-  .business-numbering {
-    border-block-start: var(--smrt-hairline);
+  .smrt-app-shell__business-numbering {
     padding-block: var(--smrt-spacing-2, 0.5rem);
   }
-  .business-settings-field {
+  .smrt-app-shell__business-settings-field {
     padding-block: var(--smrt-spacing-1, 0.25rem);
   }
-  .business-checkbox {
+  .smrt-app-shell__business-checkbox {
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-2, 0.5rem);
+  }
+}
+@layer smrt.theme {
+  .smrt-app-shell__business-settings-fields {
+    border: 0;
+  }
+  .smrt-app-shell__business-numbering {
+    border-block-start: var(--smrt-hairline);
   }
 }
 </style>
