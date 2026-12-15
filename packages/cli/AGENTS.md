@@ -40,6 +40,8 @@ smrt ai:compare --prompt <key> --a hash:<h> --b model:<m>|tier:<t> --tenant <id>
 smrt prompts:history <key> --tenant <id>|--all-tenants # Template hashes seen (#4782)
 smrt inference:hosted provision|revoke --tenant <id> --user <id> [--budget-usd 20|--budget-micros N] [--window month] [--json] # Hosted gateway keys (#4759, ../inference/AGENTS.md)
 smrt inference:hosted disable|enable|status [--tenant <id>] [--json] # Hosted AI kill switch (#4760); one group, shared map: agents/inference-hosted.md
+smrt onboard [--format json] # Short versioned orientation for coding agents
+smrt catalog:browse|search|suggest # Project and shipped release discovery (README)
 smrt docs:agents             # Generate .agents/smrt-framework.md
 smrt docs:claude             # Deprecated alias writing .claude/smrt-framework.md
 smrt dev:knowledge-*         # Deterministic agent knowledge index/check/diff

@@ -170,6 +170,33 @@ task actions and `@happyvertical/smrt-tenancy` for tenant-scoped objects), so
 those have to be resolvable from the project you run it in — under pnpm's strict
 layout that means declaring them, not relying on the CLI's own dependencies.
 
+### Agent onboarding and discovery
+
+```bash
+smrt onboard
+smrt onboard --format json
+smrt catalog:browse --category recipe
+smrt catalog:search "background work"
+smrt catalog:suggest "read rows from an XLSX workbook" --format json
+```
+
+`smrt onboard` gives a short, versioned overview of smrt concepts, project layout,
+starter workflows, and package guidance. The catalog commands take `--format
+markdown|json`, `--layer smrt|sdk|workspace`, `--category
+package|recipe|cookbook|component|surface|intent|capability`, and `--limit` per
+category. Components are domain models, and surfaces are declared interfaces.
+Use `smrt catalog:suggest` with no idea to see suggestions from the current
+catalog.
+
+The project index supplies installed package versions, guides, recipes, and
+surfaces. The catalog fills in other smrt packages from the running CLI's
+shipped release. The SDK and smrt intent matches use Dev MCP's shared lookup.
+These commands work offline. Update the CLI to update its shipped smrt catalog.
+Catalog output identifies project evidence and release provenance separately and
+reports missing catalog data. Declared surfaces and public bindings require
+runtime authorization before use. Run `smrt docs:agents` to refresh the project's
+long-form guidance.
+
 ### Documentation
 
 | Command | Description |
@@ -228,7 +255,7 @@ knowledge index; documentation snapshots use lightweight package discovery.
 | `smrt deploy:chart-values [file] --inputs <json>` | Render the declaration and image digests as `smrt-app` chart values on stdout |
 | `smrt init` | Initialize smrt in an existing SvelteKit project |
 | `smrt cookbook validate <file\|url>` | Check a cookbook against cookbook/v1 and the recipe manifests |
-| `smrt cookbook apply <file\|url> [dir]` | Seed a project with the CLI-bundled SvelteKit template and an app-owned model allowlist (`--into`, `--template`, `--dry-run`, `--no-install`, `--runtime-composition`) |
+| `smrt cookbook apply <file\|url> [dir]` | Seed an app with the CLI-bundled SvelteKit template, app-owned model allowlist, and smrt packages pinned to the CLI release (`--into`, `--template`, `--dry-run`, `--no-install`, `--runtime-composition`) |
 | `smrt kitchen [dir]` | Serve the planner on localhost, chat to a cookbook, **Send to kitchen** applies it into `dir` (`--planner`, `--template`, `--no-open`, `--no-install`) |
 | `smrt cookbook graduate` | Stage explicit app composition from an existing bundled host build. See the [graduation guide](agents/cookbook-apply.md#graduate-an-existing-bundled-host). |
 | `smrt kitchen apply <url\|file> [dir]` | same as `cookbook apply`: takes a cookbook file or cookbook URL |

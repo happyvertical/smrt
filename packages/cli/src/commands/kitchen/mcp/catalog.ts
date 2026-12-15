@@ -128,7 +128,7 @@ export function catalogFromIndex(
 }
 
 /** The package that ships this CLI's own files (`cookbooks/`). */
-function packageRoot(): string {
+export function packageRoot(): string {
   let current = dirname(fileURLToPath(import.meta.url));
   while (true) {
     if (existsSync(join(current, 'cookbooks'))) {

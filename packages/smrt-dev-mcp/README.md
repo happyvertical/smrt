@@ -167,7 +167,7 @@ The index therefore carries two extra blocks (added in `schemaVersion: 2`):
   model. `smrt-architecture`, `smrt-review`, and the `reflect-*` tools surface it.
 
 `schemaVersion: 3` adds the consumer-app view: `installedPackages` lists every
-installed SMRT and SDK package from `@happyvertical` — the ones
+installed smrt and SDK package from `@happyvertical` — the ones
 the project installs rather than authors — each with `isInstalledDependency`, its
 version, and `agentDocSha256`, the hash of its shipped `AGENTS.md`. That hash is
 what a downstream project diffs against a recorded baseline to find documentation
