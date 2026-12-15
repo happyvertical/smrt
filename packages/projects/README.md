@@ -154,6 +154,12 @@ pre-upgrade database backup and previous app build. After new writes, preserve
 the board data and reconcile it explicitly before restoring an older version,
 whose schema represents only one board per project.
 
+### Work item queue and claims
+
+See [Work items and claim queues](WORK_ITEMS.md) to mount the REST and MCP
+operations, connect a CLI, use the optional Svelte screens and run the
+populated PostgreSQL rollout rehearsal.
+
 ### Project questions and decisions
 
 `ProjectGovernanceService` is the write boundary for owner questions and

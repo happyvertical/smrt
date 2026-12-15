@@ -3302,6 +3302,34 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./svelte/work-items",
+    "issue": 6277,
+    "nearest": [
+      "@happyvertical/smrt-projects#./svelte/questions",
+      "@happyvertical/smrt-projects#./svelte"
+    ],
+    "reason": "Hosts can load the touch queue and claim controls without loading project governance, delivery, or time-tracking screens and without registering server models."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./work-items/cli",
+    "issue": 6277,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions/cli"
+    ],
+    "reason": "A host CLI can forward the work item operation contract through its authenticated MCP client without importing models or browser components."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./work-items/operations",
+    "issue": 6277,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions/operations"
+    ],
+    "reason": "Queue hosts, WebMCP, and REST clients share a browser-safe operation catalog without registering server models. The questions catalog describes a different service."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./svelte",
     "grandfathered": true
   },

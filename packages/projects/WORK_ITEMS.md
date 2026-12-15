@@ -1,0 +1,111 @@
+# Work items and claim queues
+
+A work item has a canonical UUID and an owning tenant. It can belong to a
+project or stand alone. The legacy Issue API continues to resolve migrated
+issues by their existing UUID and repository number. Pull requests retain their
+separate forge URLs and UUIDs.
+
+## Existing installations
+
+Follow the [work item migration and rollback instructions](WORK_ITEMS_MIGRATION.md).
+Installations crossing Phase A should apply the [ProjectBoard backfill](README.md#existing-databases)
+before starting the work item backfill. The **Work** application's tenant
+migration is scheduled for Phase B.
+
+## Mount the claim surface
+
+Create `WorkItemClaimsService` and `WorkItemClaimableService` with your database
+and your host's authorization functions. Use the authenticated tenant and user ID
+as the actor. The claims service resolves the current tenant profile and group
+membership itself. Host permissions can narrow access further.
+
+```ts
+const surface = createWorkItemSurface({
+  claims,
+  claimable,
+  permit: (actor, operation) => hasPermission(actor, operation.permission),
+  itemHref: (id) => `/work/items/${id}`,
+});
+```
+
+On the server, call `surface.rest(request, { path, actor })` with a path relative
+to the API mount and an actor resolved from the host principal. Own origin and
+CSRF checks in the host when the route accepts cookies.
+
+| Operation | HTTP route | CLI verb | MCP and WebMCP tool |
+| --- | --- | --- | --- |
+| List claimable work | `POST /work-items/list` | `list` | `work_items_list` |
+| Claim | `POST /work-items/claim` | `claim` | `work_items_claim` |
+| Renew agent lease | `POST /work-items/heartbeat` | `heartbeat` | `work_items_heartbeat` |
+| Release | `POST /work-items/release` | `release` | `work_items_release` |
+
+The queue sends its displayed item version with a claim. Renewing or releasing
+a claim requires the returned generation and current claim version. A human
+claim has no lease TTL.
+
+Register `surface.mcpTools(resolveActor)` using the host's
+`toMcpWorkflowTool`, apply `surface.toolScopes()`, and configure the host MCP
+write confirmation policy. A CLI can forward the parsed tool call with its
+authenticated MCP client using `runWorkItemCommand` from
+`@happyvertical/smrt-projects/work-items/cli`. Arguments start after the
+`work-items` command, for example `claim --work-item-id <uuid> --expected-version 3`.
+The CLI and registry exports are safe to use without loading server models.
+
+## Optional Svelte components
+
+```svelte
+<script lang="ts">
+  import {
+    createWorkItemRestClient,
+    WorkItemQueue,
+  } from '@happyvertical/smrt-projects/svelte/work-items';
+
+  const client = createWorkItemRestClient({ basePath: '/api' });
+</script>
+
+<WorkItemQueue {client} />
+```
+
+Pass a `projectId` to narrow the queue, or mount `WorkItemClaimButton` with an
+authorized work item UUID and current version on another screen. The touch
+controls have a 44px minimum target and announce claim failure. Pass `labels`
+for localized copy. Serve item links on the same origin.
+
+A host can mount `WorkItemTools` once on a page with the same REST client. It
+registers reads immediately when WebMCP is available and offers writes when
+given a `confirmWrite` callback that asks the person to approve the exact
+request. Use its `onchange` callback to increment the queue's `revision` prop
+after a tool changes work.
+
+## PostgreSQL rehearsal
+
+Build each clean baseline using its own lockfile with `pnpm install
+--frozen-lockfile`. Build the Projects, Sites, Users and CLI package graphs
+using `pnpm exec turbo build --filter=@happyvertical/smrt-projects...
+--filter=@happyvertical/smrt-sites... --filter=@happyvertical/smrt-users...
+--filter=@happyvertical/smrt-cli...`. Use published `v0.78.11`
+(`fb8e99f1ef939372aac6f00ef4b4d0c71e753625`) and exact Phase A
+(`b8f0570eedd0a959fbb9f224b988c9557049dc1f`).
+Build the same graphs in the candidate. Use only a disposable PostgreSQL test
+server with a role allowed to create databases.
+
+```sh
+SMRT_PROJECTS_PRIOR_ROOT="$built_published_root" \
+SMRT_PROJECTS_PHASE_A_ROOT="$built_phase_a_root" \
+SMRT_TEST_POSTGRES_URL="$test_admin_url" \
+  hv-heavy -- node --import ./packages/vitest/src/test-home-register.ts \
+    --test scripts/built-core/work-items-release-upgrade.test.mjs
+
+SMRT_TEST_POSTGRES_URL="$test_admin_url" \
+  hv-heavy -- pnpm --filter @happyvertical/smrt-projects exec vitest run \
+    work-item-native-postgres.test.ts
+```
+
+Each proof creates and removes its own uniquely named database. The upgrade
+starts with populated published tables and applies Phase A. The candidate
+refuses known-tenant legacy types without an explicit mapping or archive
+disposition. The test also injects a backfill failure, retries, and runs the
+candidate upgrade again. The Projects package runs the native claim and
+workflow races through its standard `test:postgres` script. Those tests use
+independent connections to check that group revocation, the last WIP slot,
+and a lane deletion racing its first placement serialize correctly.

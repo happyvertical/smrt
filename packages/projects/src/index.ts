@@ -307,6 +307,10 @@ export {
 } from './types';
 // Export UI metadata
 export { PROJECTS_MODULE_META, PROJECTS_UI_SLOTS } from './ui';
+export {
+  createWorkItemSurface,
+  type WorkItemSurfaceOptions,
+} from './work-item-surface/surface.js';
 export * from './work-items/attention.js';
 export {
   type CreateWorkItemInput,
