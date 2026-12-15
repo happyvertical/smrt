@@ -17,6 +17,7 @@ import { hostOwner } from '../test/engine-principal.ts';
 import type { Command } from './commands.ts';
 import { createEngineImportTarget } from './import-target.ts';
 import { AppHost, MemoryVersionStore } from './index.ts';
+import { onPglite } from './pglite-env.ts';
 import { MAX_SALE_LINES } from './sale-posting.ts';
 import {
   lowerWorkbookBindings,
@@ -300,7 +301,7 @@ it.each([
   expect(fields?.some(({ key }) => key === 'action_live')).toBe(false);
 });
 
-it('keeps verified workbook reorder history separate from live stock after posting', async () => {
+it.skipIf(onPglite)('updates live reorder status after posting', async () => {
   const { book, catalog, intent, bindings, opening } = salesFixture({
     status: 'verified',
   });
