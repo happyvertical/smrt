@@ -3,6 +3,7 @@ import { readDocumentListCounterparties } from '#lib/server/document-list-counte
 import { hostFor } from '#lib/server/host.js';
 import { callerOf, loadError, principalOfCaller } from '#lib/server/http.js';
 import { protectedSaleLockedIds } from '#lib/server/sale-record-locks.js';
+import { transactionListPreviews } from '#lib/server/transaction-list-previews.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { parentPickerTask } from '#lib/ui/experience.js';
 import {
@@ -17,8 +18,11 @@ import {
   recordSearchSort,
 } from '#lib/ui/record-search.js';
 import { parseLinkParam } from '#lib/ui/related.js';
+import { isTransactionLineModel } from '#lib/ui/transaction-lines.js';
+import { sortListRows } from '#lib/ui/transaction-list.js';
 import {
   defaultRecordSearchField,
+  RECORD_SEARCH_PAGE_SIZE,
   RECORD_SEARCH_QUERY_LENGTH,
   type RecordSearchInput,
   type RecordSearchResult,
@@ -110,6 +114,18 @@ export const load: PageServerLoad = async (event) => {
       ? defaultField
       : options.find((option) => option.name === searchField);
   const query = url.searchParams.get('q') ?? '';
+  const rawPage = Number(url.searchParams.get('page') ?? '1');
+  const requestedPage =
+    Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const browseField =
+    !query.trim() &&
+    options.find(({ name }) => name === transaction?.header.counterparty);
+  // Staff descriptions can omit parent bindings. Return the entry rule as
+  // a boolean, without disclosing a parent they are not allowed to read.
+  const parentEntryOnly = isTransactionLineModel(
+    description.staff ? (await hostFor(description.mode)).def : description,
+    params.model,
+  );
   const sort = recordSearchSort(
     info,
     url.searchParams.get('sort'),
@@ -128,18 +144,21 @@ export const load: PageServerLoad = async (event) => {
     pathname: url.pathname,
     returnTo: recordListReturn(url),
     picker,
+    parentEntryOnly,
     persistent: picker ? { ...persistent, task: picker.id } : persistent,
   };
   const searchForm = defaultField
     ? {
-        field: selected?.name ?? defaultField.name,
+        field:
+          searchField === null && browseField
+            ? browseField.name
+            : (selected?.name ?? defaultField.name),
         query: query.slice(0, RECORD_SEARCH_QUERY_LENGTH),
         sort: sort ? `${sort.field}:${sort.direction}` : '',
       }
     : null;
 
   if (query.trim()) {
-    const requestedPage = Number(url.searchParams.get('page') ?? '1');
     const invalid =
       !selected ||
       query.length > RECORD_SEARCH_QUERY_LENGTH ||
@@ -151,10 +170,7 @@ export const load: PageServerLoad = async (event) => {
       const input: RecordSearchInput = {
         field: selected.name,
         query,
-        page:
-          Number.isSafeInteger(requestedPage) && requestedPage > 0
-            ? requestedPage
-            : 1,
+        page: requestedPage,
         sort,
         where: link ?? undefined,
         locale: page.i18n.locale,
@@ -171,19 +187,30 @@ export const load: PageServerLoad = async (event) => {
         const { lockedIds, issuedIds } = picker
           ? { lockedIds: [], issuedIds: [] }
           : await recordLocks(host, principal, params.model, rows);
-        const counterpartyLabels = await readDocumentListCounterparties(
-          host,
-          principal,
-          transaction,
-          rows,
-          references,
-          issuedIds,
-        );
+        const [counterpartyLabels, itemPreviews] = await Promise.all([
+          readDocumentListCounterparties(
+            host,
+            principal,
+            transaction,
+            rows,
+            references,
+            issuedIds,
+          ),
+          transactionListPreviews(
+            host,
+            principal,
+            transaction,
+            rows,
+            issuedIds,
+          ),
+        ]);
         return {
           ...pageParams,
           rows: displayIssuedRows(rows, issuedIds, transaction),
           references,
           counterpartyLabels,
+          itemPreviews,
+          browse: null,
           searchForm,
           search: { total, page: foundPage, sort },
           searchError: null,
@@ -198,6 +225,8 @@ export const load: PageServerLoad = async (event) => {
       rows: [],
       references: {} as RecordSearchResult['references'],
       counterpartyLabels: {},
+      itemPreviews: {},
+      browse: null,
       searchForm,
       search: null,
       lockedIds: [],
@@ -216,7 +245,10 @@ export const load: PageServerLoad = async (event) => {
   const host =
     !picker &&
     rows.length &&
-    (description.staff || description.salePosting || includesDocuments)
+    (transaction ||
+      description.staff ||
+      description.salePosting ||
+      includesDocuments)
       ? await hostFor(description.mode)
       : null;
   const principal = host
@@ -231,21 +263,54 @@ export const load: PageServerLoad = async (event) => {
       posting?.line.model === params.model)
       ? await recordLocks(host, principal, params.model, rows)
       : { lockedIds: [], issuedIds: [] };
-  return {
-    ...pageParams,
-    rows: displayIssuedRows(rows, issuedIds, transaction),
-    references,
-    counterpartyLabels:
-      host && principal
-        ? await readDocumentListCounterparties(
+  const displayed = displayIssuedRows(rows, issuedIds, transaction);
+  const browse = transaction
+    ? {
+        total: displayed.length,
+        page: Math.min(
+          requestedPage,
+          Math.max(1, Math.ceil(displayed.length / RECORD_SEARCH_PAGE_SIZE)),
+        ),
+      }
+    : null;
+  const start = browse ? (browse.page - 1) * RECORD_SEARCH_PAGE_SIZE : 0;
+  const pageRows = browse
+    ? sortListRows(
+        info,
+        displayed,
+        sort,
+        description.models,
+        references,
+        page.i18n.locale,
+      ).slice(start, start + RECORD_SEARCH_PAGE_SIZE)
+    : displayed;
+  const [counterpartyLabels, itemPreviews] =
+    host && principal
+      ? await Promise.all([
+          readDocumentListCounterparties(
             host,
             principal,
             transaction,
-            rows,
+            pageRows,
             references,
             issuedIds,
-          )
-        : {},
+          ),
+          transactionListPreviews(
+            host,
+            principal,
+            transaction,
+            pageRows,
+            issuedIds,
+          ),
+        ])
+      : [{}, {}];
+  return {
+    ...pageParams,
+    rows: pageRows,
+    references,
+    browse,
+    counterpartyLabels,
+    itemPreviews,
     lockedIds,
     browseSort: transaction && sort ? sort : undefined,
     searchForm,

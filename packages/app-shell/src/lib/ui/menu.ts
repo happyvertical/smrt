@@ -11,18 +11,31 @@ const transactionIcons: Record<TransactionBinding['kind'], string> = {
 
 /** Classified navigation, keeping the configured order before unlisted models. */
 export function modelNavigation(
-  description: Pick<Description, 'models' | 'experience'> | null,
+  description: Pick<
+    Description,
+    'models' | 'experience' | 'transactions' | 'salePosting'
+  > | null,
 ) {
   const models = description?.models ?? {};
   const navigation = new Map(
     description?.experience?.navigation.map((entry) => [entry.model, entry]),
+  );
+  const lineModels = new Set(
+    description?.transactions?.map(({ lines }) => lines.model),
+  );
+  if (description?.salePosting)
+    lineModels.add(description.salePosting.line.model);
+  const explicitBrowse = new Set(
+    description?.experience?.tasks
+      .filter(({ kind }) => kind === 'browse')
+      .map(({ model }) => model),
   );
   const names = [
     ...Array.from(navigation.values()).flatMap(({ model, internal }) =>
       !internal && Object.hasOwn(models, model) ? [model] : [],
     ),
     ...Object.keys(models).filter((model) => !navigation.has(model)),
-  ];
+  ].filter((model) => !lineModels.has(model) || explicitBrowse.has(model));
   return {
     primary: names.filter((model) => navigation.get(model)?.visible !== false),
     secondary: names.filter(
@@ -88,19 +101,12 @@ export function createLocalizedMenu(
         label: description?.models[name]?.label || name,
         icon: icons[name],
       });
-    const reports = Object.entries(description?.reports ?? {});
-    if (reports.length)
+    if (Object.keys(description?.reports ?? {}).length)
       items.push({
         id: 'reports',
         href: '/reports',
         label: shellTranslate('app_shell.menu.reports_dacca3'),
         icon: 'chart',
-        children: reports.map(([name, report]) => ({
-          id: `report:${name}`,
-          href: `/reports/${encodeURIComponent(name)}`,
-          label: report.label ?? report.spec.title,
-          icon: 'chart',
-        })),
       });
     return items;
   }

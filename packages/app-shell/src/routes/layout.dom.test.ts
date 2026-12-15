@@ -839,7 +839,7 @@ it('starts the phone drawer closed despite a remembered expanded desktop sidebar
   );
 });
 
-it('puts reports below models and never marks anything new', async () => {
+it('keeps saved reports in their directory', async () => {
   const live = {
     ...draftDescription('live'),
     reports: { sales: report, other: { ...report, label: 'Other answer' } },
@@ -847,10 +847,8 @@ it('puts reports below models and never marks anything new', async () => {
   await render(data({ description: live, liveDescription: live }));
   const group = container.querySelector('a[href="/reports"]');
   expect(group?.textContent).toContain('Reports');
-  for (const name of ['sales', 'other'])
-    expect(
-      container.querySelector(`a[href="/reports/${name}"]`)?.textContent,
-    ).not.toContain('new');
+  expect(container.querySelector('a[href="/reports/sales"]')).toBeNull();
+  expect(container.querySelector('a[href="/reports/other"]')).toBeNull();
 });
 
 describe('changes waiting pill', () => {

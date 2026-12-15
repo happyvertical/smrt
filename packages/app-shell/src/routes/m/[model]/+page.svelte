@@ -14,10 +14,12 @@ const { recordLabel } = $derived(
 );
 const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
 
+import type { Snippet } from 'svelte';
 import RecordList from '#lib/components/RecordList.svelte';
 import RecordSearchForm from '#lib/components/RecordSearchForm.svelte';
 import { can } from '#lib/ui/access.js';
 import { selectColumns } from '#lib/ui/columns.js';
+import { documentDrafts } from '#lib/ui/document-drafts.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import {
@@ -25,7 +27,8 @@ import {
   recordSearchOptions,
 } from '#lib/ui/record-search.js';
 import { prefilledNewHref } from '#lib/ui/related.js';
-import { transactionListColumns } from '#lib/ui/transaction-list.js';
+import { hasWorkbookStock, liveWorkbookStockField } from '#lib/ui/stock.js';
+import { defaultTransactionFields } from '#lib/ui/transaction-list.js';
 import { goto } from '$app/navigation';
 import type { PageProps } from './$types';
 
@@ -50,13 +53,15 @@ const searchOptions = $derived(
   info ? recordSearchOptions(info, transaction) : [],
 );
 const fieldOptions = $derived(info ? selectColumns(info, Infinity) : []);
-const defaultFields = $derived(
-  new Set(
-    info
-      ? transactionListColumns(info, transaction).map((field) => field.name)
-      : [],
-  ),
-);
+const defaultFields = $derived.by(() => {
+  const fields = new Set(
+    info ? defaultTransactionFields(info, transaction) : [],
+  );
+  const liveStock =
+    description && liveWorkbookStockField(description, data.model);
+  if (liveStock) fields.add(liveStock);
+  return fields;
+});
 const fieldPreferenceKey = $derived(
   `smrt-app-shell:record-fields:${data.session?.activeTenantId ?? ''}:${data.session?.user?.id ?? ''}:${data.model}`,
 );
@@ -134,7 +139,10 @@ const searchParams = $derived(
         searchField: searchForm.field,
         ...(searchForm.sort ? { sort: searchForm.sort } : {}),
       }
-    : (data.persistent ?? {}),
+    : {
+        ...data.persistent,
+        ...(searchForm?.sort ? { sort: searchForm.sort } : {}),
+      },
 );
 const pathname = $derived(data.pathname ?? modelHref(data.model));
 
@@ -156,6 +164,18 @@ const filterLabel = $derived(
     : (filter?.id ?? ''),
 );
 const ownerSale = $derived(description?.salePosting?.sale.model === data.model);
+const draft = $derived(
+  description &&
+    documentDrafts(description).find(({ model }) => model === data.model),
+);
+const createLabel = $derived(
+  createTask?.label ??
+    (ownerSale
+      ? shellT(ShellM['app_shell.workbook_design.operation_sale'])
+      : draft
+        ? shellT(ShellM[draft.label])
+        : undefined),
+);
 const newHref = $derived(
   filter
     ? prefilledNewHref(data.model, filter.field, filter.id)
@@ -165,7 +185,7 @@ const newHref = $derived(
 
 <svelte:head><title>{picker?.label ?? info?.label ?? data.model}</title></svelte:head>
 
-{#snippet fieldPicker()}
+{#snippet fieldPicker(searchField?: Snippet)}
   {#if !picker && fieldOptions.length}
     <div class="smrt-app-shell__record-field-picker">
       <Popover
@@ -175,10 +195,16 @@ const newHref = $derived(
       >
         {#snippet trigger()}
           <span class="smrt-app-shell__record-field-picker__label">
+            <Icon name="chevron-down" size={15} />
             {shellT(ShellM['app_shell.page.fields'])}
-            <Icon name="chevron-down" size={18} />
           </span>
         {/snippet}
+        {#if searchField}
+          <div class="smrt-app-shell__record-field-picker__search">
+            <span>{shellT(ShellM['app_shell.record_search.field'])}</span>
+            {@render searchField()}
+          </div>
+        {/if}
         <div class="smrt-app-shell__record-field-picker__options">
           {#each fieldOptions as { name, label } (name)}
             <Checkbox
@@ -209,13 +235,13 @@ const newHref = $derived(
           <p class="smrt-app-shell__sub">{shellT(ShellM['app_shell.experience.choose_parent'], { model: info.label })}</p>
         {:else if !data.searchError}
           <p class="smrt-app-shell__sub">
-            {interfaceCount(search?.total ?? data.rows.length, 'record', shellT, shellI18n.locale)}
+            {interfaceCount(search?.total ?? data.browse?.total ?? data.rows.length, 'record', shellT, shellI18n.locale)}
           </p>
         {/if}
       </div>
-      {#if !picker && can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
+      {#if !picker && !data.parentEntryOnly && can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
         <Button href={newHref}>
-          {createTask?.label ?? shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
+          {createLabel ?? shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
         </Button>
       {/if}
     </header>
@@ -239,7 +265,8 @@ const newHref = $derived(
               query={searchForm.query}
               sort={searchForm.sort}
               persistent={data.persistent}
-              clearHref={recordSearchHref(pathname, data.persistent, {})}
+              clearHref={recordSearchHref(pathname, searchParams, { q: null, searchField: null, page: null })}
+              compact={Boolean(transaction)}
               tools={fieldPicker}
             />
           {/key}
@@ -247,9 +274,12 @@ const newHref = $derived(
           {@render fieldPicker()}
         {/if}
       </div>
-      {#if searchForm && searchOptions.length && !search && !data.searchError && (!transaction || data.rows.length >= 500)}
+      {#if searchForm && searchOptions.length && !search && !data.searchError && (!transaction || (data.browse?.total ?? 0) >= 500)}
         <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
+    {/if}
+    {#if hasWorkbookStock(description, data.model)}
+      <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.stock.workbook_note'])}</p>
     {/if}
     {#if data.searchError}
       <Alert variant="error">
@@ -265,11 +295,15 @@ const newHref = $derived(
         {search}
         {transaction}
         {browseSort}
+        browse={data.browse}
+        itemPreviews={data.itemPreviews}
+        parentEntryOnly={data.parentEntryOnly}
+        hideReference={transaction?.header.reference ? overrides[transaction.header.reference] === false : false}
         returnTo={data.returnTo}
         lockedIds={data.lockedIds}
         visibleFields={picker ? undefined : visibleFields}
         {picker}
-        createLabel={createTask?.label}
+        {createLabel}
         onSearchViewChange={changeSearchView}
       />
     {/if}
@@ -302,6 +336,12 @@ const newHref = $derived(
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-xs);
+  }
+
+  .smrt-app-shell__record-field-picker__search {
+    display: grid;
+    gap: var(--smrt-spacing-xs);
+    padding: var(--smrt-spacing-xs);
   }
 
   .smrt-app-shell__record-field-picker__options {

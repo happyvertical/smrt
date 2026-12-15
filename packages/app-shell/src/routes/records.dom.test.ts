@@ -182,7 +182,7 @@ describe('record list search', () => {
     );
   });
 
-  it('keeps transaction facts, URL sorting and the return view in phone cards', async () => {
+  it('keeps transaction facts in one link and preserves exact sorting and the return view', async () => {
     const app = description('live');
     app.models.Ledger = {
       ...app.models.Customer,
@@ -249,6 +249,14 @@ describe('record list search', () => {
               settled: null,
             },
           ],
+          itemPreviews: {
+            posted: {
+              subject: 'Basil',
+              quantity: 8,
+              unit: 'bunches',
+              additional: 1,
+            },
+          },
           lockedIds: ['posted'],
           references: {},
           pathname: '/m/Ledger',
@@ -270,36 +278,31 @@ describe('record list search', () => {
     });
     await tick();
 
-    const table = container.querySelector(
-      '.smrt-data-table__container--phone-cards table',
+    const list = container.querySelector(
+      '.smrt-app-shell-transaction-rows__root',
     );
-    assert(table);
-    expect(
-      [...table.querySelectorAll('thead th')]
-        .slice(0, 4)
-        .map((header) => header.getAttribute('data-column-id')),
-    ).toEqual(['account', 'soldOn', 'settled', 'entryId']);
-    const [posted, writable] = table.querySelectorAll('tbody tr');
+    assert(list);
+    const [posted, writable] = list.querySelectorAll('ul li a');
+    expect(list.querySelectorAll('ul li a')).toHaveLength(2);
     expect(posted.textContent).toContain('Juniper Kitchen');
     expect(posted.textContent).toContain('72.00');
-    expect(posted.textContent).toContain('Sale 2');
-    expect(
-      posted.querySelector('[data-column-id="soldOn"]')?.textContent,
-    ).toContain('2026');
-    expect(posted.querySelector('a')?.getAttribute('href')).toBe(
+    expect(posted.textContent).toContain('2026');
+    expect(posted.textContent).toContain('Basil · 8 bunches');
+    expect(posted.textContent).toContain('+1 more');
+    expect(posted.textContent).not.toContain('Sale 2');
+    expect(posted.getAttribute('href')).toBe(
       `/m/Ledger/posted?returnTo=${encodeURIComponent(returnTo)}`,
     );
-    const actions = (row: Element) =>
-      row.querySelector('[data-column-id="$actions"]')?.textContent;
-    expect(actions(posted)).toContain('View');
-    expect(actions(posted)).not.toMatch(/Edit|Delete/);
-    expect(actions(writable)).toMatch(/Edit.*Delete/s);
+    expect(writable.textContent).not.toMatch(/Sale 3|Edit|Delete|View/);
     expect(container.querySelector('header')?.textContent).toContain(
       '30 records',
     );
+    expect(list.textContent).toContain('CAD');
 
-    table
-      .querySelector<HTMLButtonElement>('th[data-column-id="settled"] button')
+    list
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Sort Total · CAD ascending"]',
+      )
       ?.click();
     const href = navigation.goto.mock.calls.at(-1)?.[0];
     const url = new URL(String(href), 'https://example.test');
@@ -356,6 +359,24 @@ describe('record list search', () => {
     ).toContain('Name');
     expect(navigation.goto).not.toHaveBeenCalled();
   });
+});
+
+it('directs empty transaction-owned line lists to the parent instead of offering standalone entry', async () => {
+  component = mount(ModelPage, {
+    target: container,
+    props: {
+      data: {
+        description: description('live'),
+        model: 'Customer',
+        parentEntryOnly: true,
+        rows: [],
+        references: {},
+      },
+    } as never,
+  });
+  await tick();
+  expect(container.querySelector('a[href="/m/Customer/new"]')).toBeNull();
+  expect(container.textContent).toContain('Add items from the parent record');
 });
 
 it('changes and resets visible fields without losing the record link or row actions', async () => {
@@ -469,7 +490,7 @@ it.each([
     'North Farm Supply',
     'South Farm Supply',
   ],
-] as const)('renders %s counterparty, number, and status as independent cells', async (model, kind, field, label, firstNumber, secondNumber, firstName, secondName) => {
+] as const)('renders %s counterparty, number, and status in one recognizable link', async (model, kind, field, label, firstNumber, secondNumber, firstName, secondName) => {
   const app = description('live');
   app.models[model] = {
     ...app.models.Customer,
@@ -521,28 +542,20 @@ it.each([
     } as never,
   });
   await tick();
-  const partyCell = (id: string) =>
+  const link = (id: string) =>
     container.querySelector(
-      `td[data-column-id="${field}"] a[href="/m/${model}/${id}"]`,
+      `.smrt-app-shell-transaction-rows__root a[href="/m/${model}/${id}"]`,
     );
-  // The accessible link retains the record title as a screen-reader hint.
-  // The visible first cell is always the authorized counterparty or placeholder.
-  const visibleParty = (id: string) =>
-    partyCell(id)?.firstChild?.textContent?.trim();
-  expect(visibleParty('one')).toBe(firstName);
-  expect(visibleParty('two')).toBe(secondName);
-  expect(visibleParty('draft')).toBe('Actual draft party');
-  expect(visibleParty('private')).toBe('—');
+  const title = (id: string) => link(id)?.querySelector('strong')?.textContent;
+  expect(title('one')).toBe(firstName);
+  expect(title('two')).toBe(secondName);
+  expect(title('draft')).toBe('Actual draft party');
+  expect(title('private')).toBe('—');
   expect(container.textContent).not.toContain('private-party-id');
-  const value = (id: string, column: string) =>
-    partyCell(id)
-      ?.closest('tr')
-      ?.querySelector(`[data-column-id="${column}"]`)
-      ?.textContent?.trim();
-  expect(value('one', 'number')).toBe(firstNumber);
-  expect(value('two', 'number')).toBe(secondNumber);
-  expect(value('one', 'status')).toBe('Issued');
-  expect(value('draft', 'status')).toBe('Draft');
+  expect(link('one')?.textContent).toContain(firstNumber);
+  expect(link('two')?.textContent).toContain(secondNumber);
+  expect(link('one')?.textContent).toContain('Issued');
+  expect(link('draft')?.textContent).toContain('Draft');
 });
 
 describe('record delete by copy', () => {

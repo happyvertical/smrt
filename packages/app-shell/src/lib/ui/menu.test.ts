@@ -96,11 +96,50 @@ describe('menu', () => {
       ['Purchase orders', 'clipboard'],
       ['Reports', 'chart'],
     ]);
-    expect(items.at(-1)?.children?.[0]).toMatchObject({
-      href: '/reports/revenue',
-      label: 'Sales revenue',
-      icon: 'chart',
-    });
+    expect(items.at(-1)).toMatchObject({ href: '/reports', icon: 'chart' });
+    expect(items.at(-1)?.children).toBeUndefined();
+  });
+
+  it('keeps implicit transaction lines out of the rail while honouring a deliberate browse task', () => {
+    const description = {
+      models: { Sale: model('Sales'), SaleLine: model('Sale lines') },
+      transactions: [
+        {
+          kind: 'sale' as const,
+          model: 'Sale',
+          header: {},
+          lines: {
+            model: 'SaleLine',
+            parentField: 'sale',
+            subject: 'product',
+            quantity: 'qty',
+            unitPrice: 'price',
+          },
+        },
+      ],
+      experience: {
+        title: 'Sales',
+        navigation: [{ model: 'SaleLine', visible: true }],
+        tasks: [],
+      },
+    };
+    expect(modelNavigation(description).primary).toEqual(['Sale']);
+    expect(
+      modelNavigation({
+        ...description,
+        experience: {
+          ...description.experience,
+          tasks: [
+            {
+              id: 'audit-items',
+              kind: 'browse',
+              model: 'SaleLine',
+              label: 'Audit sale items',
+            },
+          ],
+        },
+      }).primary,
+    ).toContain('SaleLine');
   });
 
   it('keeps Approvals and History out of the side menu', () => {

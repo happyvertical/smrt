@@ -753,6 +753,12 @@ export const spanishMessages = {
   'app_shell.record_list.delete': 'Eliminar',
   'app_shell.record_list.ask_to_delete': 'Solicitar eliminación',
   'app_shell.record_list.actions': 'Acciones',
+  'app_shell.record_list.items': 'Artículos',
+  'app_shell.record_list.more_items': 'Más artículos',
+  'app_shell.record_list.more_item_count': '+{count} más',
+  'app_shell.record_search.by_field': 'Buscar por {field}',
+  'app_shell.record_list.parent_entry':
+    'Añade artículos desde el registro principal.',
   'app_shell.record_list.edit': 'Editar',
   'app_shell.record_list.view': 'Ver',
   'app_shell.record_list.newest_first': 'más recientes primero',

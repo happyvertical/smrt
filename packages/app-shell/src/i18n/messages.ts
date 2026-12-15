@@ -1026,6 +1026,11 @@ export const M = defineMessages({
   'app_shell.record_list.ask_to_delete': 'Ask to delete',
   'app_shell.record_list.could_not_delete': 'Could not delete.',
   'app_shell.record_list.delete': 'Delete',
+  'app_shell.record_list.items': 'Items',
+  'app_shell.record_list.more_items': 'More items',
+  'app_shell.record_list.more_item_count': '+{count} more',
+  'app_shell.record_search.by_field': 'Search by {field}',
+  'app_shell.record_list.parent_entry': 'Add items from the parent record.',
   'app_shell.record_list.edit': 'Edit',
   'app_shell.record_list.view': 'View',
   'app_shell.record_list.from_the_draft_your_live_record_stays_unchanged':

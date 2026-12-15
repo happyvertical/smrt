@@ -5263,6 +5263,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'from the draft? Your live record stays unchanged.',
     },
     {
+      key: 'app_shell.record_list.items',
+      locale: 'en',
+      template: 'Items',
+    },
+    {
+      key: 'app_shell.record_list.more_item_count',
+      locale: 'en',
+      template: '+{count} more',
+    },
+    {
+      key: 'app_shell.record_list.more_items',
+      locale: 'en',
+      template: 'More items',
+    },
+    {
       key: 'app_shell.record_list.new',
       locale: 'en',
       template: 'New',
@@ -5281,6 +5296,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.record_list.nothing_is_deleted_yet',
       locale: 'en',
       template: '. Nothing is deleted yet.',
+    },
+    {
+      key: 'app_shell.record_list.parent_entry',
+      locale: 'en',
+      template: 'Add items from the parent record.',
     },
     {
       key: 'app_shell.record_list.reset_fields',
@@ -5318,6 +5338,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Browse shows up to 500 records. Search covers all records you can read.',
+    },
+    {
+      key: 'app_shell.record_search.by_field',
+      locale: 'en',
+      template: 'Search by {field}',
     },
     {
       key: 'app_shell.record_search.choose',
@@ -5834,6 +5859,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Add items now',
     },
     {
+      key: 'app_shell.sale.back_to_sale',
+      locale: 'en',
+      template: 'Back to sale',
+    },
+    {
+      key: 'app_shell.sale.changes_waiting',
+      locale: 'en',
+      template: 'Apply or discard waiting changes before posting this sale.',
+    },
+    {
       key: 'app_shell.sale.draft_hint',
       locale: 'en',
       template: 'Save the sale first, then open it to add items and post.',
@@ -5881,6 +5916,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The app could not confirm the result. Try again to check and finish this same sale.',
     },
     {
+      key: 'app_shell.sale.review_changes',
+      locale: 'en',
+      template: 'Review waiting changes',
+    },
+    {
       key: 'app_shell.sale.stock_limit',
       locale: 'en',
       template: 'This picker shows the first {count} products.',
@@ -5904,6 +5944,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.settings_client.the_change_was_refused_fa8fe8',
       locale: 'en',
       template: 'The change was refused.',
+    },
+    {
+      key: 'app_shell.stock.workbook_note',
+      locale: 'en',
+      template:
+        'On-hand counts update when you post a sale. Other workbook columns may show values saved at import.',
     },
     {
       key: 'app_shell.table.ascending',
@@ -6066,6 +6112,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.transaction_detail.no_items',
       locale: 'en',
       template: 'No items yet.',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_editable_parent',
+      locale: 'en',
+      template: 'Open an editable transaction to add an item.',
     },
     {
       key: 'app_shell.transaction_detail.open_invoice',

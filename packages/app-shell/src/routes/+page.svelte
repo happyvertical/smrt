@@ -1,4 +1,6 @@
 <script lang="ts">
+import { ShellSectionIcon } from '@happyvertical/smrt-svelte/workspace';
+import { Icon } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../i18n/messages.js';
 
@@ -13,7 +15,9 @@ const setupParts = $derived(
 const { greeting } = $derived(
   createLocalizedGreeting(shellT, shellI18n.locale),
 );
-const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
+const { buildMenu, modelHref } = $derived(
+  createLocalizedMenu(shellT, shellI18n.locale),
+);
 
 import { documentDrafts } from '#lib/ui/document-drafts.js';
 import { canOpenTask, taskHref } from '#lib/ui/experience.js';
@@ -28,9 +32,21 @@ const description = $derived(data.description);
 const models = $derived(Object.entries(description?.models ?? {}));
 const experience = $derived(description?.experience);
 const navigation = $derived(modelNavigation(description));
+const modelIcons = $derived(
+  new Map(buildMenu(description).map(({ id, icon }) => [id, icon])),
+);
+
 const tasks = $derived(
   description && experience
-    ? experience.tasks.filter((task) => canOpenTask(description, task))
+    ? experience.tasks.filter(
+        (task) =>
+          canOpenTask(description, task) &&
+          (task.kind !== 'create' ||
+            (description.salePosting?.line.model !== task.model &&
+              !description.transactions?.some(
+                ({ lines }) => lines.model === task.model,
+              ))),
+      )
     : [],
 );
 const drafts = $derived(
@@ -140,7 +156,7 @@ const hello = $derived(greeting(data.session.user));
       {/if}
     </header>
 
-    {#if drafts.length}
+    {#if drafts.length && !experience}
       <ul class="smrt-app-shell__tiles" data-smrt-part="list">
         {#each drafts as draft (draft.model)}
           <li>
@@ -170,13 +186,19 @@ const hello = $derived(greeting(data.session.user));
         </p>
       </div>
     {:else if experience}
-      {#if tasks.length}
+      {#if tasks.length || drafts.length}
         <ul class="smrt-app-shell__tiles" data-smrt-part="list">
           {#each tasks as task (task.id)}
             <li>
-              <a class="smrt-app-shell__tile smrt-app-shell-home__task" href={taskHref(task)} data-smrt-part="link">
-                {task.label}
-              </a>
+              {@render taskLink(taskHref(task), task.label, task.kind === 'create' ? 'add' : modelIcons.get(`model:${task.model}`))}
+            </li>
+          {/each}
+          {#each drafts as draft (draft.model)}
+            <li>
+              {@render taskLink(`${modelHref(draft.model)}/new`, shellT(ShellM[draft.label]), modelIcons.get(`model:${draft.model}`),
+                drafts.filter((candidate) => candidate.kind === draft.kind).length > 1
+                  ? description.models[draft.model].label
+                  : undefined)}
             </li>
           {/each}
         </ul>
@@ -212,6 +234,17 @@ const hello = $derived(greeting(data.session.user));
   {/if}
 </div>
 
+{#snippet taskLink(href: string, label: string, icon?: string, note?: string)}
+  <a class="smrt-app-shell__tile smrt-app-shell-home__task" {href} data-smrt-part="link">
+    {#if icon}<ShellSectionIcon name={icon} />{/if}
+    <span>
+      {label}
+      {#if note}<span class="smrt-app-shell__muted">{note}</span>{/if}
+    </span>
+    <span class="smrt-app-shell-home__forward"><Icon name="chevron-right" size={18} /></span>
+  </a>
+{/snippet}
+
 {#snippet modelLinks(names: string[], app: Description)}
   <ul class="smrt-app-shell-home__models">
     {#each names as model (model)}
@@ -242,7 +275,12 @@ const hello = $derived(greeting(data.session.user));
   .smrt-app-shell-home__task {
     display: flex;
     align-items: center;
-    min-block-size: 4rem;
+    gap: var(--smrt-spacing-sm);
+    min-block-size: 3.5rem;
+  }
+  .smrt-app-shell-home__forward {
+    display: flex;
+    margin-inline-start: auto;
   }
   .smrt-app-shell__tile span {
     display: block;
