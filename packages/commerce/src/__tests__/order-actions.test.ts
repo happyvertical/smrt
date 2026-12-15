@@ -673,6 +673,7 @@ describe('Commerce order actions', () => {
     const input = {
       ...party,
       currency: 'CAD',
+      reference: '  Market pickup 42  ',
       effectiveAt,
       operationId: 'create-native-draft',
       lines: [{ skuId: receivedLine.skuId, quantity: 2.25, unitPrice: 160 }],
@@ -688,6 +689,7 @@ describe('Commerce order actions', () => {
         ...principal,
         status: ContractStatus.DRAFT,
         currency: 'CAD',
+        reference: 'Market pickup 42',
         subtotal: 360,
         lines: [
           {
@@ -702,7 +704,14 @@ describe('Commerce order actions', () => {
         ],
       },
     });
-    expect(await status(receipt.contractId)).toBe(ContractStatus.DRAFT);
+    const stored = await (await ContractCollection.create({ db })).get(
+      { id: receipt.contractId },
+      { cache: false },
+    );
+    expect(stored).toMatchObject({
+      status: ContractStatus.DRAFT,
+      reference: 'Market pickup 42',
+    });
     const lines = await (await ContractLineItemCollection.create({ db })).list({
       where: { contractId: receipt.contractId },
     });
@@ -713,10 +722,18 @@ describe('Commerce order actions', () => {
     if (!renamed) throw new Error('Catalog fixture disappeared');
     renamed.name = 'Renamed after the draft';
     await renamed.save();
-    expect(await surface.invoke(operation, context, input)).toEqual({
-      ...created,
-      replayed: true,
-    });
+    expect(
+      await surface.invoke(operation, context, {
+        ...input,
+        reference: 'Market pickup 42',
+      }),
+    ).toEqual({ ...created, replayed: true });
+    await expect(
+      surface.invoke(operation, context, {
+        ...input,
+        reference: 'Market pickup 43',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
     await expect(
       surface.invoke(operation, context, {
         ...input,
@@ -782,6 +799,8 @@ describe('Commerce order actions', () => {
       { status: ContractStatus.ACCEPTED },
       { currency: 'ZZZ' },
       { currency: 'cad' },
+      { reference: 'r'.repeat(81) },
+      { reference: 'Shop\tFloor' },
       { lines: [{ ...input.lines[0], quantity: 0 }] },
       { lines: [{ ...input.lines[0], quantity: 1.1234567 }] },
       { lines: [{ ...input.lines[0], unitPrice: 2.25 }] },
@@ -840,6 +859,17 @@ describe('Commerce order actions', () => {
       false,
       true,
     ]);
+    const retained = await (
+      await CommerceOrderActionCollection.create({ db })
+    ).list();
+    expect(JSON.parse(retained[0].requestJson)).not.toHaveProperty('reference');
+    expect(
+      await surface.invoke('createDraftOrder', context, {
+        ...input,
+        lines: [input.lines[0]],
+        reference: '  ',
+      }),
+    ).toMatchObject({ replayed: true });
     expect([await contracts.count(), await lines.count()]).toEqual(
       before.map((count) => count + 1),
     );

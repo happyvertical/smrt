@@ -73,6 +73,8 @@ interface CommerceDraftInput {
   operationId: string;
   effectiveAt: string;
   currency: string;
+  /** Optional operator-entered reference for recognizing this draft. */
+  reference?: string;
   lines: readonly CommerceDraftLineInput[];
 }
 
@@ -134,6 +136,7 @@ export interface ShipPostedOrderReceipt extends ActionReceiptBase {
 interface DraftReceiptBase extends ActionReceiptBase {
   status: ContractStatus.DRAFT;
   currency: string;
+  reference?: string;
   partyProfileId: string | null;
   subtotal: number;
   taxAmount: number;
@@ -172,6 +175,7 @@ type Receipt =
 type ReceiptFor<Kind> = Extract<Receipt, { kind: Kind }>;
 type DraftRequest = {
   currency: string;
+  reference?: string;
   lines: readonly CommerceDraftLineInput[];
 } & (
   | { kind: 'market-order-draft'; customerId: string }
@@ -387,6 +391,18 @@ function draftCurrency(value: string): string {
   return invalid('Order currency must be a supported uppercase ISO currency');
 }
 
+function draftReference(value: string | undefined): { reference?: string } {
+  if (value === undefined) return {};
+  if (typeof value !== 'string') invalid('Order reference must be text');
+  const reference = value.trim();
+  if (reference.length > 80 || /\p{Cc}/u.test(reference))
+    invalid(
+      'Order reference must be at most 80 characters without control characters',
+    );
+  // Keep the same serialized intent and receipt for older unreferenced drafts.
+  return reference ? { reference } : {};
+}
+
 /** @internal Create a draft under the recipe's approved SKU-unit snapshot. */
 export async function createStockRecipeDraft(
   root: DatabaseInterface,
@@ -418,12 +434,14 @@ export async function createStockRecipeDraft(
   ]);
   const currency = draftCurrency(input.currency);
   const lines = draftLines(input.lines);
+  const reference = draftReference(input.reference);
   const request: DraftRequest =
     kind === 'market-order-draft'
       ? {
           kind,
           currency,
           lines,
+          ...reference,
           customerId: identifier(
             (input as CommerceMarketDraftInput).customerId,
             'Customer ID',
@@ -433,6 +451,7 @@ export async function createStockRecipeDraft(
           kind,
           currency,
           lines,
+          ...reference,
           vendorId: identifier(
             (input as CommercePurchaseDraftInput).vendorId,
             'Vendor ID',
@@ -447,7 +466,14 @@ export async function createStockRecipeDraft(
       request,
       async (db, _actions, base) => {
         const status = ContractStatus.DRAFT;
-        const common = { db, id: contractId, tenantId, currency, status };
+        const common = {
+          db,
+          id: contractId,
+          tenantId,
+          currency,
+          status,
+          ...reference,
+        };
         const party =
           request.kind === 'market-order-draft'
             ? await (await CustomerCollection.create({ db })).get(
@@ -527,6 +553,7 @@ export async function createStockRecipeDraft(
           ...money,
           status,
           partyProfileId: party.profileId || null,
+          ...reference,
           lines: snapshots,
         };
         return {

@@ -70,6 +70,8 @@ separately.
 
 Supply an operation ID, UTC effective instant, uppercase supported currency,
 an active customer or vendor for the same tenant, and one to 100 lines.
+An optional business reference is trimmed and retained with the draft and
+its action receipt. Use up to 80 characters.
 Each line takes a distinct approved SKU, positive quantity with at most six
 decimal places, and the explicitly agreed unit price in integer minor units.
 The command looks up current tenant-owned SKU and product records, snapshots

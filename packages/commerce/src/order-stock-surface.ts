@@ -56,6 +56,7 @@ const draft: Record<string, OperationSchema> = {
   operationId: id,
   effectiveAt: order.effectiveAt,
   currency: { type: 'string', minLength: 3, maxLength: 3 },
+  reference: { type: 'string', maxLength: 100 },
   lines: {
     type: 'array',
     maxItems: 100,
@@ -93,7 +94,9 @@ function operation(
     inputSchema: {
       type: 'object',
       properties: { ...baseFields, ...fields },
-      required: [...Object.keys(baseFields), ...Object.keys(fields)],
+      required: [...Object.keys(baseFields), ...Object.keys(fields)].filter(
+        (field) => field !== 'reference',
+      ),
       additionalProperties: false,
     },
   };
