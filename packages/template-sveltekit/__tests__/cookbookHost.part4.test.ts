@@ -1722,6 +1722,15 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   expect(decision.status).toBe(200);
   const active = (await decision.json()).active;
   expect((await rest()).status).toBe(200);
+  const layout = await sessionRequest('/', 'GET', undefined, async (e) =>
+    json(await host.load(e)),
+  );
+  expect(layout.status).toBe(200);
+  expect(
+    (await layout.json()).assistantToolCatalog.map(
+      (tool: { definition: { name: string } }) => tool.definition.name,
+    ),
+  ).toContain('language_settings_get');
   const native = host.recipeSurfaces;
   if (!native) throw new Error('Expected native recipe surface');
   const denied = await native.allowed({
@@ -1809,6 +1818,15 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   await host.init();
   expect((await rest()).status).toBe(200);
   expect((await approve({ action: 'revoke', id: active.id })).status).toBe(200);
+  const revokedLayout = await sessionRequest('/', 'GET', undefined, async (e) =>
+    json(await host.load(e)),
+  );
+  expect(revokedLayout.status).toBe(200);
+  expect(
+    (await revokedLayout.json()).assistantToolCatalog.map(
+      (tool: { definition: { name: string } }) => tool.definition.name,
+    ),
+  ).not.toContain('language_settings_get');
   expect((await rest()).status).toBe(404);
 
   const reviewedAgain = await (await approve({ action: 'preview' })).json();

@@ -1497,8 +1497,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
         : [];
     });
   };
-  const extra = async (context: AssistantRequestContext) => {
+  const extra = async (context: {
+    principal: Pick<
+      AssistantRequestContext['principal'],
+      'userId' | 'tenantId' | 'permissions'
+    >;
+    event?: AssistantRequestContext['event'];
+  }) => {
     const host = await ready();
+    const workflow = context.event && workflowSteps.has(context.event.request);
     const tools: PrincipalTool[] = (
       await host.service.assistantTools({
         surface: 'assistant',
@@ -1506,12 +1513,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         userId: context.principal.userId,
       })
     )
-      .filter(
-        (tool) =>
-          !context.event ||
-          !workflowSteps.has(context.event.request) ||
-          tool.annotations?.readOnlyHint === true,
-      )
+      .filter((tool) => !workflow || tool.annotations?.readOnlyHint === true)
       .map((tool) => ({
         ...tool,
         aiTool: {
@@ -1540,18 +1542,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
         actor: { type: 'user' as const, id: userId },
         permissions:
           context.principal.permissions ??
-          (context.event.locals as SmrtRuntimeLocals).permissions ??
+          (context.event?.locals as SmrtRuntimeLocals | undefined)
+            ?.permissions ??
           [],
       };
       const listed = await recipeSurfaces.mcp(principal);
       for (const operation of listed.tools) {
         const slug = listed.toolScopes[operation.name]?.[0];
-        if (
-          !slug ||
-          (workflowSteps.has(context.event.request) &&
-            operation.effect !== 'read')
-        )
-          continue;
+        if (!slug || (workflow && operation.effect !== 'read')) continue;
         // Do not let native operation grants replace a preexisting tool alias.
         if (
           tools.some(
@@ -2510,7 +2508,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           tenantId: actor.tenantId,
           permissions: scopes,
         },
-      } as AssistantRequestContext;
+      };
       const shell = buildCookbookShell({
         cookbook: host.state.engineFor(actor)!.cookbook(),
         catalog: host.catalog,
