@@ -446,6 +446,15 @@ their question handlers and reauthorize the native action for the user who
 opens it. A remote reference is a grouping hint which consumers verify against
 their own tenant and project permissions.
 
+For a Work and Ergot deployment, upgrade Work's consumer first. Verify that
+it can read both v2 feed shapes. Before grouping an item, Work checks the
+reference's product and tenant against the active destination and verifies the
+viewer's local project access. In Ergot, mount and verify the authorized native
+routes for project-backed and projectless questions before setting
+`emitExtendedFeed: true`. Keep extended emission disabled while a legacy
+consumer still reads that feed. To roll back, disable Ergot's extended emission
+before reverting the Work consumer.
+
 ## Localization
 
 The pure `@happyvertical/smrt-projects/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
