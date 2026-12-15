@@ -8,10 +8,12 @@
  */
 import { resolveDatabase } from '@happyvertical/smrt-core';
 import {
+  type HostOperationDefinition,
   type OperationContext,
   OperationError,
   type OperationHostTool,
   type OperationSecretSource,
+  type OperationSurface,
   type OperationSurfaceOptions,
   parseOperationCommand,
   type RecipeSurfaceDefinition,
@@ -19,6 +21,11 @@ import {
 } from '@happyvertical/smrt-core/operation-surface';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 
+import type { DatabaseInterface } from '@happyvertical/sql';
+import {
+  createRecipeTransactionHost,
+  type RecipeSurfaceCompositionFor,
+} from './recipe-transactions.js';
 import type { SmrtSvelteKitRuntime } from './runtime.js';
 
 /** The `locals` the mount reads, as the runtime `handle` fills them. */
@@ -53,6 +60,8 @@ export interface RecipeSurfaceProvider {
   contractVersion: number;
   operations: readonly string[];
   surface: RecipeSurfaceDefinition;
+  /** Exact operation surface supplied to the installed relationship registry. */
+  registration?: OperationSurface<string>;
 }
 
 /** An operation ceiling from the tenant's current owner-approved definition. */
@@ -90,16 +99,20 @@ export type RecipeSurfaceMountOptions = {
       recipes?: () => readonly string[] | Promise<readonly string[]>;
       providers?: never;
       approvalFor?: never;
+      compositionFor?: never;
     }
   | {
       providers: readonly RecipeSurfaceProvider[];
       /** Reads current approvals by trusted tenant. A missing entry grants nothing. */
       approvalFor: (
         tenantId: string,
+        transaction?: DatabaseInterface,
       ) =>
         | readonly ApprovedRecipeSurface[]
         | null
         | Promise<readonly ApprovedRecipeSurface[] | null>;
+      /** Rebuild compiler input from current tenant state in the physical transaction. */
+      compositionFor?: RecipeSurfaceCompositionFor;
       surfaces?: never;
       recipes?: never;
     }
@@ -239,10 +252,16 @@ export function createRecipeSurfaceMount(
     secretMasterKey: () => runtime.secretMasterKey(),
   };
 
-  const approvals = async (principal: RecipeSurfacePrincipal | null) => {
+  const approvals = async (
+    principal: RecipeSurfacePrincipal | null,
+    transaction?: DatabaseInterface,
+  ) => {
     if (!principal || !options.approvalFor) return [];
     try {
-      const current = await options.approvalFor(principal.tenantId);
+      const current = await options.approvalFor(
+        principal.tenantId,
+        transaction,
+      );
       return Array.isArray(current) ? current : [];
     } catch {
       return [];
@@ -293,19 +312,26 @@ export function createRecipeSurfaceMount(
     principal: RecipeSurfacePrincipal,
     operation: RecipeSurfaceDefinition['operations'][number],
     current?: readonly ApprovedRecipeSurface[],
+    transaction?: DatabaseInterface,
   ) =>
     principal.permissions.includes(operation.permission) &&
     (!options.approvalFor ||
       approvedOperations(
         definition.recipeId,
-        current ?? (await approvals(principal)),
+        current ?? (await approvals(principal, transaction)),
       ).includes(operation.name));
 
+  interface Participant {
+    database: () => Promise<DatabaseInterface>;
+    permits: (operation: HostOperationDefinition) => Promise<boolean>;
+  }
+
   /** Bind one immutable identity and credential ceiling before loading provider code. */
-  const bind = (
+  function bind(
     definition: RecipeSurfaceDefinition,
     principal: RecipeSurfacePrincipal | null,
-  ) => {
+    participant?: Participant,
+  ): Promise<OperationSurface<string>> {
     const provider = providers.get(definition.recipeId);
     const evidence: RecipeProviderEvidence | undefined =
       provider &&
@@ -317,22 +343,67 @@ export function createRecipeSurfaceMount(
         contractVersion: provider.contractVersion,
       });
     const around = options.around;
-    return definition.create(
-      principal ? { ...host, permissions: () => principal.permissions } : host,
-      {
-        around:
-          around &&
-          ((call, run) =>
-            around(evidence ? { ...call, provider: evidence } : call, run)),
-        permit: ({ operation, context }) =>
-          principal !== null &&
-          context.tenantId === principal.tenantId &&
-          context.actor.id === principal.actor.id &&
-          context.actor.type === principal.actor.type &&
-          permits(definition, principal, operation),
-      },
-    );
-  };
+    const { compositionFor } = options;
+    const compound =
+      !participant && provider?.registration && principal && compositionFor
+        ? createRecipeTransactionHost({
+            database,
+            tenantId: principal.tenantId,
+            source: provider,
+            providers,
+            compositionFor,
+            permitsSource: (operation, transaction) =>
+              permits(definition, principal, operation, undefined, transaction),
+            async invokeParticipant(target, db, operation, check, input) {
+              let active = true;
+              try {
+                const surface = await bind(target.surface, principal, {
+                  async database() {
+                    if (!active)
+                      throw new OperationError(
+                        'unavailable',
+                        'Recipe participant has completed.',
+                      );
+                    return db;
+                  },
+                  permits: async (operation) =>
+                    active && (await check(operation)),
+                });
+                return await surface.invoke(
+                  operation,
+                  contextOf(principal),
+                  input,
+                );
+              } finally {
+                active = false;
+              }
+            },
+          })
+        : undefined;
+    const boundHost: RecipeSurfaceHost = {
+      ...host,
+      database: participant?.database ?? compound?.database ?? database,
+      ...(principal && { permissions: () => principal.permissions }),
+      ...(compound && { transaction: compound.transaction }),
+    };
+
+    return definition.create(boundHost, {
+      around:
+        around &&
+        ((call, run) =>
+          around(evidence ? { ...call, provider: evidence } : call, run)),
+      runScoped: participant ? (_call, run) => run() : compound?.runScoped,
+      permit: ({ operation, context }) =>
+        principal !== null &&
+        context.tenantId === principal.tenantId &&
+        context.actor.id === principal.actor.id &&
+        context.actor.type === principal.actor.type &&
+        (participant
+          ? principal.permissions.includes(operation.permission) &&
+            participant.permits(operation)
+          : permits(definition, principal, operation)),
+    });
+  }
 
   const find = async (
     recipeId: string,

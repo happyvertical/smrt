@@ -37,3 +37,29 @@ and approvals. In this mode the mount has no tenant at startup. A provider
 that needs resources must be able to construct its surface when the first
 approved request arrives. Its permissions getter describes that caller's
 effective snapshot and is absent for an unauthenticated caller.
+
+## Compound operations
+
+An approved recipe surface can forward the core `runScoped` hook and call
+`host.transaction(async scope => …)` from its operation body. Use
+`scope.database` for the source business writes and await each
+`scope.invoke(bindingId, interfaceOperation, input)` call. The package picks
+the binding and operation names from its own recipe. A capability that
+requires the transaction refuses when the host method is absent.
+
+The mount requires `compositionFor(tenantId, transaction)` and the exact
+installed registry object as each provider's `registration`. Load the saved
+cookbook, its approved relationship selections, and the approved delegations
+for each source operation. The native resolver checks the installed package
+contracts and any enabled legacy effects again inside the transaction.
+`approvalFor` receives that same handle for the source grant check. A sibling
+needs the caller's held operation permission and a matching delegation. The
+delegation grants no direct route. Both factories are scoped to that call, and
+the participant runs through its regular authenticated `OperationSurface`.
+
+Return or await the transaction from the source operation. A sibling error
+rolls back the source writes even when the package catches the error. Run
+siblings sequentially. Siblings cannot start a compound operation, and the
+transaction port expires when the package callback finishes. The existing
+`around` hook still receives redacted calls for audit. It has no role in
+transaction ownership or durable replay receipts.
