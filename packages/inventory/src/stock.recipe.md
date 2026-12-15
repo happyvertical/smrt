@@ -7,6 +7,14 @@ there is a trail.
 
 ## Tasks
 
+### Set up the first stock location
+
+1. Enter a short name for the place you keep stock.
+2. Confirm the setup action. Inventory creates the first location and assigns
+   its code. A sole active location with that same name can be reused.
+3. Use that location when you configure stock operations. If several locations
+   already exist, choose an existing location in the configuration instead.
+
 ### Receive the stock you count
 
 1. Select the existing item and location.

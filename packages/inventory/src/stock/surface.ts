@@ -27,6 +27,7 @@ import {
   type StockReservationInput,
   StockTransactionRequiredError,
 } from '../services/StockService.js';
+import { setupStockLocation } from './location-setup.js';
 import {
   INVENTORY_STOCK_OPERATIONS,
   type InventoryStockOperationName,
@@ -68,6 +69,26 @@ export function createInventoryStockSurface(
         throw new OperationError(
           'forbidden',
           'Stock operation is outside the active tenant.',
+        );
+      }
+      if (name === 'setupLocation') {
+        if (
+          context.actor.type !== 'user' ||
+          (active?.userId && active.userId !== context.actor.id)
+        )
+          throw new OperationError(
+            'forbidden',
+            'Location setup needs a permitted owner.',
+          );
+        return withTenant(
+          { tenantId: context.tenantId, userId: context.actor.id },
+          async () => ({
+            ...(await setupStockLocation(
+              await options.database(),
+              context,
+              input,
+            )),
+          }),
         );
       }
       return withTenant({ tenantId: context.tenantId }, async () => {

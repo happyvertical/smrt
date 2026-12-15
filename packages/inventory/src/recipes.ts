@@ -70,6 +70,7 @@ export class StockRecipe extends SmrtRecipe {
         interface: '@happyvertical/smrt-inventory:stock',
         version: 1,
         operations: {
+          setupLocation: 'setupLocation',
           receive: 'postReceipt',
           correct: 'postCorrection',
           issue: 'postIssue',

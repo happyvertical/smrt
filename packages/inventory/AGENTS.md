@@ -44,6 +44,22 @@ await service.adjust(skuId, locationId, delta, { sourceType, sourceId });
 
 All methods reject zero / negative / non-finite quantities except `adjust`, which accepts non-zero signed deltas. Negative deltas that would drive a state below zero throw `InsufficientStockError`.
 
+## First-use stock location
+
+The native `inventory.stock` surface exposes `setupLocation` under the
+`inventory.stock.setup-location` permission. The host grants this operation
+to a verified human owner after explicit setup confirmation. Give it the
+owner's chosen `name` and a stable `operationId` from that submission. It
+returns the tenant-owned location's ID, code, and name without writing any
+stock levels or movements.
+
+The operation records its submission using core's transaction-backed
+`runOnce`. It creates the first location with a stable tenant-specific ID and
+code, or reuses a single active exact-name location. If the current tenant
+has several locations or its sole location has a different name or is
+inactive, choose an authorized existing location in the host instead. The
+host still verifies the selected location when approving a stock binding.
+
 ## LotService — lots and serials (additive, #3459)
 
 `createLotService({ db })` (with `withTransaction`, same pattern as `StockService`) is the only writer of the lot tables. `receiveLot` records identity only and moves no stock; compose with `StockService` in one transaction via `createLotService({ db: tx.db })`. Passing `lotId` to a `StockService` mutation applies the same deltas to `LotStockLevel`, enforces non-negative at lot level (`InsufficientStockError.lotId`), validates the lot (`LotNotFoundError`, `LotMismatchError` when `lot.skuId` differs), and stamps `StockMovement.lotId`.

@@ -4,6 +4,7 @@ import type {
 } from '@happyvertical/smrt-core/operation-surface';
 
 export type InventoryStockOperationName =
+  | 'setupLocation'
   | 'postReceipt'
   | 'postCorrection'
   | 'postIssue'
@@ -52,6 +53,26 @@ function operation(
 }
 
 export const INVENTORY_STOCK_OPERATIONS = [
+  {
+    name: 'setupLocation',
+    tool: 'inventory_stock_setup_location',
+    description: 'Set up the first stock location.',
+    permission: 'inventory.stock.setup-location',
+    effect: 'write',
+    idempotent: true,
+    openWorld: false,
+    http: { method: 'POST', path: '/inventory/stock/setup-location' },
+    cli: { command: ['inventory-stock', 'setup-location'] },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        operationId: id,
+        name: { type: 'string', minLength: 1, maxLength: 80 },
+      },
+      required: ['operationId', 'name'],
+      additionalProperties: false,
+    },
+  },
   operation('postReceipt', 'receive', 'Receive available stock.', { qty }, [
     'qty',
   ]),
@@ -92,4 +113,4 @@ export const INVENTORY_STOCK_OPERATIONS = [
     },
     ['qty', ...source, 'reservationOperationId'],
   ),
-] as const;
+] as const satisfies readonly HostOperationDefinition<InventoryStockOperationName>[];
