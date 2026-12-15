@@ -207,6 +207,10 @@ export class ProjectBoard extends SmrtObject {
       );
     }
     this.tenantId = tenant;
+    if (!this.isPersisted) {
+      // An existing board keeps its owner even when a new board uses its key.
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
+    }
     await super.save(options);
     this.captureBinding();
     return this;

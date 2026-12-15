@@ -104,7 +104,9 @@ opaque board identifier. Use `project.getBoard()` for the only board or the uniq
 board with `isDefault: true`. A boardless project returns null. Multiple boards
 without a unique default require an explicit choice. Use the board UUID or a
 provider-qualified lookup scoped to the owning tenant. A provider ID collision
-within the requested scope raises an error.
+within the requested scope raises an error. A new board with an explicit
+slug and context already used by a board in that tenant raises a uniqueness
+error. Load the existing board by ID in its owning tenant to edit its metadata.
 
 Existing Project SDK item methods and generated Project CLI/MCP commands resolve
 their board using the same rule and keep their existing permission names. A

@@ -181,6 +181,71 @@ describe.each([
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
+  it('preserves a stored question on duplicate explicit library creates', async () => {
+    const collection = await ProjectQuestionCollection.create({ db });
+    const questions = await service();
+    const questionId = await withTenant({ tenantId: tenantA }, async () => {
+      const key = { slug: 'original-question', context: 'review' };
+      const original = {
+        ...key,
+        metaType: asset.type,
+        metaId: asset.id,
+        ownerType: 'user' as const,
+        ownerId: owner.actor.id,
+        prompt: 'Original question?',
+        externalProjectRef: JSON.stringify(externalProjectRef),
+      };
+      const first = await collection.create(original);
+      if (!first.id) throw new Error('Expected a saved question');
+      const id = first.id;
+      const load = () => collection.get(id, { cache: false });
+      const rejection = await collection
+        .create({
+          ...key,
+          metaType: request.type,
+          metaId: request.id,
+          ownerType: 'agent',
+          ownerId: agent.actor.id,
+          prompt: 'Replacement question?',
+          externalProjectRef: JSON.stringify({
+            ...externalProjectRef,
+            projectId: 'other-project',
+          }),
+        })
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+
+      // Check the durable original by ID before checking the error response.
+      const expected = { id, tenantId: tenantA, ...original };
+      expect(await load()).toMatchObject(expected);
+      expect(rejection).toMatchObject({ code: 'VALIDATION_UNIQUE_CONSTRAINT' });
+      await expect(collection.create(original)).rejects.toMatchObject({
+        code: 'VALIDATION_UNIQUE_CONSTRAINT',
+      });
+      expect(await load()).toMatchObject(expected);
+      expect(await collection.list()).toHaveLength(1);
+      return id;
+    });
+
+    const answer = await questions.answer(owner, {
+      questionId,
+      expectedRevision: 1,
+      answer: 'Reviewed.',
+    });
+    expect(answer.question).toMatchObject({
+      id: questionId,
+      target: asset,
+      owner: owner.actor,
+      externalProjectRef,
+    });
+    const input = { target: asset, prompt: 'Review again?' };
+    const first = await questions.ask(owner, input);
+    const second = await questions.ask(owner, input);
+    expect(second.question.id).not.toBe(first.question.id);
+  });
+
   it('persists optional correlation and only replays an identical authorized ask', async () => {
     const authorize = vi.fn(allow);
     const questions = await service({ authorize });
