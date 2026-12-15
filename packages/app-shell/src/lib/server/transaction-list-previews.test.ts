@@ -51,7 +51,6 @@ function actor(referenceRead = true) {
     kind: 'user',
     tenantId: 'test',
     userId: 'reader',
-    authenticated: true,
     permissions: [
       slugFor(def, 'Sale', 'get'),
       slugFor(def, 'SaleLine', 'get'),

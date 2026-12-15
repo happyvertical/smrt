@@ -452,7 +452,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     // Which copies this call acts on, resolved NOW (a draft started earlier in
     // this turn already counts) and passed down explicitly.
     const mode = await assistantMode(principal);
-    const scope = { ...mode.scope, contextualHelp: true };
+    const scope = { ...mode.scope, contextualHelp: true as const };
     // Offer gate: only what was offered, re-checked against a fresh listing
     // (the catalog changes with the app) and the deny list.
     if (
@@ -686,7 +686,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     }
 
     const mode = await assistantMode(principal);
-    const scope = { ...mode.scope, contextualHelp: true };
+    const scope = { ...mode.scope, contextualHelp: true as const };
     const tools = await assistantTools(principal, scope);
     const offered = new Map(tools.map((t) => [t.name, t]));
     const outline = await appToolOutline(mode, tools);
