@@ -341,7 +341,18 @@ describe('desktop layout', () => {
     expect(voiceToggle()?.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('plays a new reply locally and cancels on navigation while remembering opt-in', async () => {
+  it.each([
+    'navigation',
+    'desktop close',
+    'phone close',
+  ] as const)('cancels a spoken reply on %s and remembers opt-in', async (exit) => {
+    phone = exit === 'phone close';
+    if (phone)
+      localStorage.setItem('smrt-app-shell:speak-replies:owner-1', '1');
+    const phoneAssistantToggle = () =>
+      q<HTMLButtonElement>(
+        '[data-testid="phone-bottom-bar"] [data-item="panel"]',
+      );
     const local = { lang: 'en-US', localService: true };
     const speech = Object.assign(new EventTarget(), {
       getVoices: () => [local],
@@ -385,11 +396,14 @@ describe('desktop layout', () => {
     const speakReplies = () =>
       q<HTMLButtonElement>('button[aria-label="Speak replies"]');
     await render();
-    expect(speakReplies()?.getAttribute('aria-pressed')).toBe('false');
-    expect(voiceToggle()?.getAttribute('aria-disabled')).toBe('true');
-    speakReplies()?.click();
-    await tick();
-    expect(speakReplies()?.getAttribute('aria-pressed')).toBe('true');
+    if (phone) phoneAssistantToggle()?.click();
+    else {
+      expect(speakReplies()?.getAttribute('aria-pressed')).toBe('false');
+      expect(voiceToggle()?.getAttribute('aria-disabled')).toBe('true');
+      speakReplies()?.click();
+      await tick();
+      expect(speakReplies()?.getAttribute('aria-pressed')).toBe('true');
+    }
     await vi.waitFor(() =>
       expect(panel()?.textContent).toContain('Saved reply'),
     );
@@ -407,17 +421,104 @@ describe('desktop layout', () => {
       ),
     );
 
-    navigation.beforeNavigate.mock.calls.at(-1)?.[0]();
+    if (exit === 'navigation')
+      navigation.beforeNavigate.mock.calls.at(-1)?.[0]();
+    else if (phone) phoneAssistantToggle()?.click();
+    else assistantToggle()?.click();
+    await tick();
     expect(speech.cancel).toHaveBeenCalledOnce();
     if (!component) throw new Error('Missing mounted layout');
     await unmount(component);
     component = undefined;
     await render();
-    expect(speakReplies()?.getAttribute('aria-pressed')).toBe('true');
+    if (phone) phoneAssistantToggle()?.click();
+    else expect(speakReplies()?.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('smrt-app-shell:speak-replies:owner-1')).toBe(
+      '1',
+    );
     await vi.waitFor(() =>
       expect(panel()?.textContent).toContain('Saved reply'),
     );
     expect(speech.speak).toHaveBeenCalledOnce();
+  });
+
+  it('stops dictation when closing the dock and ignores a late recognition result', async () => {
+    let active: Recognition | undefined;
+    class Recognition {
+      static available = vi.fn(async () => 'available');
+      onresult?: (event: { results: { transcript: string }[][] }) => void;
+      #local = false;
+      get processLocally() {
+        return this.#local;
+      }
+      set processLocally(value: boolean) {
+        this.#local = value;
+      }
+      start() {
+        active = this;
+      }
+      abort = vi.fn();
+    }
+    vi.stubGlobal('SpeechRecognition', Recognition);
+    await render();
+    const dictate = () =>
+      q<HTMLButtonElement>('button[aria-label="Dictate message"]');
+    await vi.waitFor(() => expect(dictate()).toBeTruthy());
+    dictate()?.click();
+    await tick();
+    expect(dictate()?.getAttribute('aria-pressed')).toBe('true');
+    assistantToggle()?.click();
+    await tick();
+    expect(active?.abort).toHaveBeenCalledOnce();
+    expect(dictate()?.getAttribute('aria-pressed')).toBe('false');
+    active?.onresult?.({ results: [[{ transcript: 'Late text' }]] });
+    expect(q<HTMLTextAreaElement>('#assistant-input')?.value).toBe('');
+  });
+
+  it('keeps a turn visible in chat but silent when it finishes after the dock closes', async () => {
+    const speech = Object.assign(new EventTarget(), {
+      getVoices: () => [{ lang: 'en-US', localService: true }],
+      speak: vi.fn(),
+      cancel: vi.fn(),
+    });
+    vi.stubGlobal('speechSynthesis', speech);
+    vi.stubGlobal('SpeechSynthesisUtterance', class {});
+    localStorage.setItem('smrt-app-shell:speak-replies:owner-1', '1');
+    let complete: (() => void) | undefined;
+    const oldFetch = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).includes('/turn')) return oldFetch(input, init);
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              complete = () => {
+                const events =
+                  'event: turn\ndata: {"type":"text","delta":"Completed while closed"}\n\nevent: turn\ndata: {"type":"done","stop":"complete"}\n\n';
+                controller.enqueue(new TextEncoder().encode(events));
+                controller.close();
+              };
+            },
+          }),
+        );
+      }),
+    );
+    await render();
+    const input = q<HTMLTextAreaElement>('#assistant-input');
+    if (!input) throw new Error('Missing assistant composer');
+    input.value = 'A question';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    input.form?.requestSubmit();
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'));
+    assistantToggle()?.click();
+    await tick();
+    complete?.();
+    await vi.waitFor(() =>
+      expect(panel()?.textContent).toContain('Completed while closed'),
+    );
+    expect(speech.speak).not.toHaveBeenCalled();
   });
 
   it('opens and closes the chat from the toggle and remembers it per owner', async () => {
