@@ -46,7 +46,9 @@ const createTask = $derived(
 );
 const filter = $derived(data.filter);
 const searchForm = $derived(data.searchForm);
-const searchOptions = $derived(info ? recordSearchOptions(info) : []);
+const searchOptions = $derived(
+  info ? recordSearchOptions(info, transaction) : [],
+);
 const fieldOptions = $derived(info ? selectColumns(info, Infinity) : []);
 const defaultFields = $derived(
   new Set(

@@ -38,37 +38,46 @@ function hasGeneratedDocumentRecords(
   );
 }
 
-async function recordLockIds(
+async function recordLocks(
   host: Awaited<ReturnType<typeof hostFor>>,
   principal: Awaited<ReturnType<typeof principalOfCaller>>,
   model: string,
   rows: RecordSearchResult['rows'],
 ) {
   if (hasGeneratedDocumentRecords(host.def.transactions, model))
-    return host.lockedDocumentRecords(
+    return host.documentRecordLocks(
       principal,
       model,
       rows.map(({ id }) => id),
     );
-  return protectedSaleLockedIds(host, principal, model, rows);
+  return {
+    lockedIds: await protectedSaleLockedIds(host, principal, model, rows),
+    issuedIds: [],
+  };
 }
 
 function displayIssuedRows<T extends RecordSearchResult['rows'][number]>(
   rows: T[],
-  lockedIds: string[],
+  issuedIds: string[],
   transaction: { kind: string; header: { status?: string } } | undefined,
 ) {
   const field = transaction?.header.status;
   if (
     !field ||
-    !lockedIds.length ||
+    !issuedIds.length ||
     (transaction.kind !== 'invoice' && transaction.kind !== 'purchase-order')
   )
     return rows;
-  const issued = new Set(lockedIds);
-  return rows.map((row) =>
-    issued.has(row.id) ? { ...row, [field]: 'Issued' } : row,
-  );
+  const issued = new Set(issuedIds);
+  // Older saved issues may still carry Draft until their next writable boot.
+  return rows.map((row) => {
+    const status = row[field];
+    return issued.has(row.id) &&
+      typeof status === 'string' &&
+      status.trim().toLowerCase() === 'draft'
+      ? { ...row, [field]: 'Issued' }
+      : row;
+  });
 }
 
 export const load: PageServerLoad = async (event) => {
@@ -92,7 +101,7 @@ export const load: PageServerLoad = async (event) => {
     : description.transactions?.find(({ model }) => model === params.model);
   // `?where=field:id` shows only the records linked to one other record.
   const link = parseLinkParam(url.searchParams.get('where'), info);
-  const options = recordSearchOptions(info);
+  const options = recordSearchOptions(info, transaction);
   const preferred = defaultRecordSearchField(info.fields, info.ownFields);
   const defaultField = options.find((option) => option.name === preferred);
   const searchField = url.searchParams.get('searchField');
@@ -159,20 +168,20 @@ export const load: PageServerLoad = async (event) => {
           total,
           page: foundPage,
         } = await host.searchRecords(principal, params.model, input);
-        const lockedIds = picker
-          ? []
-          : await recordLockIds(host, principal, params.model, rows);
+        const { lockedIds, issuedIds } = picker
+          ? { lockedIds: [], issuedIds: [] }
+          : await recordLocks(host, principal, params.model, rows);
         const counterpartyLabels = await readDocumentListCounterparties(
           host,
           principal,
           transaction,
           rows,
           references,
-          lockedIds,
+          issuedIds,
         );
         return {
           ...pageParams,
-          rows: displayIssuedRows(rows, lockedIds, transaction),
+          rows: displayIssuedRows(rows, issuedIds, transaction),
           references,
           counterpartyLabels,
           searchForm,
@@ -214,17 +223,17 @@ export const load: PageServerLoad = async (event) => {
     ? await principalOfCaller(caller, host.def)
     : undefined;
   const posting = host?.def.salePosting;
-  const lockedIds =
+  const { lockedIds, issuedIds } =
     host &&
     principal &&
     (includesDocuments ||
       posting?.sale.model === params.model ||
       posting?.line.model === params.model)
-      ? await recordLockIds(host, principal, params.model, rows)
-      : [];
+      ? await recordLocks(host, principal, params.model, rows)
+      : { lockedIds: [], issuedIds: [] };
   return {
     ...pageParams,
-    rows: displayIssuedRows(rows, lockedIds, transaction),
+    rows: displayIssuedRows(rows, issuedIds, transaction),
     references,
     counterpartyLabels:
       host && principal
@@ -234,7 +243,7 @@ export const load: PageServerLoad = async (event) => {
             transaction,
             rows,
             references,
-            lockedIds,
+            issuedIds,
           )
         : {},
     lockedIds,

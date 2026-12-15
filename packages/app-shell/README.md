@@ -250,6 +250,9 @@ Owners can choose **Prepare invoice** on a complete saved sale. Review the
 buyer, confirmed business defaults, and any dates, terms, or adjustments that
 apply. **Save draft invoice** copies the sale’s exact quantities, units, item
 prices, and source links into a compatible invoice and opens the saved record.
+If a save response is lost, reopen Prepare invoice and choose **Open existing
+invoice**. Choose **Create another draft** before saving a separate invoice
+from the same sale.
 To link a customer, choose the record explicitly or use the sale’s existing
 relationship when it points to the same customer table. Enter a billing
 address when needed. A blank tax or discount stays unknown, and zero records

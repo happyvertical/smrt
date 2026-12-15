@@ -86,3 +86,35 @@ it('rejects extra body fields without writing and forwards an authoritative conf
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ code: 'refused' });
 });
+
+it('returns a recovered invoice as a read and forwards explicit intent separately', async () => {
+  services.create.mockResolvedValue({
+    model: 'Invoice',
+    id: 'saved',
+    reused: true,
+    generation: 2,
+  });
+  const response = await call('owner', {
+    ...body,
+    afterRecordId: 'older-draft',
+    afterGeneration: 1,
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    model: 'Invoice',
+    id: 'saved',
+    reused: true,
+    generation: 2,
+  });
+  expect(services.create).toHaveBeenCalledWith(
+    expect.objectContaining({ tenantId: 'farm' }),
+    expect.objectContaining({
+      afterRecordId: 'older-draft',
+      afterGeneration: 1,
+    }),
+  );
+  expect((await call('owner', { ...body, afterRecordId: {} })).status).toBe(
+    400,
+  );
+  expect(services.create).toHaveBeenCalledTimes(1);
+});

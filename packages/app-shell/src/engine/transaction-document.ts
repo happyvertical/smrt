@@ -79,6 +79,28 @@ function ownField(
     : undefined;
 }
 
+export const ISSUED_DOCUMENT_STATUS = 'Issued';
+
+export function issuedStatusField(def: AppDefinition, model: string) {
+  const binding = def.transactions?.find(
+    (item) => item.model === model && isOfficialDocumentBinding(item),
+  );
+  const name = binding?.header.status;
+  if (!name) return;
+  const field = ownField(def, model, name);
+  if (
+    field?.calculated === undefined &&
+    (field?.type === 'text' || field?.type === 'choice')
+  )
+    return name;
+}
+
+export function isOfficialDocumentBinding(
+  binding: Pick<TransactionBinding, 'kind'>,
+) {
+  return binding.kind === 'invoice' || binding.kind === 'purchase-order';
+}
+
 /** A visible child field that stores the ID of a declared app model. */
 export function relatedParentModel(
   def: AppDefinition,

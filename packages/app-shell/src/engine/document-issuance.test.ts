@@ -19,6 +19,7 @@ import {
   previewOfficialDocumentImport,
   readDocumentDraftAttempt,
   readDocumentDraftOrigin,
+  readInvoiceDraftSource,
   readIssuedDocument,
   recordDocumentDraftOrigin,
   reserveOfficialDocumentImport,
@@ -492,6 +493,93 @@ describe.each(backends)('document ledger on %s', (backend) => {
     const next = await issue(scope, document('b'));
     expect(next.officialNumber).toBe('INV-0013');
     expect(next.header.sourceReference).toBe('legacy-number');
+  });
+
+  it('finds old attempts by scoped sale and retains the order of deleted drafts', async () => {
+    const scope = freshScope();
+    const dialect = backend === 'sqlite' ? 'sqlite' : 'postgres';
+    const source = {
+      model: 'Sale',
+      modelStamp: 'sales',
+      recordId: 'legacy-sale',
+    };
+    const { identity: target } = document('old-draft');
+    const old = {
+      identity: target,
+      attemptId: randomUUID(),
+      requestDigest: 'b'.repeat(64),
+      source: {
+        model: source.model,
+        recordId: source.recordId,
+        lineModel: 'SaleLine',
+        lineIds: ['line'],
+      },
+    };
+    await transaction(async (tx) => {
+      await tx.query('CREATE TABLE invoices (id TEXT PRIMARY KEY)');
+      await tx.query('INSERT INTO invoices (id) VALUES (?), (?)', [
+        'old-draft',
+        'new-draft',
+      ]);
+      await lockDocumentIssuance(tx, scope);
+      await recordDocumentDraftOrigin(tx, scope, old);
+      expect(
+        await readInvoiceDraftSource(tx, dialect, scope, source, target),
+      ).toEqual({ id: 'old-draft', highWater: 0 });
+      expect(
+        await readInvoiceDraftSource(
+          tx,
+          dialect,
+          { ...scope, appId: 'another-app' },
+          source,
+          target,
+        ),
+      ).toEqual({ highWater: 0 });
+      expect(
+        await readInvoiceDraftSource(
+          tx,
+          dialect,
+          { ...scope, tenantId: 'another-tenant' },
+          source,
+          target,
+        ),
+      ).toEqual({ highWater: 0 });
+      expect(
+        await readInvoiceDraftSource(
+          tx,
+          dialect,
+          scope,
+          { ...source, recordId: 'another-sale' },
+          target,
+        ),
+      ).toEqual({ highWater: 0 });
+      expect(
+        await readInvoiceDraftSource(tx, dialect, scope, source, {
+          ...target,
+          model: 'OtherInvoice',
+        }),
+      ).toEqual({ highWater: 0 });
+      await recordDocumentDraftOrigin(tx, scope, {
+        ...old,
+        identity: { ...target, recordId: 'new-draft' },
+        attemptId: randomUUID(),
+        sourceOrdinal: 1,
+      });
+      expect(
+        await readInvoiceDraftSource(tx, dialect, scope, source, target),
+      ).toEqual({ id: 'new-draft', highWater: 1 });
+      await tx.query('DELETE FROM invoices WHERE id = ?', ['new-draft']);
+      expect(
+        await readInvoiceDraftSource(tx, dialect, scope, source, target),
+      ).toEqual({ id: 'old-draft', highWater: 1 });
+      await tx.query('DELETE FROM invoices WHERE id = ?', ['old-draft']);
+      expect(
+        await readInvoiceDraftSource(tx, dialect, scope, source, target),
+      ).toEqual({ highWater: 1 });
+      expect(await readDocumentDraftAttempt(tx, scope, old.attemptId)).toEqual(
+        old,
+      );
+    });
   });
 
   it('keeps only committed draft lineage and refuses a copy that would lose document history', async () => {

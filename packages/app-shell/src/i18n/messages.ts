@@ -51,6 +51,14 @@ export const M = defineMessages({
     'Business tax default, {rate} of the item subtotal',
   'app_shell.invoice_preparation.save_failed':
     'The draft could not be saved. Try again.',
+  'app_shell.invoice_preparation.existing':
+    'This sale already has an invoice in this list.',
+  'app_shell.invoice_preparation.recovered':
+    'An invoice was already saved. Your entries are still here if you want another draft.',
+  'app_shell.invoice_preparation.open_existing': 'Open existing invoice',
+  'app_shell.invoice_preparation.create_another': 'Create another draft',
+  'app_shell.invoice_preparation.origin_removed':
+    'The previous invoice was removed. Review these details before saving a replacement.',
   'app_shell.invoice_preparation.save_stale':
     'The draft details changed. Reload the page and review them again.',
   'app_shell.invoice_preparation.review_saved':

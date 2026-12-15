@@ -58,6 +58,14 @@ export const spanishMessages = {
     'Impuesto predeterminado de la empresa, {rate} del subtotal de los artículos',
   'app_shell.invoice_preparation.save_failed':
     'No se pudo guardar el borrador. Inténtalo de nuevo.',
+  'app_shell.invoice_preparation.existing':
+    'Esta venta ya tiene una factura en esta lista.',
+  'app_shell.invoice_preparation.recovered':
+    'Ya se guardó una factura. Tus datos siguen aquí si quieres crear otro borrador.',
+  'app_shell.invoice_preparation.open_existing': 'Abrir la factura existente',
+  'app_shell.invoice_preparation.create_another': 'Crear otro borrador',
+  'app_shell.invoice_preparation.origin_removed':
+    'Se eliminó la factura anterior. Revisa estos datos antes de guardar una factura de reemplazo.',
   'app_shell.invoice_preparation.save_stale':
     'Los datos del borrador cambiaron. Vuelve a cargar la página y revísalos.',
   'app_shell.invoice_preparation.review_saved':

@@ -1,4 +1,7 @@
-import type { TransactionBinding } from '../../engine/definition.ts';
+import {
+  builtInFields,
+  type TransactionBinding,
+} from '../../engine/definition.ts';
 import type { AppHost } from '../../engine/host.ts';
 import { slugFor } from '../../engine/permissions.ts';
 import { type EnginePrincipal, holds } from '../../engine/principal.ts';
@@ -26,7 +29,7 @@ export async function readDocumentListCounterparties(
   transaction: TransactionBinding | undefined,
   rows: readonly RecordRow[],
   references: Readonly<Record<string, RecordRow[]>>,
-  lockedIds: readonly string[],
+  issuedIds: readonly string[],
 ): Promise<Record<string, string>> {
   const name = documentCounterpartyField(transaction);
   if (!name || !transaction || !rows.length) return {};
@@ -42,10 +45,10 @@ export async function readDocumentListCounterparties(
   )
     return {};
 
-  const locked = new Set(lockedIds);
+  const issued = new Set(issuedIds);
   const ledgerIds = rows
     .filter(
-      (row) => locked.has(row.id) || row[name] == null || row[name] === '',
+      (row) => issued.has(row.id) || row[name] == null || row[name] === '',
     )
     .map(({ id }) => id)
     .filter(transactionSegment);
@@ -56,7 +59,7 @@ export async function readDocumentListCounterparties(
       : undefined;
   const referenceIds = new Set(
     rows
-      .filter(({ id }) => !locked.has(id))
+      .filter(({ id }) => !issued.has(id))
       .map((row) => row[name])
       .filter(transactionSegment),
   );
@@ -70,7 +73,7 @@ export async function readDocumentListCounterparties(
     holds(principal, slugFor(def, reference, 'list'))
   ) {
     labelFields = recordLabelFields(
-      referenceModel.fields,
+      { ...builtInFields(reference, referenceModel), ...referenceModel.fields },
       referenceModel.titleField,
     );
     for (const row of references[reference] ?? [])
@@ -95,7 +98,7 @@ export async function readDocumentListCounterparties(
       const entry = captured.get(row.id);
       const value = row[name];
       let label: string | undefined;
-      if (locked.has(row.id) || entry?.source === 'issued') {
+      if (issued.has(row.id) || entry?.source === 'issued') {
         if (entry?.source === 'issued') label = entry.label;
       } else if (value == null || value === '') {
         if (entry?.source === 'draft') label = entry.label;

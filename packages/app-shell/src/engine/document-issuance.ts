@@ -31,6 +31,8 @@ export interface DocumentDraftOrigin {
   identity: DocumentIdentity;
   attemptId: string;
   requestDigest: string;
+  /** Creation order for this sale and destination. Older origins have no ordinal. */
+  sourceOrdinal?: number;
   source: {
     model: string;
     recordId: string;

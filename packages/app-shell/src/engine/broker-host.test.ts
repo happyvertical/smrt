@@ -172,6 +172,7 @@ describe('acceptance 1: no principal, zero broker statements', () => {
     ).toEqual([
       'copyTo',
       'hasOfficialHistory',
+      'officialBusinessIdentity',
       'officialHistoryState',
       'purgeArchives',
       'snapshot',
@@ -195,7 +196,11 @@ describe('acceptance 1: no principal, zero broker statements', () => {
 
 describe('issued history custody', () => {
   it('refuses direct history access even to the app owner and only runs the engine checks as the schema owner', async () => {
-    for (const op of ['hasOfficialHistory', 'officialHistoryState'] as const) {
+    for (const op of [
+      'hasOfficialHistory',
+      'officialHistoryState',
+      'officialBusinessIdentity',
+    ] as const) {
       log = [];
       await expect(
         internals().onApp(hostOwner(host), op),
@@ -207,9 +212,13 @@ describe('issued history custody', () => {
         message: `permission denied: ${op} is for the engine`,
       });
       expect(log).toEqual([]);
-      await expect(internals().callApp(op)).resolves.toBe(
-        op === 'hasOfficialHistory' ? false : null,
-      );
+      const result = await internals().callApp(op);
+      if (op === 'officialBusinessIdentity')
+        expect(result).toEqual({
+          initial: expect.stringMatching(/^business-[a-f0-9]{32}$/),
+          official: null,
+        });
+      else expect(result).toBe(op === 'hasOfficialHistory' ? false : null);
       expect(log.map(({ sql }) => sql)).toContain('SET LOCAL ROLE "app_o"');
       expect(log.map(({ sql }) => sql)).not.toContain('SET LOCAL ROLE "app_r"');
     }

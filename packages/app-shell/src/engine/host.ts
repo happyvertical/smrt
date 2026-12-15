@@ -35,6 +35,7 @@ import { assertLoadBounds, type LoadPreview } from './data-migrations.ts';
 import {
   assertDocumentIssuancePreserved,
   type DocumentDatabase,
+  type DocumentListLocks,
   documentIssuanceState,
   documentLedgerPresent,
 } from './db/document-issuance.ts';
@@ -108,7 +109,6 @@ import {
   checkDraftPath,
   type DraftMarker,
   readDraftMarker,
-  realDir,
   removeDraftDirectory,
   sameDir,
   writeDraftMarker,
@@ -193,6 +193,7 @@ import {
 } from './transaction-document.ts';
 import type {
   CreateInvoiceDraftRequest,
+  CreateInvoiceDraftResult,
   InvoiceDraftDescription,
   InvoiceDraftSelection,
 } from './transaction-drafts.ts';
@@ -1832,13 +1833,12 @@ export class AppHost extends EventEmitter {
             'invalid',
           );
         const values = mergeBusinessSettingValues(previous?.values, cmd.patch);
-        const appScope = this.onServer
-          ? (this.draft?.liveSchema ?? schemaOf(this.database))
-          : (this.draft?.liveDir ?? realDir(this.dataDir));
-        const scope = JSON.stringify([this.tenantId, appScope]);
+        const identity = await this.callApp<{
+          initial: string;
+          official: string | null;
+        }>('officialBusinessIdentity');
         const businessId =
-          previous?.businessId ??
-          `business-${createHash('sha256').update(scope).digest('hex').slice(0, 32)}`;
+          identity.official ?? previous?.businessId ?? identity.initial;
         // Content and prior revision keep a rebranched change distinguishable after Undo.
         // The same approved patch rebuilds identically on a new draft or rehearsal.
         const revision =
@@ -4622,11 +4622,12 @@ export class AppHost extends EventEmitter {
     input: CreateInvoiceDraftRequest,
   ) {
     requireOwnerPrincipal(principal, this.tenantId);
-    const saved = await this.onApp<{ model: string; id: string }>(
+    const saved = await this.onApp<CreateInvoiceDraftResult>(
       principal,
       'createInvoiceDraft',
       input,
     );
+    if (saved.reused) return saved;
     this.emit('records', { model: saved.model });
     const binding = this.def.transactions?.find(
       ({ model }) => model === saved.model,
@@ -4699,7 +4700,22 @@ export class AppHost extends EventEmitter {
     model: string,
     ids: string[],
   ) {
-    return this.onApp<string[]>(principal, 'lockedDocumentRecords', model, ids);
+    return this.documentRecordLocks(principal, model, ids).then(
+      ({ lockedIds }) => lockedIds,
+    );
+  }
+
+  documentRecordLocks(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<DocumentListLocks>(
+      principal,
+      'lockedDocumentRecords',
+      model,
+      ids,
+    );
   }
 
   documentListCounterparties(

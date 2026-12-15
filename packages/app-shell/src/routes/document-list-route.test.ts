@@ -1,5 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { TransactionBinding } from '../engine/definition.ts';
+import {
+  type AppDefinition,
+  RECIPES,
+  type TransactionBinding,
+} from '../engine/definition.ts';
 import { slugFor } from '../engine/permissions.ts';
 import { enginePrincipal } from '../engine/principal.ts';
 import { description } from '../test/draft-fixtures.ts';
@@ -94,20 +98,20 @@ const def = {
 };
 const runtime = {
   def,
-  lockedDocumentRecords: service.locks,
+  documentRecordLocks: service.locks,
   documentListCounterparties: service.names,
   searchRecords: service.search,
   listByIds: service.linked,
 };
 
-const principalFor = (models: string[]) =>
+const principalFor = (models: string[], definition: AppDefinition = def) =>
   enginePrincipal({
     kind: 'user',
     tenantId: 'desktop',
     userId: 'synthetic-reader',
     permissions: models.flatMap((model) => [
-      slugFor(def, model, 'get'),
-      slugFor(def, model, 'list'),
+      slugFor(definition, model, 'get'),
+      slugFor(definition, model, 'list'),
     ]),
   });
 function request(model: string, query = '') {
@@ -127,7 +131,7 @@ beforeEach(() => {
     principalFor(['Invoice', 'PurchaseOrder', 'Customer', 'Supplier']),
   );
   service.references.mockResolvedValue({});
-  service.locks.mockResolvedValue([]);
+  service.locks.mockResolvedValue({ lockedIds: [], issuedIds: [] });
   service.names.mockResolvedValue([]);
   service.linked.mockResolvedValue([]);
 });
@@ -138,7 +142,10 @@ it('projects two issued invoices and a draft buyer without changing number colum
     { id: 'second', number: 'INV-0002', status: 'Draft' },
     { id: 'draft', status: 'Draft' },
   ]);
-  service.locks.mockResolvedValue(['first', 'second']);
+  service.locks.mockResolvedValue({
+    lockedIds: ['first', 'second'],
+    issuedIds: ['first', 'second'],
+  });
   service.names.mockResolvedValue([
     { id: 'first', source: 'issued', label: 'Juniper Kitchen' },
     { id: 'second', source: 'issued', label: 'Fieldstone Grocer' },
@@ -170,7 +177,10 @@ it('projects the searched page only and leaves exact search order, count, and so
     total: 31,
     page: 2,
   });
-  service.locks.mockResolvedValue(['second']);
+  service.locks.mockResolvedValue({
+    lockedIds: ['second'],
+    issuedIds: ['second'],
+  });
   service.names.mockResolvedValue([
     { id: 'second', source: 'issued', label: 'Fieldstone Grocer' },
   ]);
@@ -204,7 +214,10 @@ it('loads an older linked draft supplier by exact id and keeps the issued snapsh
     },
     { id: 'draft', supplier: 'supplier-old', status: 'Draft' },
   ]);
-  service.locks.mockResolvedValue(['issued']);
+  service.locks.mockResolvedValue({
+    lockedIds: ['issued'],
+    issuedIds: ['issued'],
+  });
   service.names.mockResolvedValue([
     { id: 'issued', source: 'issued', label: 'North Farm Supply' },
   ]);
@@ -247,11 +260,95 @@ it('withholds linked supplier and inaccessible snapshot labels for restricted st
   service.references.mockResolvedValue({
     Supplier: [{ id: 'restricted', name: 'Restricted supplier' }],
   });
-  service.locks.mockResolvedValue(['issued']);
+  service.locks.mockResolvedValue({
+    lockedIds: ['issued'],
+    issuedIds: ['issued'],
+  });
   const result = await load(request('PurchaseOrder'));
   expect(result).toMatchObject({
     lockedIds: ['issued'],
     counterpartyLabels: {},
   });
   expect(service.linked).not.toHaveBeenCalled();
+});
+
+it.each([
+  [undefined, 'Juniper Kitchen'],
+  ['billingAlias', 'Accounting desk'],
+] as const)('chooses the related recipe-backed customer label with title field %s', async (titleField, label) => {
+  const profileDef: AppDefinition = {
+    ...def,
+    recipes: ['profiles'],
+    models: {
+      ...def.models,
+      Profile: {
+        extends: RECIPES.profiles.models.Profile.parent,
+        titleField,
+        fields: { billingAlias: { type: 'text' } },
+      },
+      Invoice: {
+        fields: {
+          ...def.models.Invoice.fields,
+          customer: { type: 'reference', ref: 'Profile' },
+        },
+      },
+    },
+  };
+  service.host.mockResolvedValue({ ...runtime, def: profileDef });
+  service.principal.mockResolvedValue(
+    principalFor(['Invoice', 'Profile'], profileDef),
+  );
+  service.records.mockResolvedValue([
+    { id: 'draft', customer: 'profile-1', status: 'Draft' },
+  ]);
+  service.linked.mockResolvedValue([
+    {
+      id: 'profile-1',
+      name: 'Juniper Kitchen',
+      billingAlias: 'Accounting desk',
+    },
+  ]);
+  expect(await load(request('Invoice'))).toMatchObject({
+    counterpartyLabels: { draft: label },
+  });
+  expect(service.linked).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    'Profile',
+    ['profile-1'],
+  );
+});
+
+it('locks a reserved legacy row and keeps its recorded status and linked name', async () => {
+  service.locks.mockResolvedValue({ lockedIds: ['legacy'], issuedIds: [] });
+  service.records.mockResolvedValue([
+    {
+      id: 'legacy',
+      number: 'INV-0008',
+      status: 'Sent',
+      customer: 'customer-1',
+    },
+  ]);
+  service.references.mockResolvedValue({
+    Customer: [{ id: 'customer-1', name: 'Legacy customer' }],
+  });
+  expect(await load(request('Invoice'))).toMatchObject({
+    lockedIds: ['legacy'],
+    rows: [{ id: 'legacy', number: 'INV-0008', status: 'Sent' }],
+    counterpartyLabels: { legacy: 'Legacy customer' },
+  });
+  expect(service.names).not.toHaveBeenCalled();
+});
+
+it('keeps a genuine business status on a row with an issued snapshot', async () => {
+  service.locks.mockResolvedValue({ lockedIds: ['paid'], issuedIds: ['paid'] });
+  service.records.mockResolvedValue([
+    { id: 'paid', number: 'INV-0005', status: 'Paid' },
+  ]);
+  service.names.mockResolvedValue([
+    { id: 'paid', source: 'issued', label: 'Saved buyer' },
+  ]);
+  expect(await load(request('Invoice'))).toMatchObject({
+    rows: [{ id: 'paid', number: 'INV-0005', status: 'Paid' }],
+    counterpartyLabels: { paid: 'Saved buyer' },
+  });
 });

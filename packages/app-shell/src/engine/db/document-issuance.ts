@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { TRANSACTION_SCOPE } from '@happyvertical/sql/query';
 import {
@@ -396,38 +396,46 @@ export interface DocumentRecord {
   recordId: string;
 }
 
-/** Read-only indicator for an already authorized record. */
-export async function listLockedDocumentRecords(
+export interface DocumentListLocks {
+  lockedIds: string[];
+  issuedIds: string[];
+}
+
+/** Legacy reservations and issued lines are locked but neither is an issued header. */
+export async function listDocumentRecordLocks(
   db: DocumentDatabase,
   scope: DocumentScope,
   model: string,
   ids: readonly string[],
-): Promise<string[]> {
+): Promise<DocumentListLocks> {
   assertDocumentScope(scope);
   assertDocumentKey(model);
   if (ids.length > 500)
     throw new EngineError('Select at most 500 document records.');
-  if (!ids.length) return [];
+  if (!ids.length) return { lockedIds: [], issuedIds: [] };
   ids.forEach(assertDocumentKey);
-  const placeholders = ids.map(() => '?').join(', ');
+  const values = ids.map(() => '(?)').join(', ');
+  const identity = [scope.tenantId, scope.appId, model];
   const { rows } = await db.query(
-    `SELECT record_id AS id FROM _app_document_reservations
-     WHERE tenant_id = ? AND app_id = ? AND model_name = ? AND record_id IN (${placeholders})
-     UNION
-     SELECT line_id AS id FROM _app_document_issued_lines
-     WHERE tenant_id = ? AND app_id = ? AND line_model = ? AND line_id IN (${placeholders})`,
-    [
-      scope.tenantId,
-      scope.appId,
-      model,
-      ...ids,
-      scope.tenantId,
-      scope.appId,
-      model,
-      ...ids,
-    ],
+    `WITH requested(id) AS (VALUES ${values}), locks AS (
+       SELECT record_id AS id, 1 AS issued FROM _app_document_reservations
+       WHERE tenant_id = ? AND app_id = ? AND model_name = ? AND record_id IN (SELECT id FROM requested)
+       UNION ALL
+       SELECT source_record_id AS id, 0 AS issued FROM _app_document_reservations
+       WHERE tenant_id = ? AND app_id = ? AND source_model = ? AND source_record_id IN (SELECT id FROM requested)
+       UNION ALL
+       SELECT line_id AS id, 0 AS issued FROM _app_document_issued_lines
+       WHERE tenant_id = ? AND app_id = ? AND line_model = ? AND line_id IN (SELECT id FROM requested)
+     )
+     SELECT id, MAX(issued) AS issued FROM locks GROUP BY id`,
+    [...ids, ...identity, ...identity, ...identity],
   );
-  return rows.map(({ id }) => String(id));
+  return {
+    lockedIds: rows.map(({ id }) => String(id)),
+    issuedIds: rows
+      .filter(({ issued }) => Number(issued) === 1)
+      .map(({ id }) => String(id)),
+  };
 }
 
 export async function isDocumentRecordLocked(
@@ -440,7 +448,8 @@ export async function isDocumentRecordLocked(
   assertDocumentKey(recordId);
   const { rows } = await db.query(
     `SELECT 1 FROM _app_document_reservations
-     WHERE tenant_id = ? AND app_id = ? AND model_name = ? AND record_id = ?
+     WHERE tenant_id = ? AND app_id = ?
+       AND ((model_name = ? AND record_id = ?) OR (source_model = ? AND source_record_id = ?))
      UNION ALL
      SELECT 1 FROM _app_document_issued_lines
      WHERE tenant_id = ? AND app_id = ? AND line_model = ? AND line_id = ?
@@ -448,6 +457,8 @@ export async function isDocumentRecordLocked(
     [
       scope.tenantId,
       scope.appId,
+      model,
+      recordId,
       model,
       recordId,
       scope.tenantId,
@@ -470,7 +481,7 @@ export async function assertDocumentRecordsMutable(
   for (const record of records) {
     if (await isDocumentRecordLocked(db, scope, record))
       throw new EngineError(
-        'Issued documents and their lines are immutable.',
+        'Issued documents, reserved legacy records and their lines are immutable.',
         'refused',
       );
   }
@@ -491,21 +502,95 @@ export async function assertDocumentModelsMutable(
       `
       SELECT 1 FROM _app_document_reservations
       WHERE tenant_id = ? AND app_id = ?
-        AND model_name = ?
+        AND (model_name = ? OR source_model = ?)
       UNION ALL
       SELECT 1 FROM _app_document_issued_lines
       WHERE tenant_id = ? AND app_id = ?
         AND line_model = ?
       LIMIT 1
     `,
-      [scope.tenantId, scope.appId, model, scope.tenantId, scope.appId, model],
+      [
+        scope.tenantId,
+        scope.appId,
+        model,
+        model,
+        scope.tenantId,
+        scope.appId,
+        model,
+      ],
     );
     if (rows.length)
       throw new EngineError(
-        'The model contains immutable issued documents or lines.',
+        'The model contains immutable issued documents, reserved legacy records or lines.',
         'refused',
       );
   }
+}
+
+/** Recover the current live invoice without losing the order of deleted drafts.
+ * The caller authorizes the source and verifies the selected destination row. */
+export async function readInvoiceDraftSource(
+  db: DocumentDatabase,
+  dialect: 'sqlite' | 'postgres',
+  scope: DocumentScope,
+  source: DocumentIdentity,
+  target: Pick<DocumentIdentity, 'model' | 'modelStamp'>,
+): Promise<{ id?: string; highWater: number }> {
+  assertDocumentScope(scope);
+  assertDocumentIdentity(source);
+  assertDocumentKey(target.model);
+  assertDocumentKey(target.modelStamp);
+  const jsonText = (path: string) =>
+    dialect === 'sqlite'
+      ? `json_extract(o.payload, '$.${path}')`
+      : `(CAST(o.payload AS JSONB) #>> '{${path.replaceAll('.', ',')}}')`;
+  const table = `"${target.modelStamp}"`;
+  const { rows } = await db.query(
+    `WITH matching AS (
+       SELECT o.record_id,
+         COALESCE(CAST(${jsonText('sourceOrdinal')} AS BIGINT), 0) AS ordinal
+       FROM _app_document_draft_origins o
+       WHERE o.tenant_id = ? AND o.app_id = ? AND o.model_stamp = ?
+         AND ${jsonText('identity.model')} = ?
+         AND ${jsonText('source.model')} = ?
+         AND ${jsonText('source.recordId')} = ?
+     ), latest AS (
+       SELECT m.record_id
+       FROM matching m
+       LEFT JOIN _app_document_reservations r
+         ON r.tenant_id = ? AND r.app_id = ? AND r.model_stamp = ?
+         AND r.model_name = ? AND r.record_id = m.record_id
+       WHERE EXISTS (SELECT 1 FROM ${table} d WHERE CAST(d.id AS TEXT) = m.record_id)
+       ORDER BY m.ordinal DESC, CASE WHEN r.record_id IS NULL THEN 1 ELSE 0 END, m.record_id
+       LIMIT 1
+     )
+     SELECT (SELECT record_id FROM latest) AS id,
+       COALESCE((SELECT MAX(ordinal) FROM matching), 0) AS high_water`,
+    [
+      scope.tenantId,
+      scope.appId,
+      target.modelStamp,
+      target.model,
+      source.model,
+      source.recordId,
+      scope.tenantId,
+      scope.appId,
+      target.modelStamp,
+      target.model,
+    ],
+  );
+  const { id, high_water } = rows[0];
+  const highWater = Number(high_water);
+  if (!Number.isSafeInteger(highWater) || highWater < 0)
+    throw new EngineError('The draft origin order is inconsistent.', 'refused');
+  if (id == null) return { highWater };
+  if (typeof id !== 'string')
+    throw new EngineError(
+      'The draft origin identity is inconsistent.',
+      'refused',
+    );
+  assertDocumentKey(id);
+  return { id, highWater };
 }
 
 export async function readDocumentDraftAttempt(
@@ -566,10 +651,16 @@ export async function recordDocumentDraftOrigin(
   assertDocumentAttempt(origin.attemptId);
   if (!/^[a-f0-9]{64}$/.test(origin.requestDigest))
     throw new EngineError('The draft request digest is invalid.');
+  if (
+    origin.sourceOrdinal !== undefined &&
+    (!Number.isSafeInteger(origin.sourceOrdinal) || origin.sourceOrdinal < 1)
+  )
+    throw new EngineError('The draft origin order is invalid.');
   const payload = {
     identity: origin.identity,
     attemptId: origin.attemptId,
     requestDigest: origin.requestDigest,
+    sourceOrdinal: origin.sourceOrdinal,
     source: copyDocumentLineage(origin.source),
     counterpartyLabel: origin.counterpartyLabel,
   } satisfies DocumentDraftOrigin;
@@ -687,6 +778,73 @@ export async function reserveOfficialDocumentImport<
   `;
   await advanceCounter(db, { ...scope, businessId, kind }, preview.counter);
   return preview.number;
+}
+
+const BUSINESS_IDENTITY_KEY = 'document_business_identity';
+const BUSINESS_IDENTITY = /^business-[a-f0-9]{32}$/u;
+
+/** Store a seed in the app database so copy/rehearsal and path/schema moves share it. */
+export async function prepareOfficialBusinessIdentity(
+  db: DocumentDatabase,
+): Promise<void> {
+  const identity = `business-${randomUUID().replaceAll('-', '')}`;
+  await db.execute`
+    INSERT INTO _app_meta (key, value) VALUES (${BUSINESS_IDENTITY_KEY}, ${identity})
+    ON CONFLICT (key) DO NOTHING
+  `;
+}
+
+/** Only the engine owner lane may call this. An allocated series takes
+ * precedence over the seed, including for pre-seed apps after settings undo. */
+export async function readOfficialBusinessIdentity(
+  db: DocumentDatabase,
+  dialect: 'sqlite' | 'postgres',
+  scope: DocumentScope,
+): Promise<{ initial: string; official: string | null }> {
+  assertDocumentScope(scope);
+  const { rows: meta } = await db.query(
+    'SELECT value FROM _app_meta WHERE key = ?',
+    [BUSINESS_IDENTITY_KEY],
+  );
+  const initial: unknown = meta[0]?.value;
+  if (typeof initial !== 'string' || !BUSINESS_IDENTITY.test(initial))
+    throw new EngineError(
+      'The app business identity is unavailable.',
+      'refused',
+    );
+  if (!(await documentLedgerPresent(db, dialect)))
+    return { initial, official: null };
+  return { initial, official: await readOfficialNumberedBusinessId(db, scope) };
+}
+
+/** Resolve the one existing business in the scoped official series. */
+export async function readOfficialNumberedBusinessId(
+  db: DocumentDatabase,
+  scope: DocumentScope,
+): Promise<string | null> {
+  assertDocumentScope(scope);
+  const { rows } = await db.query(
+    `SELECT business_id FROM _app_document_series WHERE tenant_id = ? AND app_id = ?
+     UNION
+     SELECT business_id FROM _app_document_reservations WHERE tenant_id = ? AND app_id = ?
+     LIMIT 2`,
+    [scope.tenantId, scope.appId, scope.tenantId, scope.appId],
+  );
+  if (rows.length > 1)
+    throw new EngineError(
+      'The app has multiple official business identities. Its numbering cannot be changed.',
+      'refused',
+    );
+  const official: unknown = rows[0]?.business_id ?? null;
+  if (
+    official !== null &&
+    (typeof official !== 'string' || !BUSINESS_IDENTITY.test(official))
+  )
+    throw new EngineError(
+      'The official business identity is invalid.',
+      'refused',
+    );
+  return official;
 }
 
 const HISTORY_TABLES = [SERIES, RESERVATIONS, LINES, ORIGINS] as const;

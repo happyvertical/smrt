@@ -41,8 +41,19 @@ export interface InvoiceDraftSelection {
 export interface CreateInvoiceDraftRequest extends InvoiceDraftSelection {
   expectedRevision: string;
   attemptId: string;
+  /** The current invoice the owner reviewed before asking for another draft. */
+  afterRecordId?: string;
+  afterGeneration?: number;
   facts: InvoiceDraftFields;
 }
+
+export interface ExistingInvoiceDraft extends DraftRecordIdentity {
+  generation: number;
+}
+
+export type CreateInvoiceDraftResult =
+  | (DraftRecordIdentity & { reused?: false })
+  | (ExistingInvoiceDraft & { reused: true });
 
 export interface SaleInvoiceDraftSource {
   row: DraftRow;
@@ -65,6 +76,7 @@ interface InvoiceDraftReviewLine {
 export interface InvoiceDraftDescription {
   revision: string;
   buyerLabel?: string;
+  existing?: ExistingInvoiceDraft;
   counterpartyModel?: string;
   counterpartyId?: string;
   customerOptions?: { id: string; label: string }[];

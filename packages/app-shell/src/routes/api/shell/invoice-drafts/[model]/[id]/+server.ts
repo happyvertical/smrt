@@ -12,13 +12,26 @@ export const POST: RequestHandler = guarded(async (event) => {
     model: ident(event.params.model, 'sale model'),
     id: ident(event.params.id, 'sale id'),
   };
-  const { targetModel, expectedRevision, attemptId, facts, ...unexpected } =
-    await readJson(event.request, 8192);
+  const {
+    targetModel,
+    expectedRevision,
+    attemptId,
+    afterRecordId,
+    afterGeneration,
+    facts,
+    ...unexpected
+  } = await readJson(event.request, 8192);
   if (
     Object.keys(unexpected).length ||
     typeof targetModel !== 'string' ||
     typeof expectedRevision !== 'string' ||
     !/^[a-f0-9]{64}$/.test(expectedRevision) ||
+    (afterRecordId === undefined && afterGeneration !== undefined) ||
+    (afterRecordId !== undefined &&
+      (typeof afterRecordId !== 'string' ||
+        typeof afterGeneration !== 'number' ||
+        !Number.isSafeInteger(afterGeneration) ||
+        afterGeneration < 0)) ||
     typeof attemptId !== 'string' ||
     !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
       attemptId,
@@ -30,11 +43,15 @@ export const POST: RequestHandler = guarded(async (event) => {
     targetModel: ident(targetModel, 'invoice model'),
     expectedRevision,
     attemptId,
+    ...(typeof afterRecordId === 'string' && typeof afterGeneration === 'number'
+      ? {
+          afterRecordId: ident(afterRecordId, 'current invoice id'),
+          afterGeneration,
+        }
+      : {}),
     facts: parseInvoiceDraftFacts(facts),
   };
   const host = await hostFor('live');
-  return json(
-    await host.createInvoiceDraft(authorCaller(owner, host), input),
-    201,
-  );
+  const draft = await host.createInvoiceDraft(authorCaller(owner, host), input);
+  return json(draft, draft.reused ? 200 : 201);
 });

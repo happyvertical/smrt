@@ -2874,6 +2874,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back to sale',
     },
     {
+      key: 'app_shell.invoice_preparation.create_another',
+      locale: 'en',
+      template: 'Create another draft',
+    },
+    {
       key: 'app_shell.invoice_preparation.currency_missing',
       locale: 'en',
       template:
@@ -2913,6 +2918,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.invoice_preparation.edit_draft',
       locale: 'en',
       template: 'Edit draft details',
+    },
+    {
+      key: 'app_shell.invoice_preparation.existing',
+      locale: 'en',
+      template: 'This sale already has an invoice in this list.',
     },
     {
       key: 'app_shell.invoice_preparation.incompatible_currency',
@@ -2958,6 +2968,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Keep the buyer name from the sale',
     },
     {
+      key: 'app_shell.invoice_preparation.open_existing',
+      locale: 'en',
+      template: 'Open existing invoice',
+    },
+    {
       key: 'app_shell.invoice_preparation.organization',
       locale: 'en',
       template: 'Your business',
@@ -2968,9 +2983,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your business address',
     },
     {
+      key: 'app_shell.invoice_preparation.origin_removed',
+      locale: 'en',
+      template:
+        'The previous invoice was removed. Review these details before saving a replacement.',
+    },
+    {
       key: 'app_shell.invoice_preparation.preview',
       locale: 'en',
       template: 'Preview draft invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.recovered',
+      locale: 'en',
+      template:
+        'An invoice was already saved. Your entries are still here if you want another draft.',
     },
     {
       key: 'app_shell.invoice_preparation.reference',

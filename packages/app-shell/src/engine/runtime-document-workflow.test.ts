@@ -146,17 +146,68 @@ it.each(
       expectedRevision: described.revision,
       facts: { discount: '0.00', tax: '0.00' },
     };
+    const otherRequest = { ...request, attemptId: randomUUID() };
     const results = await Promise.all([
       host.createInvoiceDraft(owner(), request),
-      host.createInvoiceDraft(owner(), request),
+      host.createInvoiceDraft(owner(), otherRequest),
     ]);
-    expect(results[0]).toEqual(results[1]);
-    const first = results[0];
-    const second = await host.createInvoiceDraft(owner(), {
+    const winningIndex = results.findIndex(({ reused }) => !reused);
+    expect(winningIndex).toBeGreaterThanOrEqual(0);
+    const first = results[winningIndex];
+    expect(results[1 - winningIndex]).toEqual({
+      ...first,
+      generation: 1,
+      reused: true,
+    });
+    expect(
+      await host.createInvoiceDraft(
+        owner(),
+        winningIndex === 0 ? request : otherRequest,
+      ),
+    ).toEqual(first);
+
+    // Simulate a committed save whose response was lost. The next page opens
+    // the same record, with no changes from its freshly generated request.
+    const reopened = await host.describeInvoiceDraft(owner(), selection);
+    expect(reopened.existing).toEqual({ ...first, generation: 1 });
+    await expect(
+      host.createInvoiceDraft(owner(), {
+        ...request,
+        expectedRevision: reopened.revision,
+        attemptId: randomUUID(),
+        facts: { ...request.facts, organizationAddress: 'Unsaved address' },
+      }),
+    ).resolves.toEqual({ ...first, generation: 1, reused: true });
+    expect(
+      (await host.get(owner(), first.model, first.id)).organizationAddress,
+    ).toBe('12 Fixture Road');
+
+    const another = {
       ...request,
+      afterRecordId: first.id,
+      afterGeneration: 1,
       attemptId: randomUUID(),
+    };
+    const resultsAfter = await Promise.all([
+      host.createInvoiceDraft(owner(), another),
+      host.createInvoiceDraft(owner(), { ...another, attemptId: randomUUID() }),
+    ]);
+    const second = resultsAfter.find(({ reused }) => !reused);
+    if (!second) throw new Error('Expected one additional draft.');
+    expect(resultsAfter.find(({ reused }) => reused)).toEqual({
+      ...second,
+      generation: 2,
+      reused: true,
     });
     expect(first.id).not.toBe(second.id);
+    await expect(
+      host.createInvoiceDraft(owner(), {
+        ...request,
+        afterRecordId: second.id,
+        afterGeneration: 1,
+        attemptId: randomUUID(),
+      }),
+    ).resolves.toEqual({ ...second, generation: 2, reused: true });
     expect(await host.list(owner(), 'Invoice')).toHaveLength(2);
     expect(await host.list(owner(), 'InvoiceLine')).toHaveLength(4);
     const beforeIssue =
@@ -282,6 +333,16 @@ it.each(
       },
     );
     expect(issuedSecond.officialNumber).toBe('INV-0002');
+    const reopenedIssued = await host.describeInvoiceDraft(owner(), selection);
+    expect(reopenedIssued.existing).toEqual({ ...second, generation: 2 });
+    await expect(
+      host.createInvoiceDraft(owner(), {
+        ...request,
+        expectedRevision: reopenedIssued.revision,
+        attemptId: randomUUID(),
+      }),
+    ).resolves.toEqual({ ...second, generation: 2, reused: true });
+    expect(await host.list(owner(), 'Invoice')).toHaveLength(2);
     await expect(
       host.update(owner(), 'Invoice', first.id, { terms: 'changed' }),
     ).rejects.toThrow(/immutable/);

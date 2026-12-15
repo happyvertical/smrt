@@ -57,3 +57,26 @@ the line model read grant, as on the document detail page. Linked drafts show
 the authorized current Customer or Supplier name. An unresolved counterparty
 cell stays empty apart from its placeholder, with the document number in the
 separate Number column.
+
+A reviewed legacy reservation keeps its original record and status. The
+reservation also protects that source record from writes, deletion and
+structural changes that would detach it from the series. Only a saved issue
+snapshot marks a document as issued.
+
+The app database stores a stable identity seed and copies carry it through
+publish or relocation. If settings are rebuilt after undo or from an older app
+copy, the one official business identity in the scoped ledger takes precedence
+over the seed. Multiple official identities require reconciliation before any
+further settings or allocation changes.
+
+Generated REST and MCP writes dispatch with the document lock held on their
+write transaction. Core supplies the normalized object for the guard. Drafts
+remain editable after another document is issued. A line can only move if
+both its old and new document remain editable.
+
+On issue, a bound text or choice status records Issued in the live header, so
+ordinary API reads, search and reports see it. Writable boot reconciles older
+ledger-backed Draft headers in the same app and tenant. Legacy number
+reservations and statuses such as Sent or Paid retain their existing values.
+Only the Issue action sets the official status through record writes. Older
+choice definitions support filtering Issued without adding it to record forms.

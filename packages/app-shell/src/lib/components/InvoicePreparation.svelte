@@ -16,7 +16,11 @@ import {
   documentDueDate,
   type InvoiceDraftFields,
 } from '../../engine/transaction-draft-fields.ts';
-import type { InvoiceDraftDescription } from '../../engine/transaction-drafts.ts';
+import type {
+  DraftRecordIdentity,
+  ExistingInvoiceDraft,
+  InvoiceDraftDescription,
+} from '../../engine/transaction-drafts.ts';
 import { M } from '../../i18n/messages.js';
 import TransactionPrint from './TransactionPrint.svelte';
 
@@ -76,13 +80,31 @@ const taxRate = $derived(
       }).format(destination.taxRate / 10000),
 );
 let saving = $state(false);
-let saveProblem = $state<'failed' | 'stale'>();
+let saveProblem = $state<'failed' | 'stale' | 'removed'>();
+let recovered = $state<ExistingInvoiceDraft | null>();
+let predecessor = $state<ExistingInvoiceDraft>();
+const saveProblemKeys = {
+  failed: M['app_shell.invoice_preparation.save_failed'],
+  stale: M['app_shell.invoice_preparation.save_stale'],
+  removed: M['app_shell.invoice_preparation.origin_removed'],
+};
+const existing = $derived(
+  recovered === null ? undefined : (recovered ?? destination?.existing),
+);
+
+function invoiceHref({ model, id }: DraftRecordIdentity) {
+  const search = backHref.match(/\?.*$/)?.[0] ?? '';
+  return `${modelHref(model)}/${encodeURIComponent(id)}${search}`;
+}
+
 function chooseDestination(model: string) {
   target = model;
   facts = defaults(invoices.find((invoice) => invoice.model === model));
   dueEdited = false;
   submitted = false;
   saveProblem = undefined;
+  recovered = undefined;
+  predecessor = undefined;
 }
 let preview = $state(false);
 let submitted = $state(false);
@@ -193,7 +215,17 @@ async function openPreview(event: SubmitEvent) {
 async function saveDraft() {
   submitted = true;
   saveProblem = undefined;
-  if (!destination || !attemptId || !prepared.document || saving) return;
+  if (
+    !destination ||
+    !attemptId ||
+    !prepared.document ||
+    saving ||
+    (existing &&
+      (!predecessor ||
+        predecessor.id !== existing.id ||
+        predecessor.generation !== existing.generation))
+  )
+    return;
   saving = true;
   const { revision, fields } = destination;
   const model = destination.model;
@@ -213,12 +245,22 @@ async function saveDraft() {
           targetModel: model,
           expectedRevision: revision,
           attemptId,
+          afterRecordId: predecessor?.id,
+          afterGeneration: predecessor?.generation,
           facts: submittedFacts,
         }),
       },
     );
     if (!response.ok) {
       saveProblem = response.status === 409 ? 'stale' : 'failed';
+      if (response.status === 409 && predecessor) {
+        const conflict = await response.json().catch(() => null);
+        if (conflict?.reason === 'invoice-origin-removed') {
+          recovered = null;
+          predecessor = undefined;
+          saveProblem = 'removed';
+        }
+      }
       return;
     }
     const result = await response.json();
@@ -231,10 +273,17 @@ async function saveDraft() {
       saveProblem = 'failed';
       return;
     }
-    const search = new URL(backHref, location.origin).search;
-    await goto(
-      `${modelHref(result.model)}/${encodeURIComponent(result.id)}${search}`,
-    );
+    const invoice = { model, id: result.id };
+    if (result.reused === true) {
+      if (!Number.isSafeInteger(result.generation) || result.generation < 0) {
+        saveProblem = 'failed';
+        return;
+      }
+      recovered = { ...invoice, generation: result.generation };
+      predecessor = undefined;
+      return;
+    }
+    await goto(invoiceHref(invoice));
   } catch {
     saveProblem = 'failed';
   } finally {
@@ -300,6 +349,16 @@ async function editDraft() {
             </select>
           </div>
         {/if}
+        {#if existing}
+          <p role="status">{t(recovered ? M['app_shell.invoice_preparation.recovered'] : M['app_shell.invoice_preparation.existing'])}</p>
+          <p><a href={invoiceHref(existing)}>{t(M['app_shell.invoice_preparation.open_existing'])}</a></p>
+          {#if !predecessor}
+            <button type="button" class="smrt-app-shell__invoice-preparation__submit" onclick={() => {
+              predecessor = existing;
+              saveProblem = undefined;
+            }}>{t(M['app_shell.invoice_preparation.create_another'])}</button>
+          {/if}
+        {/if}
         {#if sourceAmount}
           <p id="invoice-draft-amount-help">{t(M['app_shell.invoice_preparation.amount_help'], { currency: sourceAmount.currency })}</p>
         {/if}
@@ -348,9 +407,9 @@ async function editDraft() {
           <p role="alert">{t(problemKeys[prepared.problem])}</p>
         {/if}
         {#if saveProblem}
-          <p role="alert">{t(saveProblem === 'stale' ? M['app_shell.invoice_preparation.save_stale'] : M['app_shell.invoice_preparation.save_failed'])}</p>
+          <p role="alert">{t(saveProblemKeys[saveProblem])}</p>
         {/if}
-        {#if destination}
+        {#if destination && (!existing || predecessor)}
           <button type="button" class="smrt-app-shell__invoice-preparation__submit" disabled={saving} onclick={saveDraft}>
             {t(saving ? M['app_shell.invoice_preparation.saving'] : M['app_shell.invoice_preparation.save'])}
           </button>

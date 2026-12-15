@@ -8,7 +8,9 @@ import {
   previewOfficialDocumentImport,
   readDocumentDraftAttempt,
   readDocumentDraftOrigin,
+  readInvoiceDraftSource,
   readIssuedDocument,
+  readOfficialNumberedBusinessId,
   recordDocumentDraftOrigin,
   reserveOfficialDocumentImport,
 } from './db/document-issuance.ts';
@@ -21,7 +23,7 @@ import type {
   IssuedDocumentSnapshot,
 } from './document-issuance.ts';
 import { defaultDocumentNumbering } from './document-numbering.ts';
-import { AppError } from './errors.ts';
+import { AppError, EngineError } from './errors.ts';
 import { canonical } from './publish.ts';
 import { displayRecordLabel } from './record-search-contract.ts';
 import {
@@ -31,6 +33,7 @@ import {
 } from './runtime-document-reads.ts';
 import {
   type CreateInvoiceDraftRequest,
+  type CreateInvoiceDraftResult,
   describeSaleInvoiceDraft,
   type InvoiceDraftSelection,
   invoiceDraftBinding,
@@ -113,7 +116,11 @@ function verifiedDraftSelection(
     throw new AppError('Select an existing sale and invoice model.');
   const source = key(access.def, input.source.model, input.source.id);
   const target = invoiceDraftBinding(access.def, input.targetModel);
-  if (!target) throw new AppError('Select an existing sale and invoice model.');
+  if (
+    !target ||
+    transactionBindingFor(access.def, source.model)?.kind !== 'sale'
+  )
+    throw new AppError('Select an existing sale and invoice model.');
   return { source, target: target.binding };
 }
 
@@ -155,14 +162,31 @@ async function invoiceFacts(
 }
 
 export async function describeInvoiceDraft(
+  db: DocumentDatabase,
+  dialect: 'sqlite' | 'postgres',
   access: DocumentRuntimeAccess,
   input: InvoiceDraftSelection,
 ) {
+  const { source, target } = verifiedDraftSelection(access, input);
   const description = describeSaleInvoiceDraft(
     access.def,
     input,
     await invoiceFacts(access, input),
   );
+  const { id, highWater } = await readInvoiceDraftSource(
+    db,
+    dialect,
+    access.scope,
+    source,
+    {
+      model: target.model,
+      modelStamp: tableFor(target.model, access.def.models[target.model]),
+    },
+  );
+  if (id) {
+    await access.read.get(target.model, id);
+    description.existing = { model: target.model, id, generation: highWater };
+  }
   const model = description.counterpartyModel;
   if (!model) return description;
   const customers = await access.list(model, 250);
@@ -179,12 +203,24 @@ export async function describeInvoiceDraft(
 
 export async function createInvoiceDraft(
   db: DocumentDatabase,
+  dialect: 'sqlite' | 'postgres',
   access: DocumentRuntimeAccess,
   input: CreateInvoiceDraftRequest,
-) {
+): Promise<CreateInvoiceDraftResult> {
   const { source, target } = verifiedDraftSelection(access, input);
   await lockDocumentIssuance(db, access.scope);
   await access.read.get(source.model, source.recordId);
+  const targetStamp = tableFor(target.model, access.def.models[target.model]);
+  const { afterRecordId: after, afterGeneration } = input;
+  if (
+    (after === undefined && afterGeneration !== undefined) ||
+    (after !== undefined &&
+      (!transactionSegment(after) ||
+        afterGeneration === undefined ||
+        !Number.isSafeInteger(afterGeneration) ||
+        afterGeneration < 0))
+  )
+    throw new AppError('The invoice to follow is unavailable.');
   const requestDigest = createHash('sha256')
     .update(canonical(input))
     .digest('hex');
@@ -196,7 +232,8 @@ export async function createInvoiceDraft(
   if (previous) {
     if (
       previous.requestDigest !== requestDigest ||
-      previous.identity.model !== target.model
+      previous.identity.model !== target.model ||
+      previous.identity.modelStamp !== targetStamp
     )
       throw new AppError(
         'That draft attempt already contains different details.',
@@ -204,6 +241,34 @@ export async function createInvoiceDraft(
     await access.read.get(target.model, previous.identity.recordId);
     return { model: target.model, id: previous.identity.recordId };
   }
+  const existing = await readInvoiceDraftSource(
+    db,
+    dialect,
+    access.scope,
+    source,
+    {
+      model: target.model,
+      modelStamp: targetStamp,
+    },
+  );
+  if (existing.id) await access.read.get(target.model, existing.id);
+  if (
+    existing.id &&
+    (after !== existing.id || afterGeneration !== existing.highWater)
+  )
+    return {
+      model: target.model,
+      id: existing.id,
+      generation: existing.highWater,
+      reused: true,
+    };
+  if (after !== existing.id)
+    throw new EngineError(
+      'The previous invoice is unavailable. Review the details before saving a replacement.',
+      'refused',
+      { reason: 'invoice-origin-removed' },
+    );
+
   const facts = await invoiceFacts(access, input);
   const description = describeSaleInvoiceDraft(access.def, input, facts);
   const selected = input.facts?.counterpartyId || description.counterpartyId;
@@ -230,6 +295,7 @@ export async function createInvoiceDraft(
     identity: key(access.def, target.model, invoice.id),
     attemptId: input.attemptId,
     requestDigest,
+    sourceOrdinal: existing.highWater + 1,
     source: {
       model: source.model,
       recordId: source.recordId,
@@ -366,6 +432,20 @@ export async function prepareDocumentIssue(
   };
 }
 
+/** Run under the official sequence lock before a new number can be reserved. */
+async function assertOfficialBusiness(
+  db: DocumentDatabase,
+  scope: DocumentScope,
+  businessId: string,
+) {
+  const official = await readOfficialNumberedBusinessId(db, scope);
+  if (official !== null && official !== businessId)
+    throw new EngineError(
+      'Confirm business settings to recover the official numbering history.',
+      'refused',
+    );
+}
+
 export function issueRuntimeDocument(
   db: DocumentDatabase,
   access: DocumentRuntimeAccess,
@@ -387,6 +467,11 @@ export function issueRuntimeDocument(
           throw new AppError(
             'Confirm the business details, amounts and tax before issuing.',
           );
+        await assertOfficialBusiness(
+          db,
+          access.scope,
+          prepared.draft.businessId,
+        );
         return prepared.draft;
       },
     },
@@ -492,6 +577,11 @@ export function adoptRuntimeOfficialDocumentNumber(
         facts.sourceRevision !== input.expectedSourceRevision
       )
         throw new AppError('The record or numbering policy has changed.');
+      await assertOfficialBusiness(
+        db,
+        access.scope,
+        facts.authority.businessId,
+      );
       return facts.authority;
     },
   );

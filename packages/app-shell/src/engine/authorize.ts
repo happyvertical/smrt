@@ -35,6 +35,7 @@ const SYSTEM_ONLY = new Set<WorkerOp>([
   'importRecords',
   'hasOfficialHistory',
   'officialHistoryState',
+  'officialBusinessIdentity',
 ]);
 
 function deny(what: string): never {

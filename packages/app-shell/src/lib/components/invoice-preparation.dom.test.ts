@@ -64,7 +64,12 @@ const attemptId = 'a7d138a7-aa48-481e-8a47-eaf3f295583e';
 let target: HTMLDivElement;
 let instance: ReturnType<typeof mount>;
 
-async function render(invoices: (typeof option)[] = [option]) {
+async function render(
+  invoices: ({ model: string; label: string } & Omit<
+    InvoiceDraftDescription,
+    'review'
+  >)[] = [option],
+) {
   target = document.createElement('div');
   document.body.append(target);
   instance = mount(Harness, {
@@ -212,4 +217,120 @@ it('retries a failed save with the same attempt and retains the temporary previe
   expect(target.textContent).toContain('Live Farm LLC');
   expect(target.textContent).toContain('247 County Road');
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('opens the origin recovered on reload and requires a separate decision to create another draft', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          model: 'Invoice',
+          id: 'newer-draft',
+          generation: 2,
+          reused: true,
+        }),
+        { status: 200 },
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ model: 'Invoice', id: 'explicit-draft' }), {
+        status: 201,
+      }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  await render([
+    {
+      ...option,
+      existing: { model: 'Invoice', id: 'saved-draft', generation: 1 },
+    },
+  ]);
+  expect(
+    target.querySelector('a[href="/m/Invoice/saved-draft?lang=en"]')
+      ?.textContent,
+  ).toBe('Open existing invoice');
+  expect(target.textContent).not.toContain('Save draft invoice');
+  expect(fetch).not.toHaveBeenCalled();
+
+  button('Create another draft').click();
+  await tick();
+  change('#invoice-draft-from-address', 'Keep this edit');
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(
+      target.querySelector('a[href="/m/Invoice/newer-draft?lang=en"]'),
+    ).toBeTruthy(),
+  );
+  expect(goto).not.toHaveBeenCalled();
+  expect(
+    target.querySelector<HTMLTextAreaElement>('#invoice-draft-from-address')
+      ?.value,
+  ).toBe('Keep this edit');
+  expect(target.textContent).not.toContain('Save draft invoice');
+
+  button('Create another draft').click();
+  await tick();
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/m/Invoice/explicit-draft?lang=en'),
+  );
+  const requests = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+  expect(requests).toMatchObject([
+    {
+      afterRecordId: 'saved-draft',
+      afterGeneration: 1,
+      facts: { organizationAddress: 'Keep this edit' },
+    },
+    {
+      afterRecordId: 'newer-draft',
+      afterGeneration: 2,
+      facts: { organizationAddress: 'Keep this edit' },
+    },
+  ]);
+});
+
+it('keeps entered details when the previous invoice was deleted before saving another', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ reason: 'invoice-origin-removed' }), {
+        status: 409,
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ model: 'Invoice', id: 'replacement' }), {
+        status: 201,
+      }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  await render([
+    {
+      ...option,
+      existing: { model: 'Invoice', id: 'removed-draft', generation: 1 },
+    },
+  ]);
+  button('Create another draft').click();
+  await tick();
+  change('#invoice-draft-from-address', 'Retain this edit');
+  button('Save draft invoice').click();
+
+  await vi.waitFor(() =>
+    expect(target.querySelector('[role="alert"]')?.textContent).toContain(
+      'previous invoice was removed',
+    ),
+  );
+  expect(
+    target.querySelector<HTMLTextAreaElement>('#invoice-draft-from-address')
+      ?.value,
+  ).toBe('Retain this edit');
+  expect(
+    target.querySelector('a[href="/m/Invoice/removed-draft?lang=en"]'),
+  ).toBeNull();
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/m/Invoice/replacement?lang=en'),
+  );
+  const request = JSON.parse(fetch.mock.calls[1][1].body);
+  expect(request).not.toHaveProperty('afterRecordId');
+  expect(request.facts.organizationAddress).toBe('Retain this edit');
 });
