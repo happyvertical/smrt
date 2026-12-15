@@ -38,6 +38,7 @@ import { prefilledNewHref } from '#lib/ui/related.js';
 import {
   defaultTransactionFields,
   documentCounterpartyField,
+  formatTransactionListDate,
   sortListRows,
   type TransactionItemPreview,
   transactionListColumns,
@@ -270,7 +271,9 @@ const transactionRows = $derived.by(() => {
       (documentParty && partyHeading
         ? textFor(row, headerFields.reference) || '—'
         : recordLabel(info, row));
-    const date = textFor(row, dateHeading?.id);
+    const date = dateHeading
+      ? formatTransactionListDate(row[dateHeading.id], shellI18n.locale)
+      : '';
     const amount = textFor(row, amountHeading?.id);
     const item = itemPreviews[row.id];
     const key = JSON.stringify([

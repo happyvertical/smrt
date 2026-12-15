@@ -91,7 +91,7 @@ describe('menu', () => {
       ['Home', 'home'],
       ['Sales', 'receipt'],
       ['Inventory', 'package'],
-      ['Orders', 'shoppingBag'],
+      ['Orders', 'shoppingCart'],
       ['Invoices', 'fileText'],
       ['Purchase orders', 'clipboard'],
       ['Reports', 'chart'],

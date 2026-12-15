@@ -253,8 +253,14 @@ describe('record list search', () => {
             posted: {
               subject: 'Basil',
               quantity: 8,
-              unit: 'bunches',
+              unit: 'bunch',
               additional: 1,
+            },
+            writable: {
+              subject: 'Potatoes',
+              quantity: 12,
+              unit: 'half bushel share',
+              additional: 0,
             },
           },
           lockedIds: ['posted'],
@@ -286,13 +292,14 @@ describe('record list search', () => {
     expect(list.querySelectorAll('ul li a')).toHaveLength(2);
     expect(posted.textContent).toContain('Juniper Kitchen');
     expect(posted.textContent).toContain('72.00');
-    expect(posted.textContent).toContain('2026');
+    expect(posted.textContent).toContain('Aug 20, 2026');
     expect(posted.textContent).toContain('Basil · 8 bunches');
     expect(posted.textContent).toContain('+1 more');
     expect(posted.textContent).not.toContain('Sale 2');
     expect(posted.getAttribute('href')).toBe(
       `/m/Ledger/posted?returnTo=${encodeURIComponent(returnTo)}`,
     );
+    expect(writable.textContent).toContain('12 × Potatoes · half bushel share');
     expect(writable.textContent).not.toMatch(/Sale 3|Edit|Delete|View/);
     expect(container.querySelector('header')?.textContent).toContain(
       '30 records',

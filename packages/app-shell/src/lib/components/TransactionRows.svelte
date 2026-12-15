@@ -56,7 +56,20 @@ const i18n = useI18n();
 const { t } = i18n;
 const hasItems = $derived(rows.some(({ item }) => item));
 const totalPages = $derived(Math.ceil(total / RECORD_SEARCH_PAGE_SIZE));
-const number = $derived(new Intl.NumberFormat(i18n.locale));
+const number = $derived(
+  new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 20 }),
+);
+const plural = $derived(
+  new Intl.PluralRules(i18n.locale, { maximumFractionDigits: 20 }),
+);
+const measurements = new Map([
+  ['kg', 'kilogram'],
+  ['g', 'gram'],
+  ['lb', 'pound'],
+  ['oz', 'ounce'],
+  ['l', 'liter'],
+  ['ml', 'milliliter'],
+]);
 const sortable = $derived(
   [party, date, amount, ...extraHeadings].filter(
     (column): column is Heading => column?.sortable === true,
@@ -72,9 +85,27 @@ function changeSort(value: string) {
 }
 
 function itemText(item: TransactionItemPreview) {
-  const quantity = item.quantity === null ? '' : number.format(item.quantity);
-  const units = [quantity, item.unit].filter(Boolean).join(' ');
-  return [item.subject, units].filter(Boolean).join(' · ');
+  const { quantity, subject, unit } = item;
+  if (quantity === null) return unit ? `${subject} · ${unit}` : subject;
+  const amount = number.format(quantity);
+  const common = unit.toLowerCase();
+  const measure = measurements.get(common);
+  if (measure) {
+    const measured = new Intl.NumberFormat(i18n.locale, {
+      style: 'unit',
+      unit: measure,
+      unitDisplay: 'short',
+      maximumFractionDigits: 20,
+    }).format(quantity);
+    return `${subject} · ${measured}`;
+  }
+  const one = plural.select(quantity) === 'one';
+  if (common === 'bag' || common === 'bags')
+    return `${subject} · ${t(M[one ? 'app_shell.record_list.bag_one' : 'app_shell.record_list.bag_other'], { count: amount })}`;
+  if (common === 'bunch' || common === 'bunches')
+    return `${subject} · ${t(M[one ? 'app_shell.record_list.bunch_one' : 'app_shell.record_list.bunch_other'], { count: amount })}`;
+  // Other workbook units are entered text, without known inflection.
+  return unit ? `${amount} × ${subject} · ${unit}` : `${amount} × ${subject}`;
 }
 
 function direction(column: Heading) {
@@ -240,7 +271,11 @@ function direction(column: Heading) {
   .smrt-app-shell-transaction-rows__item,
   .smrt-app-shell-transaction-rows__item-heading { grid-area: item; }
   .smrt-app-shell-transaction-rows__arrow { grid-area: arrow; display: inline-flex; justify-self: end; }
-  .smrt-app-shell-transaction-rows__more { display: inline-block; white-space: nowrap; }
+  .smrt-app-shell-transaction-rows__more {
+    display: inline-block;
+    margin-inline-start: var(--smrt-spacing-xs);
+    white-space: nowrap;
+  }
   .smrt-app-shell-transaction-rows__sort {
     min-block-size: max(var(--smrt-control-target-min), 2.25rem);
     padding: 0;
@@ -356,9 +391,12 @@ function direction(column: Heading) {
   .smrt-app-shell-transaction-rows__arrow {
     color: var(--smrt-color-on-surface-variant);
   }
+  .smrt-app-shell-transaction-rows__date,
+  .smrt-app-shell-transaction-rows__item {
+    font-size: var(--smrt-typography-body-medium-size);
+  }
   .smrt-app-shell-transaction-rows__identity,
-  .smrt-app-shell-transaction-rows__details,
-  .smrt-app-shell-transaction-rows__more {
+  .smrt-app-shell-transaction-rows__details {
     font-size: var(--smrt-typography-label-small-size);
   }
 }

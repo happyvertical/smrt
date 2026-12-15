@@ -4,7 +4,7 @@ import type { Description } from './types.ts';
 
 const transactionIcons: Record<TransactionBinding['kind'], string> = {
   sale: 'receipt',
-  order: 'shoppingBag',
+  order: 'shoppingCart',
   invoice: 'fileText',
   'purchase-order': 'clipboard',
 };

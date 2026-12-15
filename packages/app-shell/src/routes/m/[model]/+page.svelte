@@ -229,7 +229,7 @@ const newHref = $derived(
 
 {#if description && info}
   <div class="smrt-app-shell__page">
-    <header class="smrt-app-shell__head">
+    <header class="smrt-app-shell__head smrt-app-shell-model-list__head">
       <div>
         <div class="smrt-app-shell__heading-label"><h1>{picker?.label ?? info.label}</h1><ContextHelpButton /></div>
         {#if picker}
@@ -360,6 +360,13 @@ const newHref = $derived(
 
   .smrt-app-shell__record-search-note {
     margin-block: var(--smrt-spacing-sm) var(--smrt-spacing-md);
+  }
+}
+@layer smrt.theme {
+  .smrt-app-shell-model-list__head h1 {
+    font-size: var(--smrt-typography-headline-medium-size);
+    line-height: var(--smrt-typography-headline-medium-line-height);
+    font-weight: var(--smrt-typography-weight-semibold);
   }
 }
 </style>

@@ -61,6 +61,22 @@ export type TransactionItemPreview = {
   additional: number | null;
 };
 
+/** Date-only presentation for the list. Stored dates and ordering stay intact. */
+export function formatTransactionListDate(
+  value: unknown,
+  locale: string,
+): string {
+  if (value == null || value === '') return '';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 export function sortListRows(
   info: ModelInfo,
   rows: RecordRow[],

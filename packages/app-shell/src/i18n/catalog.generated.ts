@@ -5238,6 +5238,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ask to delete',
     },
     {
+      key: 'app_shell.record_list.bag_one',
+      locale: 'en',
+      template: '{count} bag',
+    },
+    {
+      key: 'app_shell.record_list.bag_other',
+      locale: 'en',
+      template: '{count} bags',
+    },
+    {
+      key: 'app_shell.record_list.bunch_one',
+      locale: 'en',
+      template: '{count} bunch',
+    },
+    {
+      key: 'app_shell.record_list.bunch_other',
+      locale: 'en',
+      template: '{count} bunches',
+    },
+    {
       key: 'app_shell.record_list.could_not_delete',
       locale: 'en',
       template: 'Could not delete.',
@@ -5275,7 +5295,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.record_list.more_items',
       locale: 'en',
-      template: 'More items',
+      template: '+ more',
     },
     {
       key: 'app_shell.record_list.new',
