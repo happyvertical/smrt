@@ -8482,6 +8482,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemRequest",
+    "issue": 6278,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItemOrigin",
+      "@happyvertical/smrt-projects:ProjectQuestionEffect"
+    ],
+    "reason": "Permanent caller and operation receipts enforce content equivalence independently of source provenance and workflow-dependent effect history."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:WorkItemWatch",
     "issue": 6276,
     "nearest": [

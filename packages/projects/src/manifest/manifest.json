@@ -17412,6 +17412,194 @@
         "version": "d0d7d0f9"
       },
       "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemRequest": {
+      "name": "workitemrequest",
+      "className": "WorkItemRequest",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemRequest",
+      "collection": "workitemrequests",
+      "description": "Permanent receipt for a caller-owned Work Item mutation key.",
+      "filePath": "src/models/WorkItemRequest.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "requestScope": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true
+        },
+        "digest": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true
+        },
+        "result": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_requests",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id",
+          "request_scope"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemRequest",
+      "collectionExportName": "WorkItemRequestCollection",
+      "validationRules": [
+        {
+          "field": "requestScope",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "digest",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "result",
+          "rule": "required",
+          "fieldType": "text"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_requests",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_requests\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"request_scope\" TEXT NOT NULL,\n  \"digest\" TEXT NOT NULL,\n  \"result\" TEXT NOT NULL\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "request_scope": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "digest": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "result": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_requests_tenant_id_request_scope_idx",
+            "columns": [
+              "tenant_id",
+              "request_scope"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_requests_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_requests_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "b9e3ad6e"
+      },
+      "importPath": "@happyvertical/smrt-projects"
     }
   },
   "moduleType": "smrt",

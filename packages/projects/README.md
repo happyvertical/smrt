@@ -135,6 +135,7 @@ one in a specific tenant.
 
 For the issue and pull-request split, see the [work item migration](WORK_ITEMS_MIGRATION.md).
 For reusable lane definitions and placement commands, see [work item workflows](WORK_ITEM_WORKFLOWS.md).
+For external identity, native create retries, claimable views, and Attention, see [Work Item sources](WORK_ITEMS_SOURCES.md).
 
 Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call
 `await migrateProjectBoards(db)` from `@happyvertical/smrt-projects` in the
