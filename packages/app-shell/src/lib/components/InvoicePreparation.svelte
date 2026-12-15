@@ -25,7 +25,8 @@ let {
   paper,
   backHref,
   invoices,
-  templateName,
+  template,
+  previewDefaults,
   attemptId,
 }: {
   sale: TransactionDocument;
@@ -35,7 +36,11 @@ let {
     InvoiceDraftDescription,
     'review'
   >)[];
-  templateName: string | null;
+  template: { id: string; name: string } | null;
+  previewDefaults: Pick<
+    InvoiceDraftFields,
+    'organization' | 'organizationAddress'
+  >;
   attemptId: string | null;
 } = $props();
 
@@ -49,7 +54,7 @@ const destination = $derived(
 type DraftOption = Omit<InvoiceDraftDescription, 'review'>;
 const defaults = (option: DraftOption | undefined) => ({
   counterparty: sale.header.counterparty ?? '',
-  ...option?.defaults,
+  ...(option ? option.defaults : previewDefaults),
 });
 let facts = $state<InvoiceDraftFacts & InvoiceDraftFields>(
   untrack(() => defaults(destination)),
@@ -356,9 +361,9 @@ async function editDraft() {
       {#if !destination}
       <section class="smrt-app-shell__invoice-preparation__card">
         <h2>{t(M['app_shell.invoice_preparation.keep_records'])}</h2>
-        {#if templateName}
-          <p>{t(M['app_shell.invoice_preparation.add_template'], { template: templateName })}</p>
-          <a href="/templates">{t(M['app_shell.invoice_preparation.templates'])}</a>
+        {#if template}
+          <p>{t(M['app_shell.invoice_preparation.add_template'], { template: template.name })}</p>
+          <a href={`/templates?template=${encodeURIComponent(template.id)}`}>{t(M['app_shell.invoice_preparation.templates'])}</a>
         {:else}
           <p>
             {sourceAmount

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { untrack } from 'svelte';
 import TemplatePicker from '#lib/components/TemplatePicker.svelte';
 import { addTemplate } from '#lib/ui/add-template.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
@@ -13,7 +14,10 @@ const shellT = shellI18n.t;
 const { changesApi } = $derived(
   createLocalizedChanges(shellT, shellI18n.locale),
 );
-let selected = $state<string | null>(null);
+let selected = $state(untrack(() => data.templateId));
+$effect(() => {
+  selected = data.templateId;
+});
 let busy = $state(false);
 let error = $state('');
 

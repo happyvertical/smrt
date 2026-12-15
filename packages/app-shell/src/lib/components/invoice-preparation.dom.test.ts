@@ -76,7 +76,16 @@ async function render(invoices: (typeof option)[] = [option]) {
         sale,
         invoices,
         attemptId,
-        templateName: invoices.length ? null : 'Customers and invoices (CAD)',
+        template: invoices.length
+          ? null
+          : {
+              id: 'customers-invoices-cad',
+              name: 'Customers and invoices (CAD)',
+            },
+        previewDefaults: {
+          organization: 'Live Farm LLC',
+          organizationAddress: '247 County Road',
+        },
         paper: 'letter',
         backHref: '/m/Sale/sale-1?lang=en',
       },
@@ -187,10 +196,20 @@ it('retries a failed save with the same attempt and retains the temporary previe
   await unmount(instance);
   target.remove();
   await render([]);
-  expect(target.querySelector('a[href="/templates"]')?.textContent).toBe(
-    'Open templates',
-  );
+  expect(
+    target.querySelector('a[href="/templates?template=customers-invoices-cad"]')
+      ?.textContent,
+  ).toBe('Open templates');
+  expect(
+    target.querySelector<HTMLInputElement>('#invoice-draft-from')?.value,
+  ).toBe('Live Farm LLC');
+  expect(
+    target.querySelector<HTMLTextAreaElement>('#invoice-draft-from-address')
+      ?.value,
+  ).toBe('247 County Road');
   button('Preview draft invoice').click();
   await vi.waitFor(() => expect(target.textContent).toContain('Apples'));
+  expect(target.textContent).toContain('Live Farm LLC');
+  expect(target.textContent).toContain('247 County Road');
   expect(fetch).toHaveBeenCalledTimes(2);
 });

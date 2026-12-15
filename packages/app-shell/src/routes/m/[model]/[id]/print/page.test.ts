@@ -116,9 +116,9 @@ it('prepares invoice only from an owner-authorized printable sale', async () => 
   await expect(load(event as never)).rejects.toMatchObject({ status: 404 });
   expect(service.options).not.toHaveBeenCalled();
 
-  service.options.mockResolvedValue({ invoices: [], templateName: null });
+  service.options.mockResolvedValue({ invoices: [], template: null });
   await expect(load(event as never)).resolves.toMatchObject({
-    draftInvoice: { sale, invoices: [], templateName: null },
+    draftInvoice: { sale, invoices: [], template: null },
   });
   expect(service.options).toHaveBeenCalledExactlyOnceWith(
     runtime,

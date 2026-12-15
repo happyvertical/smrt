@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { getBusinessSettings } from '../../engine/business-settings.ts';
 import { EngineError } from '../../engine/errors.ts';
 import type { AppHost } from '../../engine/index.ts';
+import { requireOwnerPrincipal } from '../../engine/principal.ts';
 import type { InvoiceDraftDescription } from '../../engine/transaction-drafts.ts';
 import { documentDrafts } from '../ui/document-drafts.ts';
 import type { TransactionDocument } from '../ui/transaction-document.ts';
@@ -9,7 +11,7 @@ import { shellTemplates } from './templates.ts';
 
 type InvoiceDraftReader = Pick<
   AppHost,
-  'def' | 'describe' | 'describeInvoiceDraft'
+  'def' | 'describe' | 'describeInvoiceDraft' | 'tenantId'
 >;
 type InvoiceDraftOption = { model: string; label: string } & Omit<
   InvoiceDraftDescription,
@@ -44,8 +46,11 @@ export async function readInvoiceDraftOptions(
   owner: Principal,
   sale: TransactionDocument,
 ) {
+  const principal = requireOwnerPrincipal(
+    authorCaller(owner, host),
+    host.tenantId,
+  );
   const description = host.describe();
-  const principal = authorCaller(owner, host);
   const money = sale.lines[0]?.unitPrice;
   const app = { ...description, mode: 'live' as const };
   const candidates = documentDrafts(app)
@@ -99,9 +104,15 @@ export async function readInvoiceDraftOptions(
         units?.scale === money?.scale
       );
     });
+  const settings =
+    invoices.length === 0 ? getBusinessSettings(host.def) : undefined;
   return {
     invoices,
+    previewDefaults: {
+      organization: settings?.values.organizationName,
+      organizationAddress: settings?.values.organizationAddress,
+    },
     attemptId: invoices.length ? randomUUID() : null,
-    templateName: installable ? (entry?.name ?? null) : null,
+    template: installable && entry ? { id: entry.id, name: entry.name } : null,
   };
 }

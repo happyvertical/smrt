@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { describeApp } from '../../engine/definition.ts';
+import { type AppDefinition, describeApp } from '../../engine/definition.ts';
 import type { InvoiceDraftDescription } from '../../engine/transaction-drafts.ts';
 import { SHIPPED_TEMPLATES } from '../templates/shipped.ts';
 import type { TransactionDocument } from '../ui/transaction-document.ts';
@@ -53,10 +53,11 @@ const current = {
   },
 } satisfies InvoiceDraftDescription;
 
-function hostWith(description: InvoiceDraftDescription) {
+function hostWith(description: InvoiceDraftDescription, definition = def) {
   return {
-    def,
-    describe: () => describeApp(def, 1),
+    tenantId: 'farm',
+    def: definition,
+    describe: () => describeApp(definition, 1),
     describeInvoiceDraft: vi.fn().mockResolvedValue(description),
   };
 }
@@ -97,4 +98,51 @@ it('withholds a revision when the authoritative sale changed between the print a
   const result = await readInvoiceDraftOptions(host, owner, sale);
   expect(result.invoices).toEqual([]);
   expect(result.attemptId).toBeNull();
+});
+
+const farmWithoutInvoice: AppDefinition = {
+  format: 1,
+  name: 'Farm',
+  recipes: [],
+  models: {},
+  businessSettings: {
+    version: 1,
+    businessId: '793e4a9b-268a-47db-9aa9-02349b489e7e',
+    revision: 1,
+    values: {
+      organizationName: 'Live Farm LLC',
+      organizationAddress: '247 County Road',
+      contactEmail: 'internal@example.test',
+      invoiceDueDays: 14,
+    },
+  },
+};
+
+it('prefills a temporary preview from approved seller details without an installed invoice template', async () => {
+  const host = hostWith(current, farmWithoutInvoice);
+  await expect(readInvoiceDraftOptions(host, owner, sale)).resolves.toEqual({
+    invoices: [],
+    attemptId: null,
+    template: {
+      id: 'customers-invoices-cad',
+      name: 'Customers and invoices (CAD)',
+    },
+    previewDefaults: {
+      organization: 'Live Farm LLC',
+      organizationAddress: '247 County Road',
+    },
+  });
+  expect(host.describeInvoiceDraft).not.toHaveBeenCalled();
+});
+
+it('rejects a foreign live host before looking up any preview defaults', async () => {
+  const host = {
+    ...hostWith(current, farmWithoutInvoice),
+    describe: vi.fn(),
+    tenantId: 'other-farm',
+  };
+  await expect(
+    readInvoiceDraftOptions(host, owner, sale),
+  ).rejects.toMatchObject({ code: 'forbidden' });
+  expect(host.describe).not.toHaveBeenCalled();
 });
