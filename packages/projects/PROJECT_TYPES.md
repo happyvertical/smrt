@@ -41,10 +41,12 @@ host-defined catalog.
 
 ## Configuration and hydration
 
-Validate the effective selection before locally creating or updating it.
-When patching a project, combine the submitted fields with the existing
-selection before validating. A caller needs the host's configuration-write
-permission before changing either field.
+A caller needs the host's configuration-write permission before changing
+either field. The model validates effective selection on save. Bind a custom
+registry around the server's writes with `withProjectTypeRegistry(tenantId,
+registry, run)` from `@happyvertical/smrt-projects`, inside the host's active
+tenant context. Pass `null` for a global project with no active tenant.
+Unbound writes use the package's default registry.
 
 ```ts
 const configuration = registry.validateSelection({
@@ -53,6 +55,10 @@ const configuration = registry.validateSelection({
 });
 ```
 
+Assign the key to `project.projectTypeKey` and set override data with
+`project.setCapabilityOverrides(configuration.capabilityOverrides)`. The
+`capabilityOverrides` model field stores nullable JSON text for generated
+CRUD. On existing projects, update only the fields the caller changed.
 The override lists `enable` and `disable` accept registered capability keys.
 They are independent of the project's `kind`. Duplicates, conflicting
 overrides, and unregistered keys are rejected on writes. Reads keep displaying
@@ -64,7 +70,7 @@ exposes no extensions.
 ## Resolve the interface and enforce access on operations
 
 Load the project through the host's project access policy first. Pass a
-request-scoped authorizer to `registry.resolve(project, permit)`. The resolver
+request-scoped authorizer to `registry.resolve(project.getProjectTypeSelection(), permit)`. The resolver
 includes a capability only when `permit` returns `true` for its permission.
 The host separately grants the permission of each tab, recipe, and operation
 before the resolver advertises it. Use the returned tabs and recipes to
@@ -80,7 +86,7 @@ const surface = createOperationSurface({
   operations,
   run,
   permit: ({ operation, context }) =>
-    registry.permitOperation(project, 'job-files', operation, ({ permission }) =>
+    registry.permitOperation(project.getProjectTypeSelection(), 'job-files', operation, ({ permission }) =>
       authorizeProjectOperation(context, project, permission),
     ),
 });

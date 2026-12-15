@@ -7,6 +7,7 @@ import {
   type SmrtSaveOptions,
   smrt,
   usesPostgresDialect,
+  ValidationError,
 } from '@happyvertical/smrt-core';
 import {
   getCurrentTenant,
@@ -15,6 +16,11 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import { hasTrackerEvidence } from '../project-board-evidence.js';
 import { assertProjectTenant } from '../project-scope.js';
+import { getProjectTypeRegistry } from '../project-type-scope.js';
+import type {
+  ProjectCapabilityOverrides,
+  ProjectTypeSelection,
+} from '../project-types.js';
 import {
   type IProject,
   type ItemFilters,
@@ -49,6 +55,8 @@ export interface ProjectOptions extends SmrtObjectOptions, LegacyBoardOptions {
   owner?: string;
   url?: string;
   kind?: ProjectKind | null;
+  projectTypeKey?: string | null;
+  capabilityOverrides?: string | null;
   tenantId?: string | null;
   parentId?: string | null;
   lifecycleState?: ProjectLifecycleState;
@@ -100,6 +108,18 @@ export class Project extends SmrtHierarchical {
   })
   kind: ProjectKind | null = null;
 
+  @field({
+    type: 'text',
+    description: 'The project type key declared by this host.',
+  })
+  projectTypeKey: string | null = null;
+
+  @field({
+    type: 'text',
+    description: 'JSON capability overrides for this project.',
+  })
+  capabilityOverrides: string | null = null;
+
   @field({ description: 'The lifecycle state of the project.' })
   lifecycleState: ProjectLifecycleState = 'draft';
 
@@ -114,6 +134,8 @@ export class Project extends SmrtHierarchical {
     this.owner = options.owner ?? '';
     this.url = options.url ?? '';
     this.kind = options.kind ?? null;
+    this.projectTypeKey = options.projectTypeKey ?? null;
+    this.capabilityOverrides = options.capabilityOverrides ?? null;
     this.tenantId = options.tenantId ?? null;
     this.parentId = options.parentId ?? null;
     this.lifecycleState = options.lifecycleState ?? 'draft';
@@ -252,6 +274,54 @@ export class Project extends SmrtHierarchical {
     this.#pendingBoard = null;
     this.#storedTenant = tenant;
     return this;
+  }
+
+  /** Return the selection for registry resolution, preserving malformed reads. */
+  getProjectTypeSelection(): ProjectTypeSelection {
+    const raw = this.capabilityOverrides;
+    let capabilityOverrides: unknown = raw;
+    if (typeof raw === 'string') {
+      try {
+        capabilityOverrides = JSON.parse(raw);
+      } catch {
+        // Leave invalid data distinguishable from an absent override.
+      }
+    } else if (raw !== null) {
+      // Direct JavaScript writes must use the serialized field format.
+      capabilityOverrides = false;
+    }
+    return { projectTypeKey: this.projectTypeKey, capabilityOverrides };
+  }
+
+  /** Set override data for validation against the host catalog on save. */
+  setCapabilityOverrides(value: ProjectCapabilityOverrides | null): void {
+    this.capabilityOverrides = value === null ? null : JSON.stringify(value);
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    const registry = getProjectTypeRegistry(this.tenantId);
+    try {
+      registry.validateSelection(this.getProjectTypeSelection());
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      // An older host may still update the project header when both raw
+      // configuration fields are unchanged. The normal revision guard still
+      // decides whether this write can replace the current row.
+      const previous =
+        this.isPersisted && this.id
+          ? await this.getCanonicalPersistedRow({
+              id: this.id,
+              tenant_id: this.tenantId,
+            })
+          : null;
+      if (
+        !previous ||
+        previous.project_type_key !== this.projectTypeKey ||
+        previous.capability_overrides !== this.capabilityOverrides
+      )
+        throw new ValidationError(error.message, 'VALIDATION_PROJECT_TYPE');
+    }
+    await super.validateBeforeSave();
   }
 
   protected override _hierarchyWhere(): Record<string, string | null> {

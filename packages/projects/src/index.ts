@@ -164,6 +164,26 @@ export type {
   ProjectQuestionStatus,
 } from './project-governance-types.js';
 export { PROJECT_QUESTION_OTHER_OPTION_ID } from './project-governance-types.js';
+export { withProjectTypeRegistry } from './project-type-scope.js';
+export {
+  createDefaultProjectTypeRegistry,
+  createProjectTypeRegistry,
+  JOB_PROJECT_TYPE,
+  PROJECT_QUESTIONS_RECIPE_ID,
+  type ProjectCapability,
+  type ProjectCapabilityOperation,
+  type ProjectCapabilityOverrides,
+  type ProjectRecipeMount,
+  type ProjectTab,
+  type ProjectType,
+  type ProjectTypeAccess,
+  type ProjectTypeConfiguration,
+  type ProjectTypeDeclarations,
+  type ProjectTypePermit,
+  type ProjectTypeRegistry,
+  type ProjectTypeSelection,
+  type ResolvedProjectType,
+} from './project-types.js';
 export { issueIncorporateFeedbackPrompt } from './prompts';
 export {
   inferProjectQuestionMediaKind,

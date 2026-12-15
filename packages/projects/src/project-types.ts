@@ -363,6 +363,8 @@ export function createProjectTypeRegistry(
   };
 }
 
+export type ProjectTypeRegistry = ReturnType<typeof createProjectTypeRegistry>;
+
 export const PROJECT_QUESTIONS_RECIPE_ID = 'projects.questions';
 
 const questions: ProjectCapability = {

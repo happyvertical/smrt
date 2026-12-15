@@ -19,6 +19,7 @@ describe('project source runtime contract', () => {
       import { ObjectRegistry } from './packages/core/dist/index.js';
       await import('./packages/projects/src/index.ts');
       for (const [name, required] of Object.entries({
+        Project: ['kind', 'projectTypeKey', 'capabilityOverrides'],
         ProjectQuestion: ['prompt', 'ownerId', 'revision'],
         ProjectDecision: ['decisionOptions', 'outcome', 'rationale'],
         ProjectGovernanceEvent: ['actorId', 'fromOwnerId', 'toOwnerId'],
@@ -51,6 +52,14 @@ describe('project source runtime contract', () => {
     const board = manifest.objects['@happyvertical/smrt-projects:ProjectBoard'];
     expect(project.fields).not.toHaveProperty('projectId');
     expect(project.fields).not.toHaveProperty('statuses');
+    expect(project.schema.columns.project_type_key).toMatchObject({
+      type: 'TEXT',
+      notNull: false,
+    });
+    expect(project.schema.columns.capability_overrides).toMatchObject({
+      type: 'TEXT',
+      notNull: false,
+    });
     expect(board.schema.columns.project_id.type).toBe('UUID');
     expect(board.schema.columns.provider_project_id.type).toBe('TEXT');
     const recipe = manifest.recipes.find(
