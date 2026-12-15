@@ -33,7 +33,13 @@ let {
 
 const i18n = useI18n();
 const { t } = i18n;
-const heading = $derived(t(M[`app_shell.transaction_print.${kind}`]));
+const heading = $derived(
+  t(
+    document?.issued && (kind === 'invoice' || kind === 'purchase-order')
+      ? M[`app_shell.transaction_print.issued-${kind}`]
+      : M[`app_shell.transaction_print.${kind}`],
+  ),
+);
 const titles = {
   sale: M['app_shell.transaction_print.sale_note'],
   order: M['app_shell.transaction_print.order_note'],

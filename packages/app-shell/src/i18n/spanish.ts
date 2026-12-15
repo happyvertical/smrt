@@ -74,6 +74,8 @@ export const spanishMessages = {
   'app_shell.transaction_print.sale': 'Resumen de venta',
   'app_shell.transaction_print.order': 'Pedido',
   'app_shell.transaction_print.invoice': 'Borrador de factura',
+  'app_shell.transaction_print.issued-invoice': 'Factura',
+  'app_shell.transaction_print.issued-purchase-order': 'Orden de compra',
   'app_shell.transaction_print.purchase-order': 'Borrador de orden de compra',
   'app_shell.transaction_print.sale_note':
     'Registro de venta · Pago sin verificar',

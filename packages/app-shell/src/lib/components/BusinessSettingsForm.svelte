@@ -184,7 +184,7 @@ function submit(event: SubmitEvent) {
     width: 100%;
   }
   .business-numbering {
-    border-block-start: 1px solid var(--smrt-color-border, currentColor);
+    border-block-start: var(--smrt-hairline);
     padding-block: var(--smrt-spacing-2, 0.5rem);
   }
   .business-settings-field {

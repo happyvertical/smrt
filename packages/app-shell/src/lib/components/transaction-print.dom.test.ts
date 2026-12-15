@@ -157,3 +157,13 @@ it('shows localized blocked reasons without exposing the partial sheet', async (
     'Tu cuenta no tiene acceso a la lista completa de partidas.',
   );
 });
+
+it.each([
+  ['invoice', 'en', 'Invoice'],
+  ['purchase-order', 'en', 'Purchase order'],
+  ['invoice', 'es', 'Factura'],
+  ['purchase-order', 'es', 'Orden de compra'],
+] as const)('names the issued %s in %s', async (kind, locale, heading) => {
+  await render({ ...fixture(), kind, issued: true }, locale);
+  expect(target.querySelector('h1')?.textContent).toBe(heading);
+});

@@ -6063,6 +6063,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Draft invoice',
     },
     {
+      key: 'app_shell.transaction_print.issued-invoice',
+      locale: 'en',
+      template: 'Invoice',
+    },
+    {
+      key: 'app_shell.transaction_print.issued-purchase-order',
+      locale: 'en',
+      template: 'Purchase order',
+    },
+    {
       key: 'app_shell.transaction_print.letter',
       locale: 'en',
       template: 'Letter',

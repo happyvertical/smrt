@@ -66,6 +66,8 @@ export const M = defineMessages({
   'app_shell.transaction_print.sale': 'Sale summary',
   'app_shell.transaction_print.order': 'Order',
   'app_shell.transaction_print.invoice': 'Draft invoice',
+  'app_shell.transaction_print.issued-invoice': 'Invoice',
+  'app_shell.transaction_print.issued-purchase-order': 'Purchase order',
   'app_shell.transaction_print.purchase-order': 'Draft purchase order',
   'app_shell.transaction_print.sale_note': 'Sale record · Payment unverified',
   'app_shell.transaction_print.order_note': 'Order record · Payment unverified',
