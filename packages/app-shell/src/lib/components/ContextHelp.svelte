@@ -235,12 +235,6 @@ function shortcuts(event: KeyboardEvent) {
     padding: var(--smrt-spacing-md);
   }
 
-  /* The phone chrome sits above the scrolling page in the shell. */
-  :global(.smrt-admin-shell[data-viewport='phone']) .smrt-context-help__panel {
-    --smrt-context-help-top: var(--smrt-admin-shell-phone-top-size);
-    --smrt-context-help-bottom: var(--smrt-admin-shell-phone-bar-track);
-  }
-
   .smrt-context-help__panel[hidden] { display: none; }
 
   header {
@@ -293,6 +287,6 @@ function shortcuts(event: KeyboardEvent) {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
   }
-  a { color: var(--smrt-app-shell-accent, var(--smrt-color-primary)); }
+  a { color: var(--smrt-color-primary); }
 }
 </style>

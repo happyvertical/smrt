@@ -195,6 +195,12 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   }
   /* Text for assistive technology only. */
+  /* Reserve the existing shell chrome tracks when placing contextual Help. */
+  .smrt-admin-shell[data-viewport='phone'] {
+    --smrt-context-help-top: var(--smrt-admin-shell-phone-top-size, 0rem);
+    --smrt-context-help-bottom: var(--smrt-admin-shell-phone-bar-track, 0rem);
+  }
+
   .smrt-app-shell__sr-only {
     position: absolute;
     inline-size: 1px;
