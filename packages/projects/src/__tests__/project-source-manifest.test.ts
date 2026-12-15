@@ -24,6 +24,11 @@ describe('project source runtime contract', () => {
         ProjectDecision: ['decisionOptions', 'outcome', 'rationale'],
         ProjectGovernanceEvent: ['actorId', 'fromOwnerId', 'toOwnerId'],
         ProjectSpecification: ['cookbook', 'revision'],
+        Workflow: ['name', 'tenantId'],
+        Lane: ['workflowId', 'wipLimit', 'allowedTransitions', 'everUsed'],
+        WorkItemType: ['name', 'tenantId'],
+        WorkItemWorkflowDefault: ['scopeKey', 'workflowId', 'workItemTypeId'],
+        WorkItemWorkflowPlacement: ['workflowId', 'laneId', 'workItemId'],
         DevelopmentRequest: ['title', 'intakeFingerprint'],
       })) {
         const fields = ObjectRegistry.getFields('@happyvertical/smrt-projects:' + name);

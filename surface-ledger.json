@@ -7161,6 +7161,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:Lane",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "A lane has a stable identity in a reusable workflow, plus editable transitions and capacity that apply to many work items."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:PreviewApproval",
     "grandfathered": true
   },
@@ -7252,6 +7262,46 @@
     "kind": "model",
     "name": "@happyvertical/smrt-projects:Repository",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemType",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "A tenant item type can be reused by both project-backed and standalone work, independently of workflow topology."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWorkflowDefault",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "A persisted default binds a reusable workflow and item type to a tenant project type or to standalone work."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWorkflowPlacement",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "This capability row holds the current lane, workflow, and type without making workflow placement the canonical work item identity."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:Workflow",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "A tenant workflow is reusable by multiple project types and standalone work, with lane authority shared across all placements."
   },
   {
     "kind": "model",

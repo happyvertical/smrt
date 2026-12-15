@@ -14574,6 +14574,1953 @@
       "abstractDeclaredApi": false,
       "displayLabelField": "title",
       "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:Lane": {
+      "name": "lane",
+      "className": "Lane",
+      "qualifiedName": "@happyvertical/smrt-projects:Lane",
+      "collection": "lanes",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workflowId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "identity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "Workflow"
+        },
+        "name": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "identity"
+          },
+          "required": true
+        },
+        "claimable": {
+          "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": false
+        },
+        "terminal": {
+          "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": false
+        },
+        "wipLimit": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "allowedTransitions": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ],
+            "default": "[]"
+          },
+          "required": false,
+          "default": "[]"
+        },
+        "isDefault": {
+          "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": false
+        },
+        "isOngoing": {
+          "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": false
+        },
+        "everUsed": {
+          "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": false
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflow_lanes",
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "tenantScoped": {
+          "mode": "required"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "Lane",
+      "collectionExportName": "LaneCollection",
+      "displayLabelField": "name",
+      "validationRules": [
+        {
+          "field": "workflowId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "name",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "claimable",
+          "rule": "required",
+          "fieldType": "boolean"
+        },
+        {
+          "field": "terminal",
+          "rule": "required",
+          "fieldType": "boolean"
+        },
+        {
+          "field": "isDefault",
+          "rule": "required",
+          "fieldType": "boolean"
+        },
+        {
+          "field": "isOngoing",
+          "rule": "required",
+          "fieldType": "boolean"
+        },
+        {
+          "field": "everUsed",
+          "rule": "required",
+          "fieldType": "boolean"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_workflow_lanes",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflow_lanes\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"workflow_id\" UUID NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"claimable\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"terminal\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"wip_limit\" INTEGER,\n  \"allowed_transitions\" TEXT DEFAULT '[]',\n  \"is_default\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"is_ongoing\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"ever_used\" BOOLEAN NOT NULL DEFAULT FALSE\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "workflow_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflows",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "name": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "claimable": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "terminal": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "wip_limit": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          },
+          "allowed_transitions": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "[]"
+          },
+          "is_default": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "is_ongoing": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "ever_used": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflow_lanes_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflow_lanes_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_workflow_lanes_workflow_id_idx",
+            "columns": [
+              "workflow_id"
+            ]
+          }
+        ],
+        "version": "41355930"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:LaneCollection": {
+      "name": "lanecollection",
+      "className": "LaneCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:LaneCollection",
+      "collection": "lanes",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepareInsert": {
+          "name": "prepareInsert",
+          "async": false,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtCreateInput<Lane>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflow_lanes",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "Lane",
+      "exportName": "LaneCollection",
+      "collectionExportName": "LaneCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:Lane",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_workflow_lanes",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflow_lanes\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"workflow_id\" UUID NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"claimable\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"terminal\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"wip_limit\" INTEGER,\n  \"allowed_transitions\" TEXT DEFAULT '[]',\n  \"is_default\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"is_ongoing\" BOOLEAN NOT NULL DEFAULT FALSE,\n  \"ever_used\" BOOLEAN NOT NULL DEFAULT FALSE\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "workflow_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflows",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "name": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "claimable": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "terminal": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "wip_limit": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          },
+          "allowed_transitions": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "[]"
+          },
+          "is_default": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "is_ongoing": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          },
+          "ever_used": {
+            "type": "BOOLEAN",
+            "notNull": true,
+            "unique": false,
+            "default": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflow_lanes_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflow_lanes_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_workflow_lanes_workflow_id_idx",
+            "columns": [
+              "workflow_id"
+            ]
+          }
+        ],
+        "version": "41355930"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemType": {
+      "name": "workitemtype",
+      "className": "WorkItemType",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemType",
+      "collection": "workitemtypes",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "name": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "identity"
+          },
+          "required": true
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_types",
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "tenantScoped": {
+          "mode": "required"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemType",
+      "collectionExportName": "WorkItemTypeCollection",
+      "displayLabelField": "name",
+      "validationRules": [
+        {
+          "field": "name",
+          "rule": "required",
+          "fieldType": "text"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_types",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_types\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"name\" TEXT NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "name": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_types_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_types_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "f720f6c5"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemTypeCollection": {
+      "name": "workitemtypecollection",
+      "className": "WorkItemTypeCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemTypeCollection",
+      "collection": "workitemtypes",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepareInsert": {
+          "name": "prepareInsert",
+          "async": false,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtCreateInput<WorkItemType>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_types",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemType",
+      "exportName": "WorkItemTypeCollection",
+      "collectionExportName": "WorkItemTypeCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemType",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_types",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_types\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"name\" TEXT NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "name": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_types_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_types_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "f720f6c5"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemWorkflowDefault": {
+      "name": "workitemworkflowdefault",
+      "className": "WorkItemWorkflowDefault",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemWorkflowDefault",
+      "collection": "workitemworkflowdefaults",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "scopeKey": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "identity"
+          },
+          "required": true
+        },
+        "workflowId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "integrity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "Workflow"
+        },
+        "workItemTypeId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "integrity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "WorkItemType"
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflow_defaults",
+        "conflictColumns": [
+          "tenant_id",
+          "scope_key"
+        ],
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemWorkflowDefault",
+      "collectionExportName": "WorkItemWorkflowDefaultCollection",
+      "validationRules": [
+        {
+          "field": "scopeKey",
+          "rule": "required",
+          "fieldType": "text"
+        },
+        {
+          "field": "workflowId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "workItemTypeId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_workflow_defaults",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflow_defaults\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"scope_key\" TEXT NOT NULL,\n  \"workflow_id\" UUID NOT NULL,\n  \"work_item_type_id\" UUID NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "scope_key": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "workflow_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflows",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "work_item_type_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_types",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflow_defaults_tenant_id_scope_key_idx",
+            "columns": [
+              "tenant_id",
+              "scope_key"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflow_defaults_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_workflow_defaults_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_workflow_defaults_workflow_id_idx",
+            "columns": [
+              "workflow_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_defaults_work_item_type_id_idx",
+            "columns": [
+              "work_item_type_id"
+            ]
+          }
+        ],
+        "version": "b6f28ce8"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemWorkflowDefaultCollection": {
+      "name": "workitemworkflowdefaultcollection",
+      "className": "WorkItemWorkflowDefaultCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemWorkflowDefaultCollection",
+      "collection": "workitemworkflowdefaults",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepareInsert": {
+          "name": "prepareInsert",
+          "async": false,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtCreateInput<WorkItemWorkflowDefault>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflow_defaults",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemWorkflowDefault",
+      "exportName": "WorkItemWorkflowDefaultCollection",
+      "collectionExportName": "WorkItemWorkflowDefaultCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemWorkflowDefault",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_workflow_defaults",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflow_defaults\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"scope_key\" TEXT NOT NULL,\n  \"workflow_id\" UUID NOT NULL,\n  \"work_item_type_id\" UUID NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "scope_key": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          },
+          "workflow_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflows",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "work_item_type_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_types",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflow_defaults_tenant_id_scope_key_idx",
+            "columns": [
+              "tenant_id",
+              "scope_key"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflow_defaults_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_workflow_defaults_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_workflow_defaults_workflow_id_idx",
+            "columns": [
+              "workflow_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_defaults_work_item_type_id_idx",
+            "columns": [
+              "work_item_type_id"
+            ]
+          }
+        ],
+        "version": "b6f28ce8"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemWorkflowPlacement": {
+      "name": "workitemworkflowplacement",
+      "className": "WorkItemWorkflowPlacement",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemWorkflowPlacement",
+      "collection": "workitemworkflowplacements",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workItemId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "identity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "WorkItem"
+        },
+        "workflowId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "integrity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "Workflow"
+        },
+        "laneId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "integrity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "Lane"
+        },
+        "workItemTypeId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onUpdate",
+              "onDelete",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "integrity",
+            "onUpdate": "NO ACTION",
+            "onDelete": "NO ACTION"
+          },
+          "required": true,
+          "related": "WorkItemType"
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflow_placements",
+        "conflictColumns": [
+          "tenant_id",
+          "work_item_id"
+        ],
+        "indexes": [
+          {
+            "name": "work_item_workflow_placement_occupancy_idx",
+            "columns": [
+              "tenantId",
+              "workflowId",
+              "laneId"
+            ]
+          }
+        ],
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemWorkflowPlacement",
+      "collectionExportName": "WorkItemWorkflowPlacementCollection",
+      "validationRules": [
+        {
+          "field": "workItemId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "workflowId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "laneId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "workItemTypeId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_workflow_placements",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflow_placements\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"workflow_id\" UUID NOT NULL,\n  \"lane_id\" UUID NOT NULL,\n  \"work_item_type_id\" UUID NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "workflow_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflows",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "lane_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflow_lanes",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "work_item_type_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_types",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflow_placements_tenant_id_work_item_id_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflow_placements_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placement_occupancy_idx",
+            "columns": [
+              "tenant_id",
+              "workflow_id",
+              "lane_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_workflow_id_idx",
+            "columns": [
+              "workflow_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_lane_id_idx",
+            "columns": [
+              "lane_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_work_item_type_id_idx",
+            "columns": [
+              "work_item_type_id"
+            ]
+          }
+        ],
+        "version": "e644101f"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemWorkflowPlacementCollection": {
+      "name": "workitemworkflowplacementcollection",
+      "className": "WorkItemWorkflowPlacementCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemWorkflowPlacementCollection",
+      "collection": "workitemworkflowplacements",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepareInsert": {
+          "name": "prepareInsert",
+          "async": false,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtCreateInput<WorkItemWorkflowPlacement>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflow_placements",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemWorkflowPlacement",
+      "exportName": "WorkItemWorkflowPlacementCollection",
+      "collectionExportName": "WorkItemWorkflowPlacementCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemWorkflowPlacement",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_workflow_placements",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflow_placements\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"workflow_id\" UUID NOT NULL,\n  \"lane_id\" UUID NOT NULL,\n  \"work_item_type_id\" UUID NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "workflow_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflows",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "lane_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_workflow_lanes",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "work_item_type_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_item_types",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflow_placements_tenant_id_work_item_id_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflow_placements_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placement_occupancy_idx",
+            "columns": [
+              "tenant_id",
+              "workflow_id",
+              "lane_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_workflow_id_idx",
+            "columns": [
+              "workflow_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_lane_id_idx",
+            "columns": [
+              "lane_id"
+            ]
+          },
+          {
+            "name": "work_item_workflow_placements_work_item_type_id_idx",
+            "columns": [
+              "work_item_type_id"
+            ]
+          }
+        ],
+        "version": "e644101f"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:Workflow": {
+      "name": "workflow",
+      "className": "Workflow",
+      "qualifiedName": "@happyvertical/smrt-projects:Workflow",
+      "collection": "workflows",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "name": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor"
+            ],
+            "required": true,
+            "requiredFor": "identity"
+          },
+          "required": true
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflows",
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "tenantScoped": {
+          "mode": "required"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "Workflow",
+      "collectionExportName": "WorkflowCollection",
+      "displayLabelField": "name",
+      "validationRules": [
+        {
+          "field": "name",
+          "rule": "required",
+          "fieldType": "text"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_workflows",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflows\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"name\" TEXT NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "name": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflows_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflows_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "d0d7d0f9"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkflowCollection": {
+      "name": "workflowcollection",
+      "className": "WorkflowCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkflowCollection",
+      "collection": "workflows",
+      "filePath": "src/workflows/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepareInsert": {
+          "name": "prepareInsert",
+          "async": false,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtCreateInput<Workflow>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_workflows",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "Workflow",
+      "exportName": "WorkflowCollection",
+      "collectionExportName": "WorkflowCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:Workflow",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_workflows",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_workflows\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"name\" TEXT NOT NULL\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "name": {
+            "type": "TEXT",
+            "notNull": true,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_workflows_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_workflows_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "d0d7d0f9"
+      },
+      "importPath": "@happyvertical/smrt-projects"
     }
   },
   "moduleType": "smrt",

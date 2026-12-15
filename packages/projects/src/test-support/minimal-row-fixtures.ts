@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { MinimalRowFixture } from '@happyvertical/smrt-vitest/minimal-row';
 import { WorkItemCollection } from '../collections/WorkItems';
+import { workflowMinimalRowFixtures } from './workflow-minimal-row-fixtures.js';
 
 const withActiveTenant: MinimalRowFixture = ({ probe }) => {
   const tenantId = randomUUID();
@@ -20,6 +21,7 @@ function withParent(inputs: Record<string, unknown> = {}): MinimalRowFixture {
 }
 
 export const minimalRowFixtures: Record<string, MinimalRowFixture> = {
+  ...workflowMinimalRowFixtures,
   '@happyvertical/smrt-projects:WorkItem': withActiveTenant,
   '@happyvertical/smrt-projects:PullRequest': withActiveTenant,
   '@happyvertical/smrt-projects:Comment': withParent(),

@@ -150,11 +150,12 @@ For ownership conditions that the model metadata cannot express, a package can
 export a `minimalRowFixtures` map from `src/test-support/minimal-row-fixtures.ts`.
 Use the tested model's qualified name as its key. The fixture receives the
 database and a `probe` callback. It may enter a tenant context, create required
-domain parents, and pass their identifiers to the callback. Each fixture must
-call the callback exactly once. The registry's create, get, list, and
-optional-default assertions still run. Keep standard registrations in the
-generated suite.
-
+domain parents, and pass their identifiers to the callback. The probe uses
+supplied IDs without creating replacement parents. Each fixture must call the
+callback exactly once. Ordinary rows still run the create, get, list, and
+optional-default assertions. For a model that declares a command write
+contract, the probe checks that the direct create attempt returns the exact
+refusal. Keep successful command writes covered by the owning service tests.
 
 The shared test loads real models and collections from the active test manifest.
 ObjectRegistry supplies the model list. Each model gets its own SQLite database
