@@ -13,13 +13,14 @@ import {
   recordLabelFields,
 } from '../../engine/record-search-contract.ts';
 import { MAX_SALE_LINES } from '../../engine/sale-posting.ts';
+import {
+  multiplyDocumentMoney,
+  type TransactionDocument,
+  type TransactionDocumentIssue,
+  type TransactionDocumentLine,
+  type TransactionMoney,
+} from '../../engine/transaction-projection.ts';
 import { modelHref } from '../ui/menu.ts';
-import type {
-  TransactionDocument,
-  TransactionDocumentIssue,
-  TransactionDocumentLine,
-  TransactionMoney,
-} from '../ui/transaction-document.ts';
 import { type AuthenticatedCaller, principalOfCaller } from './http.ts';
 
 const MAX_DOCUMENT_LINES = 500;
@@ -151,28 +152,6 @@ function boundMoney(
   )
     return;
   return money(currency, row[key]);
-}
-
-/** Quantity is the persisted decimal. Multiply its canonical decimal
- * representation by minor units and accept only an exact integer result. */
-function multiply(
-  quantity: number | undefined,
-  unitPrice: TransactionMoney | undefined,
-): TransactionMoney | undefined {
-  if (quantity === undefined || unitPrice === undefined) return;
-  const [mantissa, exponent = '0'] = String(quantity).split('e');
-  const fractionalPlaces = (mantissa.split('.')[1] ?? '').length;
-  const factor = Number(exponent) - fractionalPlaces;
-  const product =
-    BigInt(mantissa.replace('.', '')) * BigInt(unitPrice.amountMinor);
-  if (factor >= 0)
-    return {
-      ...unitPrice,
-      amountMinor: String(product * 10n ** BigInt(factor)),
-    };
-  const divisor = 10n ** BigInt(-factor);
-  if (product % divisor === 0n)
-    return { ...unitPrice, amountMinor: String(product / divisor) };
 }
 
 function documentLabel(
@@ -402,7 +381,7 @@ export async function readTransactionDocument(
       line,
       binding.lines.unitPrice,
     );
-    const calculatedAmount = multiply(quantity, unitPrice);
+    const calculatedAmount = multiplyDocumentMoney(quantity, unitPrice);
     const amount = binding.lines.amount
       ? boundMoney(currency, lineFields, line, binding.lines.amount)
       : calculatedAmount;
