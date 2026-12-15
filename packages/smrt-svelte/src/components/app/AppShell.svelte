@@ -1190,28 +1190,33 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
   {#if accountInRail}{@render accountMenuBody(true, true)}{/if}
 {/snippet}
 
+{#snippet shellVoiceButton(control: Omit<AppShellVoiceToggle, 'slot' | 'playback'>, playback: boolean)}
+  {@const unavailable = control.state === 'unavailable'}
+  {@const name = unavailable ? (control.unavailableLabel ?? control.label) : control.label}
+  <span class="smrt-app-shell-voice" data-state={control.state}>
+    <ShellIconButton
+      icon={playback
+        ? (control.state === 'on' ? 'volumeUp' : 'volumeOff')
+        : (control.state === 'on' ? 'mic' : 'micOff')}
+      pressed={unavailable ? undefined : control.state === 'on'}
+      label={name}
+      tooltip={name}
+      aria-disabled={unavailable ? 'true' : undefined}
+      onclick={(event: MouseEvent) => {
+        if (unavailable) event.preventDefault();
+        else control.onpress?.();
+      }}
+    />
+  </span>
+{/snippet}
+
 {#snippet voiceItem()}
   {#if voiceToggle}
-    {@const unavailable = voiceToggle.state === 'unavailable'}
-    {@const name = unavailable
-      ? (voiceToggle.unavailableLabel ?? voiceToggle.label)
-      : voiceToggle.label}
-    <span
-      use:target={SHELL_VOICE_ITEM_ID}
-      class="smrt-app-shell-voice"
-      data-state={voiceToggle.state}
-    >
-      <ShellIconButton
-        icon={voiceToggle.state === 'on' ? 'mic' : 'micOff'}
-        pressed={unavailable ? undefined : voiceToggle.state === 'on'}
-        label={name}
-        tooltip={name}
-        aria-disabled={unavailable ? 'true' : undefined}
-        onclick={(event: MouseEvent) => {
-          if (unavailable) event.preventDefault();
-          else voiceToggle.onpress?.();
-        }}
-      />
+    <span use:target={SHELL_VOICE_ITEM_ID} class="smrt-app-shell-voice-group">
+      {@render shellVoiceButton(voiceToggle, false)}
+      {#if voiceToggle.playback}
+        {@render shellVoiceButton(voiceToggle.playback, true)}
+      {/if}
     </span>
   {/if}
 {/snippet}
@@ -1549,6 +1554,14 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
 }
 
 @layer smrt.structure {
+  .smrt-app-shell-voice-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--smrt-spacing-xs, 0.25rem);
+  }
+  :global(.smrt-admin-shell__tenant-rail-footer) .smrt-app-shell-voice-group {
+    flex-direction: column;
+  }
   .smrt-app-shell-panel-toggle, .smrt-app-shell-voice {
     display: inline-flex;
     align-items: center;

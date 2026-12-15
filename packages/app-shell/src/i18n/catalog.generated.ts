@@ -633,7 +633,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.assistant_panel.ask_me_to_build_or_change_something',
       locale: 'en',
-      template: 'Ask me to build or change something',
+      template: 'Ask the assistant',
     },
     {
       key: 'app_shell.assistant_panel.assistant',
@@ -2692,6 +2692,28 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Assistant',
     },
     {
+      key: 'app_shell.layout.dictate_message',
+      locale: 'en',
+      template: 'Dictate message',
+    },
+    {
+      key: 'app_shell.layout.local_dictation_unavailable',
+      locale: 'en',
+      template:
+        'Dictation unavailable: no on-device recognition for this language',
+    },
+    {
+      key: 'app_shell.layout.local_playback_unavailable',
+      locale: 'en',
+      template:
+        'Speak replies unavailable: no on-device voice for this language',
+    },
+    {
+      key: 'app_shell.layout.microphone_access_denied',
+      locale: 'en',
+      template: 'Dictation unavailable: microphone access denied',
+    },
+    {
       key: 'app_shell.layout.my_app',
       locale: 'en',
       template: 'My app',
@@ -2712,20 +2734,93 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Skip to main content',
     },
     {
+      key: 'app_shell.layout.speak_replies',
+      locale: 'en',
+      template: 'Speak replies',
+    },
+    {
       key: 'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply',
       locale: 'en',
       template:
         'These changes were different when you last looked. Review them, then Apply.',
     },
     {
-      key: 'app_shell.layout.voice_mode',
+      key: 'app_shell.legacy_number.changed',
       locale: 'en',
-      template: 'Voice mode',
+      template:
+        'The record or numbering settings changed. Review the current details before trying again.',
     },
     {
-      key: 'app_shell.layout.voice_mode_is_not_available_yet',
+      key: 'app_shell.legacy_number.invalid',
       locale: 'en',
-      template: 'Voice mode is not available yet',
+      template:
+        'The confirmation could not be read. Reload the page and try again.',
+    },
+    {
+      key: 'app_shell.legacy_number.invoice',
+      locale: 'en',
+      template: 'Invoice',
+    },
+    {
+      key: 'app_shell.legacy_number.keep',
+      locale: 'en',
+      template: 'Keep as legacy reference',
+    },
+    {
+      key: 'app_shell.legacy_number.number_conflict',
+      locale: 'en',
+      template: 'This number is already reserved in the official series.',
+    },
+    {
+      key: 'app_shell.legacy_number.official_number',
+      locale: 'en',
+      template: 'Official number',
+    },
+    {
+      key: 'app_shell.legacy_number.pattern_conflict',
+      locale: 'en',
+      template: 'This reference does not match the current numbering pattern.',
+    },
+    {
+      key: 'app_shell.legacy_number.purchase_order',
+      locale: 'en',
+      template: 'Purchase order',
+    },
+    {
+      key: 'app_shell.legacy_number.reference',
+      locale: 'en',
+      template: 'Legacy reference',
+    },
+    {
+      key: 'app_shell.legacy_number.reserve',
+      locale: 'en',
+      template: 'Reserve official number',
+    },
+    {
+      key: 'app_shell.legacy_number.reserve_note',
+      locale: 'en',
+      template:
+        'Reserving this number adds it to the official series. The imported document stays unchanged.',
+    },
+    {
+      key: 'app_shell.legacy_number.series',
+      locale: 'en',
+      template: 'Official series',
+    },
+    {
+      key: 'app_shell.legacy_number.source_conflict',
+      locale: 'en',
+      template: 'This record already has a reservation in the official series.',
+    },
+    {
+      key: 'app_shell.legacy_number.source_date',
+      locale: 'en',
+      template: 'Source date',
+    },
+    {
+      key: 'app_shell.legacy_number.title',
+      locale: 'en',
+      template: 'Review legacy document number',
     },
     {
       key: 'app_shell.limit.guest_rate_detail',

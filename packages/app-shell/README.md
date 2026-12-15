@@ -213,9 +213,14 @@ tooltips, the footer controls as icons) from the chevron above the footer; the
 choice is remembered per owner, and the footer has no divider line. The boundary between chat and content is a draggable
 separator (arrow keys, double-click resets); its width and the open state are
 remembered per owner. As a plugin view (iframe, or `?embed=plugin`) there is no
-chat and no toggles: the host app is the chat. Voice mode shows as not
-available yet; nothing connects speech to the assistant.
-Owner session required on all of them (401/403); the POST is same-origin.
+chat and no toggles: the host app is the chat. The sidebar microphone
+dictates into the editable draft when the browser confirms on-device speech
+recognition for an already installed language. **Speak replies** is a separate,
+per-owner, opt-in preference on the current device. Playback uses a verified
+on-device voice for new, completed assistant replies. Opening the app or
+restoring the conversation stays silent. Each voice control explains when its
+local capability is unavailable.
+Owner session required on all assistant routes (401/403); the POST is same-origin.
 
 | Route | Body | Response |
 |---|---|---|

@@ -218,7 +218,7 @@ export const spanishMessages = {
   'app_shell.assistant_panel.send': 'Enviar',
   'app_shell.assistant_panel.stop': 'Detener',
   'app_shell.assistant_panel.ask_me_to_build_or_change_something':
-    'Pídeme que cree o cambie algo',
+    'Pregunta al asistente',
   'app_shell.assistant_panel.the_assistant_is_off':
     'El asistente está desactivado.',
   'app_shell.assistant_panel.message_the_assistant':
@@ -396,9 +396,14 @@ export const spanishMessages = {
   'app_shell.related_records.showing': 'Mostrando',
   'app_shell.layout.reconnecting_to_your_app':
     'Reconectando con tu aplicación…',
-  'app_shell.layout.voice_mode_is_not_available_yet':
-    'El modo de voz todavía no está disponible',
-  'app_shell.layout.voice_mode': 'Modo de voz',
+  'app_shell.layout.dictate_message': 'Dictar mensaje',
+  'app_shell.layout.local_dictation_unavailable':
+    'Dictado no disponible: el dispositivo no reconoce este idioma',
+  'app_shell.layout.microphone_access_denied':
+    'Dictado no disponible: se denegó el acceso al micrófono',
+  'app_shell.layout.speak_replies': 'Leer las respuestas en voz alta',
+  'app_shell.layout.local_playback_unavailable':
+    'Lectura en voz alta no disponible: el dispositivo no tiene una voz para este idioma',
   'app_shell.layout.assistant': 'Asistente',
   'app_shell.layout.skip_to_main': 'Saltar al contenido principal',
   'app_shell.layout.my_app': 'Mi aplicación',

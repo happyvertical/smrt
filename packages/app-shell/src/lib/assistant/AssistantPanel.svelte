@@ -59,6 +59,7 @@ import {
   type Item,
   type StepDefinition,
 } from './reducer.js';
+import { collectVoiceReply } from './voice.js';
 
 // The assistant's chat column, docked at the right of the page by the layout
 // (smrt-svelte's AppShell `panel`, `panelSide="end"`). `open` is the layout's state: the
@@ -70,8 +71,14 @@ let {
   changes = null,
   definition = { models: {} },
   onapply,
+  draft = $bindable(''),
+  beginVoiceReply,
+  oncancelvoice,
 }: {
   open?: boolean;
+  draft?: string;
+  beginVoiceReply?: () => ((text: string) => void) | undefined;
+  oncancelvoice?: () => void;
   owner?: OwnerProfile | null;
   /** The ONE changes state (the layout's): the reply block reads its numbers here. */
   changes?: ChangesState | null;
@@ -82,7 +89,6 @@ let {
 } = $props();
 
 let dock = $state<DockState>(initialState);
-let draft = $state('');
 let views = $state<Record<string, ApprovalView>>({});
 let log: HTMLElement | undefined = $state();
 let field: HTMLTextAreaElement | undefined = $state();
@@ -281,6 +287,9 @@ async function submit(again?: string) {
   )
     return;
   if (again === undefined) draft = '';
+  oncancelvoice?.();
+  const speak = beginVoiceReply?.();
+  const voiceReply = speak ? collectVoiceReply(speak) : undefined;
   send({ type: 'send', text });
   controller = new AbortController();
   const mine = controller;
@@ -289,10 +298,12 @@ async function submit(again?: string) {
       { message: text, threadId: dock.threadId, signal: mine.signal },
       (event) => {
         send({ type: 'event', event });
+        voiceReply?.event(event);
         if (event.type === 'approval_required') void loadViews();
         scrollDown();
       },
     );
+    if (isCurrent() && !mine.signal.aborted) voiceReply?.finish();
   } catch (error) {
     if (error instanceof UnavailableError)
       send({
@@ -331,10 +342,12 @@ async function submit(again?: string) {
 }
 
 function stop() {
+  oncancelvoice?.();
   controller?.abort();
 }
 
 function newChat() {
+  oncancelvoice?.();
   stop();
   chatEpoch += 1;
   loadedOnce = true; // a new chat is not replaced by the last thread

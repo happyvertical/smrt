@@ -32,6 +32,7 @@ import Layout from './+layout.svelte';
 
 const navigation = vi.hoisted(() => ({
   goto: vi.fn(async () => {}),
+  beforeNavigate: vi.fn<(cancel: () => void) => void>(),
   invalidate: vi.fn(async () => {}),
   invalidateAll: vi.fn(async () => {}),
 }));
@@ -162,7 +163,7 @@ const assistantToggle = () =>
   ) ?? null;
 const voiceToggle = () =>
   footer()?.querySelector<HTMLButtonElement>(
-    'button[aria-label^="Voice mode"]',
+    'button[aria-label^="Dictation unavailable"]',
   ) ?? null;
 const trigger = () =>
   q<HTMLButtonElement>('.smrt-workspace-account-menu__trigger');
@@ -244,7 +245,11 @@ describe('desktop layout', () => {
     await render();
     expect(voiceToggle()).toBeTruthy();
     expect(assistantToggle()).toBeTruthy();
-    expect(follows(voiceToggle(), assistantToggle())).toBe(true);
+    const playback =
+      footer()?.querySelector('button[aria-label^="Speak replies"]') ?? null;
+    expect(playback?.getAttribute('aria-disabled')).toBe('true');
+    expect(follows(voiceToggle(), playback)).toBe(true);
+    expect(follows(playback, assistantToggle())).toBe(true);
     expect(follows(assistantToggle(), trigger())).toBe(true);
     expect(footer()?.contains(trigger())).toBe(true);
   });
@@ -254,10 +259,89 @@ describe('desktop layout', () => {
     const voice = voiceToggle();
     expect(voice?.getAttribute('aria-disabled')).toBe('true');
     expect(voice?.getAttribute('aria-pressed')).toBeNull();
-    expect(voice?.title).toBe('Voice mode is not available yet');
+    expect(voice?.title).toContain('no on-device recognition');
     voice?.click();
     await tick();
     expect(voice?.getAttribute('aria-pressed')).toBeNull();
+  });
+
+  it('plays a new reply locally and cancels on navigation while remembering opt-in', async () => {
+    const local = { lang: 'en-US', localService: true };
+    const speech = Object.assign(new EventTarget(), {
+      getVoices: () => [local],
+      speak: vi.fn(),
+      cancel: vi.fn(),
+    });
+    vi.stubGlobal('speechSynthesis', speech);
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        constructor(readonly text: string) {}
+      },
+    );
+    const oldFetch = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://localhost').pathname;
+        const thread = { id: 'saved', title: 'Saved thread', updatedAt: '' };
+        if (url.endsWith('/threads'))
+          return Response.json({ threads: [thread] });
+        if (url.endsWith('/threads/saved'))
+          return Response.json({
+            thread,
+            messages: [
+              {
+                id: 'first',
+                seq: 1,
+                role: 'assistant',
+                content: 'Saved reply',
+              },
+            ],
+          });
+        if (url.includes('/turn'))
+          return new Response(
+            'event: turn\ndata: {"type":"text","delta":"New reply"}\n\nevent: turn\ndata: {"type":"done","stop":"complete"}\n\n',
+          );
+        return oldFetch(input, init);
+      }),
+    );
+    const speakReplies = () =>
+      q<HTMLButtonElement>('button[aria-label="Speak replies"]');
+    await render();
+    expect(speakReplies()?.getAttribute('aria-pressed')).toBe('false');
+    expect(voiceToggle()?.getAttribute('aria-disabled')).toBe('true');
+    speakReplies()?.click();
+    await tick();
+    expect(speakReplies()?.getAttribute('aria-pressed')).toBe('true');
+    await vi.waitFor(() =>
+      expect(panel()?.textContent).toContain('Saved reply'),
+    );
+    expect(speech.speak).not.toHaveBeenCalled();
+    const input = q<HTMLTextAreaElement>('#assistant-input');
+    if (!input) throw new Error('Missing assistant composer');
+    expect(input.placeholder).toBe('Ask the assistant');
+    input.value = 'A question';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    input.form?.requestSubmit();
+    await vi.waitFor(() =>
+      expect(speech.speak).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ voice: local, text: 'New reply' }),
+      ),
+    );
+
+    navigation.beforeNavigate.mock.calls.at(-1)?.[0]();
+    expect(speech.cancel).toHaveBeenCalledOnce();
+    if (!component) throw new Error('Missing mounted layout');
+    await unmount(component);
+    component = undefined;
+    await render();
+    expect(speakReplies()?.getAttribute('aria-pressed')).toBe('true');
+    await vi.waitFor(() =>
+      expect(panel()?.textContent).toContain('Saved reply'),
+    );
+    expect(speech.speak).toHaveBeenCalledOnce();
   });
 
   it('opens and closes the chat from the toggle and remembers it per owner', async () => {
@@ -403,7 +487,7 @@ describe('the sidebar collapse control', () => {
     const rail = railFooter();
     expect(rail).toBeTruthy();
     const voice = rail?.querySelector<HTMLElement>(
-      'button[aria-label^="Voice mode"]',
+      'button[aria-label^="Dictation unavailable"]',
     );
     const assistant = rail?.querySelector<HTMLElement>(
       'button[aria-label="Assistant"]',
