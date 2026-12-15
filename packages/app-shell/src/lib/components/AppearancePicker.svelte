@@ -239,7 +239,7 @@ const resolved = $derived(theme.state.resolvedScheme);
   }
   .smrt-app-shell-appearance__tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.125rem), 1fr));
     gap: var(--smrt-spacing-3);
   }
   .smrt-app-shell-appearance__tile {

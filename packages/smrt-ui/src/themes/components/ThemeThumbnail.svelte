@@ -4,7 +4,9 @@ import ThemeProvider from '../ThemeProvider.svelte';
 import type { ResolvedScheme, ThemePreset } from '../types.js';
 
 interface Props {
+  /** Candidate preset whose theme tokens style the miniature. */
   preset: ThemePreset;
+  /** Resolved light or dark scheme used to render the candidate's colours. */
   colorScheme: ResolvedScheme;
 }
 
@@ -13,7 +15,7 @@ const { preset, colorScheme }: Props = $props();
 const inlineVariables = $derived(getTheme(preset).fixedPalette || undefined);
 </script>
 
-<div aria-hidden="true" data-smrt-component="ThemeThumbnail">
+<div class="smrt-theme-thumbnail__root" aria-hidden="true" data-smrt-component="ThemeThumbnail">
   <ThemeProvider {preset} {colorScheme} {inlineVariables} scope="local" persist={false} paintSurface={false}>
     <div class="smrt-theme-thumbnail__preview">
       <div class="smrt-theme-thumbnail__sidebar" data-smrt-part="sidebar">
@@ -37,6 +39,10 @@ const inlineVariables = $derived(getTheme(preset).fixedPalette || undefined);
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-theme-thumbnail__root {
+    inline-size: min(100%, 10rem);
+    margin-inline: auto;
+  }
   .smrt-theme-thumbnail__preview {
     display: grid;
     grid-template-columns: 1fr 2.6fr;
