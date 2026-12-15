@@ -60,7 +60,7 @@ it('lists the catalog, shows what a template creates, and adds it as a checked, 
   vi.stubGlobal('fetch', send);
   component = mount(Page, {
     target: document.body,
-    props: { data: { templates } } as never,
+    props: { data: { templates, templateId: null } } as never,
   });
   await settle();
   const click = async (label: string) => {
@@ -105,7 +105,7 @@ it('shows the server’s reason inline when a template cannot be added', async (
   );
   component = mount(Page, {
     target: document.body,
-    props: { data: { templates } } as never,
+    props: { data: { templates, templateId: null } } as never,
   });
   await settle();
   const click = async (label: string) => {
@@ -120,5 +120,22 @@ it('shows the server’s reason inline when a template cannot be added', async (
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
     'already has something',
   );
+  expect(navigation.goto).not.toHaveBeenCalled();
+});
+
+it('shows the requested template for review without installing it', async () => {
+  const send = vi.fn();
+  vi.stubGlobal('fetch', send);
+  component = mount(Page, {
+    target: document.body,
+    props: { data: { templates, templateId: 'stock-suppliers' } } as never,
+  });
+
+  await settle();
+
+  expect(document.body.textContent).toContain('Stock items');
+  expect(document.body.textContent).toContain('In stock');
+  expect(document.body.textContent).toContain('Add to my app');
+  expect(send).not.toHaveBeenCalled();
   expect(navigation.goto).not.toHaveBeenCalled();
 });
