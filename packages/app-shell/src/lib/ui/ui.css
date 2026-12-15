@@ -1,9 +1,9 @@
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  /* Page-level styles for the shell's own pages. Colors and spacing come from
-  the smrt-ui tokens (light and dark follow the theme provider). */
-  .smrt-app-shell__page {
+  /* The shell's pages and the shared Settings component use the same column. */
+  .smrt-app-shell__page,
+  #smrt-admin-shell-main > [data-smrt-component='ShellSettingsPage'] {
     box-sizing: border-box;
     width: 100%;
     max-width: 64rem;
