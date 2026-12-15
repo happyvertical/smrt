@@ -1,6 +1,7 @@
 import { getProject } from '@happyvertical/projects';
 import { getModuleConfig } from '@happyvertical/smrt-config';
 import {
+  field,
   foreignKey,
   SmrtObject,
   type SmrtObjectOptions,
@@ -46,7 +47,7 @@ export interface ProjectBoardOptions extends SmrtObjectOptions {
   isDefault?: boolean;
 }
 
-/** A provider board attached to a canonical project in the same tenant. */
+/** A tracker board linked to a project. */
 @TenantScoped({ mode: 'optional' })
 @smrt({
   tableName: 'project_boards',
@@ -67,73 +68,69 @@ export class ProjectBoard extends SmrtObject {
     requiredFor: 'identity',
     onDelete: 'CASCADE',
     constraint: { engines: ['postgres', 'sqlite'] },
+    description: 'The project this board belongs to.',
   })
   projectId: string = '';
 
-  /** Opaque provider board ID (for example a GitHub GraphQL node ID). */
+  @field({
+    description: 'The identifier assigned to the board by the tracker.',
+  })
   providerProjectId: string = '';
 
-  /** Whether this is the explicitly preferred board for compatibility calls. */
+  @field({ description: 'Use this board when no specific board is chosen.' })
   isDefault: boolean = false;
 
-  /**
-   * Human-readable project number
-   */
+  @field({ description: 'The number the tracker displays for this board.' })
   projectNumber: number = 0;
 
-  /**
-   * Project title
-   */
+  @field({ description: 'The name the tracker shows for this board.' })
   title: string = '';
 
-  /**
-   * Project description
-   */
+  @field({ description: 'What the board is used for.' })
   description: string = '';
 
-  /**
-   * Project owner (organization or user)
-   */
+  @field({
+    description:
+      'The person or organization that owns the board in the tracker.',
+  })
   owner: string = '';
 
-  /**
-   * Project URL
-   */
+  @field({ description: 'A link to open the board in the tracker.' })
   url: string = '';
 
-  /**
-   * Project provider type
-   */
+  @field({ description: 'The service that hosts the board.' })
   providerType: ProjectProviderType = 'github';
 
-  /**
-   * Environment variable name or config key for token resolution
-   */
+  @field({
+    description:
+      'The name of the setting that supplies the board connection credential.',
+  })
   tokenConfigKey: string = 'GITHUB_TOKEN';
 
-  /**
-   * Available statuses (columns) in the project
-   */
+  @field({ description: 'The stages available for work on this board.' })
   statuses: ProjectStatus[] = [];
 
-  /**
-   * Custom fields defined in the project
-   */
+  @field({
+    description:
+      'Extra information the tracker records for items on this board.',
+  })
   fields: ProjectField[] = [];
 
-  /**
-   * Status field ID for GitHub Projects V2
-   */
+  @field({
+    description: 'The tracker field that determines which stage an item is in.',
+  })
   statusFieldId: string = '';
 
-  /**
-   * Maps status name to option ID (for GitHub Projects V2)
-   */
+  @field({
+    description:
+      'Pairs each displayed stage with its corresponding tracker option.',
+  })
   statusOptions: Record<string, string> = {};
 
-  /**
-   * Last sync timestamp
-   */
+  @field({
+    description:
+      'When the board information was last refreshed from the tracker.',
+  })
   lastSyncedAt: Date | null = null;
 
   /**

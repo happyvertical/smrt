@@ -675,7 +675,7 @@
     "package": "core",
     "objectRef": "@happyvertical/smrt-core:SmrtHierarchical",
     "sourcePath": "packages/core/src/hierarchical.ts",
-    "sourceSha256": "4e65749d235302f89809268a24adfcbcfa3a8b8ac7acdef4347bc0e25ed113e2",
+    "sourceSha256": "3b8da6bd9bba0fd793125e9d595b2f2b6798acf127d1fbe63775098bd18cff4d",
     "labelKey": "core.models.SmrtHierarchical.label",
     "descriptionKey": null
   },
@@ -683,7 +683,7 @@
     "package": "core",
     "objectRef": "@happyvertical/smrt-core:SmrtObject",
     "sourcePath": "packages/core/src/object.ts",
-    "sourceSha256": "2b68daa8ff0f4b98fdd600c47cf01e51e204bac9458f6241c927ed39f2f1e657",
+    "sourceSha256": "5ad85a250c0da9aaea4643a4003791c50c35addd8d50377124c0fb9ab35b301e",
     "labelKey": "core.models.SmrtObject.label",
     "descriptionKey": "core.models.SmrtObject.description"
   },
@@ -1467,9 +1467,9 @@
     "package": "projects",
     "objectRef": "@happyvertical/smrt-projects:Project",
     "sourcePath": "packages/projects/src/models/Project.ts",
-    "sourceSha256": "38d131f5b4f4d7d5d2464a275b4adee09cf301195e24b9ecdd0503dea3cbfbea",
+    "sourceSha256": "ab1c2e314f4253cfabbee2fc2f4453181f79bd9a5ae22bcd32b622c7304a50ae",
     "labelKey": "projects.models.Project.label",
-    "descriptionKey": null
+    "descriptionKey": "projects.models.Project.description"
   },
   {
     "package": "projects",
