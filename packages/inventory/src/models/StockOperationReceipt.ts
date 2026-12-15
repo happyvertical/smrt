@@ -3,10 +3,15 @@ import {
   foreignKey,
   SmrtObject,
   type SmrtObjectOptions,
+  type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { StockMovement } from './StockMovement.js';
+
+export const STOCK_OPERATION_RECEIPT_WRITE = Symbol(
+  'stock operation receipt write',
+);
 
 interface StockOperationReceiptOptions extends SmrtObjectOptions {
   tenantId?: string;
@@ -25,6 +30,8 @@ interface StockOperationReceiptOptions extends SmrtObjectOptions {
   mcp: false,
 })
 export class StockOperationReceipt extends SmrtObject {
+  #canAppend = false;
+
   @tenantId()
   tenantId?: string;
 
@@ -43,5 +50,41 @@ export class StockOperationReceipt extends SmrtObject {
     this.operationId = options.operationId ?? '';
     this.fingerprint = options.fingerprint ?? '';
     this.movementId = options.movementId ?? '';
+  }
+
+  override async save(_options?: SmrtSaveOptions): Promise<this> {
+    throw new Error('Stock operation receipts require StockService');
+  }
+
+  /** @internal Only StockService may append receipt evidence. */
+  async append(
+    capability: typeof STOCK_OPERATION_RECEIPT_WRITE,
+  ): Promise<this> {
+    if (
+      capability !== STOCK_OPERATION_RECEIPT_WRITE ||
+      (await this.isSaved())
+    ) {
+      throw new Error(
+        'Stock operation receipts can only be appended by StockService',
+      );
+    }
+    this.requireInsertOnSave();
+    this.#canAppend = true;
+    try {
+      return await super.save();
+    } finally {
+      this.#canAppend = false;
+    }
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    if (!this.#canAppend) {
+      throw new Error('Stock operation receipts require StockService');
+    }
+    await super.validateBeforeSave();
+  }
+
+  override async delete(): Promise<void> {
+    throw new Error('Stock operation receipts cannot be deleted');
   }
 }

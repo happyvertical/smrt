@@ -14,6 +14,7 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { StockOperationReceipt } from '../index.js';
 import { StockRecipe } from '../recipes.js';
 import {
   createStockService,
@@ -79,6 +80,12 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
     disableTenancy();
     await db?.close?.();
     rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it('exports the storage class for activation while guarding generic writes', async () => {
+    const receipt = new StockOperationReceipt({ db });
+    await expect(receipt.save()).rejects.toThrow('require StockService');
+    await expect(receipt.delete()).rejects.toThrow('cannot be deleted');
   });
 
   it('writes dated attribution, persists replay, and refuses changed intent', async () => {

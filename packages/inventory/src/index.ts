@@ -85,6 +85,7 @@ export {
   type StockLevelOptions,
   StockMovement,
   type StockMovementOptions,
+  StockOperationReceipt,
 } from './models/index.js';
 export { StockRecipe } from './recipes.js';
 // ─────────────────────────────────────────────────────────────────────────────
@@ -129,6 +130,7 @@ export {
   type TraceNode,
   type TraceOptions,
 } from './services/index.js';
+export { inventoryStockForms } from './stock/forms.js';
 export {
   INVENTORY_STOCK_OPERATIONS,
   type InventoryStockOperationName,

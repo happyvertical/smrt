@@ -68,7 +68,10 @@ import {
 import type { Lot } from '../models/Lot.js';
 import type { StockLevel } from '../models/StockLevel.js';
 import type { StockMovement } from '../models/StockMovement.js';
-import { StockOperationReceipt } from '../models/StockOperationReceipt.js';
+import {
+  STOCK_OPERATION_RECEIPT_WRITE,
+  StockOperationReceipt,
+} from '../models/StockOperationReceipt.js';
 import type { StockMovementReason, StockState } from '../types.js';
 import { LotMismatchError, LotNotFoundError } from './lot-errors.js';
 
@@ -199,6 +202,17 @@ export class StockTransactionRequiredError extends Error {
 
 class StockOperationReceiptCollection extends SmrtCollection<StockOperationReceipt> {
   static readonly _itemClass = StockOperationReceipt;
+
+  async append(options: {
+    id: string;
+    tenantId: string;
+    operationId: string;
+    fingerprint: string;
+    movementId: string;
+  }) {
+    const receipt = await this.createUnsaved(options);
+    await receipt.append(STOCK_OPERATION_RECEIPT_WRITE);
+  }
 }
 
 /**
@@ -709,13 +723,12 @@ export class StockService {
             operationId,
             fingerprint,
             movementId: result.movementId,
-            _insertOnly: true,
           };
-          await receipts.create({ ...receipt, id: receiptId });
+          await receipts.append({ ...receipt, id: receiptId });
           if (fulfillmentKey) {
             // A separate unique key claims the reservation even if concurrent
             // fulfillers present different operation IDs.
-            await receipts.create({ ...receipt, id: fulfillmentKey });
+            await receipts.append({ ...receipt, id: fulfillmentKey });
           }
           return result;
         } catch (error) {
