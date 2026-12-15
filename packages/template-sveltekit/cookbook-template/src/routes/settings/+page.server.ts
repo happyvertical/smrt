@@ -13,6 +13,7 @@ export const load: PageServerLoad = async (event) => {
   });
   if (!approvals.ok) throw new Error('Approvals unavailable');
   return {
+    hasNativeRecipes: !!host.recipeSurfaces,
     approvals: (await approvals.json()).approvals as AssistantApprovalView[],
     prebuilt: (await response.json()) as {
       enabled: boolean;

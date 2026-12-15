@@ -1,1 +1,49 @@
-export { loadCookbookModelPage as load } from '@happyvertical/smrt-template-sveltekit/host/server';
+import { loadCookbookModelPage } from '@happyvertical/smrt-template-sveltekit/host/server';
+import { scopeModels } from '../../../../../lib/native-operations/profile-models.js';
+import type { PageServerLoad } from './$types';
+
+const projections: Readonly<Record<string, readonly [string, string][]>> = {
+  [scopeModels.order]: [['reference', 'Sale'], ['status', 'Status'], ['totalAmount', 'Total']],
+  [scopeModels.purchaseOrder]: [['reference', 'Purchase order'], ['status', 'Status'], ['totalAmount', 'Total']],
+  [scopeModels.line]: [['description', 'Order line'], ['quantity', 'Quantity'], ['unit', 'Unit']],
+  [scopeModels.level]: [['skuId', 'Product'], ['locationId', 'Location'], ['state', 'State'], ['qty', 'Quantity']],
+  [scopeModels.movement]: [['skuId', 'Product'], ['locationId', 'Location'], ['qty', 'Change'], ['reasonCode', 'Reason'], ['fromState', 'From'], ['toState', 'To'], ['occurredAt', 'Effective date'], ['note', 'Reference or note']],
+};
+
+export const load: PageServerLoad = async (event) => {
+  const page = await loadCookbookModelPage(event);
+  if (!page.readOnly) return { ...page, protectedView: null };
+  const { host } = await import('#lib/server/smrt.js');
+  const surface = host.recipeSurfaces;
+  if (!surface) return { ...page, protectedView: null };
+  // Cooked subclasses use an application-qualified row identity. The checked
+  // navigation entry retains the package route, which selects the static view.
+  const routeModel = `@happyvertical/smrt-${event.params.pkg}:${event.params.model}`;
+  const model = Object.hasOwn(projections, routeModel) ? routeModel : page.entry.model;
+  const rows = await surface.modelRows(model, event.locals);
+  const columns = (projections[model] ?? []).filter(([field]) => rows.some((row) => Object.hasOwn(row, field)));
+  const options = new Map<string, Map<string, string>>();
+  for (const [field, model] of [['skuId', scopeModels.product], ['locationId', scopeModels.location]]) {
+    if (columns.some(([key]) => field === key)) {
+      options.set(field, new Map((await surface.references(model, event.locals)).map(({ id, label }) => [id, label])));
+    }
+  }
+  return {
+    ...page,
+    protectedView: {
+      columns: columns.map(([, label]) => label),
+      rows: rows.map((row) => ({ id: row.id, values: columns.map(([field]) => {
+        const value = String(row[field] ?? '');
+        const lookup = options.get(field);
+        if (model === scopeModels.movement && field === 'qty' && value) {
+          const direction = row.fromState && !row.toState ? '−' : row.toState && !row.fromState ? '+' : '';
+          return { text: `${direction}${value}` };
+        }
+        if (field === 'totalAmount' && value && typeof row.currency === 'string' && Number.isSafeInteger(Number(value))) {
+          return { text: value, amount: Number(value), currency: row.currency };
+        }
+        return { text: lookup ? lookup.get(value) ?? '' : value };
+      }) })),
+    },
+  };
+};

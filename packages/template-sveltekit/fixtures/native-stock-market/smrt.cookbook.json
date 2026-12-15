@@ -1,0 +1,28 @@
+{
+  "$schema": "https://smrt.happyvertical.com/schemas/cookbook/v1.json",
+  "version": 1,
+  "name": "Stock and orders",
+  "recipes": [
+    "commerce.customers",
+    "commerce.market-stock",
+    "commerce.purchase-stock",
+    "commerce.purchases",
+    "commerce.sales",
+    "commerce.vendors",
+    "inventory.stock",
+    "products.simple",
+    "profiles.identity",
+    "reports.runtime"
+  ],
+  "features": [
+    "@happyvertical/smrt-products:Sku"
+  ],
+  "policies": [],
+  "links": [
+    {
+      "id": "operations",
+      "label": "Operations",
+      "href": "/operations"
+    }
+  ]
+}

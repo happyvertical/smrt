@@ -7,6 +7,7 @@ const purchaseOrder = {
 
 const draftFields = {
   effectiveAt: date,
+  reference: { label: 'Reference', maxLength: 80 },
   currency: { label: 'Currency code' },
   'lines.skuId': {
     label: 'Product',
