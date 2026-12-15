@@ -89,8 +89,8 @@ Commerce owns the native stock binding settings reader. Use
 `normalizeCommerceStockBindingSettings` to read the saved location and SKU
 units with their existing binding identity. Review the choices with
 `validateCommerceStockBindingSettings` using the installed stock provider's
-location validator. Pass that validator to `commerceStockRecipeSurface` to
-recheck the selected location and catalog on the command's transaction.
+location validator. `commerceStockRecipeSurface` requires that validator so the command can
+recheck the selected location and catalog in its transaction.
 A valid choice names an active tenant SKU and its current tenant Product.
 SKU units come from the approved settings. Product availability can change
 independently, including when a receipt replenishes an empty product.

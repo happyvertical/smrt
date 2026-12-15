@@ -630,6 +630,8 @@ describe('Commerce order actions', () => {
         expect(transaction).not.toBe(db);
         return { id: 'approved-provider', locationId: 'native-dock', skuUnits };
       },
+      ({ tenantId, locationId }) =>
+        tenantId === principal.tenantId && locationId === 'native-dock',
     );
     const effects: string[] = [];
     const surface = await definition.create(
@@ -825,13 +827,17 @@ describe('Commerce order actions', () => {
     expect(effects).toEqual([]);
   });
 
-  it('rolls back the header, an earlier line, and attempt evidence when a later catalog lookup fails', async () => {
+  it('rolls back the header, an earlier line, and attempt evidence when a later line overflows', async () => {
     const { order, line } = await orderWithLine('sale');
     if (!(order instanceof Order)) throw new Error('Missing sale fixture');
-    const missing = crypto.randomUUID();
+    const second = await (await SkuCollection.create({ db })).create({
+      productId: line.productId,
+      code: crypto.randomUUID(),
+    });
+    if (!second.id) throw new Error('Missing second SKU fixture');
     const { surface, context, effects } = await draftSurface('sale', {
       [line.skuId]: 'kg',
-      [missing]: 'kg',
+      [second.id]: 'kg',
     });
     const contracts = await ContractCollection.create({ db });
     const lines = await ContractLineItemCollection.create({ db });
@@ -843,7 +849,7 @@ describe('Commerce order actions', () => {
       operationId: 'rollback-native-draft',
       lines: [
         { skuId: line.skuId, quantity: 1, unitPrice: 50 },
-        { skuId: missing, quantity: 1, unitPrice: 50 },
+        { skuId: second.id, quantity: 2, unitPrice: Number.MAX_SAFE_INTEGER },
       ],
     };
     await expect(
@@ -1040,6 +1046,36 @@ describe('Commerce order actions', () => {
     ).rejects.toMatchObject({ code: 'conflict' });
   });
 
+  it('refuses to start a native operation when the installed provider validator is missing', async () => {
+    const definition: ReturnType<typeof commerceStockRecipeSurface> =
+      Reflect.apply(commerceStockRecipeSurface, undefined, [
+        'commerce.market-stock',
+        async () => {
+          throw new Error('Unvalidated binding was loaded');
+        },
+      ]);
+    const surface = await definition.create(
+      {
+        database: async () => db,
+        secretMasterKey: async () => null,
+        transaction: async () => {
+          throw new Error('Unvalidated transaction was started');
+        },
+      },
+      { permit: () => true },
+    );
+    await expect(
+      surface.invoke(
+        'postMarketSale',
+        {
+          tenantId: principal.tenantId,
+          actor: { type: 'user', id: principal.actorId },
+        },
+        { contractId: 'ignored', operationId: 'must-not-start', effectiveAt },
+      ),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
   it('exposes a market recipe operation using the host-approved binding and caller custody', async () => {
     const { contractId, line } = await orderWithLine('sale', 2);
     const binding = {
@@ -1053,6 +1089,8 @@ describe('Commerce order actions', () => {
         expect(transaction).not.toBe(db);
         return binding;
       },
+      ({ tenantId, locationId }) =>
+        tenantId === principal.tenantId && locationId === binding.locationId,
     );
     const calls: CommerceRecipeStockMovement[] = [];
     const host = {

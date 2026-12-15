@@ -75,6 +75,9 @@ describe('commerce recipes (#3590)', () => {
         async () => {
           throw new Error('Cataloging routes does not load binding settings');
         },
+        () => {
+          throw new Error('Cataloging routes does not validate a location');
+        },
       );
       expect(surface.operations.map((operation) => operation.name)).toEqual(
         Object.values(offer.operations),

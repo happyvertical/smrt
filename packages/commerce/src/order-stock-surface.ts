@@ -193,7 +193,7 @@ export function commerceStockRecipeSurface(
     context: OperationContext,
     database: DatabaseInterface,
   ) => Promise<CommerceRecipeStockBinding>,
-  validateLocation?: CommerceStockLocationValidator,
+  validateLocation: CommerceStockLocationValidator,
 ): RecipeSurfaceDefinition {
   const operations = operationsByRecipe[recipeId];
   return {
@@ -210,6 +210,11 @@ export function commerceStockRecipeSurface(
         ...hooks,
         operations,
         async run(name, context, input) {
+          if (typeof validateLocation !== 'function')
+            throw new OperationError(
+              'unavailable',
+              'Commerce stock requires its installed location validator',
+            );
           if (!host.transaction)
             throw new OperationError(
               'unavailable',
@@ -237,7 +242,6 @@ export function commerceStockRecipeSurface(
                     'Commerce stock binding requires valid identities and approved SKU units',
                   );
                 if (
-                  validateLocation &&
                   !(await validateCommerceStockBindingTargets({
                     database,
                     tenantId: context.tenantId,

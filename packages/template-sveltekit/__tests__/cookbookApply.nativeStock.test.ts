@@ -47,6 +47,7 @@ import { createCookbookRuntimeExposure } from '@happyvertical/smrt-core/runtime-
 import {
   createStockService,
   inventoryStockRecipeSurface,
+  isActiveInventoryStockLocation,
   StockRecipe,
 } from '@happyvertical/smrt-inventory';
 import {
@@ -109,12 +110,16 @@ async function discovery() {
   const registered = new Map<string, RecipeSurfaceDefinition>(
     Object.values(recipes).map((id) => [
       id,
-      commerceStockRecipeSurface(id, async (context, transaction) => {
-        expect(isTransactionHandle(transaction)).toBe(true);
-        const approved = await saved(transaction, context.tenantId);
-        assert(approved, 'Commerce settings need the current owner approval');
-        return approved.settings;
-      }),
+      commerceStockRecipeSurface(
+        id,
+        async (context, transaction) => {
+          expect(isTransactionHandle(transaction)).toBe(true);
+          const approved = await saved(transaction, context.tenantId);
+          assert(approved, 'Commerce settings need the current owner approval');
+          return approved.settings;
+        },
+        isActiveInventoryStockLocation,
+      ),
     ]),
   );
   registered.set(
@@ -541,6 +546,75 @@ it('executes scanner-approved market sales and PO receipts through real package 
         },
       ]);
       const app = start(initial, data, cookbook);
+      const openingStock = await createStockService({ db: initial });
+      const approvedLocation = await openingStock.locations.get(
+        item.settings.locationId,
+      );
+      assert(approvedLocation);
+      approvedLocation.active = false;
+      await approvedLocation.save();
+      await expect(
+        app.invoke(recipes.market, 'postMarketSale', saleInput),
+      ).rejects.toMatchObject({ code: 'conflict' });
+      approvedLocation.active = true;
+      await approvedLocation.save();
+
+      const products = await ObjectRegistry.getCollection(
+        '@happyvertical/smrt-products:Product',
+        { db: initial },
+      );
+      const skus = await ObjectRegistry.getCollection(
+        '@happyvertical/smrt-products:Sku',
+        { db: initial },
+      );
+      const foreign = await withTenant({ tenantId: stranger }, async () => {
+        const location = await openingStock.locations.create({
+          code: randomUUID(),
+          name: 'Another tenant dock',
+        });
+        const product = await products.create({
+          name: 'Another tenant product',
+        });
+        assert(location.id && product.id);
+        const sku = await skus.create({
+          productId: product.id,
+          code: randomUUID(),
+        });
+        assert(sku.id);
+        return {
+          locationId: location.id,
+          productId: product.id,
+          skuId: sku.id,
+        };
+      });
+      const mismatched = await skus.create({
+        productId: foreign.productId,
+        code: randomUUID(),
+      });
+      assert(mismatched.id);
+      for (const settings of [
+        { ...item.settings, locationId: foreign.locationId },
+        { ...item.settings, skuUnits: { [foreign.skuId]: 'kg' } },
+        { ...item.settings, skuUnits: { [mismatched.id]: 'kg' } },
+      ]) {
+        await initial.query(
+          'UPDATE fixture_stock_approval SET definition = ? WHERE tenant_id = ?',
+          JSON.stringify({ ...approval, settings }),
+          tenantId,
+        );
+        await expect(
+          app.invoke(recipes.market, 'postMarketSale', saleInput),
+        ).rejects.toMatchObject({ code: 'conflict' });
+      }
+      await initial.query(
+        'UPDATE fixture_stock_approval SET definition = ? WHERE tenant_id = ?',
+        JSON.stringify(approval),
+        tenantId,
+      );
+      expect(app.completed).toEqual([]);
+      expect(await status(initial, sale.contractId)).toBe(ContractStatus.DRAFT);
+      expect(await quantities(initial, item)).toEqual([10, 0]);
+
       const mounted = await app.rest(
         recipes.market,
         'postMarketSale',
