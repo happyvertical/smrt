@@ -1,7 +1,9 @@
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
-import { withTenant } from '@happyvertical/smrt-tenancy';
+import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import { ProjectBoardCollection } from '../collections/ProjectBoards.js';
 import { ProjectIntegrationCollection } from '../collections/ProjectIntegrations.js';
 import { ProjectCollection } from '../collections/Projects.js';
+import type { ProjectBoard } from '../models/ProjectBoard.js';
 import { ProjectIntegration } from '../models/ProjectIntegration.js';
 import type { ProjectBoardMoveIntent } from '../project-board-types.js';
 import { requireActiveIntegrationCapability } from './delivery-service.js';
@@ -22,8 +24,7 @@ export interface ProjectBoardMoveResult {
  * This service intentionally exposes neither provider credentials nor the
  * provider client. It reloads the supplied server-derived integration before
  * every mutation, verifies its project binding and capability, validates the
- * requested item and status against the authoritative Project, then delegates
- * persistence to Project.updateItemStatus().
+ * requested item and status against the selected provider board.
  */
 export class ProjectBoardService {
   constructor(
@@ -53,27 +54,35 @@ export class ProjectBoardService {
       integration,
       projectId,
     );
-    const project = await this.findProject(authorized.tenantId, projectId);
-    if (!project) throw new Error('Project not found for this integration.');
-
-    const statuses = await project.getStatuses();
-    if (!statuses.some((candidate) => candidate.name === status)) {
-      throw new Error(`Project status '${status}' is not available.`);
-    }
-
-    const item = (await project.listItems()).find(
-      (candidate) => candidate.id === itemId,
+    const boards = await ProjectBoardCollection.create({
+      db: this.projects.db,
+    });
+    const tenant = { tenantId: authorized.tenantId };
+    const tenantBoard = await withTenant(tenant, () =>
+      boards.findByProviderProjectId(projectId, tenant.tenantId),
     );
-    if (!item) throw new Error('Project item not found.');
+    const board =
+      tenantBoard ?? (await boards.findGlobalByProviderProjectId(projectId));
+    if (!board) throw new Error('Project not found for this integration.');
 
-    // Reads can take long enough for a capability to be revoked. Revalidate
-    // against canonical integration state immediately before the write.
+    // Retain the pre-existing global fallback. Scope the bypass to the global
+    // board selected for this authenticated integration's exact provider ID.
+    const read = () => this.validateItem(board, itemId, status);
+    const previousStatus = tenantBoard
+      ? await withTenant(tenant, read)
+      : await withSystemContext(read);
+
+    // Provider reads can outlast a grant. Revalidate before the write.
     await this.requireAuthorizedIntegration(integration, projectId);
-    await project.updateItemStatus(itemId, status);
+    if (tenantBoard) {
+      await withTenant(tenant, () => board.updateItemStatus(itemId, status));
+    } else {
+      await withSystemContext(() => board.updateItemStatus(itemId, status));
+    }
     return {
       projectId,
       itemId,
-      previousStatus: item.status ?? null,
+      previousStatus,
       status,
     };
   }
@@ -98,16 +107,23 @@ export class ProjectBoardService {
     return active;
   }
 
-  private async findProject(tenantId: string, projectId: string) {
-    const tenantProject = (
-      await withTenant({ tenantId }, () =>
-        this.projects.list({ where: { projectId, tenantId }, limit: 1 }),
+  private async validateItem(
+    board: ProjectBoard,
+    itemId: string,
+    status: string,
+  ): Promise<string | null> {
+    if (
+      !(await board.getStatuses()).some(
+        (candidate) => candidate.name === status,
       )
-    )[0];
-    if (tenantProject) return tenantProject;
-    return (await this.projects.findGlobal()).find(
-      (candidate) => candidate.projectId === projectId,
+    ) {
+      throw new Error(`Project status '${status}' is not available.`);
+    }
+    const item = (await board.listItems()).find(
+      (candidate) => candidate.id === itemId,
     );
+    if (!item) throw new Error('Project item not found.');
+    return item.status ?? null;
   }
 }
 

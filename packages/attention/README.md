@@ -114,16 +114,31 @@ JSON has three fields.
 | --- | --- |
 | `authority` | `subject`, `grantId`, and `expiresAt` as a UTC ISO timestamp with three millisecond digits |
 | `company` | `id` and display `name` |
-| `items` | At most 500 pending rows with `sourceId`, `id`, `projectId`, `projectName`, `title`, and `href` |
+| `items` | At most 500 pending rows with `sourceId`, `id`, `title`, and `href`. Project items also include both `projectId` and `projectName`. |
 
 Source IDs start with a lowercase ASCII letter or digit and contain up to 64
 lowercase ASCII letters, digits, periods, underscores, or hyphens. Other IDs
 start with an ASCII letter or digit and contain up to 128 ASCII letters,
 digits, periods, underscores, tildes, or hyphens. Names and titles must contain
 non-whitespace text and are limited to 512 and 1,024 UTF-16 code units,
-respectively. Item identity is the combination of source, project, and item ID
-within the feed's company. Each company/project/item route must also be
-unique across sources in a single feed.
+respectively. An action destination must be unique across all sources in a
+single feed. The same item ID may appear in a different project or once in
+the company-level queue because those addresses are distinct.
+
+An opted-in producer can include any of these optional item fields.
+
+| Field | Value |
+| --- | --- |
+| `externalProjectRef` | A destination reference with `product`, `tenantId`, `projectId`, and optional `projectTypeKey`. Product and type keys follow the source ID alphabet and bounds. Tenant and project IDs follow the native ID format. |
+| `kind` | A product-defined key following the source ID alphabet and bounds |
+| `raisedAt`, `dueAt` | UTC ISO timestamps with three millisecond digits |
+| `urgency` | `low`, `normal`, `high`, or `critical` |
+
+`parseExternalProjectRef` and `externalProjectRefSchema` share the closed
+reference schema. An unknown destination type key is valid. Before grouping
+by this hint, the consumer must verify its destination product and active
+tenant, then check that the current viewer can independently read the named
+project. Use company-level or product-level grouping when any check fails.
 
 Consumers call `parseDurableAttentionFeed(decodedJson, { origin })` with the
 canonical HTTPS origin from trusted issuer configuration. The parser rejects
@@ -131,16 +146,24 @@ the entire feed with a `TypeError` if its shape, field bounds, row identity, or
 action links are invalid. Configure the same `actionPathPrefix` on both ends
 when a product uses a route other than `/app/attention/open`. The prefix is a
 leading slash followed by one or more slash-separated ID segments, up to 256
-characters including the leading slash. The action URL appends
-`/<companyId>/<projectId>/<id>` to that prefix on the configured origin and
-excludes query strings and fragments.
+characters including the leading slash. The same-origin action URL appends
+`/<companyId>/<projectId>/<id>` for a project item or `/<companyId>/<id>` for
+a projectless item. Both forms exclude query strings and fragments.
 
 Use `durableAttentionActionHref(config, coordinates)` to construct the URL and
-`parseDurableAttentionActionHref(href, config)` to recover its three native IDs.
-Both helpers return `null` for an invalid value. The feed parser validates the
+`parseDurableAttentionActionHref(href, config)` to recover its native IDs.
+The action parser accepts projectless paths only with `allowProjectless: true`
+in its config. Set that option in a handler that authorizes projectless
+items independently. Both helpers return `null` for an invalid value. The feed parser validates the
 expiry format. The consumer must verify the connection and check that it is
-still live. The host authorizes the current actor against the company,
-project, and item on every action request.
+still live. The host authorizes the current actor against the native company,
+item, and project when present on every action request.
+
+The updated parser accepts the legacy and extended item shapes and rejects
+unknown fields in either. Deploy it in the pinned consumer and mount the
+producer's projectless action handler before enabling the extended shape.
+Earlier consumers reject the full feed when new fields or projectless items
+appear.
 
 ## Svelte integration
 

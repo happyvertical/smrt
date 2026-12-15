@@ -1,5 +1,8 @@
 import type { OAuthSigningKey } from '@happyvertical/auth/server';
-import type { DURABLE_ATTENTION_SCOPE } from '@happyvertical/smrt-attention';
+import type {
+  DURABLE_ATTENTION_SCOPE,
+  DurableAttentionItem,
+} from '@happyvertical/smrt-attention';
 import type {
   SmrtOAuthAuthorizationServiceOptions,
   SmrtOAuthDurableConsentPolicy,
@@ -19,13 +22,10 @@ export interface DurableAttentionSourceScope {
   readonly permissions: readonly string[];
 }
 
-export interface DurableAttentionSourceRow {
-  readonly id: string;
+export interface DurableAttentionSourceRow
+  extends Omit<DurableAttentionItem, 'sourceId' | 'href'> {
   readonly tenantId: string;
   readonly subject: string;
-  readonly projectId: string;
-  readonly projectName: string;
-  readonly title: string;
 }
 
 export interface DurableAttentionSource {
@@ -60,6 +60,8 @@ export interface DurableAttentionProducerOptions {
   ): DurableAttentionActor | null | Promise<DurableAttentionActor | null>;
   companyName(tenantId: string): string | null | Promise<string | null>;
   readonly actionPathPrefix?: string;
+  /** Enable projectless items and optional metadata after upgrading the consumer and action routes. */
+  readonly emitExtendedFeed?: boolean;
 }
 
 export interface DurableAttentionConsentView {

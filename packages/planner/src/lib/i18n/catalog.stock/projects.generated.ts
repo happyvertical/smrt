@@ -959,6 +959,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.capabilityOverrides.description',
+      locale: 'en',
+      template: 'Features turned on or off for this project.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.capabilityOverrides.label',
+      locale: 'en',
+      template: 'Capability Overrides',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.description.description',
       locale: 'en',
       template: 'What the project is about.',
@@ -968,6 +980,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Project.description.label',
       locale: 'en',
       template: 'Description',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.externalProjectRef.description',
+      locale: 'en',
+      template: 'The matching project in another product, if linked.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.externalProjectRef.label',
+      locale: 'en',
+      template: 'External Project Ref',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -995,6 +1019,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.lifecycleState.description',
+      locale: 'en',
+      template:
+        'Whether the project is a draft, operating, paused, or archived.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.lifecycleState.label',
+      locale: 'en',
+      template: 'Lifecycle State',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.owner.description',
       locale: 'en',
       template: 'Who owns or runs the project.',
@@ -1007,6 +1044,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.parentId.description',
+      locale: 'en',
+      template: 'The larger project this project belongs to, if any.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.parentId.label',
+      locale: 'en',
+      template: 'Parent Id',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.projectId.label',
       locale: 'en',
       template: 'Project Id',
@@ -1016,6 +1065,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Project.projectNumber.label',
       locale: 'en',
       template: 'Project Number',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.projectTypeKey.description',
+      locale: 'en',
+      template: 'The project type that sets its default features.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.projectTypeKey.label',
+      locale: 'en',
+      template: 'Project Type Key',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -1094,6 +1155,215 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Project.url.label',
       locale: 'en',
       template: 'Url',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.description.description',
+      locale: 'en',
+      template: 'What the board is used for.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.description.label',
+      locale: 'en',
+      template: 'Description',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.fields.description',
+      locale: 'en',
+      template:
+        'Extra information the tracker records for items on this board.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.fields.label',
+      locale: 'en',
+      template: 'Custom fields',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.isDefault.description',
+      locale: 'en',
+      template: 'Use this board when no specific board is chosen.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.isDefault.label',
+      locale: 'en',
+      template: 'Default board',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.lastSyncedAt.description',
+      locale: 'en',
+      template:
+        'When the board information was last refreshed from the tracker.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.lastSyncedAt.label',
+      locale: 'en',
+      template: 'Last synced',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.owner.description',
+      locale: 'en',
+      template:
+        'The person or organization that owns the board in the tracker.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.owner.label',
+      locale: 'en',
+      template: 'Owner',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectId.description',
+      locale: 'en',
+      template: 'The project this board belongs to.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectId.label',
+      locale: 'en',
+      template: 'Project',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectNumber.description',
+      locale: 'en',
+      template: 'The number the tracker displays for this board.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectNumber.label',
+      locale: 'en',
+      template: 'Board number',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerProjectId.description',
+      locale: 'en',
+      template: 'The identifier assigned to the board by the tracker.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerProjectId.label',
+      locale: 'en',
+      template: 'Tracker board identifier',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.description',
+      locale: 'en',
+      template: 'The service that hosts the board.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.label',
+      locale: 'en',
+      template: 'Tracker service',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.github.label',
+      locale: 'en',
+      template: 'Github',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.jira.label',
+      locale: 'en',
+      template: 'Jira',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.linear.label',
+      locale: 'en',
+      template: 'Linear',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.zenhub.label',
+      locale: 'en',
+      template: 'Zenhub',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusFieldId.description',
+      locale: 'en',
+      template: 'The tracker field that determines which stage an item is in.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusFieldId.label',
+      locale: 'en',
+      template: 'Status field identifier',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusOptions.description',
+      locale: 'en',
+      template:
+        'Pairs each displayed stage with its corresponding tracker option.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusOptions.label',
+      locale: 'en',
+      template: 'Status mappings',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statuses.description',
+      locale: 'en',
+      template: 'The stages available for work on this board.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statuses.label',
+      locale: 'en',
+      template: 'Statuses',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.title.description',
+      locale: 'en',
+      template: 'The name the tracker shows for this board.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.title.label',
+      locale: 'en',
+      template: 'Title',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.tokenConfigKey.description',
+      locale: 'en',
+      template:
+        'The name of the setting that supplies the board connection credential.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.tokenConfigKey.label',
+      locale: 'en',
+      template: 'Connection setting',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.url.description',
+      locale: 'en',
+      template: 'A link to open the board in the tracker.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.url.label',
+      locale: 'en',
+      template: 'Board link',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -3008,6 +3278,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.models.Project.description',
+      locale: 'en',
+      template: 'A project groups work and can connect to tracker boards.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.models.Project.label',
       locale: 'en',
       template: 'Project',
@@ -3017,6 +3293,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.models.Project.plural_label',
       locale: 'en',
       template: 'Projects',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.contexts.projects.models.Project.label',
+      locale: 'en',
+      template: 'Board',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.contexts.projects.models.Project.plural_label',
+      locale: 'en',
+      template: 'Boards',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.description',
+      locale: 'en',
+      template: 'A tracker board linked to a project.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.label',
+      locale: 'en',
+      template: 'Project board',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.plural_label',
+      locale: 'en',
+      template: 'Project boards',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -5413,6 +5719,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.capabilityOverrides.description',
+      locale: 'es',
+      template: 'Funciones activadas o desactivadas para este proyecto.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.capabilityOverrides.label',
+      locale: 'es',
+      template: 'Ajustes de funciones',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.description.description',
       locale: 'es',
       template: 'De qué trata el proyecto.',
@@ -5422,6 +5740,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Project.description.label',
       locale: 'es',
       template: 'Descripción',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.externalProjectRef.description',
+      locale: 'es',
+      template:
+        'El proyecto correspondiente en otro producto, si está vinculado.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.externalProjectRef.label',
+      locale: 'es',
+      template: 'Proyecto externo',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -5450,6 +5781,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.lifecycleState.description',
+      locale: 'es',
+      template:
+        'Indica si el proyecto está en borrador, activo, en pausa o archivado.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.lifecycleState.label',
+      locale: 'es',
+      template: 'Estado del proyecto',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.owner.description',
       locale: 'es',
       template: 'Quién es responsable del proyecto o lo dirige.',
@@ -5462,6 +5806,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.fields.Project.parentId.description',
+      locale: 'es',
+      template:
+        'El proyecto más amplio al que pertenece este proyecto, si lo hay.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.parentId.label',
+      locale: 'es',
+      template: 'Proyecto principal',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.fields.Project.projectId.label',
       locale: 'es',
       template: 'ID del proyecto',
@@ -5471,6 +5828,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Project.projectNumber.label',
       locale: 'es',
       template: 'Número del proyecto',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.projectTypeKey.description',
+      locale: 'es',
+      template:
+        'El tipo de proyecto que determina sus funciones predeterminadas.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.Project.projectTypeKey.label',
+      locale: 'es',
+      template: 'Tipo de proyecto',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -5549,6 +5919,220 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.fields.Project.url.label',
       locale: 'es',
       template: 'URL',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.description.description',
+      locale: 'es',
+      template: 'Para qué se utiliza el tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.description.label',
+      locale: 'es',
+      template: 'Descripción',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.fields.description',
+      locale: 'es',
+      template:
+        'La información adicional que el servicio de seguimiento registra para los elementos de este tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.fields.label',
+      locale: 'es',
+      template: 'Campos personalizados',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.isDefault.description',
+      locale: 'es',
+      template: 'Usa este tablero cuando no se elige uno específico.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.isDefault.label',
+      locale: 'es',
+      template: 'Tablero predeterminado',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.lastSyncedAt.description',
+      locale: 'es',
+      template:
+        'Cuándo se actualizó por última vez la información del tablero desde el servicio de seguimiento.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.lastSyncedAt.label',
+      locale: 'es',
+      template: 'Última sincronización',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.owner.description',
+      locale: 'es',
+      template:
+        'La persona u organización propietaria del tablero en el servicio de seguimiento.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.owner.label',
+      locale: 'es',
+      template: 'Propietario',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectId.description',
+      locale: 'es',
+      template: 'El proyecto al que pertenece este tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectId.label',
+      locale: 'es',
+      template: 'Proyecto',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectNumber.description',
+      locale: 'es',
+      template:
+        'El número que el servicio de seguimiento muestra para este tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.projectNumber.label',
+      locale: 'es',
+      template: 'Número del tablero',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerProjectId.description',
+      locale: 'es',
+      template:
+        'El identificador que el servicio de seguimiento asigna al tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerProjectId.label',
+      locale: 'es',
+      template: 'Identificador del tablero',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.description',
+      locale: 'es',
+      template: 'El servicio que aloja el tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.label',
+      locale: 'es',
+      template: 'Servicio de seguimiento',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.github.label',
+      locale: 'es',
+      template: 'GitHub',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.jira.label',
+      locale: 'es',
+      template: 'Jira',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.linear.label',
+      locale: 'es',
+      template: 'Linear',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.providerType.values.zenhub.label',
+      locale: 'es',
+      template: 'ZenHub',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusFieldId.description',
+      locale: 'es',
+      template:
+        'El campo del servicio de seguimiento que determina la etapa de un elemento.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusFieldId.label',
+      locale: 'es',
+      template: 'Identificador del campo de estado',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusOptions.description',
+      locale: 'es',
+      template:
+        'Relaciona cada etapa visible con su opción en el servicio de seguimiento.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statusOptions.label',
+      locale: 'es',
+      template: 'Correspondencias de estados',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statuses.description',
+      locale: 'es',
+      template: 'Las etapas disponibles para el trabajo de este tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.statuses.label',
+      locale: 'es',
+      template: 'Estados',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.title.description',
+      locale: 'es',
+      template:
+        'El nombre que el servicio de seguimiento muestra para este tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.title.label',
+      locale: 'es',
+      template: 'Título',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.tokenConfigKey.description',
+      locale: 'es',
+      template:
+        'El nombre del ajuste que proporciona la credencial para conectarse al tablero.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.tokenConfigKey.label',
+      locale: 'es',
+      template: 'Ajuste de conexión',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.url.description',
+      locale: 'es',
+      template:
+        'Un enlace para abrir el tablero en el servicio de seguimiento.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.fields.ProjectBoard.url.label',
+      locale: 'es',
+      template: 'Enlace al tablero',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -7473,6 +8057,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.models.Project.description',
+      locale: 'es',
+      template:
+        'Un proyecto agrupa trabajo y puede vincularse a tableros de seguimiento.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.models.Project.label',
       locale: 'es',
       template: 'Proyecto',
@@ -7482,6 +8073,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.models.Project.plural_label',
       locale: 'es',
       template: 'Proyectos',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.contexts.projects.models.Project.label',
+      locale: 'es',
+      template: 'Tablero',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.contexts.projects.models.Project.plural_label',
+      locale: 'es',
+      template: 'Tableros',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.description',
+      locale: 'es',
+      template: 'Un tablero de seguimiento vinculado a un proyecto.',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.label',
+      locale: 'es',
+      template: 'Tablero del proyecto',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.models.ProjectBoard.plural_label',
+      locale: 'es',
+      template: 'Tableros del proyecto',
       packageName: '@happyvertical/smrt-projects',
     },
     {

@@ -442,6 +442,16 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     template: 'Status',
   },
   {
+    key: 'projects.fields.Project.capabilityOverrides.description',
+    locale: 'en',
+    template: 'Features turned on or off for this project.',
+  },
+  {
+    key: 'projects.fields.Project.capabilityOverrides.label',
+    locale: 'en',
+    template: 'Capability Overrides',
+  },
+  {
     key: 'projects.fields.Project.description.description',
     locale: 'en',
     template: 'What the project is about.',
@@ -450,6 +460,16 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Project.description.label',
     locale: 'en',
     template: 'Description',
+  },
+  {
+    key: 'projects.fields.Project.externalProjectRef.description',
+    locale: 'en',
+    template: 'The matching project in another product, if linked.',
+  },
+  {
+    key: 'projects.fields.Project.externalProjectRef.label',
+    locale: 'en',
+    template: 'External Project Ref',
   },
   {
     key: 'projects.fields.Project.fields.label',
@@ -472,6 +492,16 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     template: 'Last Synced At',
   },
   {
+    key: 'projects.fields.Project.lifecycleState.description',
+    locale: 'en',
+    template: 'Whether the project is a draft, operating, paused, or archived.',
+  },
+  {
+    key: 'projects.fields.Project.lifecycleState.label',
+    locale: 'en',
+    template: 'Lifecycle State',
+  },
+  {
     key: 'projects.fields.Project.owner.description',
     locale: 'en',
     template: 'Who owns or runs the project.',
@@ -482,6 +512,16 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     template: 'Owner',
   },
   {
+    key: 'projects.fields.Project.parentId.description',
+    locale: 'en',
+    template: 'The larger project this project belongs to, if any.',
+  },
+  {
+    key: 'projects.fields.Project.parentId.label',
+    locale: 'en',
+    template: 'Parent Id',
+  },
+  {
     key: 'projects.fields.Project.projectId.label',
     locale: 'en',
     template: 'Project Id',
@@ -490,6 +530,16 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Project.projectNumber.label',
     locale: 'en',
     template: 'Project Number',
+  },
+  {
+    key: 'projects.fields.Project.projectTypeKey.description',
+    locale: 'en',
+    template: 'The project type that sets its default features.',
+  },
+  {
+    key: 'projects.fields.Project.projectTypeKey.label',
+    locale: 'en',
+    template: 'Project Type Key',
   },
   {
     key: 'projects.fields.Project.providerType.label',
@@ -715,6 +765,158 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.ProjectGovernanceEvent.value.label',
     locale: 'en',
     template: 'Value',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.description.description',
+    locale: 'en',
+    template: 'What the board is used for.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.description.label',
+    locale: 'en',
+    template: 'Description',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.fields.description',
+    locale: 'en',
+    template: 'Extra information the tracker records for items on this board.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.fields.label',
+    locale: 'en',
+    template: 'Custom fields',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.isDefault.description',
+    locale: 'en',
+    template: 'Use this board when no specific board is chosen.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.isDefault.label',
+    locale: 'en',
+    template: 'Default board',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.lastSyncedAt.description',
+    locale: 'en',
+    template: 'When the board information was last refreshed from the tracker.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.lastSyncedAt.label',
+    locale: 'en',
+    template: 'Last synced',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.owner.description',
+    locale: 'en',
+    template: 'The person or organization that owns the board in the tracker.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.owner.label',
+    locale: 'en',
+    template: 'Owner',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectId.description',
+    locale: 'en',
+    template: 'The project this board belongs to.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectId.label',
+    locale: 'en',
+    template: 'Project',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectNumber.description',
+    locale: 'en',
+    template: 'The number the tracker displays for this board.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectNumber.label',
+    locale: 'en',
+    template: 'Board number',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerProjectId.description',
+    locale: 'en',
+    template: 'The identifier assigned to the board by the tracker.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerProjectId.label',
+    locale: 'en',
+    template: 'Tracker board identifier',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerType.description',
+    locale: 'en',
+    template: 'The service that hosts the board.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerType.label',
+    locale: 'en',
+    template: 'Tracker service',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusFieldId.description',
+    locale: 'en',
+    template: 'The tracker field that determines which stage an item is in.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusFieldId.label',
+    locale: 'en',
+    template: 'Status field identifier',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusOptions.description',
+    locale: 'en',
+    template:
+      'Pairs each displayed stage with its corresponding tracker option.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusOptions.label',
+    locale: 'en',
+    template: 'Status mappings',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statuses.description',
+    locale: 'en',
+    template: 'The stages available for work on this board.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statuses.label',
+    locale: 'en',
+    template: 'Statuses',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.title.description',
+    locale: 'en',
+    template: 'The name the tracker shows for this board.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.title.label',
+    locale: 'en',
+    template: 'Title',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.tokenConfigKey.description',
+    locale: 'en',
+    template:
+      'The name of the setting that supplies the board connection credential.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.tokenConfigKey.label',
+    locale: 'en',
+    template: 'Connection setting',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.url.description',
+    locale: 'en',
+    template: 'A link to open the board in the tracker.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.url.label',
+    locale: 'en',
+    template: 'Board link',
   },
   {
     key: 'projects.fields.ProjectIntegration.capabilities.label',

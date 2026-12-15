@@ -24,6 +24,14 @@ export {
 export { ProjectWaitingItem } from './models/ProjectWaitingItem.js';
 export * from './project-governance-types.js';
 export {
+  createProjectQuestionsAttentionSource,
+  type ProjectQuestionsAttentionProject,
+  type ProjectQuestionsAttentionRow,
+  type ProjectQuestionsAttentionScope,
+  type ProjectQuestionsAttentionSource,
+  type ProjectQuestionsAttentionSourceOptions,
+} from './questions/attention.js';
+export {
   parseProjectQuestionCommand,
   projectQuestionCliUsage,
   runProjectQuestionCommand,

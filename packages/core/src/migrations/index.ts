@@ -25,6 +25,11 @@ export type {
 export { SYSTEM_TABLE_TENANT_UUID_COLUMNS } from '../system/schema.js';
 // Backfill tracking (data corrections, not schema migrations)
 export {
+  type BackfillOnceOptions,
+  type BackfillOnceOutcome,
+  runBackfillOnceInTransaction,
+} from './backfill-once.js';
+export {
   type BackfillRecord,
   BackfillTableUnavailableError,
   BackfillTracker,

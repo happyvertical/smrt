@@ -3,6 +3,7 @@ export const modelPluralEnglishMessages: Record<string, string> = {
   'projects.models.Comment.plural_label': 'Comments',
   'projects.models.Issue.plural_label': 'Issues',
   'projects.models.Label.plural_label': 'Labels',
+  'projects.models.ProjectBoard.plural_label': 'Project boards',
   'projects.models.ProjectIntegration.plural_label': 'Project integrations',
   'projects.models.Project.plural_label': 'Projects',
   'projects.models.Repository.plural_label': 'Repositories',

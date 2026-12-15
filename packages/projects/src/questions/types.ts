@@ -1,3 +1,4 @@
+import type { ExternalProjectRef } from '@happyvertical/smrt-types';
 import type { ProjectQuestionEffectStatus } from '../models/ProjectQuestionEffect.js';
 import type {
   ProjectContextReference,
@@ -35,6 +36,7 @@ export type ProjectQuestionAction =
   | 'history'
   | 'answer'
   | 'dismiss'
+  | 'supersede'
   | 'reopen'
   | 'assign'
   | 'retry-effect';
@@ -68,6 +70,8 @@ export interface ProjectQuestionAuthorizationRequest
   waiting?: boolean;
   /** `ask`: the spend the waiting item requests, if any. */
   spend?: ProjectWaitingSpend | null;
+  /** `ask`: proposed cross-product correlation metadata. */
+  externalProjectRef?: ExternalProjectRef;
 }
 
 /**
@@ -139,6 +143,8 @@ export interface ProjectQuestionOptionInput
 export interface ProjectQuestionAskInput {
   target: ProjectQuestionTarget;
   prompt: string;
+  /** Immutable cross-product correlation metadata. */
+  externalProjectRef?: ExternalProjectRef;
   options?: ProjectQuestionOptionInput[];
   owner?: ProjectGovernanceOwner | null;
   visibility?: ProjectGovernanceVisibility;
@@ -153,6 +159,12 @@ export interface ProjectQuestionAskInput {
   };
   /** Makes a repeated ask return the first question. */
   requestKey?: string;
+}
+
+/** Stable automation identity for one execution attempt or state visit. */
+export interface ProjectQuestionAttempt {
+  cause: string;
+  attempt: string;
 }
 
 export interface ProjectQuestionAnswerCommand {
@@ -183,6 +195,7 @@ export interface ProjectQuestionRecord {
   id: string;
   target: ProjectQuestionTarget;
   prompt: string;
+  externalProjectRef?: ExternalProjectRef;
   status: ProjectQuestionStatus;
   revision: number;
   /** Includes the implicit `other` entry when there are choices. */

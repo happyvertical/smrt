@@ -709,7 +709,7 @@ describe('ProjectGovernanceService', () => {
       expectedRevision: 1,
       actor: owner,
     });
-    // Fixture represents the deployed schema before #4337, with no selection metadata.
+    // Fixture represents the deployed schema before selection and correlation metadata.
     await db.query(
       'ALTER TABLE project_questions DROP COLUMN question_options',
     );
@@ -718,6 +718,9 @@ describe('ProjectGovernanceService', () => {
     );
     await db.query(
       'ALTER TABLE project_governance_events DROP COLUMN answer_selection',
+    );
+    await db.query(
+      'ALTER TABLE project_questions DROP COLUMN external_project_ref',
     );
     const beforeQuestion = await db.query(
       'SELECT * FROM project_questions WHERE id = ?',
@@ -740,6 +743,7 @@ describe('ProjectGovernanceService', () => {
       expect(plan.statements.join(' ')).toContain('question_options');
       expect(plan.statements.join(' ')).toContain('selected_option_id');
       expect(plan.statements.join(' ')).toContain('answer_selection');
+      expect(plan.statements.join(' ')).toContain('external_project_ref');
       expect(plan.statements.join(' ')).not.toMatch(/DROP TABLE|DELETE FROM/i);
       const migrated = await migrateSmrtSchemas({
         db,
@@ -755,11 +759,16 @@ describe('ProjectGovernanceService', () => {
       'SELECT * FROM project_questions WHERE id = ?',
       question.id,
     );
-    const { question_options, selected_option_id, ...unchangedQuestion } =
-      afterQuestion.rows[0];
+    const {
+      question_options,
+      selected_option_id,
+      external_project_ref,
+      ...unchangedQuestion
+    } = afterQuestion.rows[0];
     expect(unchangedQuestion).toEqual(beforeQuestion.rows[0]);
     expect(question_options).toBe('[]');
     expect(selected_option_id).toBe('');
+    expect(external_project_ref).toBeNull();
     const afterEvents = await db.query(
       'SELECT * FROM project_governance_events WHERE meta_id = ? ORDER BY revision',
       question.id,

@@ -10,6 +10,7 @@
   "files": [
     "dist",
     "SERVICE_TIME_MIGRATION.md",
+    "PROJECT_TYPES.md",
     "CLAUDE.md",
     "AGENTS.md"
   ],
@@ -21,6 +22,10 @@
     "./ui": {
       "types": "./dist/ui.d.ts",
       "import": "./dist/ui.js"
+    },
+    "./project-types": {
+      "types": "./dist/project-types.d.ts",
+      "import": "./dist/project-types.js"
     },
     "./questions": {
       "types": "./dist/questions.d.ts",
@@ -79,6 +84,7 @@
     "@happyvertical/logger": "catalog:",
     "@happyvertical/projects": "catalog:",
     "@happyvertical/repos": "catalog:",
+    "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",

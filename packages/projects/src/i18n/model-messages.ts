@@ -3,7 +3,12 @@ export const modelEnglishMessages = {
   'projects.models.Comment.label': 'Comment',
   'projects.models.Issue.label': 'Issue',
   'projects.models.Label.label': 'Label',
+  'projects.models.Project.description':
+    'A project groups work and can connect to tracker boards.',
   'projects.models.Project.label': 'Project',
+  'projects.models.ProjectBoard.description':
+    'A tracker board linked to a project.',
+  'projects.models.ProjectBoard.label': 'Project board',
   'projects.models.ProjectIntegration.label': 'Project Integration',
   'projects.models.PullRequest.label': 'Pull Request',
   'projects.models.Repository.label': 'Repository',

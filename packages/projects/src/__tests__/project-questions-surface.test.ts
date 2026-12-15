@@ -8,6 +8,7 @@ import { getTestDatabase } from '@happyvertical/smrt-core';
 import { disableTenancy, enableTenancy } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDefaultProjectTypeRegistry } from '../project-types.js';
 import {
   parseProjectQuestionCommand,
   projectQuestionCliUsage,
@@ -25,6 +26,7 @@ import {
   type ProjectQuestionSurfaceOptions,
 } from '../questions/surface.js';
 import type {
+  ProjectQuestionAuthorizer,
   ProjectQuestionContext,
   ProjectQuestionRecord,
   ProjectQuestionsServiceOptions,
@@ -502,6 +504,163 @@ describe.each(
       waiting: 0,
     });
     expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('round-trips authorized external project correlation and denies authority or correlation changes', async () => {
+    const externalProjectRef = {
+      product: 'destination-app',
+      tenantId: intruder.tenantId,
+      projectId: randomUUID(),
+      projectTypeKey: 'future-destination-type',
+    };
+    const otherRef = { ...externalProjectRef, projectId: randomUUID() };
+    const restricted = {
+      ...alice,
+      actor: { ...alice.actor, id: randomUUID() },
+    };
+    const authorize = vi.fn<ProjectQuestionAuthorizer>(
+      ({ actor }) => actor.id !== restricted.actor.id,
+    );
+    const registry = createDefaultProjectTypeRegistry();
+    const project = { tenantId: alice.tenantId, projectTypeKey: 'job' };
+    const permit: NonNullable<ProjectQuestionSurfaceOptions['permit']> = ({
+      operation,
+      context,
+    }) =>
+      registry.permitOperation(
+        project,
+        'questions',
+        operation,
+        () => context.tenantId === project.tenantId,
+      );
+    const call = await build({ permit }, { authorize });
+    const legacy = await created(call);
+    expect(
+      (await call('get', { questionId: legacy.id })).body.question,
+    ).not.toHaveProperty('externalProjectRef');
+
+    const correlatedAsk = {
+      ...ask,
+      externalProjectRef,
+      requestKey: 'fixture-correlation',
+    };
+    const denied = await build({
+      permit: ({ operation }) =>
+        registry.permitOperation(
+          project,
+          'questions',
+          operation,
+          ({ permission }) => permission !== 'projectquestions.ask',
+        ),
+    });
+    expect(await denied('ask', correlatedAsk)).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+    });
+    const disabled = await build({
+      permit: ({ operation }) =>
+        registry.permitOperation(
+          {
+            ...project,
+            capabilityOverrides: { disable: ['questions'] },
+          },
+          'questions',
+          operation,
+          () => true,
+        ),
+    });
+    expect(await disabled('ask', correlatedAsk)).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+    });
+    expect((await call('ask', correlatedAsk, null)).ok).toBe(false);
+    authorize.mockClear();
+
+    const result = await call('ask', correlatedAsk);
+    expect(result).toMatchObject({
+      ok: true,
+      body: { question: { externalProjectRef } },
+    });
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ask', externalProjectRef }),
+    );
+    const { id } = result.body.question;
+    const byId = { questionId: id };
+
+    expect(await call('ask', correlatedAsk)).toMatchObject({
+      ok: true,
+      body: { question: { id, externalProjectRef } },
+    });
+    expect(
+      await call('ask', { ...correlatedAsk, externalProjectRef: otherRef }),
+    ).toMatchObject({
+      ok: false,
+      code: 'conflict',
+    });
+    expect(await call('get', byId, intruder)).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+    });
+    expect(await call('get', byId, restricted)).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+    });
+    const tenantWide = await build(
+      {
+        permit: ({ operation }) =>
+          registry.permitOperation(project, 'questions', operation, () => true),
+      },
+      { authorize },
+    );
+    expect(await tenantWide('get', byId, intruder)).toMatchObject({
+      ok: false,
+      code: 'not_found',
+    });
+    expect(
+      await call('ask', {
+        ...ask,
+        externalProjectRef: { product: externalProjectRef.product },
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'invalid',
+    });
+    expect(
+      await call('ask', {
+        ...ask,
+        externalProjectRef,
+        target: { ...target, tenantId: intruder.tenantId },
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'invalid',
+    });
+
+    const answerWithRef = {
+      ...inputs(id).answer,
+      externalProjectRef: otherRef,
+    };
+    if (surfaceName === 'cli') {
+      await expect(call('answer', answerWithRef)).rejects.toThrow(TypeError);
+    } else {
+      expect(await call('answer', answerWithRef)).toMatchObject({
+        ok: false,
+        code: 'invalid',
+      });
+    }
+    expect(await call('get', byId)).toMatchObject({
+      ok: true,
+      body: { question: { id, revision: 1, externalProjectRef } },
+    });
+    expect((await call('count', { target })).body.questions).toBe(2);
+    expect(onAnswer).not.toHaveBeenCalled();
+    expect(await call('answer', inputs(id).answer)).toMatchObject({
+      ok: true,
+      body: {
+        question: { id, status: 'answered', revision: 2, externalProjectRef },
+      },
+    });
+    expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 
   it('refuses invalid input, supplied authority and absent media support', async () => {

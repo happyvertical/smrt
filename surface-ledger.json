@@ -3247,6 +3247,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./project-types",
+    "issue": 6252,
+    "nearest": [
+      "@happyvertical/smrt-projects#.",
+      "@happyvertical/smrt-projects#./questions/operations"
+    ],
+    "reason": "Cookbook and Work browser clients need a pure entry for host-local project type and capability resolution. The package root registers models and the questions operation catalog covers only one capability."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./questions",
     "issue": 6017,
     "nearest": [
@@ -7163,6 +7173,16 @@
     "kind": "model",
     "name": "@happyvertical/smrt-projects:Project",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:ProjectBoard",
+    "issue": 6251,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:ProjectRepository"
+    ],
+    "reason": "A canonical project can be boardless or link multiple independent trackers with provider credentials, statuses, fields and sync state for each board."
   },
   {
     "kind": "model",
