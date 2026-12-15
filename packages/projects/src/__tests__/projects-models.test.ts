@@ -2144,6 +2144,41 @@ describe('smrt-projects models', () => {
       );
       expect(foundAgain.id).toBe(createdForgejoBoard.id);
       expect(getProject).not.toHaveBeenCalled();
+
+      // ProjectCollection.syncAll skips unsupported Forgejo boards and still syncs SDK-backed boards.
+      const mixedSyncedClient = projectClient({
+        getProject: vi.fn(async () => ({
+          title: 'Mixed Synced GitHub Board',
+          description: 'synced alongside forgejo',
+          owner: 'happyvertical',
+          url: 'https://github.com/orgs/happyvertical/projects/99',
+          statuses: [{ name: 'Todo' }],
+          fields: [],
+        })),
+      });
+      vi.mocked(getProject).mockResolvedValue(mixedSyncedClient);
+      const mixedTenant = { tenantId: 'mixed-sync-tenant' };
+      const mixedSynced = await withTenant(mixedTenant, async () => {
+        await projects.getOrCreate('mixed-forgejo-board', {
+          title: 'Mixed Forgejo Board',
+          owner: 'happyvertical',
+          providerType: 'forgejo',
+        });
+        const ghProject = await projects.create({
+          projectId: 'mixed-github-board',
+          title: 'Mixed GitHub Board',
+          owner: 'happyvertical',
+          providerType: 'github',
+          tokenConfigKey: TOKEN_KEY,
+          tenantId: mixedTenant.tenantId,
+        });
+        await ghProject.save();
+        return projects.syncAll({ force: true });
+      });
+      expect(mixedSynced.map((p) => p.projectId)).toEqual([
+        'mixed-github-board',
+      ]);
+      expect(mixedSyncedClient.getProject).toHaveBeenCalledTimes(1);
     });
 
     it('prevents post-read sync persistence into reclassified Forgejo rows, guards mid-flight Project board item reassignment, and surfaces remote IDs on post-create drift', async () => {
@@ -2848,6 +2883,17 @@ describe('smrt-projects models', () => {
         id: unsavedBoard.id as string,
       });
       expect(loadedUnsavedBoard?.title).toBe('Persisted On First Sync');
+
+      // Failed post-write afterSave hook still locks board ownership against reassignment
+      const otherOwningProject = await projects.create({
+        title: 'Other Owning Project',
+      });
+      await otherOwningProject.save();
+      unsavedBoard.projectId = otherOwningProject.id as string;
+      await expect(unsavedBoard.save()).rejects.toThrow(
+        'A project board cannot change project or tenant.',
+      );
+      unsavedBoard.projectId = owningProject.id as string;
 
       // 10. Request-scoped sync() accepts canonical owner/repository spelling returned by the provider:
       const canonicalGithubRepo = await repos.create({

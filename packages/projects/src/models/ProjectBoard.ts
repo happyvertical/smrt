@@ -493,8 +493,13 @@ export class ProjectBoard extends SmrtObject {
       // An existing board keeps its owner even when a new board uses its key.
       this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
-    await super.save(options);
-    this.captureBinding();
+    try {
+      await super.save(options);
+    } finally {
+      if (this.isPersisted && !this.#binding) {
+        this.captureBinding();
+      }
+    }
     return this;
   }
 

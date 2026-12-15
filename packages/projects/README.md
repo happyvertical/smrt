@@ -369,9 +369,11 @@ mismatch throws before environment token resolution. The client is not stored
 on models or persisted, and the previous scope is restored when the callback
 settles. Scoped clients require the repository's tenant context. A global
 binding requires the global context. Explicit `withSystemContext()`
-authorization can use either binding. Configured repository and board clients
-support context-free services. An active tenant can use its own models and
-global models.
+authorization can use either binding. Configured repository clients
+support context-free services, and an active tenant can use its own
+repositories and global repositories. Project boards enforce exact tenant
+matching (`assertProjectTenant`): an active tenant may access only its own
+boards, and global boards require explicit system context.
 
 ```typescript
 await withRepositoryClient(

@@ -143,7 +143,8 @@ export class ProjectCollection extends SmrtCollection<Project> {
     const synced: Project[] = [];
     for (const project of projects) {
       await inTrackerTenant(project.tenantId, async () => {
-        if (!(await project.getBoard())) return;
+        const board = await project.getBoard();
+        if (!board || !isSdkProjectClientProvider(board.providerType)) return;
         await project.sync(options);
         synced.push(project);
       });
