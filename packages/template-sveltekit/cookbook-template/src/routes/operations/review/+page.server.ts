@@ -2,16 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { host } from '#lib/server/smrt.js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { scopeModels } from '../../../lib/native-operations/profile-models.js';
+import { nativeSetupOperation, nativeStockSelections } from '../../../lib/server/native-recipes.js';
 import type { Actions, PageServerLoad } from './$types';
 
 const endpoint = '/api/recipes/approval';
 const setupEndpoint = '/api/recipes/setup';
-const setupLocation = { recipeId: 'inventory.stock', operation: 'setupLocation' };
-const recipes = ['commerce.market-stock', 'commerce.purchase-stock'];
-const choices = recipes.map((recipeId) => ({ recipeId, bindingId: 'stock', provider: {
-  packageName: '@happyvertical/smrt-inventory', recipeId: 'inventory.stock', offerId: 'stock', interface: '@happyvertical/smrt-inventory:stock', version: 1,
-} }));
-
 async function status(fetch: typeof globalThis.fetch) {
   const response = await fetch(endpoint);
   if (!response.ok) error(response.status);
@@ -32,6 +27,7 @@ export const load: PageServerLoad = async ({ fetch, locals }) => {
 export const actions: Actions = {
   reviewLocation: async ({ fetch, request, url }) => {
     await status(fetch);
+    if (!nativeSetupOperation) error(404);
     const form = await request.formData();
     const operationId = form.get('operationId');
     const name = form.get('name');
@@ -41,7 +37,7 @@ export const actions: Actions = {
     const response = await fetch(setupEndpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: url.origin },
-      body: JSON.stringify({ action: 'preview', ...setupLocation, input: { operationId, name } }),
+      body: JSON.stringify({ action: 'preview', ...nativeSetupOperation, input: { operationId, name } }),
     });
     if (!response.ok) return fail(response.status, { message: 'The stock location could not be reviewed.', setupOperationId: operationId });
     const preview = await response.json();
@@ -49,6 +45,7 @@ export const actions: Actions = {
   },
   approveLocation: async ({ fetch, request, url }) => {
     await status(fetch);
+    if (!nativeSetupOperation) error(404);
     const form = await request.formData();
     const revision = Number(form.get('revision'));
     const digest = form.get('digest');
@@ -59,7 +56,7 @@ export const actions: Actions = {
     const response = await fetch(setupEndpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: url.origin },
-      body: JSON.stringify({ action: 'approve', ...setupLocation, revision, digest, input }),
+      body: JSON.stringify({ action: 'approve', ...nativeSetupOperation, revision, digest, input }),
     });
     if (!response.ok) return fail(response.status, { message: 'The stock location could not be created. Check for an existing location and review it again.' });
     redirect(303, '/operations/review');
@@ -80,7 +77,8 @@ export const actions: Actions = {
       return typeof unit === 'string' && unit.trim() ? [[id, unit.trim()]] : [];
     }));
     if (!location || !Object.keys(skuUnits).length) return fail(400, { message: 'Choose a stock location and enter a unit for at least one product.' });
-    const settings = Object.fromEntries(recipes.map((recipeId) => [recipeId, { stock: { locationId, skuUnits } }]));
+    const choices = nativeStockSelections();
+    const settings = Object.fromEntries(choices.map(({ recipeId, bindingId }) => [recipeId, { [bindingId]: { locationId, skuUnits } }]));
     const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.origin }, body: JSON.stringify({ action: 'preview', choices, settings }) });
     if (!response.ok) return fail(response.status, { message: 'The installed recipes could not be reviewed with these settings.' });
     const proposed = await response.json();
@@ -111,7 +109,7 @@ export const actions: Actions = {
     try { settings = JSON.parse(String(form.get('settings'))); }
     catch { return fail(400, { message: 'Review the operations again before approving.' }); }
     if (!Number.isSafeInteger(revision) || typeof digest !== 'string') return fail(400, { message: 'Review the operations again before approving.' });
-    const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.origin }, body: JSON.stringify({ action: 'approve', revision, digest, choices, settings }) });
+    const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.origin }, body: JSON.stringify({ action: 'approve', revision, digest, choices: nativeStockSelections(), settings }) });
     if (!response.ok) return fail(response.status, { message: 'Approval could not be saved. Review the current operations again.' });
     redirect(303, '/operations');
   },

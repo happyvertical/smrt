@@ -1,3 +1,4 @@
+import { declaredSurfaceOffer } from '../cookbook-template/src/lib/native-operations/contracts.js';
 import type { HostOperationDefinition } from '@happyvertical/smrt-core/operation-surface';
 import { describe, expect, it } from 'vitest';
 import { type NativeOperationForm, approvedOperationForms, operationFormView, parseOperationForm } from '../cookbook-template/src/lib/native-operations/forms.js';
@@ -57,6 +58,17 @@ describe('native cookbook form projection', () => {
     form.set('lines.skuId', 'sku-ours');
     form.set('effectiveAt', '2026-02-30');
     expect(parseOperationForm(admitted, view, form).invalidField).toBe('Date');
+  });
+
+  it('derives the provider identity from a matching installed offer', () => {
+    const manifest = {
+      packageName: '@test/commerce', packageVersion: '2.3.4',
+      recipes: [{ id: 'draft', label: 'Draft', models: [], nav: [], requires: [], relationships: {
+        offers: [{ id: 'draft-v2', interface: '@test/commerce:orders', version: 2, operations: { create: 'draft' } }],
+      } }],
+    };
+    expect(declaredSurfaceOffer(manifest, { recipeId: 'draft', operations: [definition] })).toMatchObject({ id: 'draft-v2', version: 2 });
+    expect(() => declaredSurfaceOffer(manifest, { recipeId: 'draft', operations: [{ ...definition, name: 'unrelated' }] })).toThrow(/offer implemented/);
   });
 
   it('compiles a fixed installed profile and refuses untrusted package selectors', () => {

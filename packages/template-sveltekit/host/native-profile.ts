@@ -69,6 +69,5 @@ export function compileCookbookNativeProfile(
   return `import * as inventory from '${packages.inventory.name}';
 import * as commerce from '${packages.commerce.name}';
 import * as reports from '${packages.reports.name}';
-import { SkuCollection } from '${packages.products.name}/collections';
-export const nativeStockProfile = { inventory, commerce, reports, SkuCollection, installed: ${JSON.stringify(installed)} };`;
+export const nativeStockProfile = { inventory, commerce, reports, installed: ${JSON.stringify(installed)} };`;
 }

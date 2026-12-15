@@ -16,7 +16,7 @@ const reports = nativeReports as null | {
 const client = reports ? {
   ...reports.createRuntimeReportsHttpClient(),
   async run(reportId: string) {
-    const result = await fetch('/api/recipes/runtime-reports/run', {
+    const result = await fetch(data.runPath, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ reportId }),

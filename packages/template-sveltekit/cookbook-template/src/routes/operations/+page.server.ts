@@ -1,7 +1,7 @@
 import { host } from '#lib/server/smrt.js';
 import { error } from '@sveltejs/kit';
 import { approvedOperationForms } from '../../lib/native-operations/forms.js';
-import { nativeOperationForms } from '../../lib/server/native-recipes.js';
+import { nativeOperationForms, nativeReportRun } from '../../lib/server/native-recipes.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {
@@ -14,6 +14,6 @@ export const load: PageServerLoad = async ({ locals, fetch }) => {
       consequence: form.consequence,
       href: `/operations/${encodeURIComponent(form.recipeId)}/${encodeURIComponent(form.operation)}`,
     })),
-    reports: definitions.some(({ recipeId, operations }) => recipeId === 'reports.runtime' && operations.some(({ name }) => name === 'run')),
+    reports: definitions.some(({ recipeId, operations }) => recipeId === nativeReportRun?.recipeId && operations.some(({ name }) => name === nativeReportRun?.operation.name)),
   };
 };

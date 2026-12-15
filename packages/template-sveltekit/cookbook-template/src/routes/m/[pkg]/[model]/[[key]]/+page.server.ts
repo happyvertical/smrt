@@ -35,6 +35,9 @@ export const load: PageServerLoad = async (event) => {
       rows: rows.map((row) => ({ id: row.id, values: columns.map(([field]) => {
         const value = String(row[field] ?? '');
         const lookup = options.get(field);
+        if (model === scopeModels.movement && field === 'occurredAt' && value) {
+          return { text: value.slice(0, 10) };
+        }
         if (model === scopeModels.movement && field === 'qty' && value) {
           const direction = row.fromState && !row.toState ? '−' : row.toState && !row.fromState ? '+' : '';
           return { text: `${direction}${value}` };
