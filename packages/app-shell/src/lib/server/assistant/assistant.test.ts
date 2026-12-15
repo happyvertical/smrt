@@ -23,7 +23,7 @@ import {
   SubscriptionProviderError,
 } from './config.ts';
 import { holdForUser } from './hold.ts';
-import { call, drive, say, scripted } from './test-helpers.ts';
+import { call, drive, type Step, say, scripted } from './test-helpers.ts';
 import {
   appendMessage,
   createThread,
@@ -1123,6 +1123,104 @@ describe('bounded replies and trusted operation results', () => {
         answer,
       );
     }
+  });
+
+  it.each([
+    'get',
+    'search',
+  ] as const)('requires a write receipt after an exact name returned by %s', async (lookup) => {
+    const host = await getHost();
+    const title =
+      lookup === 'get' ? 'Open All Hours LLC' : 'Open All Night LLC';
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title,
+    });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Open All Branches LLC',
+    });
+    const first = await drive({
+      principal: h.owner,
+      text: 'Update the Open All record.',
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query: 'Open All' })),
+        () => say(''),
+      ]).model,
+    });
+    expect(first.events).toContainEqual({
+      type: 'text',
+      delta: detailQuestion,
+    });
+    const thread = await getThread(h.owner.id, first.threadId);
+    if (!thread) throw new Error('The thread could not be reopened.');
+    const claim = 'You’re all set.';
+    const lookupTool = `receiptcheck_${lookup}`;
+    const steps: Step[] = [
+      () =>
+        say(
+          '',
+          call(
+            lookupTool,
+            lookup === 'get' ? { id: record.id } : { query: title },
+          ),
+        ),
+    ];
+    if (lookup === 'search') {
+      steps.push((request) => {
+        expect(
+          JSON.parse(String(request.messages.at(-1)?.content)),
+        ).toMatchObject({
+          total: 1,
+          rows: [{ id: record.id, title }],
+        });
+        return say(
+          '',
+          call('app_runreport', {
+            report: {
+              version: 1,
+              title: 'Record count',
+              source: 'ReceiptCheck',
+              measures: [{ fn: 'count', as: 'total' }],
+            },
+          }),
+        );
+      });
+    }
+    const out = await drive({
+      principal: h.owner,
+      thread,
+      text: title,
+      model: scripted([...steps, () => say(claim)]).model,
+    });
+    const results = out.events.filter((event) => event.type === 'tool_result');
+    expect(results.map(({ name, ok }) => ({ name, ok }))).toEqual(
+      lookup === 'get'
+        ? [{ name: lookupTool, ok: true }]
+        : [
+            { name: lookupTool, ok: true },
+            { name: 'app_runreport', ok: true },
+          ],
+    );
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta: 'No record change was confirmed.',
+    });
+    expect(JSON.stringify(out.events)).not.toContain(claim);
+    expect(await viewMessages(out.threadId)).toContainEqual(
+      expect.objectContaining({
+        role: 'assistant',
+        content: 'No record change was confirmed.',
+      }),
+    );
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      claim,
+    );
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+    const saved = await host.get(
+      hostOwner(host),
+      'ReceiptCheck',
+      String(record.id),
+    );
+    expect(saved?.title).toBe(record.title);
   });
 
   it('keeps verified write receipts on direct commands', async () => {

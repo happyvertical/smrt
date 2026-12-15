@@ -19,6 +19,10 @@ import {
   toProviderToolSchema,
 } from '@happyvertical/smrt-core';
 import { toolTarget } from '../../../engine/permissions.ts';
+import {
+  displayRecordLabel,
+  type SearchRecord,
+} from '../../../engine/record-search-contract.ts';
 import type { TurnEvent, TurnStop } from '../../assistant/events.ts';
 import {
   reportPresentation,
@@ -58,6 +62,7 @@ import {
   continuesRecordClarification,
   directMutationLanguage,
   isCompletionAcknowledgment,
+  isRecordCancellation,
   noWriteAnswer,
 } from './mutation-requests.ts';
 import { assistantMode, type ModeContext, STRUCTURAL_TOOLS } from './scope.ts';
@@ -260,6 +265,7 @@ interface CallOutcome {
   reportFailure?: CatalogResponse['reportFailure'];
   transientHelp?: true;
   recordTarget?: 'known' | 'unresolved';
+  exactRecordSelection?: true;
   /** Which copy the call acted on, when a draft is open. */
   copy?: Target;
   /** The generated record result or owner approval verified the write. */
@@ -322,6 +328,43 @@ function confirmsWrite(
   );
 }
 
+function recordWithId(value: unknown): SearchRecord | undefined {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    value.id
+  )
+    return value as SearchRecord;
+}
+
+function resultRecord(
+  result: unknown,
+  search: boolean,
+  requestedId: unknown,
+): SearchRecord | undefined {
+  if (search) {
+    if (
+      result &&
+      typeof result === 'object' &&
+      'total' in result &&
+      result.total === 1 &&
+      'rows' in result &&
+      Array.isArray(result.rows) &&
+      result.rows.length === 1
+    )
+      return recordWithId(result.rows[0]);
+    return undefined;
+  }
+  const record = recordWithId(result);
+  return record && record.id === requestedId ? record : undefined;
+}
+
+function normalizeRecordSelection(value: string): string {
+  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 /**
  * The decided approvals of the thread's turns, for the turn run: an approval
  * applied, or approved and failed to apply, was approved; a denied one was
@@ -361,9 +404,14 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     content: options.text,
   });
   const priorWriteRequest = await priorRecordDetailLanguage(userMessage);
-  const mutationRequest =
-    directMutationLanguage(options.text) ??
-    (continuesRecordClarification(options.text) ? priorWriteRequest : null);
+  const directWriteRequest = directMutationLanguage(options.text);
+  const inheritedWriteRequest = continuesRecordClarification(options.text)
+    ? priorWriteRequest
+    : null;
+  const selection =
+    priorWriteRequest && !isRecordCancellation(options.text)
+      ? normalizeRecordSelection(options.text)
+      : '';
   const history: AIMessage[] = await historyFor(thread.id as string);
 
   // The system guidance is the registered prompt, layers and overrides
@@ -423,6 +471,8 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   let appLookupFailed = false;
   let appLookupSucceeded = false;
   let recordTarget: CallOutcome['recordTarget'];
+  let exactRecordSelection = false;
+  let typedReportRows: number | undefined;
   const receipts: string[] = [];
   const finish = async (stop: TurnStop): Promise<TurnStop> => {
     if (stop !== 'complete' && stop !== 'waiting' && receipts.length) {
@@ -452,7 +502,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     call: ModelToolCall,
     offered: Map<string, CatalogTool>,
     write: RecordWrite | undefined,
-    gettingRecord: boolean,
+    getModel: string | undefined,
   ): Promise<CallOutcome> => {
     emit({
       type: 'tool_call',
@@ -550,6 +600,24 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         typeof data === 'object' &&
         'alreadyPosted' in data &&
         data.alreadyPosted === true;
+      const searchModel = offered.get(call.name)?.recordSearchModel;
+      const readModel = searchModel ?? getModel;
+      const record =
+        ok && readModel
+          ? resultRecord(data, !!searchModel, args.id)
+          : undefined;
+      // Compare only an already-returned authorized record, using the same
+      // public display label as the dock. A match is a reply guard, not a receipt.
+      let selected = false;
+      if (record && readModel && selection) {
+        const host = await hostFor(scope.records);
+        const info = host.describe().models[readModel];
+        selected =
+          normalizeRecordSelection(record.id) === selection ||
+          normalizeRecordSelection(
+            displayRecordLabel(info?.fields ?? {}, record, info?.titleField),
+          ) === selection;
+      }
       return {
         ok: ok && writeVerified !== false,
         writeVerified,
@@ -557,33 +625,8 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ? { writeUnconfirmed: true as const }
           : {}),
         ...(alreadyPosted ? { alreadyPosted: true as const } : {}),
-        ...(offered.get(call.name)?.recordSearchModel
-          ? {
-              recordTarget:
-                ok &&
-                data &&
-                typeof data === 'object' &&
-                'total' in data &&
-                data.total === 1 &&
-                'rows' in data &&
-                Array.isArray(data.rows) &&
-                data.rows.length === 1
-                  ? 'known'
-                  : 'unresolved',
-            }
-          : gettingRecord
-            ? {
-                recordTarget:
-                  ok &&
-                  data &&
-                  typeof data === 'object' &&
-                  'id' in data &&
-                  typeof args.id === 'string' &&
-                  data.id === args.id
-                    ? 'known'
-                    : 'unresolved',
-              }
-            : {}),
+        ...(readModel ? { recordTarget: record ? 'known' : 'unresolved' } : {}),
+        ...(selected ? { exactRecordSelection: true as const } : {}),
         ...(transientHelp ? { transientHelp: true as const } : {}),
         summary: transientHelp
           ? 'Looked up page Help.'
@@ -858,6 +901,25 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     // the existing builder narration, whose changes still wait for review.
     const noAppTools = !kept.length && !anyToolRan;
     // A lookup helps identify the record but cannot confirm a requested write.
+    // When verified report data alone resolves an ambiguous continuation,
+    // the report adapter supplies the answer. Provider prose cannot establish
+    // either the topic switch or completion of the earlier write.
+    const reportSwitch =
+      inheritedWriteRequest &&
+      !directWriteRequest &&
+      !exactRecordSelection &&
+      typedReportRows !== undefined
+        ? inheritedWriteRequest === 'es'
+          ? `El informe devolvió ${typedReportRows} ${typedReportRows === 1 ? 'fila' : 'filas'}.`
+          : `The report returned ${typedReportRows} ${typedReportRows === 1 ? 'row' : 'rows'}.`
+        : undefined;
+    const mutationRequest =
+      directWriteRequest ??
+      (exactRecordSelection
+        ? priorWriteRequest
+        : reportSwitch
+          ? null
+          : inheritedWriteRequest);
     const unconfirmedWrite =
       mutationRequest ??
       completedWriteClaim(safeAnswer, !appLookupSucceeded) ??
@@ -891,7 +953,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
             : noWriteAnswer(unconfirmedWrite, clarification)
           : appLookupFailed && !appLookupSucceeded
             ? 'The app lookup did not return a verified result.'
-            : safeAnswer;
+            : (reportSwitch ?? safeAnswer);
     if (noAppTools) emit({ type: 'no_app_tools' });
     if (content) {
       const deltas =
@@ -925,7 +987,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       const dispatch = { ...call, id: `${userMessage.id}:${step}:${index}` };
       const tool = offered.get(call.name);
       let write: RecordWrite | undefined;
-      let gettingRecord = false;
+      let getModel: string | undefined;
       if (
         tool?.side === 'shell' &&
         (tool.name === 'app_postsale' || tool.name === 'app_createpostedsale')
@@ -936,11 +998,12 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         tool?.side === 'app' &&
         !tool.recordSearchModel &&
         (/_(create|update|delete)$/.test(call.name) ||
-          (mutationRequest && call.name.endsWith('_get')))
+          ((directWriteRequest || priorWriteRequest) &&
+            call.name.endsWith('_get')))
       ) {
         const host = await hostFor(mode.scope.records);
         const target = toolTarget(host.def, call.name);
-        gettingRecord = target?.action === 'get';
+        if (target?.action === 'get') getModel = target.model;
         if (
           target &&
           (target.action === 'create' ||
@@ -963,12 +1026,15 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         stop = 'aborted';
         outcome = refuse('Not run: the turn was stopped.');
       } else {
-        outcome = await execute(dispatch, offered, write, gettingRecord);
+        outcome = await execute(dispatch, offered, write, getModel);
         stop = outcome.stop;
       }
       if (write) receipts.push(writeReceipt(write, outcome));
-      if (tool?.recordSearchModel || gettingRecord)
+      if (tool?.recordSearchModel || getModel)
         recordTarget = outcome.recordTarget ?? 'unresolved';
+      exactRecordSelection ||= outcome.exactRecordSelection === true;
+      if (outcome.ok && outcome.report)
+        typedReportRows = outcome.report.result.rowCount;
       if (
         tool?.name === 'app_runreport' ||
         tool?.recordSearchModel ||

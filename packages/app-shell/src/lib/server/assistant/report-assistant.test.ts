@@ -28,6 +28,11 @@ beforeAll(async () => {
     summary: 'Made the report Sales by month',
   });
   await applyWaiting(h.owner);
+  const created = await callTool(h.owner, 'sale_create', {
+    eventDate: '2025-03-14T23:59:59Z',
+    amount: 1000,
+  });
+  expect(created.isError).not.toBe(true);
 });
 afterAll(async () => {
   await h.close();
@@ -214,6 +219,76 @@ it('advertises typed single-day bounds and returns only the matching total', asy
       expect.objectContaining({ role: 'assistant', content: expected }),
     );
   }
+});
+
+it.each([
+  ['Sales for March totaled $10.00.', 'The report returned 1 row.'],
+  ['You’re all set.', 'The report returned 1 row.'],
+  ['I updated the sales record.', 'No record change was confirmed.'],
+])('uses a verified report for a bare new report request (%s)', async (providerReply, expected) => {
+  const pending = await drive({
+    principal: h.owner,
+    text: 'Update the sale record.',
+    model: scripted([() => say('Which sale?')]).model,
+  });
+  const thread = await getThread(h.owner.id, pending.threadId);
+  if (!thread) throw new Error('The report thread could not be reopened.');
+  const reportTitle =
+    providerReply === 'You’re all set.'
+      ? 'I finished updating the sale.'
+      : 'March sales';
+  const out = await drive({
+    principal: h.owner,
+    thread,
+    text: 'Calculate March sales',
+    model: scripted([
+      () =>
+        say(
+          '',
+          call('app_runreport', {
+            report: {
+              version: 1,
+              title: reportTitle,
+              source: 'Sale',
+              measures: [{ fn: 'sum', field: 'amount', as: 'total' }],
+              filters: [
+                {
+                  field: 'eventDate',
+                  op: 'gte',
+                  value: '2025-03-01T00:00:00Z',
+                },
+                { field: 'eventDate', op: 'lt', value: '2025-04-01T00:00:00Z' },
+              ],
+            },
+          }),
+        ),
+      () => say(providerReply),
+    ]).model,
+  });
+  expect(
+    out.events.find((event) => event.type === 'tool_result'),
+  ).toMatchObject({
+    ok: true,
+    report: {
+      result: {
+        rows: [{ total: 1000 }],
+      },
+    },
+  });
+  expect(out.events).toContainEqual({ type: 'text', delta: expected });
+  const messages = await viewMessages(out.threadId);
+  expect(messages).toContainEqual(
+    expect.objectContaining({ role: 'assistant', content: expected }),
+  );
+  if (reportTitle !== 'March sales') {
+    expect(
+      JSON.stringify(messages.filter(({ role }) => role === 'assistant')),
+    ).not.toContain(reportTitle);
+  }
+  expect(JSON.stringify(messages)).not.toContain(providerReply);
+  expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
+    providerReply,
+  );
 });
 
 it('preserves an honest dated Qwen reply without inventing a report', async () => {

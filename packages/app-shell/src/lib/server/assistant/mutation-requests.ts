@@ -110,9 +110,19 @@ export function isCompletionAcknowledgment(text: string): boolean {
   );
 }
 
+function clarificationRequest(text: string): string {
+  return fold(text.trim().normalize('NFKC')).replace(/^[¿¡]\s*/, '');
+}
+
+export function isRecordCancellation(text: string): boolean {
+  return CANCEL_REQUEST.test(
+    clarificationRequest(text).replace(REQUEST_PREFIX, ''),
+  );
+}
+
 /** A trusted clarification retains intent until the next explicit topic change. */
 export function continuesRecordClarification(text: string): boolean {
-  const reply = fold(text.trim().normalize('NFKC')).replace(/^[¿¡]\s*/, '');
+  const reply = clarificationRequest(text);
   const request = reply.replace(REQUEST_PREFIX, '');
   const action = request.replace(REQUEST_MODAL, '');
   const readVerb = READ_REQUEST.exec(action);
