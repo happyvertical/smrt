@@ -1,0 +1,78 @@
+import {
+  SmrtCollection,
+  SmrtObject,
+  type SmrtObjectOptions,
+  type SmrtSaveOptions,
+  smrt,
+} from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+
+/** @internal Only the order commands can append a receipt. */
+export const COMMERCE_ORDER_ACTION_WRITE = Symbol(
+  'commerce order action write',
+);
+
+type ActionKind = 'sale-post' | 'purchase-issue' | 'purchase-receive';
+
+/** Append-only evidence of a posted sale, issued purchase order or explicit receipt. */
+@TenantScoped({ mode: 'required' })
+@smrt({
+  api: false,
+  cli: false,
+  mcp: false,
+  indexes: [
+    {
+      name: 'commerce_order_action_contract_line',
+      columns: ['tenantId', 'contractId', 'kind', 'lineId', 'receiptSequence'],
+    },
+  ],
+})
+export class CommerceOrderAction extends SmrtObject {
+  @tenantId() tenantId = '';
+  contractId = '';
+  lineId = '';
+  kind: ActionKind = 'sale-post';
+  receiptSequence = 0;
+  remainingUnits = '';
+  requestJson = '';
+  receiptJson = '';
+
+  constructor(options: SmrtObjectOptions & Partial<CommerceOrderAction> = {}) {
+    super(options);
+    for (const key of [
+      'tenantId',
+      'contractId',
+      'lineId',
+      'kind',
+      'receiptSequence',
+      'remainingUnits',
+      'requestJson',
+      'receiptJson',
+    ] as const)
+      if (options[key] !== undefined)
+        Object.assign(this, { [key]: options[key] });
+  }
+
+  override async save(_options?: SmrtSaveOptions): Promise<this> {
+    throw new Error(
+      'Commerce order action history requires its owning commands',
+    );
+  }
+
+  /** @internal Save new order action evidence exactly once. */
+  async append(capability: typeof COMMERCE_ORDER_ACTION_WRITE): Promise<this> {
+    if (capability !== COMMERCE_ORDER_ACTION_WRITE || (await this.isSaved()))
+      throw new Error('Commerce order action history can only be appended');
+    this.requireInsertOnSave();
+    return super.save();
+  }
+
+  override async delete(): Promise<void> {
+    throw new Error('Commerce order action history cannot be deleted');
+  }
+}
+
+/** @internal Storage for order commands. */
+export class CommerceOrderActionCollection extends SmrtCollection<CommerceOrderAction> {
+  static readonly _itemClass = CommerceOrderAction;
+}

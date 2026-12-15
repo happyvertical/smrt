@@ -17,6 +17,7 @@ import {
   DOCUMENT_MONEY_WRITE,
   lockDocumentMoneyParents,
 } from './document-money-internal.js';
+import { CommerceOrderActionCollection } from './models/CommerceOrderAction.js';
 import {
   type Contract,
   classifyContractPurchase,
@@ -67,6 +68,8 @@ const FROZEN_LINE_FIELDS = [
   'description',
   'productId',
   'sku',
+  'skuId',
+  'unit',
   'quantity',
   'unitPrice',
   'discountType',
@@ -220,7 +223,8 @@ async function loadContract(
     { cache: false },
   );
 }
-async function withLockedContract<T>(
+/** @internal Lock and reload the contract aggregate on the tenant transaction. */
+export async function withLockedContract<T>(
   db: DatabaseInterface,
   tenantId: string,
   contractId: string,
@@ -763,6 +767,16 @@ export async function deleteContract(
         throw new MoneyValidationError(
           'FROZEN_DOCUMENT',
           'Received purchase monetary history cannot be deleted',
+        );
+      if (
+        await (await CommerceOrderActionCollection.create({ db })).get(
+          { contractId, tenantId },
+          { cache: false },
+        )
+      )
+        throw new MoneyValidationError(
+          'FROZEN_DOCUMENT',
+          'Commerce order action history cannot be deleted',
         );
       await input.withDatabase(db, (bound) =>
         bound.deleteDerived(DOCUMENT_MONEY_WRITE, options),

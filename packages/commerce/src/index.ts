@@ -339,6 +339,7 @@ export {
   type AccountingPaymentSyncStatus,
   type AccountingReadbackStatus,
 } from './models/AccountingSyncRecords.js';
+export { CommerceOrderAction } from './models/CommerceOrderAction.js';
 export {
   HistoricalCustomerFunds,
   type HistoricalCustomerFundsOptions,
@@ -439,6 +440,7 @@ export {
   type TaxRoundingScope,
 } from './money.js';
 export * from './observed-purchase-price.js';
+export * from './order-actions.js';
 export {
   loadOrdinaryCreditAccountingSnapshot,
   type OrdinaryCreditReviewScope,

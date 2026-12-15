@@ -201,7 +201,8 @@ interface ExactDecimal {
   scale: bigint;
 }
 
-function numberDecimal(value: number, precision: number): ExactDecimal {
+/** @internal Exact decimal representation for Commerce quantity arithmetic. */
+export function numberDecimal(value: number, precision: number): ExactDecimal {
   if (!Number.isFinite(value) || value < 0 || value > Number.MAX_SAFE_INTEGER)
     validationError(
       'INVALID_MONEY_INPUT',
