@@ -134,6 +134,7 @@ one in a specific tenant.
 #### Existing databases
 
 For the issue and pull-request split, see the [work item migration](WORK_ITEMS_MIGRATION.md).
+For reusable lane definitions and placement commands, see [work item workflows](WORK_ITEM_WORKFLOWS.md).
 
 Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call
 `await migrateProjectBoards(db)` from `@happyvertical/smrt-projects` in the
