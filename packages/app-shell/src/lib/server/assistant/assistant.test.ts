@@ -740,6 +740,40 @@ describe('bounded replies and trusted operation results', () => {
     });
     await applyWaiting(h.owner);
   });
+  it.each([
+    ['Stone Bridge', 'Update the Stone Bridge record.', true],
+    ['Missing', 'Actualiza el registro Missing.', true],
+    ['', 'Update the Stone Bridge record.', false],
+  ])('asks for a distinguishing detail after an unresolved search for %s', async (query, request, searchOK) => {
+    const host = await getHost();
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Stone Bridge North',
+    });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Stone Bridge South',
+    });
+    const before = await host.list(hostOwner(host), 'ReceiptCheck');
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query })),
+        () => say('I changed the record.'),
+      ]).model,
+    });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: searchOK });
+    const reply = request.startsWith('Actualiza')
+      ? 'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?'
+      : 'No record change was confirmed. What is the exact record name or another detail that identifies it?';
+    expect(out.events).toContainEqual({ type: 'text', delta: reply });
+    expect(await viewMessages(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: reply }),
+    );
+    expect(await host.list(hostOwner(host), 'ReceiptCheck')).toEqual(before);
+  });
+
   it('keeps verified write receipts on direct commands', async () => {
     const out = await drive({
       principal: h.owner,

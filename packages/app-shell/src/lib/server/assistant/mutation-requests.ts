@@ -56,7 +56,11 @@ export function directMutationLanguage(text: string): RequestLanguage | null {
 
 /** An unconfirmed command can get a clarification, never an affirmative
  * completion. Drop any prose before the final standalone question. */
-export function noWriteAnswer(language: RequestLanguage, answer: string) {
+export function noWriteAnswer(
+  language: RequestLanguage,
+  answer: string,
+  needsRecordDetail = false,
+) {
   const question =
     answer.length <= 4_000
       ? answer.trim().match(/(?:^|[.!?]\s+|\n)([^.!?\n]+\?)$/)?.[1]
@@ -69,7 +73,11 @@ export function noWriteAnswer(language: RequestLanguage, answer: string) {
         : /^(?:which|what|who|where|when|how|could you|can you|would you|do you mean)\b/;
     if (clarification.test(start)) return question.trim();
   }
-  return language === 'es'
-    ? 'No se confirmó ningún cambio en los registros.'
+  if (language === 'es')
+    return needsRecordDetail
+      ? 'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?'
+      : 'No se confirmó ningún cambio en los registros.';
+  return needsRecordDetail
+    ? 'No record change was confirmed. What is the exact record name or another detail that identifies it?'
     : 'No record change was confirmed.';
 }

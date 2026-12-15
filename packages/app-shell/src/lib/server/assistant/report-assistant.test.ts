@@ -9,7 +9,7 @@ beforeAll(async () => {
   h = await openShell();
   await callTool(h.owner, 'app_definemodel', {
     name: 'Sale',
-    fields: { amount: { type: 'money' } },
+    fields: { amount: { type: 'money' }, eventDate: { type: 'date' } },
   });
   await applyWaiting(h.owner);
   const made = await callTool(h.owner, 'app_definereport', {
@@ -117,5 +117,60 @@ it('tags actual report filter errors for the chip and retains the model diagnost
     (await viewMessages(out.threadId)).find((m) => m.tool)?.tool,
   ).toMatchObject({
     reportFailure: 'filter_comparison',
+  });
+});
+
+it('advertises typed single-day bounds and returns only the matching total', async () => {
+  for (const [eventDate, amount] of [
+    ['2025-01-14T23:59:59Z', 900],
+    ['2025-01-15T00:00:00Z', 100],
+    ['2025-01-15T06:30:00Z', 200],
+    ['2025-01-15T12:00:00Z', 300],
+    ['2025-01-15T23:59:59Z', 400],
+    ['2025-01-16T00:00:00Z', 800],
+  ]) {
+    const created = await callTool(h.owner, 'sale_create', {
+      eventDate,
+      amount,
+    });
+    expect(created.isError).not.toBe(true);
+  }
+  const { model, requests } = scripted([
+    () =>
+      say(
+        '',
+        call('app_runreport', {
+          report: {
+            version: 1,
+            title: 'One day',
+            source: 'Sale',
+            measures: [
+              { fn: 'count', as: 'sale_count' },
+              { fn: 'sum', field: 'amount', as: 'total' },
+            ],
+            filters: [
+              { field: 'eventDate', op: 'gte', value: '2025-01-15T00:00:00Z' },
+              { field: 'eventDate', op: 'lt', value: '2025-01-16T00:00:00Z' },
+            ],
+          },
+        }),
+      ),
+    () => say('Here is the result.'),
+  ]);
+  const out = await drive({
+    principal: h.owner,
+    text: 'What is the total for January 15, 2025 UTC?',
+    model,
+  });
+  expect(
+    requests[0].tools?.find(
+      ({ function: tool }) => tool.name === 'app_runreport',
+    )?.function.description,
+  ).toContain('use gte for the start and lt for the next day');
+  expect(
+    out.events.find((event) => event.type === 'tool_result'),
+  ).toMatchObject({
+    ok: true,
+    report: { result: { rows: [{ sale_count: 4, total: 1000 }] } },
   });
 });

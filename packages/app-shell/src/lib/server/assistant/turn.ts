@@ -120,12 +120,23 @@ export async function assistantTools(
   );
 }
 
+const REPORT_DATE_GUIDANCE = [
+  'For a total over a specific day or period, run an ad-hoc report using the exact date field from app_describe.',
+  'Filters on date fields take ISO-8601 strings: use gte for the start and lt for the next day or period.',
+  'For a stored calendar date, for example, use {"field":"eventDate","op":"gte","value":"2025-01-15"} and {"field":"eventDate","op":"lt","value":"2025-01-16"}.',
+  'For timestamps, use offsets for the requested time zone. Ask only when a missing date or time zone would change the result.',
+].join(' ');
+
 function toAiTool(tool: CatalogTool): AITool {
+  const description =
+    tool.name === 'app_runreport'
+      ? `${tool.description ?? ''} ${REPORT_DATE_GUIDANCE}`
+      : tool.description;
   return {
     type: 'function',
     function: {
       name: tool.name,
-      ...(tool.description ? { description: tool.description } : {}),
+      ...(description ? { description } : {}),
       // Providers accept a narrower JSON Schema than MCP: core prepares it.
       parameters: toProviderToolSchema(tool.inputSchema),
     },
@@ -245,6 +256,7 @@ interface CallOutcome {
   report?: ReturnType<typeof reportPresentation>;
   reportFailure?: CatalogResponse['reportFailure'];
   transientHelp?: true;
+  needsRecordDetail?: boolean;
   /** Which copy the call acted on, when a draft is open. */
   copy?: Target;
   /** The generated record result or owner approval verified the write. */
@@ -404,6 +416,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   let anyToolRan = false;
   let appLookupFailed = false;
   let appLookupSucceeded = false;
+  let needsRecordDetail = false;
   const receipts: string[] = [];
   const finish = async (stop: TurnStop): Promise<TurnStop> => {
     if (stop !== 'complete' && stop !== 'waiting' && receipts.length) {
@@ -537,6 +550,16 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ? { writeUnconfirmed: true as const }
           : {}),
         ...(alreadyPosted ? { alreadyPosted: true as const } : {}),
+        ...(offered.get(call.name)?.recordSearchModel
+          ? {
+              needsRecordDetail:
+                !ok ||
+                !data ||
+                typeof data !== 'object' ||
+                !('total' in data) ||
+                data.total !== 1,
+            }
+          : {}),
         ...(transientHelp ? { transientHelp: true as const } : {}),
         summary: transientHelp
           ? 'Looked up page Help.'
@@ -821,7 +844,11 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         : unconfirmedWrite
           ? changedIn
             ? ''
-            : noWriteAnswer(unconfirmedWrite, safeAnswer)
+            : noWriteAnswer(
+                unconfirmedWrite,
+                safeAnswer,
+                !!mutationRequest && needsRecordDetail,
+              )
           : appLookupFailed && !appLookupSucceeded
             ? 'The app lookup did not return a verified result.'
             : safeAnswer;
@@ -888,6 +915,8 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         stop = outcome.stop;
       }
       if (write) receipts.push(writeReceipt(write, outcome));
+      if (tool?.recordSearchModel)
+        needsRecordDetail = outcome.needsRecordDetail ?? !outcome.ok;
       if (
         tool?.name === 'app_runreport' ||
         tool?.recordSearchModel ||
