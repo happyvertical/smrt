@@ -32,6 +32,39 @@ function nativeRecipeIds(
     .sort();
 }
 
+/** A selected engine and the local target revision explicitly accepted with it. */
+export async function readCookbookEngineBinding(
+  db: DatabaseInterface,
+  tenantId: string,
+  userId: string,
+): Promise<{ engine: InferenceEngineId | null; localRevision?: string }> {
+  const row = (
+    await db.query(
+      `SELECT state FROM ${TABLE} WHERE tenant_id = ? AND user_id = ?`,
+      tenantId,
+      userId,
+    )
+  ).rows[0];
+  if (!row) return { engine: null };
+  const { engine, localRevision } = JSON.parse(String(row.state));
+  if (
+    engine !== undefined &&
+    !['api', 'chatgpt', 'claude-code', 'codex'].includes(engine)
+  )
+    throw new Error('Invalid saved engine');
+  if (
+    localRevision != null &&
+    (engine !== 'api' ||
+      typeof localRevision !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(localRevision))
+  )
+    throw new Error('Invalid saved local engine revision');
+  return {
+    engine: engine ?? null,
+    ...(localRevision ? { localRevision } : {}),
+  };
+}
+
 /** Host system schema only; application models still require ordinary migrations. */
 export async function createCookbookHostState(
   db: DatabaseInterface,
@@ -337,35 +370,32 @@ export async function createCookbookHostState(
         ? (JSON.parse(String(row.state)).generation ?? 'initial')
         : 'initial';
     },
-    async engine(
+    async engine(tenantId: string, userId: string) {
+      return (await readCookbookEngineBinding(db, tenantId, userId)).engine;
+    },
+    async select(
       tenantId: string,
       userId: string,
-    ): Promise<InferenceEngineId | null> {
-      const row = (
-        await db.query(
-          `SELECT state FROM ${TABLE} WHERE tenant_id = ? AND user_id = ?`,
-          tenantId,
-          userId,
-        )
-      ).rows[0];
-      if (!row) return null;
-      const saved = JSON.parse(String(row.state));
-      if (saved.engine === undefined) return null;
-      if (!['api', 'chatgpt', 'claude-code', 'codex'].includes(saved.engine))
-        throw new Error('Invalid saved engine');
-      return saved.engine;
-    },
-    async select(tenantId: string, userId: string, engine: InferenceEngineId) {
+      engine: InferenceEngineId,
+      localRevision?: string,
+    ) {
       if (
         !userId ||
-        !['api', 'chatgpt', 'claude-code', 'codex'].includes(engine)
+        !['api', 'chatgpt', 'claude-code', 'codex'].includes(engine) ||
+        (localRevision !== undefined &&
+          (engine !== 'api' || !/^[a-f0-9]{64}$/.test(localRevision)))
       )
         throw new Error('Invalid engine');
+      // Update engine and intent together. A later explicit ordinary choice clears the pin.
       await db.query(
-        `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'))`,
+        `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'), '$.localRevision', json_extract(excluded.state, '$.localRevision'))`,
         tenantId,
         userId,
-        JSON.stringify({ engine, generation: randomUUID() }),
+        JSON.stringify({
+          engine,
+          localRevision: localRevision ?? null,
+          generation: randomUUID(),
+        }),
       );
     },
     async embed(tenantId: string, userId: string): Promise<boolean> {

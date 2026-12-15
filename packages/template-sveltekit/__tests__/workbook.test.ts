@@ -66,14 +66,15 @@ async function recordedSales({
   soldOn = '2026-12-01',
   reference = 'Receipt 7',
   lineIdPrefix = '7',
+  lineIds = [] as string[],
 } = {}) {
   const sheet = createSheet('Orders archive');
   const rows = [
     ['Date', 'Reference', 'Line', 'Item code', 'Item', 'Sold', 'Price', 'Total'],
-    ...Array.from({ length: count }, (_, index) => [
+    ...Array.from({ length: lineIds.length || count }, (_, index) => [
       soldOn,
       reference,
-      `${lineIdPrefix}-${index + 1}`,
+      lineIds[index] ?? `${lineIdPrefix}-${index + 1}`,
       'ABC',
       'Mugs',
       quantity,
@@ -162,6 +163,24 @@ describe('native workbook preview', () => {
     );
     expect(natural.sales[0]).not.toHaveProperty('sourceLineIdentity');
     expect(JSON.stringify(original.sales[0])).not.toContain('Line A');
+  });
+
+  it('refuses duplicate normalized sales line IDs in one workbook', async () => {
+    const input = await recordedSales({
+      lineIds: ['Line A-1', 'ＬＩＮＥ Ａ-1'],
+    });
+    const sales = {
+      ...mapping.sales,
+      lineTotal: 8,
+      transaction: { mode: 'row' },
+    } as const;
+    await expect(
+      previewNativeWorkbook(input, { sales }, 'store-archive'),
+    ).rejects.toMatchObject({
+      code: 'ambiguous_row',
+      message: expect.stringContaining('same source line ID'),
+      row: 3,
+    });
   });
 
   it('preserves mapped locations, opening date, currency and explicit line amounts', async () => {

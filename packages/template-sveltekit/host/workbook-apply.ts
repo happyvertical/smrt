@@ -447,6 +447,16 @@ export function createWorkbookApply(
     repository: ReturnType<typeof store>,
     plan: WorkbookPlan,
   ) {
+    const lineIdentities = new Set<string>();
+    for (const { sourceLineIdentity } of plan.preview.sales) {
+      if (!sourceLineIdentity) continue;
+      if (lineIdentities.has(sourceLineIdentity))
+        throw new OperationError(
+          'conflict',
+          'This workbook review repeats a historical line ID. Upload and preview it again with unique line IDs.',
+        );
+      lineIdentities.add(sourceLineIdentity);
+    }
     for await (const applied of repository.appliedEvidence()) {
       const overlap = conflictingWorkbookEvidence(
         plan.preview,

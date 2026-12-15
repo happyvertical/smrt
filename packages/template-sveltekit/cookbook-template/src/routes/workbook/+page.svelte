@@ -23,16 +23,17 @@ const common = $derived([
   { key: 'unit', label: t(M['cookbook.workbook.unit']), question: t(M['cookbook.workbook.unit_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
   { key: 'productKey', label: t(M['cookbook.workbook.productKey']) },
   { key: 'sku', label: t(M['cookbook.workbook.sku']) },
-  { key: 'rowKey', label: t(M['cookbook.workbook.rowKey']) },
 ]);
 const openingFields = $derived([
   { key: 'product', label: t(M['cookbook.workbook.product']), required: true },
   ...common,
+  { key: 'rowKey', label: t(M['cookbook.workbook.rowKey']) },
   { key: 'location', label: t(M['cookbook.workbook.location']), question: t(M['cookbook.workbook.location_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
 ]);
 const salesFields = $derived([
   { key: 'product', label: t(M['cookbook.workbook.product']), question: t(M['cookbook.workbook.sale_product_hint']) },
   ...common,
+  { key: 'rowKey', label: t(M['cookbook.workbook.sale_row_key']), question: t(M['cookbook.workbook.sale_row_key_hint']) },
   { key: 'date', label: t(M['cookbook.workbook.date']), required: true },
   { key: 'unitPrice', label: t(M['cookbook.workbook.unitPrice']), required: true },
   { key: 'lineTotal', label: t(M['cookbook.workbook.lineTotal']) },

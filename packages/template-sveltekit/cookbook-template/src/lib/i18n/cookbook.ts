@@ -144,6 +144,8 @@ export const M = defineMessages({
   "cookbook.workbook.last_sale": "Latest sale date",
   "cookbook.workbook.last_row": "Last data row (optional)",
   "cookbook.workbook.rowKey": "Source row identifier (optional)",
+  "cookbook.workbook.sale_row_key": "Sales line ID (optional)",
+  "cookbook.workbook.sale_row_key_hint": "Use a unique ID for each sales line that stays the same across exports, even if the worksheet row number changes.",
   "cookbook.workbook.lineTotal": "Line total (optional)",
   "cookbook.workbook.opening_date": "Opening stock date",
   "cookbook.workbook.file_limit": "Choose an Excel workbook up to 8 MB.",

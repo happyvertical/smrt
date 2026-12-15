@@ -890,8 +890,56 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     expect(await tally('inventory_stock_movements')).toBe(0);
     expect(await tally('historical_sales')).toBe(0);
 
-    // A late owning-package failure must undo already executed setup and stock receipts.
+    // An older pending review can retain duplicate normalized IDs with a valid digest.
     const db = await active.runtime().database();
+    const receiptTable = '_smrt_cookbook_workbook_imports';
+    const [pending] = (
+      await db.query(
+        `SELECT plan FROM ${receiptTable} WHERE tenant_id = ? AND id = ?`,
+        active.owner.tenantId,
+        decision.proposalId,
+      )
+    ).rows;
+    const older = JSON.parse(String(pending.plan)) as {
+      preview: typeof confirmed.preview;
+      openingOn: string;
+    };
+    const { previewDigest: _original, ...legacyFacts } = older.preview;
+    const identity = legacyFacts.sales[0].sourceLineIdentity;
+    assert(identity);
+    legacyFacts.sales[1].sourceLineIdentity = identity;
+    const invalidDigest = sha256(JSON.stringify(legacyFacts));
+    const invalidDecision = {
+      ...decision,
+      digest: sha256(JSON.stringify([1, invalidDigest, older.openingOn])),
+    };
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      JSON.stringify({
+        ...older,
+        preview: { ...legacyFacts, previewDigest: invalidDigest },
+      }),
+      invalidDecision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+    for (const action of ['apply', 'reconfirm'] as const) {
+      const refused = await active.workbook(action, invalidDecision);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        message: expect.stringContaining('repeats a historical line ID'),
+      });
+    }
+    expect(await tally('historical_sales')).toBe(0);
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      pending.plan,
+      decision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+
+    // A late owning-package failure must undo already executed setup and stock receipts.
     await db.query(
       "CREATE TRIGGER fixture_refuse_history BEFORE INSERT ON historical_sales BEGIN SELECT RAISE(ABORT, 'fixture refuses historical evidence'); END",
     );
@@ -1059,7 +1107,6 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     // Model a previously applied v1 receipt whose parser had no comparable
     // line hashes. Exact bytes and mapping still reopen that original receipt.
     const originalDb = await active.runtime().database();
-    const receiptTable = '_smrt_cookbook_workbook_imports';
     const [original] = (
       await originalDb.query(
         `SELECT digest, plan FROM ${receiptTable} WHERE tenant_id = ? AND id = ?`,

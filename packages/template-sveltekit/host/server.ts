@@ -1,6 +1,7 @@
 import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 /** Documented local SvelteKit composition over the existing runtime and cookbook APIs. */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -157,7 +158,7 @@ import {
   type PluginModeState,
 } from './plugin-mode.js';
 import { requireSettingsSession } from './settings.js';
-import { createCookbookHostState } from './state.js';
+import { createCookbookHostState, readCookbookEngineBinding } from './state.js';
 import { createWorkbookApply } from './workbook-apply.js';
 import { initializeWorkbookApplyStore } from './workbook-apply-store.js';
 import {
@@ -418,35 +419,68 @@ export function createCookbookHost(options: CookbookHostOptions) {
     isLocal: async () => (await runtime.resolvedRuntime()).profile === 'local',
     isOwner: (tenantId: string, userId: string) => isOwner(tenantId, userId),
   };
-  const readLocalSelection = createCookbookLocalSelection({
-    ...localSelectionHost,
-    readDefaults: async () => (await readInferenceDefaults()).choices,
-  });
+  const allowUnselectedApiProbe = new AsyncLocalStorage<boolean>();
+  const resolveLocalChoice = async (
+    principal: Parameters<ReturnType<typeof createCookbookLocalSelection>>[0],
+  ) => {
+    // Check the verified identity before reading its preferences. Reuse the
+    // same snapshot for the resolver target and its opaque revision.
+    let snapshot: Awaited<ReturnType<typeof readInferenceDefaults>> | undefined;
+    const selection = await createCookbookLocalSelection({
+      ...localSelectionHost,
+      readDefaults: async () => {
+        snapshot = await readInferenceDefaults();
+        return snapshot.choices;
+      },
+    })(principal);
+    const revision =
+      snapshot &&
+      selection?.mode === 'local' &&
+      selection.target?.provider === 'ollama'
+        ? createHash('sha256')
+            .update(
+              JSON.stringify([
+                snapshot.revisions,
+                selection.target.baseUrl,
+                selection.target.model,
+              ]),
+            )
+            .digest('hex')
+        : undefined;
+    return { selection, revision };
+  };
   const localChoiceRevision = (principal: {
     tenantId: string;
     userId: string;
   }) =>
     withTenant(
       { tenantId: principal.tenantId, userId: principal.userId },
-      async () => {
-        const snapshot = await readInferenceDefaults();
-        const local = await createCookbookLocalSelection({
-          ...localSelectionHost,
-          readDefaults: async () => snapshot.choices,
-        })(principal);
-        if (local?.mode !== 'local' || local.target?.provider !== 'ollama')
-          return undefined;
-        return createHash('sha256')
-          .update(
-            JSON.stringify([
-              snapshot.revisions,
-              local.target.baseUrl,
-              local.target.model,
-            ]),
-          )
-          .digest('hex');
-      },
+      async () => (await resolveLocalChoice(principal)).revision,
     );
+  const readLocalSelection: ReturnType<
+    typeof createCookbookLocalSelection
+  > = async (principal) => {
+    const actor = getPreferencePrincipal();
+    if (
+      !principal.userId ||
+      actor?.userId !== principal.userId ||
+      actor.tenantId !== principal.tenantId
+    )
+      return undefined;
+    const { localRevision } = allowUnselectedApiProbe.getStore()
+      ? {}
+      : await readCookbookEngineBinding(
+          await runtime.database(),
+          principal.tenantId,
+          principal.userId,
+        );
+    const { selection, revision } = await resolveLocalChoice(principal);
+    // A configured client can only come from the same accepted local snapshot.
+    // This terminal result blocks vault, tier and environment fallbacks.
+    return localRevision && localRevision !== revision
+      ? { mode: 'local' }
+      : selection;
+  };
   const inference = createInferenceSettingsHost({
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
@@ -2784,9 +2818,30 @@ export function createCookbookHost(options: CookbookHostOptions) {
         return null;
       const host = await ready();
       return {
-        engine: () => host.state.engine(principal.tenantId, principal.userId),
+        engine: async () => {
+          const binding = await readCookbookEngineBinding(
+            await runtime.database(),
+            principal.tenantId,
+            principal.userId,
+          );
+          return binding.localRevision &&
+            binding.localRevision !== (await localChoiceRevision(principal))
+            ? null
+            : binding.engine;
+        },
         select: (engine) =>
           host.state.select(principal.tenantId, principal.userId, engine),
+        selectLocal: async (localRevision) => {
+          if (localRevision !== (await localChoiceRevision(principal)))
+            return false;
+          await host.state.select(
+            principal.tenantId,
+            principal.userId,
+            'api',
+            localRevision,
+          );
+          return localRevision === (await localChoiceRevision(principal));
+        },
         cli: {
           ...cli,
           cliStatus: async (tool, statusOptions) =>
@@ -2805,7 +2860,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
         apiStatus: async () => {
           if (options.assistant?.ai) return apiStatus({ event, principal });
           const before = await localChoiceRevision(principal);
-          const status = await apiStatus({ event, principal });
+          const status = await allowUnselectedApiProbe.run(true, () =>
+            apiStatus({ event, principal }),
+          );
           if (!status.configured) return status;
           const current = await localChoiceRevision(principal);
           if (before !== current) return { configured: false };

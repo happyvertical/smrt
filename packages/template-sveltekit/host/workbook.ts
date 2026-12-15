@@ -35,7 +35,7 @@ interface WorkbookRoleMapping {
   sku?: number;
   quantity: number;
   unit: WorkbookMappedValue;
-  /** A source record ID column. Use this when the natural row key is insufficient. */
+  /** A record ID column with IDs that stay unique across exports of the same source. */
   rowKey?: number;
 }
 
@@ -676,6 +676,7 @@ export async function previewNativeWorkbook(
   const opening: WorkbookOpeningRow[] = [];
   const sales: WorkbookHistoricalSaleRow[] = [];
   const rows = new Set<string>();
+  const salesLineIdentities = new Set<string>();
   const products = new Map<string, string>();
   const skuProducts = new Map<string, string>();
   const transactions = new Map<
@@ -730,6 +731,15 @@ export async function previewNativeWorkbook(
             ]),
           )
         : undefined;
+    if (sourceLineIdentity !== undefined) {
+      if (salesLineIdentities.has(sourceLineIdentity))
+        throw new NativeWorkbookError(
+          'ambiguous_row',
+          'Two sales rows have the same source line ID. Choose a column with IDs that stay unique across exports.',
+          row,
+        );
+      salesLineIdentities.add(sourceLineIdentity);
+    }
     return { sourceRowId, sourceLineIdentity };
   }
   if (mapping.stock) {

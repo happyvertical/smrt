@@ -16,6 +16,8 @@ import type { ConnectAiState } from './types.js';
 export interface ConnectAiServerBinding {
   engine(): Promise<InferenceEngineId | null>;
   select(engine: InferenceEngineId): Promise<void>;
+  /** Persist a local-only intent tied to the shown revision. False means stale. */
+  selectLocal?(revision: string): Promise<boolean>;
   cli: Pick<
     ReturnType<typeof createAgentCliService>,
     'cliStatus' | 'agentLogin'
@@ -58,6 +60,20 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
   const error = (status: number, code: string) => json({ code }, status);
   const known = (value: unknown): value is InferenceEngineId =>
     value === 'api' || value === 'chatgpt' || isAgentTool(value);
+  const validRevision = (value: unknown): value is string =>
+    typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+  const validLocalBinding = (
+    binding: ConnectAiServerBinding,
+    api: Awaited<ReturnType<ConnectAiServerBinding['apiStatus']>>,
+  ) =>
+    api.localProvider === 'ollama'
+      ? validRevision(api.localRevision) &&
+        typeof binding.selectLocal === 'function'
+      : api.localProvider === undefined && api.localRevision === undefined;
+  const apiStatus = async (binding: ConnectAiServerBinding) => {
+    const api = await binding.apiStatus();
+    return validLocalBinding(binding, api) ? api : { configured: false };
+  };
   const state = async (
     binding: ConnectAiServerBinding,
   ): Promise<ConnectAiState> => {
@@ -78,7 +94,7 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         }),
       ),
       binding.chatgpt.status(),
-      binding.apiStatus(),
+      apiStatus(binding),
     ]);
     const status =
       engine && known(engine)
@@ -172,20 +188,20 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
           const expected = body.localRevision;
           if (
             expected !== undefined &&
-            (body.engine !== 'api' ||
-              typeof expected !== 'string' ||
-              !/^[a-f0-9]{64}$/.test(expected))
+            (body.engine !== 'api' || !validRevision(expected))
           )
             return error(400, 'invalid_local_revision');
+          const currentApi =
+            body.engine === 'api' ? await binding.apiStatus() : undefined;
+          if (currentApi && !validLocalBinding(binding, currentApi))
+            return error(409, 'engine_not_ready');
           const ready =
-            body.engine === 'api'
-              ? await binding.apiStatus()
-              : await inferenceEngineStatus(body.engine, {
-                  cliStatus: (tool) =>
-                    binding.cli.cliStatus(tool, { fresh: true }),
-                  chatgpt: binding.chatgpt,
-                  apiStatus: () => binding.apiStatus(),
-                });
+            currentApi ??
+            (await inferenceEngineStatus(body.engine, {
+              cliStatus: (tool) => binding.cli.cliStatus(tool, { fresh: true }),
+              chatgpt: binding.chatgpt,
+              apiStatus: () => binding.apiStatus(),
+            }));
           const activeRevision =
             'localRevision' in ready ? ready.localRevision : undefined;
           if (expected !== activeRevision)
@@ -195,7 +211,12 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
             !(body.engine === 'api' && options.allowUnconfiguredApiSelection)
           )
             return error(409, 'engine_not_ready');
-          await binding.select(body.engine);
+          if (validRevision(expected)) {
+            if (!(await binding.selectLocal?.(expected)))
+              return error(409, 'engine_selection_changed');
+          } else {
+            await binding.select(body.engine);
+          }
           return json({ ok: true });
         }
         if (body.action === 'connect') {
