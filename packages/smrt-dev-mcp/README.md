@@ -167,11 +167,31 @@ The index therefore carries two extra blocks (added in `schemaVersion: 2`):
   model. `smrt-architecture`, `smrt-review`, and the `reflect-*` tools surface it.
 
 `schemaVersion: 3` adds the consumer-app view: `installedPackages` lists every
-installed `@happyvertical/smrt-*` package plus the known SDK packages — the ones
+installed SMRT and SDK package from `@happyvertical` — the ones
 the project installs rather than authors — each with `isInstalledDependency`, its
 version, and `agentDocSha256`, the hash of its shipped `AGENTS.md`. That hash is
 what a downstream project diffs against a recorded baseline to find documentation
 drift. Reach it with `--scope installed`.
+
+The Dev MCP build verifies the pinned SDK release's
+`@happyvertical/sdk-mcp/capability-catalog.json` and bundles that data file.
+Installed Dev MCP can read it offline without loading the SDK MCP server.
+Source checkouts read the build dependency's export. An operator can set
+`SMRT_SDK_CATALOG_PATH` to trusted fixture or release JSON at startup.
+`reflect-knowledge` reports catalog coverage, revision and digest alongside
+the locally discovered package counts. A missing or rejected catalog still
+allows local package inspection.
+
+For an offline SDK lookup, ask `build-context` with `task: "architecture"` and
+`idea: "Can we read XLSX?"`, or run
+`smrt dev:knowledge-architecture-context "Can we read XLSX?"`. Architecture
+and focused code review print catalog bindings and tested examples with separate
+local-package and live exposure evidence. Local binding status checks the
+import target on disk and uses the release's symbol evidence at matching versions.
+Standalone discovery has no app principal, so its exposure is unknown. An app
+host integrating the resolver can supply its authenticated principal and its
+binding permission check. A package-scoped verified absence requires an exact
+producer alias. Unmatched questions have unknown coverage.
 
 ## Response Budgets
 

@@ -32,3 +32,19 @@ Knowledge freshness is enforced by CI/hooks and artifact consumers; `smrt doctor
 is diagnostic, not an enforcement prerequisite. See
 [standards](docs/content/standards.md) for artifact vocabulary, including
 **generation snapshot** for the proposed immutable provenance bundle.
+
+## SDK catalog pin advisory
+
+The daily **SDK Catalog Pin Advisory** workflow compares the stable
+`@happyvertical/sdk-mcp` release tagged `latest` in the configured scope
+registry with the exact Dev MCP pin in the pnpm lockfile. It checks up to four
+stable releases ahead of the pin, starting at the latest tag, and verifies the
+selected release archive and checks the exported JSON with the Dev MCP catalog loader.
+The job summary records the release, lockfile version, and age from the
+registry publication timestamp. Registry and compatibility diagnostics also
+appear in the summary when the comparison is inconclusive.
+
+SMRT Dev MCP maintainers investigate a verified compatible update once it
+reaches 72 hours. Check the Renovate **weekly dependency update** PR and
+Dependency Dashboard for the SDK pin. The workflow runs independently from
+PR and release checks.

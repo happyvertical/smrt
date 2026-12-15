@@ -212,6 +212,7 @@ minimumReleaseAgeExclude:
   - '@happyvertical/icalendar@0.100.2 || 0.100.3'
   - '@happyvertical/animation@0.5.0'
   - '@happyvertical/ocr@0.62.1'
+  - '@happyvertical/sdk-mcp@0.124.2'
 
 catalog:
   '@aws-sdk/client-sqs': ^3.1136.0
@@ -235,6 +236,7 @@ catalog:
   '@happyvertical/pdf': ^0.67.2
   '@happyvertical/projects': ^0.123.0
   '@happyvertical/repos': ^0.123.0
+  '@happyvertical/sdk-mcp': 0.124.2
   '@happyvertical/secrets': ^0.123.0
   '@happyvertical/signatures': ^0.123.0
   '@happyvertical/speech': ^0.123.0

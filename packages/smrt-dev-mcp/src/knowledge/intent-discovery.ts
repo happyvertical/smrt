@@ -43,10 +43,13 @@ interface ProjectPackage {
 
 const COMMON_WORDS = new Set([
   'and',
+  'can',
   'for',
   'from',
+  'happyvertical',
   'how',
   'into',
+  'sdk',
   'smrt',
   'the',
   'use',
@@ -57,7 +60,7 @@ const COMMON_WORDS = new Set([
   'with',
 ]);
 
-function normalize(text: string): string {
+export function normalizeIntentQuery(text: string): string {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
@@ -68,12 +71,13 @@ function normalize(text: string): string {
 export function scoreIntentTerms(
   query: string,
   terms: readonly string[],
+  match: 'phrase-or-keyword' | 'fuzzy' = 'fuzzy',
 ): number {
-  const normalized = normalize(query);
+  const normalized = normalizeIntentQuery(query);
   const queryTokens = new Set(normalized.split(' '));
   let bestScore = 0;
   for (const term of terms) {
-    const phrase = normalize(term);
+    const phrase = normalizeIntentQuery(term);
     const tokens = phrase
       .split(' ')
       .filter((token) => token.length >= 3 && !COMMON_WORDS.has(token));
@@ -82,7 +86,13 @@ export function scoreIntentTerms(
     const exact = ` ${normalized} `.includes(` ${phrase} `);
     const count = new Set(tokens.filter((token) => queryTokens.has(token)))
       .size;
-    const score = exact ? 10 + count : count >= 2 ? count : 0;
+    const keyword = queryTokens.size === 1 && count === 1;
+    const score = exact
+      ? 10 + count
+      : (match === 'phrase-or-keyword' && keyword) ||
+          (match === 'fuzzy' && count >= 2)
+        ? count
+        : 0;
     bestScore = Math.max(score, bestScore);
   }
   return bestScore;

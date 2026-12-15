@@ -7,6 +7,10 @@ import { type Dirent, existsSync } from 'node:fs';
 import { access, readdir, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
+  formatCapabilityBinding,
+  resolveCapabilityDiscovery,
+} from '../knowledge/capability-discovery.js';
+import {
   type DetectorPackage,
   detectHandRolled,
   type HandRolledFinding,
@@ -852,7 +856,30 @@ async function runDuplicateDetection(
       process.stderr.write(`[smrt-dev-mcp] ${note}\n`);
     },
   });
-  return { findings: detected.map(duplicateFinding), status };
+  const findings = await Promise.all(
+    detected.map(async (candidate) => {
+      const finding = duplicateFinding(candidate);
+      if (
+        candidate.intentPage === '/intents/tabular-import-export.md' &&
+        candidate.matchedSignals.some((signal) =>
+          ['import:xlsx', 'import:exceljs'].includes(signal),
+        )
+      ) {
+        const entry = packageContexts.find(
+          (pkg) => pkg.relativePath === candidate.packagePath,
+        );
+        const discovery = await resolveCapabilityDiscovery({
+          rootDir: entry?.directory ?? projectPath,
+          query: 'read xlsx',
+        });
+        for (const { capability, local } of discovery.matches) {
+          finding.recommendation += ` For XLSX reading, the SDK catalog identifies ${formatCapabilityBinding(capability.binding)} from ${capability.binding.importPath} (local: ${local.status}). See ${capability.example.url}.`;
+        }
+      }
+      return finding;
+    }),
+  );
+  return { findings, status };
 }
 
 function duplicateFinding(found: HandRolledFinding): Finding {

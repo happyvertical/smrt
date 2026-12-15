@@ -25,7 +25,7 @@ export interface IntentHomePackage {
   name: string;
   /** Published npm name, e.g. `@happyvertical/smrt-jobs`. */
   packageName: string;
-  /** Component page concept ID, e.g. `/components/smrt-jobs.md`. */
+  /** SMRT component page concept ID or public SDK package documentation URL. */
   componentPage: string;
 }
 
@@ -132,6 +132,16 @@ export function parseIntentIndex(markdown: string): IntentRow[] {
     const pageLink = linkTargets(cells[columns.page] ?? '')[0];
     if (!pageLink) continue;
     const homePackages = linkTargets(cells[columns.home] ?? '').map((link) => {
+      if (
+        link.text.startsWith(PACKAGE_SCOPE) &&
+        link.href.startsWith('https://')
+      ) {
+        return {
+          name: link.text.slice(PACKAGE_SCOPE.length),
+          packageName: link.text,
+          componentPage: link.href,
+        };
+      }
       const componentPage = conceptId(link.href, 'components');
       const name = componentPage
         .replace(/^\/components\//, '')

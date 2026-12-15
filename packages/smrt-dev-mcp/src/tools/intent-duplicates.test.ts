@@ -33,6 +33,7 @@ interface Review {
     file: string;
     intentPage: string;
     componentPages: string[];
+    recommendation: string;
     evidence: { filePath: string; line: number }[];
   }[];
   duplicateDetection: { indexPath: string | null; notes: string[] };
@@ -401,4 +402,30 @@ describe('table-driven behaviour', () => {
     ]);
     expect(found.evidence.map((item) => item.line)).toEqual([2, 3]);
   });
+});
+
+it('flags tabular dependencies and reports the catalog-backed XLSX alternative', async () => {
+  const catalogPath = resolve(
+    here,
+    '../knowledge/fixtures/sdk-capability-catalog-v1.fixture.json',
+  );
+  vi.stubEnv('SMRT_SDK_CATALOG_PATH', catalogPath);
+  try {
+    const directory = await tempProject({
+      'package.json': SMRT_PACKAGE_JSON,
+      'src/importer.ts': 'import { read } from "xlsx";',
+    });
+    const result = await review({ directory, intentIndexPath: monorepoIndex });
+    const finding = result.findings.find(
+      ({ code }) => code === 'hand-rolled-tabular-import-export',
+    );
+    expect(finding).toMatchObject({
+      componentPages: ['/components/smrt-svelte.md'],
+      recommendation: expect.stringContaining(
+        'from @happyvertical/spreadsheets (local: missing)',
+      ),
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

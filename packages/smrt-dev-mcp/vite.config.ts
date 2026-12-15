@@ -1,9 +1,37 @@
-import { chmodSync } from 'node:fs';
+import { chmodSync, copyFileSync, readFileSync } from 'node:fs';
+import { createRequire, findPackageJSON } from 'node:module';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { defineConfig } from 'vite';
 import { declarations } from '../../scripts/declarations.js';
+import {
+  loadSdkCatalog,
+  PACKAGED_SDK_CATALOG,
+  SDK_CATALOG_EXPORT,
+} from './src/knowledge/sdk-catalog.js';
 
 const packageDir = resolve(__dirname);
+
+function shipSdkCatalog() {
+  const base = pathToFileURL(resolve(packageDir, 'package.json'));
+  const sdkManifest = findPackageJSON('@happyvertical/sdk-mcp', base);
+  if (!sdkManifest) {
+    throw new Error('The pinned SDK MCP build dependency is missing');
+  }
+  const source = createRequire(base).resolve(SDK_CATALOG_EXPORT);
+  const input = loadSdkCatalog(source);
+  if (input.status !== 'available') {
+    throw new Error(`The pinned SDK catalog is invalid: ${input.diagnostic}`);
+  }
+  const { name, version } = JSON.parse(readFileSync(sdkManifest, 'utf8'));
+  if (
+    input.catalog.release.packageName !== name ||
+    input.catalog.release.version !== version
+  ) {
+    throw new Error('The SDK catalog release does not match its build dependency');
+  }
+  copyFileSync(source, resolve(packageDir, 'dist', PACKAGED_SDK_CATALOG));
+}
 
 export default defineConfig({
   plugins: [
@@ -11,6 +39,7 @@ export default defineConfig({
       name: 'smrt-dev-mcp-executable-entrypoint',
       writeBundle() {
         chmodSync(resolve(packageDir, 'dist/index.js'), 0o755);
+        shipSdkCatalog();
       },
     },
     declarations({ packageDir: __dirname }),

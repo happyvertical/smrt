@@ -33,9 +33,13 @@ version. For work in progress, record the source revision or pull request
 state when describing unpublished changes. Treat a source scan, a generated
 knowledge snapshot and a published package as distinct evidence.
 
-## SDK release evidence during the catalog gap
+## SDK release evidence
 
-SMRT's pinned intent index covers SMRT. For an SDK candidate, cite the
+Dev MCP ships the [verified SDK release catalog](../packages/smrt-dev-mcp/README.md#workspace-discovery-and-coverage).
+Use its package, version, and digest evidence for offline SDK discovery.
+Check project installation and the active principal’s tool exposure separately.
+
+If the installed Dev MCP release lacks the SDK catalog, cite the
 [SDK ecosystem manifest at a pinned revision](https://github.com/happyvertical/sdk/blob/f165b55e/ecosystem-manifest.json)
 and the matching package's public exports, declarations or shipped
 `AGENT.md` from its exact released tarball. Verify the manifest revision
@@ -46,8 +50,8 @@ contains the package manifest and `AGENT.md` for its XLSX adapter.
 While preparing discovery evidence, cache the versioned manifest and tarball
 with their source revision and digest. Downstream queries can use those
 immutable inputs offline. Mark each candidate whose export is unverified
-as unchecked, and report coverage as incomplete until the SDK catalog is
-packaged. An omitted candidate remains unknown.
+as unchecked. Coverage remains incomplete for releases without the catalog,
+and an omitted candidate remains unknown.
 
 To reproduce the offline fallback, run the architecture command from a
 project without `@happyvertical/smrt-spreadsheets` or an exported workbook

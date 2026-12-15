@@ -1,5 +1,13 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -91,6 +99,30 @@ describe('smrt-dev-mcp stdio launcher', () => {
       expect(message.result.serverInfo.name).toBe('smrt-dev-mcp');
     }, 60_000);
   }
+
+  it('explains a failed worktree startup on stderr and preserves the exit code', () => {
+    const root = mkdtempSync(join(tmpdir(), 'smrt-dev-mcp-failed-launch-'));
+    try {
+      const script = join(root, 'scripts/mcp-servers/smrt-dev-mcp.mjs');
+      const entry = join(root, 'packages/smrt-dev-mcp/dist/index.js');
+      mkdirSync(dirname(script), { recursive: true });
+      mkdirSync(dirname(entry), { recursive: true });
+      copyFileSync(launcher, script);
+      writeFileSync(entry, 'process.exit(17)');
+      const proc = spawnSync(process.execPath, [script], {
+        env: { ...process.env, SMRT_DEV_MCP_ENTRY: 'dist' },
+        encoding: 'utf8',
+      });
+      expect(proc.status).toBe(17);
+      expect(proc.stdout).toBe('');
+      expect(proc.stderr).toContain('dist entry exited with code 17');
+      expect(proc.stderr).toContain(
+        'pnpm --filter @happyvertical/smrt-dev-mcp... build',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 
   it('says nothing on stdout of its own when the entry is invalid', async () => {
     const proc = spawn(process.execPath, [launcher], {

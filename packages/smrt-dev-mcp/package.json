@@ -75,6 +75,7 @@
     "@happyvertical/smrt-types": "workspace:*"
   },
   "devDependencies": {
+    "@happyvertical/sdk-mcp": "catalog:",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/sql": "catalog:",

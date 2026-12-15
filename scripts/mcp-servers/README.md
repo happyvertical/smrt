@@ -26,7 +26,8 @@ Plain-Node stdio launcher for the `smrt-dev-mcp` server; `.mcp.json` runs it as
   than every file under `src/`, otherwise `src/index.ts` via tsx. Rebuild `dist`
   after server edits (`pnpm --filter @happyvertical/smrt-dev-mcp build`) or the
   launcher quietly uses the slower tsx path. `SMRT_DEV_MCP_ENTRY=dist|tsx` forces one.
-- **Process handling**: forwards SIGINT/SIGTERM/SIGHUP and exits with the child's code.
+- **Process handling**: forwards SIGINT/SIGTERM/SIGHUP, reports nonzero child
+  exits on stderr with the worktree build command, and preserves the exit code.
 - **Regression guard**: `packages/smrt-dev-mcp/src/launcher-stdio.test.ts`.
 
 `smrt-dev-server.sh` (`start|stop|restart|status|logs`) wraps the same launcher

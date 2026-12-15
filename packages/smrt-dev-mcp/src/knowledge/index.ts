@@ -56,13 +56,20 @@ import type {
 } from '@happyvertical/smrt-types';
 import { TOOLS } from '../tool-catalog.js';
 import {
+  type CapabilityDiscoveryResult,
+  renderCapabilityDiscovery,
+  resolveCapabilityDiscovery,
+} from './capability-discovery.js';
+import {
   discoverIntents,
   type IntentMatch,
   renderIntentMatches,
 } from './intent-discovery.js';
 import { checkMcpToolDocumentation } from './mcp-docs.js';
 import { checkOkfBundleFreshness } from './okf-bundle.js';
+import { summarizeSdkCatalog } from './sdk-catalog.js';
 
+export * from './capability-discovery.js';
 export { discoverIntents, type IntentMatch } from './intent-discovery.js';
 export * from './okf-bundle.js';
 
@@ -70,8 +77,8 @@ export type KnowledgePackageKind = 'smrt' | 'sdk' | 'workspace';
 export type KnowledgeIssueSeverity = 'info' | 'error' | 'warning';
 /**
  * `installed` is the consumer-app scope (#2275): installed
- * `@happyvertical/smrt-*` packages and packages in the known HappyVertical SDK
- * allowlist, rather than packages the project authors. The other scopes all
+ * SMRT and SDK packages under `@happyvertical`, rather than packages the
+ * project authors. The other scopes all
  * describe the workspace's own sources.
  */
 export type KnowledgeScope =
@@ -254,6 +261,7 @@ export interface SmrtKnowledgeIndex {
   packages: KnowledgePackage[];
   smrtPackages: KnowledgePackage[];
   sdkPackages: KnowledgePackage[];
+  sdkCatalog: ReturnType<typeof summarizeSdkCatalog>;
   /**
    * Installed `@happyvertical/*` dependencies, SMRT and SDK alike. In a
    * consumer app this is the whole audit surface. In this monorepo it holds the
@@ -301,6 +309,7 @@ export interface KnowledgePromptBundle {
 }
 
 export interface ReviewContextResult {
+  capabilityDiscovery: CapabilityDiscoveryResult;
   selectedPackages: KnowledgePackage[];
   selectedSdkPackages: KnowledgePackage[];
   /** Findings anchored to a changed file or a concrete package defect. */
@@ -318,6 +327,7 @@ export interface ReviewContextResult {
 
 export interface ArchitectureContextResult {
   intentMatches: IntentMatch[];
+  capabilityDiscovery: CapabilityDiscoveryResult;
   selectedPackages: KnowledgePackage[];
   selectedSdkPackages: KnowledgePackage[];
   promptBundle: KnowledgePromptBundle;
@@ -333,6 +343,7 @@ export interface PackageSpecialistContextResult {
 }
 
 export interface SmrtReviewResult {
+  capabilityDiscovery: CapabilityDiscoveryResult;
   mode: 'findings' | 'prompt-bundle' | 'both';
   selectedPackages: KnowledgePackage[];
   selectedSdkPackages: KnowledgePackage[];
@@ -392,28 +403,16 @@ interface ContextSelectorOptions {
   detail?: KnowledgeDetail;
 }
 
-const SDK_PACKAGE_NAMES = new Set([
-  '@happyvertical/ai',
-  '@happyvertical/cache',
-  '@happyvertical/documents',
-  '@happyvertical/email',
-  '@happyvertical/encryption',
-  '@happyvertical/files',
-  '@happyvertical/geo',
-  '@happyvertical/images',
-  '@happyvertical/jobs',
-  '@happyvertical/json',
-  '@happyvertical/logger',
-  '@happyvertical/messages',
-  '@happyvertical/ocr',
-  '@happyvertical/pdf',
-  '@happyvertical/projects',
-  '@happyvertical/repos',
-  '@happyvertical/secrets',
-  '@happyvertical/spider',
-  '@happyvertical/sql',
-  '@happyvertical/utils',
-]);
+// This scope is shared by SMRT and the SDK. The release catalog supplies
+// capability claims; namespace classification also keeps installed packages
+// visible when the catalog is missing or covers an older SDK release.
+function isSdkPackageName(name: string): boolean {
+  return (
+    name.startsWith('@happyvertical/') &&
+    !name.startsWith('@happyvertical/smrt-') &&
+    name !== '@happyvertical/smrt'
+  );
+}
 
 const RELATIONSHIP_FIELD_TYPES = new Set([
   'foreignKey',
@@ -561,6 +560,7 @@ export async function buildKnowledgeIndex(
     packages: scopedPackages,
     smrtPackages,
     sdkPackages,
+    sdkCatalog: summarizeSdkCatalog(),
     installedPackages: scopedPackages.filter(
       (pkg) => pkg.isInstalledDependency,
     ),
@@ -1457,14 +1457,20 @@ export async function buildReviewContext(
     changedFiles.length > 0 ? changedFiles : undefined,
   ).concat(reviewFindings.findings);
   const reviewHints = reviewFindings.hints;
+  const capabilityDiscovery = await resolveCapabilityDiscovery({
+    rootDir: options.rootDir ?? process.cwd(),
+    query: [options.focus, options.documentation].filter(Boolean).join('\n'),
+  });
 
   return {
+    capabilityDiscovery,
     selectedPackages,
     selectedSdkPackages,
     deterministicFindings,
     reviewHints,
     promptBundle: buildPromptBundle({
       title: 'SMRT code review',
+      capabilityDiscovery,
       task: 'Review the changed SMRT code. Prioritize correctness, relationships-v2 invariants, tenancy, SDK usage, prompt/data safety, and stale documentation.',
       index,
       packages: selectedPackages,
@@ -1491,6 +1497,7 @@ export async function smrtReview(
   const mode = options.mode ?? 'both';
   return {
     mode,
+    capabilityDiscovery: context.capabilityDiscovery,
     selectedPackages: context.selectedPackages,
     selectedSdkPackages: context.selectedSdkPackages,
     ...(mode !== 'prompt-bundle'
@@ -1549,13 +1556,22 @@ export async function buildArchitectureContext(
           includeHome,
         });
 
+  const capabilityDiscovery = await resolveCapabilityDiscovery({
+    rootDir: options.rootDir ?? process.cwd(),
+    query: [text, options.packageName ?? options.package]
+      .filter(Boolean)
+      .join('\n'),
+  });
+
   return {
     intentMatches,
+    capabilityDiscovery,
     selectedPackages,
     selectedSdkPackages,
     promptBundle: buildPromptBundle({
       title: 'SMRT architecture planning',
       orientation: renderIntentMatches(intentMatches),
+      capabilityDiscovery,
       task: 'Suggest the SMRT packages, HappyVertical SDK packages, object model, integration points, risks, and implementation slices for this project idea.',
       index,
       packages: selectedPackages,
@@ -2251,10 +2267,7 @@ function discoverInstalledPackages(
     const packageJson = objectRecord(readJson(join(directory, 'package.json')));
     const name = packageJson.name;
     if (typeof name !== 'string') continue;
-    if (
-      !SDK_PACKAGE_NAMES.has(name) &&
-      !name.startsWith('@happyvertical/smrt-')
-    )
+    if (!isSdkPackageName(name) && !name.startsWith('@happyvertical/smrt-'))
       continue;
     packages.push(
       readKnowledgePackage(rootDir, directory, includeDocs, {
@@ -2345,7 +2358,7 @@ function readKnowledgePackage(
     .filter((dep) => dep.startsWith('@happyvertical/smrt-'))
     .sort();
   const sdkDependencies = Object.keys(allDeps)
-    .filter((dep) => SDK_PACKAGE_NAMES.has(dep))
+    .filter((dep) => isSdkPackageName(dep))
     .sort();
 
   return {
@@ -3140,7 +3153,7 @@ function walkFiles(dir: string): string[] {
 
 function packageKind(name: string): KnowledgePackageKind {
   if (name.startsWith('@happyvertical/smrt-')) return 'smrt';
-  if (SDK_PACKAGE_NAMES.has(name)) return 'sdk';
+  if (isSdkPackageName(name)) return 'sdk';
   return 'workspace';
 }
 
@@ -4258,6 +4271,7 @@ function isPackageSpecialistSource(relativeFilePath: string): boolean {
 
 function buildPromptBundle(options: {
   title: string;
+  capabilityDiscovery?: CapabilityDiscoveryResult;
   task: string;
   index: SmrtKnowledgeIndex;
   packages: KnowledgePackage[];
@@ -4284,6 +4298,9 @@ function buildPromptBundle(options: {
     '',
     options.task,
     '',
+    ...(options.capabilityDiscovery
+      ? [renderCapabilityDiscovery(options.capabilityDiscovery), '']
+      : []),
     '## Relationships-v2 Summary',
     '',
     JSON.stringify(options.index.relationshipsV2, null, 2),

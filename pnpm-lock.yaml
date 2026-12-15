@@ -9,6 +9,9 @@ catalogs:
     '@happyvertical/auth':
       specifier: ^0.123.0
       version: 0.123.0
+    '@happyvertical/sdk-mcp':
+      specifier: 0.124.2
+      version: 0.124.2
     '@sentry/node':
       specifier: ^10.75.0
       version: 10.75.0
@@ -3928,6 +3931,9 @@ importers:
         specifier: 2.4.0
         version: 2.4.0
     devDependencies:
+      '@happyvertical/sdk-mcp':
+        specifier: 'catalog:'
+        version: 0.124.2(@cfworker/json-schema@4.1.1)(@mlc-ai/web-llm@0.2.85)(supports-color@10.2.2)(zod@4.6.7)
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -6483,6 +6489,10 @@ packages:
 
   '@happyvertical/repos@0.123.0':
     resolution: {integrity: sha512-UH2U+MzxQQu3uyVVkIeUD4MA9hA6U4I4Z1XXd4p/tV3O0svajtP1KsswHpfHzDiZrqcbtmUWVAYxb2vXAfsg/g==}
+    hasBin: true
+
+  '@happyvertical/sdk-mcp@0.124.2':
+    resolution: {integrity: sha512-03dRdAXJNMLVTn3SA67oHUDRxc8oK/3P/VOSG1AUUtjkzwXWJ3gRDhtMhFffIAs5CRY+3MfRVgaKao95VghTvA==}
     hasBin: true
 
   '@happyvertical/secrets@0.123.0':
@@ -10052,6 +10062,10 @@ packages:
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
 
+  ignore@7.0.5:
+    resolution: {integrity: sha512-Hs59xBNfUIunMFgWAbGX5cq6893IbWg4KnrjbYwX3tx0ztorVgTDA6B2sxf8ejHJ4wz8BqGUMYlnzNBer5NvGg==}
+    engines: {node: '>= 4'}
+
   ignore@7.0.9:
     resolution: {integrity: sha512-brTTsvFRt5C1gGHtPst/281UjPD5t9fBqbgoMPlVWy11ZLTPfu7HxK4ZYqO9H7o/yC9rSTCI85EaQ4OoY12qYw==}
     engines: {node: '>= 4'}
@@ -11884,6 +11898,11 @@ packages:
 
   typed-query-selector@2.12.3:
     resolution: {integrity: sha512-/dtuMZyutHLlrxWhhC1uib00ELUr2dZ8C9B8YzZYsJmeE3V56OxRblrSM2UaF142pcMtak7ehZ6+poWGeehNIg==}
+
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
 
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
@@ -14056,6 +14075,24 @@ snapshots:
       nostr-tools: 2.24.1(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
+
+  '@happyvertical/sdk-mcp@0.124.2(@cfworker/json-schema@4.1.1)(@mlc-ai/web-llm@0.2.85)(supports-color@10.2.2)(zod@4.6.7)':
+    dependencies:
+      '@happyvertical/ai': 0.123.0(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+      '@happyvertical/files': 0.123.0(supports-color@10.2.2)
+      '@happyvertical/utils': 0.123.0
+      '@modelcontextprotocol/sdk': 1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)
+      ignore: 7.0.5
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - '@mlc-ai/web-llm'
+      - bufferutil
+      - encoding
+      - supports-color
+      - utf-8-validate
+      - ws
+      - zod
 
   '@happyvertical/secrets@0.123.0(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)':
     dependencies:
@@ -17620,6 +17657,8 @@ snapshots:
 
   ieee754@1.2.1: {}
 
+  ignore@7.0.5: {}
+
   ignore@7.0.9: {}
 
   imapflow@1.4.0:
@@ -19646,6 +19685,8 @@ snapshots:
       mime-types: 3.0.2
 
   typed-query-selector@2.12.3: {}
+
+  typescript@5.9.3: {}
 
   typescript@6.0.3: {}
 
