@@ -934,6 +934,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Business settings',
     },
     {
+      key: 'app_shell.business_settings.use_workbook_suggestion',
+      locale: 'en',
+      template: 'Use workbook suggestion for {field}',
+    },
+    {
       key: 'app_shell.business_settings.workbook_blocker',
       locale: 'en',
       template:
@@ -949,6 +954,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.business_settings.workbook_required',
       locale: 'en',
       template: 'Enter the business details required by this workbook.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_suggestion',
+      locale: 'en',
+      template: 'Workbook suggestion: {value} ({sheet}, {cell})',
     },
     {
       key: 'app_shell.business_settings.workbook_title',

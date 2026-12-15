@@ -293,6 +293,11 @@ created by `prepareShellSchema` on first start (`consumer.packages` in
 
 Recipes declare which business facts they use. Before applying a workbook
 proposal, the owner can confirm the relevant facts or defer optional details.
+When a new workbook has an unambiguous `Business setup` or `Company details`
+sheet, explicit seller name and address cells can appear as suggestions with
+their worksheet and cell addresses. Selecting a suggestion fills the editable
+field. The owner confirms it separately. Existing confirmed values take
+precedence, and other workbook fields cannot establish the seller’s identity.
 The workbook mapping and business settings are saved separately, so importing
 new rows uses the approved mapping and preserves confirmed business defaults.
 Use **Settings → Business settings** to review and change these defaults or
