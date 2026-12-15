@@ -82,8 +82,9 @@ async function claim() {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-work-item-claim-control > :global(.smrt-work-item-claim-button) {
-    min-block-size: max(2.75rem, var(--smrt-touch-target-min, 2.75rem));
-    min-inline-size: max(2.75rem, var(--smrt-touch-target-min, 2.75rem));
+    --smrt-work-item-claim-target-min: max(44px, 2.75rem, var(--smrt-touch-target-min, 0rem));
+    min-block-size: var(--smrt-work-item-claim-target-min);
+    min-inline-size: var(--smrt-work-item-claim-target-min);
     padding-inline: var(--smrt-spacing-3);
   }
 }
