@@ -31,3 +31,28 @@ lines. The owner selects the visible records by name. Stock history and order
 rows are readable through scoped views. Reports displays saved reports the owner
 can access and runs them through the approved dispatcher. Saving a report has
 its own review and scope checks.
+
+## Workbook opening receipt proof
+
+`opening-stock.xlsx` is the synthetic Workbook QA sample. It contains two
+invented products and three invented historical sales rows. Its SHA-256 is
+`7736f6719f7120523557e4364da45047ec2234d46d9d3e738ecb82a20ac0a80b`.
+
+The ingress contract test reads and profiles the workbook with the installed
+spreadsheet SDK. It selects the installed **Stock and orders** cookbook using
+the bounded **Stock Snapshot** evidence and compares the persisted cookbook
+with the same template selected by the owner picker and an approved assistant
+workflow. The owner supplies `each` as the unit for the one selected opening
+row, `Stock Snapshot!A2:C2`, which has quantity 10. Products setup returns the
+real SKU used in the Inventory receipt. The workbook digest and row coordinates
+identify that opening, and the operation ID remains stable for an exact retry.
+
+Run the proof from `packages/template-sveltekit` after building its workspace
+dependencies.
+
+```sh
+pnpm exec vitest run __tests__/cookbookApply.workbookIngress.test.ts
+```
+
+The test uses disposable SQLite data and exercises a single explicit opening
+receipt. The Historical Sales sheet contributes profile evidence only.
