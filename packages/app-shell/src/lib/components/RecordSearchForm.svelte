@@ -41,6 +41,17 @@ const searchLabel = $derived(
     ? t(M['app_shell.record_search.by_field'], { field: selectedField.label })
     : t(M['app_shell.record_search.query']),
 );
+
+function measureInputWidth(node: HTMLElement) {
+  const measure = () => {
+    inputWidth = node.clientWidth;
+  };
+  measure();
+  if (typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(measure);
+  observer.observe(node);
+  return { destroy: () => observer.disconnect() };
+}
 </script>
 
 {#snippet fieldPicker()}
@@ -73,7 +84,7 @@ const searchLabel = $derived(
     {@render fieldPicker()}
   {/if}
   <div class="smrt-app-shell__record-search__entry">
-    <div class="smrt-app-shell__record-search__input-group" bind:clientWidth={inputWidth} data-integrated={selectedField?.def.type !== 'choice' || undefined}>
+    <div class="smrt-app-shell__record-search__input-group" use:measureInputWidth data-integrated={selectedField?.def.type !== 'choice' || undefined}>
       {#key selected}
         {#if selectedField?.def.type === 'choice'}
           <Select
