@@ -254,7 +254,9 @@ To link a customer, choose the record explicitly or use the sale’s existing
 relationship when it points to the same customer table. Enter a billing
 address when needed. A blank tax or discount stays unknown, and zero records
 that an adjustment does not apply. **Preview draft invoice** uses the current
-form for printing and remains available while you add an invoice template.
+form for printing. With no compatible invoice template installed, the preview
+still fills the confirmed seller details and links to the matching template
+for review before any app changes are made.
 
 For a purchase order, choose a supplier in the draft form or start from the
 supplier’s linked purchase orders. Confirmed organization details fill the

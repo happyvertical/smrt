@@ -1077,15 +1077,21 @@ async function stateOf(owner: Principal): Promise<ChangesState> {
   const result = readObject(batch.checkResult);
   const slot = await getDraftSlot();
   const held = batch.status === 'held' ? (slot?.hold ?? 'held') : null;
+  const checkState = (batch.checkState || 'none') as ChangesState['checkState'];
+  const rechecking = checkState === 'stale' || checkState === 'checking';
+  const generalBlockers = Array.isArray(result.blockers)
+    ? (result.blockers as BatchBlocker[])
+    : [];
   const blockers: ChangesState['blockers'] = [
-    ...(Array.isArray(result.blockers)
-      ? (result.blockers as BatchBlocker[])
-      : []),
+    // Confirmation makes the previous setup check stale. Show the check in
+    // progress until this generation revalidates the workbook requirements.
+    ...generalBlockers.filter(
+      ({ code }) => !rechecking || code !== 'business_setup_required',
+    ),
     ...active.flatMap((c) =>
       blockingChecks(c).map((k) => ({ ...k, cardId: c.id as string })),
     ),
   ];
-  const checkState = (batch.checkState || 'none') as ChangesState['checkState'];
   const canApply =
     active.length > 0 &&
     checkState === 'ok' &&

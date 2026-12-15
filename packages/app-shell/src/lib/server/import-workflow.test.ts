@@ -62,6 +62,7 @@ import { verifyApprovedWorkbookEtl } from './approved-import.ts';
 import { runCommand } from './builder.ts';
 import {
   changesState,
+  configureChecks,
   flushChecks,
   removeChangeCard,
   requestApply,
@@ -3474,6 +3475,25 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
     }),
   ).rejects.toMatchObject({ code: 'invalid' });
   expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
+  configureChecks({ delayMs: 60_000 });
+  const rechecking = await (async () => {
+    try {
+      await service.action(
+        h.owner,
+        'confirm-business-setup',
+        setupRequest(grouped),
+      );
+      return await runAs(h.owner, () => changesState());
+    } finally {
+      configureChecks({});
+    }
+  })();
+  expect(rechecking).toMatchObject({ checkState: 'stale', canApply: false });
+  expect(rechecking.blockers).not.toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ code: 'business_setup_required' }),
+    ]),
+  );
   const groupedDigest = await digestToApply();
   expect((await service.current(h.owner))?.businessSetup).toMatchObject({
     confirmed: farmIdentity,

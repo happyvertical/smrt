@@ -9,11 +9,14 @@ import {
   ownerOf,
   principalOfCaller,
 } from '#lib/server/http.js';
+import type { Principal } from '#lib/server/owner.js';
 import { modelHref } from '#lib/ui/menu.js';
 import type { Actions, PageServerLoad } from './$types';
 
-async function issueTarget(event: RequestEvent<{ model: string; id: string }>) {
-  const owner = await ownerOf(event).catch((cause) => loadError(cause, event));
+async function issueTarget(
+  event: RequestEvent<{ model: string; id: string }>,
+  owner: Principal,
+) {
   const model = ident(event.params.model, 'model');
   const id = event.params.id;
   await assertNativeRecordId(id, event);
@@ -32,7 +35,11 @@ async function issueTarget(event: RequestEvent<{ model: string; id: string }>) {
 }
 
 export const load: PageServerLoad = async (event) => {
-  const { host, principal, model, id, backHref } = await issueTarget(event);
+  const owner = await ownerOf(event).catch((cause) => loadError(cause, event));
+  const { host, principal, model, id, backHref } = await issueTarget(
+    event,
+    owner,
+  );
   const target = await host.prepareDocumentIssue(principal, model, id);
   if (!target)
     error(
@@ -50,7 +57,13 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
   default: async (event) => {
-    const { host, principal, model, id, backHref } = await issueTarget(event);
+    const owner = await ownerOf(event).catch((cause) =>
+      loadError(cause, event),
+    );
+    const { host, principal, model, id, backHref } = await issueTarget(
+      event,
+      owner,
+    );
     const form = await event.request.formData();
     const attempt = form.get('attempt');
     const draftRevision = form.get('draftRevision');
