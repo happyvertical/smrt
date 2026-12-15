@@ -30,6 +30,14 @@ import { defaultRecordSearchField } from '../../engine/record-search-contract.ts
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
 import type { ReportFailureReason } from '../ui/report-failure.ts';
+import {
+  allowsAppearanceMcp,
+  appearanceMcpTools,
+  GET_APPEARANCE_TOOL,
+  isAppearanceTool,
+  readAppearance,
+  writeAppearance,
+} from './appearance.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
 import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
@@ -39,6 +47,7 @@ import { HttpError } from './http.ts';
 import { ownerSession, shellInferenceController } from './inference.ts';
 import { manualSearchToolFor } from './manual.ts';
 import {
+  PolicyError,
   principalFor,
   requireOwner,
   runAs,
@@ -259,6 +268,7 @@ export async function listShellTools(
   });
   return [
     ...generated,
+    ...appearanceMcpTools,
     // Help search: present only when the product ships a manual.
     ...(manualTool
       ? [
@@ -407,7 +417,11 @@ export async function listCatalog(
       taken,
     )
   ).filter((t) => !taken.has(t.name));
-  const all = [...shell, ...app].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const all = [...shell, ...app]
+    .filter(
+      (tool) => !isAppearanceTool(tool.name) || scope.source !== 'assistant',
+    )
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
   // A comment turn is about ONE card: read tools and change_revise only. No
   // structural builder tool (those make new cards) and no record writes.
   if (scope.reviseCardId)
@@ -492,6 +506,28 @@ async function dispatchInner(
     // The builder methods read the copy from the scope entered here.
     return runAs({ id: principal.id, tenantId: principal.tenantId ?? '' }, () =>
       withScope(scope, async () => {
+        if (isAppearanceTool(tool.name)) {
+          if (scope.source === 'assistant' || !allowsAppearanceMcp(principal))
+            throw new PolicyError(403, 'appearance tool unavailable');
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          try {
+            const value =
+              tool.name === GET_APPEARANCE_TOOL
+                ? await readAppearance(owner)
+                : await writeAppearance(owner, args);
+            return { content: asText(value), structuredContent: value };
+          } catch (error) {
+            if (!(error instanceof HttpError) || error.status !== 400)
+              throw error;
+            return {
+              content: [{ type: 'text', text: error.message }],
+              isError: true,
+            };
+          }
+        }
         if (tool.name === 'inference_prompt_transcripts') {
           await requireOwner({
             id: principal.id,

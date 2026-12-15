@@ -29,8 +29,10 @@ export interface Props {
   options: SegmentedControlOption[];
   /** The currently selected option value. */
   value?: string | number;
-  /** Accessibility label for the control. */
+  /** Control label for interaction metadata and the accessible name when `labelledBy` is unset. */
   label: string;
+  /** Id of the visible element that names this radio group via `aria-labelledby`. */
+  labelledBy?: string;
   /** Form field identifier. */
   name?: string;
   /** Requires an enabled option to be selected before native form submission. */
@@ -42,6 +44,8 @@ export interface Props {
    * the accessible name and as a tooltip on hover and keyboard focus.
    */
   iconOnly?: boolean;
+  /** Position of the option tooltips in icon-only mode. Defaults to above. */
+  tooltipPlacement?: 'above' | 'below';
   /** Makes the control stretch to full container width. */
   fullWidth?: boolean;
   /** Registers this control for agent interaction; omit or pass false to exclude. */
@@ -55,11 +59,13 @@ let {
   options,
   value = $bindable(),
   label,
+  labelledBy,
   name,
   required = false,
   disabled = false,
   fullWidth = false,
   iconOnly = false,
+  tooltipPlacement = 'above',
   interaction,
   onvaluechange,
   class: className = '',
@@ -246,7 +252,7 @@ useControlRegistration(() => {
   };
 });
 </script>
-<div bind:this={rootEl} data-density={density} class="smrt-segmented-control__root {className}" class:smrt-segmented-control__full-width={fullWidth} class:smrt-segmented-control__icon-only={iconOnly} role="radiogroup" tabindex="-1" aria-label={label} aria-required={required} onkeydown={handleKeydown} data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
+<div bind:this={rootEl} data-density={density} class="smrt-segmented-control__root {className}" class:smrt-segmented-control__full-width={fullWidth} class:smrt-segmented-control__icon-only={iconOnly} class:smrt-segmented-control__tooltip-below={tooltipPlacement === 'below'} role="radiogroup" tabindex="-1" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy} aria-required={required} onkeydown={handleKeydown} data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={interaction === false ? undefined : interaction?.subject?.type}
   data-smrt-subject-id={interaction === false ? undefined : interaction?.subject?.id} data-smrt-component="SegmentedControl">
   {#each options as option, index (option.value)}
@@ -295,6 +301,9 @@ useControlRegistration(() => {
     visibility: hidden;
     z-index: var(--smrt-z-index-tooltip, 10);
   }
+  .smrt-segmented-control__icon-only.smrt-segmented-control__tooltip-below label[data-tooltip]::after {
+    inset-block: calc(100% + var(--smrt-spacing-1)) auto;
+  }
   .smrt-segmented-control__icon-only label[data-tooltip]:hover::after,
   .smrt-segmented-control__icon-only label[data-tooltip]:has(input:focus-visible)::after {
     visibility: visible;
@@ -316,7 +325,6 @@ useControlRegistration(() => {
     justify-content: center;
     flex: 1 1 0%;
     min-width: max-content;
-    min-height: 2.5rem;
     padding: 0 var(--smrt-spacing-4);
     cursor: pointer;
   }
@@ -324,7 +332,19 @@ useControlRegistration(() => {
     cursor: not-allowed;
   }
   label {
-    min-height: max(2.5rem, var(--smrt-control-target-min));
+    min-height: max(
+      var(--smrt-control-height),
+      var(--smrt-segmented-responsive-min, 0rem),
+      var(--smrt-control-target-min)
+    );
+  }
+  @media (pointer: coarse) {
+    .smrt-segmented-control__root {
+      --smrt-segmented-responsive-min: max(
+        var(--smrt-coarse-control-target-min),
+        var(--smrt-compact-control-target-min)
+      );
+    }
   }
   /* The touch target width rides on the text so the label keeps its content minimum (a negative calc clamps to 0). */
   label > span {

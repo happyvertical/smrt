@@ -210,6 +210,7 @@ export interface ProductTheme {
   readonly preset?: string;
   readonly palette?: string;
   readonly scheme?: 'system' | 'light' | 'dark';
+  readonly density?: 'comfortable' | 'compact';
   readonly windowMaterial: 'none' | 'auto' | 'vibrancy' | 'mica' | 'acrylic';
 }
 
@@ -617,13 +618,18 @@ function parseTheme(value: unknown): ProductTheme | undefined {
   const theme = typeof value === 'string' ? { preset: value } : value;
   if (
     !isRecord(theme) ||
-    !hasClosedKeys(theme, [], ['preset', 'palette', 'scheme', 'windowMaterial'])
+    !hasClosedKeys(
+      theme,
+      [],
+      ['preset', 'palette', 'scheme', 'density', 'windowMaterial'],
+    )
   )
     bad('theme');
   const allowed: Record<string, readonly string[]> = {
     preset: ['smrt', 'material', 'studio', 'glass', 'happyvertical', 'native'],
     palette: ['blue', 'violet', 'teal', 'green', 'orange', 'rose'],
     scheme: ['system', 'light', 'dark'],
+    density: ['comfortable', 'compact'],
     windowMaterial: ['none', 'auto', 'vibrancy', 'mica', 'acrylic'],
   };
   for (const [key, values] of Object.entries(allowed)) {

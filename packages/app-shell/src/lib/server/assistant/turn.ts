@@ -24,6 +24,7 @@ import {
   toolSummary,
 } from '../../assistant/tool-summary.ts';
 import type { AssistantThread } from '../../objects/AssistantThread.ts';
+import { GET_APPEARANCE_TOOL, SET_APPEARANCE_TOOL } from '../appearance.ts';
 import { approvalStatuses, getApprovalView } from '../approvals.ts';
 import type { CatalogResponse, CatalogTool } from '../catalog.ts';
 import { getShellDb } from '../host.ts';
@@ -88,6 +89,8 @@ export const DEFAULT_LIMITS: TurnLimits = {
 /** Tools the assistant never gets, even though the owner's `/mcp` has them. */
 export const ASSISTANT_DENIED_TOOLS: ReadonlySet<string> = new Set([
   'approval_decide',
+  GET_APPEARANCE_TOOL,
+  SET_APPEARANCE_TOOL,
   // History is the owner's (changes waiting): undo and clean up are theirs.
   'app_undo',
   'app_undoto',

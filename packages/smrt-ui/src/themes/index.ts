@@ -18,7 +18,11 @@
  */
 
 // Theme UI components
-export { ColorSchemeToggle, ThemeSwitcher } from './components/index.js';
+export {
+  ColorSchemeToggle,
+  ThemeSwitcher,
+  ThemeThumbnail,
+} from './components/index.js';
 // Context
 export {
   getThemeContext,

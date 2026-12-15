@@ -47,8 +47,13 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
   returns `appearance`; the layout passes the saved choice to both `AppShell`
   and `themeScript`. The browser cache is optional. Do not edit preset token
   values here.
-- `src/lib/server/appearance.ts`: owner-only `GET`/`PUT /api/shell/appearance`,
-  stored as `theme` / `colorScheme` in the assistant preferences kind.
+- `src/lib/server/appearance.ts`: owner-only `GET`/`PUT /api/shell/appearance`
+  and `app_getappearance` / `app_setappearance` MCP tools share validation
+  and persistence of `theme`, `colorScheme`, `palette` and `density` in the
+  assistant preference. Bearer clients need `assistant.customize` and live
+  ownership. The assistant and workbook-planning tool catalogs omit these
+  tools. Layout passes a saved density ahead of localStorage in both
+  `themeScript` and `AppShell`; legacy rows retain the browser fallback.
 
 ## Product accent
 
