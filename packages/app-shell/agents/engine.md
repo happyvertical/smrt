@@ -102,6 +102,8 @@ Field changes that invalidate the binding fail validation. The host's
 `listRelatedExact` read requires both model grants and a visible reference.
 It queries that exact relationship through the normal data lane, orders by
 creation time and ID, and reports when the caller's maximum omits saved rows.
+Official number allocation, snapshots and runtime table ownership are covered
+in [Official document history](document-issuance.md).
 
 ## Method executors (#5780, decision on #5597)
 

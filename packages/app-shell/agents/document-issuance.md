@@ -1,0 +1,51 @@
+# Official document history
+
+`src/engine/db/document-issuance.ts` owns the app database ledgers for draft
+origins, official number reservations, issued line membership and series
+counters. It also installs an app-level lock table. These tables live beside the
+generated app tables in the SQLite file or the hosted app's PostgreSQL schema.
+The host installs the schema in its boot lane. Generated models and workbook
+mappings do not own ledger writes.
+
+The host supplies a verified tenant and a stable logical app identity. Copies
+of an app keep that logical identity across changes to their physical path or
+schema. A number is unique within an app, business and document kind. The
+counter belongs to that series independently of its display pattern. Raising
+the start value can advance future allocations. Changing the prefix, padding
+or year display leaves past numbers intact and the counter continues across
+calendar years. Issue time uses the server's UTC calendar date.
+
+An issue call takes the app lock before checking authority, reading the
+current rows or reserving a number. Its comparison of current draft and
+settings revisions, official reservation, immutable snapshot and line
+membership take place in one transaction. Repeating the action for an already
+issued record returns the stored snapshot after authorization. User-entered
+draft references and ordinary workbook references remain source facts.
+Assigning an official number manually requires explicit authority. A reviewed
+import can reserve a number in the official series after confirming its source
+and pattern. Both paths use canonical spelling and the same uniqueness
+constraint as automatic issue.
+
+The snapshot carries the parties, addresses, line identities and amounts,
+currency, issue date, source reference, stated adjustments and total. The
+issue transaction does not post payment, update stock or send the document.
+The live record writer acquires the same lock before an affected document
+write. Include the existing and proposed line parent when checking line
+mutations. For bulk or structural operations, refuse writes to protected models
+when they cannot be proved to preserve the issued records.
+
+The app's own SQLite and PostgreSQL copies carry the ledger tables and their
+constraints. Before publishing or restoring a replacement, the lifecycle
+must keep the same issuance history under its existing app fence. Where it
+cannot compare or preserve that history, it must refuse the replacement.
+Blank pre-feature databases have no ledger tables. Partial ledgers are invalid.
+Ordinary portable import cannot grant authority over an existing live series.
+
+`src/engine/document-issuance.test.ts` exercises the SQLite and PGlite adapters
+in the ordinary suite and two independent PostgreSQL connections in the
+registered PostgreSQL lane. PGlite exercises PostgreSQL SQL semantics through
+one connection. Two independent SQLite adapters can contend on their writer
+lock, where the SDK invalidates the losing connection after `SQLITE_BUSY`.
+A separate process retry must reopen its connection and rerun the whole
+transaction. Requests on one live SQLite app host share the worker's
+transaction queue.

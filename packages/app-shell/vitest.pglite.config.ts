@@ -16,6 +16,8 @@ import base from './vitest.config.ts';
 
 const SQLITE_ONLY = [
   // draft copies and publish: SQLite files (`postgres-drafts.test.ts` is the PostgreSQL twin)
+  // Its ordinary run already covers SQLite and PGlite; CI also runs it on server PostgreSQL.
+  'document-issuance.test.ts',
   'draft.test.ts',
   'publish.test.ts',
   'change-engine.test.ts',
