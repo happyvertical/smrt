@@ -167,6 +167,8 @@ export interface Description {
   models: Record<string, ModelInfo>;
   reports?: Record<string, ReportDef>;
   salePosting?: SalePosting;
+  /** The bound stock model has published workbook lineage. */
+  workbookStock?: true;
   transactions?: TransactionBinding[];
   experience?: AppExperience;
   pendingApprovals: number;

@@ -70,6 +70,15 @@ it.skipIf(onPglite)(
         fields: {
           workbookLookup: { type: 'text' },
           onHand: { type: 'integer' },
+          reorderAt: { type: 'integer' },
+          needsReorder: {
+            type: 'boolean',
+            calculated: {
+              op: 'lte',
+              left: { col: 'onHand' },
+              right: { col: 'reorderAt' },
+            },
+          },
         },
       });
       await setup(draft, {
@@ -98,7 +107,7 @@ it.skipIf(onPglite)(
         type: 'loadRecords',
         model: 'Product',
         mode: 'insert',
-        rows: [{ workbookLookup: '["one"]', onHand: 12 }],
+        rows: [{ workbookLookup: '["one"]', onHand: 12, reorderAt: 11 }],
       });
       await setup(draft, {
         type: 'loadRecords',
@@ -213,6 +222,11 @@ it.skipIf(onPglite)(
       expect(await draft.list(hostOwner(draft), 'Sale')).toHaveLength(2);
 
       const [stock] = await live.list(hostOwner(live), 'Product');
+      expect(stock).toMatchObject({
+        onHand: 12,
+        reorderAt: 11,
+        needsReorder: false,
+      });
       const manual = await live.create(hostOwner(live), 'Sale', {
         name: 'Manual sale',
       });
@@ -246,8 +260,8 @@ it.skipIf(onPglite)(
       const sales = await live.list(hostOwner(live), 'Sale');
       expect(sales.map(({ gross }) => gross).sort()).toEqual([100, 250, 400]);
       expect(
-        (await live.get(hostOwner(live), 'Product', String(stock.id))).onHand,
-      ).toBe(11);
+        await live.get(hostOwner(live), 'Product', String(stock.id)),
+      ).toMatchObject({ onHand: 11, reorderAt: 11, needsReorder: true });
       const imported = sales.find(({ gross }) => gross === 250);
       if (!imported) throw new Error('Imported sale was not published.');
       await expect(
@@ -263,8 +277,8 @@ it.skipIf(onPglite)(
       );
       expect(await live.list(hostOwner(live), 'Sale')).toHaveLength(2);
       expect(
-        (await live.get(hostOwner(live), 'Product', String(stock.id))).onHand,
-      ).toBe(11);
+        await live.get(hostOwner(live), 'Product', String(stock.id)),
+      ).toMatchObject({ onHand: 11, reorderAt: 11, needsReorder: true });
     } finally {
       await draft?.close();
       await live.close();

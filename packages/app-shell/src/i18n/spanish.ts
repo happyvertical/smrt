@@ -290,6 +290,12 @@ export const spanishMessages = {
   'app_shell.sale.stock_limit':
     'Este selector muestra los primeros {count} productos.',
   'app_shell.sale.posted': 'Venta registrada',
+  'app_shell.stock.workbook_note':
+    'Las existencias se actualizan al registrar una venta. Otras columnas del libro pueden mostrar valores guardados al importar.',
+  'app_shell.sale.changes_waiting':
+    'Aplica o descarta los cambios pendientes antes de registrar esta venta.',
+  'app_shell.sale.review_changes': 'Revisar cambios pendientes',
+  'app_shell.sale.back_to_sale': 'Volver a la venta',
   'app_shell.transaction_detail.draft_sale': 'Venta en borrador',
   'app_shell.transaction_detail.organization': 'Organización',
   'app_shell.transaction_detail.address': 'Dirección',

@@ -285,6 +285,14 @@ translated”) and the load repeats; only when no calculation is left to fall ba
 is the import discarded, with a message naming the failing finding or calculation.
 Regression: `src/engine/import-hours-rate.test.ts`.
 
+For stock linked to sale posting, saved formula values are labelled as
+workbook values. The bounded workbook planner adds a separate calculated
+field when every source row proves the same Excel `IF` comparison between
+the selected on-hand field and a whole-number threshold in that row, with
+matching saved outputs. The calculated field follows changes to on-hand
+stock or the threshold. Previously published workbooks retain their
+approved mapping and show a note about saved workbook values.
+
 Shell host event wiring formats every changed summary through the same label-based
 formatter as History, with both the before and after definitions (including removed
 fields). Calculations show label-based expressions in import review and History.

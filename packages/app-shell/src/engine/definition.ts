@@ -17,6 +17,7 @@ import {
 import type { LoadRecordsCommand } from './data-migrations.ts';
 import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
+import { WORKBOOK_LOOKUP, WORKBOOK_ROW } from './import-bookkeeping.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
 import { type SalePostingDef, validSalePosting } from './sale-posting.ts';
@@ -24,7 +25,6 @@ import {
   type TransactionBinding,
   transactionProblem,
 } from './transaction-document.ts';
-
 import type { WorkbookSalesAppend } from './workbook-refresh-records.ts';
 
 export type { SalePostingDef } from './sale-posting.ts';
@@ -853,6 +853,11 @@ export function describeApp(def: AppDefinition, version: number) {
       ),
     };
   }
+  const stock = def.salePosting?.stock;
+  const stockFields = stock && def.models[stock.model]?.fields;
+  const workbookStock =
+    stockFields?.[WORKBOOK_ROW]?.hidden &&
+    stockFields?.[WORKBOOK_LOOKUP]?.hidden;
   return {
     name: displayAppName(def.name),
     version,
@@ -860,6 +865,7 @@ export function describeApp(def: AppDefinition, version: number) {
     models,
     reports: def.reports ?? {},
     ...(def.salePosting ? { salePosting: def.salePosting } : {}),
+    ...(workbookStock ? { workbookStock: true as const } : {}),
     ...(def.transactions ? { transactions: def.transactions } : {}),
     ...(def.experience ? { experience: def.experience } : {}),
   };

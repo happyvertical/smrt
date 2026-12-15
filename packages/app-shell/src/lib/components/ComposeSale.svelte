@@ -1,12 +1,20 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { tick } from 'svelte';
 import { goto } from '$app/navigation';
 import { M } from '../../i18n/messages.js';
 import { ApiError, api } from '../ui/api.js';
+import { createLocalizedChanges } from '../ui/changes.js';
 import { createLocalizedFields, type FormValues } from '../ui/fields.js';
 import { modelHref } from '../ui/menu.js';
 import { formatMoney, inputToMinor } from '../ui/money.js';
-import type { ModelInfo, RecordRow, SalePosting } from '../ui/types.js';
+import type {
+  ChangesState,
+  ModelInfo,
+  RecordRow,
+  SalePosting,
+} from '../ui/types.js';
+import ChangesReview from './ChangesReview.svelte';
 import FieldInput from './FieldInput.svelte';
 
 let {
@@ -74,8 +82,43 @@ let values = $state<FormValues>({});
 let errors = $state<Record<string, string>>({});
 let problem = $state('');
 let submitting = $state(false);
-let uncertain = $state.raw<Submission | null>(null);
-const disabled = $derived(submitting || uncertain !== null);
+let attempt = $state.raw<Submission | null>(null);
+let uncertain = $state(false);
+let changesWaiting = $state(false);
+let openingReview = $state(false);
+let review: ChangesState | null = $state.raw(null);
+let reviewDialog: HTMLDialogElement;
+let postButton: HTMLButtonElement | undefined;
+async function openReview() {
+  openingReview = true;
+  try {
+    const { changesApi } = createLocalizedChanges(t, i18n.locale);
+    review = (await changesApi.get()).data;
+    await tick();
+    reviewDialog.showModal();
+  } catch (error) {
+    problem =
+      error instanceof ApiError
+        ? error.message
+        : t(M['app_shell.page.something_went_wrong_try_again']);
+  } finally {
+    openingReview = false;
+  }
+}
+async function finishReview() {
+  // Applying or discarding changes only clears the freeze. The sale still
+  // needs its own Post sale click, reusing the original ID for the same data.
+  reviewDialog.close();
+  changesWaiting = false;
+  problem = '';
+  await tick();
+  postButton?.focus();
+}
+
+let postedId = $state<string | null>(null);
+const disabled = $derived(submitting || uncertain);
+const saleHref = (id: string) =>
+  `${modelHref(posting.sale.model)}/${encodeURIComponent(id)}`;
 const lines = $derived(
   items.map(({ product, quantity, unitPrice }) => ({
     product,
@@ -106,10 +149,11 @@ function validLine(line: (typeof lines)[number]): line is PostedItem {
 
 async function post(event: SubmitEvent) {
   event.preventDefault();
-  if (submitting) return;
+  if (submitting || openingReview || postedId) return;
   problem = '';
-  let submission = uncertain;
-  if (!submission) {
+  changesWaiting = false;
+  let submission = attempt;
+  if (!uncertain || !submission) {
     const serialized = serializeForm(saleFields, values);
     errors = serialized.errors;
     if (Object.keys(errors).length) {
@@ -120,14 +164,20 @@ async function post(event: SubmitEvent) {
       problem = t(M['app_shell.sale.invalid']);
       return;
     }
+    const data = serialized.data;
+    const items = $state.snapshot(lines);
+    const sameAttempt =
+      submission &&
+      JSON.stringify([data, items]) ===
+        JSON.stringify([submission.data, submission.lines]);
     submission = {
-      id: crypto.randomUUID(),
-      data: serialized.data,
-      lines: $state.snapshot(lines),
+      id: (sameAttempt && submission?.id) || crypto.randomUUID(),
+      data,
+      lines: items,
     };
   }
   submitting = true;
-  uncertain = submission;
+  attempt = submission;
   try {
     const { data } = await api<{ id: string }>('/api/shell/sales', {
       method: 'POST',
@@ -135,24 +185,31 @@ async function post(event: SubmitEvent) {
       target: null,
     });
     if (data?.id !== submission.id) {
-      problem = t(M['app_shell.sale.retry']);
+      uncertain = true;
       return;
     }
-    await goto(
-      `${modelHref(posting.sale.model)}/${encodeURIComponent(data.id)}`,
-      { invalidateAll: true },
-    );
+    postedId = data.id;
+    uncertain = false;
+    await goto(saleHref(data.id), { invalidateAll: true });
   } catch (error) {
-    if (
+    if (postedId) return;
+    if (error instanceof ApiError && error.code === 'changes_waiting') {
+      changesWaiting = true;
+      problem = t(M['app_shell.sale.changes_waiting']);
+    } else if (
       error instanceof ApiError &&
-      error.status >= 400 &&
-      error.status < 500 &&
-      error.status !== 409
+      (error.code === 'unavailable' ||
+        (error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408 &&
+          // A lost host claim can surface as a 409 after the worker committed.
+          error.code !== 'stale_fence' &&
+          (error.status !== 409 || error.code !== undefined)))
     ) {
-      uncertain = null;
+      if (!uncertain) attempt = null;
       problem = error.message;
     } else {
-      problem = t(M['app_shell.sale.retry']);
+      uncertain = true;
     }
   } finally {
     submitting = false;
@@ -160,7 +217,9 @@ async function post(event: SubmitEvent) {
 }
 </script>
 
-{#if inventory.records.length === 0}
+{#if postedId}
+  <p role="status"><a class="smrt-app-shell__link" href={saleHref(postedId)}>{t(M['app_shell.sale.posted'])}</a></p>
+{:else if inventory.records.length === 0}
   <p class="smrt-app-shell__muted" role="status">{t(M['app_shell.sale.no_stock'])}</p>
   <a class="smrt-app-shell__link" href={`${modelHref(posting.sale.model)}/new?items=later`}>{t(M['app_shell.sale.add_later'])}</a>
 {:else}
@@ -198,11 +257,17 @@ async function post(event: SubmitEvent) {
       </button>
     </div>
     <p><strong>{t(M['app_shell.sale.total'])}</strong> <output>{formatMoney(total, money?.currency, i18n.locale, money?.scale)}</output></p>
-    {#if problem}
-      <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{problem}</p>
+    {#if problem || uncertain}
+      <div class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">
+        {#if problem}<p>{problem}</p>{/if}
+        {#if changesWaiting}
+          <button type="button" class="smrt-app-shell__btn" disabled={openingReview} onclick={openReview}>{t(M['app_shell.sale.review_changes'])}</button>
+        {/if}
+        {#if uncertain}<p>{t(M['app_shell.sale.retry'])}</p>{/if}
+      </div>
     {/if}
     <div class="smrt-app-shell__actions">
-      <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={submitting}>
+      <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={submitting || openingReview} bind:this={postButton}>
         {submitting ? t(M['app_shell.sale.posting']) : t(M['app_shell.sale.post'])}
       </button>
       {#if !disabled}
@@ -212,3 +277,27 @@ async function post(event: SubmitEvent) {
     </div>
   </form>
 {/if}
+
+<dialog
+  class="smrt-app-shell__dialog sale-review"
+  bind:this={reviewDialog}
+  aria-label={t(M['app_shell.sale.review_changes'])}
+  onclose={() => (review = null)}
+>
+  <div class="smrt-app-shell__actions">
+    <button type="button" class="smrt-app-shell__btn" onclick={() => reviewDialog.close()}>
+      {t(M['app_shell.sale.back_to_sale'])}
+    </button>
+  </div>
+  {#if review}
+    <ChangesReview initial={review} onReviewed={finishReview} />
+  {/if}
+</dialog>
+
+<style>
+  .sale-review {
+    inline-size: min(64rem, calc(100% - 2rem));
+    max-inline-size: none;
+    max-block-size: calc(100% - 2rem);
+  }
+</style>

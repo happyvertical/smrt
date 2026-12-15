@@ -3607,7 +3607,7 @@ export class AppHost extends EventEmitter {
       if (op === 'postSale' && (this.frozenNow || this.draft))
         throw new EngineError(
           'Apply or discard waiting changes before posting a sale.',
-          'refused',
+          'changes_waiting',
         );
       this.inflight++;
       try {

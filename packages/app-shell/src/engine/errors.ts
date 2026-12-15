@@ -4,6 +4,7 @@ export type EngineErrorCode =
   | 'invalid'
   | 'not_found'
   | 'refused'
+  | 'changes_waiting'
   | 'unauthorized'
   | 'forbidden'
   | 'approval_required'

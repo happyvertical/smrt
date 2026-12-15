@@ -133,6 +133,12 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `GET /api/events` | | server-sent events |
 | `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
 
+Both sale routes return HTTP 409 with `code: "changes_waiting"` when an
+open change batch prevents posting. The sale composer keeps the entered
+items while the owner reviews, applies or discards the batch. Posting
+still requires a separate click and an unchanged retry uses the same
+submission ID.
+
 On a generated record list, **Fields** controls which eligible columns appear.
 The first five are shown by default. Changes are saved in this browser per
 account and model, and **Reset fields** restores the defaults. Search still

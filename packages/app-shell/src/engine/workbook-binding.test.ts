@@ -1,10 +1,22 @@
-import { checkPlan, planLoad } from '@happyvertical/smrt-spreadsheets/import';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  checkPlan,
+  planLoad,
+  runImport,
+} from '@happyvertical/smrt-spreadsheets/import';
 import {
   type Cell,
   createSheet,
   createWorkbook,
 } from '@happyvertical/spreadsheets';
 import { describe, expect, it } from 'vitest';
+import { hasWorkbookStock, liveWorkbookStockField } from '../lib/ui/stock.ts';
+import { hostOwner } from '../test/engine-principal.ts';
+import type { Command } from './commands.ts';
+import { createEngineImportTarget } from './import-target.ts';
+import { AppHost, MemoryVersionStore } from './index.ts';
 import { MAX_SALE_LINES } from './sale-posting.ts';
 import {
   lowerWorkbookBindings,
@@ -100,6 +112,15 @@ function salesFixture({
   noReceiptRepeats = false,
   reorder = false,
   invalidAmount = false,
+  status: stockStatus = undefined,
+}: {
+  separate?: boolean;
+  varyHeader?: boolean;
+  blankFormula?: boolean;
+  noReceiptRepeats?: boolean;
+  reorder?: boolean;
+  invalidAmount?: boolean;
+  status?: 'verified' | 'unsupported' | 'stale';
 } = {}) {
   const stock = sheet(
     'Uppsättning',
@@ -110,6 +131,28 @@ function salesFixture({
     ],
     2,
   );
+  if (stockStatus) {
+    stock.cells.set('B3', { type: 'number', value: 24 });
+    stock.cells.set('C2', { type: 'text', value: 'Minimum' });
+    stock.cells.set('D2', { type: 'text', value: 'Action' });
+    for (const [row, threshold] of [
+      [3, 18],
+      [4, 6],
+    ]) {
+      stock.cells.set(row, 3, { type: 'number', value: threshold });
+      stock.cells.set(row, 4, {
+        type: 'text',
+        value: row === 3 || stockStatus === 'stale' ? 'OK' : 'REORDER',
+        formula: {
+          ...formula,
+          text:
+            stockStatus === 'unsupported' && row === 4
+              ? 'IF(B3<=C4,"REORDER","OK")'
+              : `IF(B${row}<=C${row},"REORDER","OK")`,
+        },
+      });
+    }
+  }
   const totals: Cell[] = [
     {
       type: blankFormula ? 'empty' : 'number',
@@ -240,6 +283,158 @@ function setSavedColumn(
     });
   });
 }
+
+it.each([
+  'unsupported',
+  'stale',
+] as const)('retains %s reorder formula values without inventing a live status', (status) => {
+  const { catalog, intent, bindings, opening } = salesFixture({ status });
+  const { plan } = lowerWorkbookBindings(catalog, intent, bindings);
+  const fields = plan.tables.find(({ key }) => key === opening.key)?.fields;
+  expect(fields).toContainEqual({
+    key: 'action',
+    label: 'Action (workbook value)',
+    type: 'text',
+    column: 4,
+  });
+  expect(fields?.some(({ key }) => key === 'action_live')).toBe(false);
+});
+
+it('keeps verified workbook reorder history separate from live stock after posting', async () => {
+  const { book, catalog, intent, bindings, opening } = salesFixture({
+    status: 'verified',
+  });
+  const { plan } = lowerWorkbookBindings(catalog, intent, bindings);
+  const dir = mkdtempSync(join(tmpdir(), 'smrt-reorder-'));
+  const live = await AppHost.open(join(dir, 'live'), {
+    store: new MemoryVersionStore(),
+  });
+  let draft: AppHost | undefined;
+  try {
+    const copy = await live.forkDraft(hostOwner(live), join(dir, 'draft'), {
+      store: new MemoryVersionStore(),
+    });
+    draft = copy;
+    const owner = hostOwner(copy);
+    const target = createEngineImportTarget(copy, () => hostOwner(copy));
+    const result = await runImport({ workbook: book, plan, target });
+    expect(result.findings).toEqual([]);
+    expect(result.ok).toBe(true);
+    await target.seal();
+    const [product] = Object.keys(copy.def.models).filter(
+      (model) => copy.def.models[model].label === opening.label,
+    );
+    const [first, second] = (await copy.list(hostOwner(copy), product)).sort(
+      (left, right) =>
+        String(left.artikel).localeCompare(String(right.artikel)),
+    );
+    expect(first).toMatchObject({
+      saldo: 24,
+      minimum: 18,
+      action: 'OK',
+      actionLive: 'OK',
+    });
+    expect(second).toMatchObject({
+      saldo: 6,
+      minimum: 6,
+      action: 'REORDER',
+      actionLive: 'REORDER',
+    });
+
+    const money = {
+      type: 'money',
+      money: { currency: 'CAD', scale: 2 },
+    } as const;
+    const commands: Command[] = [
+      {
+        type: 'defineModel',
+        name: 'Sale',
+        fields: { gross: money, request: { type: 'text' } },
+      },
+      {
+        type: 'defineModel',
+        name: 'SaleLine',
+        fields: {
+          sale: { type: 'reference', ref: 'Sale', required: true },
+          product: { type: 'reference', ref: product, required: true },
+          quantity: { type: 'integer' },
+          price: money,
+        },
+      },
+      {
+        type: 'defineSalePosting',
+        definition: {
+          sale: { model: 'Sale', gross: 'gross', request: 'request' },
+          line: {
+            model: 'SaleLine',
+            sale: 'sale',
+            product: 'product',
+            quantity: 'quantity',
+            unitPrice: 'price',
+          },
+          stock: { model: product, onHand: 'saldo' },
+        },
+      },
+    ];
+    for (const command of commands)
+      await copy.execute(owner, command, { author: 'owner' });
+    const preview = await live.previewPublish(copy);
+    const principal = hostOwner(live);
+    await live.publishDraft(principal, copy, {
+      approved: true,
+      author: 'owner',
+      expect: preview.digest,
+    });
+    const description = live.describe();
+    expect(hasWorkbookStock(description, product)).toBe(true);
+    expect(description.models[product].fields).not.toHaveProperty(
+      'workbookRow',
+    );
+    expect(liveWorkbookStockField(description, product)).toBe('actionLive');
+    const legacy = structuredClone(description);
+    delete legacy.models[product].fields.actionLive;
+    expect(hasWorkbookStock(legacy, product)).toBe(true);
+    expect(liveWorkbookStockField(legacy, product)).toBeUndefined();
+    const submission = {
+      id: crypto.randomUUID(),
+      data: {},
+      lines: [{ product: first.id, quantity: 7, unitPrice: 500 }],
+    };
+    expect(
+      await live.createPostedSale(hostOwner(live), submission),
+    ).toMatchObject({
+      alreadyPosted: false,
+    });
+    expect(
+      await live.createPostedSale(hostOwner(live), submission),
+    ).toMatchObject({
+      alreadyPosted: true,
+    });
+    expect(
+      await live.get(hostOwner(live), product, String(first.id)),
+    ).toMatchObject({
+      saldo: 17,
+      minimum: 18,
+      action: 'OK',
+      actionLive: 'REORDER',
+    });
+    await live.update(hostOwner(live), product, String(first.id), {
+      minimum: null,
+    });
+    expect(
+      await live.get(hostOwner(live), product, String(first.id)),
+    ).toMatchObject({
+      saldo: 17,
+      minimum: null,
+      action: 'OK',
+      actionLive: null,
+    });
+  } finally {
+    await draft?.close();
+    await live.close();
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
 
 describe('workbook catalog and binding', () => {
   it.each([

@@ -114,6 +114,24 @@ it('serves a local sale through the owner routes and MCP with one shared retry i
     expect(
       (await create(event(shell.owner, id, { ...body, lines: [] }))).status,
     ).toBe(400);
+    host.setFrozen(true);
+    for (const blocked of [
+      await create(event(shell.owner, id, body)),
+      await post(event(shell.owner, id)),
+    ]) {
+      expect(blocked.status).toBe(409);
+      expect(await blocked.json()).toMatchObject({
+        code: 'changes_waiting',
+        error: 'Apply or discard waiting changes before posting a sale.',
+      });
+    }
+    expect(await host.list(owner(), 'Sale')).toHaveLength(0);
+    expect(await host.list(owner(), 'Item')).toHaveLength(0);
+    expect(await host.get(owner(), 'Product', first)).toMatchObject({
+      stock: 10,
+    });
+    host.setFrozen(false);
+
     const posted = await create(event(shell.owner, id, body));
     expect(posted.status).toBe(200);
     expect(await posted.json()).toEqual({

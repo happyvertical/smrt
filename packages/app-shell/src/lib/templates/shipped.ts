@@ -270,6 +270,15 @@ export const SHIPPED_TEMPLATES: TemplateEntry[] = [
           sku: text('SKU'),
           quantity: { type: 'integer', label: 'In stock' },
           reorderAt: { type: 'integer', label: 'Reorder at' },
+          needsReorder: {
+            type: 'boolean',
+            label: 'Needs reorder',
+            calculated: {
+              op: 'lte',
+              left: { col: 'quantity' },
+              right: { col: 'reorderAt' },
+            },
+          },
           supplier: ref('Supplier', 'Supplier'),
           location: text('Location'),
         },

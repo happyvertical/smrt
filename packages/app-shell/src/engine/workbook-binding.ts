@@ -10,10 +10,12 @@ import {
   type PlanTable,
   validatePlan,
 } from '@happyvertical/smrt-spreadsheets/import';
+import { columnName } from '@happyvertical/spreadsheets';
 import { MAX_FIELDS, MAX_MODELS } from './definition.ts';
 import {
   allocateWorkbookKey,
   catalogColumnCells,
+  catalogColumnSourceRows,
   type WorkbookCatalog,
   type WorkbookCatalogColumn,
   type WorkbookCatalogLink,
@@ -201,6 +203,119 @@ export function verifiedWorkbookStockColumns(
       !moneyEvidence(catalog, column).marked &&
       measureValues(catalog, column, 'integer', 0)?.length === stock.rows,
   );
+}
+
+/**
+ * Keep saved workbook outputs and translate only complete same-row Excel
+ * comparisons against the explicitly selected on-hand measure. Every saved
+ * result must agree with its formula before the live field can be published.
+ */
+function addStockFormulaFields(
+  table: PlanTable,
+  catalog: WorkbookCatalog,
+  stock: WorkbookCatalogRegion,
+  onHand: WorkbookCatalogColumn,
+  quantities: readonly number[],
+  excluded: ReadonlySet<string>,
+) {
+  const fields = new Map(table.fields.map((field) => [field.key, field]));
+  const byLetter = new Map(
+    stock.columns.map((column) => [columnName(column.column), column]),
+  );
+  const formula =
+    /^=?\s*IF\(\s*(\$?[A-Z]+)(\$?\d+)\s*(<=|<)\s*(\$?[A-Z]+)(\$?\d+)\s*,\s*"([^"\r\n]{1,40})"\s*,\s*"([^"\r\n]{1,40})"\s*\)$/i;
+  for (const column of stock.columns) {
+    const cached = fields.get(column.key);
+    if (!cached || !column.formulaCount || column.id === onHand.id) continue;
+    cached.label = `${column.label.slice(0, 180)} (workbook value)`;
+    if (
+      column.kind !== 'text' ||
+      column.formulaCount !== stock.rows ||
+      table.fields.length >= MAX_FIELDS - 2 ||
+      stock.rows * stock.columns.length > maxSalesEvidenceWork
+    )
+      continue;
+    const cells = catalogColumnCells(catalog, column.id);
+    const rows = catalogColumnSourceRows(catalog, column.id);
+    const first = cells[0]?.formula?.text.match(formula);
+    if (!first) continue;
+    const [, firstLeft, , op, firstRight, , low, enough] = first;
+    const letter = (ref: string) => ref.replace(/^\$/, '').toUpperCase();
+    const threshold = byLetter.get(letter(firstRight));
+    if (
+      byLetter.get(letter(firstLeft)) !== onHand ||
+      !threshold ||
+      threshold === onHand ||
+      excluded.has(threshold.id) ||
+      threshold.kind !== 'integer' ||
+      threshold.formulaCount ||
+      moneyEvidence(catalog, threshold).marked ||
+      low === enough
+    )
+      continue;
+    const thresholds = measureValues(catalog, threshold, 'integer', 0);
+    if (
+      !thresholds ||
+      !cells.every((cell, index) => {
+        if (cell?.formula?.dialect !== 'excel-a1') return false;
+        const match = cell.formula.text.match(formula);
+        if (!match) return false;
+        const [, left, leftRow, comparison, right, rightRow, yes, no] = match;
+        const quantity = quantities[index];
+        const limit = thresholds[index];
+        const isLow = op === '<=' ? quantity <= limit : quantity < limit;
+        return (
+          letter(left) === letter(firstLeft) &&
+          letter(right) === letter(firstRight) &&
+          Number(leftRow.replace(/^\$/, '')) === rows[index] &&
+          Number(rightRow.replace(/^\$/, '')) === rows[index] &&
+          comparison === op &&
+          yes === low &&
+          no === enough &&
+          cell.value === (isLow ? low : enough)
+        );
+      })
+    )
+      continue;
+
+    const key = allocateWorkbookKey(
+      `${column.key}_live`,
+      'live_stock_status',
+      new Set(table.fields.map((field) => field.key)),
+    );
+    table.fields.push({
+      key,
+      label: `${column.label.slice(0, 190)} (live)`,
+      type: 'text',
+      cachedColumn: column.column,
+      calculated: {
+        op: 'case',
+        branches: [
+          {
+            when: {
+              op: 'or',
+              operands: [
+                { op: 'isNull', operand: { col: onHand.key } },
+                { op: 'isNull', operand: { col: threshold.key } },
+              ],
+            },
+            // biome-ignore lint/suspicious/noThenProperty: SQL expression data.
+            then: { value: null },
+          },
+          {
+            when: {
+              op: op === '<=' ? 'lte' : 'lt',
+              left: { col: onHand.key },
+              right: { col: threshold.key },
+            },
+            // biome-ignore lint/suspicious/noThenProperty: SQL expression data.
+            then: { value: low },
+          },
+        ],
+        else: { value: enough },
+      },
+    });
+  }
 }
 
 function resolveSales(
@@ -854,6 +969,14 @@ export function lowerWorkbookBindings(
       'integer',
       'bindings.sales.onHand',
       0,
+    );
+    addStockFormulaFields(
+      stockTable,
+      catalog,
+      stock,
+      column(stock, selected.onHand, 'bindings.sales.onHand'),
+      stockField.values,
+      new Set([lookupByRegion.get(stock.id)?.id ?? '', ...links.keys()]),
     );
     const product = column(history, selected.product, 'bindings.sales.product');
     const productLink = links.get(product.id);
