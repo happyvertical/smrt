@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { callTool } from '../policy.ts';
 import { applyWaiting, openShell, type ShellHarness } from '../test-support.ts';
 import { call, drive, say, scripted } from './test-helpers.ts';
-import { historyFor, viewMessages } from './threads.ts';
+import { getThread, historyFor, viewMessages } from './threads.ts';
 
 let h: ShellHarness;
 beforeAll(async () => {
@@ -145,6 +145,11 @@ it('advertises typed single-day bounds and returns only the matching total', asy
       'I created a summary of the totals below.',
     ],
     [
+      'Show me the total for January 15, 2025 UTC.',
+      'All set.',
+      'No record change was confirmed.',
+    ],
+    [
       '¿Cuánto vendimos el 15 de enero de 2025 UTC?',
       'Cuatro ventas sumaron $10.00.',
     ],
@@ -180,9 +185,17 @@ it('advertises typed single-day bounds and returns only the matching total', asy
         ),
       () => say(answer),
     ]);
+    const pending = await drive({
+      principal: h.owner,
+      text: 'Update the sale record.',
+      model: scripted([() => say('Which sale?')]).model,
+    });
+    const thread = await getThread(h.owner.id, pending.threadId);
+    if (!thread) throw new Error('The report thread could not be reopened.');
     const out = await drive({
       principal: h.owner,
       text: request,
+      thread,
       model,
     });
     expect(

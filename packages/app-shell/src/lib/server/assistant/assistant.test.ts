@@ -1006,23 +1006,49 @@ describe('bounded replies and trusted operation results', () => {
       'El registro se creó el 3 de marzo.',
       'read',
     ],
+    [
+      'a record name that starts with a read verb',
+      'Open Range Ranch',
+      'All set.',
+      'unchanged',
+    ],
+    [
+      'a historical question without a question mark',
+      'When was the record created',
+      'The record was created on March 3.',
+      'read',
+    ],
+    [
+      'a read followed only by a completion acknowledgment',
+      'Show me the record history.',
+      'Done.',
+      'unchanged',
+    ],
+    [
+      'a read followed by an unsupported write claim',
+      'Show me the record history.',
+      'I updated Open Range Ranch.',
+      'unchanged',
+    ],
   ])('retains only relevant write intent across %s', async (_, followUp, answer, outcome) => {
     const host = await getHost();
+    const searching =
+      followUp === 'Open Range Ranch' ? 'Open Range' : 'Acme Corp';
     const north = await host.create(hostOwner(host), 'ReceiptCheck', {
-      title: 'Acme Corp: Denver',
+      title: followUp === 'Open Range Ranch' ? followUp : 'Acme Corp: Denver',
       recordedOn: '2025-03-03',
     });
     await host.create(hostOwner(host), 'ReceiptCheck', {
-      title: 'Acme Corp, the other one',
+      title: `${searching}, the other one`,
     });
     const first = await drive({
       principal: h.owner,
       text:
         outcome === 'denied'
-          ? 'Delete the Acme record.'
-          : 'Update the Acme title to Saved title.',
+          ? `Delete the ${searching} record.`
+          : `Update the ${searching} title to Saved title.`,
       model: scripted([
-        () => say('', call('receiptcheck_search', { query: 'Acme Corp' })),
+        () => say('', call('receiptcheck_search', { query: searching })),
         () => say(''),
       ]).model,
     });
@@ -1079,6 +1105,12 @@ describe('bounded replies and trusted operation results', () => {
       outcome === 'saved' ? 'Saved title' : north.title,
     );
     if (outcome === 'unchanged') {
+      expect(await viewMessages(out.threadId)).toContainEqual(
+        expect.objectContaining({
+          role: 'assistant',
+          content: 'No record change was confirmed.',
+        }),
+      );
       expect(
         out.events.filter((event) => event.type === 'tool_result'),
       ).toEqual([

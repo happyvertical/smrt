@@ -90,25 +90,45 @@ export function directMutationLanguage(text: string): RequestLanguage | null {
 }
 
 const READ_REQUEST =
-  /^(?:show|tell|list|find|search|look|read|check|get|give|open|describe|run|report|calculate|add up|change in|post-sale|summari[sz]e|explain|help|muestra|dime|lista|busca|encuentra|abre|consulta|calcula|resume|resuma|resumir|explica|ayuda)\b/;
+  /^(?:show|tell|list|find|search|look|read|check|get|give|open|describe|run|report|calculate|add up|change in|post-sale|summari[sz]e|explain|help|muestra|dime|lista|busca|encuentra|abre|consulta|calcula|resume|resuma|resumir|explica|ayuda)\s+/;
+const READ_OBJECT =
+  /^(?:me|us|the|this|that|these|those|my|our|all|a|an|about|for|up|el|la|los|las|un|una|este|esta|estos|estas|mi|mis|nuestro|sobre|por)\b/;
+const REQUEST_PREFIX = /^(?:please|por favor)[, ]+/;
+const REQUEST_MODAL =
+  /^(?:(?:can|could|would) you(?: please)?|puedes|podrias|puede|podria)\s+/;
 const CANCEL_REQUEST =
   /^(?:never ?mind\b|(?:do not|don['’]t|no)\s+(?:change|edit|update|delete|save|post|cambies|edites|actualices|borres|guardes)\b|(?:forget|ignore|cancel|stop|skip|abort|olvida|cancela|detente)(?:\s+(?:it|that|this|the request|esto|eso|la solicitud)\b|[.!]?$)|no(?:[, ]+(?:thanks|gracias|changes))?[.!]?$)/;
 const QUESTION =
-  /^(?:how|what|which|when|where|why|who|is|are|was|were|did|does|do|can|could|would|should|como|que|cual|cuando|donde|por que|quien|es|son|hay|puedes|podrias)\b/;
+  /^(?:how|what|which|when|where|why|who|is|are|was|were|did|does|do|can|could|would|should|como|que|cual|cuando|donde|por que|quien|cuant[oa]s?|es|son|hay|puedes|podrias)\b/;
+const QUESTION_PREDICATE =
+  /^(?:(?:how|what|when|where|why|who)\s+(?:is|are|was|were|did|does|do|can|could|would|should|happened|changed)|(?:como|que|cuando|donde|por que|quien)\s+(?:se|es|son|esta|estaba|puedo|puede|hay|paso|cambio))\s+\S/;
+
+/** A generic completion has no evidence of its own. */
+export function isCompletionAcknowledgment(text: string): boolean {
+  return /^(?:all set|all done|done|completed|listo|hecho|completado)[.!…]*$/.test(
+    fold(text.trim().normalize('NFKC')),
+  );
+}
 
 /** A trusted clarification retains intent until the next explicit topic change. */
 export function continuesRecordClarification(text: string): boolean {
   const reply = fold(text.trim().normalize('NFKC')).replace(/^[¿¡]\s*/, '');
-  const request = reply.replace(/^(?:please|por favor)[, ]+/, '');
-  const action = request.replace(
-    /^(?:(?:can|could|would) you(?: please)?|puedes|podrias|puede|podria)\s+/,
-    '',
-  );
+  const request = reply.replace(REQUEST_PREFIX, '');
+  const action = request.replace(REQUEST_MODAL, '');
+  const readVerb = READ_REQUEST.exec(action);
+  const clearRead =
+    readVerb &&
+    (request !== reply ||
+      action !== request ||
+      READ_OBJECT.test(action.slice(readVerb[0].length)));
+  const clearQuestion =
+    QUESTION_PREDICATE.test(request) ||
+    (request.endsWith('?') && QUESTION.test(request));
   return (
     reply.length > 0 &&
-    !READ_REQUEST.test(action) &&
-    !CANCEL_REQUEST.test(request) &&
-    !(request.endsWith('?') && QUESTION.test(request))
+    !clearRead &&
+    !clearQuestion &&
+    !CANCEL_REQUEST.test(request)
   );
 }
 

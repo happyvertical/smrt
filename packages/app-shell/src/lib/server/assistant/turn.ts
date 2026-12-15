@@ -57,6 +57,7 @@ import {
   completedWriteClaim,
   continuesRecordClarification,
   directMutationLanguage,
+  isCompletionAcknowledgment,
   noWriteAnswer,
 } from './mutation-requests.ts';
 import { assistantMode, type ModeContext, STRUCTURAL_TOOLS } from './scope.ts';
@@ -359,11 +360,10 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     role: 'user',
     content: options.text,
   });
+  const priorWriteRequest = await priorRecordDetailLanguage(userMessage);
   const mutationRequest =
     directMutationLanguage(options.text) ??
-    (continuesRecordClarification(options.text)
-      ? await priorRecordDetailLanguage(userMessage)
-      : null);
+    (continuesRecordClarification(options.text) ? priorWriteRequest : null);
   const history: AIMessage[] = await historyFor(thread.id as string);
 
   // The system guidance is the registered prompt, layers and overrides
@@ -859,7 +859,13 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     const noAppTools = !kept.length && !anyToolRan;
     // A lookup helps identify the record but cannot confirm a requested write.
     const unconfirmedWrite =
-      mutationRequest ?? completedWriteClaim(safeAnswer, !appLookupSucceeded);
+      mutationRequest ??
+      completedWriteClaim(safeAnswer, !appLookupSucceeded) ??
+      // A clear new read can follow the clarification, but a bare success
+      // acknowledgment still cannot stand in for the pending write's receipt.
+      (priorWriteRequest && isCompletionAcknowledgment(safeAnswer)
+        ? priorWriteRequest
+        : null);
     const awaitingRecordDetail =
       !kept.length &&
       !receipts.length &&
