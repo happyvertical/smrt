@@ -412,13 +412,41 @@ export function createCookbookHost(options: CookbookHostOptions) {
   ]);
   const preferenceStore = async () =>
     createPreferenceStore({ db: await runtime.database() });
-  const readLocalSelection = createCookbookLocalSelection({
+  const readInferenceDefaults = async () =>
+    createInferencePreferences(await preferenceStore()).read();
+  const localSelectionHost = {
     isLocal: async () => (await runtime.resolvedRuntime()).profile === 'local',
-    isOwner: (tenantId, userId) => isOwner(tenantId, userId),
-    readDefaults: async () =>
-      (await createInferencePreferences(await preferenceStore()).read())
-        .choices,
+    isOwner: (tenantId: string, userId: string) => isOwner(tenantId, userId),
+  };
+  const readLocalSelection = createCookbookLocalSelection({
+    ...localSelectionHost,
+    readDefaults: async () => (await readInferenceDefaults()).choices,
   });
+  const localChoiceRevision = (principal: {
+    tenantId: string;
+    userId: string;
+  }) =>
+    withTenant(
+      { tenantId: principal.tenantId, userId: principal.userId },
+      async () => {
+        const snapshot = await readInferenceDefaults();
+        const local = await createCookbookLocalSelection({
+          ...localSelectionHost,
+          readDefaults: async () => snapshot.choices,
+        })(principal);
+        if (local?.mode !== 'local' || local.target?.provider !== 'ollama')
+          return undefined;
+        return createHash('sha256')
+          .update(
+            JSON.stringify([
+              snapshot.revisions,
+              local.target.baseUrl,
+              local.target.model,
+            ]),
+          )
+          .digest('hex');
+      },
+    );
   const inference = createInferenceSettingsHost({
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
@@ -2266,7 +2294,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         typeof base === 'function'
           ? await base(context)
           : (base ??
-            "Help the owner work with their business records and installed recipes. Use only the provided tools and their inline inputs. Claim an operation only when it is offered for that list. When deletion is absent, explain the available update or custom actions from that list's tool schemas instead; never invent a delete operation or require the person to manage internal identity records.");
+            "Help the owner work with their business records and installed recipes. Use only the provided tools and their inline inputs. Base current business figures on successful, permitted reads. If the data is unavailable, explain the limit and point to its page when you know where it is. Claim an operation only when it is offered for that list. When deletion is absent, explain the available update or custom actions from that list's tool schemas instead; never invent a delete operation or require the person to manage internal identity records.");
       // A workflow step's registered prompt follows this text (chat adds it).
       return prompt;
     },
@@ -2775,14 +2803,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
         },
         chatgpt: await chatgpt(),
         apiStatus: async () => {
+          if (options.assistant?.ai) return apiStatus({ event, principal });
+          const before = await localChoiceRevision(principal);
           const status = await apiStatus({ event, principal });
-          if (!status.configured || options.assistant?.ai) return status;
-          const { tenantId, userId } = principal;
-          const local = await withTenant({ tenantId, userId }, () =>
-            readLocalSelection({ tenantId, userId }),
-          );
-          return local?.mode === 'local' && local.target?.provider === 'ollama'
-            ? { ...status, localProvider: 'ollama' as const }
+          if (!status.configured) return status;
+          const current = await localChoiceRevision(principal);
+          if (before !== current) return { configured: false };
+          return current
+            ? {
+                ...status,
+                localProvider: 'ollama' as const,
+                localRevision: current,
+              }
             : status;
         },
       };

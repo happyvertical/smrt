@@ -319,14 +319,23 @@ const useLocal = (server: ConnectAiLocalServer) =>
     message = () =>
       t(M['ui.connect_ai.simple_using'], { server: server.label });
   });
-const useApi = () =>
-  act(async () => {
-    await client.choose('api', active.signal);
+const useApi = () => {
+  // Capture the displayed choice before act() waits for an in-flight refresh.
+  const local = info?.apiLocalProvider === 'ollama';
+  const revision = info?.apiLocalRevision;
+  return act(async () => {
+    if (local) {
+      if (!revision) throw new Error('Missing local engine revision');
+      await client.choose('api', active.signal, revision);
+    } else {
+      await client.choose('api', active.signal);
+    }
     message = () =>
-      info?.apiLocalProvider === 'ollama'
+      local
         ? t(M['ui.connect_ai.simple_using'], { server: 'Ollama' })
         : t(L['ui.localized.connect_ai.using_your_api_key']);
   });
+};
 async function pickModel(event: Event) {
   const value = (event.currentTarget as HTMLSelectElement).value;
   await act(async () => {

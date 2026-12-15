@@ -25,6 +25,10 @@ import { loadVerifiedSmrtGenerationSnapshot } from '@happyvertical/smrt-core/vit
 import { StockRecipe } from '@happyvertical/smrt-inventory';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
 import {
+  PermissionCollection,
+  TenantPermissionOverrideCollection,
+} from '@happyvertical/smrt-users';
+import {
   createSheet,
   createWorkbook,
   getSpreadsheets,
@@ -1052,6 +1056,168 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       ).status,
     ).toBe(403);
 
+    // Model a previously applied v1 receipt whose parser had no comparable
+    // line hashes. Exact bytes and mapping still reopen that original receipt.
+    const originalDb = await active.runtime().database();
+    const receiptTable = '_smrt_cookbook_workbook_imports';
+    const [original] = (
+      await originalDb.query(
+        `SELECT digest, plan FROM ${receiptTable} WHERE tenant_id = ? AND id = ?`,
+        active.owner.tenantId,
+        confirmed.proposalId,
+      )
+    ).rows;
+    const originalPlan = JSON.parse(String(original.plan)) as {
+      preview: typeof confirmed.preview;
+      openingOn: string;
+    };
+    const { previewDigest: _digest, ...oldFacts } = originalPlan.preview;
+    const compatibleFacts = {
+      ...oldFacts,
+      sales: oldFacts.sales.map(
+        ({ sourceLineIdentity: _identity, ...line }) => line,
+      ),
+    };
+    const oldDigest = sha256(JSON.stringify(compatibleFacts));
+    const oldPlan = {
+      ...originalPlan,
+      preview: { ...compatibleFacts, previewDigest: oldDigest },
+    };
+    await originalDb.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      JSON.stringify(oldPlan),
+      sha256(JSON.stringify([1, oldDigest, oldPlan.openingOn])),
+      active.owner.tenantId,
+      confirmed.proposalId,
+    );
+    const fromLegacy = await ok('preview', repeated);
+    expect(
+      (await ok('save', { ...repeated, digest: fromLegacy.digest })).receipt,
+    ).toEqual(applied.receipt);
+    await originalDb.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      original.plan,
+      original.digest,
+      active.owner.tenantId,
+      confirmed.proposalId,
+    );
+
+    const salesHeaders = [
+      'Date',
+      'Document',
+      'Row',
+      'ID',
+      'Name',
+      'Quantity',
+      'Unit price',
+      'Customer',
+    ];
+    async function historyUpload(row: (string | number)[], filename: string) {
+      const sheet = createSheet('Sales');
+      write(sheet, [salesHeaders, row]);
+      const upload = await ok('inspect', {
+        bytes: await adapter.write(createWorkbook([sheet])),
+        filename,
+      });
+      return { uploadId: upload.uploadId, mapping: { sales: mapping.sales } };
+    }
+
+    const corrected = await historyUpload(
+      [
+        '2026-12-07',
+        'Corrected reference',
+        '7-1',
+        'A',
+        'Mugs',
+        1,
+        2.05,
+        'Canteen',
+      ],
+      'corrected-export.xlsx',
+    );
+    const sameDay = await historyUpload(
+      ['2026-12-01', 'Receipt 9', '9-1', 'A', 'Mugs', 1, 4, 'Canteen'],
+      'distinct-same-day.xlsx',
+    );
+    expect((await active.workbook('preview', corrected)).status).toBe(409);
+
+    // An active same-tenant owner without the history grant gets identical
+    // review availability for an overlap and a disjoint source.
+    const currentDb = await active.runtime().database();
+    const { tenantId, userId } = active.owner;
+    const authority = await PermissionCollection.create({ db: currentDb });
+    const permission = await authority.findBySlug(
+      'commerce.historical-sales.record',
+    );
+    assert(permission?.id);
+    const overrides = await TenantPermissionOverrideCollection.create({
+      db: currentDb,
+    });
+    await currentDb.query(
+      `UPDATE ${receiptTable} SET owner_id = ? WHERE tenant_id = ? AND id = ?`,
+      'different-owner',
+      tenantId,
+      confirmed.proposalId,
+    );
+    await overrides.denyPermission(tenantId, permission.id);
+    expect((await ok('preview', corrected)).canSave).toBe(false);
+    expect((await ok('preview', sameDay)).canSave).toBe(false);
+    await overrides.inheritPermission(tenantId, permission.id);
+    const foreignConflict = await active.workbook('preview', corrected);
+    expect(foreignConflict.status).toBe(409);
+    expect(await foreignConflict.json()).toMatchObject({
+      message:
+        'This workbook cannot be imported automatically. Reconcile the source before trying again.',
+    });
+    await currentDb.query(
+      `UPDATE ${receiptTable} SET owner_id = ? WHERE tenant_id = ? AND id = ?`,
+      userId,
+      tenantId,
+      confirmed.proposalId,
+    );
+
+    // Past the former cap, page across unrelated opening receipts and retain
+    // the real, later-sorted historical receipt as overlap evidence.
+    await currentDb.transaction(async (tx) => {
+      for (let index = 0; index < 102; index++) {
+        const key = `paging-fixture-${index}`;
+        await tx.query(
+          `INSERT INTO ${receiptTable}
+            (tenant_id, owner_id, id, source_key, source_digest, digest, authority, plan, receipt, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          tenantId,
+          userId,
+          `0000-${key}`,
+          key,
+          key,
+          key,
+          'fixture',
+          JSON.stringify({
+            preview: {
+              opening: [{ product: key, productKey: `external:${key}` }],
+              sales: [],
+            },
+          }),
+          '{}',
+          '2026-12-01',
+        );
+      }
+    });
+    expect((await active.workbook('preview', corrected)).status).toBe(409);
+    const sameDayPreview = await ok('preview', sameDay);
+    const sameDaySaved = await ok('save', {
+      ...sameDay,
+      digest: sameDayPreview.digest,
+    });
+    const sameDayReceipt = await ok('apply', {
+      proposalId: sameDaySaved.proposalId,
+      digest: sameDaySaved.digest,
+    });
+    expect(sameDayReceipt.receipt?.sales).toMatchObject([
+      { currency: 'CAD', amountMinor: 400 },
+    ]);
+    expect(await tally('inventory_stock_movements')).toBe(2);
+
     const distinctStock = createSheet('Stock');
     const distinctSales = createSheet('Sales');
     write(distinctStock, [
@@ -1092,7 +1258,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       { currency: 'CAD', amountMinor: 350 },
     ]);
     expect(await tally('inventory_stock_movements')).toBe(3);
-    expect(await tally('historical_sales')).toBe(2);
+    expect(await tally('historical_sales')).toBe(3);
   } finally {
     await app?.close();
     disableTenancy();

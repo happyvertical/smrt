@@ -121,15 +121,26 @@ export function workbookApplyStore(
       );
       return rows[0] ? read(rows[0]) : null;
     },
-    async appliedEvidence() {
-      const { rows } = await db.query(
-        `SELECT plan FROM ${table} WHERE tenant_id = ? AND receipt IS NOT NULL LIMIT 101`,
-        tenantId,
-      );
-      if (rows.length > 100) return null;
-      return rows.map(
-        (row) => (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
-      );
+    async *appliedEvidence() {
+      const pageSize = 16;
+      let after = '';
+      while (true) {
+        const { rows } = await db.query(
+          `SELECT id, owner_id, plan FROM ${table}
+           WHERE tenant_id = ? AND id > ? AND receipt IS NOT NULL
+           ORDER BY id LIMIT ?`,
+          tenantId,
+          after,
+          pageSize,
+        );
+        for (const row of rows)
+          yield {
+            owned: row.owner_id === actorId,
+            preview: (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
+          };
+        if (rows.length < pageSize) return;
+        after = String(rows[rows.length - 1].id);
+      }
     },
     async appliedByContent(sourceDigest: string) {
       const { rows } = await db.query(

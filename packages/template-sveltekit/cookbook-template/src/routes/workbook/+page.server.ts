@@ -39,6 +39,13 @@ function onboardingLink(upload: string | undefined, proposal: string | undefined
   return '/onboarding' + (params.size ? '?' + params : '');
 }
 
+function onboardingFinished(state: unknown) {
+  return !!state && typeof state === 'object' &&
+    'completed' in state && state.completed === true &&
+    'rerunning' in state && state.rerunning === false &&
+    'step' in state && state.step === 'done';
+}
+
 function failure(cause: unknown, values?: Record<string, string>) {
   if (cause instanceof OperationError) {
     return fail(cause.status, { message: cause.message, values });
@@ -206,6 +213,8 @@ export const load: PageServerLoad = async (event) => {
   const proposalId = event.url.searchParams.get('proposal');
   const refreshing = event.url.searchParams.get('refresh') === '1';
   const navigation = await event.parent();
+  const setupComplete = onboardingFinished(navigation.onboarding);
+  const canOpenRecords = navigation.onboarding?.completed === true;
   try {
     const [upload, saved, previous] = await Promise.all([
       uploadId ? workbook.loadUpload({ event, uploadId: requiredId(uploadId) }) : null,
@@ -237,11 +246,12 @@ export const load: PageServerLoad = async (event) => {
         ? { ...valuesFor(upload.draft.mapping), ...(upload.draft.openingOn && { openingOn: upload.draft.openingOn }) }
         : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : {},
       refreshing,
-      setupComplete: navigation.onboarding?.completed === true,
+      setupComplete,
+      canOpenRecords,
       detailHref: proposalId ? query({ proposal: proposalId }) : null,
       refreshHref: proposalId ? query({ proposal: proposalId, refresh: true }) : null,
-      backHref: navigation.onboarding?.completed ? '/operations' : '/onboarding',
-      onboardingHref: onboardingLink(upload?.uploadId, saved?.proposalId, navigation.onboarding?.completed === true),
+      backHref: canOpenRecords ? '/operations' : '/onboarding',
+      onboardingHref: onboardingLink(upload?.uploadId, saved?.proposalId, setupComplete),
       catalog: Object.fromEntries((navigation.onboarding?.templates ?? []).map(({ id, name }) => [id, name])),
     };
   } catch (cause) {
@@ -290,14 +300,15 @@ export const actions: Actions = {
     const proposalId = requiredId(event.url.searchParams.get('proposal'));
     const value = (await event.request.formData()).get('digest');
     if (typeof value !== 'string' || !value) return fail(400, { applyFailed: true });
-    const onboarding = await event.fetch('/api/onboarding');
-    if (!onboarding.ok) return fail(onboarding.status, { applyFailed: true });
-    if ((await onboarding.json()).completed !== true) return fail(409, { mustFinishSetup: true });
     let target = { proposalId, digest: value };
     try {
       const saved = await workbook.load({ event, proposalId });
       if (!saved) error(404);
       if (saved.digest !== value) return fail(409, { reviewFailed: true });
+      if (saved.receipt) redirect(303, query({ proposal: saved.proposalId }));
+      const onboarding = await event.fetch('/api/onboarding');
+      if (!onboarding.ok) return fail(onboarding.status, { applyFailed: true });
+      if (!onboardingFinished(await onboarding.json())) return fail(409, { mustFinishSetup: true });
       const approved = saved.canReconfirm ? await workbook.reconfirm({ event, ...target }) : saved;
       target = { proposalId: approved.proposalId, digest: approved.digest };
       if (!approved.receipt) {

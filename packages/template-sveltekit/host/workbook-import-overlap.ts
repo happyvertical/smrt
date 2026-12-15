@@ -25,14 +25,6 @@ function explicitProduct({ productKey, sku }: Product) {
   return !!sku || productKey.startsWith('external:');
 }
 
-function historicalClues(rows: NativeWorkbookPreview['sales']) {
-  return rows.flatMap((row) =>
-    productKeys(row).map((product) =>
-      JSON.stringify([row.date, row.currency, product]),
-    ),
-  );
-}
-
 /** A second opening or history import needs affirmative evidence of a distinct source. */
 export function conflictingWorkbookEvidence(
   incoming: NativeWorkbookPreview,
@@ -50,25 +42,30 @@ export function conflictingWorkbookEvidence(
   )
     return 'opening';
 
-  if (
-    incoming.sales.length &&
-    applied.sales.length &&
-    (incoming.sales.some(({ sourceReference }) => !sourceReference) ||
-      applied.sales.some(({ sourceReference }) => !sourceReference) ||
+  if (incoming.sales.length && applied.sales.length) {
+    // Explicit receipt and line IDs both need to establish a separate import.
+    // Dates and prices can be corrected, and different sales can share a date.
+    const identity = (rows: NativeWorkbookPreview['sales']) =>
+      rows.map(({ sourceReference, sourceLineIdentity }) => ({
+        receipt: sourceReference ? normalized(sourceReference) : '',
+        line: sourceLineIdentity ?? '',
+      }));
+    const retained = identity(applied.sales);
+    const candidate = identity(incoming.sales);
+    if (
+      retained.some(({ receipt, line }) => !receipt || !line) ||
+      candidate.some(({ receipt, line }) => !receipt || !line) ||
       anyShared(
-        applied.sales.map(({ sourceReference }) =>
-          normalized(sourceReference ?? ''),
-        ),
-        incoming.sales.map(({ sourceReference }) =>
-          normalized(sourceReference ?? ''),
-        ),
+        retained.map(({ receipt }) => receipt),
+        candidate.map(({ receipt }) => receipt),
       ) ||
       anyShared(
-        historicalClues(applied.sales),
-        historicalClues(incoming.sales),
-      ))
-  )
-    return 'history';
+        retained.map(({ line }) => line),
+        candidate.map(({ line }) => line),
+      )
+    )
+      return 'history';
+  }
 
   return null;
 }

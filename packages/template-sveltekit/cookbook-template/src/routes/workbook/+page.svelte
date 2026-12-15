@@ -148,7 +148,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       {/if}
       {#if reviewingSaved && data.saved?.applied}
         <p role="status">{t(M['cookbook.workbook.applied'])}</p>
-        {#if data.setupComplete}
+        {#if data.canOpenRecords}
           <div class="actions">
             {#if review.summary.openingRows}<Button href="/m/inventory/StockMovement">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
             {#if review.summary.saleLines}<Button href="/historical-sales">{t(M['cookbook.workbook.view_sales'])}</Button>{/if}

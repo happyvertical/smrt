@@ -192,6 +192,7 @@ it.each([
     ...state(),
     apiReady: true,
     apiLocalProvider: 'ollama' as const,
+    apiLocalRevision: '1'.repeat(64),
   };
   const api = client(info);
   render(ConnectAi, {
@@ -199,14 +200,18 @@ it.each([
   });
   const use = await screen.findByRole('button', { name: 'Use Ollama' });
   expect(
-    screen.getByText('Ollama is ready on this computer.'),
+    screen.getByText('Ollama is configured on this computer.'),
   ).toBeInTheDocument();
   expect(
     screen.queryByText('An API key is configured.'),
   ).not.toBeInTheDocument();
   expect(api.choose).not.toHaveBeenCalled();
   await user.click(use);
-  expect(api.choose).toHaveBeenCalledWith('api', expect.any(AbortSignal));
+  expect(api.choose).toHaveBeenCalledWith(
+    'api',
+    expect.any(AbortSignal),
+    info.apiLocalRevision,
+  );
 });
 
 it('starts ChatGPT, shows only its validated link, selects a signed-in account and signs out', async () => {

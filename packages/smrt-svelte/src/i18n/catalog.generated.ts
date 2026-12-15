@@ -954,7 +954,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.ollama_saved',
       locale: 'en',
-      template: 'Ollama is ready on this computer.',
+      template: 'Ollama is configured on this computer.',
     },
     {
       key: 'ui.connect_ai.open_sign_in',

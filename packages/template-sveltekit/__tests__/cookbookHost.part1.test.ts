@@ -695,18 +695,25 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       model: 'qwen3:4b',
     };
     await save(local);
-    await expect(status()).resolves.toMatchObject({
-      apiReady: true,
-      apiLocalProvider: 'ollama',
-    });
-    expect(
-      (
-        await request(
-          event(route, 'POST', { action: 'select', engine: 'api' }),
-          host.connectAi.POST,
-        )
-      ).status,
-    ).toBe(200);
+    const shown = await status();
+    expect(shown).toMatchObject({ apiReady: true, apiLocalProvider: 'ollama' });
+    expect(shown.apiLocalRevision).toMatch(/^[a-f0-9]{64}$/);
+    const selectApi = async (localRevision?: string) =>
+      request(
+        event(route, 'POST', {
+          action: 'select',
+          engine: 'api',
+          localRevision,
+        }),
+        host.connectAi.POST,
+      );
+    expect((await selectApi()).status).toBe(409);
+    await save({ ...local, model: 'qwen3:8b' });
+    expect((await selectApi(shown.apiLocalRevision)).status).toBe(409);
+    await expect(status()).resolves.toMatchObject({ engine: null });
+    const current = await status();
+    expect(current.apiLocalRevision).not.toEqual(shown.apiLocalRevision);
+    expect((await selectApi(current.apiLocalRevision)).status).toBe(200);
     await expect(status()).resolves.toMatchObject({
       apiReady: true,
       engine: 'api',

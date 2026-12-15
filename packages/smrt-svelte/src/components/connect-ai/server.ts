@@ -23,7 +23,9 @@ export interface ConnectAiServerBinding {
   chatgpt: Pick<ChatGPTPlanConnection, 'status' | 'start' | 'signOut'> &
     Partial<Pick<ChatGPTPlanConnection, 'cancel'>>;
   /** Resolve the current user's API binding through inference. Never return a key. */
-  apiStatus(): Promise<InferenceEngineStatus & { localProvider?: 'ollama' }>;
+  apiStatus(): Promise<
+    InferenceEngineStatus & { localProvider?: 'ollama'; localRevision?: string }
+  >;
 }
 
 /** Fetch-style request event, structurally compatible with SvelteKit. */
@@ -98,8 +100,11 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         ...(chatgpt.error ? { error: { code: chatgpt.error.code } } : {}),
       },
       apiReady: api.configured,
-      ...(api.configured && api.localProvider === 'ollama'
-        ? { apiLocalProvider: 'ollama' as const }
+      ...(api.configured && api.localProvider === 'ollama' && api.localRevision
+        ? {
+            apiLocalProvider: 'ollama' as const,
+            apiLocalRevision: api.localRevision,
+          }
         : {}),
     };
   };
@@ -164,11 +169,27 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         }
         if (body.action === 'select') {
           if (!known(body.engine)) return error(400, 'unknown_engine');
-          const ready = await inferenceEngineStatus(body.engine, {
-            cliStatus: (tool) => binding.cli.cliStatus(tool, { fresh: true }),
-            chatgpt: binding.chatgpt,
-            apiStatus: () => binding.apiStatus(),
-          });
+          const expected = body.localRevision;
+          if (
+            expected !== undefined &&
+            (body.engine !== 'api' ||
+              typeof expected !== 'string' ||
+              !/^[a-f0-9]{64}$/.test(expected))
+          )
+            return error(400, 'invalid_local_revision');
+          const ready =
+            body.engine === 'api'
+              ? await binding.apiStatus()
+              : await inferenceEngineStatus(body.engine, {
+                  cliStatus: (tool) =>
+                    binding.cli.cliStatus(tool, { fresh: true }),
+                  chatgpt: binding.chatgpt,
+                  apiStatus: () => binding.apiStatus(),
+                });
+          const activeRevision =
+            'localRevision' in ready ? ready.localRevision : undefined;
+          if (expected !== activeRevision)
+            return error(409, 'engine_selection_changed');
           if (
             !ready.configured &&
             !(body.engine === 'api' && options.allowUnconfiguredApiSelection)

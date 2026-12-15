@@ -63,14 +63,17 @@ async function recordedSales({
   quantity = 1,
   unitPrice = '1.25',
   amount = '1.25',
+  soldOn = '2026-12-01',
+  reference = 'Receipt 7',
+  lineIdPrefix = '7',
 } = {}) {
   const sheet = createSheet('Orders archive');
   const rows = [
     ['Date', 'Reference', 'Line', 'Item code', 'Item', 'Sold', 'Price', 'Total'],
     ...Array.from({ length: count }, (_, index) => [
-      '2026-12-01',
-      'Receipt 7',
-      `7-${index + 1}`,
+      soldOn,
+      reference,
+      `${lineIdPrefix}-${index + 1}`,
       'ABC',
       'Mugs',
       quantity,
@@ -121,6 +124,44 @@ describe('native workbook preview', () => {
     expect(changed.opening[0].sourceRowId).toBe(preview.opening[0].sourceRowId);
     const separate = await previewNativeWorkbook(input, mapping, 'another-market');
     expect(separate.opening[0].sourceRowId).not.toBe(preview.opening[0].sourceRowId);
+  });
+
+  it('compares explicit source line IDs across independent re-exports without changing receipt identity', async () => {
+    const sales = { ...mapping.sales, lineTotal: 8 };
+    const original = await previewNativeWorkbook(
+      await recordedSales({ lineIdPrefix: 'Line A' }),
+      { sales },
+      'store-archive',
+    );
+    const corrected = await previewNativeWorkbook(
+      await recordedSales({
+        soldOn: '2026-11-29',
+        reference: 'Corrected sale 99',
+        lineIdPrefix: 'ＬＩＮＥ Ａ',
+      }),
+      { sales },
+      'store-re-export',
+    );
+    const first = original.sales[0];
+    const repeated = corrected.sales[0];
+    expect(original.sourceDigest).not.toBe(corrected.sourceDigest);
+    expect(first.sourceRowId).not.toBe(repeated.sourceRowId);
+    expect(first.transactionKey).not.toBe(repeated.transactionKey);
+    expect(first.date).not.toBe(repeated.date);
+    expect(first.sourceLineIdentity).toMatch(/^[a-f0-9]{64}$/u);
+    expect(repeated.sourceLineIdentity).toBe(first.sourceLineIdentity);
+
+    const different = await recordedSales({ lineIdPrefix: 'Line B' });
+    const distinct = await previewNativeWorkbook(different, { sales }, 'store-new');
+    expect(distinct.sales[0].sourceLineIdentity).toMatch(/^[a-f0-9]{64}$/u);
+    expect(distinct.sales[0].sourceLineIdentity).not.toBe(first.sourceLineIdentity);
+    const natural = await previewNativeWorkbook(
+      different,
+      { sales: { ...sales, rowKey: undefined } },
+      'store-new',
+    );
+    expect(natural.sales[0]).not.toHaveProperty('sourceLineIdentity');
+    expect(JSON.stringify(original.sales[0])).not.toContain('Line A');
   });
 
   it('preserves mapped locations, opening date, currency and explicit line amounts', async () => {

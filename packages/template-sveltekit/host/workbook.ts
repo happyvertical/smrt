@@ -75,6 +75,8 @@ export interface WorkbookOpeningRow extends WorkbookProductRow {
 }
 
 export interface WorkbookHistoricalSaleRow extends WorkbookProductRow {
+  /** Cross-export comparison, available only for an explicitly mapped source line ID. */
+  sourceLineIdentity?: string;
   date: string;
   transactionKey: string;
   sourceReference?: string;
@@ -683,7 +685,7 @@ export async function previewNativeWorkbook(
   const buyersSeen = new Set<string>();
   const stockRows = new Set<number>();
   const salesTotals = new Map<string, number>();
-  function rowId(
+  function rowIdentity(
     role: 'stock' | 'sale',
     map: WorkbookRoleMapping,
     read: ReadCell,
@@ -703,22 +705,32 @@ export async function previewNativeWorkbook(
       );
     products.set(productKey, identity);
     if (sku) skuProducts.set(sku, productKey);
-    const natural =
+    const explicitKey =
       map.rowKey === undefined
+        ? undefined
+        : requiredText(read, { column: map.rowKey }, 'source row ID', row);
+    const natural =
+      explicitKey === undefined
         ? ['values', ...key]
-        : [
-            'external',
-            requiredText(read, { column: map.rowKey }, 'source row ID', row),
-          ];
-    const id = digest(JSON.stringify([sourceKey, role, ...natural]));
-    if (rows.has(id))
+        : ['external', explicitKey];
+    const sourceRowId = digest(JSON.stringify([sourceKey, role, ...natural]));
+    if (rows.has(sourceRowId))
       throw new NativeWorkbookError(
         'ambiguous_row',
         'Two rows have the same source identity. Choose a column with a unique source row ID.',
         row,
       );
-    rows.add(id);
-    return id;
+    rows.add(sourceRowId);
+    const sourceLineIdentity =
+      role === 'sale' && explicitKey !== undefined
+        ? digest(
+            JSON.stringify([
+              'historical-workbook-line-v1',
+              explicitKey.normalize('NFKC').trim().toLowerCase(),
+            ]),
+          )
+        : undefined;
+    return { sourceRowId, sourceLineIdentity };
   }
   if (mapping.stock) {
     const stock = mapping.stock;
@@ -739,7 +751,7 @@ export async function previewNativeWorkbook(
           'stock location',
           row,
         );
-        const sourceRowId = rowId('stock', stock, read, line, [
+        const { sourceRowId } = rowIdentity('stock', stock, read, line, [
           line.productKey,
           location,
         ]);
@@ -844,7 +856,7 @@ export async function previewNativeWorkbook(
                 'transaction ID',
                 row,
               );
-        const sourceRowId = rowId(
+        const { sourceRowId, sourceLineIdentity } = rowIdentity(
           'sale',
           map,
           read,
@@ -888,6 +900,7 @@ export async function previewNativeWorkbook(
         sales.push({
           ...line,
           sourceRowId,
+          ...(sourceLineIdentity === undefined ? {} : { sourceLineIdentity }),
           date,
           transactionKey,
           ...(reference === undefined ? {} : { sourceReference: reference }),

@@ -254,7 +254,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.command_palette_dialog.esc': 'Esc',
   'ui.connect_ai.api': 'Clave de API',
   'ui.connect_ai.api_missing': 'Guarda una clave en la configuración de IA.',
-  'ui.connect_ai.ollama_saved': 'Ollama está listo en este equipo.',
+  'ui.connect_ai.ollama_saved': 'Ollama está configurado en este equipo.',
   'ui.connect_ai.use_ollama': 'Usar Ollama',
   'ui.connect_ai.api_saved': 'Hay una clave de API configurada.',
   'ui.connect_ai.cancel_sign_in': 'Cancelar inicio de sesión',

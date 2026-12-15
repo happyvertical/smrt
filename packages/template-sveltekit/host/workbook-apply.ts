@@ -411,19 +411,49 @@ export function createWorkbookApply(
     };
   }
 
+  function sameAppliedReview(plan: WorkbookPlan, applied: StoredWorkbook) {
+    if (reviewDigest(plan) === applied.digest) return true;
+    const { previewDigest: _currentDigest, ...facts } = plan.preview;
+    const retained = applied.plan.preview;
+    if (
+      facts.sourceKey !== retained.sourceKey ||
+      facts.sourceDigest !== retained.sourceDigest ||
+      retained.sales.some(({ sourceLineIdentity }) => !!sourceLineIdentity) ||
+      !facts.sales.some(({ sourceLineIdentity }) => !!sourceLineIdentity)
+    )
+      return false;
+    // Old receipts predate the derived, source-independent line hashes.
+    // Recover only their exact digest from the same bytes and saved mapping.
+    const previousFacts = {
+      ...facts,
+      sales: facts.sales.map(
+        ({ sourceLineIdentity: _lineIdentity, ...row }) => row,
+      ),
+    };
+    return (
+      digest(previousFacts) === retained.previewDigest &&
+      digest([reviewVersion, retained.previewDigest, plan.openingOn]) ===
+        applied.digest
+    );
+  }
+
+  const crossOwnerConflict = () =>
+    new OperationError(
+      'conflict',
+      'This workbook cannot be imported automatically. Reconcile the source before trying again.',
+    );
+
   async function checkDistinctEvidence(
     repository: ReturnType<typeof store>,
     plan: WorkbookPlan,
   ) {
-    const earlier = await repository.appliedEvidence();
-    if (!earlier)
-      throw new OperationError(
-        'conflict',
-        'Review prior workbook receipts before importing another source.',
+    for await (const applied of repository.appliedEvidence()) {
+      const overlap = conflictingWorkbookEvidence(
+        plan.preview,
+        applied.preview,
       );
-    for (const applied of earlier) {
-      const overlap = conflictingWorkbookEvidence(plan.preview, applied);
       if (overlap) {
+        if (!applied.owned) throw crossOwnerConflict();
         const role =
           overlap === 'opening' ? 'opening stock' : 'historical sales';
         throw new OperationError(
@@ -441,7 +471,8 @@ export function createWorkbookApply(
   ) {
     const [match] = matches;
     if (!match) return null;
-    if (matches.length !== 1 || match.digest !== entry.digest || !match.owned)
+    if (matches.some(({ owned }) => !owned)) throw crossOwnerConflict();
+    if (matches.length !== 1 || !sameAppliedReview(entry.plan, match))
       throw new OperationError(
         'conflict',
         'This workbook source was already applied with a different review. Open its saved receipt to reconcile the change before importing.',
@@ -526,21 +557,6 @@ export function createWorkbookApply(
       requireSameOrigin(request.event);
       const owner = await access(request.event);
       const plan = await mappingPlan(owner, request);
-      const repository = store(owner);
-      const applied = await repository.appliedFor(plan);
-      if (applied.length) {
-        if (
-          applied.length !== 1 ||
-          !applied[0].owned ||
-          applied[0].digest !== reviewDigest(plan)
-        )
-          throw new OperationError(
-            'conflict',
-            'This workbook source was already applied. Open its saved receipt to reconcile changes.',
-          );
-      } else {
-        await checkDistinctEvidence(repository, plan);
-      }
       const upload = readUpload(owner, request.uploadId);
       if (upload)
         upload.draft = {
@@ -553,6 +569,20 @@ export function createWorkbookApply(
         canSave = true;
       } catch (error) {
         if (!isAuthorityUnavailable(error)) throw error;
+      }
+      if (canSave) {
+        const repository = store(owner);
+        const applied = await repository.appliedFor(plan);
+        if (applied.some(({ owned }) => !owned)) throw crossOwnerConflict();
+        if (applied.length) {
+          if (applied.length !== 1 || !sameAppliedReview(plan, applied[0]))
+            throw new OperationError(
+              'conflict',
+              'This workbook source was already applied. Open its saved receipt to reconcile changes.',
+            );
+        } else {
+          await checkDistinctEvidence(repository, plan);
+        }
       }
       return { ...plan, digest: reviewDigest(plan), canSave };
     },
@@ -612,6 +642,7 @@ export function createWorkbookApply(
           : savedView(owner, entry, true);
       }
       try {
+        await owner.authority(owner.database, required(entry.plan));
         if (applied) return savedView(owner, entry, true);
         await checkDistinctEvidence(repository, entry.plan);
       } catch (error) {
@@ -654,6 +685,7 @@ export function createWorkbookApply(
               'The installed workbook operations changed. Review a new upload.',
             );
           const applied = await repository.appliedFor(entry.plan);
+          if (applied.some(({ owned }) => !owned)) throw crossOwnerConflict();
           const [receipt] = applied;
           if (receipt) {
             if (
