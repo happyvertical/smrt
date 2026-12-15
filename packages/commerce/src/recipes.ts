@@ -787,6 +787,16 @@ export class MarketStockRecipe extends SmrtRecipe {
   static models = [CommerceOrderAction];
   static requires = ['commerce.sales'];
   static relationships = {
+    offers: [
+      {
+        id: 'market-stock',
+        interface: '@happyvertical/smrt-commerce:market-stock',
+        version: 1,
+        operations: {
+          postMarketSale: 'postMarketSale',
+        },
+      },
+    ],
     bindings: [
       {
         id: 'stock',
@@ -818,6 +828,17 @@ export class WarehouseStockRecipe extends SmrtRecipe {
   static models = [CommerceOrderAction];
   static requires = ['commerce.sales', 'commerce.fulfillment'];
   static relationships = {
+    offers: [
+      {
+        id: 'warehouse-stock',
+        interface: '@happyvertical/smrt-commerce:warehouse-stock',
+        version: 1,
+        operations: {
+          acceptWarehouseSale: 'acceptWarehouseSale',
+          shipWarehouseFulfillment: 'shipWarehouseFulfillment',
+        },
+      },
+    ],
     bindings: [
       {
         id: 'stock',
@@ -857,6 +878,17 @@ export class PurchaseStockRecipe extends SmrtRecipe {
   static models = [CommerceOrderAction];
   static requires = ['commerce.purchases'];
   static relationships = {
+    offers: [
+      {
+        id: 'purchase-stock',
+        interface: '@happyvertical/smrt-commerce:purchase-stock',
+        version: 1,
+        operations: {
+          issueStockedPurchaseOrder: 'issueStockedPurchaseOrder',
+          receiveStockedPurchaseLine: 'receiveStockedPurchaseLine',
+        },
+      },
+    ],
     bindings: [
       {
         id: 'stock',
@@ -881,6 +913,19 @@ export class PurchaseStockRecipe extends SmrtRecipe {
 
 /** Authored relationship registrations for the package's mounted recipe operations. */
 export const commerceStockRelationshipRegistrations = {
+  offers: [
+    MarketStockRecipe,
+    WarehouseStockRecipe,
+    PurchaseStockRecipe,
+  ].flatMap((recipe) =>
+    recipe.relationships.offers.map(({ id: offerId, ...offer }) => ({
+      recipeId: recipe.id,
+      offerId,
+      interface: offer.interface,
+      version: offer.version,
+      operations: offer.operations,
+    })),
+  ),
   events: [SalesRecipe, FulfillmentRecipe, PurchasesRecipe].flatMap((recipe) =>
     recipe.relationships.emits.map((event) => ({
       recipeId: recipe.id,

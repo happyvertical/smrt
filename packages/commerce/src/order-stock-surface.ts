@@ -9,6 +9,7 @@ import {
   type RecipeSurfaceDefinition,
   type RecipeSurfaceHost,
 } from '@happyvertical/smrt-core/operation-surface';
+import { isTransactionHandle } from '@happyvertical/sql/query';
 import { MoneyValidationError } from './money.js';
 import type {
   CommerceOrderActionInput,
@@ -45,6 +46,7 @@ const order = {
 };
 
 function operation(
+  group: string,
   name: OperationName,
   command: string,
   description: string,
@@ -58,8 +60,8 @@ function operation(
     effect: 'write',
     idempotent: true,
     openWorld: false,
-    http: { method: 'POST', path: `/commerce/stock/${command}` },
-    cli: { command: ['commerce-stock', command] },
+    http: { method: 'POST', path: `/${group}/${command}` },
+    cli: { command: [group, command] },
     inputSchema: {
       type: 'object',
       properties: { ...order, ...fields },
@@ -75,6 +77,7 @@ const operationsByRecipe: Record<
 > = {
   'commerce.market-stock': [
     operation(
+      'commerce-market-stock',
       'postMarketSale',
       'post-market-sale',
       'Post a market sale and issue available stock.',
@@ -82,11 +85,13 @@ const operationsByRecipe: Record<
   ],
   'commerce.warehouse-stock': [
     operation(
+      'commerce-warehouse-stock',
       'acceptWarehouseSale',
       'accept-warehouse-sale',
       'Accept a warehouse sale and reserve its stock.',
     ),
     operation(
+      'commerce-warehouse-stock',
       'shipWarehouseFulfillment',
       'ship-warehouse-fulfillment',
       'Ship a warehouse fulfillment and consume its reservations.',
@@ -97,11 +102,13 @@ const operationsByRecipe: Record<
   ],
   'commerce.purchase-stock': [
     operation(
+      'commerce-purchase-stock',
       'issueStockedPurchaseOrder',
       'issue-purchase-order',
       'Issue a purchase order to its vendor.',
     ),
     operation(
+      'commerce-purchase-stock',
       'receiveStockedPurchaseLine',
       'receive-purchase-line',
       'Receive the delivered quantity against an issued purchase order line.',
@@ -132,6 +139,7 @@ export function commerceStockRecipeSurface(
   recipeId: CommerceStockRecipeId,
   loadApprovedBinding: (
     context: OperationContext,
+    database: DatabaseInterface,
   ) => Promise<CommerceRecipeStockBinding>,
 ): RecipeSurfaceDefinition {
   const operations = operationsByRecipe[recipeId];
@@ -154,7 +162,6 @@ export function commerceStockRecipeSurface(
               'unavailable',
               'Commerce stock requires a bound recipe transaction',
             );
-          const binding = await loadApprovedBinding(context);
           const principal = {
             tenantId: context.tenantId,
             actorId: context.actor.id,
@@ -162,8 +169,15 @@ export function commerceStockRecipeSurface(
           try {
             return await host.transaction<Record<string, unknown>>(
               async (transaction) => {
+                if (!isTransactionHandle(transaction.database))
+                  throw new OperationError(
+                    'unavailable',
+                    'Commerce stock requires a trusted database transaction',
+                  );
+                const database = transaction.database as DatabaseInterface;
+                const binding = await loadApprovedBinding(context, database);
                 const scope = {
-                  database: transaction.database as DatabaseInterface,
+                  database,
                   invoke: transaction.invoke.bind(transaction),
                 };
                 const orderInput = input as unknown as CommerceOrderActionInput;

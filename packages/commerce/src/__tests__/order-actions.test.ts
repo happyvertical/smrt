@@ -601,7 +601,10 @@ describe('Commerce order actions', () => {
     };
     const definition = commerceStockRecipeSurface(
       'commerce.market-stock',
-      async () => binding,
+      async (_context, transaction) => {
+        expect(transaction).not.toBe(db);
+        return binding;
+      },
     );
     const calls: CommerceRecipeStockMovement[] = [];
     const host = {
