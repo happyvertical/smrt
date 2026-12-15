@@ -100,7 +100,27 @@ it('keeps the list heading, authored labels, count and navigation in the real Sp
   expect(document.title).toBe(modelLabel);
   expect(text('h1')).toBe(modelLabel);
   expect(text('header p')).toBe('1 registro');
-  expect(text('details dt')).toBe(fieldLabel);
+  expect(text('th[data-column-id="name"] button > span')).toBe(fieldLabel);
+  const fields = [...target.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === 'Campos',
+  );
+  expect(fields).toBeDefined();
+  fields?.click();
+  await tick();
+  const fieldControl = [
+    ...target.querySelectorAll<HTMLLabelElement>('[role="dialog"] label'),
+  ].find(
+    (label) =>
+      label.querySelector('[data-smrt-part="label"]')?.textContent ===
+      fieldLabel,
+  );
+  expect(fieldControl).toBeDefined();
+  expect(
+    fieldControl?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+      ?.checked,
+  ).toBe(true);
+  fields?.click();
+  await tick();
   expect(text('a[href="/m/Category/new?with=customer%3Aaccount.1"]')).toBe(
     'Añadir un registro en Categorías',
   );
