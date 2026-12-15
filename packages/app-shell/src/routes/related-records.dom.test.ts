@@ -8,7 +8,10 @@ import RelatedRecordsHarness from '../i18n/__tests__/RelatedRecordsHarness.svelt
 import { messageCatalog } from '../i18n/catalog.js';
 import RecordList from '../lib/components/RecordList.svelte';
 import RelatedRecords from '../lib/components/RelatedRecords.svelte';
-import type { RelatedData } from '../lib/ui/related.ts';
+import {
+  internalWorkbookSources,
+  type RelatedData,
+} from '../lib/ui/related.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
 import { description } from '../test/draft-fixtures.ts';
 
@@ -78,12 +81,14 @@ function related(
     description?: Description;
     others?: RelatedData[];
     editableBoundLine?: boolean;
+    internalWorkbookSourceModels?: string[];
   } = {},
 ) {
   const props = {
     model: 'Customer',
     description: options.description ?? shop(),
     record: ada,
+    internalWorkbookSourceModels: options.internalWorkbookSourceModels,
     ...(options.editableBoundLine
       ? {
           parentEntryOnlyModels: ['Order'],
@@ -132,11 +137,27 @@ describe('related records', () => {
       ],
       tasks: [],
     };
-    if (workbook) {
-      info.models.Order.fields.workbookRow = { type: 'integer', hidden: true };
-      info.models.Order.fields.workbookLookup = { type: 'text', hidden: true };
-    }
-    related(orders, { description: info, editableBoundLine });
+    const fields = {
+      ...info.models.Order.fields,
+      ...(workbook
+        ? {
+            workbookRow: { type: 'integer' as const, hidden: true },
+            workbookLookup: { type: 'text' as const, hidden: true },
+          }
+        : {}),
+    };
+    expect(info.models.Order.fields.workbookRow).toBeUndefined();
+    related(orders, {
+      description: info,
+      editableBoundLine,
+      internalWorkbookSourceModels: internalWorkbookSources(
+        {
+          models: { Order: { fields } },
+          experience: info.experience,
+        },
+        info.models,
+      ),
+    });
     await tick();
     const actions = [...container.querySelectorAll('a')];
     expect(actions.some((a) => a.textContent?.trim() === 'Add order')).toBe(

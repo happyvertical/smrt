@@ -1,3 +1,8 @@
+import type { AppDefinition } from '../../engine/definition.ts';
+import {
+  WORKBOOK_LOOKUP,
+  WORKBOOK_ROW,
+} from '../../engine/import-bookkeeping.ts';
 import { parseRecordLink } from '../../engine/record-search-contract.ts';
 // Related records on a record page: the reverse of link (reference) fields.
 // Pure helpers; the shell route and the components only call these.
@@ -179,6 +184,26 @@ export function relatedColumnsFor(
     ...rest.filter(({ def }) => def.type === 'money'),
     ...rest.filter(({ def }) => def.type !== 'money'),
   ].slice(0, TAB_COLUMNS);
+}
+
+/** The authoring definition carries private provenance fields. Return only
+ * readable model names, never expose those fields through the record page. */
+export function internalWorkbookSources(
+  definition: Pick<AppDefinition, 'experience' | 'models'>,
+  readable: Readonly<Record<string, unknown>>,
+): string[] {
+  return (definition.experience?.navigation ?? []).flatMap((entry) => {
+    if (
+      entry.visible ||
+      !entry.internal ||
+      !Object.hasOwn(readable, entry.model)
+    )
+      return [];
+    const fields = definition.models[entry.model]?.fields;
+    return fields?.[WORKBOOK_ROW]?.hidden && fields?.[WORKBOOK_LOOKUP]?.hidden
+      ? [entry.model]
+      : [];
+  });
 }
 
 export function relatedDocumentReference(

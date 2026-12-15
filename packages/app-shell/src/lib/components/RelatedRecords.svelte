@@ -29,10 +29,6 @@ import {
   reverseRelations,
 } from '#lib/ui/related.js';
 import type { Description, RecordRow } from '#lib/ui/types.js';
-import {
-  WORKBOOK_LOOKUP,
-  WORKBOOK_ROW,
-} from '../../engine/import-bookkeeping.ts';
 
 interface Props {
   /** The model of the record being shown. */
@@ -46,6 +42,7 @@ interface Props {
   lockedRelation?: { model: string; field: string };
   excludedRelationKey?: string;
   parentEntryOnlyModels?: string[];
+  internalWorkbookSourceModels?: string[];
   editableLineRelations?: string[];
   parentHref?: string;
 }
@@ -59,29 +56,16 @@ let {
   lockedRelation,
   excludedRelationKey,
   parentEntryOnlyModels = [],
+  internalWorkbookSourceModels = [],
   editableLineRelations = [],
   parentHref,
 }: Props = $props();
-function isInternalWorkbookSource(model: string) {
-  const fields = description.models[model]?.fields;
-  return (
-    fields?.[WORKBOOK_ROW]?.hidden === true &&
-    fields?.[WORKBOOK_LOOKUP]?.hidden === true &&
-    description.experience?.navigation.some(
-      (entry) =>
-        entry.model === model &&
-        entry.visible === false &&
-        entry.internal === true,
-    ) === true
-  );
-}
-
 const canAdd = (model: string, field: string) =>
   can(description, model, 'create') &&
   (lockedRelation?.model !== model || lockedRelation.field !== field) &&
   (parentEntryOnlyModels.includes(model)
     ? editableLineRelations.includes(`${model}.${field}`)
-    : !isInternalWorkbookSource(model));
+    : !internalWorkbookSourceModels.includes(model));
 
 function addHref(model: string, field: string) {
   const href = prefilledNewHref(model, field, record.id);

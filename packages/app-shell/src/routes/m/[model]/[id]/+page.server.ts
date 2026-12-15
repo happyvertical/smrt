@@ -31,6 +31,7 @@ import {
 } from '#lib/ui/record-return.js';
 import {
   columnReferenceModels,
+  internalWorkbookSources,
   relatedColumnsFor,
   reverseRelations,
   saleItemRelation,
@@ -268,6 +269,10 @@ export const load: PageServerLoad = async (event) => {
     parentOrigin,
     parentHref: recordParentHref(params.model, record.id, listReturn),
     transactionLineModels,
+    internalWorkbookSourceModels: internalWorkbookSources(
+      host.def,
+      description.models,
+    ),
     editableLineRelations,
   };
 };

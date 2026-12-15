@@ -237,6 +237,7 @@ async function postSavedSale() {
       references={data.relatedReferences}
       excludedRelationKey={transaction?.lineRelationKey}
       parentEntryOnlyModels={data.transactionLineModels}
+      internalWorkbookSourceModels={data.internalWorkbookSourceModels}
       editableLineRelations={data.editableLineRelations}
       parentHref={data.parentHref}
       lockedRelation={showSaleStatus && locked && posting
