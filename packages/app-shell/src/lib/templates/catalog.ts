@@ -9,7 +9,8 @@
 // Products add templates by id and hide shipped ones; an entry with a shipped
 // id replaces it.
 
-import { type Template, validate } from '../../engine/index.ts';
+import type { Template } from '../../engine/commands.ts';
+import { validate } from '../../engine/definition.ts';
 
 export const TEMPLATE_ICONS = [
   'people',
