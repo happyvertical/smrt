@@ -30,6 +30,11 @@ interface StockOperationReceiptOptions extends SmrtObjectOptions {
   mcp: false,
 })
 export class StockOperationReceipt extends SmrtObject {
+  static readonly commandWriteContract = {
+    owner: 'StockService',
+    refusal: 'Stock operation receipts require StockService',
+  } as const;
+
   #canAppend = false;
 
   @tenantId()
@@ -53,7 +58,7 @@ export class StockOperationReceipt extends SmrtObject {
   }
 
   override async save(_options?: SmrtSaveOptions): Promise<this> {
-    throw new Error('Stock operation receipts require StockService');
+    throw new Error(StockOperationReceipt.commandWriteContract.refusal);
   }
 
   /** @internal Only StockService may append receipt evidence. */
@@ -79,7 +84,7 @@ export class StockOperationReceipt extends SmrtObject {
 
   protected override async validateBeforeSave(): Promise<void> {
     if (!this.#canAppend) {
-      throw new Error('Stock operation receipts require StockService');
+      throw new Error(StockOperationReceipt.commandWriteContract.refusal);
     }
     await super.validateBeforeSave();
   }
