@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { host } from '#lib/server/smrt.js';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { operationSetupLink } from '../../../lib/native-operations/forms.js';
 import { scopeModels } from '../../../lib/native-operations/profile-models.js';
-import { nativeSetupOperation, nativeStockSelections } from '../../../lib/server/native-recipes.js';
+import { nativeRecordSetupForms, nativeSetupOperation, nativeStockSelections } from '../../../lib/server/native-recipes.js';
 import type { Actions, PageServerLoad } from './$types';
 
 const endpoint = '/api/recipes/approval';
@@ -13,15 +14,21 @@ async function status(fetch: typeof globalThis.fetch) {
   return response.json();
 }
 
-export const load: PageServerLoad = async ({ fetch, locals }) => {
+export const load: PageServerLoad = async ({ fetch, locals, parent }) => {
   const surface = host.recipeSurfaces;
   if (!surface) error(404);
   const current = await status(fetch);
+  const { cookbookApp } = await parent();
+  const recipes = cookbookApp?.cookbook.recipes ?? [];
   const [locations, products] = await Promise.all([
     surface.references(scopeModels.location, locals),
     surface.references(scopeModels.product, locals),
   ]);
-  return { setupOperationId: randomUUID(), active: !!current.active, approvalId: current.savedApprovalId as string | null, locations, products };
+  return {
+    setupOperationId: randomUUID(), active: !!current.active, approvalId: current.savedApprovalId as string | null, locations, products,
+    setupLinks: nativeRecordSetupForms.flatMap(({ form }) => recipes.includes(form.recipeId) ? [operationSetupLink(form)] : []),
+    customers: recipes.includes('commerce.customers'),
+  };
 };
 
 export const actions: Actions = {

@@ -1,13 +1,13 @@
 import type { RecipeSurfaceProvider } from '@happyvertical/smrt-app-runtime/sveltekit';
 import type { DatabaseConfig } from '@happyvertical/smrt-core';
-import type { InstalledRecipeRelationships, RecipeRelationshipSelection } from '@happyvertical/smrt-core/cookbook/engine';
+import type { InstalledRecipeRelationships, RecipeRelationshipSelection, ResolvedRecipeBinding } from '@happyvertical/smrt-core/cookbook/engine';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { type OperationContext, OperationError, type RecipeSurfaceDefinition } from '@happyvertical/smrt-core/operation-surface';
 import type { NativeCookbookRecipeOptions } from '@happyvertical/smrt-template-sveltekit/host/server';
 import { UserCollection } from '@happyvertical/smrt-users';
 import { nativeStockProfile } from 'virtual:smrt-cookbook-native-profile';
 import { declaredSurfaceOffer, exactlyOne, recipeIn } from '../native-operations/contracts.js';
-import type { NativeOperationForm } from '../native-operations/forms.js';
+import { approvedOperationForms, operationSetupLink, type NativeOperationForm } from '../native-operations/forms.js';
 import { scopeModels } from '../native-operations/profile-models.js';
 
 const stockConsumers = ['commerce.market-stock', 'commerce.purchase-stock'] as const;
@@ -35,6 +35,10 @@ interface CompiledProfile {
   commerce: {
     commerceStockForms: readonly NativeOperationForm[];
     commerceStockProtectedModelIds: readonly string[];
+    commerceVendorSetupForms: readonly NativeOperationForm[];
+    commerceVendorSetupOperation: SetupOperation;
+    commerceVendorSetupProtectedModels: readonly string[];
+    commerceVendorRecipeSurface(): RecipeSurfaceDefinition;
     commerceStockRelationshipRegistrations: Pick<InstalledRecipeRelationships, 'events' | 'triggers'>;
     normalizeCommerceStockBindingSettings(value: unknown): StockBinding | null;
     validateCommerceStockBindingSettings(input: {
@@ -49,13 +53,41 @@ interface CompiledProfile {
       validateLocation: LocationValidator,
     ): RecipeSurfaceDefinition;
   };
+  products: {
+    productStockForms: readonly NativeOperationForm[];
+    productStockSetupOperation: SetupOperation;
+    productStockActivationModelIds: readonly string[];
+    productStockProtectedModelIds: readonly string[];
+    productStockRecipeSurface(): RecipeSurfaceDefinition;
+  };
   reports: { runtimeReportsRecipeSurface(): RecipeSurfaceDefinition };
 }
 
 const profile = nativeStockProfile as CompiledProfile | null;
 export const nativeOperationForms = profile ? [...profile.inventory.inventoryStockForms, ...profile.commerce.commerceStockForms] : [];
 export const nativeSetupOperation = profile?.inventory.inventoryStockSetupOperation;
-export const nativeStorageModels = profile?.inventory.inventoryStockActivationModelIds ?? [];
+export const nativeStorageModels = profile ? [
+  ...profile.inventory.inventoryStockActivationModelIds,
+  ...profile.products.productStockActivationModelIds,
+] : [];
+const productSetup = profile?.products.productStockRecipeSurface();
+const vendorSetup = profile?.commerce.commerceVendorRecipeSurface();
+const recordSetup = profile && productSetup && vendorSetup ? [
+  { definition: productSetup, authored: profile.products.productStockForms, setup: profile.products.productStockSetupOperation },
+  { definition: vendorSetup, authored: profile.commerce.commerceVendorSetupForms, setup: profile.commerce.commerceVendorSetupOperation },
+] : [];
+export const nativeRecordSetupForms = recordSetup.flatMap(({ definition, authored, setup }) =>
+  approvedOperationForms([{ recipeId: definition.recipeId, operations: definition.operations }], authored)
+    .filter(({ form }) => form.recipeId === setup.recipeId && form.operation === setup.operation),
+);
+export function nativeRecordSetupLink(model: string, recipes: readonly string[]) {
+  const setup = model === scopeModels.vendor ? profile?.commerce.commerceVendorSetupOperation
+    : model === scopeModels.product || model === scopeModels.catalogProduct ? profile?.products.productStockSetupOperation : undefined;
+  const match = setup && recipes.includes(setup.recipeId) && nativeRecordSetupForms.find(({ form }) =>
+    form.recipeId === setup.recipeId && form.operation === setup.operation,
+  );
+  return match ? operationSetupLink(match.form) : null;
+}
 const reports = profile?.reports.runtimeReportsRecipeSurface();
 const reportOffer = profile && reports ? declaredSurfaceOffer(profile.installed.reports, reports) : undefined;
 const reportRun = reports?.operations.find(({ name, effect }) => name === reportOffer?.operations.run && effect === 'read');
@@ -92,8 +124,8 @@ export function nativeStockSelections(): readonly (RecipeRelationshipSelection &
 export async function createNativeRecipes(
   readBinding: (tenantId: string, recipeId: string, bindingId: string, tx: DatabaseInterface) => Promise<unknown>,
 ): Promise<NativeCookbookRecipeOptions | undefined> {
-  if (!profile || !reports) return undefined;
-  const { installed, inventory, commerce } = profile;
+  if (!profile || !reports || !productSetup || !vendorSetup) return undefined;
+  const { installed, inventory, commerce, products } = profile;
   const inventoryDefinition = inventory.inventoryStockRecipeSurface({
     async resolveActorProfileId(context, db) {
       if (context.actor.type === 'system') return null;
@@ -102,7 +134,16 @@ export async function createNativeRecipes(
     },
   });
   const providers: RecipeSurfaceProvider[] = [];
-  const mounted: InstalledRecipeRelationships[] = [{ ...installed.products }];
+  const mounted: InstalledRecipeRelationships[] = [];
+  const stockSelections = nativeStockSelections();
+  function isStockBinding({ consumer, binding, provider }: ResolvedRecipeBinding) {
+    const actual = provider.identity;
+    return stockSelections.some(({ recipeId, bindingId, provider: expected }) => expected &&
+      recipeId === consumer.id && bindingId === binding.id && expected.recipeId === actual.recipeId &&
+      expected.packageName === actual.packageName && expected.offerId === actual.offerId &&
+      expected.interface === actual.interface && expected.version === actual.version,
+    );
+  }
 
   async function register(manifest: InstalledRecipeRelationships, definitions: readonly RecipeSurfaceDefinition[]) {
     const offers: NonNullable<InstalledRecipeRelationships['offers']>[number][] = [];
@@ -129,22 +170,23 @@ export async function createNativeRecipes(
 
   await register(installed.inventory, [inventoryDefinition]);
   await register({ ...installed.commerce, ...commerce.commerceStockRelationshipRegistrations },
-    nativeStockSelections().map(({ recipeId, bindingId }) =>
+    [vendorSetup, ...stockSelections.map(({ recipeId, bindingId }) =>
       commerce.commerceStockRecipeSurface(recipeId, async ({ tenantId }, tx) => {
         const settings = commerce.normalizeCommerceStockBindingSettings(await readBinding(tenantId, recipeId, bindingId, tx));
         if (!settings) throw new OperationError('unavailable', 'Approve a stock location and product units before posting.');
         return settings;
       }, inventory.isActiveInventoryStockLocation),
-    ),
+    )],
   );
+  await register(installed.products, [productSetup]);
   await register(installed.reports, [reports]);
 
   return {
     installed: mounted,
     providers,
-    setupOperations: [inventory.inventoryStockSetupOperation],
-    authorizeBinding: (_candidate, settings) => commerce.normalizeCommerceStockBindingSettings(settings) !== null,
-    validateBindingSettings: ({ tenantId, database, settings }) => commerce.validateCommerceStockBindingSettings({
+    setupOperations: [inventory.inventoryStockSetupOperation, ...recordSetup.map(({ setup }) => setup)],
+    authorizeBinding: (candidate, settings) => isStockBinding(candidate) && commerce.normalizeCommerceStockBindingSettings(settings) !== null,
+    validateBindingSettings: ({ tenantId, database, settings, binding }) => isStockBinding(binding) && commerce.validateCommerceStockBindingSettings({
       tenantId,
       database,
       settings,
@@ -152,16 +194,22 @@ export async function createNativeRecipes(
     }),
     references: {
       [scopeModels.product]: { labelField: 'name', permission: 'skus.read' },
+      [scopeModels.catalogProduct]: { labelField: 'name', permission: 'products.read' },
       [scopeModels.location]: { labelField: 'name', permission: 'inventory_locations.read' },
       [scopeModels.order]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'customerId'] },
       [scopeModels.purchaseOrder]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'vendorId'] },
       [scopeModels.line]: { labelField: 'description', permission: 'contract_line_items.read', readFields: ['description', 'quantity', 'unit', 'contractId'] },
       [scopeModels.profile]: { labelField: 'name', permission: 'profiles.read' },
       [scopeModels.customer]: { labelField: 'profileId', permission: 'customers.read' },
-      [scopeModels.vendor]: { labelField: 'profileId', permission: 'vendors.read' },
+      [scopeModels.vendor]: { labelField: 'profileId', permission: 'vendors.read', readFields: ['currency'] },
       [scopeModels.level]: { labelField: 'skuId', permission: 'stock_levels.read', readFields: ['skuId', 'locationId', 'state', 'qty'] },
       [scopeModels.movement]: { labelField: 'skuId', permission: 'stock_movements.read', readFields: ['skuId', 'locationId', 'qty', 'reasonCode', 'fromState', 'toState', 'occurredAt', 'note'] },
     },
-    readOnlyModels: [...commerce.commerceStockProtectedModelIds, ...inventory.inventoryStockProtectedModelIds],
+    readOnlyModels: [
+      ...commerce.commerceStockProtectedModelIds,
+      ...commerce.commerceVendorSetupProtectedModels,
+      ...inventory.inventoryStockProtectedModelIds,
+      ...products.productStockProtectedModelIds,
+    ],
   };
 }

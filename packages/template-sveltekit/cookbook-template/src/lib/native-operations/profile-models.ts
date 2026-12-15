@@ -1,5 +1,6 @@
 export const scopeModels = {
   product: '@happyvertical/smrt-products:Sku',
+  catalogProduct: '@happyvertical/smrt-products:Product',
   location: '@happyvertical/smrt-inventory:InventoryLocation',
   order: '@happyvertical/smrt-commerce:Order',
   purchaseOrder: '@happyvertical/smrt-commerce:PurchaseOrder',

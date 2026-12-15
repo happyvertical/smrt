@@ -71,14 +71,37 @@ describe('native cookbook form projection', () => {
     expect(() => declaredSurfaceOffer(manifest, { recipeId: 'draft', operations: [{ ...definition, name: 'unrelated' }] })).toThrow(/offer implemented/);
   });
 
+  it('uses the package label for reviewed choices and sends the declared wire value', async () => {
+    const setup: HostOperationDefinition = {
+      ...definition,
+      inputSchema: {
+        type: 'object', additionalProperties: false,
+        required: ['operationId', 'partyType'],
+        properties: { operationId: { type: 'string' }, partyType: { type: 'string', enum: ['person', 'organization'] } },
+      },
+    };
+    const [admitted] = approvedOperationForms([{ recipeId: 'draft', operations: [setup] }], [{
+      ...authored, fields: { partyType: { label: 'Vendor type', optionLabels: { organization: 'Organization' } } },
+    }]);
+    const view = await operationFormView(admitted, async () => []);
+    expect(view.fields[0].options).toContainEqual({ id: 'organization', label: 'Organization' });
+    const formData = new FormData();
+    formData.set('operationId', operationId);
+    formData.set('partyType', 'organization');
+    expect(parseOperationForm(admitted, view, formData).input).toEqual({ operationId, partyType: 'organization' });
+    formData.set('partyType', 'Organization');
+    expect(parseOperationForm(admitted, view, formData).invalidField).toBe('Vendor type');
+  });
+
   it('compiles a fixed installed profile and refuses untrusted package selectors', () => {
     const manifests = [
-      ['inventory', ['inventory.stock']], ['commerce', ['commerce.market-stock', 'commerce.purchase-stock']],
+      ['inventory', ['inventory.stock']], ['commerce', ['commerce.market-stock', 'commerce.purchase-stock', 'commerce.vendors']],
       ['products', ['products.simple']], ['reports', ['reports.runtime']],
     ].map(([name, ids]) => ({ packageName: `@happyvertical/smrt-${name}`, packageVersion: '1.2.3', recipes: Array.isArray(ids) ? ids.map((id) => ({ id })) : [] }));
     expect(compileCookbookNativeProfile(undefined, manifests)).toContain(' = null');
     expect(() => compileCookbookNativeProfile('../untrusted-module', manifests)).toThrow('Unknown native cookbook profile');
     expect(() => compileCookbookNativeProfile('stock-market', manifests.slice(1))).toThrow(/installed manifest.*inventory/);
     expect(compileCookbookNativeProfile('stock-market', manifests)).toContain("from '@happyvertical/smrt-inventory'");
+    expect(compileCookbookNativeProfile('stock-market', manifests)).toContain("from '@happyvertical/smrt-products/stock-setup'");
   });
 });

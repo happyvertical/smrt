@@ -3,6 +3,9 @@ import { scopeModels } from '../../../../../lib/native-operations/profile-models
 import type { PageServerLoad } from './$types';
 
 const projections: Readonly<Record<string, readonly [string, string][]>> = {
+  [scopeModels.catalogProduct]: [['name', 'Product']],
+  [scopeModels.product]: [['name', 'Stock product']],
+  [scopeModels.vendor]: [['profileId', 'Vendor'], ['currency', 'Billing currency']],
   [scopeModels.order]: [['reference', 'Sale'], ['status', 'Status'], ['totalAmount', 'Total']],
   [scopeModels.purchaseOrder]: [['reference', 'Purchase order'], ['status', 'Status'], ['totalAmount', 'Total']],
   [scopeModels.line]: [['description', 'Order line'], ['quantity', 'Quantity'], ['unit', 'Unit']],
@@ -23,16 +26,21 @@ export const load: PageServerLoad = async (event) => {
   const rows = await surface.modelRows(model, event.locals);
   const columns = (projections[model] ?? []).filter(([field]) => rows.some((row) => Object.hasOwn(row, field)));
   const options = new Map<string, Map<string, string>>();
-  for (const [field, model] of [['skuId', scopeModels.product], ['locationId', scopeModels.location]]) {
+  for (const [field, model] of [['skuId', scopeModels.product], ['locationId', scopeModels.location], ['profileId', scopeModels.profile]]) {
     if (columns.some(([key]) => field === key)) {
       options.set(field, new Map((await surface.references(model, event.locals)).map(({ id, label }) => [id, label])));
     }
   }
+  const canSetUpRecords = model === scopeModels.catalogProduct || model === scopeModels.product || model === scopeModels.vendor;
+  const setupLink = canSetUpRecords && (await event.fetch('/api/recipes/approval')).ok
+    ? (await import('../../../../../lib/server/native-recipes.js')).nativeRecordSetupLink(model, (await event.parent()).cookbookApp?.cookbook.recipes ?? [])
+    : null;
   return {
     ...page,
     protectedView: {
+      setupLink,
       columns: columns.map(([, label]) => label),
-      rows: rows.map((row) => ({ id: row.id, values: columns.map(([field]) => {
+      rows: rows.filter((row) => model !== scopeModels.vendor || options.get('profileId')?.has(String(row.profileId ?? ''))).map((row) => ({ id: row.id, values: columns.map(([field]) => {
         const value = String(row[field] ?? '');
         const lookup = options.get(field);
         if (model === scopeModels.movement && field === 'occurredAt' && value) {

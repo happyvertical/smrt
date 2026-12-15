@@ -6,7 +6,11 @@ const packages = {
   },
   commerce: {
     name: '@happyvertical/smrt-commerce',
-    recipes: ['commerce.market-stock', 'commerce.purchase-stock'],
+    recipes: [
+      'commerce.market-stock',
+      'commerce.purchase-stock',
+      'commerce.vendors',
+    ],
   },
   reports: {
     name: '@happyvertical/smrt-reports',
@@ -69,5 +73,6 @@ export function compileCookbookNativeProfile(
   return `import * as inventory from '${packages.inventory.name}';
 import * as commerce from '${packages.commerce.name}';
 import * as reports from '${packages.reports.name}';
-export const nativeStockProfile = { inventory, commerce, reports, installed: ${JSON.stringify(installed)} };`;
+import * as products from '${packages.products.name}/stock-setup';
+export const nativeStockProfile = { inventory, commerce, reports, products, installed: ${JSON.stringify(installed)} };`;
 }

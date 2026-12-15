@@ -63,6 +63,13 @@ let { data, form }: PageProps = $props();
         <Button type="submit">{t(M['cookbook.native.review_location'])}</Button>
       </Form>
     {/if}
+    {#if data.setupLinks.length || data.customers}
+      <h2>{t(M['cookbook.native.setup_records'])}</h2>
+      <div class="setup-links">
+        {#each data.setupLinks as link (link.href)}<Button href={link.href}>{link.title}</Button>{/each}
+        {#if data.customers}<Button href="/m/commerce/Customer">{t(M['cookbook.native.customers'])}</Button>{/if}
+      </div>
+    {/if}
     {#if !data.products.length}
       <p>{t(M['cookbook.native.missing_products'])}</p>
     {/if}
@@ -89,4 +96,5 @@ let { data, form }: PageProps = $props();
 
 <style>
   .review { display: grid; justify-items: start; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); }
+  .setup-links { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
 </style>

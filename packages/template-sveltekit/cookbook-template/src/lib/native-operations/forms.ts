@@ -5,6 +5,7 @@ export interface NativeOperationField {
   widget?: 'date' | 'reference';
   model?: string;
   maxLength?: number;
+  optionLabels?: Readonly<Record<string, string>>;
 }
 
 export interface NativeOperationForm {
@@ -70,6 +71,10 @@ export function approvedOperationForms(
 
 export type ApprovedOperationForm = ReturnType<typeof approvedOperationForms>[number];
 
+export function operationSetupLink({ recipeId, operation, title }: NativeOperationForm) {
+  return { title, href: `/operations/setup/${encodeURIComponent(recipeId)}/${encodeURIComponent(operation)}` };
+}
+
 export async function operationFormView(
   admitted: ApprovedOperationForm,
   references: (model: string) => Promise<readonly NativeOperationChoice[]>,
@@ -83,7 +88,7 @@ export async function operationFormView(
         return { ...base, kind: 'select', options: await references(field.model) };
       }
       if (schema.enum) {
-        return { ...base, kind: 'select', options: schema.enum.map((value) => ({ id: value, label: value })) };
+        return { ...base, kind: 'select', options: schema.enum.map((value) => ({ id: value, label: field.optionLabels?.[value] ?? value })) };
       }
       return { ...base, kind: field.widget === 'date' ? 'date' : schema.type === 'number' ? 'number' : 'text' };
     }),

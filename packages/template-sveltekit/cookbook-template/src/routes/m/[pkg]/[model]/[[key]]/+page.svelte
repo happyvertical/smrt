@@ -16,6 +16,7 @@ let { data }: PageProps = $props();
   <main class="protected-view">
     <h1>{data.entry.label}</h1>
     <Button href="/operations">{t(M['cookbook.native.operations'])}</Button>
+    {#if data.protectedView.setupLink}<Button href={data.protectedView.setupLink.href}>{data.protectedView.setupLink.title}</Button>{/if}
     {#if data.protectedView.rows.length && data.protectedView.columns.length}
       <div class="table-scroll">
         <table aria-label={data.entry.label}>

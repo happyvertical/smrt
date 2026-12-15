@@ -663,3 +663,4 @@ export {
   upgradeCommerceMoney,
 } from './upgrade/money-v2.js';
 export { commerceVendorRecipeSurface } from './vendor-setup.js';
+export { commerceVendorSetupForms } from './vendor-setup-forms.js';
