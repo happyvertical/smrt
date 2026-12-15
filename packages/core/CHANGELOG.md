@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.78.11
+
+### Patch Changes
+
+- ### Features
+  
+  - compact desktop density, glass ground and gallery density control (#6249) (themes)
+  - add the smrt Design Pack (#6179) (docs)
+  
+  ### Bug Fixes
+  
+  - retain explicitly bound clients through tracking (#6228) (ai)
+- @happyvertical/smrt-config@0.78.11
+  - @happyvertical/smrt-scanner@0.78.11
+  - @happyvertical/smrt-types@0.78.11
+
 ## 0.78.10
 
 ### Patch Changes
