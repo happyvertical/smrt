@@ -60,9 +60,9 @@ export async function readDocumentListCounterparties(
       .map((row) => row[name])
       .filter(transactionSegment),
   );
-  const linked = new Map<string, RecordRow>();
+  const linked = new Map<string, Record<string, unknown>>();
   let labelFields: string[] = [];
-  let readMissing: Promise<RecordRow[]> | undefined;
+  let readMissing: ReturnType<DocumentListReader['listByIds']> | undefined;
   if (
     reference &&
     referenceModel &&
@@ -87,7 +87,8 @@ export async function readDocumentListCounterparties(
   ]);
   if (host.def !== def) return {};
   for (const row of fetched)
-    if (referenceIds.has(row.id)) linked.set(row.id, row);
+    if (typeof row.id === 'string' && referenceIds.has(row.id))
+      linked.set(row.id, row);
   const captured = new Map(ledger.map((entry) => [entry.id, entry]));
   return Object.fromEntries(
     rows.flatMap((row) => {
