@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 import RecordList from '../lib/components/RecordList.svelte';
+import TransactionRows from '../lib/components/TransactionRows.svelte';
 import { description } from '../test/draft-fixtures.ts';
 import ModelPage from './m/[model]/+page.svelte';
 
@@ -622,4 +623,43 @@ describe('record delete by copy', () => {
         expect(container.textContent).toContain('Waiting for your approval'),
       );
   });
+});
+
+it('formats only recognized count units in transaction item previews', async () => {
+  const previews = [
+    ['Eggs', 5, 'dozen', 'Eggs · 5 dozen'],
+    ['Lettuce', 16, 'head', 'Lettuce · 16 heads'],
+    ['Apples', 8, 'each', 'Apples · 8 each'],
+    ['Chard', 1, 'heads', 'Chard · 1 head'],
+    ['Beans', 2, 'bag', 'Beans · 2 bags'],
+    ['Carrots', 3, 'bunch', 'Carrots · 3 bunches'],
+    ['Mint', 4, 'small head tray', '4 × Mint · small head tray'],
+  ] as const;
+  component = mount(TransactionRows, {
+    target: container,
+    props: {
+      label: 'Sales',
+      page: 1,
+      total: previews.length,
+      extraHeadings: [],
+      rows: previews.map(([subject, quantity, unit], index) => ({
+        id: String(index),
+        href: `/m/Sale/${index}`,
+        title: subject,
+        date: '',
+        amount: '',
+        details: [],
+        item: { subject, quantity, unit, additional: 0 },
+      })),
+    },
+  });
+  await tick();
+
+  expect(
+    [
+      ...container.querySelectorAll(
+        'ul li a .smrt-app-shell-transaction-rows__item',
+      ),
+    ].map((item) => item.textContent?.trim()),
+  ).toEqual(previews.map(([, , , expected]) => expected));
 });

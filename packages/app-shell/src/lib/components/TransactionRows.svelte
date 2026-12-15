@@ -104,6 +104,12 @@ function itemText(item: TransactionItemPreview) {
     return `${subject} · ${t(M[one ? 'app_shell.record_list.bag_one' : 'app_shell.record_list.bag_other'], { count: amount })}`;
   if (common === 'bunch' || common === 'bunches')
     return `${subject} · ${t(M[one ? 'app_shell.record_list.bunch_one' : 'app_shell.record_list.bunch_other'], { count: amount })}`;
+  if (common === 'dozen' || common === 'dozens')
+    return `${subject} · ${t(M[one ? 'app_shell.record_list.dozen_one' : 'app_shell.record_list.dozen_other'], { count: amount })}`;
+  if (common === 'head' || common === 'heads')
+    return `${subject} · ${t(M[one ? 'app_shell.record_list.head_one' : 'app_shell.record_list.head_other'], { count: amount })}`;
+  if (common === 'each')
+    return `${subject} · ${t(M[one ? 'app_shell.record_list.each_one' : 'app_shell.record_list.each_other'], { count: amount })}`;
   // Other workbook units are entered text, without known inflection.
   return unit ? `${amount} × ${subject} · ${unit}` : `${amount} × ${subject}`;
 }

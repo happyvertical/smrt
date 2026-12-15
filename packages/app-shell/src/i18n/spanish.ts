@@ -759,6 +759,12 @@ export const spanishMessages = {
   'app_shell.record_list.bag_other': '{count} bolsas',
   'app_shell.record_list.bunch_one': '{count} manojo',
   'app_shell.record_list.bunch_other': '{count} manojos',
+  'app_shell.record_list.dozen_one': '{count} docena',
+  'app_shell.record_list.dozen_other': '{count} docenas',
+  'app_shell.record_list.head_one': '{count} cabeza',
+  'app_shell.record_list.head_other': '{count} cabezas',
+  'app_shell.record_list.each_one': '{count} unidad',
+  'app_shell.record_list.each_other': '{count} unidades',
   'app_shell.record_list.more_item_count': '+{count} más',
   'app_shell.record_search.by_field': 'Buscar por {field}',
   'app_shell.record_list.parent_entry':

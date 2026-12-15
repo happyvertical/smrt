@@ -5268,6 +5268,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Delete',
     },
     {
+      key: 'app_shell.record_list.dozen_one',
+      locale: 'en',
+      template: '{count} dozen',
+    },
+    {
+      key: 'app_shell.record_list.dozen_other',
+      locale: 'en',
+      template: '{count} dozen',
+    },
+    {
+      key: 'app_shell.record_list.each_one',
+      locale: 'en',
+      template: '{count} each',
+    },
+    {
+      key: 'app_shell.record_list.each_other',
+      locale: 'en',
+      template: '{count} each',
+    },
+    {
       key: 'app_shell.record_list.edit',
       locale: 'en',
       template: 'Edit',
@@ -5281,6 +5301,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.record_list.from_the_draft_your_live_record_stays_unchanged',
       locale: 'en',
       template: 'from the draft? Your live record stays unchanged.',
+    },
+    {
+      key: 'app_shell.record_list.head_one',
+      locale: 'en',
+      template: '{count} head',
+    },
+    {
+      key: 'app_shell.record_list.head_other',
+      locale: 'en',
+      template: '{count} heads',
     },
     {
       key: 'app_shell.record_list.items',
