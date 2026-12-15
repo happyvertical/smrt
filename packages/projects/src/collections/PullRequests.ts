@@ -44,11 +44,7 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
     if (repository.tenantId !== tenantId) {
       throw new TenantIsolationError('Repository belongs to another tenant.');
     }
-    const storedRepository = await loadTenantRepository(
-      this.db,
-      repositoryId,
-      tenantId,
-    );
+    const storedRepository = await loadTenantRepository(this.db, repositoryId);
     const repoClient = await storedRepository.getClient();
 
     // Note: searchIssues with type filter would get PRs in GitHub

@@ -37,11 +37,8 @@ export async function hasTenantOwner(
   return rows.length > 0;
 }
 
-export async function loadTenantRepository(
-  db: DatabaseInterface,
-  id: string,
-  tenant: string,
-) {
+export async function loadTenantRepository(db: DatabaseInterface, id: string) {
+  const tenant = requireTenantId();
   const { RepositoryCollection } = await import('../collections/Repositories');
   const repositories = await RepositoryCollection.create({ db });
   const repository = await repositories.get(

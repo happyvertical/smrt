@@ -320,27 +320,25 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return tenant;
   }
 
-  private async requireProviderRevision(): Promise<{
+  private async requireMutationTarget(): Promise<{
     revision: Date | string;
-    repositoryId: string;
+    repositoryId?: string;
     number: number;
   }> {
     const tenant = await this.requireDiscussionTenant();
     if (!this.isPersisted || !this.id || !this.updated_at) {
-      throw new TypeError('Save the discussion before updating the provider.');
+      throw new TypeError('Save the discussion before running a mutation.');
     }
     const repositoryId = this.repositoryId;
     const number = this.number;
-    const stored =
-      repositoryId &&
-      (await this.db.get(this.tableName, {
-        id: this.id,
-        tenant_id: tenant,
-        repository_id: repositoryId,
-        project_id: this.projectId ?? null,
-        number,
-      }));
-    if (!repositoryId || !stored) {
+    const stored = await this.db.get(this.tableName, {
+      id: this.id,
+      tenant_id: tenant,
+      repository_id: repositoryId ?? null,
+      project_id: this.projectId ?? null,
+      number,
+    });
+    if (!stored) {
       throw new RuntimeError(
         'Provider target differs from the stored discussion.',
         'RUNTIME_REVISION_CONFLICT',
@@ -359,7 +357,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     }
     return {
       revision: this.updated_at,
-      repositoryId,
+      repositoryId: stored.repository_id == null ? undefined : repositoryId,
       number,
     };
   }
@@ -371,27 +369,34 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return undefined;
   }
 
-  private async withOptionalProviderMutation<T>(
-    operation: (client: IRepository | undefined, number: number) => Promise<T>,
-  ): Promise<T> {
-    return this.hasRepository()
-      ? this.withProviderMutation(operation)
-      : operation(undefined, this.number);
-  }
-
   protected async withProviderMutation<T>(
     operation: (client: IRepository, number: number) => Promise<T>,
   ): Promise<T> {
+    return this.withDiscussionMutation((client, number) => {
+      if (!client)
+        throw new Error(
+          'Issue is not backed by a repository (no repositoryId)',
+        );
+      return operation(client, number);
+    });
+  }
+
+  private async withDiscussionMutation<T>(
+    operation: (client: IRepository | undefined, number: number) => Promise<T>,
+  ): Promise<T> {
+    if (!this.id && !this.repositoryId)
+      return operation(undefined, this.number);
+
     let restore: (() => void) | undefined;
     try {
       return await this.withTransaction(
         async (bound) => {
-          const target = await bound.requireProviderRevision();
+          const target = await bound.requireMutationTarget();
+          if (!target.repositoryId) return operation(undefined, target.number);
           restore = await bound.claimProviderMutation(target.revision);
           const repository = await loadTenantRepository(
             bound.db,
             target.repositoryId,
-            requireTenantId(),
           );
           return operation(await repository.getClient(), target.number);
         },
@@ -476,27 +481,24 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       return this;
     }
 
-    // Project-native issues have no remote to sync from.
-    if (!this.hasRepository()) {
+    return this.withDiscussionMutation(async (client, number) => {
+      if (!client) return this;
+      const issueData = await client.getIssue(number);
+
+      // Update fields from remote
+      this.nodeId = issueData.id;
+      this.title = issueData.title;
+      this.body = issueData.body;
+      this.state = issueData.state;
+      this.author = issueData.author.login;
+      this.labels = issueData.labels.map((l) => l.name);
+      this.assignees = issueData.assignees.map((a) => a.login);
+      this.commentsCount = issueData.commentsCount;
+      this.lastSyncedAt = new Date();
+
+      await this.save();
       return this;
-    }
-
-    const client = await this.getClient();
-    const issueData = await client.getIssue(this.number);
-
-    // Update fields from remote
-    this.nodeId = issueData.id;
-    this.title = issueData.title;
-    this.body = issueData.body;
-    this.state = issueData.state;
-    this.author = issueData.author.login;
-    this.labels = issueData.labels.map((l) => l.name);
-    this.assignees = issueData.assignees.map((a) => a.login);
-    this.commentsCount = issueData.commentsCount;
-    this.lastSyncedAt = new Date();
-
-    await this.save();
-    return this;
+    });
   }
 
   /**
@@ -512,8 +514,14 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       return await collection.list({ where: this.commentOwner() });
     }
 
-    const client = await this.getClient();
-    const comments: SDKComment[] = await client.listComments(this.number);
+    return this.getProviderComments(await this.getClient(), this.number);
+  }
+
+  private async getProviderComments(
+    client: IRepository,
+    number: number,
+  ): Promise<Comment[]> {
+    const comments: SDKComment[] = await client.listComments(number);
 
     const { Comment: CommentClass } = await import('./Comment');
     return comments.map(
@@ -549,18 +557,17 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       throw new TypeError('Save the comment owner before adding a comment.');
     }
     const owner = this.commentOwner();
-    if (!this.hasRepository()) {
-      const now = new Date();
-      return this.persistComment({
-        ...owner,
-        tenantId,
-        body,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-
-    return this.withProviderMutation(async (client, number) => {
+    return this.withDiscussionMutation(async (client, number) => {
+      if (!client) {
+        const now = new Date();
+        return this.persistComment({
+          ...owner,
+          tenantId,
+          body,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
       const created = await client.addComment(number, body);
       return this.persistComment({
         ...owner,
@@ -610,9 +617,20 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   async incorporateFeedback(
     options: IncorporateFeedbackOptions = {},
   ): Promise<IncorporateFeedbackResult> {
-    if (options.apply && this.hasRepository())
-      await this.requireProviderRevision();
-    const comments = await this.getComments();
+    const target =
+      options.apply && (this.id || this.repositoryId)
+        ? await this.requireMutationTarget()
+        : undefined;
+    const repository = target?.repositoryId
+      ? await loadTenantRepository(this.db, target.repositoryId)
+      : undefined;
+    const comments =
+      target && repository
+        ? await this.getProviderComments(
+            await repository.getClient(),
+            target.number,
+          )
+        : await this.getComments();
 
     // Filter comments by date if specified
     let relevantComments = comments;
@@ -682,7 +700,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
 
     // Apply changes if requested
     if (options.apply) {
-      await this.withOptionalProviderMutation(async (client, number) => {
+      await this.withDiscussionMutation(async (client, number) => {
         if (client) await client.updateIssue(number, { body: synthesized });
         if (this.synthesisCount === 0) this.originalBody = this.body;
         this.body = synthesized;
@@ -839,7 +857,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       };
     }
 
-    await this.withOptionalProviderMutation(async (client, number) => {
+    await this.withDiscussionMutation(async (client, number) => {
       if (client) await client.updateIssue(number, { body: this.originalBody });
       this.body = this.originalBody;
       this.originalBody = '';
@@ -977,7 +995,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * Close this issue
    */
   async close(): Promise<void> {
-    await this.withOptionalProviderMutation(async (client, number) => {
+    await this.withDiscussionMutation(async (client, number) => {
       await client?.closeIssue(number);
       this.state = 'closed';
       this.lastSyncedAt = new Date();
@@ -991,7 +1009,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param labels - Label names to add
    */
   async addLabels(labels: string[]): Promise<void> {
-    await this.withOptionalProviderMutation(async (client, number) => {
+    await this.withDiscussionMutation(async (client, number) => {
       await client?.addLabels(number, labels);
       this.labels = [...new Set([...this.labels, ...labels])];
       await this.save();
@@ -1004,7 +1022,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param label - Label name to remove
    */
   async removeLabel(label: string): Promise<void> {
-    await this.withOptionalProviderMutation(async (client, number) => {
+    await this.withDiscussionMutation(async (client, number) => {
       await client?.removeLabel(number, label);
       this.labels = this.labels.filter((l) => l !== label);
       await this.save();
@@ -1017,7 +1035,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param assignees - User logins to assign
    */
   async assign(assignees: string[]): Promise<void> {
-    await this.withOptionalProviderMutation(async (client, number) => {
+    await this.withDiscussionMutation(async (client, number) => {
       await client?.assignIssue(number, assignees);
       this.assignees = [...new Set([...this.assignees, ...assignees])];
       await this.save();

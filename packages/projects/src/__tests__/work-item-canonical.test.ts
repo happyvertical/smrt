@@ -299,6 +299,12 @@ describe.each([
         id: pullRequestId,
         title: 'Same UUID, separate record type',
       });
+      comment.body = 'Updated after the ID became ambiguous';
+      await comment.save();
+      expect(await comments.get({ id: comment.id as string })).toMatchObject({
+        pullRequestId,
+        body: 'Updated after the ID became ambiguous',
+      });
       await expect(
         comments.create({ issueId: pullRequestId }),
       ).rejects.toThrow();
@@ -588,18 +594,21 @@ describe.each([
     }
   });
 
-  it('checks stored repository ownership before creating or discovering a pull request', async () => {
+  it('checks stored repository ownership before creating or discovering issues and pull requests', async () => {
     const repositories = await RepositoryCollection.create({ db });
     const prs = await PullRequestCollection.create({ db });
+    const items = await WorkItemCollection.create({ db });
     const repository = await inTenant(() =>
       repositories.create({ owner: 'forge', name: 'original' }),
     );
     const createPullRequest = vi.fn();
+    const createIssue = vi.fn();
     const searchIssues = vi.fn();
     const client = vi
       .spyOn(Repository.prototype, 'getClient')
       .mockResolvedValue({
         createPullRequest,
+        createIssue,
         searchIssues,
       } as unknown as Awaited<ReturnType<Repository['getClient']>>);
     try {
@@ -613,42 +622,167 @@ describe.each([
           }),
         ).rejects.toThrow(/tenant/i);
         await expect(prs.discover({ repository })).rejects.toThrow(/tenant/i);
+        await expect(
+          repository.createIssue({ title: 'Issue' }),
+        ).rejects.toThrow(/tenant/i);
+        await expect(items.discover({ repository })).rejects.toThrow(/tenant/i);
+        expect(await items.list()).toEqual([]);
         expect(await prs.list()).toEqual([]);
       });
       expect(client).not.toHaveBeenCalled();
       expect(createPullRequest).not.toHaveBeenCalled();
+      expect(createIssue).not.toHaveBeenCalled();
       expect(searchIssues).not.toHaveBeenCalled();
     } finally {
       client.mockRestore();
     }
   });
 
-  it.skipIf(type !== 'duckdb')(
-    'joins a caller-owned DuckDB transaction for a fresh forge write',
-    async () => {
-      const parents = await seedParents(tenant);
-      const items = await WorkItemCollection.create({ db });
-      const item = await inTenant(() =>
-        items.create({ ...parents, number: 5 }),
+  it('preserves the caller transaction for a fresh forge write', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const item = await inTenant(() => items.create({ ...parents, number: 5 }));
+    const closeIssue = vi.fn();
+    await inTenant(() =>
+      db.transaction(async (tx) => {
+        const scoped = await WorkItemCollection.create({ db: tx });
+        const bound = await scoped.get({ id: item.id as string });
+        if (!bound) throw new Error('Expected a transaction-bound issue.');
+        vi.spyOn(Repository.prototype, 'getClient').mockResolvedValue({
+          closeIssue,
+        } as unknown as Awaited<ReturnType<WorkItem['getClient']>>);
+        await bound.close();
+      }),
+    );
+    expect(closeIssue).toHaveBeenCalledExactlyOnceWith(5);
+    expect(
+      await inTenant(() => items.get({ id: item.id as string })),
+    ).toMatchObject({ state: 'closed', version: 1 });
+  });
+
+  it('rejects detaching persisted mirror targets before any local or forge mutation', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const comments = await CommentCollection.create({ db });
+    const sdk = {
+      closeIssue: vi.fn(),
+      addComment: vi.fn(),
+      listComments: vi.fn(),
+      mergePullRequest: vi.fn(),
+      getIssue: vi.fn(),
+      getPullRequest: vi.fn(),
+    };
+    const repositoryClient = vi
+      .spyOn(Repository.prototype, 'getClient')
+      .mockResolvedValue(
+        sdk as unknown as Awaited<ReturnType<Repository['getClient']>>,
       );
-      const closeIssue = vi.fn();
-      await inTenant(() =>
+    await inTenant(async () => {
+      const issue = await items.create({ ...parents, number: 14 });
+      const pr = await prs.create({ ...parents, number: 15 });
+      issue.repositoryId = undefined;
+      pr.repositoryId = undefined;
+      for (const action of [
+        () => issue.close(),
+        () => issue.addComment('Do not add'),
+        () => issue.incorporateFeedback({ apply: true }),
+        () => pr.merge(),
+        () => issue.sync({ force: true }),
+        () => pr.sync({ force: true }),
+      ]) {
+        await expect(action()).rejects.toThrow(/target differs/i);
+      }
+      issue.lastSyncedAt = new Date();
+      pr.lastSyncedAt = new Date();
+      expect(await issue.sync()).toBe(issue);
+      expect(await pr.sync()).toBe(pr);
+      expect(repositoryClient).not.toHaveBeenCalled();
+      for (const call of Object.values(sdk))
+        expect(call).not.toHaveBeenCalled();
+      expect(await items.get({ id: issue.id as string })).toMatchObject({
+        ...parents,
+        tenantId: tenant,
+        state: 'open',
+        version: 0,
+        commentsCount: 0,
+      });
+      expect(await prs.get({ id: pr.id as string })).toMatchObject({
+        ...parents,
+        tenantId: tenant,
+        state: 'open',
+        merged: false,
+      });
+      expect(await comments.list()).toEqual([]);
+    });
+  });
+
+  it('uses the persisted standalone path inside a caller transaction and rolls it back', async () => {
+    const items = await WorkItemCollection.create({ db });
+    const item = await inTenant(createItem);
+    const repositoryClient = vi.spyOn(Repository.prototype, 'getClient');
+    const id = item.id as string;
+    await inTenant(async () => {
+      await expect(
         db.transaction(async (tx) => {
           const scoped = await WorkItemCollection.create({ db: tx });
-          const bound = await scoped.get({ id: item.id as string });
-          if (!bound) throw new Error('Expected a transaction-bound issue.');
-          vi.spyOn(Repository.prototype, 'getClient').mockResolvedValue({
-            closeIssue,
-          } as unknown as Awaited<ReturnType<WorkItem['getClient']>>);
+          const bound = await scoped.get({ id });
+          if (!bound) throw new Error('Missing standalone work item.');
           await bound.close();
+          expect(await scoped.get({ id }, { cache: false })).toMatchObject({
+            state: 'closed',
+          });
+          throw new Error('rollback standalone action');
         }),
+      ).rejects.toThrow('rollback standalone action');
+      expect(await items.get({ id }, { cache: false })).toMatchObject({
+        state: 'open',
+        tenantId: tenant,
+      });
+    });
+    expect(repositoryClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'object',
+    'caller',
+  ] as const)('rechecks inferred comment ownership after a successful save inside a rolled-back %s transaction', async (owner) => {
+    const item = await inTenant(createItem);
+    const prs = await PullRequestCollection.create({ db });
+    const comments = await CommentCollection.create({ db });
+    const legacyId = item.id as string;
+    await inTenant(async () => {
+      const comment = new Comment({
+        db,
+        issueId: legacyId,
+        body: 'provisional',
+      });
+      await comment.initialize();
+      const saveThenAbort = async (bound: Comment) => {
+        await bound.save();
+        expect(bound.workItemId).toBe(legacyId);
+        throw new Error('rollback after successful comment');
+      };
+      const attempt =
+        owner === 'object'
+          ? comment.withTransaction(saveThenAbort)
+          : db.transaction((tx) => comment.withDatabase(tx, saveThenAbort));
+      await expect(attempt).rejects.toThrow(
+        'rollback after successful comment',
       );
-      expect(closeIssue).toHaveBeenCalledExactlyOnceWith(5);
+      expect(await comments.list()).toEqual([]);
+      await prs.create({ id: legacyId, title: 'Newly ambiguous' });
+      await expect(comment.save()).rejects.toMatchObject({
+        cause: expect.objectContaining({
+          message: expect.stringMatching(/ambiguous/i),
+        }),
+      });
+      expect(await comments.list()).toEqual([]);
       expect(
-        await inTenant(() => items.get({ id: item.id as string })),
-      ).toMatchObject({ state: 'closed', version: 1 });
-    },
-  );
+        await comments.create({ issueId: legacyId, workItemId: legacyId }),
+      ).toMatchObject({ workItemId: legacyId });
+    });
+  });
 
   it.skipIf(type !== 'sqlite')(
     're-resolves an inferred legacy comment owner after a failed save',
@@ -694,29 +828,37 @@ describe.each([
   }
 
   it.skipIf(type !== 'sqlite')(
-    'requires explicit disposition for a known-tenant unknown discriminator with a text id',
+    'requires exact archive disposition for malformed known-tenant text rows',
     async () => {
       await legacyTables();
-      const discriminator = '@unknown/legacy:Issue';
-      await db.query(
-        'INSERT INTO issues (id, slug, _meta_type, tenant_id) VALUES (?, ?, ?, ?)',
-        'legacy-text-id',
-        'legacy-text-id',
-        discriminator,
-        tenant,
-      );
+      const discriminators = ['', ' @unknown/legacy:Issue '];
+      for (const [index, discriminator] of discriminators.entries()) {
+        const id = `legacy-text-${index}`;
+        await db.query(
+          'INSERT INTO issues (id, slug, _meta_type, tenant_id) VALUES (?, ?, ?, ?)',
+          id,
+          id,
+          discriminator,
+          tenant,
+        );
+      }
       await expect(migrateWorkItems(db)).rejects.toThrow(
         /unclassified legacy discussion/i,
       );
+      await expect(
+        migrateWorkItems(db, {
+          archiveDiscriminators: ['', '@unknown/legacy:Issue'],
+        }),
+      ).rejects.toThrow(/unclassified legacy discussion/i);
       expect(
-        await migrateWorkItems(db, { archiveDiscriminators: [discriminator] }),
+        await migrateWorkItems(db, { archiveDiscriminators: discriminators }),
       ).toMatchObject({
         ran: true,
-        result: { workItems: 0, archivedDiscussions: 1 },
+        result: { workItems: 0, archivedDiscussions: 2 },
       });
-      expect((await db.query('SELECT id FROM issues')).rows).toEqual([
-        { id: 'legacy-text-id' },
-      ]);
+      expect(
+        (await db.query('SELECT _meta_type FROM issues ORDER BY id')).rows,
+      ).toEqual(discriminators.map((_meta_type) => ({ _meta_type })));
     },
   );
 

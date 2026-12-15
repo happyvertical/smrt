@@ -379,7 +379,8 @@ export class Repository extends SmrtObject {
     if (this.tenantId !== tenantId) {
       throw new TenantIsolationError('Repository belongs to another tenant.');
     }
-    const client = await this.getClient();
+    const repository = await loadTenantRepository(this.db, repositoryId);
+    const client = await repository.getClient();
     const created = await client.createIssue(data);
 
     // Create SMRT Issue from remote data
@@ -423,11 +424,7 @@ export class Repository extends SmrtObject {
     if (this.tenantId !== tenantId) {
       throw new TenantIsolationError('Repository belongs to another tenant.');
     }
-    const repository = await loadTenantRepository(
-      this.db,
-      repositoryId,
-      tenantId,
-    );
+    const repository = await loadTenantRepository(this.db, repositoryId);
     const client = await repository.getClient();
     const created = await client.createPullRequest(data);
 

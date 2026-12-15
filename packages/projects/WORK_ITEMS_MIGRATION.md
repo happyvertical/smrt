@@ -40,7 +40,8 @@ comments without a copied owner stay in the archive. An unclassified
 discriminator with usable tenant evidence stops the copy before the marker.
 Verify the old deployment registry, then pass its exact name in
 `legacyReplacements`. For a deliberately retired foreign type, explicitly
-list its exact name in `archiveDiscriminators` and retry with writers still
+list its exact stored text in `archiveDiscriminators`, including any empty or
+padded value, and retry with writers still
 stopped. A successful run cannot be rerun with the same marker.
 Repairing archived rows after success requires a separate, reviewed backfill.
 
@@ -52,9 +53,10 @@ begin, stop writers and reconcile those writes before an application rollback.
 
 ## Recover an interrupted forge update
 
-A provider-backed issue or pull request command checks the stored revision before writing to
-the forge and keeps its database transaction open until the local write
-finishes. A timeout or interruption can leave the forge updated while the
+A discussion command checks the stored target and revision before choosing
+local or forge behavior. A pending in-memory repository edit does not change
+that target. Forge commands keep their database transaction open until the
+local write finishes. A timeout or interruption can leave the forge updated while the
 database transaction rolls back. Reload the work item and inspect the forge
 before retrying. Use `sync({ force: true })` to reconcile issue state, body,
 labels, assignees, and comment count. Check the provider comment by its
@@ -69,3 +71,9 @@ draft status and existing review requests before repeating those commands.
 A forge command can join its caller's transaction on native DuckDB. A failed
 operation aborts that enclosing transaction, even if the caller catches the
 error. After rollback, reload the discussion before attempting another update.
+
+For interrupted issue or pull request creation, inspect the stored repository
+on the forge before retrying. If an earlier command detached a mirrored issue,
+restore its verified repository link and reconcile its forge state. When a
+legacy-addressed comment rolls back, retry with the original legacy ID or
+with an owner that the caller has explicitly resolved.

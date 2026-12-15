@@ -89,13 +89,11 @@ function prepareDiscriminators(options: MigrateWorkItemsOptions) {
   for (const discriminator of archive) {
     if (
       typeof discriminator !== 'string' ||
-      !discriminator ||
-      discriminator.trim() !== discriminator ||
       replacements.has(discriminator) ||
       targetFor(discriminator)
     ) {
       throw new TypeError(
-        'Archived discriminators must be distinct exact names outside the supported mappings.',
+        'Archived discriminators must be exact strings outside the supported mappings.',
       );
     }
   }

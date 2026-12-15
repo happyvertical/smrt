@@ -16,6 +16,7 @@ import {
   WorkItemOriginCollection,
   type WorkItemOriginKey,
 } from '../models/WorkItemOrigin';
+import { loadTenantRepository } from '../models/work-item-ownership';
 import type { SearchFilters } from '../types';
 
 export class WorkItemCollection extends SmrtCollection<WorkItem> {
@@ -48,11 +49,12 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
       throw new TenantIsolationError('Repository belongs to another tenant.');
     }
 
-    const repoClient = await repository.getClient();
+    const storedRepository = await loadTenantRepository(this.db, repositoryId);
+    const repoClient = await storedRepository.getClient();
 
     // Fetch issues from provider
     const remoteIssues = await repoClient.searchIssues(
-      repository.providerType === 'github' ? 'is:issue' : '',
+      storedRepository.providerType === 'github' ? 'is:issue' : '',
       filters,
     );
 

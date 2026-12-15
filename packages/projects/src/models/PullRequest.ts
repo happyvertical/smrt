@@ -133,30 +133,31 @@ export class PullRequest extends RepositoryDiscussion {
       return this;
     }
 
-    const client = await this.getClient();
-    const prData = await client.getPullRequest(this.number);
+    return this.withProviderMutation(async (client, number) => {
+      const prData = await client.getPullRequest(number);
 
-    // Update base issue fields
-    this.nodeId = prData.id;
-    this.title = prData.title;
-    this.body = prData.body;
-    this.state = prData.state;
-    this.author = prData.author.login;
-    this.labels = prData.labels.map((l) => l.name);
-    this.assignees = prData.assignees.map((a) => a.login);
-    this.commentsCount = prData.commentsCount;
+      // Update base issue fields
+      this.nodeId = prData.id;
+      this.title = prData.title;
+      this.body = prData.body;
+      this.state = prData.state;
+      this.author = prData.author.login;
+      this.labels = prData.labels.map((l) => l.name);
+      this.assignees = prData.assignees.map((a) => a.login);
+      this.commentsCount = prData.commentsCount;
 
-    // Update PR-specific fields
-    this.headRef = prData.headRef;
-    this.baseRef = prData.baseRef;
-    this.merged = prData.merged;
-    this.mergedAt = prData.mergedAt || null;
-    this.mergeable = prData.mergeable;
-    this.draft = prData.draft;
+      // Update PR-specific fields
+      this.headRef = prData.headRef;
+      this.baseRef = prData.baseRef;
+      this.merged = prData.merged;
+      this.mergedAt = prData.mergedAt || null;
+      this.mergeable = prData.mergeable;
+      this.draft = prData.draft;
 
-    this.lastSyncedAt = new Date();
-    await this.save();
-    return this;
+      this.lastSyncedAt = new Date();
+      await this.save();
+      return this;
+    });
   }
 
   /**

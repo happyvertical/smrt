@@ -69,6 +69,7 @@ export class Comment extends SmrtObject {
   pullRequestId?: string;
 
   #legacyIssueId?: string;
+  #inferredOwner?: 'workItemId' | 'pullRequestId';
 
   /** Compatibility accessor for comments addressed to a legacy issue or PR. */
   get issueId(): string | undefined {
@@ -142,13 +143,15 @@ export class Comment extends SmrtObject {
 
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
     const { workItemId, pullRequestId } = this;
+    const inferredOwner = this.#inferredOwner;
     try {
       const saved = await super.save(options);
-      this.#legacyIssueId = undefined;
+      if (!this.#inferredOwner) this.#legacyIssueId = undefined;
       return saved;
     } catch (error) {
       this.workItemId = workItemId;
       this.pullRequestId = pullRequestId;
+      this.#inferredOwner = inferredOwner;
       throw error;
     }
   }
@@ -156,6 +159,25 @@ export class Comment extends SmrtObject {
   protected override async validateBeforeSave(): Promise<void> {
     const legacyId = this.#legacyIssueId;
     if (legacyId !== undefined) {
+      const inferredOwner = this.#inferredOwner;
+      if (inferredOwner && this[inferredOwner] === legacyId) {
+        const tenant = requireTenantId();
+        // An inner save may have returned before its caller rolled back.
+        // Retain the inferred owner only while the matching row exists.
+        const column =
+          inferredOwner === 'workItemId' ? 'work_item_id' : 'pull_request_id';
+        const stored =
+          this.id &&
+          (await this.db.get(this.tableName, {
+            id: this.id,
+            tenant_id: tenant,
+            [column]: legacyId,
+          }));
+        if (!stored) {
+          this[inferredOwner] = undefined;
+          this.#inferredOwner = undefined;
+        }
+      }
       const explicitId = this.workItemId ?? this.pullRequestId;
       if (explicitId && explicitId !== legacyId) {
         throw new TypeError(
@@ -189,8 +211,8 @@ export class Comment extends SmrtObject {
             'Comment owner does not belong to this tenant.',
           );
         }
-        if (workItem) this.workItemId = legacyId;
-        else this.pullRequestId = legacyId;
+        this.#inferredOwner = workItem ? 'workItemId' : 'pullRequestId';
+        this[this.#inferredOwner] = legacyId;
       }
     }
     if (Boolean(this.workItemId) === Boolean(this.pullRequestId)) {
