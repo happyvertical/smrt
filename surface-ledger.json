@@ -8379,5 +8379,25 @@
       "@happyvertical/smrt-svelte#./support"
     ],
     "reason": "Recipe panels and the support page load other packages. A host mounts these tools beside the assistant dock only."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:ConsentRecord",
+    "issue": 6006,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantGuestGrant",
+      "@happyvertical/smrt-users:LegalMemberStatusHistory"
+    ],
+    "reason": "Versioned legal acceptance and per-feature consent need an immutable per-user, per-document history with a monotonic sequence. TenantGuestGrant holds one mutable grant per permission, the login audit event records sign-in outcomes, and LegalMemberStatusHistory orders register status, not what a user agreed to or which text version."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:ConsentRecordCollection",
+    "issue": 6006,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantGuestGrant",
+      "@happyvertical/smrt-users:LegalMemberStatusHistory"
+    ],
+    "reason": "Raw storage access for ConsentRecord, closed to generated surfaces; writes go through ConsentRecordService. Other collections do not own this table."
   }
 ]
