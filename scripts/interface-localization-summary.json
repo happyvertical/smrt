@@ -3,8 +3,8 @@
   "packageCount": 91,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20060,
-  "spanish": 20060,
+  "english": 20063,
+  "spanish": 20063,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1409,
-      "spanish": 1409
+      "english": 1412,
+      "spanish": 1412
     },
     "approvals": {
       "kind": "interface",
