@@ -6042,7 +6042,8 @@
             "github",
             "jira",
             "linear",
-            "zenhub"
+            "zenhub",
+            "forgejo"
           ]
         },
         "tokenConfigKey": {
@@ -9367,7 +9368,8 @@
             "github",
             "gitlab",
             "bitbucket",
-            "azure"
+            "azure",
+            "forgejo"
           ]
         },
         "baseUrl": {

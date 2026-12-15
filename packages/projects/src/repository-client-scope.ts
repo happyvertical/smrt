@@ -114,6 +114,16 @@ export function hasRepositoryClientScope(): boolean {
   return repositoryClientStorage.getStore() !== undefined;
 }
 
+/** A tenant request cannot use another tenant's configured provider client. */
+export function assertProviderTenantContext(tenantId: string | null): void {
+  const activeTenant = getCurrentTenant();
+  if (activeTenant && tenantId !== null && activeTenant.tenantId !== tenantId) {
+    throw new Error(
+      'Provider client does not match the active tenant context.',
+    );
+  }
+}
+
 /**
  * Resolve the active scoped client for a repository, failing closed if a
  * request-bound credential is used against any other repository identity.
@@ -136,20 +146,28 @@ export function getScopedRepositoryClient(
     );
   }
 
-  // A scoped provider credential must also remain in the tenant request that
-  // owns its repository. `withSystemContext()` is the tenancy package's
-  // explicit cross-tenant authorization; an absent context preserves the
-  // existing global/single-tenant behavior.
-  const tenant = getCurrentTenant();
   if (
     !isSystemContext() &&
-    tenant &&
-    (tenant.tenantId !== binding.scope.tenantId ||
-      tenant.tenantId !== repository.tenantId)
+    (getCurrentTenant()?.tenantId ?? null) !== repository.tenantId
   ) {
     throw new Error(
       'Request-scoped repository client does not match the active tenant context.',
     );
   }
   return binding.client;
+}
+
+/** Provider failures can contain request headers or credentials in their cause. */
+export async function callRepositoryProvider<T>(
+  provider: RepositoryProviderType,
+  request: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await request();
+  } catch (error) {
+    if (provider === 'forgejo') {
+      throw new Error('Forgejo repository request failed.');
+    }
+    throw error;
+  }
 }
