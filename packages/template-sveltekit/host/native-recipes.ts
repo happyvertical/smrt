@@ -1,4 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 import { isApprovalOwner } from '@happyvertical/smrt-app-runtime';
 import {
   type ApprovedRecipeSurface,
@@ -13,15 +20,20 @@ import {
 import { ObjectRegistry, publicSerializerOf } from '@happyvertical/smrt-core';
 import {
   coveredModels,
+  createCookbookEngine,
   type EngineCatalog,
   type InstalledRecipeRelationships,
   type RecipeRelationshipSelection,
   type ResolvedRecipeBinding,
   resolveRecipeRelationships,
 } from '@happyvertical/smrt-core/cookbook/engine';
-import { OperationError } from '@happyvertical/smrt-core/operation-surface';
+import {
+  OperationError,
+  validateOperationInput,
+} from '@happyvertical/smrt-core/operation-surface';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
 import type { Cookbook } from '@happyvertical/smrt-types';
+import { PermissionResolver } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { createCookbookHostState } from './state.js';
@@ -34,6 +46,8 @@ export type NativeRecipeSettings = Record<
 /** A static, manifest-verified package registry supplied by the compiled host. */
 export interface NativeCookbookRecipeOptions {
   providers: readonly RecipeSurfaceProvider[];
+  /** Package writes an owner may separately review before approving a complete cookbook. */
+  setupOperations?: readonly { recipeId: string; operation: string }[];
   installed: readonly InstalledRecipeRelationships[];
   authorizeBinding?: (
     candidate: ResolvedRecipeBinding,
@@ -356,6 +370,123 @@ export function createNativeCookbookRecipes(options: {
   const json = (value: unknown, status = 200) =>
     Response.json(value, { status, headers: { 'cache-control': 'no-store' } });
 
+  async function ownerSession(event: RequestEvent) {
+    const principal = caller(event.locals);
+    if (principal?.actor.type !== 'user') return null;
+    const { tenantId, actor } = principal;
+    const sessionId = event.cookies.get(runtime.sessionCookie.name);
+    const local = await runtime.localRuntime();
+    const session = sessionId ? await local.restoreSession(sessionId) : null;
+    if (
+      !session ||
+      session.user.id !== actor.id ||
+      session.tenantId !== tenantId ||
+      session.parent ||
+      session.permissionCeiling !== null ||
+      !['local-bootstrap', 'password', 'passkey'].includes(
+        session.authMethod ?? '',
+      )
+    )
+      return null;
+    const owner = (tx: DatabaseInterface) =>
+      isApprovalOwner(tx, { id: actor.id, tenantId });
+    return (await owner(await runtime.database()))
+      ? { principal, sessionId, owner }
+      : null;
+  }
+
+  const setupGrant = new AsyncLocalStorage<{
+    tenantId: string;
+    database: DatabaseInterface;
+    approval: ApprovedRecipeSurface;
+  }>();
+  const setupReviewKey = randomBytes(32);
+  const setupMount = installed.setupOperations?.length
+    ? createRecipeSurfaceMount(
+        {
+          databaseConfig: () => setupGrant.getStore()?.database,
+          secretMasterKey: () => runtime.secretMasterKey(),
+        },
+        {
+          providers: installed.providers.filter(({ surface }) =>
+            installed.setupOperations?.some(
+              ({ recipeId }) => surface.recipeId === recipeId,
+            ),
+          ),
+          approvalFor: (tenantId) => {
+            const grant = setupGrant.getStore();
+            return grant?.tenantId === tenantId ? [grant.approval] : null;
+          },
+        },
+      )
+    : undefined;
+
+  async function setupProposal(
+    tenantId: string,
+    recipeId: string,
+    operationName: string,
+    database: DatabaseInterface,
+  ) {
+    const { state, catalog } = await options.ready();
+    const saved = await state.nativeState(tenantId, database);
+    const available = new Set(saved?.cookbook.recipes ?? []);
+    const recipe = catalog.recipes.find((item) => item.id === recipeId);
+    if (
+      !saved ||
+      !available.has(recipeId) ||
+      !recipe?.relationships ||
+      recipe.relationships.bindings?.some((binding) => binding.required) ||
+      recipe.relationships.triggers?.some(
+        (trigger) => trigger.implementation === operationName,
+      )
+    )
+      return null;
+
+    // Dependencies come only from already active recipes. Other, unconfigured
+    // operation recipes do not participate in this narrow setup approval.
+    const setupCatalog = {
+      ...catalog,
+      recipes: catalog.recipes.filter((item) => available.has(item.id)),
+    };
+    const cookbook = createCookbookEngine({
+      catalog: setupCatalog,
+      cookbook: {
+        $schema: saved.cookbook.$schema,
+        version: 1,
+        recipes: [recipeId],
+        features: [],
+        policies: [],
+      },
+    }).cookbook();
+    const resolved = compile(
+      await relationshipInput(tenantId, setupCatalog, cookbook, {}, database),
+      {},
+      {},
+    );
+    if (!resolved.ok) return null;
+    const approved = resolved.authority.operations.find(
+      (offer) => offer.recipeId === recipeId,
+    );
+    const operation = byRecipe
+      .get(recipeId)
+      ?.surface.operations.find(({ name }) => name === operationName);
+    if (
+      !approved?.operations.includes(operationName) ||
+      !operation ||
+      operation.effect !== 'write' ||
+      !operation.idempotent ||
+      operation.openWorld ||
+      operation.secretFields?.length
+    )
+      return null;
+    return {
+      approval: { ...approved, operations: [operationName] },
+      operation,
+      revision: saved.revision,
+      authority: resolved.authority,
+    };
+  }
+
   async function readRows(
     qualifiedName: string,
     locals: object,
@@ -490,29 +621,185 @@ export function createNativeCookbookRecipes(options: {
       });
     },
     modelRows: readRows,
-    async approval(event: RequestEvent) {
-      const principal = caller(event.locals);
-      if (principal?.actor.type !== 'user')
-        return json({ code: 'not_allowed' }, 403);
-      const { tenantId, actor } = principal;
-      const sessionId = event.cookies.get(runtime.sessionCookie.name);
-      const local = await runtime.localRuntime();
-      const session = sessionId ? await local.restoreSession(sessionId) : null;
+    async setup(event: RequestEvent) {
+      if (!setupMount) return json({ code: 'not_found' }, 404);
+      if (event.request.method !== 'POST')
+        return json({ code: 'method_not_allowed' }, 405);
+      if (event.request.headers.get('origin') !== event.url.origin)
+        return json({ code: 'invalid_origin' }, 403);
       if (
-        !session ||
-        session.user.id !== actor.id ||
-        session.tenantId !== tenantId ||
-        session.parent ||
-        session.permissionCeiling !== null ||
-        !['local-bootstrap', 'password', 'passkey'].includes(
-          session.authMethod ?? '',
+        event.request.headers.get('content-type')?.split(';')[0].trim() !==
+        'application/json'
+      )
+        return json({ code: 'invalid_request' }, 415);
+      const authenticated = await ownerSession(event);
+      if (!authenticated) return json({ code: 'not_allowed' }, 403);
+      const { principal, sessionId, owner } = authenticated;
+      const { tenantId, actor } = principal;
+      let body: unknown;
+      try {
+        const text = await event.request.text();
+        if (text.length > 65_536) return json({ code: 'invalid_request' }, 413);
+        body = JSON.parse(text);
+      } catch {
+        return json({ code: 'invalid_request' }, 400);
+      }
+      if (
+        !record(body) ||
+        (body.action !== 'preview' && body.action !== 'approve') ||
+        typeof body.recipeId !== 'string' ||
+        typeof body.operation !== 'string' ||
+        !record(body.input)
+      )
+        return json({ code: 'invalid_request' }, 400);
+      const { recipeId, operation, input, action, revision, digest } = body;
+      if (
+        !installed.setupOperations?.some(
+          (entry) =>
+            entry.recipeId === recipeId && entry.operation === operation,
         )
       )
-        return json({ code: 'not_allowed' }, 403);
+        return json({ code: 'not_found' }, 404);
+
+      try {
+        return await runtime.runAsPrincipal(
+          {
+            id: actor.id,
+            tenantId,
+            kind: 'human',
+            tenantBinding: 'direct',
+            scopes: principal.permissions,
+          },
+          async (bound) => {
+            const database = await runtime.database();
+            const review = async (executor: DatabaseInterface) => {
+              const proposal = await setupProposal(
+                tenantId,
+                recipeId,
+                operation,
+                executor,
+              );
+              if (!proposal)
+                throw new OperationError(
+                  'not_found',
+                  'The selected setup operation is unavailable.',
+                );
+              if (!bound?.scopes?.includes(proposal.operation.permission))
+                throw new OperationError(
+                  'forbidden',
+                  'The setup operation is not permitted.',
+                );
+              const invalid = validateOperationInput(
+                proposal.operation.inputSchema,
+                input,
+              );
+              if (invalid) throw new OperationError('invalid', invalid);
+              const previewDigest = createHmac('sha256', setupReviewKey)
+                .update(
+                  fingerprint({
+                    tenantId,
+                    actor: actor.id,
+                    sessionId,
+                    recipeId,
+                    operation,
+                    input,
+                    revision: proposal.revision,
+                    authority: proposal.authority,
+                    permission: proposal.operation.permission,
+                    schema: proposal.operation.inputSchema,
+                  }),
+                )
+                .digest('hex');
+              return { ...proposal, previewDigest };
+            };
+            if (action === 'preview') {
+              const checked = await review(database);
+              return json({
+                revision: checked.revision,
+                digest: checked.previewDigest,
+                operation: {
+                  recipeId,
+                  operation,
+                  description: checked.operation.description,
+                },
+                input,
+              });
+            }
+            if (!database.transaction)
+              throw new OperationError(
+                'unavailable',
+                'Setup requires a transaction.',
+              );
+            return database.transaction(async (tx) => {
+              if (!(await owner(tx)))
+                throw new OperationError(
+                  'forbidden',
+                  'Owner session required.',
+                );
+              const checked = await review(tx);
+              if (
+                revision !== checked.revision ||
+                typeof digest !== 'string' ||
+                !/^[a-f0-9]{64}$/.test(digest) ||
+                !timingSafeEqual(
+                  Buffer.from(digest, 'hex'),
+                  Buffer.from(checked.previewDigest, 'hex'),
+                )
+              )
+                return json({ code: 'approval_changed' }, 409);
+              const permissions = (
+                await (
+                  await PermissionResolver.create({ db: tx })
+                ).resolvePermissions(actor.id, tenantId)
+              ).permissions;
+              if (!permissions.has(checked.operation.permission))
+                throw new OperationError(
+                  'forbidden',
+                  'The setup operation is not permitted.',
+                );
+              const result = await setupGrant.run(
+                { tenantId, database: tx, approval: checked.approval },
+                () =>
+                  setupMount.invoke(
+                    recipeId,
+                    operation,
+                    {
+                      ...event.locals,
+                      permissions: [checked.operation.permission],
+                    },
+                    input,
+                  ),
+              );
+              const { state } = await options.ready();
+              await state.auditNativeSetup(
+                tenantId,
+                {
+                  actor: actor.id,
+                  revision: checked.revision,
+                  recipeId,
+                  operation,
+                },
+                tx,
+              );
+              return json(result);
+            });
+          },
+        );
+      } catch (error) {
+        if (error instanceof OperationError)
+          return json(
+            { code: error.code, message: error.message },
+            error.status,
+          );
+        return json({ code: 'setup_unavailable' }, 503);
+      }
+    },
+    async approval(event: RequestEvent) {
+      const authenticated = await ownerSession(event);
+      if (!authenticated) return json({ code: 'not_allowed' }, 403);
+      const { principal, owner } = authenticated;
+      const { tenantId, actor } = principal;
       const db = await runtime.database();
-      const owner = (tx: DatabaseInterface) =>
-        isApprovalOwner(tx, { id: actor.id, tenantId });
-      if (!(await owner(db))) return json({ code: 'not_allowed' }, 403);
       const { state, catalog } = await options.ready();
       const saved = await state.nativeState(tenantId);
       if (!saved) return json({ code: 'not_found' }, 404);

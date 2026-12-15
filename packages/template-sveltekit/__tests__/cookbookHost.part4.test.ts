@@ -1526,6 +1526,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     (await request(event('/api/customers'), (e) => raw(e.request))).status,
   ).toBe(200);
   const local = runtime.localRuntime.bind(runtime);
+  let held = false;
   runtime.localRuntime = async () =>
     ({
       ...(await local()),
@@ -1535,14 +1536,25 @@ it('persists owner-confirmed native recipes and excludes protected generic model
               user: owner,
               tenantId,
               parent: null,
-              permissionCeiling: null,
+              permissionCeiling: held ? ['languages.read'] : null,
               authMethod: 'local-bootstrap',
             }
           : null,
     }) as Awaited<ReturnType<typeof runtime.localRuntime>>;
   await host.shutdown();
 
-  const definition = languageSettingsRecipeSurface({ catalogs: [] });
+  const definition = languageSettingsRecipeSurface({
+    catalogs: [
+      {
+        packageName: '@fixture/host',
+        messages: ['en', 'es'].map((locale) => ({
+          key: 'fixture.title',
+          locale,
+          template: 'Title',
+        })),
+      },
+    ],
+  });
   const registration = await definition.create(
     {
       database: async () => db,
@@ -1607,7 +1619,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
             offerId: declared.id,
             contractId: declared.interface,
             contractVersion: declared.version,
-            operations: ['get'],
+            operations: ['get', 'setMine'],
             surface: definition,
             registration,
           },
@@ -1629,6 +1641,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
           },
         ],
         readOnlyModels: [CUSTOMER, PROFILE],
+        setupOperations: [{ recipeId: recipe.id, operation: 'setMine' }],
         references: {
           [CUSTOMER]: {
             labelField: 'paymentTerms',
@@ -1677,11 +1690,83 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     sessionRequest('/api/recipes/approval', 'POST', body, (e) =>
       host.recipeSurfaces?.approval(e),
     );
+  const setup = (body: unknown) =>
+    sessionRequest('/api/recipes/setup', 'POST', body, (e) =>
+      host.recipeSurfaces?.setup(e),
+    );
+  const setupInput = {
+    recipeId: recipe.id,
+    operation: 'setMine',
+    input: { locale: 'en' },
+  };
   const rest = () =>
     sessionRequest('/api/recipes/language-settings', 'GET', undefined, (e) =>
       host.recipeSurfaces?.rest(e),
     );
   expect((await rest()).status).toBe(404);
+  expect(
+    (await setup({ ...setupInput, action: 'preview', operation: 'setTenant' }))
+      .status,
+  ).toBe(404);
+  held = true;
+  expect((await setup({ ...setupInput, action: 'preview' })).status).toBe(403);
+  held = false;
+  const previousPermissions = permissions;
+  permissions = permissions.filter((slug) => slug !== 'languages.personalize');
+  expect((await setup({ ...setupInput, action: 'preview' })).status).toBe(403);
+  permissions = previousPermissions;
+
+  const firstSetupReview = await setup({ ...setupInput, action: 'preview' });
+  const staleReview = await firstSetupReview.json();
+  expect(firstSetupReview.status, JSON.stringify(staleReview)).toBe(200);
+  expect(staleReview.operation).toMatchObject({
+    recipeId: recipe.id,
+    operation: 'setMine',
+  });
+  await state.publishModels(
+    tenantId,
+    { ...nativeCookbook, features: [CUSTOMER] },
+    staleReview.revision + 1,
+  );
+  expect(
+    (
+      await setup({
+        ...setupInput,
+        action: 'approve',
+        revision: staleReview.revision,
+        digest: staleReview.digest,
+      })
+    ).status,
+  ).toBe(409);
+  const setupReview = await setup({ ...setupInput, action: 'preview' });
+  const reviewed = await setupReview.json();
+  expect(setupReview.status).toBe(200);
+  expect(
+    (
+      await setup({
+        ...setupInput,
+        input: { locale: 'es' },
+        action: 'approve',
+        revision: reviewed.revision,
+        digest: reviewed.digest,
+      })
+    ).status,
+  ).toBe(409);
+  const setupDecision = await setup({
+    ...setupInput,
+    action: 'approve',
+    revision: reviewed.revision,
+    digest: reviewed.digest,
+  });
+  expect(setupDecision.status, await setupDecision.text()).toBe(200);
+  expect((await rest()).status).toBe(404);
+  const preapprovalTools = (await mcp()).body.result.tools as {
+    name: string;
+  }[];
+  expect(
+    preapprovalTools.some(({ name }) => name === 'language_settings_set_mine'),
+  ).toBe(false);
+
   expect(
     isRuntimeModelEnabled('@happyvertical/smrt-languages:LanguageOverride', {
       surface: 'screen',
@@ -1703,7 +1788,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   const preview = await review.json();
   expect(review.status, JSON.stringify(preview)).toBe(200);
   expect(preview.approval.operations).toMatchObject([
-    { recipeId: recipe.id, operations: ['get'] },
+    { recipeId: recipe.id, operations: ['get', 'setMine'] },
   ]);
   expect(
     (

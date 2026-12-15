@@ -266,6 +266,22 @@ export async function createCookbookHostState(
     async audit(event: Parameters<CookbookToolOptions['audit']>[0]) {
       if (event.context.tenantId) await audit(event, event.context.tenantId);
     },
+    async auditNativeSetup(
+      tenantId: string,
+      event: {
+        actor: string;
+        revision: number;
+        recipeId: string;
+        operation: string;
+      },
+      executor: DatabaseInterface,
+    ) {
+      await audit(
+        { tool: 'cookbook.native-setup', outcome: 'executed', ...event },
+        tenantId,
+        executor,
+      );
+    },
     /** Persistent fallback memo; identity and connection generation are host-bound. */
     fallbackStore(tenantId: string) {
       const key = (

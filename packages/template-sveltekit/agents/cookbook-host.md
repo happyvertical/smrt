@@ -795,3 +795,18 @@ query. Projections respect package field read permissions and hidden fields
 in active recipes and the current cookbook. Hosts in this profile refuse
 terminal-based assistant execution. A separate CLI
 process must initialize the same exposure guard to use generated commands.
+
+Use `nativeRecipes.setupOperations` for a small set of package-owned writes an
+owner must complete before reviewing the full recipe bindings. Each entry
+chooses the recipe ID and operation from the installed, active recipe. The
+setup operation cannot depend on a required binding or delegate a sibling
+effect. Expose `recipeSurfaces.setup` on a dedicated same-origin POST route.
+A request with `{ action: 'preview', recipeId, operation, input }` returns the
+exact reviewed arguments and operation with a signed digest and a current
+cookbook revision. Repeat those arguments with `action: 'approve'`, the digest
+and the revision. The selected operation also requires its existing package
+permission in the direct human owner session and in the live tenant role.
+The host checks the review and runs the package write and its audit in one
+SQLite transaction. Setup approval applies only to that call. Ordinary recipe
+REST, server, assistant, and MCP operations continue to use the tenant's
+durably approved bindings.
