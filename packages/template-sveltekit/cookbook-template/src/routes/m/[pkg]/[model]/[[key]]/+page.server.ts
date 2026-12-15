@@ -1,3 +1,5 @@
+import { error } from '@sveltejs/kit';
+import { orderDetail } from './order-detail.js';
 import { loadCookbookModelPage } from '@happyvertical/smrt-template-sveltekit/host/server';
 import { scopeModels } from '../../../../../lib/native-operations/profile-models.js';
 import type { PageServerLoad } from './$types';
@@ -23,6 +25,20 @@ export const load: PageServerLoad = async (event) => {
   // navigation entry retains the package route, which selects the static view.
   const routeModel = `@happyvertical/smrt-${event.params.pkg}:${event.params.model}`;
   const model = Object.hasOwn(projections, routeModel) ? routeModel : page.entry.model;
+  const isOrder = model === scopeModels.order || model === scopeModels.purchaseOrder;
+  const backHref = event.url.pathname;
+  const historyLink = model === scopeModels.order && ((await event.parent()).cookbookApp?.cookbook.recipes ?? []).includes('commerce.historical-sales');
+  if (isOrder && page.recordId) {
+    const record = await surface.modelRecord(model, page.recordId, event.locals);
+    if (!record) error(404, 'Order not found.');
+    const purchase = model === scopeModels.purchaseOrder;
+    const partyModel = purchase ? scopeModels.vendor : scopeModels.customer;
+    const partyId = record[purchase ? 'vendorId' : 'customerId'];
+    const party = typeof partyId === 'string' ? await surface.modelRecord(partyModel, partyId, event.locals) : null;
+    const profile = typeof party?.profileId === 'string' ? await surface.modelRecord(scopeModels.profile, party.profileId, event.locals) : null;
+    const lines = await surface.modelChildren(scopeModels.line, 'contractId', record.id, event.locals);
+    return { ...page, protectedView: null, orderDetail: orderDetail(record, lines, typeof profile?.name === 'string' ? profile.name : null, purchase), backHref, historyLink };
+  }
   const rows = await surface.modelRows(model, event.locals);
   const columns = (projections[model] ?? []).filter(([field]) => rows.some((row) => Object.hasOwn(row, field)));
   const options = new Map<string, Map<string, string>>();
@@ -39,6 +55,9 @@ export const load: PageServerLoad = async (event) => {
     ...page,
     protectedView: {
       setupLink,
+      historyLink,
+      isOrder,
+      backHref,
       columns: columns.map(([, label]) => label),
       rows: rows.filter((row) => model !== scopeModels.vendor || options.get('profileId')?.has(String(row.profileId ?? ''))).map((row) => ({ id: row.id, values: columns.map(([field]) => {
         const value = String(row[field] ?? '');

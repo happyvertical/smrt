@@ -237,6 +237,20 @@ export {
 } from './historical-customer-funds.js';
 export type * from './historical-customer-funds-types.js';
 export {
+  commerceHistoricalSalesPermissions,
+  getHistoricalSale,
+  type HistoricalSaleAmountBasis,
+  type HistoricalSaleInput,
+  type HistoricalSaleLine,
+  type HistoricalSaleReceipt,
+  type HistoricalSaleSummary,
+  type HistoricalSalesScope,
+  historicalSaleAmountFromUnitPrice,
+  listHistoricalSales,
+  recordHistoricalSale,
+  reportHistoricalSales,
+} from './historical-sales-log.js';
+export {
   getHistoricalSalesMoney,
   readHistoricalSalesLines,
   recordHistoricalSalesMoney,
@@ -348,6 +362,10 @@ export {
   HistoricalCustomerFundsAllocation,
   type HistoricalCustomerFundsAllocationOptions,
 } from './models/HistoricalCustomerFundsAllocation.js';
+export {
+  HistoricalSale,
+  HistoricalSaleSourceRow,
+} from './models/HistoricalSale.js';
 // Exact original issued-sales money and immutable source line identities.
 export {
   HistoricalSalesLine,
@@ -525,6 +543,7 @@ export {
   commerceVendorSetupProtectedModels,
   EstimatesRecipe,
   FulfillmentRecipe,
+  HistoricalSalesRecipe,
   InvoicingRecipe,
   LeasesRecipe,
   LicensesRecipe,

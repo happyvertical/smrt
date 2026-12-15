@@ -23,6 +23,10 @@ import { ContractLineItem } from './models/ContractLineItem.js';
 import { Customer } from './models/Customer.js';
 import { Fulfillment } from './models/Fulfillment.js';
 import { FulfillmentLineItem } from './models/FulfillmentLineItem.js';
+import {
+  HistoricalSale,
+  HistoricalSaleSourceRow,
+} from './models/HistoricalSale.js';
 import { Invoice } from './models/Invoice.js';
 import { InvoiceLineItem } from './models/InvoiceLineItem.js';
 import { Payment } from './models/Payment.js';
@@ -211,6 +215,16 @@ export class SalesRecipe extends SmrtRecipe {
       },
     },
   } as const;
+}
+
+/** Historical receipts appear alongside operational orders in Sales. */
+export class HistoricalSalesRecipe extends SmrtRecipe {
+  static id = 'commerce.historical-sales';
+  static label = 'Historical sales';
+  static summary = 'Keep reviewed sales from a previous source.';
+  static help = './historical-sales.recipe.md';
+  static requires = ['commerce.sales'];
+  static models = [HistoricalSale, HistoricalSaleSourceRow];
 }
 
 /** Vendors: Keep a list of the suppliers you buy from. */

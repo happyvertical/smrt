@@ -56,3 +56,32 @@ pnpm exec vitest run __tests__/cookbookApply.workbookIngress.test.ts
 
 The test uses disposable SQLite data and exercises a single explicit opening
 receipt. The Historical Sales sheet contributes profile evidence only.
+
+## Reviewing workbook mappings
+
+The native parser uses the installed spreadsheet SDK to read visible XLSX
+sheets. The owner chooses a table header, field columns, and any required unit,
+location, currency or effective date that the workbook does not provide. A
+separate line total can preserve a recorded amount when quantity multiplied by
+unit price needs rounding. Opening quantities and historical sales evidence
+are previewed independently.
+
+Sales can remain one sale per row, use an explicit transaction ID column, or
+group selected observed buyer names by buyer, date and currency. Other buyer
+or channel lines remain individual sales. An explicit source-row ID gives
+refresh a stable reference. Positional identities apply to the reviewed
+worksheet layout. Changes to workbook contents or layout require a new review.
+
+The preview carries the source file digest, the selected mappings, and stable
+row IDs under the chosen workbook source. The host binds the preview digest
+to the authenticated owner and its approval before calling package operations.
+
+Workbook review retains the final mapping, source digest and an owner-approved
+receipt. Inspecting or previewing a workbook leaves the application data alone.
+Choose the Stock and orders cookbook before saving the review. A confirmed
+apply creates reviewed catalog items and named locations, then records positive
+opening balances and separate historical sales in one SQLite transaction.
+Zero opening quantities retain the item without adding a movement. Existing
+applied workbooks can be reopened by their receipt. A changed workbook on the
+same lineage requires reconciliation and cannot overwrite its original opening
+or sales receipts.

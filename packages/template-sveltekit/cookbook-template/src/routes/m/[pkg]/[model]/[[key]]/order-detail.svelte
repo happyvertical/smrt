@@ -1,0 +1,50 @@
+<script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
+import { Button } from '@happyvertical/smrt-ui/ui';
+import { M } from '../../../../../lib/i18n/cookbook.js';
+import type { OrderDetail } from './order-detail.js';
+let { detail, backHref }: { detail: OrderDetail; backHref: string } = $props();
+const { t } = useI18n();
+</script>
+
+<article class="order-document">
+  <nav class="document-actions" aria-label={t(M['cookbook.order.actions'])}>
+    <Button href={backHref}>{t(M['cookbook.order.back'])}</Button>
+    <Button onclick={() => window.print()}>{t(M['cookbook.order.print'])}</Button>
+  </nav>
+  <h1>{t(M[detail.purchase ? 'cookbook.order.purchase' : 'cookbook.order.sale'])}</h1>
+  <p>{t(M['cookbook.order.not_invoice'])}</p>
+  <dl>
+    <dt>{t(M['cookbook.order.reference'])}</dt><dd>{detail.reference}</dd>
+    <dt>{t(M['cookbook.order.status'])}</dt><dd>{detail.status ?? t(M['cookbook.order.unavailable'])}</dd>
+    <dt>{t(M[detail.purchase ? 'cookbook.order.vendor' : 'cookbook.order.customer'])}</dt><dd>{detail.party ?? t(M['cookbook.order.unavailable'])}</dd>
+  </dl>
+  {#if detail.lines.length}
+    <div class="line-table"><table>
+      <caption>{t(M['cookbook.order.lines'])}</caption>
+      <thead><tr><th scope="col">{t(M['cookbook.order.description'])}</th><th scope="col">{t(M['cookbook.order.quantity'])}</th><th scope="col">{t(M['cookbook.order.unit_price'])}</th></tr></thead>
+      <tbody>{#each detail.lines as line (line.id)}<tr>
+        <td>{line.description ?? t(M['cookbook.order.unavailable'])}</td>
+        <td>{line.quantity ?? t(M['cookbook.order.unavailable'])} {line.unit ?? ''}</td>
+        <td>{#if line.unitPrice !== null && detail.currency}<CurrencyDisplay amount={line.unitPrice} currency={detail.currency} unit="cents" />{:else}{t(M['cookbook.order.unavailable'])}{/if}</td>
+      </tr>{/each}</tbody>
+    </table></div>
+  {:else}<p>{t(M['cookbook.order.no_lines'])}</p>{/if}
+  <p><strong>{t(M['cookbook.order.total'])}:</strong> {#if detail.total !== null && detail.currency}<CurrencyDisplay amount={detail.total} currency={detail.currency} unit="cents" />{:else}{t(M['cookbook.order.unavailable'])}{/if}</p>
+</article>
+
+<style>
+.order-document { display: grid; gap: var(--smrt-spacing-4); max-inline-size: 60rem; margin: var(--smrt-spacing-4); }
+.document-actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) var(--smrt-spacing-4); } dd { margin: 0; overflow-wrap: anywhere; }
+.line-table { overflow-x: auto; } table { inline-size: 100%; border-collapse: collapse; } caption, th, td { text-align: start; padding: var(--smrt-spacing-2); } th, td { border-block-end: 1px solid currentColor; }
+@media print {
+  .document-actions { display: none; }
+  .order-document { margin: 0; max-inline-size: none; color: black; background: white; }
+  :global(body:has(.order-document) *) { visibility: hidden; }
+  .order-document, .order-document :global(*) { visibility: visible; }
+  .order-document { position: absolute; inset: 0; }
+  tr { break-inside: avoid; }
+}
+</style>

@@ -14,6 +14,7 @@ const stockConsumers = ['commerce.market-stock', 'commerce.purchase-stock'] as c
 type StockConsumer = (typeof stockConsumers)[number];
 type StockBinding = { id: string; locationId: string; skuUnits: Readonly<Record<string, string>> };
 type SetupOperation = { recipeId: string; operation: string };
+type HistoryProvider = NonNullable<NonNullable<NativeCookbookRecipeOptions['workbook']>['history']>;
 type LocationValidator = (input: {
   database: DatabaseInterface;
   tenantId: string;
@@ -39,6 +40,12 @@ interface CompiledProfile {
     commerceVendorSetupOperation: SetupOperation;
     commerceVendorSetupProtectedModels: readonly string[];
     commerceVendorRecipeSurface(): RecipeSurfaceDefinition;
+    HistoricalSalesRecipe?: { id: string };
+    commerceHistoricalSalesPermissions?: readonly HistoryProvider['permission'][];
+    recordHistoricalSale?: HistoryProvider['record'];
+    listHistoricalSales?: HistoryProvider['list'];
+    getHistoricalSale?: HistoryProvider['get'];
+    reportHistoricalSales?: HistoryProvider['report'];
     commerceStockRelationshipRegistrations: Pick<InstalledRecipeRelationships, 'events' | 'triggers'>;
     normalizeCommerceStockBindingSettings(value: unknown): StockBinding | null;
     validateCommerceStockBindingSettings(input: {
@@ -181,10 +188,38 @@ export async function createNativeRecipes(
   await register(installed.products, [productSetup]);
   await register(installed.reports, [reports]);
 
+  const openingOffer = declaredSurfaceOffer(installed.inventory, inventoryDefinition);
+  const openingOperation = openingOffer.operations.receive;
+  const historyRecipe = commerce.HistoricalSalesRecipe;
+  const historyPermissions = commerce.commerceHistoricalSalesPermissions;
+  const recordPermission = historyPermissions?.find(({ slug }) => slug === 'commerce.historical-sales.record');
+  const readPermission = historyPermissions?.find(({ slug }) => slug === 'commerce.historical-sales.read');
+  const history = historyRecipe && recordPermission && readPermission && commerce.recordHistoricalSale &&
+    commerce.listHistoricalSales && commerce.getHistoricalSale && commerce.reportHistoricalSales
+    ? {
+      recipeId: historyRecipe.id,
+      permission: recordPermission,
+      readPermission,
+      record: commerce.recordHistoricalSale,
+      list: commerce.listHistoricalSales,
+      get: commerce.getHistoricalSale,
+      report: commerce.reportHistoricalSales,
+    }
+    : undefined;
+
   return {
     installed: mounted,
     providers,
     setupOperations: [inventory.inventoryStockSetupOperation, ...recordSetup.map(({ setup }) => setup)],
+    workbook: openingOperation ? {
+      cookbookRecipeId: 'commerce.market-stock',
+      operations: {
+        product: products.productStockSetupOperation,
+        location: inventory.inventoryStockSetupOperation,
+        opening: { recipeId: inventoryDefinition.recipeId, operation: openingOperation },
+      },
+      history,
+    } : undefined,
     authorizeBinding: (candidate, settings) => isStockBinding(candidate) && commerce.normalizeCommerceStockBindingSettings(settings) !== null,
     validateBindingSettings: ({ tenantId, database, settings, binding }) => isStockBinding(binding) && commerce.validateCommerceStockBindingSettings({
       tenantId,
@@ -198,7 +233,7 @@ export async function createNativeRecipes(
       [scopeModels.location]: { labelField: 'name', permission: 'inventory_locations.read' },
       [scopeModels.order]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'customerId'] },
       [scopeModels.purchaseOrder]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'vendorId'] },
-      [scopeModels.line]: { labelField: 'description', permission: 'contract_line_items.read', readFields: ['description', 'quantity', 'unit', 'contractId'] },
+      [scopeModels.line]: { labelField: 'description', permission: 'contract_line_items.read', readFields: ['description', 'quantity', 'unit', 'contractId', 'unitPrice'], filterFields: ['contractId'] },
       [scopeModels.profile]: { labelField: 'name', permission: 'profiles.read' },
       [scopeModels.customer]: { labelField: 'profileId', permission: 'customers.read' },
       [scopeModels.vendor]: { labelField: 'profileId', permission: 'vendors.read', readFields: ['currency'] },

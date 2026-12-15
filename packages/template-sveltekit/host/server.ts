@@ -156,6 +156,8 @@ import {
 } from './plugin-mode.js';
 import { requireSettingsSession } from './settings.js';
 import { createCookbookHostState } from './state.js';
+import { createWorkbookApply } from './workbook-apply.js';
+import { initializeWorkbookApplyStore } from './workbook-apply-store.js';
 import {
   COOKBOOK_CHANGE_WORKFLOW,
   createCookbookWorkflowRuns,
@@ -387,8 +389,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const { runtime } = options;
   const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
+  const history = options.nativeRecipes?.workbook?.history;
   registerPermissionDefinitions([
     ...INFERENCE_PERMISSION_DEFINITIONS,
+    ...(history ? [history.permission, history.readPermission] : []),
     {
       slug: 'app.approvals',
       category: 'app',
@@ -532,6 +536,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         ],
       };
     const state = await createCookbookHostState(db, app.catalog, app.cookbook);
+    if (options.nativeRecipes?.workbook) await initializeWorkbookApplyStore(db);
     const authority = new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
       (actor) => isApprovalOwner(db, actor),
@@ -1186,6 +1191,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
         ready,
         installed: options.nativeRecipes,
       })
+    : undefined;
+  const workbookImport = recipeSurfaces?.workbookOwner
+    ? createWorkbookApply(recipeSurfaces.workbookOwner)
     : undefined;
   const publishedDefinitions = new Map<
     string,
@@ -2756,6 +2764,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     runtime,
     handle,
     recipeSurfaces,
+    workbookImport,
     init: async () => {
       await ready();
     },

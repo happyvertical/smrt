@@ -11,7 +11,12 @@ let { data }: PageProps = $props();
 
 <main class="operations">
   <h1>{t(M['cookbook.native.operations'])}</h1>
-  {#if data.canReview}<Button href="/operations/review">{t(M['cookbook.native.review'])}</Button>{/if}
+  {#if data.canReview}
+    <div class="owner-tools">
+      <Button href="/operations/review">{t(M['cookbook.native.review'])}</Button>
+      {#if data.workbook}<Button href="/workbook" variant="secondary">{t(M['cookbook.workbook.title'])}</Button>{/if}
+    </div>
+  {/if}
   {#each data.commands as command (command.href)}
     <section>
       <Button href={command.href}>{command.title}</Button>
@@ -26,5 +31,6 @@ let { data }: PageProps = $props();
 
 <style>
   .operations { display: grid; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); }
+  .owner-tools { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-3); }
   section { display: grid; justify-items: start; gap: var(--smrt-spacing-1); }
 </style>

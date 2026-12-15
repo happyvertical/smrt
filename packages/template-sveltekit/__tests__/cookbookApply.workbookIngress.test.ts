@@ -20,10 +20,16 @@ import {
   type EngineState,
 } from '@happyvertical/smrt-core/cookbook/engine';
 import type { SmartObjectManifest } from '@happyvertical/smrt-core/manifest';
+import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { loadVerifiedSmrtGenerationSnapshot } from '@happyvertical/smrt-core/vite-plugin';
 import { StockRecipe } from '@happyvertical/smrt-inventory';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
-import { getSpreadsheets, profileWorkbook } from '@happyvertical/spreadsheets';
+import {
+  createSheet,
+  createWorkbook,
+  getSpreadsheets,
+  profileWorkbook,
+} from '@happyvertical/spreadsheets';
 import type { RequestEvent } from '@sveltejs/kit';
 import { build } from 'esbuild';
 import { expect, it, vi } from 'vitest';
@@ -262,19 +268,26 @@ async function application(root: string, data: Fixture) {
   });
   session = owner.sessionId;
 
-  async function request(path: string, body?: unknown, authenticated = true) {
+  async function request(
+    path: string,
+    body?: unknown,
+    authenticated = true,
+    handler?: (event: RequestEvent) => Promise<Response>,
+  ) {
     const url = new URL(path, origin);
     const native = host.recipeSurfaces;
     assert(native);
-    const effective = path.startsWith('/api/assistant/')
-      ? host.assistant.handle
-      : path === '/api/onboarding'
-        ? host.onboarding
-        : path === '/api/recipes/setup'
-          ? native.setup
-          : path === '/api/recipes/approval'
-            ? native.approval
-            : native.rest;
+    const effective =
+      handler ??
+      (path.startsWith('/api/assistant/')
+        ? host.assistant.handle
+        : path === '/api/onboarding'
+          ? host.onboarding
+          : path === '/api/recipes/setup'
+            ? native.setup
+            : path === '/api/recipes/approval'
+              ? native.approval
+              : native.rest);
     const event = {
       url,
       request: new Request(url, {
@@ -318,8 +331,32 @@ async function application(root: string, data: Fixture) {
     assert(rows[0], 'Authenticated host must persist the current cookbook');
     return JSON.parse(String(rows[0].state));
   };
+  type WorkbookApi = NonNullable<Host['workbookImport']>;
+  function workbook<Key extends keyof WorkbookApi>(
+    key: Key,
+    args: Omit<Parameters<WorkbookApi[Key]>[0], 'event'>,
+    authenticated = true,
+  ) {
+    return request('/fixture/workbook', {}, authenticated, async (event) => {
+      assert(host.workbookImport);
+      const invoke = host.workbookImport[key] as (
+        input: typeof args & { event: RequestEvent },
+      ) => Promise<unknown>;
+      try {
+        return Response.json(await invoke({ ...args, event }));
+      } catch (error) {
+        if (!(error instanceof OperationError))
+          return new Response(null, { status: 500 });
+        return Response.json(
+          { code: error.code, message: error.message },
+          { status: error.status },
+        );
+      }
+    });
+  }
   return {
     request,
+    workbook,
     dataOf,
     saved,
     setWorkflowRevision: (revision: number) => {
@@ -632,6 +669,221 @@ it('selects the same installed cookbook and applies one approved workbook openin
         }),
       );
     }
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
+it('applies a saved owner workbook atomically and reopens exact opening and historical receipts', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-apply-')),
+  );
+  let app: App | undefined;
+  try {
+    const users = await compileFixture(join(root, 'source'));
+    app = await application(join(root, 'owner'), users);
+    const active = app;
+    await selectTemplate(active, 'fresh');
+    const stock = createSheet('Stock');
+    const sales = createSheet('Sales');
+    function write(sheet: typeof stock, rows: (string | number)[][]) {
+      rows.forEach((cells, row) => {
+        cells.forEach((value, col) => {
+          sheet.cells.set(row + 1, col + 1, {
+            value,
+            type: typeof value === 'number' ? 'number' : 'text',
+          });
+        });
+      });
+    }
+    write(stock, [
+      ['ID', 'Name', 'On hand', 'Location'],
+      ['A', 'Mugs', 4, 'Shop'],
+      ['A', 'Mugs', 2, 'Warehouse'],
+      ['B', 'Bowls', 0, 'Shop'],
+    ]);
+    write(sales, [
+      [
+        'Date',
+        'Document',
+        'Row',
+        'ID',
+        'Name',
+        'Quantity',
+        'Unit price',
+        'Customer',
+      ],
+      ['2026-12-01', 'Receipt 7', '7-1', 'A', 'Mugs', 1, 2.05, 'Canteen'],
+      ['2026-12-01', 'Receipt 7', '7-2', 'A', 'Mugs', 2, 3.01, 'Canteen'],
+    ]);
+    const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
+      createWorkbook([stock, sales]),
+    );
+    const mapping = {
+      stock: {
+        sheet: 'Stock',
+        headerRow: 1,
+        productKey: 1,
+        product: 2,
+        quantity: 3,
+        unit: { value: 'each' },
+        location: { column: 4 },
+      },
+      sales: {
+        sheet: 'Sales',
+        headerRow: 1,
+        date: 1,
+        transaction: { column: 2 },
+        rowKey: 3,
+        productKey: 4,
+        product: 5,
+        quantity: 6,
+        unitPrice: 7,
+        unit: { value: 'each' },
+        currency: { value: 'CAD' },
+        counterparty: 8,
+      },
+    };
+    type WorkbookApi = NonNullable<Host['workbookImport']>;
+    async function ok<Key extends keyof WorkbookApi>(
+      key: Key,
+      args: Omit<Parameters<WorkbookApi[Key]>[0], 'event'>,
+    ) {
+      const response = await active.workbook(key, args);
+      expect(response.ok, await response.clone().text()).toBe(true);
+      return response.json() as ReturnType<WorkbookApi[Key]>;
+    }
+    const { uploadId } = await ok('inspect', {
+      bytes,
+      filename: 'opening-and-history.xlsx',
+    });
+    const input = { uploadId, mapping, openingOn: '2026-12-02' };
+    const firstReview = await ok('preview', input);
+    expect(firstReview).toMatchObject({
+      canSave: false,
+      salesTotals: [{ currency: 'CAD', amountMinor: 807 }],
+    });
+    expect(
+      (await active.workbook('save', { ...input, digest: firstReview.digest }))
+        .status,
+    ).toBe(409);
+    expect(await ok('list', {})).toEqual([]);
+
+    await selectTemplate(active, templateId);
+    const reviewed = await ok('preview', input);
+    expect(reviewed).toMatchObject({
+      canSave: true,
+      digest: firstReview.digest,
+    });
+    const saved = await ok('save', { ...input, digest: reviewed.digest });
+    const decision = { proposalId: saved.proposalId, digest: saved.digest };
+    expect(saved).toMatchObject({ canApply: true, receipt: null });
+    expect((await active.workbook('apply', decision, false)).status).toBe(403);
+    expect(
+      (await active.workbook('apply', { ...decision, digest: 'changed' }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await active.request('/api/recipes/inventory/stock/receive', {})).status,
+    ).toBe(404);
+
+    async function tally(table: string) {
+      const db = await active.runtime().database();
+      const [row] = (
+        await db.query(
+          `SELECT COUNT(*) AS total FROM ${table} WHERE tenant_id = ?`,
+          active.owner.tenantId,
+        )
+      ).rows;
+      return Number(row.total);
+    }
+    expect(await tally('products')).toBe(0);
+    expect(await tally('inventory_stock_movements')).toBe(0);
+    expect(await tally('historical_sales')).toBe(0);
+
+    // A late owning-package failure must undo already executed setup and stock receipts.
+    const db = await active.runtime().database();
+    await db.query(
+      "CREATE TRIGGER fixture_refuse_history BEFORE INSERT ON historical_sales BEGIN SELECT RAISE(ABORT, 'fixture refuses historical evidence'); END",
+    );
+    expect((await active.workbook('apply', decision)).ok).toBe(false);
+    expect(
+      (await ok('load', { proposalId: saved.proposalId }))?.receipt,
+    ).toBeNull();
+    expect(await tally('products')).toBe(0);
+    expect(await tally('product_skus')).toBe(0);
+    expect(await tally('inventory_locations')).toBe(0);
+    expect(await tally('inventory_stock_movements')).toBe(0);
+    expect(await tally('inventory_stock_operation_receipts')).toBe(0);
+    await db.query('DROP TRIGGER fixture_refuse_history');
+
+    const applied = await ok('apply', decision);
+    expect(applied.receipt?.products).toHaveLength(2);
+    expect(applied.receipt?.openings).toHaveLength(2);
+    expect(applied.receipt?.sales).toMatchObject([
+      { currency: 'CAD', amountMinor: 807, rowCount: 2 },
+    ]);
+    expect(await tally('inventory_locations')).toBe(2);
+    expect(await tally('inventory_stock_movements')).toBe(2);
+    const levels = await db.query(
+      "SELECT SUM(qty) AS qty FROM inventory_stock_levels WHERE tenant_id = ? AND state = 'available'",
+      active.owner.tenantId,
+    );
+    expect(Number(levels.rows[0].qty)).toBe(6);
+    expect(await tally('historical_sale_source_rows')).toBe(2);
+
+    await active.reopen();
+    expect(
+      (await ok('load', { proposalId: saved.proposalId }))?.receipt,
+    ).toEqual(applied.receipt);
+    expect((await ok('apply', decision)).receipt).toEqual(applied.receipt);
+    const again = await ok('inspect', { bytes, filename: 'renamed.xlsx' });
+    const repeated = { ...input, uploadId: again.uploadId };
+    const reReviewed = await ok('preview', repeated);
+    expect(
+      (await ok('save', { ...repeated, digest: reReviewed.digest })).receipt,
+    ).toEqual(applied.receipt);
+    const revised = { ...repeated, openingOn: '2026-12-03' };
+    const revisedReview = await ok('preview', revised);
+    expect(
+      (
+        await active.workbook('save', {
+          ...revised,
+          digest: revisedReview.digest,
+        })
+      ).status,
+    ).toBe(409);
+    expect(await tally('inventory_stock_movements')).toBe(2);
+
+    const historical = await ok('historyList', {
+      from: '2026-12-01',
+      to: '2026-12-02',
+    });
+    expect(historical.sales).toMatchObject([
+      { amountMinor: 807, rowCount: 2, counterparty: 'Canteen' },
+    ]);
+    const detail = await ok('historyGet', { id: historical.sales[0].id });
+    expect(
+      detail?.lines.map(({ amountMinor }) => amountMinor).sort((a, b) => a - b),
+    ).toEqual([205, 602]);
+    expect(
+      await ok('historyReport', { from: '2026-12-01', to: '2026-12-02' }),
+    ).toMatchObject({
+      totals: [
+        { currency: 'CAD', amountMinor: 807, saleCount: 1, rowCount: 2 },
+      ],
+    });
+    expect(
+      (
+        await active.workbook(
+          'historyGet',
+          { id: historical.sales[0].id },
+          false,
+        )
+      ).status,
+    ).toBe(403);
   } finally {
     await app?.close();
     disableTenancy();

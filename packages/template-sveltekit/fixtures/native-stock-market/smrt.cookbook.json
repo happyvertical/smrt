@@ -4,6 +4,7 @@
   "name": "Stock and orders",
   "recipes": [
     "commerce.customers",
+    "commerce.historical-sales",
     "commerce.market-stock",
     "commerce.purchase-stock",
     "commerce.purchases",

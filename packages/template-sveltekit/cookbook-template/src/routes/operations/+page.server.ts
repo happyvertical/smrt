@@ -9,6 +9,7 @@ export const load: PageServerLoad = async ({ locals, fetch }) => {
   const definitions = await host.recipeSurfaces.definitions(locals);
   return {
     canReview: (await fetch('/api/recipes/approval')).ok,
+    workbook: !!host.workbookImport,
     commands: approvedOperationForms(definitions, nativeOperationForms).map(({ form }) => ({
       title: form.title,
       consequence: form.consequence,
