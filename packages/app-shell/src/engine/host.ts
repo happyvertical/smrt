@@ -3479,7 +3479,12 @@ export class AppHost extends EventEmitter {
             });
           throw new EngineError(e.message, 'invalid', e.details);
         }
-        throw new EngineError(e.message, 'refused');
+        const details =
+          op === 'createInvoiceDraft' &&
+          e.details?.reason === 'invoice-origin-removed'
+            ? { reason: 'invoice-origin-removed' }
+            : undefined;
+        throw new EngineError(e.message, 'refused', details);
       }
       throw e;
     }
