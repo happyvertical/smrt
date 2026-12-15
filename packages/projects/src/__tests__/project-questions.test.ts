@@ -19,6 +19,11 @@ import type {
   ProjectQuestionEffectRequest,
   ProjectQuestionsServiceOptions,
 } from '../questions/types.js';
+import {
+  createProjectQuestionsAttentionSource,
+  ProjectGovernanceEventCollection,
+  ProjectQuestionCollection,
+} from '../questions.js';
 import { ProjectGovernanceService } from '../services/project-governance-service.js';
 
 const tenantA = '11111111-1111-4111-8111-111111111111';
@@ -34,6 +39,16 @@ const agent: ProjectQuestionContext = {
 const intruder: ProjectQuestionContext = {
   tenantId: tenantB,
   actor: { type: 'user', id: '44444444-4444-4444-8444-444444444444' },
+};
+const automation: ProjectQuestionContext = {
+  tenantId: tenantA,
+  actor: { type: 'system', id: 'pipeline-trigger' },
+};
+const externalProjectRef = {
+  product: 'work',
+  tenantId: tenantB,
+  projectId: 'downstream-project',
+  projectTypeKey: 'future-type',
 };
 const asset = { type: '@acme/app:Asset', id: randomUUID() };
 const request = { type: '@acme/app:AccessRequest', id: randomUUID() };
@@ -164,6 +179,296 @@ describe.each([
     expect(other.replay).toBe(false);
     expect(other.question.id).not.toBe(question.id);
     expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('persists optional correlation and only replays an identical authorized ask', async () => {
+    const authorize = vi.fn(allow);
+    const questions = await service({ authorize });
+    const input = {
+      target: asset,
+      prompt: 'Review this',
+      requestKey: 'correlation',
+    };
+    const unlinked = await questions.ask(owner, input);
+    expect(unlinked.question).not.toHaveProperty('externalProjectRef');
+    expect(await questions.ask(owner, input)).toEqual({
+      question: unlinked.question,
+      replay: true,
+    });
+    await expect(
+      questions.ask(owner, { ...input, externalProjectRef }),
+    ).rejects.toThrow(/different question/);
+
+    const linked = { ...input, requestKey: 'linked', externalProjectRef };
+    const { question } = await questions.ask(owner, linked);
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ask', externalProjectRef }),
+    );
+    const { id } = question;
+    expect(await questions.get(owner, id)).toEqual(question);
+    expect(await questions.ask(owner, linked)).toEqual({
+      question,
+      replay: true,
+    });
+    await expect(
+      questions.ask(owner, {
+        ...linked,
+        externalProjectRef: { ...externalProjectRef, tenantId: tenantA },
+      }),
+    ).rejects.toThrow(/different question/);
+    await expect(
+      questions.ask(owner, { ...linked, externalProjectRef: undefined }),
+    ).rejects.toThrow(/different question/);
+    await expect(
+      questions.ask(owner, {
+        ...linked,
+        requestKey: 'malformed',
+        externalProjectRef: { ...externalProjectRef, projectId: '/wrong' },
+      }),
+    ).rejects.toThrow(/external project reference/i);
+    await expect(questions.get(intruder, id)).rejects.toThrow(/not found/);
+    authorize.mockImplementation((request) => request.action !== 'read');
+    await expect(questions.ask(owner, linked)).rejects.toThrow(/cannot change/);
+    authorize.mockImplementation(allow);
+
+    const collection = await ProjectQuestionCollection.create({ db });
+    await withTenant({ tenantId: tenantA }, async () => {
+      const stored = await collection.get(id);
+      expect(stored?.getExternalProjectRef()).toEqual(externalProjectRef);
+      Object.assign(stored as object, { externalProjectRef: null });
+      await expect(stored?.save()).rejects.toHaveProperty(
+        'cause.message',
+        'Project question correlation cannot change after ask.',
+      );
+    });
+    expect((await questions.get(owner, id)).externalProjectRef).toEqual(
+      externalProjectRef,
+    );
+
+    const [left, right] = await Promise.allSettled([
+      questions.ask(owner, { ...linked, requestKey: 'race' }),
+      questions.ask(owner, {
+        ...linked,
+        requestKey: 'race',
+        externalProjectRef: { ...externalProjectRef, projectId: 'other' },
+      }),
+    ]);
+    const [winner, loser] =
+      left.status === 'fulfilled' ? [left, right] : [right, left];
+    expect(loser).toMatchObject({
+      status: 'rejected',
+      reason: expect.objectContaining({
+        name: 'ProjectGovernanceConflictError',
+      }),
+    });
+    if (winner.status !== 'fulfilled') throw winner.reason;
+    const winningQuestion = winner.value.question;
+    expect(await questions.get(owner, winningQuestion.id)).toEqual(
+      winningQuestion,
+    );
+    expect(await questions.history(owner, winningQuestion.id)).toHaveLength(1);
+  });
+
+  it('deduplicates automated attempts independently and supersedes by authorized revision', async () => {
+    const authorize = vi.fn(allow);
+    const questions = await service({ authorize });
+    const input = {
+      target: asset,
+      prompt: 'Review attempt 1',
+      cause: 'run-1:render',
+      attempt: '1',
+      waiting,
+    };
+    await expect(questions.askForAttempt(owner, input)).rejects.toThrow(
+      /automation actor/i,
+    );
+    await expect(
+      questions.askForAttempt(automation, { ...input, attempt: '' }),
+    ).rejects.toThrow(/automation attempt/i);
+    await expect(
+      questions.askForAttempt(automation, {
+        ...input,
+        waiting: { ...waiting, brief: '' },
+      }),
+    ).rejects.toThrow(/brief/);
+    const historyFailure = vi
+      .spyOn(ProjectGovernanceEventCollection.prototype, 'create')
+      .mockRejectedValueOnce(new Error('Fixture history failure'));
+    try {
+      await expect(questions.askForAttempt(automation, input)).rejects.toThrow(
+        'Fixture history failure',
+      );
+    } finally {
+      historyFailure.mockRestore();
+    }
+    expect((await questions.list(owner)).items).toEqual([]);
+    const attempts = await Promise.all([
+      questions.askForAttempt(automation, input),
+      questions.askForAttempt(automation, input),
+    ]);
+    expect(attempts.map((entry) => entry.replay).sort()).toEqual([false, true]);
+    const { question } = attempts[0];
+    expect(attempts.every((entry) => entry.question.id === question.id)).toBe(
+      true,
+    );
+    expect(await questions.askForAttempt(automation, input)).toEqual({
+      question,
+      replay: true,
+    });
+    const revision = {
+      questionId: question.id,
+      expectedRevision: question.revision,
+    };
+    await expect(questions.supersede(owner, revision)).rejects.toThrow(
+      /automation actor/i,
+    );
+    await expect(
+      questions.supersede({ ...automation, tenantId: tenantB }, revision),
+    ).rejects.toThrow(/not found/);
+    await expect(
+      questions.supersede(automation, {
+        ...revision,
+        expectedRevision: question.revision + 1,
+      }),
+    ).rejects.toThrow(/changed/);
+    authorize.mockImplementation((request) => request.action !== 'supersede');
+    await expect(questions.supersede(automation, revision)).rejects.toThrow(
+      /cannot change/,
+    );
+    expect((await questions.get(owner, question.id)).status).toBe('open');
+    authorize.mockImplementation(allow);
+    const supersedeFailure = vi
+      .spyOn(ProjectGovernanceEventCollection.prototype, 'create')
+      .mockRejectedValueOnce(new Error('Fixture history failure'));
+    try {
+      await expect(questions.supersede(automation, revision)).rejects.toThrow(
+        'Fixture history failure',
+      );
+    } finally {
+      supersedeFailure.mockRestore();
+    }
+    expect(await questions.get(owner, question.id)).toEqual(question);
+    const [superseded, replay] = await Promise.all([
+      questions.supersede(automation, revision),
+      questions.supersede(automation, revision),
+    ]);
+    expect(replay).toEqual(superseded);
+    expect(superseded).toMatchObject({ status: 'superseded', revision: 2 });
+    expect(await questions.supersede(automation, revision)).toEqual(superseded);
+    expect(await questions.history(owner, question.id)).toEqual([
+      expect.objectContaining({ action: 'created', revision: 1 }),
+      expect.objectContaining({
+        action: 'superseded',
+        actor: automation.actor,
+        revision: 2,
+      }),
+    ]);
+    await expect(
+      questions.askForAttempt(automation, {
+        ...input,
+        prompt: 'Changed attempt 1',
+      }),
+    ).rejects.toThrow(/different question/);
+    const next = await questions.askForAttempt(automation, {
+      ...input,
+      attempt: '2',
+      prompt: 'Review attempt 2',
+    });
+    expect(next.replay).toBe(false);
+    expect(next.question.id).not.toBe(question.id);
+    expect((await questions.list(owner)).items.map((row) => row.id)).toEqual([
+      next.question.id,
+    ]);
+  });
+
+  it('publishes only currently authorized pending questions for the exact human recipient', async () => {
+    const questions = await service();
+    const subject = owner.actor.id;
+    const input = {
+      target: asset,
+      prompt: 'Review',
+      waiting,
+      externalProjectRef,
+    };
+    const assigned = (context: ProjectQuestionContext) =>
+      questions.ask(context, { ...input, owner: context.actor });
+    const { question } = await assigned(owner);
+    await assigned(intruder);
+    await assigned({ ...owner, actor: { ...owner.actor, type: 'agent' } });
+    await assigned({
+      ...owner,
+      actor: { ...owner.actor, id: intruder.actor.id },
+    });
+    await questions.ask(owner, input);
+    const { question: answered } = await assigned(owner);
+    await questions.answer(owner, {
+      questionId: answered.id,
+      expectedRevision: 1,
+      answer: 'Done.',
+    });
+
+    const scope = {
+      tenantId: tenantA,
+      subject,
+      permissions: ['question.read'],
+    };
+    const row = {
+      id: `project-question-${question.id}`,
+      subject,
+      tenantId: tenantA,
+      title: waiting.brief,
+      kind: 'project-question',
+      raisedAt: question.askedAt,
+      urgency: 'critical',
+      externalProjectRef,
+    };
+    const projectless = createProjectQuestionsAttentionSource({
+      service: questions,
+    });
+    expect(await projectless.list(scope)).toEqual([row]);
+    expect(
+      await projectless.list({ ...scope, tenantId: '/forged' }),
+    ).toBeNull();
+    const localProject = {
+      id: 'local-project',
+      name: 'Producer project',
+      tenantId: tenantA,
+    };
+    const resolveProject = vi.fn(
+      (): typeof localProject | null => localProject,
+    );
+    const source = createProjectQuestionsAttentionSource({
+      service: questions,
+      resolveProject,
+    });
+    expect(await source.list(scope)).toEqual([
+      { ...row, projectId: localProject.id, projectName: localProject.name },
+    ]);
+    expect(resolveProject).toHaveBeenCalledWith({ scope, target: asset });
+    resolveProject.mockReturnValue({ ...localProject, tenantId: tenantB });
+    expect(await source.list(scope)).toEqual([]);
+    resolveProject.mockReturnValue(null);
+    expect(await source.list(scope)).toEqual([]);
+    resolveProject.mockImplementation(() => {
+      throw new Error('ACL unavailable');
+    });
+    await expect(source.list(scope)).rejects.toThrow('ACL unavailable');
+
+    let mayList = true;
+    let mayRead = true;
+    const guarded = await service({
+      authorize: ({ action }) => (action === 'list' ? mayList : mayRead),
+    });
+    const revoked = createProjectQuestionsAttentionSource({
+      service: guarded,
+      resolveProject: () => {
+        mayRead = false;
+        return localProject;
+      },
+    });
+    expect(await revoked.list(scope)).toEqual([]);
+    mayList = false;
+    expect(await revoked.list(scope)).toBeNull();
   });
 
   it('round-trips image and 3D media and refuses foreign or unsupported assets', async () => {

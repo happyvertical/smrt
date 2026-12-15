@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createLogger } from '@happyvertical/logger';
+import { parseExternalProjectRef } from '@happyvertical/smrt-attention';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import {
   assertTenantReadAllowed,
@@ -34,6 +35,7 @@ import { resolveProjectQuestionMedia } from './media.js';
 import type {
   ProjectQuestionAnswerCommand,
   ProjectQuestionAskInput,
+  ProjectQuestionAttempt,
   ProjectQuestionAuthorizationRequest,
   ProjectQuestionContext,
   ProjectQuestionEffectState,
@@ -128,6 +130,27 @@ export class ProjectQuestionsService {
     input: ProjectQuestionAskInput,
   ): Promise<{ question: ProjectQuestionRecord; replay: boolean }> {
     this.enter(context);
+    const requestKey = parseRequestKey(input.requestKey);
+    return this.askWithIdentity(context, input, requestKey);
+  }
+
+  /** Raise once for an automated cause and attempt, even across retries. */
+  async askForAttempt(
+    context: ProjectQuestionContext,
+    input: Omit<ProjectQuestionAskInput, 'requestKey'> & ProjectQuestionAttempt,
+  ): Promise<{ question: ProjectQuestionRecord; replay: boolean }> {
+    this.enter(context);
+    requireAutomation(context);
+    const cause = parseAttemptPart(input.cause, 'cause');
+    const attempt = parseAttemptPart(input.attempt, 'attempt');
+    return this.askWithIdentity(context, input, { cause, attempt });
+  }
+
+  private async askWithIdentity(
+    context: ProjectQuestionContext,
+    input: ProjectQuestionAskInput,
+    identity?: string | ProjectQuestionAttempt,
+  ): Promise<{ question: ProjectQuestionRecord; replay: boolean }> {
     const target = requireTarget(input.target);
     const owner = input.owner ?? null;
     const visibility = input.visibility ?? 'internal';
@@ -137,6 +160,10 @@ export class ProjectQuestionsService {
       input.waiting === undefined
         ? null
         : parseProjectWaitingDetails(input.waiting);
+    const externalProjectRef =
+      input.externalProjectRef === undefined
+        ? undefined
+        : Object.freeze(parseExternalProjectRef(input.externalProjectRef));
     await this.require({
       ...context,
       action: 'ask',
@@ -145,31 +172,40 @@ export class ProjectQuestionsService {
       visibility,
       waiting: waiting !== null,
       spend: waiting?.spend ?? null,
+      ...(externalProjectRef && { externalProjectRef }),
     });
     const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
     if (!prompt) throw new TypeError('Project question prompt is required.');
 
-    const requestKey = parseRequestKey(input.requestKey);
-    const id = requestKey
-      ? derivedId(context.tenantId, target.type, target.id, requestKey)
-      : undefined;
+    const scope = [context.tenantId, target.type, target.id];
+    const id =
+      typeof identity === 'string'
+        ? derivedId('smrt-projects.question', ...scope, identity)
+        : identity
+          ? derivedId(
+              'smrt-projects.question-attempt',
+              JSON.stringify([...scope, identity.cause, identity.attempt]),
+            )
+          : undefined;
     const replayed = async () => {
       if (!id) return null;
       const existing = await this.find(context.tenantId, id);
       if (!existing) return null;
-      if (existing.prompt !== prompt)
-        throw new ProjectGovernanceConflictError(
-          'Request key was already used for a different question.',
-        );
+      const question = await this.record(existing);
       await this.require({
         ...context,
         action: 'read',
-        question: await this.subject(existing),
+        question: subjectOf(question),
       });
-      return {
-        question: await this.record(existing),
-        replay: true,
-      };
+      if (
+        question.prompt !== prompt ||
+        JSON.stringify(question.externalProjectRef) !==
+          JSON.stringify(externalProjectRef)
+      )
+        throw new ProjectGovernanceConflictError(
+          'Request key was already used for a different question.',
+        );
+      return { question, replay: true };
     };
     const earlier = await replayed();
     if (earlier) return earlier;
@@ -183,6 +219,7 @@ export class ProjectQuestionsService {
           projectType: target.type,
           projectId: target.id,
           prompt,
+          externalProjectRef,
           options,
           owner,
           visibility,
@@ -497,6 +534,48 @@ export class ProjectQuestionsService {
         actor: managing(context),
       }),
     );
+  }
+
+  /** Retire a pending question when an automated cause no longer blocks. */
+  async supersede(
+    context: ProjectQuestionContext,
+    input: { questionId: string; expectedRevision: number },
+  ): Promise<ProjectQuestionRecord> {
+    this.enter(context);
+    requireAutomation(context);
+    const authorize = async (question: ProjectQuestion) => {
+      await this.require({
+        ...context,
+        action: 'supersede',
+        question: await this.subject(question),
+      });
+    };
+    const isReplay = (question: ProjectQuestion) =>
+      Number.isSafeInteger(input.expectedRevision) &&
+      input.expectedRevision > 0 &&
+      question.status === 'superseded' &&
+      Number(question.revision) === input.expectedRevision + 1;
+    const question = await this.load(context, input.questionId);
+    await authorize(question);
+    if (isReplay(question)) return this.record(question);
+    requireSeenRevision(question, input.expectedRevision);
+    try {
+      return this.record(
+        await this.governance.supersedeQuestion({
+          ...scopeOf(question),
+          questionId: input.questionId,
+          expectedRevision: input.expectedRevision,
+          note: 'Superseded by automation.',
+          actor: managing(context),
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ProjectGovernanceConflictError)) throw error;
+      const current = await this.load(context, input.questionId);
+      if (!isReplay(current)) throw error;
+      await authorize(current);
+      return this.record(current);
+    }
   }
 
   /**
@@ -976,9 +1055,11 @@ export class ProjectQuestionsService {
         Number(latest.answerRevision) > (reopenedAt.get(id) ?? 0)
           ? latest
           : undefined;
+      const externalProjectRef = question.getExternalProjectRef();
       return {
         id,
         target: { type: question.metaType, id: String(question.metaId) },
+        ...(externalProjectRef && { externalProjectRef }),
         prompt: question.prompt,
         status: question.status,
         revision: Number(question.revision),
@@ -1024,6 +1105,26 @@ async function lockEffects(
     tenantId,
     questionId,
   );
+}
+
+function requireAutomation(context: ProjectQuestionContext): void {
+  if (context.actor.type === 'user')
+    throw new ProjectGovernanceAuthorizationError(
+      'An automation actor is required.',
+    );
+}
+
+function parseAttemptPart(value: unknown, field: string): string {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    value.length > 200 ||
+    value.includes('\u0000')
+  )
+    throw new TypeError(
+      `Automation ${field} must be text of at most 200 characters.`,
+    );
+  return value;
 }
 
 function managing(context: ProjectQuestionContext): ProjectGovernanceActor {
@@ -1080,7 +1181,7 @@ function parseRequestKey(value: unknown): string | undefined {
 
 function derivedId(...parts: string[]): string {
   const hash = createHash('sha256')
-    .update(['smrt-projects.question', ...parts].join('\u0000'))
+    .update(parts.join('\u0000'))
     .digest()
     .subarray(0, 16);
   hash[6] = (hash[6] & 0x0f) | 0x50;

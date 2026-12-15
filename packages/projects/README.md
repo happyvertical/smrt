@@ -417,6 +417,35 @@ to `project_questions`, and `answer_selection` to `project_governance_events`.
 Consumers must run their normal manifest-driven database migration before using
 the new released surface. It introduces no new model or table.
 
+### Durable Attention for project questions
+
+Pass an optional `externalProjectRef` to `ProjectQuestionsService.ask`. The
+reference contains `product`, `tenantId`, `projectId`, and an optional
+`projectTypeKey` in the destination deployment. It is stored with the question
+and returned on reads. The ask authorizer receives the reference alongside the
+native target. A request-key retry must provide the same reference, including
+omission for an older unlinked question. Run the host's normal manifest-driven
+migration to add the nullable column to `project_questions`.
+
+For a system or agent raiser, use `askForAttempt` with a stable `cause` and a
+new `attempt` whenever the same cause starts a fresh execution or enters a
+new blocking state. Retries reuse both values. Call `supersede` with the
+question ID and observed revision when the cause stops blocking. The host
+authorizer must allow the distinct `supersede` action. An identical authorized
+retry does not produce another history event.
+
+Mount `createProjectQuestionsAttentionSource({ service, resolveProject })` from
+`@happyvertical/smrt-projects/questions` in an opted-in durable producer. The
+source uses the verified grant's tenant and human subject, then checks the
+question's current assignment, pending state, and read permission. For grouped
+items, have `resolveProject` check local project access for that subject and
+return the matching-tenant project identity. Return `true` for an authorized
+projectless question or `null` to omit a question. If the resolver is omitted,
+items are projectless. Hosts route IDs prefixed with `project-question-` to
+their question handlers and reauthorize the native action for the user who
+opens it. A remote reference is a grouping hint which consumers verify against
+their own tenant and project permissions.
+
 ## Localization
 
 The pure `@happyvertical/smrt-projects/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.

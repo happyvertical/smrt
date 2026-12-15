@@ -192,6 +192,18 @@
           },
           "required": false
         },
+        "externalProjectRef": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
         "revision": {
           "type": "integer",
           "_meta": {
@@ -275,6 +287,28 @@
           "returnType": "void",
           "isStatic": false,
           "isPublic": true
+        },
+        "getExternalProjectRef": {
+          "name": "getExternalProjectRef",
+          "async": false,
+          "parameters": [],
+          "returnType": "ExternalProjectRef | undefined",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "loadDataFromDb": {
+          "name": "loadDataFromDb",
+          "async": true,
+          "parameters": [
+            {
+              "name": "data",
+              "type": "Record<string, unknown>",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
         }
       },
       "decoratorConfig": {
@@ -344,7 +378,7 @@
       ],
       "schema": {
         "tableName": "project_questions",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT,\n  \"answer\" TEXT,\n  \"question_options\" TEXT DEFAULT '[]',\n  \"selected_option_id\" TEXT DEFAULT '',\n  \"answer_media\" TEXT DEFAULT '',\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT,\n  \"answer\" TEXT,\n  \"question_options\" TEXT DEFAULT '[]',\n  \"selected_option_id\" TEXT DEFAULT '',\n  \"answer_media\" TEXT DEFAULT '',\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"external_project_ref\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
         "columns": {
           "_sync_origin_device_id": {
             "type": "TEXT"
@@ -460,6 +494,11 @@
             "notNull": false,
             "unique": false
           },
+          "external_project_ref": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
           "revision": {
             "type": "INTEGER",
             "notNull": true,
@@ -516,7 +555,7 @@
             ]
           }
         ],
-        "version": "179aac77"
+        "version": "ef30433f"
       },
       "importPath": "@happyvertical/smrt-projects/questions"
     },
@@ -591,7 +630,7 @@
       ],
       "schema": {
         "tableName": "project_questions",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT,\n  \"answer\" TEXT,\n  \"question_options\" TEXT DEFAULT '[]',\n  \"selected_option_id\" TEXT DEFAULT '',\n  \"answer_media\" TEXT DEFAULT '',\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_questions\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"meta_type\" TEXT NOT NULL,\n  \"meta_id\" TEXT NOT NULL,\n  \"role\" TEXT NOT NULL,\n  \"sort_order\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"prompt\" TEXT,\n  \"answer\" TEXT,\n  \"question_options\" TEXT DEFAULT '[]',\n  \"selected_option_id\" TEXT DEFAULT '',\n  \"answer_media\" TEXT DEFAULT '',\n  \"status\" TEXT NOT NULL DEFAULT 'open',\n  \"owner_type\" TEXT DEFAULT '',\n  \"owner_id\" TEXT,\n  \"visibility\" TEXT DEFAULT 'internal',\n  \"context_references\" TEXT,\n  \"external_project_ref\" TEXT,\n  \"revision\" INTEGER NOT NULL DEFAULT 1,\n  \"answered_at\" TIMESTAMP\n);",
         "columns": {
           "_sync_origin_device_id": {
             "type": "TEXT"
@@ -707,6 +746,11 @@
             "notNull": false,
             "unique": false
           },
+          "external_project_ref": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
           "revision": {
             "type": "INTEGER",
             "notNull": true,
@@ -763,7 +807,7 @@
             ]
           }
         ],
-        "version": "179aac77"
+        "version": "ef30433f"
       },
       "importPath": "@happyvertical/smrt-projects/questions"
     },

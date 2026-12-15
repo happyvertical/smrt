@@ -3385,6 +3385,9 @@ importers:
       '@happyvertical/repos':
         specifier: ^0.123.0
         version: 0.123.0(typescript@6.0.3)
+      '@happyvertical/smrt-attention':
+        specifier: workspace:*
+        version: link:../attention
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config

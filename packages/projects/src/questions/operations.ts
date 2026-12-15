@@ -2,6 +2,7 @@
  * The one list of question operations. REST routes, MCP tools, CLI commands and
  * permission slugs all derive from it. Pure and browser-safe.
  */
+import { externalProjectRefSchema } from '@happyvertical/smrt-attention';
 import { PROJECT_WAITING_URGENCIES } from './waiting-details.js';
 
 export type ProjectQuestionOperationName =
@@ -27,6 +28,7 @@ export interface ProjectQuestionJsonSchema {
   enum?: string[];
   minLength?: number;
   maxLength?: number;
+  pattern?: string;
   minimum?: number;
   maximum?: number;
   maxItems?: number;
@@ -189,6 +191,10 @@ export const PROJECT_QUESTION_OPERATIONS: readonly ProjectQuestionOperation[] =
           },
           waiting,
           requestKey,
+          externalProjectRef: {
+            ...externalProjectRefSchema,
+            required: [...externalProjectRefSchema.required],
+          },
         },
         ['target', 'prompt'],
       ),
@@ -322,6 +328,8 @@ export function validateProjectQuestionInput(
           : typeof value;
   if (!types.includes(actual)) return `${path} must be ${types.join(' or ')}`;
   if (typeof value === 'string') {
+    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value))
+      return `${path} has an invalid format`;
     if (schema.enum && !schema.enum.includes(value))
       return `${path} is not an allowed value`;
     if (value.includes('\u0000')) return `${path} has an invalid character`;
