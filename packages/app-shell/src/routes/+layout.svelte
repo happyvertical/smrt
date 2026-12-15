@@ -17,6 +17,7 @@ import AppearanceSync from '#lib/components/AppearanceSync.svelte';
 import AttentionLink from '#lib/components/AttentionLink.svelte';
 import ChangesPill from '#lib/components/ChangesPill.svelte';
 import ContextHelp from '#lib/components/ContextHelp.svelte';
+import { CONTEXT_HELP_CONTROL } from '#lib/components/ContextHelpButton.svelte';
 import LimitNotices from '#lib/components/LimitNotices.svelte';
 import { helpContextForRoute } from '#lib/help.js';
 import { accentStyleTag } from '#lib/ui/accent.js';
@@ -118,6 +119,8 @@ async function applyFromChat(applyNow: boolean): Promise<void> {
 // The owner's layout also has the attention queue and the bundled manual.
 const attention = $derived('attention' in data ? data.attention : null);
 const helpContext = $derived(helpContextForRoute(page.route.id, page.params));
+let contextHelp = $state<ReturnType<typeof ContextHelp>>();
+setContext(CONTEXT_HELP_CONTROL, () => contextHelp?.getControl());
 const hasHelp = $derived('hasHelp' in data && data.hasHelp === true);
 const isStaff = $derived(data.description?.staff === true);
 const isOwner = $derived(data.description !== null && !isStaff);
@@ -304,7 +307,7 @@ onMount(() => {
   {#if isOwner}<AppearanceSync />{/if}
   {#if !focused && !plugin && data.description && helpContext && (isOwner || isStaff)}
     {#key page.url.pathname}
-      <ContextHelp context={helpContext} manualAvailable={hasHelp} version={data.description.version} />
+      <ContextHelp bind:this={contextHelp} context={helpContext} manualAvailable={hasHelp} version={data.description.version} externalTrigger />
     {/key}
   {/if}
   {@render children()}

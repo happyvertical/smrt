@@ -4,6 +4,7 @@ import type { DataTableSortRule } from '@happyvertical/smrt-ui/data';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Checkbox } from '@happyvertical/smrt-ui/forms';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import { interfaceCount } from '../../../i18n/count.js';
 import { M as ShellM } from '../../../i18n/messages.js';
 
@@ -230,7 +231,7 @@ const newHref = $derived(
   <div class="smrt-app-shell__page">
     <header class="smrt-app-shell__head">
       <div>
-        <h1>{picker?.label ?? info.label}</h1>
+        <div class="smrt-app-shell__heading-label"><h1>{picker?.label ?? info.label}</h1><ContextHelpButton /></div>
         {#if picker}
           <p class="smrt-app-shell__sub">{shellT(ShellM['app_shell.experience.choose_parent'], { model: info.label })}</p>
         {:else if !data.searchError}

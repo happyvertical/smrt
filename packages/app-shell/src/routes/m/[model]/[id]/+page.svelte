@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import RecordForm from '#lib/components/RecordForm.svelte';
 import RelatedRecords from '#lib/components/RelatedRecords.svelte';
 import TransactionDetail from '#lib/components/TransactionDetail.svelte';
@@ -161,13 +162,13 @@ async function postSavedSale() {
     {#snippet genericHeading()}
       <header class="smrt-app-shell__head">
         <div>
-          <h1>{title}</h1>
+          <div class="smrt-app-shell__heading-label"><h1>{title}</h1><ContextHelpButton /></div>
           <p class="smrt-app-shell__sub">{singularLabel(modelLabel)}</p>
         </div>
       </header>
     {/snippet}
     {#snippet transactionHeading()}
-      <header class="smrt-app-shell__head"><h1>{title}</h1></header>
+      <header class="smrt-app-shell__head"><div class="smrt-app-shell__heading-label"><h1>{title}</h1><ContextHelpButton /></div></header>
     {/snippet}
     {#snippet transactionActions()}
       {#if transaction && canPrint}

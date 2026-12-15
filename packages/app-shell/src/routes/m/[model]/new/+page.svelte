@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import { M as ShellM } from '../../../../i18n/messages.js';
 
 const shellI18n = useShellI18n();
@@ -18,9 +19,12 @@ const info = $derived(description?.models[data.model]);
 const caption = $derived(
   data.documentDraft
     ? shellT(ShellM[data.documentDraft])
-    : shellT(ShellM['app_shell.model.create_record'], {
-        model: info?.label ?? data.model,
-      }),
+    : description?.salePosting?.sale.model === data.model &&
+        (data.inventory || data.addLater)
+      ? shellT(ShellM['app_shell.workbook_design.operation_sale'])
+      : shellT(ShellM['app_shell.model.create_record'], {
+          model: info?.label ?? data.model,
+        }),
 );
 </script>
 
@@ -29,7 +33,7 @@ const caption = $derived(
 {#if description && info}
   <div class="smrt-app-shell__page">
     <header class="smrt-app-shell__head">
-      <h1>{caption}</h1>
+      <div class="smrt-app-shell__heading-label"><h1>{caption}</h1><ContextHelpButton /></div>
     </header>
     {#if data.inventory && description.salePosting && can(description, data.model, 'create')}
       <ComposeSale

@@ -13,6 +13,7 @@ import {
 import { loadRecords } from '../lib/ui/load.ts';
 import type { Description } from '../lib/ui/types.ts';
 import { page } from '../test/app-state.ts';
+import ContextHelpLayoutHarness from '../test/ContextHelpLayoutHarness.svelte';
 import { card, changes, noChanges } from '../test/changes-fixtures.ts';
 import {
   description as draftDescription,
@@ -146,6 +147,48 @@ async function render(layoutData = data(), { fresh = false } = {}) {
 
 const q = <T extends Element = HTMLElement>(selector: string) =>
   container.querySelector<T>(selector);
+
+it.each([
+  390, 800, 1380,
+])('places one keyboard-accessible Help action in the page heading at %ipx', async (width) => {
+  phone = width <= 768;
+  component = mount(ContextHelpLayoutHarness, {
+    target: container,
+    props: { data: data() } as never,
+  });
+  await tick();
+
+  const buttons = container.querySelectorAll<HTMLButtonElement>(
+    'button[aria-label="Help with this page"]',
+  );
+  expect(buttons).toHaveLength(1);
+  const trigger = buttons[0];
+  expect(
+    trigger.closest('.smrt-app-shell__head')?.querySelector('h1')?.textContent,
+  ).toBe('Inventory and sales');
+  expect(trigger.querySelector('svg circle')).not.toBeNull();
+  expect(q('#smrt-admin-shell-header')).toBeNull();
+
+  trigger.focus();
+  trigger.click();
+  await tick();
+  const controls = trigger.getAttribute('aria-controls');
+  const panel = controls ? document.getElementById(controls) : null;
+  expect(panel?.hidden).toBe(false);
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(panel?.querySelector('h2')),
+  );
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/shell/help/context?view=home',
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  window.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }),
+  );
+  await tick();
+  expect(panel?.hidden).toBe(true);
+  expect(document.activeElement).toBe(trigger);
+});
 
 it('renders transaction print routes without app chrome or background fetches', async () => {
   page.url = new URL('http://localhost/m/Order/known-id/print');

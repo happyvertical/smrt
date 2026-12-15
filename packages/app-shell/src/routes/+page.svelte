@@ -2,6 +2,7 @@
 import { ShellSectionIcon } from '@happyvertical/smrt-svelte/workspace';
 import { Icon } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import { M as ShellM } from '../i18n/messages.js';
 
 const shellI18n = useShellI18n();
@@ -140,7 +141,7 @@ const hello = $derived(greeting(data.session.user));
   {:else}
     <header class="smrt-app-shell__head" data-smrt-part="header">
       <div>
-        <h1>{title}</h1>
+        <div class="smrt-app-shell__heading-label"><h1>{title}</h1><ContextHelpButton /></div>
         {#if subtitle}
           <p class="smrt-app-shell__sub">{subtitle}</p>
         {:else if !experience}

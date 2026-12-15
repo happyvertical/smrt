@@ -74,7 +74,7 @@ let { data }: PageProps = $props();
     margin-block-end: var(--smrt-spacing-md);
   }
   form label { flex-basis: 100%; }
-  form input { flex: 1 1 10rem; min-inline-size: 0; }
+  form input { flex: 1 1 10rem; min-inline-size: 0; padding-inline: var(--smrt-spacing-sm); }
   .smrt-app-shell-help__root :global(article h1) {
     margin-block-start: 0;
   }
@@ -87,7 +87,6 @@ let { data }: PageProps = $props();
 
 @layer smrt.theme {
   form input {
-    padding-inline: var(--smrt-spacing-sm);
     border: var(--smrt-hairline) solid var(--smrt-color-outline);
     border-radius: var(--smrt-radius-sm);
     background: var(--smrt-color-surface);

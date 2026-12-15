@@ -3,15 +3,20 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { tick } from 'svelte';
 import { M } from '../../i18n/messages.js';
 import type { ContextHelpReply, HelpContext } from '../help.js';
+import ContextHelpButton, {
+  type ContextHelpControl,
+} from './ContextHelpButton.svelte';
 
 let {
   context,
   manualAvailable,
   version,
+  externalTrigger = false,
 }: {
   context: HelpContext;
   manualAvailable: boolean;
   version: number;
+  externalTrigger?: boolean;
 } = $props();
 
 const { t } = useI18n();
@@ -35,7 +40,6 @@ const measureMessage = {
 
 let open = $state(false);
 let heading: HTMLHeadingElement | undefined = $state();
-let trigger: HTMLButtonElement | undefined;
 let restore: HTMLElement | undefined;
 let data = $state<ContextHelpReply>();
 let failed = $state(false);
@@ -72,7 +76,7 @@ $effect(() => {
 
 async function show(from: HTMLElement | undefined) {
   if (open) return;
-  restore = from ?? trigger;
+  restore = from;
   open = true;
   await tick();
   heading?.focus();
@@ -84,6 +88,17 @@ function close() {
   // Remove old context from memory immediately, before a subsequent open.
   clearHelp();
   if (restore?.isConnected) restore.focus();
+}
+
+export function getControl(): ContextHelpControl {
+  return {
+    panelId,
+    open,
+    toggle: (trigger) => {
+      if (open) close();
+      else void show(trigger);
+    },
+  };
 }
 
 function shortcuts(event: KeyboardEvent) {
@@ -111,19 +126,7 @@ function shortcuts(event: KeyboardEvent) {
 
 <svelte:window onkeydown={shortcuts} onfocus={() => { if (open) focusCount += 1; }} />
 
-<div class="smrt-context-help__trigger">
-  <button
-    type="button"
-    class="smrt-context-help__icon"
-    aria-label={t(M['app_shell.help.context.open'])}
-    title={t(M['app_shell.help.context.open'])}
-    aria-expanded={open}
-    aria-controls={panelId}
-    aria-keyshortcuts="F1 Meta+? Control+?"
-    bind:this={trigger}
-    onclick={() => open ? close() : void show(trigger)}
-  ><span aria-hidden="true">?</span></button>
-</div>
+{#if !externalTrigger}<ContextHelpButton control={getControl()} />{/if}
 
 <aside id={panelId} class="smrt-context-help__panel" aria-labelledby={`${panelId}-heading`} hidden={!open}>
   <header>
@@ -216,21 +219,15 @@ function shortcuts(event: KeyboardEvent) {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-context-help__trigger {
-    display: flex;
-    justify-content: end;
-    padding: var(--smrt-spacing-xs) var(--smrt-spacing-md) 0;
-  }
-
   .smrt-context-help__panel {
     position: fixed;
     z-index: var(--smrt-z-index-popover, 1000);
-    inset-block-start: calc(var(--context-help-top, 0px) + var(--smrt-spacing-md));
+    inset-block-start: calc(var(--smrt-context-help-top, 0px) + var(--smrt-spacing-md));
     inset-inline-end: var(--smrt-spacing-md);
     box-sizing: border-box;
     inline-size: min(25rem, calc(100vw - 2 * var(--smrt-spacing-md)));
     max-block-size: calc(
-      100dvh - var(--context-help-top, 0px) - var(--context-help-bottom, 0px) -
+      100dvh - var(--smrt-context-help-top, 0px) - var(--smrt-context-help-bottom, 0px) -
         2 * var(--smrt-spacing-md)
     );
     overflow: auto;
@@ -240,8 +237,8 @@ function shortcuts(event: KeyboardEvent) {
 
   /* The phone chrome sits above the scrolling page in the shell. */
   :global(.smrt-admin-shell[data-viewport='phone']) .smrt-context-help__panel {
-    --context-help-top: var(--smrt-admin-shell-phone-top-size);
-    --context-help-bottom: var(--smrt-admin-shell-phone-bar-track);
+    --smrt-context-help-top: var(--smrt-admin-shell-phone-top-size);
+    --smrt-context-help-bottom: var(--smrt-admin-shell-phone-bar-track);
   }
 
   .smrt-context-help__panel[hidden] { display: none; }
@@ -254,8 +251,7 @@ function shortcuts(event: KeyboardEvent) {
     margin-block-end: var(--smrt-spacing-sm);
   }
 
-  h2 { margin: 0; font-size: var(--smrt-typography-title-medium-size); }
-  h3 { font-size: var(--smrt-typography-title-small-size); }
+  h2 { margin: 0; }
   p, ul { margin-block: var(--smrt-spacing-sm); }
   ul { padding-inline-start: var(--smrt-spacing-lg); }
   li + li { margin-block-start: var(--smrt-spacing-xs); }
@@ -273,6 +269,9 @@ function shortcuts(event: KeyboardEvent) {
 }
 
 @layer smrt.theme {
+  h2 { font-size: var(--smrt-typography-title-medium-size); }
+  h3 { font-size: var(--smrt-typography-title-small-size); }
+
   .smrt-context-help__panel {
     border: var(--smrt-hairline) solid var(--smrt-color-outline-variant);
     border-radius: var(--smrt-radius-lg);

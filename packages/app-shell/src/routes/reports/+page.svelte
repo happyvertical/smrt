@@ -3,6 +3,7 @@ import { ShellSectionIcon } from '@happyvertical/smrt-svelte/workspace';
 import { Button, Popover } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { tick } from 'svelte';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import {
   type Feedback,
   feedbackText,
@@ -75,7 +76,7 @@ async function change(name: string, action: 'rename' | 'remove') {
 </script>
 <svelte:head><title>{shellT(ShellM["app_shell.page.reports"])}</title></svelte:head>
 <div class="smrt-app-shell__page">
-  <header class="smrt-app-shell__head"><h1>{shellT(ShellM["app_shell.page.reports"])}</h1></header>
+  <header class="smrt-app-shell__head"><div class="smrt-app-shell__heading-label"><h1>{shellT(ShellM["app_shell.page.reports"])}</h1><ContextHelpButton /></div></header>
   {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{feedbackText(problem,shellT)}</p>{/if}
   {#if waiting}<p class="smrt-app-shell__alert" role="status">{shellT(ShellM["app_shell.page.waiting_for_your_approval"])} <a href="/approvals">{shellT(ShellM["app_shell.page.review_the_change"])}</a>.</p>{/if}
   {#if Object.keys(data.description?.reports ?? {}).length === 0}<p class="smrt-app-shell__empty">{shellT(ShellM["app_shell.page.no_reports_yet_ask_the_assistant_for_a_total_or_a_breakdown"])}</p>{/if}

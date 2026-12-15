@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import { formatDate } from '#lib/ui/columns.js';
 import type { TransactionDocument } from '#lib/ui/transaction-document.js';
 import { formatTransactionMoney } from '#lib/ui/transaction-print.js';
@@ -63,7 +64,7 @@ function quantity(value: number | undefined) {
 <header class="smrt-app-shell__head smrt-app-shell__transaction-header">
   <div class="smrt-app-shell__transaction-identity">
     <p class="smrt-app-shell__muted smrt-app-shell__transaction-reference">{modelLabel}{#if reference !== heading} <span aria-hidden="true">/</span> {reference}{/if}</p>
-    <h1>{heading}</h1>
+    <div class="smrt-app-shell__heading-label"><h1>{heading}</h1><ContextHelpButton /></div>
     {#if header.date || status}
       <p class="smrt-app-shell__transaction-meta">
         {#if header.date}<time datetime={header.date}>{formatDate(header.date, i18n.locale)}</time>{/if}

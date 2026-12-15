@@ -27,6 +27,16 @@
   .smrt-app-shell__head h1 {
     margin: 0;
   }
+  .smrt-app-shell__heading-label {
+    display: flex;
+    align-items: center;
+    gap: var(--smrt-spacing-xs, 0.25rem);
+    min-inline-size: 0;
+  }
+  .smrt-app-shell__heading-label h1 {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   .smrt-app-shell__sub {
     margin: 0.25rem 0 0;
   }

@@ -483,6 +483,25 @@ describe('new transaction line form', () => {
   });
 });
 
+it('uses the Sale action label for its saved-draft entry heading', async () => {
+  component = mount(NewPage, {
+    target: container,
+    props: {
+      data: {
+        description: sales(),
+        model: 'Sale',
+        references: {},
+        prefill: {},
+        canCreate: true,
+        addLater: true,
+      },
+    } as never,
+  });
+  await tick();
+  expect(container.querySelector('h1')?.textContent).toBe('Record a sale');
+  expect(document.title).toBe('Record a sale');
+});
+
 describe('singular buttons and select labels', () => {
   it('uses a singular list action and the full create-page heading', async () => {
     const d = shop();
