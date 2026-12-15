@@ -51,6 +51,14 @@ export type RepositoryCiState =
 /** What a project is for: client work, an owned product, or internal work. */
 export const PROJECT_KINDS = ['client', 'product', 'internal'] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
+/** Lifecycle states shared by canonical projects. */
+export const PROJECT_LIFECYCLE_STATES = [
+  'draft',
+  'operating',
+  'paused',
+  'archived',
+] as const;
+export type ProjectLifecycleState = (typeof PROJECT_LIFECYCLE_STATES)[number];
 /** How a repository serves a project it is linked to. */
 export const PROJECT_REPOSITORY_ROLES = [
   'primary',

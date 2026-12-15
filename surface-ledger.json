@@ -7166,6 +7166,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:ProjectBoard",
+    "issue": 6251,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:ProjectRepository"
+    ],
+    "reason": "A canonical project can be boardless or link multiple independent trackers with provider credentials, statuses, fields and sync state for each board."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:ProjectDecision",
     "grandfathered": true
   },

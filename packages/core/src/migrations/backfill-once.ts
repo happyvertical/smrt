@@ -1,7 +1,6 @@
 /**
  * A data step that must not be applied twice, run as one unit with its
- * `_smrt_backfills` marker. Internal to core: the money minor-units rescale
- * (`minor-units.ts`) is its caller.
+ * `_smrt_backfills` marker.
  *
  * `BackfillTracker.runIfPending` writes its marker after the work, so whatever
  * fails between the two is done again; that is fine only for work that is safe

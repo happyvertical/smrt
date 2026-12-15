@@ -53,6 +53,7 @@ export { CommentCollection } from './collections/Comments';
 export { DevelopmentRequestHistoryCollection } from './collections/DevelopmentRequestHistories';
 export { DevelopmentRequestCollection } from './collections/DevelopmentRequests';
 export { IssueCollection } from './collections/Issues';
+export { ProjectBoardCollection } from './collections/ProjectBoards.js';
 export { ProjectDecisionCollection } from './collections/ProjectDecisions';
 export { ProjectGovernanceEventCollection } from './collections/ProjectGovernanceEvents';
 export { ProjectIntegrationAuditCollection } from './collections/ProjectIntegrationAudits';
@@ -73,6 +74,10 @@ export {
   PROJECTS_MONEY_MINOR_UNITS_BACKFILL,
   preflightProjectsMoneyMinorUnits,
 } from './migrations/moneyMinorUnits.js';
+export {
+  migrateProjectBoards,
+  PROJECT_BOARDS_BACKFILL,
+} from './migrations/projectBoards.js';
 // Export models
 export { Comment, type CommentOptions } from './models/Comment';
 export {
@@ -93,6 +98,10 @@ export {
 } from './models/Issue';
 export { Label, type LabelOptions } from './models/Label';
 export { Project, type ProjectOptions } from './models/Project';
+export {
+  ProjectBoard,
+  type ProjectBoardOptions,
+} from './models/ProjectBoard.js';
 export {
   ProjectDecision,
   type ProjectDecisionOptions,
@@ -218,6 +227,7 @@ export type {
   ProjectIntegrationStatus,
   ProjectItem,
   ProjectKind,
+  ProjectLifecycleState,
   ProjectProviderType,
   ProjectRepositoryRole,
   ProjectStatus,
@@ -240,6 +250,10 @@ export type {
   UpdateIssueInput,
   User,
 } from './types';
-export { PROJECT_KINDS, PROJECT_REPOSITORY_ROLES } from './types';
+export {
+  PROJECT_KINDS,
+  PROJECT_LIFECYCLE_STATES,
+  PROJECT_REPOSITORY_ROLES,
+} from './types';
 // Export UI metadata
 export { PROJECTS_MODULE_META, PROJECTS_UI_SLOTS } from './ui';

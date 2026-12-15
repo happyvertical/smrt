@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "timestamp": 0,
   "packageName": "@happyvertical/smrt-projects",
-  "packageVersion": "0.57.19",
+  "packageVersion": "0.78.10",
   "objects": {
     "@happyvertical/smrt-projects:CommentCollection": {
       "name": "commentcollection",
@@ -2183,7 +2183,7 @@
       "className": "ProjectCollection",
       "qualifiedName": "@happyvertical/smrt-projects:ProjectCollection",
       "collection": "projects",
-      "filePath": "packages/projects/src/collections/Projects.ts",
+      "filePath": "src/collections/Projects.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {},
       "methods": {
@@ -2362,10 +2362,263 @@
       "extendsTypeArg": "Project",
       "exportName": "ProjectCollection",
       "collectionExportName": "ProjectCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:Project",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
       "schema": {
         "tableName": "projects",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"project_id\" TEXT DEFAULT '',\n  \"project_number\" INTEGER DEFAULT 0,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"provider_type\" TEXT DEFAULT 'github',\n  \"token_config_key\" TEXT DEFAULT 'GITHUB_TOKEN',\n  \"statuses\" JSON DEFAULT '[]',\n  \"fields\" JSON DEFAULT '[]',\n  \"status_field_id\" TEXT DEFAULT '',\n  \"status_options\" JSON DEFAULT '{}',\n  \"last_synced_at\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "parent_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "projects",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "CASCADE",
+              "engines": [
+                "postgres",
+                "sqlite"
+              ]
+            }
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": false,
+            "unique": false
+          },
+          "title": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "description": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "owner": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "url": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "kind": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "lifecycle_state": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "draft"
+          }
+        },
+        "indexes": [
+          {
+            "name": "projects_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          },
+          {
+            "name": "projects_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "projects_parent_id_idx",
+            "columns": [
+              "parent_id"
+            ]
+          }
+        ],
+        "version": "e824df99"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:ProjectBoardCollection": {
+      "name": "projectboardcollection",
+      "className": "ProjectBoardCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:ProjectBoardCollection",
+      "collection": "projectboards",
+      "description": "Board data access for trusted server callers.",
+      "filePath": "src/collections/ProjectBoards.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "resolve": {
+          "name": "resolve",
+          "async": true,
+          "parameters": [
+            {
+              "name": "projectId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "tenantId",
+              "type": "string | null",
+              "optional": false,
+              "unionBranches": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "returnType": "Promise<ProjectBoard | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "findByProviderProjectId": {
+          "name": "findByProviderProjectId",
+          "async": true,
+          "parameters": [
+            {
+              "name": "providerProjectId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "tenantId",
+              "type": "string | null",
+              "optional": false,
+              "unionBranches": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "name": "providerType",
+              "type": "ProjectProviderType",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<ProjectBoard | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "findByProviderProjectIdInSystem": {
+          "name": "findByProviderProjectIdInSystem",
+          "async": true,
+          "parameters": [
+            {
+              "name": "providerProjectId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "providerType",
+              "type": "ProjectProviderType",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<ProjectBoard | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "findGlobalByProviderProjectId": {
+          "name": "findGlobalByProviderProjectId",
+          "async": true,
+          "parameters": [
+            {
+              "name": "providerProjectId",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<ProjectBoard | null>",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "project_boards",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "ProjectBoard",
+      "exportName": "ProjectBoardCollection",
+      "collectionExportName": "ProjectBoardCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:ProjectBoard",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "project_boards",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_boards\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"project_id\" UUID NOT NULL,\n  \"provider_project_id\" TEXT DEFAULT '',\n  \"is_default\" BOOLEAN DEFAULT FALSE,\n  \"project_number\" INTEGER DEFAULT 0,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"provider_type\" TEXT DEFAULT 'github',\n  \"token_config_key\" TEXT DEFAULT 'GITHUB_TOKEN',\n  \"statuses\" JSON DEFAULT '[]',\n  \"fields\" JSON DEFAULT '[]',\n  \"status_field_id\" TEXT DEFAULT '',\n  \"status_options\" JSON DEFAULT '{}',\n  \"last_synced_at\" TIMESTAMP\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -2398,10 +2651,32 @@
             "unique": false
           },
           "project_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "projects",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE",
+              "engines": [
+                "postgres",
+                "sqlite"
+              ]
+            }
+          },
+          "provider_project_id": {
             "type": "TEXT",
             "notNull": false,
             "unique": false,
             "default": ""
+          },
+          "is_default": {
+            "type": "BOOLEAN",
+            "notNull": false,
+            "unique": false,
+            "default": false
           },
           "project_number": {
             "type": "INTEGER",
@@ -2477,7 +2752,7 @@
         },
         "indexes": [
           {
-            "name": "projects_slug_context_idx",
+            "name": "project_boards_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
@@ -2487,14 +2762,20 @@
             "nullsNotDistinct": true
           },
           {
-            "name": "projects_tenant_id_created_at_idx",
+            "name": "project_boards_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
+          },
+          {
+            "name": "project_boards_project_id_idx",
+            "columns": [
+              "project_id"
+            ]
           }
         ],
-        "version": "2e8c344a"
+        "version": "8e71a98f"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -4865,15 +5146,34 @@
       "className": "Project",
       "qualifiedName": "@happyvertical/smrt-projects:Project",
       "collection": "projects",
-      "filePath": "packages/projects/src/models/Project.ts",
+      "description": "The canonical project header. Use ProjectBoard for tracker configuration.",
+      "filePath": "src/models/Project.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
+        "parentId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "constraint",
+              "related",
+              "required"
+            ],
+            "nullable": true,
+            "constraint": {
+              "engines": [
+                "postgres",
+                "sqlite"
+              ]
+            },
+            "required": false
+          },
+          "required": false,
+          "related": "Project"
+        },
         "tenantId": {
           "type": "text",
-          "required": false,
           "_meta": {
-            "sqlType": "UUID",
-            "nullable": true,
             "__tenancy": {
               "isTenantIdField": true,
               "autoFilter": true,
@@ -4883,97 +5183,206 @@
               "mode": "optional",
               "field": "tenantId",
               "allowSuperAdminBypass": false
-            }
-          }
-        },
-        "projectId": {
-          "type": "text",
-          "required": false,
-          "default": ""
-        },
-        "projectNumber": {
-          "type": "integer",
-          "required": false,
-          "default": 0
+            },
+            "__statedOptions": [
+              "sqlType",
+              "nullable",
+              "__tenancy",
+              "required"
+            ],
+            "sqlType": "UUID",
+            "nullable": true,
+            "required": false
+          },
+          "required": false
         },
         "title": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The project's name."
+          },
           "required": false,
           "default": "",
-          "description": "The project's name.",
-          "_meta": {
-            "description": "The project's name."
-          }
+          "description": "The project's name."
         },
         "description": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "What the project is about."
+          },
           "required": false,
           "default": "",
-          "description": "What the project is about.",
-          "_meta": {
-            "description": "What the project is about."
-          }
+          "description": "What the project is about."
         },
         "owner": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "Who owns or runs the project."
+          },
           "required": false,
           "default": "",
-          "description": "Who owns or runs the project.",
-          "_meta": {
-            "description": "Who owns or runs the project."
-          }
+          "description": "Who owns or runs the project."
         },
         "url": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "A link to the project elsewhere."
+          },
           "required": false,
           "default": "",
-          "description": "A link to the project elsewhere.",
+          "description": "A link to the project elsewhere."
+        },
+        "kind": {
+          "type": "text",
           "_meta": {
-            "description": "A link to the project elsewhere."
-          }
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "Whether this is client, product, or internal work."
+          },
+          "required": false,
+          "description": "Whether this is client, product, or internal work."
         },
-        "providerType": {
+        "lifecycleState": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The lifecycle state of the project."
+          },
           "required": false,
-          "default": "github",
-          "enum": [
-            "github",
-            "jira",
-            "linear",
-            "zenhub"
-          ]
-        },
-        "tokenConfigKey": {
-          "type": "text",
-          "required": false,
-          "default": "GITHUB_TOKEN"
-        },
-        "statuses": {
-          "type": "json",
-          "required": false,
-          "default": []
-        },
-        "fields": {
-          "type": "json",
-          "required": false,
-          "default": []
-        },
-        "statusFieldId": {
-          "type": "text",
-          "required": false,
-          "default": ""
-        },
-        "statusOptions": {
-          "type": "json",
-          "required": false,
-          "default": {}
-        },
-        "lastSyncedAt": {
-          "type": "datetime",
-          "required": false
+          "default": "draft",
+          "description": "The lifecycle state of the project."
         }
       },
       "methods": {
+        "getParent": {
+          "name": "getParent",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getChildren": {
+          "name": "getChildren",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getAncestors": {
+          "name": "getAncestors",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getDescendants": {
+          "name": "getDescendants",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getHierarchy": {
+          "name": "getHierarchy",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<HierarchyView<this>>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "moveTo": {
+          "name": "moveTo",
+          "async": true,
+          "parameters": [
+            {
+              "name": "parent",
+              "type": "this | string | null",
+              "optional": false,
+              "unionBranches": [
+                {
+                  "type": "this"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "initialize": {
+          "name": "initialize",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "loadDataFromDb": {
+          "name": "loadDataFromDb",
+          "async": true,
+          "parameters": [
+            {
+              "name": "data",
+              "type": "Record<string, unknown>",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getBoard": {
+          "name": "getBoard",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<ProjectBoard | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
         "getClient": {
           "name": "getClient",
           "async": true,
@@ -5234,14 +5643,609 @@
           "context"
         ]
       },
-      "extends": "SmrtObject",
+      "extends": "SmrtHierarchical",
       "exportName": "Project",
       "collectionExportName": "ProjectCollection",
       "displayLabelField": "title",
       "schema": {
         "tableName": "projects",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"project_id\" TEXT DEFAULT '',\n  \"project_number\" INTEGER DEFAULT 0,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"provider_type\" TEXT DEFAULT 'github',\n  \"token_config_key\" TEXT DEFAULT 'GITHUB_TOKEN',\n  \"statuses\" JSON DEFAULT '[]',\n  \"fields\" JSON DEFAULT '[]',\n  \"status_field_id\" TEXT DEFAULT '',\n  \"status_options\" JSON DEFAULT '{}',\n  \"last_synced_at\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "parent_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "projects",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "CASCADE",
+              "engines": [
+                "postgres",
+                "sqlite"
+              ]
+            }
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": false,
+            "unique": false
+          },
+          "title": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "description": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "owner": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "url": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "kind": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "lifecycle_state": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "draft"
+          }
+        },
+        "indexes": [
+          {
+            "name": "projects_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true,
+            "nullsNotDistinct": true
+          },
+          {
+            "name": "projects_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "projects_parent_id_idx",
+            "columns": [
+              "parent_id"
+            ]
+          }
+        ],
+        "version": "e824df99"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:ProjectBoard": {
+      "name": "projectboard",
+      "className": "ProjectBoard",
+      "qualifiedName": "@happyvertical/smrt-projects:ProjectBoard",
+      "collection": "projectboards",
+      "description": "A provider board attached to a canonical project in the same tenant.",
+      "filePath": "src/models/ProjectBoard.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": false,
+              "autoPopulate": true,
+              "nullable": true,
+              "mode": "optional",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "nullable",
+              "__tenancy",
+              "required"
+            ],
+            "sqlType": "UUID",
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "projectId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "onDelete",
+              "constraint",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "identity",
+            "onDelete": "CASCADE",
+            "constraint": {
+              "engines": [
+                "postgres",
+                "sqlite"
+              ]
+            }
+          },
+          "required": true,
+          "related": "Project"
+        },
+        "providerProjectId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "isDefault": {
+          "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": false
+        },
+        "projectNumber": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
+        },
+        "title": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "description": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "owner": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "url": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "providerType": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default",
+              "enum"
+            ]
+          },
+          "required": false,
+          "default": "github",
+          "enum": [
+            "github",
+            "jira",
+            "linear",
+            "zenhub"
+          ]
+        },
+        "tokenConfigKey": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": "GITHUB_TOKEN"
+        },
+        "statuses": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": []
+        },
+        "fields": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": []
+        },
+        "statusFieldId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "statusOptions": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": {}
+        },
+        "lastSyncedAt": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        }
+      },
+      "methods": {
+        "initialize": {
+          "name": "initialize",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "loadDataFromDb": {
+          "name": "loadDataFromDb",
+          "async": true,
+          "parameters": [
+            {
+              "name": "data",
+              "type": "Record<string, unknown>",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getClient": {
+          "name": "getClient",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<IProject>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "clearClient": {
+          "name": "clearClient",
+          "async": false,
+          "parameters": [],
+          "returnType": "void",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "sync": {
+          "name": "sync",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SyncOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "addItem": {
+          "name": "addItem",
+          "async": true,
+          "parameters": [
+            {
+              "name": "item",
+              "type": "Issue | PullRequest",
+              "optional": false,
+              "unionBranches": [
+                {
+                  "type": "Issue"
+                },
+                {
+                  "type": "PullRequest"
+                }
+              ]
+            }
+          ],
+          "returnType": "Promise<ProjectItem>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "removeItem": {
+          "name": "removeItem",
+          "async": true,
+          "parameters": [
+            {
+              "name": "itemId",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getItem": {
+          "name": "getItem",
+          "async": true,
+          "parameters": [
+            {
+              "name": "itemId",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<ProjectItem | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "listItems": {
+          "name": "listItems",
+          "async": true,
+          "parameters": [
+            {
+              "name": "filters",
+              "type": "ItemFilters",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<ProjectItem[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "updateItemStatus": {
+          "name": "updateItemStatus",
+          "async": true,
+          "parameters": [
+            {
+              "name": "itemId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "updateItemField": {
+          "name": "updateItemField",
+          "async": true,
+          "parameters": [
+            {
+              "name": "itemId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "fieldId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "value",
+              "type": "unknown",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getStatuses": {
+          "name": "getStatuses",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<ProjectStatus[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getFields": {
+          "name": "getFields",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<ProjectField[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getItemsByStatus": {
+          "name": "getItemsByStatus",
+          "async": true,
+          "parameters": [
+            {
+              "name": "status",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<ProjectItem[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "moveItem": {
+          "name": "moveItem",
+          "async": true,
+          "parameters": [
+            {
+              "name": "item",
+              "type": "Issue | PullRequest",
+              "optional": false,
+              "unionBranches": [
+                {
+                  "type": "Issue"
+                },
+                {
+                  "type": "PullRequest"
+                }
+              ]
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "analyzeHealth": {
+          "name": "analyzeHealth",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<string>",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "project_boards",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "tenantScoped": {
+          "mode": "optional"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "ProjectBoard",
+      "collectionExportName": "ProjectBoardCollection",
+      "displayLabelField": "title",
+      "validationRules": [
+        {
+          "field": "projectId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        }
+      ],
+      "schema": {
+        "tableName": "project_boards",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"project_boards\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"project_id\" UUID NOT NULL,\n  \"provider_project_id\" TEXT DEFAULT '',\n  \"is_default\" BOOLEAN DEFAULT FALSE,\n  \"project_number\" INTEGER DEFAULT 0,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"provider_type\" TEXT DEFAULT 'github',\n  \"token_config_key\" TEXT DEFAULT 'GITHUB_TOKEN',\n  \"statuses\" JSON DEFAULT '[]',\n  \"fields\" JSON DEFAULT '[]',\n  \"status_field_id\" TEXT DEFAULT '',\n  \"status_options\" JSON DEFAULT '{}',\n  \"last_synced_at\" TIMESTAMP\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -5274,10 +6278,32 @@
             "unique": false
           },
           "project_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "projects",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE",
+              "engines": [
+                "postgres",
+                "sqlite"
+              ]
+            }
+          },
+          "provider_project_id": {
             "type": "TEXT",
             "notNull": false,
             "unique": false,
             "default": ""
+          },
+          "is_default": {
+            "type": "BOOLEAN",
+            "notNull": false,
+            "unique": false,
+            "default": false
           },
           "project_number": {
             "type": "INTEGER",
@@ -5353,7 +6379,7 @@
         },
         "indexes": [
           {
-            "name": "projects_slug_context_idx",
+            "name": "project_boards_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
@@ -5363,14 +6389,20 @@
             "nullsNotDistinct": true
           },
           {
-            "name": "projects_tenant_id_created_at_idx",
+            "name": "project_boards_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
+          },
+          {
+            "name": "project_boards_project_id_idx",
+            "columns": [
+              "project_id"
+            ]
           }
         ],
-        "version": "2e8c344a"
+        "version": "8e71a98f"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -11351,6 +12383,8 @@
       "className": "ProjectTrackerRecipe",
       "label": "Projects",
       "summary": "Track projects and the issues, labels and comments inside them.",
+      "labelKey": "projects.recipe.projects",
+      "summaryKey": "projects.recipe.track_projects_and_the_issues_labels_and_comments_inside_them",
       "synonyms": [
         "issues",
         "tasks",
@@ -11360,6 +12394,7 @@
       ],
       "models": [
         "@happyvertical/smrt-projects:Project",
+        "@happyvertical/smrt-projects:ProjectBoard",
         "@happyvertical/smrt-projects:Issue",
         "@happyvertical/smrt-projects:Label",
         "@happyvertical/smrt-projects:Comment"
@@ -11368,18 +12403,24 @@
         {
           "label": "All projects",
           "model": "@happyvertical/smrt-projects:Project",
+          "labelKey": "projects.recipe.all_projects",
+          "descriptionKey": "projects.recipe.bigger_jobs_broken_into_steps_you_can_follow",
           "icon": "folder",
           "description": "Bigger jobs broken into steps you can follow."
         },
         {
           "label": "Issues",
           "model": "@happyvertical/smrt-projects:Issue",
+          "labelKey": "projects.recipe.issues",
+          "descriptionKey": "projects.recipe.problems_and_to_dos_to_track_until_they_are_done",
           "icon": "wrench",
           "description": "Problems and to-dos to track until they are done."
         },
         {
           "label": "Labels",
           "model": "@happyvertical/smrt-projects:Label",
+          "labelKey": "projects.recipe.labels",
+          "descriptionKey": "projects.recipe.tags_to_sort_your_projects_and_issues_your_way",
           "icon": "tag",
           "description": "Tags to sort your projects and issues your way."
         }
@@ -11388,41 +12429,12 @@
       "section": {
         "id": "projects",
         "label": "Projects",
+        "labelKey": "projects.recipe.projects",
         "icon": "briefcase",
-        "description": "Projects, their issues, labels and comments."
+        "description": "Projects, their issues, labels and comments.",
+        "descriptionKey": "projects.recipe.projects_their_issues_labels_and_comments"
       },
       "options": {
-        "@happyvertical/smrt-projects:Project": {
-          "fields": {
-            "projectId": {
-              "visibility": "hidden"
-            },
-            "projectNumber": {
-              "visibility": "hidden"
-            },
-            "providerType": {
-              "visibility": "hidden"
-            },
-            "tokenConfigKey": {
-              "visibility": "hidden"
-            },
-            "statuses": {
-              "visibility": "hidden"
-            },
-            "fields": {
-              "visibility": "hidden"
-            },
-            "statusFieldId": {
-              "visibility": "hidden"
-            },
-            "statusOptions": {
-              "visibility": "hidden"
-            },
-            "lastSyncedAt": {
-              "visibility": "hidden"
-            }
-          }
-        },
         "@happyvertical/smrt-projects:Issue": {
           "fields": {
             "nodeId": {

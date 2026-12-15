@@ -15,6 +15,7 @@ export * from './delivery-control-plane.js';
 export { Issue, type IssueOptions } from './Issue';
 export { Label, type LabelOptions } from './Label';
 export { Project, type ProjectOptions } from './Project';
+export * from './ProjectBoard.js';
 export {
   ProjectDecision,
   type ProjectDecisionOptions,
