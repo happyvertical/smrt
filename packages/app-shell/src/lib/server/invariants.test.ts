@@ -832,6 +832,7 @@ describe('approval gate invariants', () => {
       'routes/api/app/[...path]/+server.ts#PUT',
       'routes/api/app/[...path]/+server.ts#PATCH',
       'routes/api/events/+server.ts#GET',
+      'routes/api/shell/help/context/+server.ts#GET',
       'routes/api/shell/records/[model]/+server.ts#GET',
       'routes/api/shell/records/[model]/+server.ts#POST',
       'routes/api/shell/records/[model]/[id]/+server.ts#GET',

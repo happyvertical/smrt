@@ -25,7 +25,19 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
 - `manual_search` is added in `catalog.ts` only with a manual and the owner is
   re-checked on every execution (`isOwner` bound to the calling principal). The
   assistant instruction is appended by `composeSystemPrompt`.
-- Help routes call `ownerOf` before reading chapter data.
+- The full manual, including model-free lexical search, calls `ownerOf` before
+  reading the bundled chapter or its index.
+- `GET /api/shell/help/context` accepts one allowlisted view and, where needed,
+  one exact model or report name. It uses `callerOf` without guest admission.
+  `context-help.ts` projects one live definition and rechecks staff model
+  grants on each read. A staff report uses the existing readability gate and
+  omits report configuration. Hidden fields and references to unreadable
+  models are excluded. Rendered labels are plain text.
+- Only the in-app model loop sets the `contextualHelp` call scope. Its optional
+  `manual_search` context returns the same generated chapter as the panel,
+  marks raw results transient and stores a neutral lookup note for replay.
+  Static keyword search and the local Ask Help contract keep their existing
+  scopes.
 - `local-help-provider.ts` publishes the host selection through a process-local
   registry slot. Trusted product code registers the default and any alternate providers before importing
   `./start` or `./embed`. Browser code calls the JSON Help route.

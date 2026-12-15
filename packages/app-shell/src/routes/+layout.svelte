@@ -16,7 +16,9 @@ import AssistantPanel from '#lib/assistant/AssistantPanel.svelte';
 import AppearanceSync from '#lib/components/AppearanceSync.svelte';
 import AttentionLink from '#lib/components/AttentionLink.svelte';
 import ChangesPill from '#lib/components/ChangesPill.svelte';
+import ContextHelp from '#lib/components/ContextHelp.svelte';
 import LimitNotices from '#lib/components/LimitNotices.svelte';
+import { helpContextForRoute } from '#lib/help.js';
 import { accentStyleTag } from '#lib/ui/accent.js';
 import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
@@ -113,8 +115,9 @@ async function applyFromChat(applyNow: boolean): Promise<void> {
   });
   await invalidateAll();
 }
-// Only the owner's load has them (staff and signed-out visitors have no queue or Help).
+// The owner's layout also has the attention queue and the bundled manual.
 const attention = $derived('attention' in data ? data.attention : null);
+const helpContext = $derived(helpContextForRoute(page.route.id, page.params));
 const hasHelp = $derived('hasHelp' in data && data.hasHelp === true);
 const isStaff = $derived(data.description?.staff === true);
 const isOwner = $derived(data.description !== null && !isStaff);
@@ -299,6 +302,11 @@ onMount(() => {
   {/snippet}
   {#if isOwner && !plugin && !onboarding}<LimitNotices notices={data.limitNotices} />{/if}
   {#if isOwner}<AppearanceSync />{/if}
+  {#if !focused && !plugin && data.description && helpContext && (isOwner || isStaff)}
+    {#key page.url.pathname}
+      <ContextHelp context={helpContext} manualAvailable={hasHelp} version={data.description.version} />
+    {/key}
+  {/if}
   {@render children()}
   <!-- Screen readers hear changes made elsewhere (the assistant, another tab). -->
   <div class="smrt-app-shell-layout__sr-only" aria-live="polite" role="status" data-smrt-part="label">{live.announcement}</div>

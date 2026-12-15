@@ -697,8 +697,22 @@ is its first `# ` heading, and files list in name order (at most 64, 256 KiB
 each, regular files only). With chapters the shell has a Help entry in the user
 menu, `/help/<chapter>` pages (owner only) and registers the assistant's
 `manual_search` tool and its instruction; the tool checks the owner again on
-every call. With no directory, or none holding a chapter, there is no Help area,
-no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
+every call. Search the full manual by keyword without an AI model. A product
+with no bundled chapters has no full manual, Help menu item or manual tool.
+
+Home, record lists, record details, new-record forms and reports offer page
+Help through the **?** button, F1 or Cmd/Ctrl+?. The panel leaves the page
+available and returns focus when closed. Its generated chapter uses the current
+published definition and the caller's permissions. It can show visible fields,
+links to available tasks and a report's source. Owners can also see report
+grouping and measures and follow links into the full manual. Page Help reads
+definition metadata only. It never reads records, pending changes, field
+choices, formulas, report filter values or imported cell contents.
+
+The in-app assistant can request one current chapter using
+`manual_search({ context: { view: 'list', name: 'Sale' } })`. The raw chapter is
+available in that turn alone. The CLI and ordinary MCP scopes use the bundled
+manual's keyword mode. See [product surfaces](agents/product-surfaces.md).
 
 ## Product theme and the owner's look
 

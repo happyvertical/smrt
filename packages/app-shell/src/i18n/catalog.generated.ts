@@ -2220,6 +2220,189 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Help chapters',
     },
     {
+      key: 'app_shell.help.context.average',
+      locale: 'en',
+      template: 'Average',
+    },
+    {
+      key: 'app_shell.help.context.bucket.day',
+      locale: 'en',
+      template: 'By day',
+    },
+    {
+      key: 'app_shell.help.context.bucket.hour',
+      locale: 'en',
+      template: 'By hour',
+    },
+    {
+      key: 'app_shell.help.context.bucket.minute',
+      locale: 'en',
+      template: 'By minute',
+    },
+    {
+      key: 'app_shell.help.context.bucket.month',
+      locale: 'en',
+      template: 'By month',
+    },
+    {
+      key: 'app_shell.help.context.bucket.quarter',
+      locale: 'en',
+      template: 'By quarter',
+    },
+    {
+      key: 'app_shell.help.context.bucket.week',
+      locale: 'en',
+      template: 'By week',
+    },
+    {
+      key: 'app_shell.help.context.bucket.year',
+      locale: 'en',
+      template: 'By year',
+    },
+    {
+      key: 'app_shell.help.context.calculated',
+      locale: 'en',
+      template: 'Calculated',
+    },
+    {
+      key: 'app_shell.help.context.close',
+      locale: 'en',
+      template: 'Close page help',
+    },
+    {
+      key: 'app_shell.help.context.count',
+      locale: 'en',
+      template: 'Count',
+    },
+    {
+      key: 'app_shell.help.context.count_distinct',
+      locale: 'en',
+      template: 'Distinct count',
+    },
+    {
+      key: 'app_shell.help.context.detail',
+      locale: 'en',
+      template:
+        'Review the saved values and any related records on this page. Use Edit when that action is available.',
+    },
+    {
+      key: 'app_shell.help.context.fields',
+      locale: 'en',
+      template: 'Fields',
+    },
+    {
+      key: 'app_shell.help.context.filtered',
+      locale: 'en',
+      template: 'The report applies filters.',
+    },
+    {
+      key: 'app_shell.help.context.full_manual',
+      locale: 'en',
+      template: 'Open full manual',
+    },
+    {
+      key: 'app_shell.help.context.grouped',
+      locale: 'en',
+      template: 'Grouped by',
+    },
+    {
+      key: 'app_shell.help.context.home',
+      locale: 'en',
+      template: 'Choose a task to go straight to the records you need.',
+    },
+    {
+      key: 'app_shell.help.context.list',
+      locale: 'en',
+      template:
+        'Search or sort the list, then open a record to see its details. Use Fields to choose which columns to show.',
+    },
+    {
+      key: 'app_shell.help.context.loading',
+      locale: 'en',
+      template: 'Loading page help…',
+    },
+    {
+      key: 'app_shell.help.context.maximum',
+      locale: 'en',
+      template: 'Maximum',
+    },
+    {
+      key: 'app_shell.help.context.minimum',
+      locale: 'en',
+      template: 'Minimum',
+    },
+    {
+      key: 'app_shell.help.context.new',
+      locale: 'en',
+      template:
+        'Fill in the required fields before saving. Check the form for any missing or invalid values.',
+    },
+    {
+      key: 'app_shell.help.context.no_results',
+      locale: 'en',
+      template: 'No manual sections match that search.',
+    },
+    {
+      key: 'app_shell.help.context.open',
+      locale: 'en',
+      template: 'Help with this page',
+    },
+    {
+      key: 'app_shell.help.context.report',
+      locale: 'en',
+      template: 'This report summarizes records from the source shown below.',
+    },
+    {
+      key: 'app_shell.help.context.reports',
+      locale: 'en',
+      template: 'Open a report to see how it summarizes your records.',
+    },
+    {
+      key: 'app_shell.help.context.required',
+      locale: 'en',
+      template: 'Required',
+    },
+    {
+      key: 'app_shell.help.context.results',
+      locale: 'en',
+      template: 'Manual search results',
+    },
+    {
+      key: 'app_shell.help.context.search',
+      locale: 'en',
+      template: 'Search the manual',
+    },
+    {
+      key: 'app_shell.help.context.search_action',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'app_shell.help.context.source',
+      locale: 'en',
+      template: 'Source records',
+    },
+    {
+      key: 'app_shell.help.context.sum',
+      locale: 'en',
+      template: 'Sum',
+    },
+    {
+      key: 'app_shell.help.context.summary',
+      locale: 'en',
+      template: 'What it summarizes',
+    },
+    {
+      key: 'app_shell.help.context.tasks',
+      locale: 'en',
+      template: 'Related tasks',
+    },
+    {
+      key: 'app_shell.help.context.unavailable',
+      locale: 'en',
+      template: 'Help for this page is unavailable.',
+    },
+    {
       key: 'app_shell.help.enable_apple_intelligence',
       locale: 'en',
       template:
