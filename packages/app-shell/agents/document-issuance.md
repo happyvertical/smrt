@@ -1,9 +1,10 @@
 # Official document history
 
 `src/engine/db/document-issuance.ts` owns the app database ledgers for draft
-origins, official number reservations, issued line membership and series
-counters. It also installs an app-level lock table. These tables live beside the
-generated app tables in the SQLite file or the hosted app's PostgreSQL schema.
+origins, recovered draft attempts, official number reservations, issued line
+membership and series counters. It also installs an app-level lock table.
+These tables live beside the generated app tables in the SQLite file or the
+hosted app's PostgreSQL schema.
 The host installs the schema in its boot lane. Generated models and workbook
 mappings do not own ledger writes.
 
@@ -72,7 +73,18 @@ further settings or allocation changes.
 Generated REST and MCP writes dispatch with the document lock held on their
 write transaction. Core supplies the normalized object for the guard. Drafts
 remain editable after another document is issued. A line can only move if
-both its old and new document remain editable.
+both its old and new document remain editable. A changed draft reference
+cannot claim the canonical spelling of a number reserved for the same document
+kind. Unchanged historical references remain readable and editable through
+their other fields when their record is otherwise writable.
+
+A sale-to-invoice save attempt records its destination under the same app lock,
+including when the attempt opens a previously saved invoice. The recovered
+receipt carries the request digest and generation in the existing journal
+without changing the source's draft creation order. A retry uses that receipt
+subject to current source and destination read permissions. An explicit
+additional draft has its own attempt. If the recovered destination was deleted,
+the owner must review before saving a replacement.
 
 On issue, a bound text or choice status records Issued in the live header, so
 ordinary API reads, search and reports see it. Writable boot reconciles older

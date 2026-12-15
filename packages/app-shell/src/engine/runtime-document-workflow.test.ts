@@ -170,14 +170,16 @@ it.each(
     // the same record, with no changes from its freshly generated request.
     const reopened = await host.describeInvoiceDraft(owner(), selection);
     expect(reopened.existing).toEqual({ ...first, generation: 1 });
+    const recoveredRequest = {
+      ...request,
+      expectedRevision: reopened.revision,
+      attemptId: randomUUID(),
+      facts: { ...request.facts, organizationAddress: 'Unsaved address' },
+    };
+    const recovered = { ...first, generation: 1, reused: true };
     await expect(
-      host.createInvoiceDraft(owner(), {
-        ...request,
-        expectedRevision: reopened.revision,
-        attemptId: randomUUID(),
-        facts: { ...request.facts, organizationAddress: 'Unsaved address' },
-      }),
-    ).resolves.toEqual({ ...first, generation: 1, reused: true });
+      host.createInvoiceDraft(owner(), recoveredRequest),
+    ).resolves.toEqual(recovered);
     expect(
       (await host.get(owner(), first.model, first.id)).organizationAddress,
     ).toBe('12 Fixture Road');
@@ -200,6 +202,15 @@ it.each(
       reused: true,
     });
     expect(first.id).not.toBe(second.id);
+    await expect(
+      host.createInvoiceDraft(owner(), recoveredRequest),
+    ).resolves.toEqual(recovered);
+    await expect(
+      host.createInvoiceDraft(owner(), {
+        ...recoveredRequest,
+        facts: { tax: '1.00' },
+      }),
+    ).rejects.toThrow(/different details/);
     await expect(
       host.createInvoiceDraft(owner(), {
         ...request,
@@ -358,6 +369,61 @@ it.each(
       host.remove(owner(), 'InvoiceLine', issued.lines[0].id),
     ).rejects.toThrow(/immutable/);
 
+    // A committed recovered attempt remains fenced to its destination even
+    // when deleting that one invoice leaves no live origin for the sale.
+    const removedSale = await host.create(owner(), 'Sale', {
+      buyer: 'Buyer of removed draft',
+      gross: 300,
+      status: 'Posted',
+    });
+    await host.create(owner(), 'SaleLine', {
+      sale: removedSale.id,
+      product: 'Test greens',
+      quantity: 1,
+      unitPrice: 300,
+    });
+    const removedSelection = {
+      ...selection,
+      source: { model: 'Sale', id: String(removedSale.id) },
+    };
+    const removedReview = await host.describeInvoiceDraft(
+      owner(),
+      removedSelection,
+    );
+    const removedRequest = {
+      ...request,
+      ...removedSelection,
+      expectedRevision: removedReview.revision,
+      attemptId: randomUUID(),
+    };
+    const deleted = await host.createInvoiceDraft(owner(), removedRequest);
+    const replayRemoved = { ...removedRequest, attemptId: randomUUID() };
+    await expect(
+      host.createInvoiceDraft(owner(), replayRemoved),
+    ).resolves.toEqual({
+      ...deleted,
+      generation: 1,
+      reused: true,
+    });
+    const deletedLines = await host.listRelatedExact(
+      owner(),
+      'InvoiceLine',
+      'document',
+      deleted.id,
+      10,
+    );
+    for (const line of deletedLines.rows)
+      await host.remove(owner(), 'InvoiceLine', String(line.id));
+    await host.remove(owner(), deleted.model, deleted.id);
+    await expect(
+      host.createInvoiceDraft(owner(), replayRemoved),
+    ).rejects.toMatchObject({
+      code: 'refused',
+      details: { reason: 'invoice-origin-removed' },
+    });
+    expect(await host.list(owner(), 'Invoice')).toHaveLength(2);
+    expect(await host.list(owner(), 'InvoiceLine')).toHaveLength(4);
+
     const supplier = await host.create(owner(), 'Supplier', {
       name: 'North Farm Supply',
     });
@@ -411,6 +477,9 @@ it.each(
     );
     await host.close();
     host = await open();
+    await expect(
+      host.createInvoiceDraft(owner(), recoveredRequest),
+    ).resolves.toEqual(recovered);
     expect(await host.get(owner(), 'Sale', String(sale.id))).toMatchObject({
       gross: 7200,
     });

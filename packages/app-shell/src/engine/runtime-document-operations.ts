@@ -12,6 +12,7 @@ import {
   readIssuedDocument,
   readOfficialNumberedBusinessId,
   recordDocumentDraftOrigin,
+  recordRecoveredDraftAttempt,
   reserveOfficialDocumentImport,
 } from './db/document-issuance.ts';
 import { type AppDefinition, builtInFields, tableFor } from './definition.ts';
@@ -201,6 +202,39 @@ export async function describeInvoiceDraft(
   };
 }
 
+function invoiceOriginRemoved(): EngineError {
+  return new EngineError(
+    'The previous invoice is unavailable. Review the details before saving a replacement.',
+    'refused',
+    { reason: 'invoice-origin-removed' },
+  );
+}
+
+async function readRecoveredInvoice(
+  access: DocumentRuntimeAccess,
+  model: string,
+  id: string,
+): Promise<void> {
+  try {
+    const row = await access.read.get(model, id);
+    if (row.id === id) return;
+  } catch (error) {
+    // The runtime's get reports a missing row as AppError. Confirm absence
+    // with its exact scoped reference lookup, and preserve permission and
+    // other read failures.
+    if (
+      !(error instanceof AppError) &&
+      !(error instanceof EngineError && error.code === 'not_found')
+    )
+      throw error;
+    if (
+      (await access.read.references(model, [id])).some((row) => row.id === id)
+    )
+      throw error;
+  }
+  throw invoiceOriginRemoved();
+}
+
 export async function createInvoiceDraft(
   db: DocumentDatabase,
   dialect: 'sqlite' | 'postgres',
@@ -238,8 +272,18 @@ export async function createInvoiceDraft(
       throw new AppError(
         'That draft attempt already contains different details.',
       );
-    await access.read.get(target.model, previous.identity.recordId);
-    return { model: target.model, id: previous.identity.recordId };
+    const { recordId: id } = previous.identity;
+    if ('reused' in previous) {
+      await readRecoveredInvoice(access, target.model, id);
+      return {
+        model: target.model,
+        id,
+        generation: previous.generation,
+        reused: true,
+      };
+    }
+    await access.read.get(target.model, id);
+    return { model: target.model, id };
   }
   const existing = await readInvoiceDraftSource(
     db,
@@ -255,19 +299,25 @@ export async function createInvoiceDraft(
   if (
     existing.id &&
     (after !== existing.id || afterGeneration !== existing.highWater)
-  )
+  ) {
+    await recordRecoveredDraftAttempt(db, access.scope, {
+      identity: {
+        model: target.model,
+        modelStamp: targetStamp,
+        recordId: existing.id,
+      },
+      attemptId: input.attemptId,
+      requestDigest,
+      generation: existing.highWater,
+    });
     return {
       model: target.model,
       id: existing.id,
       generation: existing.highWater,
       reused: true,
     };
-  if (after !== existing.id)
-    throw new EngineError(
-      'The previous invoice is unavailable. Review the details before saving a replacement.',
-      'refused',
-      { reason: 'invoice-origin-removed' },
-    );
+  }
+  if (after !== existing.id) throw invoiceOriginRemoved();
 
   const facts = await invoiceFacts(access, input);
   const description = describeSaleInvoiceDraft(access.def, input, facts);

@@ -124,6 +124,43 @@ it.each([
     const invoice = await issue(first, originalRequest);
     await issue(settled, await review(settled));
 
+    const copiedNumber = ` ${invoice.officialNumber.toLowerCase()} `;
+    await expect(
+      rest('POST', 'invoices', {
+        ...header(customer.id),
+        number: copiedNumber,
+      }),
+    ).rejects.toThrow(/reserved/);
+    await expect(
+      tool('invoice_create', {
+        ...header(customer.id),
+        number: invoice.officialNumber,
+      }),
+    ).rejects.toThrow(/reserved/);
+
+    if (client) {
+      const guest = enginePrincipal({
+        kind: 'guest',
+        tenantId: host.tenantId,
+        userId: null,
+        permissions: [slugFor(host.def, 'Invoice', 'create')],
+      });
+      const submit = (number: string) =>
+        host.guestCreate(guest, 'Invoice', ['number', 'status'], {
+          number,
+          status: 'Draft',
+        });
+      await expect(submit(copiedNumber)).resolves.toBeUndefined();
+      expect(await host.list(owner(), 'Invoice')).toHaveLength(2);
+      await expect(submit('External order #9')).resolves.toBeUndefined();
+      const submitted = (await host.list(owner(), 'Invoice')).find(
+        ({ number }) => number === 'External order #9',
+      );
+      if (!submitted)
+        throw new Error('Expected the free-form guest submission');
+      await host.remove(owner(), 'Invoice', String(submitted.id));
+    }
+
     const created = await rest(
       'POST',
       'invoices/ignored-item-segment',
@@ -131,6 +168,9 @@ it.each([
     );
     expect(created.status).toBe(201);
     const draft = String(JSON.parse(created.body).id);
+    await expect(
+      host.update(owner(), 'Invoice', draft, { number: copiedNumber }),
+    ).rejects.toThrow(/reserved/);
     const createdTool = await tool('invoice_create', header(customer.id));
     expect(createdTool).toMatchObject({
       isError: false,
@@ -264,9 +304,68 @@ it.each([
         value: { status: 201 },
       });
     }
+    const legacyNumber = 'INV-0042';
     const revised = String(
-      (await host.create(owner(), 'Invoice', header(customer.id))).id,
+      (
+        await host.create(owner(), 'Invoice', {
+          ...header(customer.id),
+          number: legacyNumber,
+        })
+      ).id,
     );
+    const legacyId = String(
+      (createdTool.structuredContent as { id: string }).id,
+    );
+    await host.update(owner(), 'Invoice', legacyId, {
+      status: 'Sent',
+      number: legacyNumber,
+      issued: '2019-01-05',
+    });
+    const historical = await host.previewOfficialDocumentNumber(
+      owner(),
+      'Invoice',
+      legacyId,
+    );
+    if (!historical) throw new Error('Expected a reservation review');
+    await expect(
+      host.adoptOfficialDocumentNumber(owner(), 'Invoice', legacyId, {
+        expectedSettingsRevision: historical.settingsRevision,
+        expectedSourceRevision: historical.sourceRevision,
+      }),
+    ).resolves.toBe(legacyNumber);
+
+    // Leave an already-recorded source value alone, including full-row tool
+    // updates, while allowing the owner to replace it with a free reference.
+    expect(
+      await tool('invoice_update', {
+        id: revised,
+        number: legacyNumber,
+        terms: 'Net 7',
+      }),
+    ).toMatchObject({
+      isError: false,
+      structuredContent: { number: legacyNumber },
+    });
+    expect(
+      (await rest('PATCH', `invoices/${revised}`, { number: 'Sheet 1 #42' }))
+        .status,
+    ).toBe(200);
+    await expect(
+      rest('PATCH', `invoices/${revised}`, { number: legacyNumber }),
+    ).rejects.toThrow(/reserved/);
+    await expect(
+      tool('invoice_update', {
+        id: revised,
+        number: legacyNumber.toLowerCase(),
+      }),
+    ).rejects.toThrow(/reserved/);
+    await expect(
+      host.update(owner(), 'Invoice', revised, { number: legacyNumber }),
+    ).rejects.toThrow(/reserved/);
+    expect(await host.get(owner(), 'Invoice', revised)).toMatchObject({
+      status: 'Draft',
+      number: 'Sheet 1 #42',
+    });
     const capped = await rest(
       'POST',
       '/invoices/ignored-item-segment',

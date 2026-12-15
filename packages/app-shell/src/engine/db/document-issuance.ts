@@ -35,6 +35,10 @@ const SERIES = '_app_document_series';
 const RESERVATIONS = '_app_document_reservations';
 const LINES = '_app_document_issued_lines';
 const ORIGINS = '_app_document_draft_origins';
+// A journal-only stamp, outside the app model/table identifier grammar.
+// Recovered attempts share the origin journal's one scoped attempt constraint
+// and history fingerprint, but never match an actual model or source lineage.
+const RECOVERED_ATTEMPT_STAMP = '@recovered-draft';
 
 const KIND = "CHECK (kind IN ('invoice', 'purchase-order'))";
 const SCOPE = 'tenant_id TEXT NOT NULL, app_id TEXT NOT NULL';
@@ -263,6 +267,37 @@ async function numberIsReserved(
       AND official_number = ?
   `,
     [series.tenantId, series.appId, series.businessId, series.kind, number],
+  );
+  return rows.length !== 0;
+}
+
+/**
+ * An ordinary reference can contain arbitrary source text. If it has an
+ * official-number spelling, compare it against both reservation types in the
+ * document kind. The app has one verified business identity. Check all of its
+ * persisted reservations even if business settings are missing or being repaired.
+ * Caller holds the issuance lock until the ordinary write commits.
+ */
+export async function isReservedDocumentReference(
+  db: DocumentDatabase,
+  scope: DocumentScope,
+  kind: IssuableDocumentKind,
+  reference: string,
+): Promise<boolean> {
+  assertTransaction(db);
+  assertDocumentScope(scope);
+  let number: string;
+  try {
+    number = normalizeOfficialNumber(reference);
+  } catch (error) {
+    if (error instanceof EngineError) return false;
+    throw error;
+  }
+  const { rows } = await db.query(
+    `SELECT 1 FROM _app_document_reservations
+     WHERE tenant_id = ? AND app_id = ? AND kind = ? AND official_number = ?
+     LIMIT 1`,
+    [scope.tenantId, scope.appId, kind, number],
   );
   return rows.length !== 0;
 }
@@ -593,24 +628,72 @@ export async function readInvoiceDraftSource(
   return { id, highWater };
 }
 
+interface RecoveredDraftAttempt {
+  identity: DocumentIdentity;
+  attemptId: string;
+  requestDigest: string;
+  generation: number;
+  reused: true;
+}
+
 export async function readDocumentDraftAttempt(
   db: DocumentDatabase,
   scope: DocumentScope,
   attemptId: string,
-): Promise<DocumentDraftOrigin | undefined> {
+): Promise<DocumentDraftOrigin | RecoveredDraftAttempt | undefined> {
   assertDocumentScope(scope);
   assertDocumentAttempt(attemptId);
   const { rows } = await db.query(
     `
-    SELECT payload FROM _app_document_draft_origins
+    SELECT model_stamp, payload FROM _app_document_draft_origins
     WHERE tenant_id = ? AND app_id = ?
       AND attempt_id = ?
   `,
     [scope.tenantId, scope.appId, attemptId],
   );
-  return rows.length
-    ? readPayload<DocumentDraftOrigin>(rows[0].payload)
-    : undefined;
+  if (!rows.length) return;
+  if (rows[0].model_stamp !== RECOVERED_ATTEMPT_STAMP)
+    return readPayload<DocumentDraftOrigin>(rows[0].payload);
+  const attempt = readPayload<RecoveredDraftAttempt>(rows[0].payload);
+  if (
+    attempt.reused !== true ||
+    attempt.attemptId !== attemptId ||
+    !Number.isSafeInteger(attempt.generation) ||
+    attempt.generation < 0
+  )
+    throw new EngineError(
+      'The recovered draft attempt is inconsistent.',
+      'refused',
+    );
+  assertDocumentIdentity(attempt.identity);
+  return attempt;
+}
+
+/** Record the already authorized destination before returning a recovered
+ * save. Called while holding the same issuance lock as origin creation. */
+export async function recordRecoveredDraftAttempt(
+  db: DocumentDatabase,
+  scope: DocumentScope,
+  receipt: Omit<RecoveredDraftAttempt, 'reused'>,
+): Promise<void> {
+  assertTransaction(db);
+  assertDocumentScope(scope);
+  assertDocumentIdentity(receipt.identity);
+  assertDocumentAttempt(receipt.attemptId);
+  assertDraftRequestDigest(receipt.requestDigest);
+  if (!Number.isSafeInteger(receipt.generation) || receipt.generation < 0)
+    throw new EngineError('The recovered draft generation is invalid.');
+  const payload: RecoveredDraftAttempt = { ...receipt, reused: true };
+  await db.execute`
+    INSERT INTO _app_document_draft_origins (tenant_id, app_id, model_stamp, record_id, attempt_id, payload)
+    VALUES (${scope.tenantId}, ${scope.appId}, ${RECOVERED_ATTEMPT_STAMP}, ${receipt.attemptId},
+      ${receipt.attemptId}, ${JSON.stringify(payload)})
+  `;
+}
+
+function assertDraftRequestDigest(digest: string): void {
+  if (!/^[a-f0-9]{64}$/.test(digest))
+    throw new EngineError('The draft request digest is invalid.');
 }
 
 export async function readDocumentDraftOrigin(
@@ -649,8 +732,7 @@ export async function recordDocumentDraftOrigin(
   assertDocumentScope(scope);
   assertDocumentIdentity(origin.identity);
   assertDocumentAttempt(origin.attemptId);
-  if (!/^[a-f0-9]{64}$/.test(origin.requestDigest))
-    throw new EngineError('The draft request digest is invalid.');
+  assertDraftRequestDigest(origin.requestDigest);
   if (
     origin.sourceOrdinal !== undefined &&
     (!Number.isSafeInteger(origin.sourceOrdinal) || origin.sourceOrdinal < 1)

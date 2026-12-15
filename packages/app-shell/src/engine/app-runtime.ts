@@ -36,6 +36,7 @@ import {
   documentLedgerPresent,
   hasDocumentIssuanceHistory,
   isDocumentRecordLocked,
+  isReservedDocumentReference,
   listDocumentRecordLocks,
   lockDocumentIssuance,
   prepareDocumentIssuance,
@@ -2153,8 +2154,9 @@ export class AppRuntime {
       (binding) => binding.lines.model === model,
     );
     const status = issuedStatusField(this.def, model);
+    const reference = this.documentReferenceInput(model, data);
     const before =
-      id && (lineBindings.length || (status && data))
+      id && (lineBindings.length || (status && data) || reference)
         ? await (await this.collection<SmrtObject & Row>(model, db)).get(
             { id },
             {
@@ -2171,6 +2173,42 @@ export class AppRuntime {
           records.push({ model: binding.model, recordId: value });
     }
     await assertDocumentRecordsMutable(db, scope, records);
+    if (
+      reference &&
+      reference.value !== before?.[reference.field] &&
+      (await isReservedDocumentReference(
+        db,
+        scope,
+        reference.kind,
+        reference.value,
+      ))
+    )
+      throw new EngineError(
+        'That document number is already reserved.',
+        'refused',
+      );
+  }
+
+  private documentReferenceInput(model: string, data: Row | undefined) {
+    const binding = transactionBindingFor(this.def, model);
+    if (
+      !data ||
+      !binding ||
+      (binding.kind !== 'invoice' && binding.kind !== 'purchase-order')
+    )
+      return;
+    const field = binding.header.reference;
+    if (!field) return;
+    const definition = this.def.models[model]?.fields[field];
+    if (
+      definition?.type !== 'text' ||
+      definition.hidden ||
+      definition.calculated !== undefined
+    )
+      return;
+    const value = coerceValue(definition, data[field]);
+    if (value.ok && typeof value.value === 'string' && value.value)
+      return { field, kind: binding.kind, value: value.value };
   }
 
   private assertWritableDocumentStatus(model: string, value: unknown) {
@@ -2323,6 +2361,22 @@ export class AppRuntime {
       let inserted = false;
       try {
         await this.tx(async (tx: Handle) => {
+          const reference = this.documentReferenceInput(model, projected);
+          if (reference) {
+            const scope = this.documentScope();
+            await lockDocumentIssuance(tx, scope);
+            // Match other data-dependent guest insert refusals and reveal
+            // no reservation information through the public route.
+            if (
+              await isReservedDocumentReference(
+                tx,
+                scope,
+                reference.kind,
+                reference.value,
+              )
+            )
+              throw new GuestConstraintRollback();
+          }
           let res: { rowCount?: number | null } | undefined;
           try {
             res = await tx.query(sql, params);
