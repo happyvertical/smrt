@@ -170,6 +170,7 @@ export * from './models/service-evidence.js';
 export { WorkItem, type WorkItemOptions } from './models/WorkItem';
 export * from './models/WorkItemEvent';
 export * from './models/WorkItemOrigin';
+export { WorkItemRequest } from './models/WorkItemRequest.js';
 export * from './models/WorkItemWatch';
 export type { ProjectBoardMoveIntent } from './project-board-types.js';
 export type {
@@ -306,4 +307,17 @@ export {
 } from './types';
 // Export UI metadata
 export { PROJECTS_MODULE_META, PROJECTS_UI_SLOTS } from './ui';
+export * from './work-items/attention.js';
+export {
+  type CreateWorkItemInput,
+  type WorkItemCreateOptions,
+  WorkItemCreateService,
+} from './work-items/create.js';
+export * from './work-items/external.js';
+export * from './work-items/queue.js';
+export {
+  WorkItemAccessDenied,
+  type WorkItemCaller,
+  WorkItemRequestConflict,
+} from './work-items/requests.js';
 export * from './workflows/index.js';

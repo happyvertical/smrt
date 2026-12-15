@@ -48,6 +48,7 @@ describe('project source runtime contract', () => {
         WorkItemWorkflowPlacement: ['workflowId', 'laneId', 'workItemId'],
         DevelopmentRequest: ['title', 'intakeFingerprint'],
         WorkItemAssignment: ['tenantId', 'workItemId', 'profileId', 'groupId'],
+        WorkItemRequest: ['tenantId', 'requestScope', 'digest', 'result'],
         WorkItemClaim: ['tenantId', 'workItemId', 'holderUserId', 'holderProfileId', 'generation', 'version', 'expiresAtMs'],
       })) {
         const fields = ObjectRegistry.getFields('@happyvertical/smrt-projects:' + name);
@@ -103,6 +104,29 @@ describe('project source runtime contract', () => {
     expect(recipe.models).toContain(
       '@happyvertical/smrt-projects:ProjectBoard',
     );
+  });
+
+  it('registers durable Work Item receipts as tenant scoped private storage', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        new URL('../manifest/manifest.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const receipt =
+      manifest.objects['@happyvertical/smrt-projects:WorkItemRequest'];
+    expect(receipt.decoratorConfig).toMatchObject({
+      tableName: 'work_item_requests',
+      tenantScoped: { mode: 'required' },
+      api: false,
+      cli: false,
+      mcp: false,
+    });
+    expect(receipt.schema.indexes).toContainEqual({
+      name: 'work_item_requests_tenant_id_request_scope_idx',
+      columns: ['tenant_id', 'request_scope'],
+      unique: true,
+    });
   });
 
   it('ships portable source schema with nullable participant integration and title', () => {
