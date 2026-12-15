@@ -792,6 +792,7 @@ export class LicensesRecipe extends SmrtRecipe {
 /** Sell available stock directly when posting a market sale. */
 export class MarketStockRecipe extends SmrtRecipe {
   static id = 'commerce.market-stock';
+  static help = './market-stock.recipe.md';
   static label = 'Market sales with stock';
   static summary = 'Deduct available stock when you post a sale.';
   static models = [CommerceOrderAction];
@@ -833,6 +834,7 @@ export class MarketStockRecipe extends SmrtRecipe {
 /** Reserve stock on acceptance and consume it when the warehouse ships. */
 export class WarehouseStockRecipe extends SmrtRecipe {
   static id = 'commerce.warehouse-stock';
+  static help = './warehouse-stock.recipe.md';
   static label = 'Warehouse sales with stock';
   static summary =
     'Reserve stock for a sale and deduct it when the order ships.';
@@ -883,6 +885,7 @@ export class WarehouseStockRecipe extends SmrtRecipe {
 /** Add stock for the quantity actually received on a purchase order. */
 export class PurchaseStockRecipe extends SmrtRecipe {
   static id = 'commerce.purchase-stock';
+  static help = './purchase-stock.recipe.md';
   static label = 'Purchase receipts with stock';
   static summary =
     'Add available stock when you record delivery against a purchase order.';
