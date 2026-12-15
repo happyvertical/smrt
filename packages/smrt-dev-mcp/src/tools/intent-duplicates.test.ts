@@ -102,8 +102,12 @@ describe('parseIntentIndex', () => {
     for (const row of rows) {
       expect(row.intentPage).toMatch(/^\/intents\/[a-z-]+\.md$/);
       expect(row.homePackages.length).toBeGreaterThan(0);
-      expect(row.signals.length).toBeGreaterThan(0);
     }
+    expect(
+      rows
+        .filter((row) => row.signals.length === 0)
+        .map((row) => row.intentPage),
+    ).toEqual(['/intents/app-start.md']);
   });
 
   it('returns no rows when there is no table', () => {

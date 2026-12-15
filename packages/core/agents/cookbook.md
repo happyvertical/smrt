@@ -1,5 +1,7 @@
 # Cookbook v1 contract (#3747, #3748)
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for the scaffold and shell choices.
+
 A cookbook is the portable JSON document that says what an app is made of.
 Defined once here so the CLI (`smrt cookbook validate|apply`) and the cookbook
 app shell read the same thing.

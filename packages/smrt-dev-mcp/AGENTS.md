@@ -36,6 +36,8 @@ tool schema and its authored documentation in the same commit.
 
 ## Architecture intent discovery
 
+For a new app or UI rebuild, see [the SMRT app starter guide](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md).
+
 `build-context` with `task: architecture` and the CLI
 `knowledge:architecture-context` share the intent lookup. A matching project
 bundle row takes precedence. Other matching rows use the full packaged Dev MCP

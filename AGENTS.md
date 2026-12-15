@@ -42,6 +42,8 @@ and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-
 
 ## Architecture orientation
 
+Use the [SMRT app starter guide](agents/start-app.md) for new apps and UI rebuilds.
+
 For freeform design or package fit, start with [CONTEXT-MAP.md](CONTEXT-MAP.md),
 the [component map](docs/knowledge/components/index.md) and the
 [intent map](docs/knowledge/intents/index.md). Follow the

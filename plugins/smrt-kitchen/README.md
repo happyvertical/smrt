@@ -83,8 +83,9 @@ the bridge is running, so use that port only for the trusted local Planner.
 
 ## Install
 
-Add `--template <local path>` to the server `args` in `mcp.json` if you want to
-create projects from a local template instead of `github:happyvertical/smrt-start`.
+The server uses the CLI-bundled SvelteKit template by default. Set
+`--template <local path or git URL>` in the server `args` in `mcp.json` to
+choose a different template. See the [SMRT app starter guide](../../agents/start-app.md).
 
 ### ChatGPT desktop app (Work mode / Codex)
 

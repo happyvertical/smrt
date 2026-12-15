@@ -1,5 +1,7 @@
 # @happyvertical/smrt-projects
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for starter, Cookbook, and shell orientation.
+
 Provider-agnostic project management plus the managed-application delivery
 control plane. Repository and board providers remain canonical; managed apps
 only receive scoped Project Integration credentials and provider-neutral

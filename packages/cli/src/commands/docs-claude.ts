@@ -16,6 +16,7 @@ import {
 import { compareVersions } from '@happyvertical/smrt-dev-mcp/knowledge';
 import type { DomainKnowledgeModuleDoc } from '@happyvertical/smrt-types';
 import type { CLICommand } from '../cli-generator.js';
+import { APP_START_GUIDE_URL } from './app-start-guide.js';
 import {
   collectWorkspacePackageEntries,
   type DocsRoot,
@@ -642,6 +643,15 @@ export function generateMarkdown(
     'This project uses the SMRT framework. Below are the conventions and patterns for the installed packages.',
   );
   lines.push('');
+
+  lines.push(
+    '## Start here for SMRT app work',
+    '',
+    `See the [SMRT app guide](${APP_START_GUIDE_URL}) for new apps and UI rebuilds. \`smrt cookbook apply\` defaults to the CLI-bundled SvelteKit template (\`bundled:sveltekit\`). See the guide for the smrt-start reference and current shell options.`,
+    'For routine changes, start with this app’s existing models, pages, and workflows. Choose Kitchen for explicit recipe composition, Cookbook planning or scaffolding.',
+    'For architecture or package fit, use `smrt knowledge:architecture-context --scope project --idea "<idea>"` or Dev MCP `build-context` with `task: architecture`. Both check the full packaged intent index when a row is absent from the local bundle.',
+    '',
+  );
 
   if (options.intentSection && options.intentSection.length > 0) {
     lines.push(...options.intentSection);

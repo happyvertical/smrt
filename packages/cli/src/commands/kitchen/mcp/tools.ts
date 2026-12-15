@@ -56,7 +56,7 @@ export interface KitchenToolsOptions extends CatalogOptions {
   previewPort?: number;
   /** Exact local Vite origin permitted to use the preview bridge. */
   previewOrigin?: string;
-  /** Default project template for `apply_plan` (default: smrt-start). */
+  /** Default project template for `apply_plan` (defaults to the CLI-bundled template). */
   template?: string;
   /** Replaces the catalog loader (tests). */
   catalogLoader?: () => Promise<LoadedCatalog>;

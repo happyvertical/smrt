@@ -21,6 +21,9 @@ the domain grows—not merely implementing one endpoint or agent prompt. The
 repository contains 61 top-level platform packages published primarily under
 `@happyvertical/smrt-*`, plus a private playground test-host workspace.
 
+[Start here for SMRT app work](agents/start-app.md) for new apps, UI rebuilds,
+the CLI-bundled SvelteKit starter, and Cookbook composition.
+
 ## Define once, expose deliberately
 
 ```mermaid
@@ -343,7 +346,7 @@ The documentation build discovers package READMEs from workspace `package.json` 
 ## Related projects
 
 - [HappyVertical SDK](https://github.com/happyvertical/sdk) — infrastructure packages used by smrt.
-- [smrt-start](https://github.com/happyvertical/smrt-start) — the canonical production-shaped application template.
+- [SMRT app starter guide](agents/start-app.md) — the CLI-bundled starter, smrt-start reference, and reusable app UI.
 
 ## License
 

@@ -8,7 +8,12 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createPackageManagerRunner } from '../app/runtime.js';
 import type { CLICommand } from '../cli-generator.js';
-import { ApplyError, applyCookbook } from './cookbook/apply.js';
+import { APP_START_GUIDE_URL } from './app-start-guide.js';
+import {
+  ApplyError,
+  applyCookbook,
+  DEFAULT_TEMPLATE,
+} from './cookbook/apply.js';
 import {
   asList,
   cliVersion,
@@ -172,15 +177,13 @@ export const cookbookCommands: Record<string, CLICommand> = {
   },
   'cookbook apply': {
     name: 'cookbook apply',
-    description:
-      'Create a complete cookbook host, or safely update one with --into',
+    description: `Scaffold from the CLI-bundled SvelteKit template or update a Cookbook host with --into. Starter guide (including smrt-start): ${APP_START_GUIDE_URL}`,
     args: ['file', 'dir'],
     options: {
       ...sharedOptions,
       template: {
         type: 'string',
-        description:
-          'Project template: a local path, github:owner/repo[#ref], or a git URL (default bundled:sveltekit)',
+        description: `Project template: a local path, github:owner/repo[#ref], or a git URL (default ${DEFAULT_TEMPLATE})`,
       },
       into: {
         type: 'boolean',
