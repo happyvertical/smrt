@@ -1,7 +1,8 @@
 import { mount, tick, unmount } from 'svelte';
+import { createSubscriber } from 'svelte/reactivity';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { changes, noChanges } from '../../test/changes-fixtures.ts';
-import type { ModelInfo, SalePosting } from '../ui/types.ts';
+import type { ChangesState, ModelInfo, SalePosting } from '../ui/types.ts';
 import ComposeSale from './ComposeSale.svelte';
 
 const posting: SalePosting = {
@@ -44,8 +45,19 @@ const models = {
 
 let container: HTMLDivElement;
 let component: ReturnType<typeof mount>;
+let layoutChanges: ChangesState;
+let notifyChanges: (() => void) | undefined;
+const trackChanges = createSubscriber((notify) => {
+  notifyChanges = notify;
+  return () => (notifyChanges = undefined);
+});
+function setLayoutChanges(state: ChangesState) {
+  layoutChanges = state;
+  notifyChanges?.();
+}
 
 beforeEach(async () => {
+  layoutChanges = changes();
   container = document.createElement('div');
   document.body.append(container);
   component = mount(ComposeSale, {
@@ -54,6 +66,10 @@ beforeEach(async () => {
       posting,
       models,
       references: {},
+      get changes() {
+        trackChanges();
+        return layoutChanges;
+      },
       inventory: {
         records: [{ id: 'apple', name: 'Apple' }],
         truncated: false,
@@ -106,7 +122,6 @@ it.each([
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockResolvedValueOnce(changesWaiting())
-    .mockResolvedValueOnce(Response.json(changes()))
     .mockResolvedValueOnce(Response.json(noChanges()))
     .mockImplementationOnce(async (_path, init) =>
       Response.json({ id: JSON.parse(String(init?.body)).id }),
@@ -138,7 +153,6 @@ it.each([
   await vi.waitFor(() => expect(dialog?.open).toBe(false));
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     '/api/shell/sales',
-    '/api/shell/changes',
     `/api/shell/changes/${decision}`,
   ]);
   expect(field('quantity').value).toBe('2');
@@ -147,7 +161,7 @@ it.each([
   await vi.waitFor(() =>
     expect(container.querySelector('[role=status]')).toBeTruthy(),
   );
-  expect(fetch.mock.calls[3][1]?.body).toBe(body);
+  expect(fetch.mock.calls[2][1]?.body).toBe(body);
 });
 
 it.each([
@@ -195,4 +209,105 @@ it.each([
   );
   expect(refused).toBe(first);
   expect(resumed).toBe(first);
+});
+
+it('updates a second review when verification finishes and posts only on request', async () => {
+  const checking = changes({
+    batchId: 'second-batch',
+    generation: 12,
+    digest: '',
+    checkState: 'checking',
+    canApply: false,
+  });
+  const ready = changes({
+    ...checking,
+    digest: 'verified',
+    checkState: 'ok',
+    canApply: true,
+  });
+  const fetch = vi.fn<typeof globalThis.fetch>(async (path, init) => {
+    if (path === '/api/shell/changes') return Response.json(layoutChanges);
+    if (
+      path === '/api/shell/changes/discard' ||
+      path === '/api/shell/changes/apply'
+    ) {
+      setLayoutChanges(noChanges());
+      return Response.json(noChanges());
+    }
+    const posts = fetch.mock.calls.filter(
+      ([url]) => url === '/api/shell/sales',
+    );
+    return posts.length <= 2
+      ? changesWaiting()
+      : Response.json({ id: JSON.parse(String(init?.body)).id });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const dialog = container.querySelector('dialog');
+  const button = (label: string) =>
+    [...(dialog?.querySelectorAll('button') ?? [])].find(
+      (button) =>
+        button.textContent?.trim().toLowerCase() === label.toLowerCase(),
+    );
+  const openReview = async () => {
+    submit();
+    await vi.waitFor(() =>
+      expect(alert()?.querySelector('button')).toBeTruthy(),
+    );
+    alert()?.querySelector('button')?.click();
+    await vi.waitFor(() => expect(dialog?.open).toBe(true));
+  };
+
+  await openReview();
+  button('Back to sale')?.click();
+  await vi.waitFor(() => expect(dialog?.open).toBe(false));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(alert()?.querySelector('button')),
+  );
+  expect(field('quantity').value).toBe('2');
+  alert()?.querySelector('button')?.click();
+  await vi.waitFor(() => expect(dialog?.open).toBe(true));
+  button('Discard all')?.click();
+  await vi.waitFor(() => expect(dialog?.open).toBe(false));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      container.querySelector('button[type=submit]'),
+    ),
+  );
+  setLayoutChanges(checking);
+  await openReview();
+  expect(button('Apply 2 changes')?.disabled).toBe(true);
+
+  setLayoutChanges(ready);
+  await vi.waitFor(() =>
+    expect(button('Apply 2 changes')?.disabled).toBe(false),
+  );
+  button('Apply 2 changes')?.click();
+  await vi.waitFor(() => expect(dialog?.open).toBe(false));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      container.querySelector('button[type=submit]'),
+    ),
+  );
+  const apply = fetch.mock.calls.find(
+    ([path]) => path === '/api/shell/changes/apply',
+  );
+  expect(JSON.parse(String(apply?.[1]?.body))).toEqual({
+    expect: 'verified',
+    generation: 12,
+  });
+  const posts = () =>
+    fetch.mock.calls.filter(([path]) => path === '/api/shell/sales');
+  expect(posts()).toHaveLength(2);
+  expect(fetch.mock.calls.some(([path]) => path === '/api/shell/changes')).toBe(
+    false,
+  );
+  expect(field('quantity').value).toBe('2');
+  expect(field('price').value).toBe('3.50');
+
+  submit();
+  await vi.waitFor(() =>
+    expect(container.querySelector('[role=status]')).toBeTruthy(),
+  );
+  expect(posts()).toHaveLength(3);
+  expect(posts()[2][1]?.body).toBe(posts()[0][1]?.body);
 });

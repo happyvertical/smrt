@@ -1,10 +1,10 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { tick } from 'svelte';
-import { goto } from '$app/navigation';
+import { goto, invalidate } from '$app/navigation';
 import { M } from '../../i18n/messages.js';
 import { ApiError, api } from '../ui/api.js';
-import { createLocalizedChanges } from '../ui/changes.js';
+import { DEPENDS } from '../ui/events.js';
 import { createLocalizedFields, type FormValues } from '../ui/fields.js';
 import { modelHref } from '../ui/menu.js';
 import { formatMoney, inputToMinor } from '../ui/money.js';
@@ -22,11 +22,13 @@ let {
   models,
   inventory,
   references,
+  changes,
 }: {
   posting: SalePosting;
   models: Record<string, ModelInfo>;
   inventory: { records: RecordRow[]; truncated: boolean };
   references: Record<string, RecordRow[]>;
+  changes: ChangesState | null;
 } = $props();
 
 const i18n = useI18n();
@@ -86,17 +88,26 @@ let attempt = $state.raw<Submission | null>(null);
 let uncertain = $state(false);
 let changesWaiting = $state(false);
 let openingReview = $state(false);
-let review: ChangesState | null = $state.raw(null);
-let reviewDialog: HTMLDialogElement;
-let postButton: HTMLButtonElement | undefined;
+let reviewOpen = $state(false);
+let reviewDialog = $state<HTMLDialogElement>();
+let reviewButton = $state<HTMLButtonElement>();
+let postButton = $state<HTMLButtonElement>();
 async function openReview() {
+  if (openingReview || reviewOpen) return;
   openingReview = true;
   try {
-    const { changesApi } = createLocalizedChanges(t, i18n.locale);
-    review = (await changesApi.get()).data;
+    // The layout keeps this same changes state current as proof completes.
+    await invalidate(DEPENDS.changes);
+    if (!reviewDialog) return;
+    if (!changes) {
+      problem = t(M['app_shell.page.something_went_wrong_try_again']);
+      return;
+    }
+    reviewOpen = true;
     await tick();
-    reviewDialog.showModal();
+    reviewDialog?.showModal();
   } catch (error) {
+    reviewOpen = false;
     problem =
       error instanceof ApiError
         ? error.message
@@ -105,10 +116,19 @@ async function openReview() {
     openingReview = false;
   }
 }
+function closeReview() {
+  reviewOpen = false;
+  reviewDialog?.close();
+}
+async function dismissReview() {
+  closeReview();
+  await tick();
+  reviewButton?.focus();
+}
 async function finishReview() {
   // Applying or discarding changes only clears the freeze. The sale still
   // needs its own Post sale click, reusing the original ID for the same data.
-  reviewDialog.close();
+  closeReview();
   changesWaiting = false;
   problem = '';
   await tick();
@@ -261,7 +281,7 @@ async function post(event: SubmitEvent) {
       <div class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">
         {#if problem}<p>{problem}</p>{/if}
         {#if changesWaiting}
-          <button type="button" class="smrt-app-shell__btn" disabled={openingReview} onclick={openReview}>{t(M['app_shell.sale.review_changes'])}</button>
+          <button type="button" class="smrt-app-shell__btn" disabled={openingReview} onclick={openReview} bind:this={reviewButton}>{t(M['app_shell.sale.review_changes'])}</button>
         {/if}
         {#if uncertain}<p>{t(M['app_shell.sale.retry'])}</p>{/if}
       </div>
@@ -279,25 +299,30 @@ async function post(event: SubmitEvent) {
 {/if}
 
 <dialog
-  class="smrt-app-shell__dialog sale-review"
+  class="smrt-app-shell__dialog smrt-app-shell__sale-review"
   bind:this={reviewDialog}
   aria-label={t(M['app_shell.sale.review_changes'])}
-  onclose={() => (review = null)}
+  onclose={() => {
+    if (reviewOpen && !reviewDialog?.open) void dismissReview();
+  }}
 >
   <div class="smrt-app-shell__actions">
-    <button type="button" class="smrt-app-shell__btn" onclick={() => reviewDialog.close()}>
+    <button type="button" class="smrt-app-shell__btn" onclick={dismissReview}>
       {t(M['app_shell.sale.back_to_sale'])}
     </button>
   </div>
-  {#if review}
-    <ChangesReview initial={review} onReviewed={finishReview} />
+  {#if reviewOpen}
+    <ChangesReview initial={changes} onReviewed={finishReview} />
   {/if}
 </dialog>
 
 <style>
-  .sale-review {
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
+  .smrt-app-shell__sale-review {
     inline-size: min(64rem, calc(100% - 2rem));
-    max-inline-size: none;
     max-block-size: calc(100% - 2rem);
+    max-inline-size: none;
   }
+}
 </style>

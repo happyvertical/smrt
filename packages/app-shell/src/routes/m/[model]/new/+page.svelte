@@ -41,6 +41,7 @@ const caption = $derived(
         models={description.models}
         inventory={data.inventory}
         references={data.references}
+        changes={data.changes ?? null}
       />
     {:else if data.canCreate && can(description, data.model, 'create')}
       {#if data.addLater}
