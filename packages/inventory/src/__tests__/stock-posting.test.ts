@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,7 +72,7 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
       sourceType: 'HarvestLog',
       sourceId: 'plot-2',
       actorProfileId: randomUUID(),
-      note: 'North field',
+      note: 'North field – récolte',
     }));
   });
 
@@ -91,6 +91,36 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
   it('writes dated attribution, persists replay, and refuses changed intent', async () => {
     await withTenant({ tenantId }, async () => {
       const result = await stock.postReceipt(input);
+      // Compare persisted evidence with the original Node hashing path.
+      const legacyHash = (values: readonly unknown[]) =>
+        createHash('sha256').update(JSON.stringify(values)).digest('hex');
+      const idHash = legacyHash([
+        'inventory-stock-operation',
+        tenantId,
+        input.operationId,
+      ]);
+      const legacyId = `${idHash.slice(0, 8)}-${idHash.slice(8, 12)}-8${idHash.slice(13, 16)}-8${idHash.slice(17, 20)}-${idHash.slice(20, 32)}`;
+      const receipt = await db.get('inventory_stock_operation_receipts', {
+        id: legacyId,
+        tenant_id: tenantId,
+      });
+      expect(receipt).toMatchObject({
+        fingerprint: legacyHash([
+          'receipt',
+          input.skuId,
+          input.locationId,
+          'available',
+          input.qty,
+          input.reasonCode,
+          input.sourceType,
+          input.sourceId,
+          input.actorProfileId,
+          input.note,
+          null,
+          input.effectiveAt,
+        ]),
+        movement_id: result.movementId,
+      });
       expect(result.effectiveAt).toBe(input.effectiveAt);
       expect(Date.parse(result.recordedAt)).toBeGreaterThan(
         Date.parse(result.effectiveAt),
@@ -131,7 +161,7 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
         reasonCode: 'harvest',
         sourceType: 'HarvestLog',
         sourceId: 'plot-2',
-        note: 'North field',
+        note: 'North field – récolte',
         actorProfileId: input.actorProfileId,
       });
       expect(

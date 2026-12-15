@@ -11,7 +11,7 @@ import {
   isSystemContext,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { isTransactionHandle } from '@happyvertical/sql';
+import { isTransactionHandle } from '@happyvertical/sql/query';
 import { LotMismatchError, LotNotFoundError } from '../services/lot-errors.js';
 import {
   createStockService,

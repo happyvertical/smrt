@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   RunOnceClaimError,
   resolveDatabase,
@@ -11,6 +10,7 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import { InventoryLocationCollection } from '../collections/InventoryLocationCollection.js';
+import { sha256Hex } from '../sha256.js';
 
 interface LocationIdentity {
   id: string;
@@ -20,15 +20,12 @@ interface LocationIdentity {
 
 const namespace = 'inventory.stock.setup-location';
 
-function locationKey(tenantId: string) {
-  const digest = createHash('sha256')
-    .update(JSON.stringify([namespace, 1, tenantId]))
-    .digest();
-  const code = `LOC-${digest.toString('hex', 0, 8).toUpperCase()}`;
-  // Deterministic UUIDv8, usable by the UUID primary key on PostgreSQL.
-  digest[6] = (digest[6] & 0x0f) | 0x80;
-  digest[8] = (digest[8] & 0x3f) | 0x80;
-  const hex = digest.toString('hex', 0, 16);
+async function locationKey(tenantId: string) {
+  const digest = await sha256Hex(JSON.stringify([namespace, 1, tenantId]));
+  const code = `LOC-${digest.slice(0, 16).toUpperCase()}`;
+  // Set the UUIDv8 version and RFC 4122 variant without changing the code.
+  const variant = ((Number.parseInt(digest[16], 16) & 0x3) | 0x8).toString(16);
+  const hex = `${digest.slice(0, 12)}8${digest.slice(13, 16)}${variant}${digest.slice(17, 32)}`;
   const id = [
     hex.slice(0, 8),
     hex.slice(8, 12),
@@ -78,7 +75,7 @@ async function createOrReuse(
   const existing = await findExisting(locations, tenantId, name);
   if (existing) return existing;
 
-  const identity = { ...locationKey(tenantId), name };
+  const identity = { ...(await locationKey(tenantId)), name };
   try {
     // A different owner token can race the same first location. Keep the
     // transaction usable for a re-read if the strict insert loses.

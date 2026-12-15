@@ -152,8 +152,8 @@ describe(`Inventory native location setup on ${databaseType}`, () => {
       surface.invoke('setupLocation', context, input),
     ]);
     expect(first).toMatchObject({
-      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      code: expect.stringMatching(/^LOC-[0-9A-F]{16}$/),
+      id: '2ff91ba3-39fc-83f9-b925-cc779abe682d',
+      code: 'LOC-2FF91BA339FCD3F9',
       name: input.name,
     });
     expect(retry).toEqual(first);

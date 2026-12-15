@@ -45,7 +45,6 @@
  * @packageDocumentation
  */
 
-import { createHash } from 'node:crypto';
 import { createLogger } from '@happyvertical/logger';
 import {
   type DatabaseConfig,
@@ -72,6 +71,7 @@ import {
   STOCK_OPERATION_RECEIPT_WRITE,
   StockOperationReceipt,
 } from '../models/StockOperationReceipt.js';
+import { sha256Hex } from '../sha256.js';
 import type { StockMovementReason, StockState } from '../types.js';
 import { LotMismatchError, LotNotFoundError } from './lot-errors.js';
 
@@ -608,22 +608,26 @@ export class StockService {
         );
       }
     }
-    const fingerprint = stockDigest([
-      kind,
-      skuId,
-      locationId,
-      state,
-      delta,
-      reasonCode,
-      attribution.sourceType,
-      attribution.sourceId,
-      attribution.actorProfileId,
-      attribution.note,
-      attribution.lotId,
-      effectiveAt?.toISOString() ?? null,
-      ...(reservationOperationId === undefined ? [] : [reservationOperationId]),
+    const [fingerprint, receiptId] = await Promise.all([
+      stockDigest([
+        kind,
+        skuId,
+        locationId,
+        state,
+        delta,
+        reasonCode,
+        attribution.sourceType,
+        attribution.sourceId,
+        attribution.actorProfileId,
+        attribution.note,
+        attribution.lotId,
+        effectiveAt?.toISOString() ?? null,
+        ...(reservationOperationId === undefined
+          ? []
+          : [reservationOperationId]),
+      ]),
+      stockReceiptId(tenant, operationId),
     ]);
-    const receiptId = stockReceiptId(tenant, operationId);
     return this.withTransaction(
       async (tx) => {
         if (tx.failedPosting) throw tx.failedPosting.error;
@@ -663,7 +667,7 @@ export class StockService {
         let fulfillmentKey: string | undefined;
         if (reservationOperationId !== undefined) {
           const reservation = await receipts.get(
-            stockReceiptId(tenant, reservationOperationId),
+            await stockReceiptId(tenant, reservationOperationId),
           );
           const movement =
             reservation &&
@@ -684,7 +688,7 @@ export class StockService {
             movement.sourceId !== attribution.sourceId
           )
             throw new StockReservationConflictError();
-          fulfillmentKey = stockReceiptId(
+          fulfillmentKey = await stockReceiptId(
             tenant,
             reservationOperationId,
             'fulfillment',
@@ -1037,16 +1041,16 @@ async function writeStockDelta(
   });
 }
 
-function stockDigest(values: readonly unknown[]): string {
-  return createHash('sha256').update(JSON.stringify(values)).digest('hex');
+function stockDigest(values: readonly unknown[]): Promise<string> {
+  return sha256Hex(JSON.stringify(values));
 }
 
-function stockReceiptId(
+async function stockReceiptId(
   tenant: string,
   operationId: string,
   purpose?: 'fulfillment',
-): string {
-  const hash = stockDigest([
+): Promise<string> {
+  const hash = await stockDigest([
     'inventory-stock-operation',
     tenant,
     operationId,

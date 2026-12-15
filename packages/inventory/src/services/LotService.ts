@@ -51,6 +51,7 @@ import type { LotCorrection } from '../models/LotCorrection.js';
 import type { LotDocument } from '../models/LotDocument.js';
 import type { LotUsage } from '../models/LotUsage.js';
 import type { StockMovement } from '../models/StockMovement.js';
+import { sha256Hex } from '../sha256.js';
 import type { LotCorrectionKind, LotKind } from '../types.js';
 import {
   DuplicateLotError,
@@ -209,14 +210,7 @@ async function boundedIdentity(
   hashPrefix: string,
 ): Promise<string> {
   if (key.length <= MAX_IDENTITY_KEY) return key;
-  const digest = await globalThis.crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(key),
-  );
-  const hex = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  return `${hashPrefix}${hex}`;
+  return `${hashPrefix}${await sha256Hex(key)}`;
 }
 
 function jsonOrEmpty(value: unknown): string {
