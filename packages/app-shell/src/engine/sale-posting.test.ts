@@ -163,24 +163,6 @@ describe.skipIf(onPglite)('local sale posting', () => {
       gross: 1800,
       alreadyPosted: true,
     });
-    await execute({
-      type: 'defineTransaction',
-      definition: {
-        kind: 'sale',
-        model: 'Sale',
-        header: { total: 'gross' },
-        lines: {
-          model: 'SaleLine',
-          parentField: 'sale',
-          subject: 'product',
-          quantity: 'quantity',
-          unitPrice: 'unitPrice',
-        },
-      },
-    });
-    await execute({ type: 'removeTransaction', model: 'Sale' });
-    expect(host.describe().salePosting).toEqual(binding);
-    expect(host.describe().transactions).toBeUndefined();
     await host.close();
     host = await AppHost.open(dir, { store });
     expect(await host.postSale(owner(), sale)).toMatchObject({
@@ -218,6 +200,26 @@ describe.skipIf(onPglite)('local sale posting', () => {
     await expect(execute({ type: 'undo' })).rejects.toThrow(
       /cannot change after a sale is posted/,
     );
+    await execute({
+      type: 'defineTransaction',
+      definition: {
+        kind: 'sale',
+        model: 'Sale',
+        header: { total: 'gross' },
+        lines: {
+          model: 'SaleLine',
+          parentField: 'sale',
+          subject: 'product',
+          quantity: 'quantity',
+          unitPrice: 'unitPrice',
+        },
+      },
+    });
+    await execute({ type: 'removeTransaction', model: 'Sale' });
+    expect(host.describe().transactions).toBeUndefined();
+    await expect(
+      host.update(owner(), 'SaleLine', lines[0], { quantity: 9 }),
+    ).rejects.toThrow();
     expect(host.describe().salePosting).toEqual(binding);
     expect(await stock(a)).toBe(8);
   });
