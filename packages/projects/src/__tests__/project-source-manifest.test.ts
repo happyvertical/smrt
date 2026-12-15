@@ -1,9 +1,26 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { getTestManifestPath } from '@happyvertical/smrt-vitest';
 import { describe, expect, it } from 'vitest';
 
 describe('project source runtime contract', () => {
+  it('generates only the two claim models and their collections', () => {
+    const manifest = JSON.parse(readFileSync(getTestManifestPath(), 'utf8'));
+    const objects: Record<string, { filePath?: string }> = manifest.objects;
+    const claims = Object.entries(objects)
+      .filter(([, object]) => object.filePath?.endsWith('/claims/models.ts'))
+      .map(([key]) => key)
+      .sort();
+
+    expect(claims).toEqual([
+      '@happyvertical/smrt-projects:WorkItemAssignment',
+      '@happyvertical/smrt-projects:WorkItemAssignmentCollection',
+      '@happyvertical/smrt-projects:WorkItemClaim',
+      '@happyvertical/smrt-projects:WorkItemClaimCollection',
+    ]);
+  });
+
   it('registers governance fields without a Vite or Vitest transform', () => {
     const env = { ...process.env };
     delete env.VITEST;
@@ -30,6 +47,8 @@ describe('project source runtime contract', () => {
         WorkItemWorkflowDefault: ['scopeKey', 'workflowId', 'workItemTypeId'],
         WorkItemWorkflowPlacement: ['workflowId', 'laneId', 'workItemId'],
         DevelopmentRequest: ['title', 'intakeFingerprint'],
+        WorkItemAssignment: ['tenantId', 'workItemId', 'profileId', 'groupId'],
+        WorkItemClaim: ['tenantId', 'workItemId', 'holderUserId', 'holderProfileId', 'generation', 'version', 'expiresAtMs'],
       })) {
         const fields = ObjectRegistry.getFields('@happyvertical/smrt-projects:' + name);
         for (const field of required) if (!fields.has(field)) throw new Error(name + ' missing ' + field);

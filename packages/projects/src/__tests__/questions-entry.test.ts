@@ -45,6 +45,11 @@ function node(code: string, cwd: string): string {
 const result = (output: string) =>
   JSON.parse(output.split('RESULT ').at(-1) as string);
 
+const CLAIMS_DEPENDENCIES = [
+  '@happyvertical/smrt-profiles',
+  '@happyvertical/smrt-users',
+];
+
 describe('questions-only entry', () => {
   const roots: string[] = [];
   const consumer = (packages: string[], link = { projects: true }) => {
@@ -91,7 +96,13 @@ describe('questions-only entry', () => {
 
   it('keeps the subset shape stable and emits the installed package version', () => {
     const shape = read('src/manifest/questions.manifest.json');
-    expect(shape).toEqual(questionsManifest(read('dist/manifest.json')));
+    const full = read('dist/manifest.json');
+    expect(full.smrtDependencies).toEqual(
+      expect.arrayContaining(CLAIMS_DEPENDENCIES),
+    );
+    for (const dependency of CLAIMS_DEPENDENCIES)
+      expect(shape.smrtDependencies).not.toContain(dependency);
+    expect(shape).toEqual(questionsManifest(full));
     expect(shape).not.toHaveProperty('packageVersion');
     expect(read('dist/questions.manifest.json')).toEqual({
       ...shape,
@@ -104,15 +115,21 @@ describe('questions-only entry', () => {
       `
       const { ObjectRegistry } = await import(${core});
       let questionsManifest;
+      const registeredPackages = new Set();
       const register = ObjectRegistry.registerPackageManifest;
       ObjectRegistry.registerPackageManifest = (manifest) => {
+        if (typeof manifest.packageName === 'string') registeredPackages.add(manifest.packageName);
         if (manifest.packageName === '@happyvertical/smrt-projects') {
           questionsManifest = manifest;
         }
         return register.call(ObjectRegistry, manifest);
       };
       await import('./dist/questions.js');
-      console.log('RESULT ' + JSON.stringify({ tables: ${tables}, questionsManifest }));
+      console.log('RESULT ' + JSON.stringify({
+        tables: ${tables},
+        questionsManifest,
+        registeredPackages: [...registeredPackages],
+      }));
     `,
       packageDir,
     );
@@ -121,6 +138,8 @@ describe('questions-only entry', () => {
     expect(registration.questionsManifest).toEqual(
       read('dist/questions.manifest.json'),
     );
+    for (const dependency of CLAIMS_DEPENDENCIES)
+      expect(registration.registeredPackages).not.toContain(dependency);
     expect(
       registration.tables.filter((name: string) => !name.startsWith('_smrt_')),
     ).toEqual(TABLES);

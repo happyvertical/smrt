@@ -11,6 +11,7 @@
     "dist",
     "SERVICE_TIME_MIGRATION.md",
     "PROJECT_TYPES.md",
+    "WORK_ITEM_CLAIMS.md",
     "CLAUDE.md",
     "AGENTS.md"
   ],
@@ -87,6 +88,7 @@
     "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
+    "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-svelte": "workspace:*",
     "@happyvertical/smrt-subscriptions": "workspace:*",
@@ -94,6 +96,7 @@
     "@happyvertical/smrt-timesheets": "workspace:*",
     "@happyvertical/smrt-types": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
+    "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/sql": "catalog:",
     "@happyvertical/utils": "catalog:"
   },

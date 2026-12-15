@@ -8445,6 +8445,25 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemAssignment",
+    "issue": 6274,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "The assignment slot identifies an eligible tenant person or group and holds state independent of the item header."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemClaim",
+    "issue": 6274,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "A unique claim slot serializes durable human ownership and expiring agent leases while preserving the canonical event stream."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:WorkItemEvent",
     "issue": 6276,
     "nearest": [

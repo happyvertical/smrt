@@ -15,6 +15,16 @@ export const QUESTION_CLASSES = [
 ];
 const PACKAGE = '@happyvertical/smrt-projects';
 
+// The subset has its own registration boundary. Root-only model dependencies
+// must not become part of the Questions manifest when the package grows.
+const QUESTION_SMRT_DEPENDENCIES = new Set([
+  '@happyvertical/smrt-core',
+  '@happyvertical/smrt-prompts',
+  '@happyvertical/smrt-subscriptions',
+  '@happyvertical/smrt-tenancy',
+  '@happyvertical/smrt-timesheets',
+]);
+
 export function questionsManifest(full) {
   const wanted = QUESTION_CLASSES.flatMap((name) => [
     `${PACKAGE}:${name}`,
@@ -37,7 +47,9 @@ export function questionsManifest(full) {
     moduleType: full.moduleType,
     objects,
     ...(recipes.length ? { recipes } : {}),
-    smrtDependencies: full.smrtDependencies,
+    smrtDependencies: full.smrtDependencies?.filter((dependency) =>
+      QUESTION_SMRT_DEPENDENCIES.has(dependency),
+    ),
     stampsConstructors: full.stampsConstructors,
   };
 }
