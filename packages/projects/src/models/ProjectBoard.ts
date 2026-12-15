@@ -489,6 +489,8 @@ export class ProjectBoard extends SmrtObject {
       );
     }
     this.tenantId = tenant;
+    const committedProjectId = this.projectId;
+    const committedTenantId = tenant;
     if (!this.isPersisted) {
       // An existing board keeps its owner even when a new board uses its key.
       this.requireInsertOnSave({ preserveDerivedSlug: true });
@@ -497,7 +499,10 @@ export class ProjectBoard extends SmrtObject {
       await super.save(options);
     } finally {
       if (this.isPersisted && !this.#binding) {
-        this.captureBinding();
+        this.#binding = {
+          projectId: committedProjectId,
+          tenantId: committedTenantId,
+        };
       }
     }
     return this;

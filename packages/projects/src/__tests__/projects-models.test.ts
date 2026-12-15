@@ -2158,6 +2158,7 @@ describe('smrt-projects models', () => {
       });
       vi.mocked(getProject).mockResolvedValue(mixedSyncedClient);
       const mixedTenant = { tenantId: 'mixed-sync-tenant' };
+      let mixedGithubProjectId = '';
       const mixedSynced = await withTenant(mixedTenant, async () => {
         await projects.getOrCreate('mixed-forgejo-board', {
           title: 'Mixed Forgejo Board',
@@ -2173,12 +2174,52 @@ describe('smrt-projects models', () => {
           tenantId: mixedTenant.tenantId,
         });
         await ghProject.save();
+        mixedGithubProjectId = ghProject.id as string;
         return projects.syncAll({ force: true });
       });
       expect(mixedSynced.map((p) => p.projectId)).toEqual([
         'mixed-github-board',
       ]);
       expect(mixedSyncedClient.getProject).toHaveBeenCalledTimes(1);
+
+      // syncAll syncs the exact board resolved once even if another Forgejo board is subsequently selected
+      let switchedBoardOnce = false;
+      const boardsForSwitch = await ProjectBoardCollection.create({ db });
+      const resynced = await withTenant(mixedTenant, async () => {
+        const ghOnly = await projects.get({ id: mixedGithubProjectId });
+        if (!ghOnly) throw new Error('Expected mixed-github-board project');
+        const originalBoard = await ghOnly.getBoard();
+        if (!originalBoard) throw new Error('Expected original GitHub board');
+        const realGetBoard = Project.prototype.getBoard;
+        const spy = vi.spyOn(Project.prototype, 'getBoard');
+        spy.mockImplementation(async function (this: Project) {
+          const resolved = await realGetBoard.call(this);
+          if (
+            !switchedBoardOnce &&
+            this.id === ghOnly.id &&
+            resolved?.id === originalBoard.id
+          ) {
+            switchedBoardOnce = true;
+            const fjBoard = await boardsForSwitch.create({
+              projectId: ghOnly.id as string,
+              providerProjectId: 'late-forgejo-board',
+              providerType: 'forgejo',
+              isDefault: true,
+              tenantId: mixedTenant.tenantId,
+            });
+            await fjBoard.save();
+          }
+          return resolved;
+        });
+        try {
+          return await projects.syncAll({ force: true });
+        } finally {
+          spy.mockRestore();
+        }
+      });
+      expect(switchedBoardOnce).toBe(true);
+      expect(resynced.map((p) => p.id)).toEqual([mixedGithubProjectId]);
+      expect(mixedSyncedClient.getProject).toHaveBeenCalledTimes(2);
     });
 
     it('prevents post-read sync persistence into reclassified Forgejo rows, guards mid-flight Project board item reassignment, and surfaces remote IDs on post-create drift', async () => {
@@ -2836,6 +2877,10 @@ describe('smrt-projects models', () => {
         title: 'First Save Owning Project',
       });
       await owningProject.save();
+      const otherOwningProject = await projects.create({
+        title: 'Other Owning Project',
+      });
+      await otherOwningProject.save();
       const boards = await ProjectBoardCollection.create({ db });
       const unsavedBoard = new ProjectBoard({
         db,
@@ -2850,7 +2895,12 @@ describe('smrt-projects models', () => {
       GlobalInterceptors.register({
         name: 'test-first-sync-after-save-failure',
         afterSave(instance) {
-          if (instance === unsavedRepo || instance === unsavedBoard) {
+          if (instance === unsavedRepo) {
+            throw new Error('first sync afterSave failed');
+          }
+          if (instance === unsavedBoard) {
+            // Mutate projectId inside afterSave before throwing to verify binding locks to the written owner
+            unsavedBoard.projectId = otherOwningProject.id as string;
             throw new Error('first sync afterSave failed');
           }
         },
@@ -2884,12 +2934,7 @@ describe('smrt-projects models', () => {
       });
       expect(loadedUnsavedBoard?.title).toBe('Persisted On First Sync');
 
-      // Failed post-write afterSave hook still locks board ownership against reassignment
-      const otherOwningProject = await projects.create({
-        title: 'Other Owning Project',
-      });
-      await otherOwningProject.save();
-      unsavedBoard.projectId = otherOwningProject.id as string;
+      // Failed post-write afterSave hook still locks board ownership to the committed owner even when mutated inside the hook
       await expect(unsavedBoard.save()).rejects.toThrow(
         'A project board cannot change project or tenant.',
       );
@@ -3086,6 +3131,15 @@ describe('smrt-projects models', () => {
 
       const globalProjectBoard = await globalBoard.getBoard();
       if (!globalProjectBoard) throw new Error('Expected global board');
+
+      // Context-free global board reads work, while active-tenant reads on a global board are rejected
+      expect(await globalProjectBoard.listItems()).toHaveLength(1);
+      await withTenant({ tenantId: 'tenant-a' }, async () => {
+        await expect(globalProjectBoard.listItems()).rejects.toThrow(
+          'Project is outside the active tenant.',
+        );
+      });
+      vi.mocked(globalBoardClient.listItems).mockClear();
 
       await withTenant({ tenantId: 'tenant-a' }, async () => {
         await expect(globalBoard.addItem(tenantAIssue)).rejects.toThrow(

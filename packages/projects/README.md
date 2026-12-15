@@ -373,7 +373,8 @@ authorization can use either binding. Configured repository clients
 support context-free services, and an active tenant can use its own
 repositories and global repositories. Project boards enforce exact tenant
 matching (`assertProjectTenant`): an active tenant may access only its own
-boards, and global boards require explicit system context.
+boards (not global boards), while context-free services and explicit
+`withSystemContext()` calls can access global boards.
 
 ```typescript
 await withRepositoryClient(

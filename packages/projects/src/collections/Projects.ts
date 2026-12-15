@@ -14,7 +14,7 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { Project } from '../models/Project.js';
+import { Project, syncProjectWithResolvedBoard } from '../models/Project.js';
 import {
   isSdkProjectClientProvider,
   type ProjectBoard,
@@ -145,7 +145,7 @@ export class ProjectCollection extends SmrtCollection<Project> {
       await inTrackerTenant(project.tenantId, async () => {
         const board = await project.getBoard();
         if (!board || !isSdkProjectClientProvider(board.providerType)) return;
-        await project.sync(options);
+        await syncProjectWithResolvedBoard(project, board, options);
         synced.push(project);
       });
     }
