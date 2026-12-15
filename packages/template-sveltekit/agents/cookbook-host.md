@@ -752,3 +752,44 @@ recipe manifests. The lazy onboarding fixture links only this declared runtime
 closure, using the desktop build script's existing `readWorkspacePackages` /
 `workspaceClosure` functions. It must not link every workspace package: doing
 so makes unrelated, unbuilt activation imports a prerequisite for M5.
+
+## Installed native recipe operations
+
+Pass `nativeRecipes` to either host constructor to opt into installed operation
+surfaces. Supply the package's literal `RecipeSurfaceProvider` registrations,
+`installed` manifest-backed relationship registrations and the host's normal
+cookbook catalog. The registry contains the actual package-created operation
+surfaces. A request can propose grants and binding settings for those
+registrations. It cannot install a package or provide a handler or module path.
+
+Mount the host's `recipeSurfaces.approval` on an owner-only same-origin route.
+A preview request contains `{ action: 'preview', choices?, settings? }` and
+returns the installed offers, exact proposed grants and transaction
+delegations, the current revision and a review digest. Confirm with
+`{ action: 'approve', revision, digest, choices?, settings? }`, repeating the
+reviewed selections. Use a direct owner session. Revoke the current approval
+with `{ action: 'revoke', id }`. Approval state and audit are committed together
+on the tenant's existing cookbook row. Relevantly changed recipes need a new
+approval. Unrelated cookbook edits and compatible package patches retain grants
+when the same authority can still be verified.
+
+Binding settings are keyed by recipe ID, then slot ID. Package hosts supply a
+pure `authorizeBinding` for option and capability checks and may supply
+`validateBindingSettings` for checks against authorized records on the given
+database executor. Read approved settings for package actions from
+`recipeSurfaces.bindingSettings(tenantId, recipeId, bindingId, transaction)`.
+Use the package's already scoped operation context to get the tenant.
+
+Mount `recipeSurfaces.rest` in an API catch-all; the path after the prefix
+uses the package's declared REST address. Server-rendered forms can use
+`definitions(locals)` and `invoke(recipeId, operation, locals, input)`.
+Native tools on the assistant and MCP use the same dispatcher. Session and
+credential permissions cap the stored approval.
+
+Supply qualified `readOnlyModels` to keep protected models and their
+replacement aliases out of generated transports. Native operation forms may
+use the tenant-scoped `references(model, locals)` and `modelRows(model, locals)`
+reads. The compiled host must declare the reference's model, read permission
+and projected fields in `references`; the browser supplies no fields or query.
+Hosts in this profile refuse terminal-based assistant execution. A separate CLI
+process must initialize the same exposure guard to use generated commands.

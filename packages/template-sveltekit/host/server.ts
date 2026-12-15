@@ -8,9 +8,10 @@ import {
   executeAsPrincipal,
   type PrincipalTool,
 } from '@happyvertical/smrt-agents';
-import type {
-  McpAppPrincipal,
-  McpWorkflowToolDefinition,
+import {
+  type McpAppPrincipal,
+  type McpWorkflowToolDefinition,
+  toMcpWorkflowTool,
 } from '@happyvertical/smrt-app-mcp';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
 import {
@@ -141,6 +142,10 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import {
+  createNativeCookbookRecipes,
+  type NativeCookbookRecipeOptions,
+} from './native-recipes.js';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,
@@ -227,6 +232,11 @@ const personChangeSummary = (
     .replace(/ and kept its data(\.?)$/, ' and keep its data$1');
 };
 
+export type {
+  NativeCookbookRecipeOptions,
+  NativeRecipeSettings,
+} from './native-recipes.js';
+
 export interface CookbookHostOptions {
   runtime: SmrtSvelteKitRuntime;
   packageName?: string;
@@ -236,6 +246,8 @@ export interface CookbookHostOptions {
   /** Inject a validated installed catalog/document in tests or generated hosts. */
   app?: { cookbook: Cookbook; catalog: CookbookToolOptions['catalog'] };
   title?: string;
+  /** Optional statically compiled recipe operations and their approved settings. */
+  nativeRecipes?: NativeCookbookRecipeOptions;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
   assistant?: Pick<
@@ -359,6 +371,7 @@ export function createCookbookApplication(
 /** One local owner host per process. Construct before runtime.init seeds permissions. */
 export function createCookbookHost(options: CookbookHostOptions) {
   const { runtime } = options;
+  const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
   registerPermissionDefinitions([
     ...INFERENCE_PERMISSION_DEFINITIONS,
@@ -787,6 +800,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
       catalog: app.catalog,
       engineFor: state.engineFor,
       predicate: (model, c) => {
+        if (
+          (protectedModels.has(model.qualifiedName ?? '') ||
+            model.replacedQualifiedNames?.some((name) =>
+              protectedModels.has(name),
+            )) &&
+          c.surface !== 'screen'
+        )
+          return false;
         if (preferences.isEnabled(c.tenantId)) return true;
         const document = state.engineFor(c)?.cookbook();
         return (
@@ -1151,6 +1172,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
     starting ??= initialize().then((value) => (current = value));
     return starting;
   };
+  const recipeSurfaces = options.nativeRecipes
+    ? createNativeCookbookRecipes({
+        runtime,
+        ready,
+        installed: options.nativeRecipes,
+      })
+    : undefined;
   const publishedDefinitions = new Map<
     string,
     AppModelSnapshot['webDefinitions']
@@ -1497,6 +1525,68 @@ export function createCookbookHost(options: CookbookHostOptions) {
             () => tool.execute(input),
           ),
       }));
+    if (recipeSurfaces) {
+      const { tenantId, userId } = context.principal;
+      const principal = {
+        tenantId,
+        actor: { type: 'user' as const, id: userId },
+        permissions:
+          context.principal.permissions ??
+          (context.event.locals as SmrtRuntimeLocals).permissions ??
+          [],
+      };
+      const listed = await recipeSurfaces.mcp(principal);
+      for (const operation of listed.tools) {
+        const slug = listed.toolScopes[operation.name]?.[0];
+        if (
+          !slug ||
+          (workflowSteps.has(context.event.request) &&
+            operation.effect !== 'read')
+        )
+          continue;
+        // Do not let native operation grants replace a preexisting tool alias.
+        if (
+          tools.some(
+            (tool) =>
+              tool.slug === slug ||
+              tool.aiTool.function.name === operation.name,
+          )
+        )
+          continue;
+        tools.push({
+          slug,
+          aiTool: {
+            type: 'function',
+            function: {
+              name: operation.name,
+              description: operation.description,
+              parameters: operation.inputSchema,
+            },
+          },
+          execute: async ({ run, args }) => {
+            run.assertToolAllowed(slug);
+            if (
+              run.context.userId !== userId ||
+              run.context.tenantId !== tenantId
+            )
+              throw new Error('Native recipe principal changed');
+            const active = await recipeSurfaces.mcp({
+              ...principal,
+              permissions: run.permissions,
+            });
+            const current = active.tools.find(
+              (tool) => tool.name === operation.name,
+            );
+            if (!current)
+              throw new Error('Native recipe operation is unavailable');
+            return current.handler({
+              principal: { tenantId },
+              arguments: args,
+            });
+          },
+        });
+      }
+    }
     if (
       context.principal.permissions?.includes('app.approvals') &&
       (
@@ -1745,8 +1835,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
       settingsHref: '/settings',
     }),
     ...(options.assistant?.ai ? { api: options.assistant.ai } : {}),
-    cli: (tool, context) =>
-      createAgentCliTurnDriver({
+    cli: (tool, context) => {
+      if (protectedModels.size)
+        throw new Error(
+          'This cookbook uses scoped native operations and cannot run a terminal assistant.',
+        );
+      return createAgentCliTurnDriver({
         tool,
         bind: async (turn) => {
           const host = await ready();
@@ -1944,7 +2038,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
             },
           };
         },
-      }),
+      });
+    },
   });
   const assistantRoutes = mountAssistantRoutes({
     runtime,
@@ -2493,6 +2588,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       assistantToolCatalog: NonNullable<PluginModeState['tools']>;
       dynamicDefinitions: AppModelSnapshot['webDefinitions'];
       enabledModels: string[];
+      readOnlyModels: string[];
       cookbookApp: CookbookAppData;
       onboarding: OnboardingState | null;
       assistantIntroduction:
@@ -2602,6 +2698,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         (m) => ObjectRegistry.getExposureModel(m.id),
         { surface: 'screen', tenantId },
       ).map((m) => ObjectRegistry.getClass(m.id)?.qualifiedName ?? m.id),
+      readOnlyModels: [...protectedModels],
       cookbookApp: {
         cookbook: {
           ...(engine?.cookbook() ?? host.cookbook),
@@ -2652,6 +2749,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
   return {
     runtime,
     handle,
+    recipeSurfaces,
     init: async () => {
       await ready();
     },
@@ -3206,6 +3304,30 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 },
               };
             });
+            if (recipeSurfaces) {
+              const native = await recipeSurfaces.mcp({
+                tenantId: principal.tenantId!,
+                actor: {
+                  id: principal.id!,
+                  type: principal.kind === 'agent' ? 'agent' : 'user',
+                },
+                permissions: [...scope],
+              });
+              for (const operation of native.tools) {
+                const slug = native.toolScopes[operation.name]?.[0];
+                if (
+                  !slug ||
+                  workflows.some((tool) => tool.name === operation.name)
+                )
+                  continue;
+                if (
+                  binding &&
+                  !binding.turn.extraTools.some((tool) => tool.slug === slug)
+                )
+                  continue;
+                workflows.push(toMcpWorkflowTool(operation));
+              }
+            }
             if (
               (!pluginDelegated || scope.has('app.approvals')) &&
               (!binding ||
@@ -3293,7 +3415,8 @@ export async function loadCookbookModelPage({
   type MessageSnapshot = { messages: Record<string, string> };
   const session = locals as SmrtRuntimeLocals & { i18n?: MessageSnapshot };
   if (!session.user) redirect(303, '/setup');
-  const { cookbookApp, i18n } = (await parent()) as {
+  const { cookbookApp, i18n, readOnlyModels } = (await parent()) as {
+    readOnlyModels?: string[];
     cookbookApp?: CookbookAppData;
     i18n?: MessageSnapshot;
   };
@@ -3344,6 +3467,9 @@ export async function loadCookbookModelPage({
         'This page is not enabled.',
     );
   return {
+    readOnly: (readOnlyModels ?? []).includes(
+      ObjectRegistry.getClass(entry.model.id)?.qualifiedName ?? entry.model.id,
+    ),
     recordId: url?.searchParams.get('record') ?? null,
     referenceHrefs: Object.fromEntries(
       [...shell.entries.values()]

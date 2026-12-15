@@ -11,9 +11,26 @@ import { notifyRuntimeExposureChanged } from '@happyvertical/smrt-core/runtime-e
 import type { InferenceEngineId } from '@happyvertical/smrt-inference/server';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import type { NativeRecipeApproval } from './native-recipes.js';
 
 const TABLE = '_smrt_cookbook_host';
 const AUDIT = '_smrt_cookbook_host_audit';
+
+type SavedCookbookState = EngineState & {
+  nativeApproval?: NativeRecipeApproval;
+};
+
+function nativeRecipeIds(
+  catalog: CookbookToolOptions['catalog'],
+  cookbook: Cookbook,
+) {
+  return catalog.recipes
+    .filter(
+      (recipe) => recipe.relationships && cookbook.recipes.includes(recipe.id),
+    )
+    .map((recipe) => recipe.id)
+    .sort();
+}
 
 /** Host system schema only; application models still require ordinary migrations. */
 export async function createCookbookHostState(
@@ -50,7 +67,9 @@ export async function createCookbookHostState(
         )
       ).rows[0];
       if (!row) throw new Error('Cookbook state unavailable');
-      const saved = JSON.parse(String(row.state)) as EngineState;
+      const { nativeApproval: _approval, ...saved } = JSON.parse(
+        String(row.state),
+      ) as SavedCookbookState;
       if (
         JSON.stringify(engines.get(tenantId)?.state()) !== JSON.stringify(saved)
       ) {
@@ -63,8 +82,76 @@ export async function createCookbookHostState(
       throw error;
     }
   }
+  async function readState(tenantId: string, executor = db) {
+    const row = (
+      await executor.query(
+        `SELECT state FROM ${TABLE} WHERE tenant_id = ? AND user_id = ''`,
+        tenantId,
+      )
+    ).rows[0];
+    if (!row) return null;
+    const raw = String(row.state);
+    return { raw, state: JSON.parse(raw) as SavedCookbookState };
+  }
+
   return {
     refresh,
+    async nativeState(tenantId: string, executor?: DatabaseInterface) {
+      const row = await readState(tenantId, executor);
+      if (!row) return null;
+      const engine = createCookbookEngine({
+        catalog,
+        state: row.state,
+      }).state();
+      return {
+        cookbook: engine.cookbook,
+        revision: engine.revision,
+        approval: row.state.nativeApproval,
+      };
+    },
+    async saveNativeApproval(
+      tenantId: string,
+      event: { actor: string; revision: number; expectedId: string | null },
+      approval: NativeRecipeApproval | null,
+      authorize: (tx: DatabaseInterface) => Promise<boolean>,
+    ) {
+      if (!db.transaction)
+        throw new Error('Native recipe approval requires SQLite transactions');
+      const saved = await db.transaction(async (tx) => {
+        if (!(await authorize(tx))) return false;
+        const found = await readState(tenantId, tx);
+        if (
+          !found ||
+          found.state.revision !== event.revision ||
+          (found.state.nativeApproval?.id ?? null) !== event.expectedId
+        )
+          return false;
+        const updated = { ...found.state };
+        if (approval) updated.nativeApproval = approval;
+        else delete updated.nativeApproval;
+        const changed = await tx.query(
+          `UPDATE ${TABLE} SET state = ? WHERE tenant_id = ? AND user_id = '' AND state = ? RETURNING tenant_id`,
+          JSON.stringify(updated),
+          tenantId,
+          found.raw,
+        );
+        if (changed.rows.length !== 1) return false;
+        await audit(
+          {
+            tool: 'cookbook.native-recipes',
+            actor: event.actor,
+            revision: event.revision,
+            outcome: approval ? 'approved' : 'revoked',
+            approvalId: approval?.id ?? event.expectedId,
+          },
+          tenantId,
+          tx,
+        );
+        return true;
+      });
+      if (saved) notifyRuntimeExposureChanged();
+      return saved;
+    },
     async enabledModelUnion(
       historyFor?: (tenantId: string) => Promise<Cookbook | undefined>,
     ) {
@@ -156,9 +243,17 @@ export async function createCookbookHostState(
           ) !== JSON.stringify(change.before)
         )
           throw new Error('Cookbook changed; refresh and try again');
+        const prior = JSON.parse(raw) as SavedCookbookState;
+        const keepApproval =
+          JSON.stringify(nativeRecipeIds(catalog, change.before.cookbook)) ===
+          JSON.stringify(nativeRecipeIds(catalog, change.after.cookbook));
+        const next =
+          keepApproval && prior.nativeApproval
+            ? { ...change.after, nativeApproval: prior.nativeApproval }
+            : change.after;
         const changed = await tx.query(
           `UPDATE ${TABLE} SET state = ? WHERE tenant_id = ? AND user_id = '' AND state = ? RETURNING tenant_id`,
-          JSON.stringify(change.after),
+          JSON.stringify(next),
           tenantId,
           raw,
         );

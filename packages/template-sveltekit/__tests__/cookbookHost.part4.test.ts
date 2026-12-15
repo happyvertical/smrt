@@ -16,11 +16,14 @@ import {
 import { Customer } from '@happyvertical/smrt-commerce';
 import { field, ObjectRegistry, smrt } from '@happyvertical/smrt-core';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
+import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
 import {
   getTestDatabase,
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
+import { LanguagesSettingsRecipe } from '@happyvertical/smrt-languages';
+import { languageSettingsRecipeSurface } from '@happyvertical/smrt-languages/switching';
 import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import {
   disableTenancy,
@@ -1511,4 +1514,271 @@ describe('onboarding over real cookbook tools and owner ledger', () => {
       'host.customers',
     ]);
   });
+});
+
+it('persists owner-confirmed native recipes and excludes protected generic model transports', async () => {
+  const runtime = host.runtime;
+  const raw = new APIGenerator(
+    { basePath: '/api', authMiddleware: () => async (req) => req },
+    { db, tenantId },
+  ).generateHandler();
+  expect(
+    (await request(event('/api/customers'), (e) => raw(e.request))).status,
+  ).toBe(200);
+  const local = runtime.localRuntime.bind(runtime);
+  runtime.localRuntime = async () =>
+    ({
+      ...(await local()),
+      restoreSession: async (key) =>
+        key === 'verified-owner-session'
+          ? {
+              user: owner,
+              tenantId,
+              parent: null,
+              permissionCeiling: null,
+              authMethod: 'local-bootstrap',
+            }
+          : null,
+    }) as Awaited<ReturnType<typeof runtime.localRuntime>>;
+  await host.shutdown();
+
+  const definition = languageSettingsRecipeSurface({ catalogs: [] });
+  const registration = await definition.create(
+    {
+      database: async () => db,
+      secretMasterKey: async () => null,
+    },
+    { permit: () => false },
+  );
+  const declared = LanguagesSettingsRecipe.relationships.offers[0];
+  const recipe = {
+    id: definition.recipeId,
+    label: 'Language settings',
+    models: [
+      '@happyvertical/smrt-languages:LanguagePreferences',
+      '@happyvertical/smrt-languages:LanguageOverride',
+    ],
+    nav: [],
+    requires: [],
+    relationshipPackage: '@happyvertical/smrt-languages',
+    relationships: LanguagesSettingsRecipe.relationships,
+  };
+  const nativeCatalog = {
+    ...catalog,
+    recipes: [...catalog.recipes, recipe],
+    models: [
+      ...catalog.models,
+      ...recipe.models.map((id) => ({
+        id,
+        name: id.split(':')[1],
+        packageId: 'languages',
+        exposed: !id.endsWith(':LanguageOverride'),
+      })),
+    ],
+  };
+  const nativeCookbook = {
+    ...cookbook,
+    recipes: [...cookbook.recipes, recipe.id],
+  };
+  const configure = (version: string) =>
+    createCookbookHost({
+      runtime,
+      cli,
+      app: { catalog: nativeCatalog, cookbook: nativeCookbook },
+      nativeRecipes: {
+        providers: [
+          {
+            packageName: recipe.relationshipPackage,
+            packageVersion: version,
+            offerId: declared.id,
+            contractId: declared.interface,
+            contractVersion: declared.version,
+            operations: ['get'],
+            surface: definition,
+            registration,
+          },
+        ],
+        installed: [
+          {
+            packageName: recipe.relationshipPackage,
+            packageVersion: version,
+            recipes: [recipe],
+            offers: [
+              {
+                recipeId: recipe.id,
+                offerId: declared.id,
+                interface: declared.interface,
+                version: declared.version,
+                surface: registration,
+              },
+            ],
+          },
+        ],
+        readOnlyModels: [CUSTOMER, PROFILE],
+        references: {
+          [CUSTOMER]: {
+            labelField: 'paymentTerms',
+            permission: 'customers.read',
+            readFields: ['status'],
+          },
+        },
+      },
+    });
+  host = configure('1.0.0');
+  await (
+    await RolePermissionCollection.create({ db })
+  ).seedNewCatalogPermissions();
+  permissions = [
+    ...(
+      await (
+        await PermissionResolver.create({ db })
+      ).resolvePermissions(owner.id, tenantId)
+    ).permissions,
+  ];
+  await host.init();
+  const state = await createCookbookHostState(
+    db,
+    nativeCatalog,
+    nativeCookbook,
+  );
+  await state.refresh(tenantId);
+  await state.publishModels(tenantId, nativeCookbook, 1);
+
+  async function sessionRequest(
+    path: string,
+    method: string,
+    body: unknown,
+    handler: (event: RequestEvent) => unknown,
+  ) {
+    const e = event(path, method, body);
+    e.locals = { ...e.locals, principalKind: 'human' };
+    e.cookies = {
+      get: () => 'verified-owner-session',
+    } as RequestEvent['cookies'];
+    e.params.path = e.url.pathname.replace('/api/recipes/', '');
+    return request(e, handler);
+  }
+
+  const approve = (body: unknown) =>
+    sessionRequest('/api/recipes/approval', 'POST', body, (e) =>
+      host.recipeSurfaces?.approval(e),
+    );
+  const rest = () =>
+    sessionRequest('/api/recipes/language-settings', 'GET', undefined, (e) =>
+      host.recipeSurfaces?.rest(e),
+    );
+  expect((await rest()).status).toBe(404);
+  expect(
+    isRuntimeModelEnabled('@happyvertical/smrt-languages:LanguageOverride', {
+      surface: 'screen',
+      tenantId,
+    }),
+  ).toBe(false);
+  await db.query(
+    'ALTER TABLE _smrt_language_overrides RENAME TO _smrt_language_overrides_test_hold',
+  );
+  const missing = await approve({ action: 'preview' });
+  expect(missing.status).toBe(422);
+  expect((await missing.json()).diagnostics).toMatchObject([
+    { code: 'recipe_storage_unavailable' },
+  ]);
+  await db.query(
+    'ALTER TABLE _smrt_language_overrides_test_hold RENAME TO _smrt_language_overrides',
+  );
+  const review = await approve({ action: 'preview' });
+  const preview = await review.json();
+  expect(review.status, JSON.stringify(preview)).toBe(200);
+  expect(preview.approval.operations).toMatchObject([
+    { recipeId: recipe.id, operations: ['get'] },
+  ]);
+  expect(
+    (
+      await approve({
+        action: 'approve',
+        revision: preview.revision,
+        digest: 'different',
+      })
+    ).status,
+  ).toBe(409);
+  const decision = await approve({
+    action: 'approve',
+    revision: preview.revision,
+    digest: preview.digest,
+  });
+  expect(decision.status).toBe(200);
+  const active = (await decision.json()).active;
+  expect((await rest()).status).toBe(200);
+  const native = host.recipeSurfaces;
+  if (!native) throw new Error('Expected native recipe surface');
+  const denied = await native.allowed({
+    user: owner,
+    principalKind: 'human',
+    tenantId,
+    permissions: [],
+  });
+  expect(denied[recipe.id] ?? []).toEqual([]);
+  expect(
+    await native.allowed({
+      user: owner,
+      principalKind: 'human',
+      tenantId: randomUUID(),
+      permissions,
+    }),
+  ).toEqual({});
+
+  for (const [method, path, body] of [
+    ['GET', '/api/customers', undefined],
+    ['GET', '/api/profiles', undefined],
+    ['GET', '/api/customers/fixture-row/custom', undefined],
+    ['POST', '/api/customers', { profileId: owner.profileId }],
+    ['PUT', '/api/customers/fixture-row', { profileId: owner.profileId }],
+    ['DELETE', '/api/customers/fixture-row', undefined],
+  ] as const)
+    expect(
+      (await request(event(path, method, body), (e) => raw(e.request))).status,
+    ).toBe(404);
+  for (const surface of ['cli', 'assistant', 'mcp'] as const)
+    expect(isRuntimeModelEnabled(CUSTOMER, { surface, tenantId })).toBe(false);
+  expect(
+    isRuntimeModelEnabled('@fixture/host:Profile', {
+      surface: 'rest',
+      tenantId,
+    }),
+  ).toBe(false);
+  const registered = await withTenant({ tenantId }, async () =>
+    (await ObjectRegistry.getCollection(CUSTOMER, { db })).create({
+      profileId: owner.profileId,
+      paymentTerms: 'Net 30',
+      notes: 'Private details',
+    }),
+  );
+  runtime.getCollection = (name) => ObjectRegistry.getCollection(name, { db });
+  const refs = await native.modelRows(CUSTOMER, {
+    user: owner,
+    principalKind: 'human',
+    tenantId,
+    permissions: ['customers.read'],
+  });
+  expect(refs).toEqual([
+    { id: registered.id, paymentTerms: 'Net 30', status: 'active' },
+  ]);
+  const listed = (await mcp()).body.result.tools as { name: string }[];
+  expect(listed.some(({ name }) => name === 'language_settings_get')).toBe(
+    true,
+  );
+  expect(listed.some(({ name }) => name.startsWith('customer_'))).toBe(false);
+
+  await state.refresh(tenantId);
+  await state.publishModels(
+    tenantId,
+    { ...nativeCookbook, features: [CUSTOMER] },
+    preview.revision + 1,
+  );
+  expect((await rest()).status).toBe(200);
+  await host.shutdown();
+  host = configure('1.0.1');
+  await host.init();
+  expect((await rest()).status).toBe(200);
+  expect((await approve({ action: 'revoke', id: active.id })).status).toBe(200);
+  expect((await rest()).status).toBe(404);
 });
