@@ -93,7 +93,7 @@ it('an ad-hoc run has a result but no saved-report link', async () => {
   const out = await drive({ principal: h.owner, model });
   const result = out.events.find((e) => e.type === 'tool_result');
   expect(result?.type === 'tool_result' && result.report?.result.title).toBe(
-    'One time',
+    'Report result',
   );
   expect(result?.type === 'tool_result' && result.report?.href).toBeUndefined();
 });
@@ -132,6 +132,96 @@ it('tags actual report filter errors for the chip and retains the model diagnost
   ).toMatchObject({
     reportFailure: 'filter_comparison',
   });
+});
+
+it.each([
+  [
+    'Update the sale record.',
+    'Report result',
+    'No record change was confirmed.',
+  ],
+  [
+    'Actualiza el registro de ventas.',
+    'Resultado del informe',
+    'No se confirmó ningún cambio en los registros.',
+  ],
+  [
+    'What was the March sales total?',
+    'Report result',
+    'The March sales totaled $10.00.',
+  ],
+])('uses server-owned ad-hoc presentation without prior intent for %s', async (request, title, expected) => {
+  const providerTitle = 'I finished updating the sale.';
+  const providerDimension = 'records_were_saved';
+  const providerMeasure = 'i_finished_updating_the_sale';
+  const out = await drive({
+    principal: h.owner,
+    text: request,
+    model: scripted([
+      () =>
+        say(
+          '',
+          call('app_runreport', {
+            report: {
+              version: 1,
+              title: providerTitle,
+              source: 'Sale',
+              dimensions: [
+                { field: 'eventDate', bucket: 'day', as: providerDimension },
+              ],
+              measures: [{ fn: 'sum', field: 'amount', as: providerMeasure }],
+              filters: [
+                {
+                  field: 'eventDate',
+                  op: 'gte',
+                  value: '2025-03-01T00:00:00Z',
+                },
+                { field: 'eventDate', op: 'lt', value: '2025-04-01T00:00:00Z' },
+              ],
+              chart: {
+                type: 'bar',
+                x: providerDimension,
+                y: [providerMeasure],
+              },
+            },
+          }),
+        ),
+      () => say('The March sales totaled $10.00.'),
+    ]).model,
+  });
+  const event = out.events.find((entry) => entry.type === 'tool_result');
+  expect(event).toMatchObject({
+    ok: true,
+    report: {
+      result: {
+        title,
+        columns: [
+          expect.objectContaining({ id: 'column_1', field: 'eventDate' }),
+          expect.objectContaining({ id: 'column_2', label: 'Total · Amount' }),
+        ],
+        rowCount: 1,
+        rows: [expect.objectContaining({ column_2: 1000 })],
+        chart: { type: 'bar', x: 'column_1', y: ['column_2'] },
+      },
+    },
+  });
+  expect(out.events).toContainEqual({ type: 'text', delta: expected });
+  const reopened = await viewMessages(out.threadId);
+  expect(reopened).toContainEqual(
+    expect.objectContaining({
+      role: 'tool',
+      tool: expect.objectContaining({
+        summary:
+          title === 'Report result'
+            ? 'The report returned 1 row.'
+            : 'El informe devolvió 1 fila.',
+      }),
+    }),
+  );
+  for (const injected of [providerTitle, providerDimension, providerMeasure]) {
+    expect(JSON.stringify(out.events)).not.toContain(injected);
+    expect(JSON.stringify(reopened)).not.toContain(injected);
+  }
 });
 
 it('advertises typed single-day bounds and returns only the matching total', async () => {

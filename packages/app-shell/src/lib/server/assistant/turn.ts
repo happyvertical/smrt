@@ -643,7 +643,6 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       let report = reportPresentation(call.name, response, ok);
       let reportSummary: string | undefined;
       if (
-        priorWriteRequest &&
         report &&
         !report.href &&
         args.report &&
@@ -658,7 +657,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         const projection = publicAdHocReport(
           report.result,
           fields,
-          priorWriteRequest,
+          directWriteRequest ?? priorWriteRequest ?? 'en',
         );
         report = { result: projection.result };
         reportSummary = projection.summary;
