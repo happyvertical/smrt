@@ -1042,6 +1042,9 @@
       "@happyvertical/smrt-products/models": [
         "./packages/products/src/lib/models/index.ts"
       ],
+      "@happyvertical/smrt-products/stock-setup": [
+        "./packages/products/src/stock-setup.ts"
+      ],
       "@happyvertical/smrt-products/stores": [
         "./packages/products/src/lib/stores/index.ts"
       ],
