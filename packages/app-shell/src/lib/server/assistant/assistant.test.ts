@@ -797,6 +797,48 @@ describe('bounded replies and trusted operation results', () => {
       'I updated the record.',
       'No record change was confirmed.',
     ],
+    ['Update the record.', 'I updated it.', 'No record change was confirmed.'],
+    [
+      'Update the record.',
+      'Done — I updated the title.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Update the record.',
+      'I changed its title.',
+      'No record change was confirmed.',
+    ],
+    ['Update the record.', 'All set.', 'No record change was confirmed.'],
+    [
+      'Actualiza el registro.',
+      'Actualicé el registro.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Agrega el documento.',
+      'Agregué un documento.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Modifica la nota.',
+      'Modifiqué la nota.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Reemplaza el valor.',
+      'Reemplacé el valor.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'When was the record changed?',
+      'Done — I updated it.',
+      'No record change was confirmed.',
+    ],
+    [
+      '¿Cuándo cambió el registro?',
+      'Lo actualicé.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
   ])('does not turn a successful lookup into a write receipt for %s (%s)', async (request, claim, notice) => {
     const host = await getHost();
     const record = await host.create(hostOwner(host), 'ReceiptCheck', {
@@ -810,10 +852,17 @@ describe('bounded replies and trusted operation results', () => {
         () => say(claim),
       ]).model,
     });
-    expect(
-      out.events.find((event) => event.type === 'tool_result'),
-    ).toMatchObject({ ok: true });
+    expect(out.events.filter((event) => event.type === 'tool_result')).toEqual([
+      expect.objectContaining({ name: 'receiptcheck_get', ok: true }),
+    ]);
     expect(out.events).toContainEqual({ type: 'text', delta: notice });
+    expect(out.events).not.toContainEqual({ type: 'text', delta: claim });
+    expect(await viewMessages(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: notice }),
+    );
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      claim,
+    );
     expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
   });
 

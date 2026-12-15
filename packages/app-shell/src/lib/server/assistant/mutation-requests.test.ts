@@ -8,6 +8,8 @@ it.each([
   ['QA_CONTROL_NOOP Please add a new record.', 'en'],
   ['¿Podrías eliminar el registro?', 'es'],
   ['Por favor, añade un registro.', 'es'],
+  ['¿Puedes registrar cuánto vendimos en marzo?', null],
+  ['¿Puedes registrar un pago en la factura?', 'es'],
   ['How do I add a record?', null],
   ['Could you show me how to add a record?', null],
   ['What are the customer fields?', null],

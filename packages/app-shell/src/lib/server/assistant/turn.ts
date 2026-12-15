@@ -833,17 +833,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     // A generated record tool's preamble is not a receipt. Preserve only
     // the existing builder narration, whose changes still wait for review.
     const noAppTools = !kept.length && !anyToolRan;
-    const completionClaim = completedWriteClaim(
-      safeAnswer,
-      !appLookupSucceeded || mutationRequest !== null,
-    );
-    // A successful read can ground prose even when the request resembles a
-    // command. A read cannot confirm a write or resolve an ambiguous search.
+    // A lookup helps identify the record but cannot confirm a requested write.
     const unconfirmedWrite =
-      mutationRequest &&
-      (completionClaim || !appLookupSucceeded || needsRecordDetail)
-        ? mutationRequest
-        : completionClaim;
+      mutationRequest ?? completedWriteClaim(safeAnswer, !appLookupSucceeded);
     const content = kept.length
       ? !unconfirmedWrite &&
         kept.every(({ name }) => STRUCTURAL_TOOLS.has(name))

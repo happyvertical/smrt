@@ -23,11 +23,13 @@ function atSentenceStart(pattern: string) {
 
 const EN_OBJECT = '(?:a|an|the|your|this|that)';
 const ES_OBJECT = '(?:un|una|el|la|tu|su)';
+const COMPLETION_PREFACE = '(?:(?:done|listo|hecho)\\s*[,–—:-]\\s*)?';
+const ES_PAST = `(?:he ${ES_COMPLETED}(?:ado|ido)|${ES_COMPLETED}(?:e|i)|actualice|agregue|modifique|reemplace)`;
 const CLAIM_EN = atSentenceStart(
-  `(?:(?:i(?: have|'ve)?|we(?: have|'ve)?) )?(?:successfully )?${EN_COMPLETED} ${EN_OBJECT}\\b`,
+  `${COMPLETION_PREFACE}(?:(?:i(?: have|['’]ve)?|we(?: have|['’]ve)?) )?(?:successfully )?${EN_COMPLETED} (?:${EN_OBJECT}|it|its|them|their)\\b`,
 );
 const CLAIM_ES = atSentenceStart(
-  `(?:yo )?(?:he ${ES_COMPLETED}(?:ado|ido)|${ES_COMPLETED}(?:e|i)) ${ES_OBJECT}\\b`,
+  `${COMPLETION_PREFACE}(?:yo )?(?:${ES_PAST} ${ES_OBJECT}|(?:lo|la|los|las) ${ES_PAST})\\b`,
 );
 const PASSIVE_EN = atSentenceStart(
   `${EN_OBJECT} [^.!?\\n]{1,80}? (?:was|has been) (?:successfully )?${EN_COMPLETED}\\b`,
@@ -65,6 +67,14 @@ export function directMutationLanguage(text: string): RequestLanguage | null {
   const prompt = unquoted(text);
   if (
     /^(?:how\b|what\b|which\b|why\b|show me how\b|explain\b|[¿]?como\b|[¿]?que\b|explica\b)/.test(
+      prompt,
+    )
+  )
+    return null;
+  // An indirect question asking for a quantity can be phrased as “registrar
+  // cuánto …”. Keep the exception to a single interrogative clause.
+  if (
+    /^¿?(?:puedes|podrias|puede|podria) registrar cuant[oa]s?\b[^.!?;]+\?$/.test(
       prompt,
     )
   )
