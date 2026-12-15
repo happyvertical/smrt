@@ -20,7 +20,10 @@ import {
   createRecipeSurfaceMount,
   type RecipeSurfaceProvider,
 } from './sveltekit/recipe-surfaces.js';
-import type { RecipeSurfaceComposition } from './sveltekit/recipe-transactions.js';
+import {
+  type RecipeSurfaceComposition,
+  recipeTransactionDelegations,
+} from './sveltekit/recipe-transactions.js';
 
 const tenantId = 'tenant-a';
 const sourceId = 'fixture.source';
@@ -100,7 +103,7 @@ async function fixture(
     phase: 'transaction',
     binding: 'journal',
     operation: 'record',
-    implementation: 'recordPublication',
+    implementation: 'publish',
   } as const;
   const source: EngineRecipe = {
     id: sourceId,
@@ -127,6 +130,7 @@ async function fixture(
           operations: ['record'],
         },
       ],
+      emits: [{ event, phase: 'transaction' }],
       triggers: [trigger],
     },
   };
@@ -259,7 +263,7 @@ async function fixture(
           },
         ],
         ...(index === 0 && {
-          events: [{ recipeId: recipe.id, event }],
+          events: [{ recipeId: recipe.id, event, phase: 'transaction' }],
           triggers: [{ recipeId: recipe.id, ...trigger }],
         }),
       };
@@ -281,14 +285,7 @@ async function fixture(
   assert(resolved.ok, resolved.ok ? '' : JSON.stringify(resolved.diagnostics));
   let composition: RecipeSurfaceComposition = {
     relationships: { ...relationships, selections: resolved.plan.selections },
-    delegations: [
-      {
-        recipeId: sourceId,
-        sourceOperation: 'publish',
-        bindingId: 'journal',
-        operation: 'record',
-      },
-    ],
+    delegations: recipeTransactionDelegations(resolved.plan),
   };
   const approved = [
     {
@@ -423,6 +420,19 @@ it('refuses foreign, duplicate, or legacy-conflicting effects', async () => {
     code: 'forbidden',
   });
   expect(await duplicate.writes()).toEqual([]);
+
+  const unauthored = await fixture();
+  unauthored.setComposition((state) => ({
+    ...state,
+    delegations: state.delegations.map((grant) => ({
+      ...grant,
+      effect: '@test/target:different',
+    })),
+  }));
+  await expect(unauthored.publish()).rejects.toMatchObject({
+    code: 'forbidden',
+  });
+  expect(await unauthored.writes()).toEqual([]);
 
   const legacy = await fixture();
   legacy.setComposition((state) => ({

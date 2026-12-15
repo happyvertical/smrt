@@ -83,10 +83,11 @@ export {
   type RecipeSurfaceProvider,
   type RecipeSurfaceRequestEvent,
 } from './recipe-surfaces.js';
-export type {
-  RecipeSurfaceComposition,
-  RecipeSurfaceCompositionFor,
-  RecipeSurfaceDelegation,
+export {
+  type RecipeSurfaceComposition,
+  type RecipeSurfaceCompositionFor,
+  type RecipeSurfaceDelegation,
+  recipeTransactionDelegations,
 } from './recipe-transactions.js';
 export { createSignOutHandler } from './sign-out.js';
 export {

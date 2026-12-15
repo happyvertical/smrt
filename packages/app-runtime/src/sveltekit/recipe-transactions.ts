@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
+  type RecipeRelationshipPlan,
   type RecipeRelationshipSelection,
   type ResolvedRecipeOffer,
   resolveRecipeRelationships,
@@ -23,8 +24,62 @@ type RunScoped = NonNullable<OperationSurfaceOptions<string>['runScoped']>;
 export interface RecipeSurfaceDelegation {
   recipeId: string;
   sourceOperation: string;
+  event: string;
+  effect: string;
+  phase: 'transaction';
   bindingId: string;
   operation: string;
+}
+
+/** The transaction delegations an owner can approve from a verified plan. */
+export function recipeTransactionDelegations(
+  plan: RecipeRelationshipPlan,
+): RecipeSurfaceDelegation[] {
+  return plan.triggers.flatMap(({ recipeId, packageName, trigger }) => {
+    if (trigger.phase !== 'transaction') return [];
+    const publishesOperation = plan.offers.some(
+      ({ identity, operations }) =>
+        identity.recipeId === recipeId &&
+        identity.packageName === packageName &&
+        Object.values(operations).includes(trigger.implementation),
+    );
+    const binding = plan.bindings.find(
+      ({ consumer, binding }) =>
+        consumer.id === recipeId && binding.id === trigger.binding,
+    );
+    if (
+      !publishesOperation ||
+      !binding ||
+      !Object.hasOwn(binding.operations, trigger.operation)
+    )
+      return [];
+    return [
+      {
+        recipeId,
+        sourceOperation: trigger.implementation,
+        event: trigger.event,
+        effect: trigger.effect,
+        phase: trigger.phase,
+        bindingId: trigger.binding,
+        operation: trigger.operation,
+      },
+    ];
+  });
+}
+
+function sameDelegation(
+  left: RecipeSurfaceDelegation,
+  right: RecipeSurfaceDelegation,
+): boolean {
+  return (
+    left.recipeId === right.recipeId &&
+    left.sourceOperation === right.sourceOperation &&
+    left.event === right.event &&
+    left.effect === right.effect &&
+    left.phase === right.phase &&
+    left.bindingId === right.bindingId &&
+    left.operation === right.operation
+  );
 }
 
 /** Trusted inputs loaded from the tenant's saved definition and installed registry. */
@@ -131,9 +186,14 @@ export function createRecipeTransactionHost(options: {
     )
       throw forbidden();
 
+    const proposed = recipeTransactionDelegations(resolved.plan);
     const ports = new Map<
       string,
-      { provider: RecipeSurfaceProvider; name: string }
+      {
+        provider: RecipeSurfaceProvider;
+        name: string;
+        grant: RecipeSurfaceDelegation;
+      }
     >();
     for (const entry of delegations) {
       if (
@@ -152,7 +212,8 @@ export function createRecipeTransactionHost(options: {
         bindings.length !== 1 ||
         binding.provider.identity.recipeId === source.surface.recipeId ||
         !Object.hasOwn(binding.operations, entry.operation) ||
-        ports.has(key)
+        ports.has(key) ||
+        !proposed.some((candidate) => sameDelegation(candidate, entry))
       )
         throw forbidden();
       const name = binding.operations[entry.operation];
@@ -163,7 +224,7 @@ export function createRecipeTransactionHost(options: {
         !target.operations.includes(name)
       )
         throw forbidden();
-      ports.set(key, { provider: target, name });
+      ports.set(key, { provider: target, name, grant: { ...entry } });
     }
     return ports;
   }
@@ -188,7 +249,8 @@ export function createRecipeTransactionHost(options: {
           const actual = live.get(key);
           return (
             actual?.provider !== expected.provider ||
-            actual.name !== expected.name
+            actual.name !== expected.name ||
+            !sameDelegation(actual.grant, expected.grant)
           );
         })
       )

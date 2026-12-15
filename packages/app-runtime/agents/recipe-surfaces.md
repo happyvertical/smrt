@@ -50,7 +50,10 @@ requires the transaction refuses when the host method is absent.
 The mount requires `compositionFor(tenantId, transaction)` and the exact
 installed registry object as each provider's `registration`. Load the saved
 cookbook, its approved relationship selections, and the approved delegations
-for each source operation. The native resolver checks the installed package
+for each source operation. Use `recipeTransactionDelegations(plan)` to derive
+the available transaction choices from verified events, effects, published
+source operations, and the selected binding. Persist the owner-approved
+subset, including each event, effect, and phase. The native resolver checks the installed package
 contracts and any enabled legacy effects again inside the transaction.
 `approvalFor` receives that same handle for the source grant check. A sibling
 needs the caller's held operation permission and a matching delegation. The
@@ -63,3 +66,7 @@ siblings sequentially. Siblings cannot start a compound operation, and the
 transaction port expires when the package callback finishes. The existing
 `around` hook still receives redacted calls for audit. It has no role in
 transaction ownership or durable replay receipts.
+
+Native providers can share path prefixes and CLI groups when the complete
+route or command differs. Duplicate complete REST, CLI, or MCP addresses
+fail at mount construction.

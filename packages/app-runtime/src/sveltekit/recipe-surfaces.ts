@@ -206,6 +206,32 @@ const reply = (code: string, message: string, status: number) =>
     { status, headers: { 'cache-control': 'no-store' } },
   );
 
+const routeParts = (path: string) => path.split('/').filter(Boolean);
+
+function assertDistinctTransports(
+  surfaces: readonly RecipeSurfaceDefinition[],
+): void {
+  const seen = new Set<string>();
+  for (const { operations } of surfaces) {
+    for (const operation of operations) {
+      const keys = [
+        JSON.stringify([
+          'rest',
+          operation.http.method,
+          ...routeParts(operation.http.path),
+        ]),
+        JSON.stringify(['cli', ...operation.cli.command]),
+        JSON.stringify(['mcp', operation.tool]),
+      ];
+      for (const key of keys) {
+        if (seen.has(key))
+          throw new TypeError('Duplicate recipe operation transport.');
+        seen.add(key);
+      }
+    }
+  }
+}
+
 export function createRecipeSurfaceMount(
   runtime: Pick<SmrtSvelteKitRuntime, 'databaseConfig' | 'secretMasterKey'>,
   options: RecipeSurfaceMountOptions,
@@ -236,6 +262,7 @@ export function createRecipeSurfaceMount(
   }
   const surfaces =
     options.surfaces ?? [...providers.values()].map(({ surface }) => surface);
+  if (options.providers) assertDistinctTransports(surfaces);
   // At creation, so the runtime's startup sees the slugs: the local owner
   // gains them. Registration describes a permission and grants nothing.
   registerPermissionDefinitions(
@@ -441,13 +468,17 @@ export function createRecipeSurfaceMount(
     },
 
     async rest({ request, url, params, locals }) {
-      const parts = (value: string) => value.split('/').filter(Boolean);
-      const path = parts(params.path ?? '');
+      const path = routeParts(params.path ?? '');
+      const route = path.join('/');
       const principal = sessionPrincipal(locals);
       const definition = (await active(principal)).find((surface) =>
-        surface.operations.some(
-          (operation) => parts(operation.http.path)[0] === path[0],
-        ),
+        surface.operations.some((operation) => {
+          const matched = routeParts(operation.http.path);
+          return options.providers
+            ? operation.http.method === request.method &&
+                matched.join('/') === route
+            : matched[0] === path[0];
+        }),
       );
       if (!definition) return reply('not_found', 'Not found.', 404);
       const origin = request.headers.get('origin');
@@ -464,7 +495,7 @@ export function createRecipeSurfaceMount(
         return reply('unavailable', 'This is not available.', 503);
       }
       return surface.rest(request, {
-        path: `/${path.join('/')}`,
+        path: `/${route}`,
         context: principal && contextOf(principal),
       });
     },
@@ -546,7 +577,11 @@ export function createRecipeSurfaceMount(
       const principal = snapshotPrincipal(caller);
       const [group, ...rest] = argv;
       const definition = (await active(principal)).find((surface) =>
-        surface.operations.some((entry) => entry.cli.command[0] === group),
+        surface.operations.some(
+          ({ cli }) =>
+            cli.command[0] === group &&
+            (!options.providers || cli.command[1] === rest[0]),
+        ),
       );
       if (!definition) throw new TypeError('Unknown command.');
       const { operation, input } = await parseOperationCommand(
