@@ -62,6 +62,37 @@ describe('SmrtRecipe scanning (#3590)', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('serializes an emits-only recipe with its original package and phase', async () => {
+    write('package.json', JSON.stringify({ name: '@test/orders' }));
+    write(
+      'src/recipes.ts',
+      `
+import { SmrtRecipe } from '${CORE}';
+import { Order } from './models/Order.js';
+export class Publishing extends SmrtRecipe {
+  static id = 'orders.publishing';
+  static label = 'Publishing';
+  static summary = 'Publish an order.';
+  static models = [Order];
+  static relationships = {
+    emits: [{ event: '@test/orders:posted', phase: 'transaction' }],
+  } as const;
+}`,
+    );
+    const { results, resolved } = await scan();
+    expect(messages(results)).toEqual([]);
+    const manifest = new ManifestAdapter().toManifest(resolved, {
+      packageName: '@test/orders',
+      recipes: results.recipes,
+    });
+    expect(JSON.parse(JSON.stringify(manifest)).recipes[0]).toMatchObject({
+      relationshipPackage: '@test/orders',
+      relationships: {
+        emits: [{ event: '@test/orders:posted', phase: 'transaction' }],
+      },
+    });
+  });
+
   it('round-trips literal relationship intent and source package provenance', async () => {
     write('package.json', JSON.stringify({ name: '@test/orders' }));
     write(
@@ -122,6 +153,18 @@ export class Links extends Recipe {
   });
 
   it.each([
+    [
+      'static relationships = { emits: [{ event: "@test/elsewhere:posted", phase: "transaction" }] };',
+      /event qualified by the declaring package/,
+    ],
+    [
+      'static relationships = { emits: [{ event: "@test/orders:posted", phase: "maybe" }] };',
+      /supported phase/,
+    ],
+    [
+      'static relationships = { emits: [{ event: "@test/orders:posted", phase: "transaction" }, { event: "@test/orders:posted", phase: "after-commit" }] };',
+      /repeats a source event/,
+    ],
     [
       'static relationships = relationshipConfig;',
       /static relationships.*literal/,

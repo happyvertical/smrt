@@ -281,11 +281,17 @@ export interface RecipeBindingSlot {
   operations: readonly string[];
 }
 
+/** A package-owned source event and the phase in which it can be handled. */
+export interface RecipeRelationshipEvent {
+  event: string;
+  phase: 'transaction' | 'after-commit';
+}
+
 export interface RecipeRelationshipTrigger {
   /** Registered package-qualified event and effect identities. */
   event: string;
   effect: string;
-  phase: 'transaction' | 'after-commit';
+  phase: RecipeRelationshipEvent['phase'];
   binding: string;
   operation: string;
   /** Stable package-local implementation registration id. */
@@ -295,6 +301,7 @@ export interface RecipeRelationshipTrigger {
 export interface RecipeRelationships {
   offers?: readonly RecipeInterfaceOffer[];
   bindings?: readonly RecipeBindingSlot[];
+  emits?: readonly RecipeRelationshipEvent[];
   triggers?: readonly RecipeRelationshipTrigger[];
 }
 

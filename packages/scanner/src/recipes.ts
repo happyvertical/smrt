@@ -1894,9 +1894,13 @@ export function resolveRecipes(
       | undefined;
     if (raw.relationships) {
       try {
+        const packageName = relationshipPackageOf(raw.filePath);
         relationship = {
-          relationships: readRecipeRelationships(raw.relationships.value),
-          relationshipPackage: relationshipPackageOf(raw.filePath),
+          relationships: readRecipeRelationships(
+            raw.relationships.value,
+            packageName,
+          ),
+          relationshipPackage: packageName,
         };
       } catch (error) {
         report(

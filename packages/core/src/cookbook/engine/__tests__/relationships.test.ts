@@ -20,6 +20,8 @@ const trigger: RecipeRelationshipTrigger = {
   implementation: 'recordEntry',
 };
 
+const sourceEvent = { event: trigger.event, phase: trigger.phase };
+
 const invoke = vi.fn(async () => ({ accepted: true }));
 const surface = createOperationSurface({
   operations: [
@@ -58,6 +60,7 @@ function fixture(required = true) {
           operations: ['record'],
         },
       ],
+      emits: [sourceEvent],
       triggers: [trigger],
     },
   };
@@ -81,7 +84,7 @@ function fixture(required = true) {
     packageName: '@test/consumer',
     packageVersion: '2.0.1',
     recipes: [consumer],
-    events: [{ recipeId: consumer.id, event: trigger.event }],
+    events: [{ recipeId: consumer.id, ...sourceEvent }],
     triggers: [{ recipeId: consumer.id, ...trigger }],
   } satisfies InstalledRecipeRelationships;
   const providerPackage = {
@@ -383,7 +386,171 @@ describe('cookbook executable recipe relationships', () => {
     );
   });
 
-  it('rejects missing or duplicate registrations and concurrent effect owners across phases', () => {
+  it('accepts an events-only recipe and refuses unverified installed emissions', () => {
+    const input = fixture();
+    const emitter: EngineRecipe = {
+      ...input.consumer,
+      relationships: { emits: [sourceEvent] },
+    };
+    const registered = { recipeId: emitter.id, ...sourceEvent };
+    const pkg = { ...input.consumerPackage, recipes: [emitter] };
+    const producer = {
+      ...input,
+      catalog: { ...input.catalog, recipes: [emitter, input.legacy] },
+      cookbook: { ...input.cookbook, recipes: [emitter.id, input.legacy.id] },
+    };
+    expect(codes({ ...producer, installed: [pkg] })).toEqual([]);
+    for (const badEvents of [
+      [],
+      [registered, registered],
+      [{ ...registered, phase: 'after-commit' as const }],
+    ]) {
+      expect(
+        codes({
+          ...producer,
+          installed: [{ ...pkg, events: badEvents }],
+        }),
+      ).toContain('unverified_recipe_event');
+    }
+    expect(
+      codes({
+        ...producer,
+        installed: [
+          {
+            ...pkg,
+            events: [
+              registered,
+              { ...registered, event: '@test/consumer:unknown' },
+            ],
+          },
+        ],
+      }),
+    ).toContain('undeclared_recipe_event');
+    expect(
+      codes({
+        ...producer,
+        installed: [
+          {
+            ...pkg,
+            events: [registered, { ...registered, recipeId: input.legacy.id }],
+          },
+        ],
+      }),
+    ).toContain('undeclared_recipe_event');
+
+    const duplicate: EngineRecipe = { ...emitter, id: 'consumer.duplicate' };
+    expect(
+      codes({
+        ...producer,
+        catalog: {
+          ...producer.catalog,
+          recipes: [...producer.catalog.recipes, duplicate],
+        },
+        cookbook: {
+          ...producer.cookbook,
+          recipes: [...producer.cookbook.recipes, duplicate.id],
+        },
+        installed: [
+          {
+            ...pkg,
+            recipes: [emitter, duplicate],
+            events: [registered, { ...registered, recipeId: duplicate.id }],
+          },
+        ],
+      }),
+    ).toContain('duplicate_recipe_event');
+  });
+
+  it('verifies an active event source independently of the consuming recipe package', () => {
+    const input = fixture();
+    const source = {
+      event: '@test/publisher:published',
+      phase: 'transaction',
+    } as const;
+    const publisher: EngineRecipe = {
+      ...input.legacy,
+      id: 'publisher.records',
+      relationshipPackage: '@test/publisher',
+      relationships: { emits: [source] },
+    };
+    const consumingTrigger = { ...trigger, ...source };
+    const consumer: EngineRecipe = {
+      ...input.consumer,
+      relationships: {
+        bindings: input.consumer.relationships?.bindings,
+        triggers: [consumingTrigger],
+      },
+    };
+    const publisherPackage = {
+      packageName: '@test/publisher',
+      packageVersion: '1.0.0',
+      recipes: [publisher],
+      events: [{ ...source, recipeId: publisher.id }],
+    };
+    const integration = {
+      ...input,
+      catalog: {
+        ...input.catalog,
+        recipes: [consumer, publisher, input.provider, input.legacy],
+      },
+      cookbook: {
+        ...input.cookbook,
+        recipes: [...input.cookbook.recipes, publisher.id],
+      },
+      installed: [
+        {
+          ...input.consumerPackage,
+          recipes: [consumer],
+          events: [],
+          triggers: [{ ...consumingTrigger, recipeId: consumer.id }],
+        },
+        input.providerPackage,
+        publisherPackage,
+      ],
+    };
+    expect(codes(integration)).toEqual([]);
+    expect(
+      codes({
+        ...integration,
+        cookbook: input.cookbook,
+      }),
+    ).toContain('unverified_recipe_trigger');
+  });
+
+  it('requires a trigger to name an active verified source and its exact phase', () => {
+    const input = fixture();
+    for (const [changed, diagnostic] of [
+      [{ ...trigger, phase: 'after-commit' }, 'recipe_trigger_phase_mismatch'],
+      [
+        { ...trigger, event: '@test/consumer:unknown' },
+        'unverified_recipe_trigger',
+      ],
+    ] as const) {
+      const consumer: EngineRecipe = {
+        ...input.consumer,
+        relationships: { ...input.consumer.relationships, triggers: [changed] },
+      };
+      expect(
+        codes({
+          ...input,
+          catalog: {
+            ...input.catalog,
+            recipes: [consumer, input.provider, input.legacy],
+          },
+          installed: [
+            {
+              ...input.consumerPackage,
+              recipes: [consumer],
+              triggers: [{ recipeId: consumer.id, ...changed }],
+            },
+            input.providerPackage,
+          ],
+        }),
+      ).toContain(diagnostic);
+    }
+  });
+
+  it('rejects missing or duplicate registrations and concurrent effect owners', () => {
     const input = fixture();
     expect(
       codes({
@@ -393,7 +560,7 @@ describe('cookbook executable recipe relationships', () => {
           input.providerPackage,
         ],
       }),
-    ).toContain('unverified_recipe_trigger');
+    ).toContain('unverified_recipe_event');
     const registered = input.consumerPackage.triggers[0];
     expect(
       codes({
@@ -407,11 +574,13 @@ describe('cookbook executable recipe relationships', () => {
     expect(codes({ ...input, legacyEffects: [trigger] })).toContain(
       'conflicting_recipe_effect',
     );
-    const later = { ...trigger, phase: 'after-commit' as const };
     const extra: EngineRecipe = {
       ...input.consumer,
       id: 'consumer.duplicate',
-      relationships: { ...input.consumer.relationships, triggers: [later] },
+      relationships: {
+        bindings: input.consumer.relationships?.bindings,
+        triggers: [trigger],
+      },
     };
     expect(
       codes({
@@ -428,7 +597,7 @@ describe('cookbook executable recipe relationships', () => {
           {
             ...input.consumerPackage,
             recipes: [input.consumer, extra],
-            triggers: [registered, { recipeId: extra.id, ...later }],
+            triggers: [registered, { recipeId: extra.id, ...trigger }],
           },
           input.providerPackage,
         ],

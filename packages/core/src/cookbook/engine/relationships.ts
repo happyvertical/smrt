@@ -2,6 +2,7 @@ import type {
   Cookbook,
   RecipeBindingSlot,
   RecipeInterfaceOffer,
+  RecipeRelationshipEvent,
   RecipeRelationshipTrigger,
 } from '@happyvertical/smrt-types';
 import type { OperationSurface } from '../../operation-surface.js';
@@ -23,7 +24,8 @@ export interface InstalledRecipeRelationships {
   /** The installed artifact's package manifest entries. */
   recipes: readonly EngineRecipe[];
   offers?: readonly RegisteredOffer[];
-  events?: readonly { recipeId: string; event: string }[];
+  /** Active package source registrations, including the actual execution phase. */
+  events?: readonly (RecipeRelationshipEvent & { recipeId: string })[];
   triggers?: readonly (RecipeRelationshipTrigger & { recipeId: string })[];
 }
 
@@ -216,6 +218,7 @@ export function resolveRecipeRelationships(input: {
   }
   const models = new Set(input.scope.modelIds);
   const verifiedPackages = new Map<string, InstalledRecipeRelationships>();
+  const events = new Map<string, RecipeRelationshipEvent>();
   const providers: ResolvedRecipeOffer[] = [];
   for (const recipe of executable) {
     const path = `recipes.${recipe.id}.relationships`;
@@ -242,6 +245,31 @@ export function resolveRecipeRelationships(input: {
       continue;
     }
     verifiedPackages.set(recipe.id, pkg);
+    const registrations =
+      pkg.events?.filter((entry) => entry.recipeId === recipe.id) ?? [];
+    for (const event of recipe.relationships?.emits ?? []) {
+      const matches = registrations.filter(
+        (entry) => entry.event === event.event,
+      );
+      if (
+        matches.length !== 1 ||
+        !equalData(matches[0], { ...event, recipeId: recipe.id })
+      ) {
+        fail(
+          'unverified_recipe_event',
+          `${path}.emits`,
+          'Source event needs one installed registration with the declared recipe and phase.',
+        );
+      } else if (events.has(event.event)) {
+        fail(
+          'duplicate_recipe_event',
+          `${path}.emits`,
+          'Another active recipe publishes this source event.',
+        );
+      } else {
+        events.set(event.event, event);
+      }
+    }
     const offers = [...(recipe.relationships?.offers ?? [])].sort((a, b) =>
       a.id.localeCompare(b.id),
     );
@@ -254,6 +282,24 @@ export function resolveRecipeRelationships(input: {
           `${path}.offers.${offer.id}`,
           'Offer needs one compatible registered operation surface.',
         );
+    }
+  }
+  for (const pkg of input.installed) {
+    for (const registration of pkg.events ?? []) {
+      const recipe = active.get(registration.recipeId);
+      if (!recipe) continue;
+      if (
+        verifiedPackages.get(recipe.id) !== pkg ||
+        !recipe.relationships?.emits?.some(
+          ({ event }) => event === registration.event,
+        )
+      ) {
+        fail(
+          'undeclared_recipe_event',
+          `recipes.${recipe.id}.relationships.emits`,
+          'Installed source registration needs an active declaration in its own package.',
+        );
+      }
     }
   }
   if (diagnostics.length) return { ok: false, diagnostics };
@@ -393,14 +439,7 @@ export function resolveRecipeRelationships(input: {
     for (const trigger of recipe.relationships?.triggers ?? []) {
       if (!resolved.has(fieldKey(recipe.id, trigger.binding))) continue;
       const path = `recipes.${recipe.id}.relationships.triggers.${trigger.implementation}`;
-      const eventOwners = packages.get(ownerOf(trigger.event)) ?? [];
-      const eventOwner = eventOwners[0];
-      const events =
-        eventOwner?.events?.filter(
-          (entry) =>
-            entry.event === trigger.event &&
-            verifiedPackages.get(entry.recipeId) === eventOwner,
-        ) ?? [];
+      const event = events.get(trigger.event);
       const matches =
         pkg?.triggers?.filter(
           (entry) =>
@@ -412,13 +451,20 @@ export function resolveRecipeRelationships(input: {
         !pkg ||
         matches.length !== 1 ||
         !equalData(matches[0], expected) ||
-        eventOwners.length !== 1 ||
-        events.length !== 1
+        !event
       ) {
         fail(
           'unverified_recipe_trigger',
           path,
           'Trigger needs a registered source event and one matching package implementation.',
+        );
+        continue;
+      }
+      if (trigger.phase !== event.phase) {
+        fail(
+          'recipe_trigger_phase_mismatch',
+          path,
+          'Trigger phase must match the verified source event phase.',
         );
         continue;
       }

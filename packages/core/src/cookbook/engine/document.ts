@@ -638,7 +638,10 @@ export function diagnose(
     if (!doc.recipes.includes(recipe.id) || recipe.relationships === undefined)
       continue;
     const path = `recipes.${recipe.id}.relationships`;
-    const issue = recipeRelationshipsIssue(recipe.relationships);
+    const issue = recipeRelationshipsIssue(
+      recipe.relationships,
+      recipe.relationshipPackage,
+    );
     if (issue || !recipe.relationshipPackage) {
       add(
         'error',

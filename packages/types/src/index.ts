@@ -165,6 +165,7 @@ export type {
   RecipeNavBadge,
   RecipeNavEntry,
   RecipeProvider,
+  RecipeRelationshipEvent,
   RecipeRelationships,
   RecipeRelationshipTrigger,
   RecipeRuntime,

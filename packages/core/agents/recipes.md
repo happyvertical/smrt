@@ -436,11 +436,17 @@ Use `requires` and `requiresAny` for recipe prerequisites.
 - A binding has a recipe-local `id`, a qualified `interface`, a list of
   accepted `versions`, an explicit `required` flag, and the interface
   `operations` it uses.
-- A trigger names a registered, package-qualified `event` and `effect`, its
+- An `emits` entry names a source `event` qualified by the declaring package
+  and the `phase` it supports. A source recipe may emit events without
+  offering or binding operations. Each active event has one declaring recipe
+  and one installed registration for that exact phase.
+- A trigger names a declared, registered `event` and a package-qualified
+  `effect`, its
   `phase` (`transaction` or `after-commit`), the target `binding` and
   `operation`, and a recipe-local `implementation` registration id. The
   declaring package owns the implementation. The phase is a requirement for
-  the eventual executor and has no effect on package dispatch by itself.
+  the eventual executor, must match the source's declared phase, and has no
+  effect on package dispatch by itself.
 
 Before activation, call `resolveRecipeRelationships` from
 `@happyvertical/smrt-core/cookbook/engine` with the active cookbook, its

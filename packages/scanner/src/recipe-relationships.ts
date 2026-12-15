@@ -52,18 +52,26 @@ function unique(values: readonly unknown[]): boolean {
 }
 
 /** Returns a diagnostic suitable for scan errors. */
-function recipeRelationshipsIssue(value: unknown): string | undefined {
-  if (!fields(value, [], ['offers', 'bindings', 'triggers'])) {
-    return 'relationships must declare offers, bindings or triggers';
+function phase(value: unknown): boolean {
+  return value === 'transaction' || value === 'after-commit';
+}
+
+function recipeRelationshipsIssue(
+  value: unknown,
+  packageName: string,
+): string | undefined {
+  if (!fields(value, [], ['offers', 'bindings', 'emits', 'triggers'])) {
+    return 'relationships must declare offers, bindings, emits or triggers';
   }
-  const { offers = [], bindings = [], triggers = [] } = value;
+  const { offers = [], bindings = [], emits = [], triggers = [] } = value;
   if (
     !Array.isArray(offers) ||
     !Array.isArray(bindings) ||
+    !Array.isArray(emits) ||
     !Array.isArray(triggers) ||
-    offers.length + bindings.length + triggers.length === 0
+    offers.length + bindings.length + emits.length + triggers.length === 0
   ) {
-    return 'relationships must contain at least one offer, binding or trigger';
+    return 'relationships must contain at least one offer, binding, source event or trigger';
   }
 
   const offerIds = new Set<string>();
@@ -113,6 +121,21 @@ function recipeRelationshipsIssue(value: unknown): string | undefined {
     operationsByBinding.set(binding.id, binding.operations);
   }
 
+  const events = new Set<string>();
+  for (const source of emits) {
+    if (
+      !fields(source, ['event', 'phase']) ||
+      !qualified(source.event) ||
+      !source.event.startsWith(`${packageName}:`) ||
+      !phase(source.phase)
+    ) {
+      return 'relationships.emits entries need an event qualified by the declaring package and a supported phase';
+    }
+    if (events.has(source.event))
+      return 'relationships.emits repeats a source event';
+    events.add(source.event);
+  }
+
   const effects = new Set<string>();
   const implementations = new Set<string>();
   for (const trigger of triggers) {
@@ -127,7 +150,7 @@ function recipeRelationshipsIssue(value: unknown): string | undefined {
       ]) ||
       !qualified(trigger.event) ||
       !qualified(trigger.effect) ||
-      (trigger.phase !== 'transaction' && trigger.phase !== 'after-commit') ||
+      !phase(trigger.phase) ||
       !identifier(trigger.binding) ||
       !identifier(trigger.operation) ||
       !operationsByBinding.get(trigger.binding)?.includes(trigger.operation) ||
@@ -146,8 +169,11 @@ function recipeRelationshipsIssue(value: unknown): string | undefined {
 }
 
 /** Return validated literal data, without interpreting any operation references. */
-export function readRecipeRelationships(value: unknown): RecipeRelationships {
-  const issue = recipeRelationshipsIssue(value);
+export function readRecipeRelationships(
+  value: unknown,
+  packageName: string,
+): RecipeRelationships {
+  const issue = recipeRelationshipsIssue(value, packageName);
   if (issue) throw new Error(issue);
   return value as RecipeRelationships;
 }
