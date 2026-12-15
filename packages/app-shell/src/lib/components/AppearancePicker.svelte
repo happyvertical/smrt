@@ -13,7 +13,10 @@ import {
   getThemeContext,
   getThemeOptions,
   resolvePalette,
+  ThemeThumbnail,
 } from '@happyvertical/smrt-ui/themes';
+import '@happyvertical/smrt-ui/themes/styles/fonts.css';
+import '@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css';
 import type { AccentSwatch } from '#lib/ui/accent.js';
 import { type ColorScheme, isAppearanceDensity } from '#lib/ui/theme.js';
 import { M as ShellM } from '../../i18n/messages.js';
@@ -99,31 +102,23 @@ const resolved = $derived(theme.state.resolvedScheme);
     <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.theme'])}</legend>
     <div class="smrt-app-shell-appearance__tiles">
       {#each presets as { value: name, label } (name)}
-        <label class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
-          <input
-            class="smrt-app-shell__sr-only"
-            type="radio"
-            name="theme-preset"
-            value={name}
-            checked={preset === name}
-            onchange={() => {
-              theme.setPreset(name);
-              onpick?.();
-            }}
-          />
-          <!-- A small mock of the app drawn with this preset's own tokens. -->
-          <span class="smrt-app-shell-appearance__mock" data-theme={name} data-color-scheme={resolved} aria-hidden="true">
-            <span class="smrt-app-shell-appearance__bar"></span>
-            <span class="smrt-app-shell-appearance__body">
-              <span class="smrt-app-shell-appearance__card">
-                <span class="smrt-app-shell-appearance__line"></span>
-                <span class="smrt-app-shell-appearance__line smrt-app-shell-appearance__line-short"></span>
-              </span>
-              <span class="smrt-app-shell-appearance__button"></span>
-            </span>
-          </span>
-          <span class="smrt-app-shell-appearance__name">{label}</span>
-        </label>
+        <div class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
+          <ThemeThumbnail preset={name} colorScheme={resolved} />
+          <label class="smrt-app-shell-appearance__name">
+            <input
+              class="smrt-app-shell__sr-only"
+              type="radio"
+              name="theme-preset"
+              value={name}
+              checked={preset === name}
+              onchange={() => {
+                theme.setPreset(name);
+                onpick?.();
+              }}
+            />
+            {label}
+          </label>
+        </div>
       {/each}
     </div>
   </fieldset>
@@ -218,38 +213,18 @@ const resolved = $derived(theme.state.resolvedScheme);
     gap: var(--smrt-spacing-3);
   }
   .smrt-app-shell-appearance__tile {
+    position: relative;
     display: grid;
     gap: var(--smrt-spacing-2);
     padding: var(--smrt-spacing-2);
+  }
+  .smrt-app-shell-appearance__name {
     cursor: pointer;
   }
-  .smrt-app-shell-appearance__mock {
-    display: grid;
-    grid-template-rows: 0.75rem 1fr;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-  }
-  .smrt-app-shell-appearance__body {
-    display: grid;
-    align-content: space-between;
-    gap: var(--smrt-spacing-2);
-    padding: var(--smrt-spacing-2);
-  }
-  .smrt-app-shell-appearance__card {
-    display: grid;
-    gap: var(--smrt-spacing-1);
-    padding: var(--smrt-spacing-2);
-  }
-  .smrt-app-shell-appearance__line {
-    block-size: 0.25rem;
-  }
-  .smrt-app-shell-appearance__line-short {
-    inline-size: 60%;
-  }
-  .smrt-app-shell-appearance__button {
-    justify-self: start;
-    inline-size: 2.5rem;
-    block-size: 0.875rem;
+  .smrt-app-shell-appearance__name::before {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   .smrt-app-shell-appearance__legend {
     padding: 0;
@@ -298,27 +273,6 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__tile:has(:focus-visible) {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
-  }
-  .smrt-app-shell-appearance__mock {
-    border: thin solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-sm);
-    background: var(--smrt-color-background);
-  }
-  .smrt-app-shell-appearance__bar {
-    background: var(--smrt-color-surface-container-high);
-  }
-  .smrt-app-shell-appearance__card {
-    border-radius: var(--smrt-radius-sm);
-    background: var(--smrt-color-surface);
-  }
-  .smrt-app-shell-appearance__line {
-    border-radius: var(--smrt-radius-full);
-    background: var(--smrt-color-on-surface-variant);
-    opacity: 0.6;
-  }
-  .smrt-app-shell-appearance__button {
-    border-radius: var(--smrt-radius-sm);
-    background: var(--smrt-color-primary);
   }
   .smrt-app-shell-appearance__name {
     text-align: center;

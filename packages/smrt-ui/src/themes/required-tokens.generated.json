@@ -32,6 +32,7 @@
     "--smrt-color-outline-variant",
     "--smrt-color-primary",
     "--smrt-color-primary-container",
+    "--smrt-color-scheme",
     "--smrt-color-scrim",
     "--smrt-color-secondary",
     "--smrt-color-secondary-container",

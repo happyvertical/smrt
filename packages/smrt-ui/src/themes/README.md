@@ -572,6 +572,16 @@ Verification: Chromium e2e with `page.emulateMedia({ forcedColors: 'active' })` 
 
 ## Theme Switching
 
+`ThemeThumbnail` renders a decorative miniature of a preset from the theme
+tokens. Pass the candidate `preset` and the current resolved `colorScheme`
+(`light` or `dark`). Import `themes/styles/all.css`, or the candidate preset
+stylesheets and `palettes.css`. Load the candidate font stylesheets when
+previewing presets with bundled fonts. The thumbnail inherits the
+current palette through its local provider and keeps the preset's own colours
+when the preset has a fixed palette. Its 8:5 frame includes the ground, sidebar,
+selected navigation row, heading and body samples, card, field and primary
+action. Pair it with a separate labelled choice control.
+
 Use the context to switch themes programmatically:
 
 ```svelte

@@ -1,4 +1,4 @@
-import { themeScript } from '@happyvertical/smrt-ui/themes';
+import { getThemeOptions, themeScript } from '@happyvertical/smrt-ui/themes';
 import { type ComponentProps, mount, tick, unmount } from 'svelte';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import AppearancePickerHarness from './AppearancePickerHarness.svelte';
@@ -91,6 +91,47 @@ it('applies density immediately, caches it, and restores the owner’s saved cho
     }),
   );
   localStorage.removeItem('smrt-theme');
+});
+
+it('keeps one labelled theme radio per decorative thumbnail', async () => {
+  await mountPicker({
+    initialAppearance: {
+      preset: 'native',
+      colorScheme: 'dark',
+      palettePick: 'teal',
+    },
+  });
+  const choices = document.querySelectorAll<HTMLInputElement>(
+    'input[name="theme-preset"]',
+  );
+  const options = getThemeOptions();
+  expect(Array.from(choices, (choice) => choice.value)).toEqual(
+    options.map((option) => option.value),
+  );
+  expect(Array.from(choices).filter((choice) => choice.checked)).toHaveLength(
+    1,
+  );
+  for (const [index, choice] of Array.from(choices).entries()) {
+    const name = choice.labels?.item(0);
+    const thumbnail = name?.parentElement?.querySelector(
+      '[data-smrt-component="ThemeThumbnail"]',
+    );
+    const preview = thumbnail?.querySelector('[data-theme]');
+    expect(name?.textContent?.trim()).toBe(options[index].label);
+    expect(thumbnail?.getAttribute('aria-hidden')).toBe('true');
+    expect(preview?.getAttribute('data-theme')).toBe(choice.value);
+    expect(preview?.getAttribute('data-color-scheme')).toBe('dark');
+    expect(preview?.getAttribute('data-palette')).toBe(
+      choice.value === 'happyvertical' ? null : 'teal',
+    );
+    expect(thumbnail?.querySelector('button, input, a, [tabindex]')).toBeNull();
+  }
+  expect(document.documentElement.dataset.theme).toBe('native');
+  const glass = Array.from(choices).find((choice) => choice.value === 'glass');
+  glass?.labels?.item(0).click();
+  await tick();
+  expect(glass?.checked).toBe(true);
+  expect(document.documentElement.dataset.theme).toBe('glass');
 });
 
 it('a product accent leads the colour row as Default and is selected until another colour is picked', async () => {
