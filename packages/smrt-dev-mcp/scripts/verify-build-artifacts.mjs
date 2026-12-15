@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { TOOLS } from '../src/tool-catalog.ts';
 import { validateAgentPlugin } from './verify-agent-plugin.mjs';
 
 const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -153,8 +154,9 @@ async function verifyPackedPlugin() {
     try {
       await packedClient.connect(packedTransport);
       const tools = await packedClient.listTools();
-      if (tools.tools.length !== 21 || !tools.tools.some((tool) => tool.name === 'runtime-schema-diff')) {
-        throw new Error('Packed plugin did not preserve the complete 21-tool catalog');
+      const toolNames = new Set(tools.tools.map((tool) => tool.name));
+      if (tools.tools.length !== TOOLS.length || !TOOLS.every((tool) => toolNames.has(tool.name))) {
+        throw new Error('Packed plugin tools do not match the declared tool catalog');
       }
       const generated = await packedClient.callTool({ name: 'generate-smrt-class', arguments: { className: 'ColdEntry', properties: [] } });
       if (generated.isError) throw new Error('Cold static generation failed');
