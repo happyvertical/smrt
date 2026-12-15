@@ -39,12 +39,28 @@ const { t } = useI18n();
 .document-actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) var(--smrt-spacing-4); } dd { margin: 0; overflow-wrap: anywhere; }
 .line-table { overflow-x: auto; } table { inline-size: 100%; border-collapse: collapse; } caption, th, td { text-align: start; padding: var(--smrt-spacing-2); } th, td { border-block-end: 1px solid currentColor; }
+@page { margin: 16mm; }
 @media print {
-  .document-actions { display: none; }
-  .order-document { margin: 0; max-inline-size: none; color: black; background: white; }
-  :global(body:has(.order-document) *) { visibility: hidden; }
-  .order-document, .order-document :global(*) { visibility: visible; }
-  .order-document { position: absolute; inset: 0; }
+  /* Remove shell siblings from print flow, then release every document ancestor
+     from screen grids, fixed heights, transforms and scrolling containers. */
+  :global(body:has(.order-document) *:not(.order-document):not(.order-document *):not(:has(.order-document))) { display: none !important; }
+  :global(body:has(.order-document)),
+  :global(body:has(.order-document) *:has(.order-document)) {
+    display: block !important; position: static !important;
+    inline-size: auto !important; max-inline-size: none !important;
+    block-size: auto !important; min-block-size: 0 !important;
+    margin: 0 !important; padding: 0 !important;
+    overflow: visible !important; transform: none !important;
+    contain: none !important;
+  }
+  .document-actions { display: none !important; }
+  .order-document { display: block; position: static; margin: 0; max-inline-size: none; color: black; background: white; }
+  .order-document > :global(*) { margin-block: 0 5mm; }
+  .line-table { overflow: visible; }
+  table { table-layout: fixed; font-size: 10pt; }
+  th, td { overflow-wrap: anywhere; padding: 2mm; vertical-align: top; }
+  th:first-child { inline-size: 50%; }
+  thead { display: table-header-group; }
   tr { break-inside: avoid; }
 }
 </style>

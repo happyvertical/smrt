@@ -122,6 +122,8 @@ export interface WorkbookOperationNeeds {
 
 export interface WorkbookWriteScope {
   fingerprint: string;
+  contractFingerprint: string;
+  previousFingerprint?: string;
   invoke: (
     operation: WorkbookOperation,
     input: Record<string, unknown>,

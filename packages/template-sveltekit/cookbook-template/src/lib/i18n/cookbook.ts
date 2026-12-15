@@ -157,6 +157,8 @@ export const M = defineMessages({
   "cookbook.workbook.finish_applied_setup": "Your workbook is saved. Finish setup to open the imported records.",
   "cookbook.workbook.prior_import": "This workbook file matches an import you previously applied.",
   "cookbook.workbook.open_saved_import": "Open saved import",
+  "cookbook.workbook.reconfirm_help": "Setup is complete. Your approval applies the saved workbook plan shown here to the active cookbook.",
+  "cookbook.workbook.review_changed": "The cookbook or its permissions changed. Choose the workbook again to review it with the current setup.",
   "cookbook.workbook.sale_count": "{count} sales",
   "cookbook.workbook.buyer_date": "Group selected buyers by date",
   "cookbook.workbook.buyer_column": "Buyer name column",

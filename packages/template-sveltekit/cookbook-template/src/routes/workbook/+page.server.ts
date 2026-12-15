@@ -225,6 +225,7 @@ export const load: PageServerLoad = async (event) => {
       expired: !!uploadId && !upload,
       saved: saved ? {
         proposalId: saved.proposalId, digest: saved.digest, canApply: saved.canApply,
+        canReconfirm: saved.canReconfirm,
         applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
       } : null,
       previous: previous.map((entry) => ({
@@ -292,12 +293,21 @@ export const actions: Actions = {
     const onboarding = await event.fetch('/api/onboarding');
     if (!onboarding.ok) return fail(onboarding.status, { applyFailed: true });
     if ((await onboarding.json()).completed !== true) return fail(409, { mustFinishSetup: true });
+    let target = { proposalId, digest: value };
     try {
-      await workbook.apply({ event, proposalId, digest: value });
+      const saved = await workbook.load({ event, proposalId });
+      if (!saved) error(404);
+      if (saved.digest !== value) return fail(409, { reviewFailed: true });
+      const approved = saved.canReconfirm ? await workbook.reconfirm({ event, ...target }) : saved;
+      target = { proposalId: approved.proposalId, digest: approved.digest };
+      if (!approved.receipt) {
+        const applied = await workbook.apply({ event, ...target });
+        target.proposalId = applied.proposalId;
+      }
     } catch (cause) {
       return failure(cause);
     }
-    redirect(303, query({ proposal: proposalId }));
+    redirect(303, query({ proposal: target.proposalId }));
   },
 };
 

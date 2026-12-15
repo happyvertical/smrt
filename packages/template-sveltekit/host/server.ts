@@ -100,6 +100,7 @@ import {
   createAgentCliService,
   createChatGPTPlanConnection,
   createInferenceHistoryMcpTools,
+  createInferencePreferences,
   createInferenceSettingsController,
   createInferenceSettingsHost,
   createInferenceTranscriptMcpTool,
@@ -143,6 +144,7 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { createCookbookLocalSelection } from './local-inference.js';
 import {
   createNativeCookbookRecipes,
   type NativeCookbookRecipeOptions,
@@ -408,9 +410,19 @@ export function createCookbookHost(options: CookbookHostOptions) {
         'Delegate the current enabled app tool surface to a local AI client; destructive calls still require owner approval',
     },
   ]);
+  const preferenceStore = async () =>
+    createPreferenceStore({ db: await runtime.database() });
   const inference = createInferenceSettingsHost({
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
+    readLocalSelection: createCookbookLocalSelection({
+      isLocal: async () =>
+        (await runtime.resolvedRuntime()).profile === 'local',
+      isOwner: (tenantId, userId) => isOwner(tenantId, userId),
+      readDefaults: async () =>
+        (await createInferencePreferences(await preferenceStore()).read())
+          .choices,
+    }),
     overrides: () => runtime.classOptions('InferenceOverride'),
     // This host runs only on the single-owner local profile (see initialize).
     applicationScope: () => true,
@@ -418,8 +430,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
   inference.install();
   const inferenceSettings = createInferenceSettingsController({
     host: inference,
-    preferenceStore: async () =>
-      createPreferenceStore({ db: await runtime.database() }),
+    preferenceStore,
   });
   const cli = options.cli ?? createAgentCliService();
   let connection: ChatGPTPlanConnection;
@@ -1193,7 +1204,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
       })
     : undefined;
   const workbookImport = recipeSurfaces?.workbookOwner
-    ? createWorkbookApply(recipeSurfaces.workbookOwner)
+    ? createWorkbookApply(recipeSurfaces.workbookOwner, async (event) => {
+        const { onboarding } = await ready();
+        const setup = await onboarding?.load(event);
+        return !!setup?.completed && !setup.rerunning && setup.step === 'done';
+      })
     : undefined;
   const publishedDefinitions = new Map<
     string,

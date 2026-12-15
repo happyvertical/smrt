@@ -48,6 +48,7 @@ export interface SavedWorkbookView {
   salesTotals: WorkbookPlan['salesTotals'];
   receipt: WorkbookReceipt | null;
   canApply: boolean;
+  canReconfirm: boolean;
 }
 
 interface Upload {
@@ -243,7 +244,10 @@ async function applyPlan(
   };
 }
 
-export function createWorkbookApply(access: WorkbookOwnerAccess) {
+export function createWorkbookApply(
+  access: WorkbookOwnerAccess,
+  setupCompleted: (event: RequestEvent) => Promise<boolean>,
+) {
   const uploads = new Map<string, Upload>();
   const store = (owner: WorkbookOwner, db = owner.database) =>
     workbookApplyStore(db, owner.tenantId, owner.actorId);
@@ -348,11 +352,18 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
     };
   }
 
+  function compatibleReview(entry: StoredWorkbook, scope: WorkbookWriteScope) {
+    return entry.plan.contractFingerprint
+      ? entry.plan.contractFingerprint === scope.contractFingerprint
+      : entry.authority === scope.previousFingerprint;
+  }
+
   async function savedView(
     owner: WorkbookOwner,
     entry: StoredWorkbook,
   ): Promise<SavedWorkbookView> {
     let canApply = false;
+    let canReconfirm = false;
     if (!entry.receipt) {
       try {
         const scope = await owner.authority(
@@ -360,6 +371,7 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
           required(entry.plan),
         );
         canApply = entry.authority === scope.fingerprint;
+        canReconfirm = !canApply && compatibleReview(entry, scope);
       } catch (error) {
         if (!isAuthorityUnavailable(error)) throw error;
       }
@@ -367,9 +379,13 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
     return {
       proposalId: entry.proposalId,
       digest: entry.digest,
-      ...entry.plan,
+      preview: entry.plan.preview,
+      filename: entry.plan.filename,
+      openingOn: entry.plan.openingOn,
+      salesTotals: entry.plan.salesTotals,
       receipt: entry.receipt,
       canApply,
+      canReconfirm,
     };
   }
 
@@ -495,7 +511,10 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
             proposalId: randomUUID(),
             digest: request.digest,
             authority: authority.fingerprint,
-            plan,
+            plan: {
+              ...plan,
+              contractFingerprint: authority.contractFingerprint,
+            },
             receipt: null,
           };
           const existing = await savedExact(
@@ -516,6 +535,79 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
         ? await store(owner).get(proposalId)
         : null;
       return entry ? savedView(owner, entry) : null;
+    },
+    async reconfirm({
+      event,
+      proposalId,
+      digest: expected,
+    }: ScopedRequest & { proposalId: string; digest: string }) {
+      requireSameOrigin(event);
+      const owner = await access(event);
+      if (!(await setupCompleted(event)))
+        throw new OperationError(
+          'conflict',
+          'Finish app setup before reviewing the saved workbook.',
+        );
+      const revised = await withEmbeddedWriteTransaction(
+        owner.database,
+        true,
+        async (tx) => {
+          const repository = store(owner, tx);
+          const entry = uuid.test(proposalId)
+            ? await repository.get(proposalId)
+            : null;
+          if (!entry)
+            throw new OperationError(
+              'not_found',
+              'Saved workbook review unavailable.',
+            );
+          if (entry.digest !== expected)
+            throw new OperationError('conflict', 'Review this workbook again.');
+          unchangedPlan(entry.plan, expected);
+          const authority = await owner.authority(tx, required(entry.plan));
+          if (
+            entry.authority !== authority.fingerprint &&
+            !compatibleReview(entry, authority)
+          )
+            throw new OperationError(
+              'conflict',
+              'The installed workbook operations changed. Review a new upload.',
+            );
+          const applied = await repository.appliedFor(entry.plan);
+          const [receipt] = applied;
+          if (receipt) {
+            if (
+              applied.length === 1 &&
+              receipt.owned &&
+              receipt.digest === entry.digest &&
+              receipt.authority === authority.fingerprint
+            )
+              return receipt;
+            throw new OperationError(
+              'conflict',
+              'Open the saved receipt for this applied workbook.',
+            );
+          }
+          if (entry.authority === authority.fingerprint) return entry;
+          const pending = await repository.pending(
+            entry.digest,
+            authority.fingerprint,
+          );
+          if (pending) return pending;
+          const replacement: StoredWorkbook = {
+            ...entry,
+            proposalId: randomUUID(),
+            authority: authority.fingerprint,
+            plan: {
+              ...entry.plan,
+              contractFingerprint: authority.contractFingerprint,
+            },
+          };
+          await repository.save(replacement);
+          return replacement;
+        },
+      );
+      return savedView(owner, revised);
     },
     async list({ event }: ScopedRequest) {
       const owner = await access(event);

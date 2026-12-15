@@ -714,26 +714,34 @@ export function createNativeCookbookRecipes(options: {
                     'Workbook apply requires a transaction.',
                   );
               };
+              const contracts = {
+                granted: [...granted].map(([name, active]) => ({
+                  name,
+                  authority: active.authority,
+                  permission: active.operation.permission,
+                  schema: active.operation.inputSchema,
+                  providerVersion: byRecipe.get(active.approval.recipeId)
+                    ?.packageVersion,
+                })),
+                history: history && {
+                  recipeId: history.recipeId,
+                  permission: history.permission.slug,
+                  packageName: historyManifest?.packageName,
+                  packageVersion: historyManifest?.packageVersion,
+                },
+              };
+              const base = {
+                cookbook: saved.cookbook,
+                approval: saved.approval,
+                ...contracts,
+              };
               return {
-                fingerprint: fingerprint({
-                  revision: saved.revision,
-                  cookbook: saved.cookbook,
-                  approval: saved.approval,
-                  granted: [...granted].map(([name, active]) => ({
-                    name,
-                    authority: active.authority,
-                    permission: active.operation.permission,
-                    schema: active.operation.inputSchema,
-                    providerVersion: byRecipe.get(active.approval.recipeId)
-                      ?.packageVersion,
-                  })),
-                  history: history && {
-                    recipeId: history.recipeId,
-                    permission: history.permission.slug,
-                    packageName: historyManifest?.packageName,
-                    packageVersion: historyManifest?.packageVersion,
-                  },
-                }),
+                fingerprint: fingerprint({ ...base, revision: saved.revision }),
+                previousFingerprint:
+                  saved.revision > 0
+                    ? fingerprint({ ...base, revision: saved.revision - 1 })
+                    : undefined,
+                contractFingerprint: fingerprint(contracts),
                 async invoke(name, input) {
                   assertTransaction();
                   const active = granted.get(name);

@@ -778,16 +778,54 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       digest: firstReview.digest,
     });
     const saved = await ok('save', { ...input, digest: reviewed.digest });
-    const decision = { proposalId: saved.proposalId, digest: saved.digest };
+    const previous = { proposalId: saved.proposalId, digest: saved.digest };
     expect(saved).toMatchObject({ canApply: true, receipt: null });
-    expect((await active.workbook('apply', decision, false)).status).toBe(403);
+    expect((await active.workbook('apply', previous, false)).status).toBe(403);
     expect(
-      (await active.workbook('apply', { ...decision, digest: 'changed' }))
+      (await active.workbook('apply', { ...previous, digest: 'changed' }))
         .status,
     ).toBe(409);
     expect(
       (await active.request('/api/recipes/inventory/stock/receive', {})).status,
     ).toBe(404);
+
+    // Owner changes Starter via the real onboarding flow after saving a mapping.
+    await selectTemplate(active, 'fresh');
+    expect((await active.workbook('reconfirm', previous)).status).toBe(409);
+    await selectTemplate(active, templateId);
+    await active.reopen();
+    const stale = await ok('load', { proposalId: previous.proposalId });
+    expect(stale).toMatchObject({
+      canApply: false,
+      canReconfirm: true,
+      receipt: null,
+    });
+    expect((await active.workbook('apply', previous)).status).toBe(409);
+    expect((await active.workbook('reconfirm', previous, false)).status).toBe(
+      403,
+    );
+    expect(
+      (await active.workbook('reconfirm', { ...previous, digest: 'changed' }))
+        .status,
+    ).toBe(409);
+    const confirmed = await ok('reconfirm', previous);
+    expect(confirmed).toMatchObject({
+      digest: previous.digest,
+      preview: saved.preview,
+      canApply: true,
+      receipt: null,
+    });
+    expect(confirmed.proposalId).not.toBe(previous.proposalId);
+    expect((await ok('reconfirm', previous)).proposalId).toBe(
+      confirmed.proposalId,
+    );
+    expect(
+      (await ok('load', { proposalId: previous.proposalId }))?.canApply,
+    ).toBe(false);
+    const decision = {
+      proposalId: confirmed.proposalId,
+      digest: confirmed.digest,
+    };
 
     async function tally(table: string) {
       const db = await active.runtime().database();
@@ -810,7 +848,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     );
     expect((await active.workbook('apply', decision)).ok).toBe(false);
     expect(
-      (await ok('load', { proposalId: saved.proposalId }))?.receipt,
+      (await ok('load', { proposalId: confirmed.proposalId }))?.receipt,
     ).toBeNull();
     expect(await tally('products')).toBe(0);
     expect(await tally('product_skus')).toBe(0);
@@ -836,15 +874,16 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
 
     await active.reopen();
     expect(
-      (await ok('load', { proposalId: saved.proposalId }))?.receipt,
+      (await ok('load', { proposalId: confirmed.proposalId }))?.receipt,
     ).toEqual(applied.receipt);
     expect((await ok('apply', decision)).receipt).toEqual(applied.receipt);
+    expect((await ok('reconfirm', previous)).receipt).toEqual(applied.receipt);
     const again = await ok('inspect', { bytes, filename: 'renamed.xlsx' });
-    expect(again.priorAppliedProposalId).toBe(saved.proposalId);
+    expect(again.priorAppliedProposalId).toBe(confirmed.proposalId);
     expect(
       (await ok('loadUpload', { uploadId: again.uploadId }))
         ?.priorAppliedProposalId,
-    ).toBe(saved.proposalId);
+    ).toBe(confirmed.proposalId);
     expect(
       (await active.workbook('loadUpload', { uploadId: again.uploadId }, false))
         .status,

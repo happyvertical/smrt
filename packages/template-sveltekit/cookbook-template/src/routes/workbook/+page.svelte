@@ -161,12 +161,15 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       {:else if reviewingSaved && !data.setupComplete}
         <p>{t(M['cookbook.workbook.finish_saved_setup'])}</p>
         <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
-      {:else if reviewingSaved && data.saved?.canApply}
-        <p>{t(M['cookbook.workbook.confirm_help'])}</p>
+      {:else if reviewingSaved && (data.saved?.canApply || data.saved?.canReconfirm)}
+        <p>{t(M[data.saved.canApply ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.reconfirm_help'])}</p>
         <form method="POST" action={post('apply')}>
           <input type="hidden" name="digest" value={data.saved.digest} />
           <Button type="submit">{t(M['cookbook.workbook.approve'])}</Button>
         </form>
+      {:else if reviewingSaved && data.refreshHref}
+        <p>{t(M['cookbook.workbook.review_changed'])}</p>
+        <Button href={data.refreshHref}>{t(M['cookbook.workbook.refresh'])}</Button>
       {:else if canSave}
         <form method="POST" action={post('save')}>
           {#each Object.entries(values) as [name, value] (name)}
