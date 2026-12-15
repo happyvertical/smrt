@@ -328,9 +328,14 @@ describe('smrt-projects collections', () => {
   });
 
   describe('PullRequestCollection', () => {
+    const it = tenantIt;
     it('discover() creates and updates PRs, skipping ones that fail to fetch', async () => {
       const repos = await RepositoryCollection.create({ db });
-      const repo = await repos.create({ owner: 'acme', name: 'widgets' });
+      const repo = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'widgets',
+      });
       await repo.save();
 
       vi.mocked(getRepository).mockResolvedValue(
@@ -448,13 +453,16 @@ describe('smrt-projects collections', () => {
       await seedRepository(db, 'r-t1', 't1');
       await seedRepository(db, 'r-t2', 't2');
       const prs = await PullRequestCollection.create({ db });
-      await (
-        await prs.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' })
-      ).save();
-      await (
-        await prs.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' })
-      ).save();
-      expect((await prs.findByTenant('t2')).map((p) => p.number)).toEqual([2]);
+      await withTenant({ tenantId: 't1' }, () =>
+        prs.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' }),
+      );
+      await withTenant({ tenantId: 't2' }, () =>
+        prs.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' }),
+      );
+      const rows = await withTenant({ tenantId: 't1' }, () =>
+        prs.findByTenant('t1'),
+      );
+      expect(rows.map((pr) => pr.number)).toEqual([1]);
     });
 
     it('batchSync() and findAIReadyToMerge() fan out over PRs', async () => {

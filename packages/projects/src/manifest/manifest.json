@@ -3133,7 +3133,7 @@
       ],
       "schema": {
         "tableName": "pull_requests",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"pull_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"pull_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -3258,7 +3258,7 @@
           "tenant_id": {
             "type": "UUID",
             "referenceKind": "tenantId",
-            "notNull": false,
+            "notNull": true,
             "unique": false
           },
           "head_ref": {
@@ -3323,8 +3323,7 @@
               "slug",
               "context"
             ],
-            "unique": true,
-            "nullsNotDistinct": true
+            "unique": true
           },
           {
             "name": "pull_requests_tenant_id_created_at_idx",
@@ -3346,7 +3345,7 @@
             ]
           }
         ],
-        "version": "6df682e4"
+        "version": "9acc70ca"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -9079,24 +9078,22 @@
             "__tenancy": {
               "isTenantIdField": true,
               "autoFilter": true,
-              "required": false,
+              "required": true,
               "autoPopulate": true,
-              "nullable": true,
-              "mode": "optional",
+              "nullable": false,
+              "mode": "required",
               "field": "tenantId",
               "allowSuperAdminBypass": false
             },
             "__statedOptions": [
               "sqlType",
-              "nullable",
-              "__tenancy",
-              "required"
+              "requiredFor",
+              "__tenancy"
             ],
             "sqlType": "UUID",
-            "nullable": true,
-            "required": false
+            "requiredFor": "tenant-scope"
           },
-          "required": false
+          "required": true
         },
         "headRef": {
           "type": "text",
@@ -9207,7 +9204,7 @@
           "name": "getClient",
           "async": true,
           "parameters": [],
-          "returnType": "Promise<IRepository>",
+          "returnType": "any",
           "isStatic": false,
           "isPublic": true
         },
@@ -9490,7 +9487,7 @@
           "skipApiCheck": true
         },
         "tenantScoped": {
-          "mode": "optional"
+          "mode": "required"
         },
         "conflictColumns": [
           "tenant_id",
@@ -9502,9 +9499,10 @@
       "exportName": "PullRequest",
       "collectionExportName": "PullRequestCollection",
       "displayLabelField": "title",
+      "validationRules": [],
       "schema": {
         "tableName": "pull_requests",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"pull_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"pull_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -9629,7 +9627,7 @@
           "tenant_id": {
             "type": "UUID",
             "referenceKind": "tenantId",
-            "notNull": false,
+            "notNull": true,
             "unique": false
           },
           "head_ref": {
@@ -9694,8 +9692,7 @@
               "slug",
               "context"
             ],
-            "unique": true,
-            "nullsNotDistinct": true
+            "unique": true
           },
           {
             "name": "pull_requests_tenant_id_created_at_idx",
@@ -9717,7 +9714,7 @@
             ]
           }
         ],
-        "version": "6df682e4"
+        "version": "9acc70ca"
       },
       "importPath": "@happyvertical/smrt-projects"
     },

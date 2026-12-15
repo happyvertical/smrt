@@ -1,10 +1,5 @@
 import { type SmrtSaveOptions, smrt } from '@happyvertical/smrt-core';
-import {
-  requireTenantId,
-  TenantIsolationError,
-  TenantScoped,
-  tenantId,
-} from '@happyvertical/smrt-tenancy';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
   RepositoryDiscussion,
   type RepositoryDiscussionOptions,
@@ -76,12 +71,22 @@ export class WorkItem extends RepositoryDiscussion {
     });
   }
 
-  protected override async validateBeforeSave(): Promise<void> {
-    const tenant = requireTenantId();
-    if (this.tenantId && this.tenantId !== tenant) {
-      throw new TenantIsolationError('Work item belongs to another tenant.');
+  protected override async claimProviderMutation(
+    revision: Date | string,
+  ): Promise<() => void> {
+    await super.claimProviderMutation(revision);
+    const version = this.version;
+    if (!Number.isSafeInteger(version + 1)) {
+      throw new TypeError('The work item version cannot be advanced.');
     }
-    this.tenantId = tenant;
+    this.version++;
+    return () => {
+      this.version = version;
+    };
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    this.tenantId = await this.requireDiscussionTenant();
     if (this.id && !UUID.test(this.id)) {
       throw new TypeError('Work item id must be a UUID.');
     }
@@ -95,26 +100,6 @@ export class WorkItem extends RepositoryDiscussion {
         'Work item priority must be a nonnegative safe integer.',
       );
     }
-    await this.validateOwner('projects', this.projectId, tenant);
-    await this.validateOwner('repositories', this.repositoryId, tenant);
     await super.validateBeforeSave();
-  }
-
-  private async validateOwner(
-    table: 'projects' | 'repositories',
-    id: string | undefined,
-    tenant: string,
-  ) {
-    if (!id) return;
-    const { rows } = await this.db.query(
-      `SELECT id FROM ${table} WHERE id = ? AND tenant_id = ?`,
-      id,
-      tenant,
-    );
-    if (!rows.length) {
-      throw new TenantIsolationError(
-        'Work item parent does not belong to this tenant.',
-      );
-    }
   }
 }

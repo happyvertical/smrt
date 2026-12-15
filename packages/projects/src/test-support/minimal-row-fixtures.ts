@@ -21,6 +21,7 @@ function withParent(inputs: Record<string, unknown> = {}): MinimalRowFixture {
 
 export const minimalRowFixtures: Record<string, MinimalRowFixture> = {
   '@happyvertical/smrt-projects:WorkItem': withActiveTenant,
+  '@happyvertical/smrt-projects:PullRequest': withActiveTenant,
   '@happyvertical/smrt-projects:Comment': withParent(),
   '@happyvertical/smrt-projects:WorkItemEvent': withParent({
     type: 'work.created',

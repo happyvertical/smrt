@@ -139,22 +139,18 @@ describe('projects tenant isolation (#1600)', () => {
         await prs.create({ repositoryId: 'repo-t2', number: 2, title: 't2-pr' })
       ).save();
     });
-    await withSystemContext(async () => {
-      await (
-        await prs.create({
-          repositoryId: 'repo-global',
-          number: 3,
-          title: 'g-pr',
-        })
-      ).save();
-    });
+    await expect(
+      withSystemContext(() =>
+        prs.create({ repositoryId: 'repo-global', number: 3, title: 'g-pr' }),
+      ),
+    ).rejects.toThrow(/tenant/i);
 
     expect(
       sorted(
         await withTenant({ tenantId: 'tenant-1' }, () => prs.findGlobal()),
         'title',
       ),
-    ).toEqual(['g-pr']);
+    ).toEqual([]);
     expect(
       sorted(
         await withTenant({ tenantId: 'tenant-1' }, () =>
@@ -162,7 +158,7 @@ describe('projects tenant isolation (#1600)', () => {
         ),
         'title',
       ),
-    ).toEqual(['g-pr', 't1-pr']);
+    ).toEqual(['t1-pr']);
     await expect(
       withTenant({ tenantId: 'tenant-1' }, () =>
         prs.findWithGlobals('tenant-2'),
@@ -173,7 +169,7 @@ describe('projects tenant isolation (#1600)', () => {
         await withSystemContext(() => prs.findWithGlobals('tenant-2')),
         'title',
       ),
-    ).toEqual(['g-pr', 't2-pr']);
+    ).toEqual(['t2-pr']);
   });
 
   it('ProjectCollection.findGlobal/findWithGlobals do not throw and stay tenant-scoped', async () => {

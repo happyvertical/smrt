@@ -12,8 +12,13 @@ import {
   type SmrtObjectOptions,
   smrt,
 } from '@happyvertical/smrt-core';
-import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
-import { validateWorkItemOwner } from './work-item-ownership';
+import {
+  requireTenantId,
+  TenantIsolationError,
+  TenantScoped,
+  tenantId,
+} from '@happyvertical/smrt-tenancy';
+import { hasTenantOwner, validateWorkItemOwner } from './work-item-ownership';
 
 const logger = createLogger({ level: 'info' });
 
@@ -62,13 +67,15 @@ export class Comment extends SmrtObject {
   @foreignKey('PullRequest', { onUpdate: 'NO ACTION' })
   pullRequestId?: string;
 
+  #legacyIssueId?: string;
+
   /** Compatibility accessor for comments addressed to a legacy issue or PR. */
   get issueId(): string | undefined {
-    return this.workItemId ?? this.pullRequestId;
+    return this.workItemId ?? this.pullRequestId ?? this.#legacyIssueId;
   }
 
   set issueId(id: string | undefined) {
-    this.workItemId = id;
+    this.#legacyIssueId = id;
   }
 
   /**
@@ -105,7 +112,8 @@ export class Comment extends SmrtObject {
 
   constructor(options: CommentOptions = {}) {
     super(options);
-    this.workItemId = options.workItemId ?? options.issueId;
+    this.workItemId = options.workItemId;
+    this.#legacyIssueId = options.issueId;
     if (options.pullRequestId !== undefined)
       this.pullRequestId = options.pullRequestId;
     if (options.commentId !== undefined) this.commentId = options.commentId;
@@ -132,6 +140,45 @@ export class Comment extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    const legacyId = this.#legacyIssueId;
+    if (legacyId !== undefined) {
+      const explicitId = this.workItemId ?? this.pullRequestId;
+      if (explicitId && explicitId !== legacyId) {
+        throw new TypeError(
+          'Legacy issueId conflicts with the explicit comment owner.',
+        );
+      }
+      if (!explicitId) {
+        const tenant = requireTenantId();
+        if (this.tenantId && this.tenantId !== tenant) {
+          throw new TenantIsolationError('Comment belongs to another tenant.');
+        }
+        const workItem = await hasTenantOwner(
+          this.db,
+          'work_items',
+          legacyId,
+          tenant,
+        );
+        const pullRequest = await hasTenantOwner(
+          this.db,
+          'pull_requests',
+          legacyId,
+          tenant,
+        );
+        if (workItem && pullRequest) {
+          throw new TypeError(
+            'Legacy issueId is ambiguous. Specify the comment owner explicitly.',
+          );
+        }
+        if (!workItem && !pullRequest) {
+          throw new TenantIsolationError(
+            'Comment owner does not belong to this tenant.',
+          );
+        }
+        if (workItem) this.workItemId = legacyId;
+        else this.pullRequestId = legacyId;
+      }
+    }
     if (Boolean(this.workItemId) === Boolean(this.pullRequestId)) {
       throw new TypeError(
         'A comment must belong to exactly one work item or pull request.',

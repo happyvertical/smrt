@@ -80,6 +80,7 @@ export {
   PROJECT_BOARDS_BACKFILL,
 } from './migrations/projectBoards.js';
 export {
+  type MigrateWorkItemsOptions,
   migrateWorkItems,
   WORK_ITEMS_BACKFILL,
   type WorkItemsBackfillResult,

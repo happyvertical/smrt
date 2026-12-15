@@ -9,6 +9,7 @@ import { type AIClientOptions, getAI } from '@happyvertical/ai';
 import {
   field,
   foreignKey,
+  RuntimeError,
   resolveInferenceTarget,
   type SmrtCreateInput,
   SmrtObject,
@@ -24,6 +25,7 @@ import {
   requireTenantId,
   TenantIsolationError,
 } from '@happyvertical/smrt-tenancy';
+import { isTransactionHandle } from '@happyvertical/sql';
 import { loadEnvConfig } from '@happyvertical/utils';
 import { SYNC_THROTTLE_MS } from '../constants';
 import { issueIncorporateFeedbackPrompt } from '../prompts';
@@ -37,6 +39,7 @@ import type {
 } from '../types';
 import type { Comment } from './Comment';
 import type { Repository } from './Repository';
+import { hasTenantOwner } from './work-item-ownership';
 
 /**
  * Resolved AI configuration produced by {@link loadEnvConfig} for the
@@ -285,6 +288,86 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return Boolean(this.repositoryId);
   }
 
+  protected async requireDiscussionTenant(): Promise<string> {
+    const tenant = requireTenantId();
+    if (this.tenantId && this.tenantId !== tenant) {
+      throw new TenantIsolationError('Discussion belongs to another tenant.');
+    }
+    if (
+      this.isPersisted &&
+      this.id &&
+      !(await this.db.get(this.tableName, { id: this.id, tenant_id: tenant }))
+    ) {
+      throw new TenantIsolationError(
+        'Stored discussion does not belong to this tenant.',
+      );
+    }
+    if (
+      (this.projectId &&
+        !(await hasTenantOwner(this.db, 'projects', this.projectId, tenant))) ||
+      (this.repositoryId &&
+        !(await hasTenantOwner(
+          this.db,
+          'repositories',
+          this.repositoryId,
+          tenant,
+        )))
+    ) {
+      throw new TenantIsolationError(
+        'Discussion parent does not belong to this tenant.',
+      );
+    }
+    return tenant;
+  }
+
+  private async requireProviderRevision(): Promise<Date | string> {
+    const tenant = await this.requireDiscussionTenant();
+    if (!this.isPersisted || !this.id || !this.updated_at) {
+      throw new TypeError('Save the discussion before updating the provider.');
+    }
+    const stored = await this.db.get(this.tableName, {
+      id: this.id,
+      tenant_id: tenant,
+    });
+    const current = stored?.updated_at;
+    if (
+      !current ||
+      new Date(current as string | Date).getTime() !==
+        new Date(this.updated_at).getTime()
+    ) {
+      throw new RuntimeError(
+        'Revision conflict before updating the provider.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
+    return this.updated_at;
+  }
+
+  protected async claimProviderMutation(
+    revision: Date | string,
+  ): Promise<(() => void) | undefined> {
+    await this.claimRevision(revision);
+    return undefined;
+  }
+
+  private async withProviderMutation<T>(
+    operation: (client?: IRepository) => Promise<T>,
+  ): Promise<T> {
+    if (!this.hasRepository()) return operation();
+
+    let restore: (() => void) | undefined;
+    try {
+      return await this.withTransaction(async (bound) => {
+        const revision = await bound.requireProviderRevision();
+        restore = await bound.claimProviderMutation(revision);
+        return operation(await bound.getClient());
+      });
+    } catch (error) {
+      restore?.();
+      throw error;
+    }
+  }
+
   /**
    * Get the repository this issue belongs to
    *
@@ -442,17 +525,19 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       });
     }
 
-    const client = await this.getClient();
-    const created = await client.addComment(this.number, body);
-    return this.persistComment({
-      ...owner,
-      tenantId,
-      commentId: created.id,
-      body: created.body,
-      author: created.author.login,
-      createdAt: created.createdAt,
-      updatedAt: created.updatedAt,
-      url: created.url,
+    return this.withProviderMutation(async (client) => {
+      if (!client) throw new Error('The discussion has no repository client.');
+      const created = await client.addComment(this.number, body);
+      return this.persistComment({
+        ...owner,
+        tenantId,
+        commentId: created.id,
+        body: created.body,
+        author: created.author.login,
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+        url: created.url,
+      });
     });
   }
 
@@ -462,12 +547,15 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     const { CommentCollection } = await import('../collections/Comments');
     const count = this.commentsCount;
     try {
-      return await this.withTransaction(async (bound) => {
+      const persist = async (bound: this) => {
         const comments = await CommentCollection.create({ db: bound.db });
         bound.commentsCount++;
         await bound.save();
         return comments.create(options);
-      });
+      };
+      return await (isTransactionHandle(this.db)
+        ? persist(this)
+        : this.withTransaction(persist));
     } catch (error) {
       this.commentsCount = count;
       throw error;
@@ -488,6 +576,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   async incorporateFeedback(
     options: IncorporateFeedbackOptions = {},
   ): Promise<IncorporateFeedbackResult> {
+    if (options.apply && this.hasRepository())
+      await this.requireProviderRevision();
     const comments = await this.getComments();
 
     // Filter comments by date if specified
@@ -558,23 +648,15 @@ export abstract class RepositoryDiscussion extends SmrtObject {
 
     // Apply changes if requested
     if (options.apply) {
-      // Store original for rollback (only if first synthesis)
-      if (this.synthesisCount === 0) {
-        this.originalBody = this.body;
-      }
-
-      // Update the issue body
-      if (this.hasRepository()) {
-        const client = await this.getClient();
-        await client.updateIssue(this.number, { body: synthesized });
-      }
-
-      // Update local state
-      this.body = synthesized;
-      this.synthesisCount++;
-      this.lastSyncedAt = new Date();
-      await this.save();
-
+      await this.withProviderMutation(async (client) => {
+        if (client)
+          await client.updateIssue(this.number, { body: synthesized });
+        if (this.synthesisCount === 0) this.originalBody = this.body;
+        this.body = synthesized;
+        this.synthesisCount++;
+        this.lastSyncedAt = new Date();
+        await this.save();
+      });
       result.applied = true;
     }
 
@@ -724,18 +806,15 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       };
     }
 
-    // Update the issue body on the provider
-    if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.updateIssue(this.number, { body: this.originalBody });
-    }
-
-    // Update local state
-    this.body = this.originalBody;
-    this.originalBody = '';
-    this.synthesisCount = 0;
-    this.lastSyncedAt = new Date();
-    await this.save();
+    await this.withProviderMutation(async (client) => {
+      if (client)
+        await client.updateIssue(this.number, { body: this.originalBody });
+      this.body = this.originalBody;
+      this.originalBody = '';
+      this.synthesisCount = 0;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
 
     return {
       success: true,
@@ -866,13 +945,12 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * Close this issue
    */
   async close(): Promise<void> {
-    if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.closeIssue(this.number);
-    }
-    this.state = 'closed';
-    this.lastSyncedAt = new Date();
-    await this.save();
+    await this.withProviderMutation(async (client) => {
+      await client?.closeIssue(this.number);
+      this.state = 'closed';
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -881,12 +959,11 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param labels - Label names to add
    */
   async addLabels(labels: string[]): Promise<void> {
-    if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.addLabels(this.number, labels);
-    }
-    this.labels = [...new Set([...this.labels, ...labels])];
-    await this.save();
+    await this.withProviderMutation(async (client) => {
+      await client?.addLabels(this.number, labels);
+      this.labels = [...new Set([...this.labels, ...labels])];
+      await this.save();
+    });
   }
 
   /**
@@ -895,12 +972,11 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param label - Label name to remove
    */
   async removeLabel(label: string): Promise<void> {
-    if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.removeLabel(this.number, label);
-    }
-    this.labels = this.labels.filter((l) => l !== label);
-    await this.save();
+    await this.withProviderMutation(async (client) => {
+      await client?.removeLabel(this.number, label);
+      this.labels = this.labels.filter((l) => l !== label);
+      await this.save();
+    });
   }
 
   /**
@@ -909,12 +985,11 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param assignees - User logins to assign
    */
   async assign(assignees: string[]): Promise<void> {
-    if (this.hasRepository()) {
-      const client = await this.getClient();
-      await client.assignIssue(this.number, assignees);
-    }
-    this.assignees = [...new Set([...this.assignees, ...assignees])];
-    await this.save();
+    await this.withProviderMutation(async (client) => {
+      await client?.assignIssue(this.number, assignees);
+      this.assignees = [...new Set([...this.assignees, ...assignees])];
+      await this.save();
+    });
   }
 
   /**

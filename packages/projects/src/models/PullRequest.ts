@@ -27,7 +27,7 @@ export interface PullRequestOptions extends RepositoryDiscussionOptions {
   changedFiles?: number;
 }
 
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'required' })
 @smrt({
   tableName: 'pull_requests',
   api: { include: ['list', 'get', 'create', 'update'] },
@@ -40,8 +40,8 @@ export interface PullRequestOptions extends RepositoryDiscussionOptions {
   },
 })
 export class PullRequest extends RepositoryDiscussion {
-  @tenantId({ nullable: true })
-  tenantId: string | null = null;
+  @tenantId()
+  tenantId = '';
 
   protected override commentOwner() {
     return { pullRequestId: this.id ?? undefined };
@@ -94,7 +94,7 @@ export class PullRequest extends RepositoryDiscussion {
 
   constructor(options: PullRequestOptions = {}) {
     super(options);
-    if (options.tenantId !== undefined) this.tenantId = options.tenantId;
+    if (options.tenantId != null) this.tenantId = options.tenantId;
     if (options.headRef !== undefined) this.headRef = options.headRef;
     if (options.baseRef !== undefined) this.baseRef = options.baseRef;
     if (options.merged !== undefined) this.merged = options.merged;
@@ -105,6 +105,16 @@ export class PullRequest extends RepositoryDiscussion {
     if (options.deletions !== undefined) this.deletions = options.deletions;
     if (options.changedFiles !== undefined)
       this.changedFiles = options.changedFiles;
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    this.tenantId = await this.requireDiscussionTenant();
+    await super.validateBeforeSave();
+  }
+
+  override async getClient() {
+    await this.requireDiscussionTenant();
+    return super.getClient();
   }
 
   /**

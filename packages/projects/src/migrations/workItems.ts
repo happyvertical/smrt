@@ -56,6 +56,52 @@ function targetFor(type: unknown): Target | null {
   return null;
 }
 
+export interface MigrateWorkItemsOptions {
+  /** Exact persisted discriminators from trusted host #4931 deployments. */
+  legacyReplacements?: Readonly<Record<string, 'Issue' | 'PullRequest'>>;
+  /** Explicit disposition for legacy types the operator intends to retain privately. */
+  archiveDiscriminators?: readonly string[];
+}
+
+const QUALIFIED_REPLACEMENT =
+  /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:(Issue|PullRequest)$/;
+
+function prepareDiscriminators(options: MigrateWorkItemsOptions) {
+  const replacements = new Map<string, Target>();
+  for (const [discriminator, kind] of Object.entries(
+    options.legacyReplacements ?? {},
+  )) {
+    if (
+      (kind !== 'Issue' && kind !== 'PullRequest') ||
+      QUALIFIED_REPLACEMENT.exec(discriminator)?.[1] !== kind ||
+      targetFor(discriminator)
+    ) {
+      throw new TypeError(
+        `Invalid legacy #4931 discriminator mapping: ${JSON.stringify(discriminator)}.`,
+      );
+    }
+    replacements.set(
+      discriminator,
+      kind === 'Issue' ? 'work_items' : 'pull_requests',
+    );
+  }
+  const archive = new Set(options.archiveDiscriminators);
+  for (const discriminator of archive) {
+    if (
+      typeof discriminator !== 'string' ||
+      !discriminator ||
+      discriminator.trim() !== discriminator ||
+      replacements.has(discriminator) ||
+      targetFor(discriminator)
+    ) {
+      throw new TypeError(
+        'Archived discriminators must be distinct exact names outside the supported mappings.',
+      );
+    }
+  }
+  return { replacements, archive };
+}
+
 export interface WorkItemsBackfillResult {
   workItems: number;
   pullRequests: number;
@@ -69,7 +115,11 @@ export interface WorkItemsBackfillResult {
  * Source rows and discriminators remain untouched, including unresolved rows.
  * The completion marker and all destination rows commit together.
  */
-export async function migrateWorkItems(db: DatabaseInterface) {
+export async function migrateWorkItems(
+  db: DatabaseInterface,
+  options: MigrateWorkItemsOptions = {},
+) {
+  const { replacements, archive } = prepareDiscriminators(options);
   if (!db.getTableSchema) {
     throw new Error('Work item migration requires schema introspection.');
   }
@@ -138,15 +188,27 @@ export async function migrateWorkItems(db: DatabaseInterface) {
         );
 
         for (const row of rows) {
-          const target = targetFor(row._meta_type);
+          const discriminator = String(row._meta_type);
+          const target =
+            targetFor(discriminator) ?? replacements.get(discriminator);
           const id = String(row.id);
           const tenant = row.tenant_id || row.p_tenant || row.r_tenant;
           const consistent =
             (!row.project_id || row.p_tenant === tenant) &&
             (!row.repository_id || row.r_tenant === tenant);
-          if (!target || !CANONICAL_UUID.test(id) || !tenant || !consistent) {
+          if (
+            !CANONICAL_UUID.test(id) ||
+            !tenant ||
+            !consistent ||
+            archive.has(discriminator)
+          ) {
             result.archivedDiscussions++;
             continue;
+          }
+          if (!target) {
+            throw new Error(
+              `Unclassified legacy discussion discriminator ${JSON.stringify(discriminator)}. Verify its deployment lineage and supply legacyReplacements, or explicitly retain it with archiveDiscriminators, before retrying.`,
+            );
           }
           const projected = target === 'work_items' ? DISCUSSION : PULL_REQUEST;
           const destination =

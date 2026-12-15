@@ -827,6 +827,7 @@ describe('smrt-projects models', () => {
   });
 
   describe('PullRequest', () => {
+    const it = tenantIt;
     it('getChangeSize() classifies by total line delta', () => {
       const size = (additions: number, deletions: number) =>
         new PullRequest({ additions, deletions }).getChangeSize();

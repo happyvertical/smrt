@@ -16,14 +16,23 @@ export async function validateWorkItemOwner(
       'Work item record belongs to another tenant.',
     );
   }
-  const { rows } = await db.query(
-    `SELECT id FROM ${table} WHERE id = ? AND tenant_id = ?`,
-    workItemId,
-    tenant,
-  );
-  if (!rows.length) {
+  if (!(await hasTenantOwner(db, table, workItemId, tenant))) {
     throw new TenantIsolationError(
       'Work item record parent does not belong to this tenant.',
     );
   }
+}
+
+export async function hasTenantOwner(
+  db: DatabaseInterface,
+  table: 'projects' | 'repositories' | 'work_items' | 'pull_requests',
+  id: string,
+  tenant: string,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT id FROM ${table} WHERE id = ? AND tenant_id = ?`,
+    id,
+    tenant,
+  );
+  return rows.length > 0;
 }

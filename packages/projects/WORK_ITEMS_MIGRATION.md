@@ -22,7 +22,11 @@ their UUIDs and provider identifiers. Use the comment's `workItemId` or
 2. Call the exported `migrateWorkItems(db)` from deployment code with the
    same database handle. The function copies known issue and pull-request
    discriminators exactly, preserving UUIDs, provider data, timestamps, and
-   links. A tenant on the row, canonical project, or repository supplies
+   links. For a host that used #4931 replacement classes, supply the exact
+   persisted discriminators from the deployed app's former registry, for example
+   `migrateWorkItems(db, { legacyReplacements: { '@app/tracker:Issue': 'Issue', '@app/tracker:PullRequest': 'PullRequest' } })`.
+   Pass this map from trusted deployment code. A tenant on the row, canonical
+   project, or repository supplies
    ownership evidence. Every linked parent must supply consistent evidence.
    A comment follows a copied owner when its own tenant agrees or is unset.
 3. Record the counts of copied and archived discussions and comments from
@@ -31,10 +35,13 @@ their UUIDs and provider identifiers. Use the comment's `workItemId` or
    starting writers.
 
 The legacy tables are an operator-only archive. The migration leaves every
-source row intact. Unknown types, invalid UUIDs, missing ownership evidence,
-conflicting tenant evidence, and comments without a copied owner stay in the
-archive. Investigate these records using deployment credentials and authoritative
-ownership evidence. A successful run cannot be rerun with the same marker.
+source row intact. Invalid UUIDs, missing or conflicting tenant evidence, and
+comments without a copied owner stay in the archive. An unclassified
+discriminator with usable tenant evidence stops the copy before the marker.
+Verify the old deployment registry, then pass its exact name in
+`legacyReplacements`. For a deliberately retired foreign type, explicitly
+list its exact name in `archiveDiscriminators` and retry with writers still
+stopped. A successful run cannot be rerun with the same marker.
 Repairing archived rows after success requires a separate, reviewed backfill.
 
 The migration is transactional. A target key collision or other write failure
@@ -42,3 +49,14 @@ rolls back the copy and marker. Resolve the failure and retry with the writers
 still stopped. Before canonical writers restart, rollback can restore the
 previous application against the unchanged source. After canonical writes
 begin, stop writers and reconcile those writes before an application rollback.
+
+## Recover an interrupted forge update
+
+A provider-backed issue command checks the stored revision before writing to
+the forge and keeps its database transaction open until the local write
+finishes. A timeout or interruption can leave the forge updated while the
+database transaction rolls back. Reload the work item and inspect the forge
+before retrying. Use `sync({ force: true })` to reconcile issue state, body,
+labels, assignees, and comment count. Check the provider comment by its
+content and author before reposting. For a synthesis or rollback failure,
+inspect the prior body and history before applying another change.

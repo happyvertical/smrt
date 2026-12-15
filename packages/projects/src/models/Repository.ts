@@ -418,6 +418,10 @@ export class Repository extends SmrtObject {
       throw new Error('Repository must be saved before creating pull requests');
     }
 
+    const tenantId = requireTenantId();
+    if (this.tenantId !== tenantId) {
+      throw new TenantIsolationError('Repository belongs to another tenant.');
+    }
     const client = await this.getClient();
     const created = await client.createPullRequest(data);
 
@@ -426,6 +430,7 @@ export class Repository extends SmrtObject {
     const pr = new (ObjectRegistry.resolveEffectiveConstructor(PullRequest))({
       ...this.childOptions(),
       repositoryId,
+      tenantId,
       number: created.number,
       nodeId: created.id,
       title: created.title,

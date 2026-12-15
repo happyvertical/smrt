@@ -6,7 +6,11 @@
 
 import { createLogger } from '@happyvertical/logger';
 import { SmrtCollection } from '@happyvertical/smrt-core';
-import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
+import {
+  queryWithGlobals,
+  requireTenantId,
+  TenantIsolationError,
+} from '@happyvertical/smrt-tenancy';
 import { PullRequest } from '../models/PullRequest';
 import type { Repository } from '../models/Repository';
 import type { SDKPullRequest, SearchFilters } from '../types';
@@ -35,6 +39,10 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
       );
     }
 
+    const tenantId = requireTenantId();
+    if (repository.tenantId !== tenantId) {
+      throw new TenantIsolationError('Repository belongs to another tenant.');
+    }
     const repoClient = await repository.getClient();
 
     // Note: searchIssues with type filter would get PRs in GitHub
@@ -68,6 +76,7 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
       if (!pr) {
         // Create new PR
         pr = await this.create({
+          tenantId,
           repositoryId,
           number: prData.number,
           nodeId: prData.id,
@@ -263,16 +272,12 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
   }
 
   /**
-   * Find all global pull requests (no tenant association).
-   *
-   * Routes through the shared tenant-global helper so it does not throw under
-   * an active tenant context (an explicit `tenant_id IS NULL` filter would be
-   * flagged as an isolation violation). (#1600)
+   * Legacy global lookup. Pull requests always belong to a tenant.
    *
    * @returns Array of global pull requests
    */
   async findGlobal(): Promise<PullRequest[]> {
-    return queryGlobal<PullRequest>(this);
+    return [];
   }
 
   /**
