@@ -355,6 +355,11 @@ describe.each([
     expect(replay).toEqual(superseded);
     expect(superseded).toMatchObject({ status: 'superseded', revision: 2 });
     expect(await questions.supersede(automation, revision)).toEqual(superseded);
+    authorize.mockImplementation((request) => request.action !== 'supersede');
+    await expect(questions.supersede(automation, revision)).rejects.toThrow(
+      /cannot change/,
+    );
+    authorize.mockImplementation(allow);
     expect(await questions.history(owner, question.id)).toEqual([
       expect.objectContaining({ action: 'created', revision: 1 }),
       expect.objectContaining({
@@ -1041,6 +1046,122 @@ describe.each([
       questions.retryEffect(owner, { questionId: question.id }),
     ).rejects.toThrow(/no effect/);
     expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'pending',
+    'failed',
+  ] as const)('refuses to supersede an answered question with a %s effect and preserves retry', async (status) => {
+    const effect = held();
+    const questions = await service({ onAnswer: effect.onAnswer });
+    const { question } = await approve(questions);
+    const answering = questions.answer(owner, choose(question.id));
+    await effect.started(1);
+    try {
+      if (status === 'failed') {
+        effect.attempts[0].fail(new Error('Try later'));
+        await answering;
+      }
+      const current = await questions.get(owner, question.id);
+      expect(current).toMatchObject({ status: 'answered', effect: { status } });
+      await expect(
+        questions.supersede(automation, {
+          questionId: question.id,
+          expectedRevision: current.revision,
+        }),
+      ).rejects.toSatisfy(
+        (error) => projectQuestionErrorCode(error) === 'conflict',
+      );
+      expect(await questions.get(owner, question.id)).toEqual(current);
+    } finally {
+      if (status === 'pending') effect.attempts[0].fail(new Error('Try later'));
+      await answering;
+    }
+    const retry = questions.retryEffect(owner, { questionId: question.id });
+    await effect.started(2);
+    effect.attempts[1].done();
+    expect(await retry).toMatchObject({
+      status: 'answered',
+      revision: 2,
+      effect: { status: 'done', attempts: 2 },
+    });
+    expect(
+      (await questions.history(owner, question.id)).map((e) => e.action),
+    ).toEqual(['created', 'answered']);
+  });
+
+  it('allows deferred automation retirement and reserves dismissed retirement for direct governance', async () => {
+    const questions = await service();
+    const governance = await ProjectGovernanceService.create({ db });
+    const scope = {
+      tenantId: tenantA,
+      projectType: request.type,
+      projectId: request.id,
+      note: 'Reason recorded',
+      actor: { ...owner.actor, canManage: true },
+    };
+    const { question: dismissed } = await approve(questions);
+    await questions.dismiss(owner, {
+      questionId: dismissed.id,
+      expectedRevision: 1,
+      note: 'Dismissed by the user.',
+    });
+    const termination = { questionId: dismissed.id, expectedRevision: 2 };
+    await expect(
+      questions.supersede(automation, termination),
+    ).rejects.toSatisfy(
+      (error) => projectQuestionErrorCode(error) === 'conflict',
+    );
+    expect(await questions.get(owner, dismissed.id)).toMatchObject({
+      status: 'dismissed',
+      revision: 2,
+    });
+    expect(await questions.history(owner, dismissed.id)).toHaveLength(2);
+    expect(
+      await governance.supersedeQuestion({ ...scope, ...termination }),
+    ).toMatchObject({ status: 'superseded', revision: 3 });
+
+    const { question: pending } = await approve(questions);
+    await governance.deferQuestion({
+      ...scope,
+      questionId: pending.id,
+      expectedRevision: 1,
+    });
+    expect(
+      await questions.supersede(automation, {
+        questionId: pending.id,
+        expectedRevision: 2,
+      }),
+    ).toMatchObject({ status: 'superseded', revision: 3 });
+  });
+
+  it('preserves a human answer that commits while automated retirement is authorized', async () => {
+    const human = await service({
+      onAnswer: async () => {
+        throw new Error('Try later');
+      },
+    });
+    const { question } = await approve(human);
+    const questions = await service({
+      authorize: async ({ action }) => {
+        if (action === 'supersede')
+          await human.answer(owner, choose(question.id));
+        return true;
+      },
+    });
+    await expect(
+      questions.supersede(automation, {
+        questionId: question.id,
+        expectedRevision: 1,
+      }),
+    ).rejects.toSatisfy(
+      (error) => projectQuestionErrorCode(error) === 'conflict',
+    );
+    expect(await human.get(owner, question.id)).toMatchObject({
+      status: 'answered',
+      revision: 2,
+      effect: { status: 'failed', attempts: 1 },
+    });
   });
 
   it('keeps a held effect from being reopened after its lease', async () => {

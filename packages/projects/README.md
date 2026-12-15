@@ -437,8 +437,9 @@ For a system or agent raiser, use `askForAttempt` with a stable `cause` and a
 new `attempt` whenever the same cause starts a fresh execution or enters a
 new blocking state. Retries reuse both values. Call `supersede` with the
 question ID and observed revision when the cause stops blocking. The host
-authorizer must allow the distinct `supersede` action. An identical authorized
-retry does not produce another history event.
+authorizer must allow the distinct `supersede` action. Only open or deferred
+questions can be retired by automation, so a human answer can complete its
+effect. An identical authorized retry does not produce another history event.
 
 Mount `createProjectQuestionsAttentionSource({ service, resolveProject })` from
 `@happyvertical/smrt-projects/questions` in an opted-in durable producer. The

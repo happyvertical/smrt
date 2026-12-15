@@ -539,7 +539,10 @@ export class ProjectQuestionsService {
   /** Retire a pending question when an automated cause no longer blocks. */
   async supersede(
     context: ProjectQuestionContext,
-    input: { questionId: string; expectedRevision: number },
+    {
+      questionId,
+      expectedRevision,
+    }: { questionId: string; expectedRevision: number },
   ): Promise<ProjectQuestionRecord> {
     this.enter(context);
     requireAutomation(context);
@@ -551,27 +554,34 @@ export class ProjectQuestionsService {
       });
     };
     const isReplay = (question: ProjectQuestion) =>
-      Number.isSafeInteger(input.expectedRevision) &&
-      input.expectedRevision > 0 &&
       question.status === 'superseded' &&
-      Number(question.revision) === input.expectedRevision + 1;
-    const question = await this.load(context, input.questionId);
+      Number(question.revision) === expectedRevision + 1;
+    const question = await this.load(context, questionId);
     await authorize(question);
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
+      throw new TypeError('Expected revision must be a positive integer.');
     if (isReplay(question)) return this.record(question);
-    requireSeenRevision(question, input.expectedRevision);
+    if (Number(question.revision) !== expectedRevision)
+      throw new ProjectGovernanceConflictError();
+    if (question.status !== 'open' && question.status !== 'deferred')
+      throw new ProjectGovernanceConflictError(
+        'Automation can only supersede pending project questions.',
+      );
     try {
       return this.record(
         await this.governance.supersedeQuestion({
           ...scopeOf(question),
-          questionId: input.questionId,
-          expectedRevision: input.expectedRevision,
+          questionId,
+          expectedRevision,
           note: 'Superseded by automation.',
           actor: managing(context),
         }),
       );
     } catch (error) {
       if (!(error instanceof ProjectGovernanceConflictError)) throw error;
-      const current = await this.load(context, input.questionId);
+      // A concurrent answer or dismissal invalidates the observed revision.
+      // Only an already completed supersede can return as a replay.
+      const current = await this.load(context, questionId);
       if (!isReplay(current)) throw error;
       await authorize(current);
       return this.record(current);
