@@ -4,6 +4,10 @@ import type {
   RunImportResult,
   UntranslatedFormula,
 } from '@happyvertical/smrt-spreadsheets/import';
+import type {
+  BusinessSettingKey,
+  BusinessSettingValues,
+} from '../../engine/business-settings.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
 import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
 import type {
@@ -90,6 +94,12 @@ export interface ImportState {
   proposal?: WorkbookProposalReview;
   design?: WorkbookDesignReview;
   revision?: string;
+  businessSetup?: {
+    settingsRevision: number;
+    required: BusinessSettingKey[];
+    confirmed: BusinessSettingValues;
+    missing: BusinessSettingKey[];
+  };
   canRequestRevision?: true;
   canKeepHistoryRows?: true;
   canSpecifyCurrency?: true;

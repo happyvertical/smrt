@@ -1,3 +1,7 @@
+import {
+  type BusinessSettings,
+  validBusinessSettings,
+} from './business-settings.ts';
 // The user app's definition: plain, versioned JSON. The engine turns it into
 // run-time smrt models (core's `registerRuntimeModel`) and table changes.
 
@@ -124,6 +128,7 @@ export interface AppDefinition {
   /** Models whose prior transaction view was explicitly removed. */
   transactionViewDisabled?: string[];
   experience?: AppExperience;
+  businessSettings?: BusinessSettings;
 }
 
 /** The name a brand-new app carries until its owner renames it. */
@@ -561,6 +566,11 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
     errs.push('models must be an object');
     return errs;
   }
+  if (
+    def.businessSettings !== undefined &&
+    !validBusinessSettings(def.businessSettings)
+  )
+    errs.push('invalid app business settings');
   const d = def as unknown as AppDefinition;
   for (const r of d.recipes)
     if (!Object.hasOwn(RECIPES, r)) errs.push(`unknown recipe '${r}'`);

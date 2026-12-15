@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
 import type { Command } from './commands.ts';
 import type { FieldDef, SalePostingDef } from './definition.ts';
-import { AppHost, MemoryVersionStore } from './index.ts';
+import { AppHost, getBusinessSettings, MemoryVersionStore } from './index.ts';
 import { onPglite } from './pglite-env.ts';
 import {
   salesTargetSignature,
@@ -153,7 +153,17 @@ it.skipIf(onPglite)(
         { sourceDigest, sales: 1, lines: 1 },
         'owner',
       );
+      await setup(draft, {
+        type: 'setBusinessSettings',
+        expectedRevision: 0,
+        patch: {
+          organizationName: 'Verified Farm',
+          organizationAddress: '1 Farm Road',
+        },
+      });
       await publish(draft);
+      const settings = getBusinessSettings(live.def);
+      expect(settings?.values.organizationName).toBe('Verified Farm');
 
       draft = await fork('append');
       const added = lineage(sourceId, 'History', 3);
@@ -229,6 +239,7 @@ it.skipIf(onPglite)(
       commit.mockRestore();
       expect(await live.list(hostOwner(live), 'Sale')).toHaveLength(2);
       await publish(draft);
+      expect(getBusinessSettings(live.def)).toEqual(settings);
       await live.close();
       live = await AppHost.open(liveDir, { store });
 

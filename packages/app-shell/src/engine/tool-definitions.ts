@@ -94,6 +94,48 @@ export const ENGINE_TOOLS = [
     required: ['model'],
   },
   {
+    name: 'app_getbusinesssettings',
+    description:
+      'Read the confirmed business settings and revision for this app. Missing values are unknown.',
+    properties: {},
+    required: [],
+  },
+  {
+    name: 'app_setbusinesssettings',
+    description:
+      'Propose app business settings for owner review in Changes. Use the confirmed revision from app_getbusinesssettings. Only propose details the user explicitly provided. Pass null to clear a setting.',
+    properties: {
+      expectedRevision: { type: 'integer', minimum: 0 },
+      patch: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          organizationName: { type: ['string', 'null'] },
+          organizationAddress: { type: ['string', 'null'] },
+          contactEmail: { type: ['string', 'null'] },
+          invoiceTerms: { type: ['string', 'null'] },
+          invoiceDueDays: { type: ['integer', 'null'] },
+          invoiceTax: {
+            type: ['object', 'null'],
+            description:
+              '{mode:"none"} for explicit no tax, or {mode:"rate",basisPoints:integer} for an explicit rate.',
+          },
+          invoiceNumbering: {
+            type: ['object', 'null'],
+            description:
+              '{prefix:string,includeYear:boolean,padding:integer,startAt:integer,allowManual?:boolean}',
+          },
+          purchaseOrderNumbering: {
+            type: ['object', 'null'],
+            description:
+              '{prefix:string,includeYear:boolean,padding:integer,startAt:integer,allowManual?:boolean}',
+          },
+        },
+      },
+    },
+    required: ['expectedRevision', 'patch'],
+  },
+  {
     name: 'app_runreport',
     description: 'Run a saved report name or an ad-hoc declarative spec.',
     properties: {
@@ -156,4 +198,5 @@ export const ENGINE_COMMAND_TYPES: Record<string, Command['type']> = {
   app_renamereport: 'renameReport',
   app_removereport: 'removeReport',
   app_removetransaction: 'removeTransaction',
+  app_setbusinesssettings: 'setBusinessSettings',
 };

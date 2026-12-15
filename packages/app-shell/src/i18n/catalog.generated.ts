@@ -803,6 +803,159 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 's-m-r-t app',
     },
     {
+      key: 'app_shell.business_settings.confirmed',
+      locale: 'en',
+      template: 'Previously confirmed',
+    },
+    {
+      key: 'app_shell.business_settings.contactEmail',
+      locale: 'en',
+      template: 'Business email',
+    },
+    {
+      key: 'app_shell.business_settings.deferred',
+      locale: 'en',
+      template: 'Decide later',
+    },
+    {
+      key: 'app_shell.business_settings.description',
+      locale: 'en',
+      template: 'Choose the details and policies to use on new documents.',
+    },
+    {
+      key: 'app_shell.business_settings.explicit_no_tax',
+      locale: 'en',
+      template: 'No tax applies',
+    },
+    {
+      key: 'app_shell.business_settings.explicit_tax_rate',
+      locale: 'en',
+      template: 'Apply a set tax rate',
+    },
+    {
+      key: 'app_shell.business_settings.include_year',
+      locale: 'en',
+      template: 'Include the issue year',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceDueDays',
+      locale: 'en',
+      template: 'Days until invoice payment is due',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceNumbering',
+      locale: 'en',
+      template: 'Invoice numbering',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceTax',
+      locale: 'en',
+      template: 'Invoice tax policy',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceTerms',
+      locale: 'en',
+      template: 'Invoice payment terms',
+    },
+    {
+      key: 'app_shell.business_settings.manual',
+      locale: 'en',
+      template: 'Allow the owner to enter a number',
+    },
+    {
+      key: 'app_shell.business_settings.organizationAddress',
+      locale: 'en',
+      template: 'Business address',
+    },
+    {
+      key: 'app_shell.business_settings.organizationName',
+      locale: 'en',
+      template: 'Business name',
+    },
+    {
+      key: 'app_shell.business_settings.padding',
+      locale: 'en',
+      template: 'Number of digits',
+    },
+    {
+      key: 'app_shell.business_settings.prefix',
+      locale: 'en',
+      template: 'Prefix',
+    },
+    {
+      key: 'app_shell.business_settings.purchaseOrderNumbering',
+      locale: 'en',
+      template: 'Purchase order numbering',
+    },
+    {
+      key: 'app_shell.business_settings.set_policy',
+      locale: 'en',
+      template: 'Set numbering policy',
+    },
+    {
+      key: 'app_shell.business_settings.settings_changed',
+      locale: 'en',
+      template:
+        'Business settings changed. Review the current settings and try again.',
+    },
+    {
+      key: 'app_shell.business_settings.settings_invalid',
+      locale: 'en',
+      template: 'Enter valid business settings to review.',
+    },
+    {
+      key: 'app_shell.business_settings.start',
+      locale: 'en',
+      template: 'First number',
+    },
+    {
+      key: 'app_shell.business_settings.submit_confirmation',
+      locale: 'en',
+      template: 'Confirm details',
+    },
+    {
+      key: 'app_shell.business_settings.submit_review',
+      locale: 'en',
+      template: 'Review business settings',
+    },
+    {
+      key: 'app_shell.business_settings.summary',
+      locale: 'en',
+      template: 'Change business settings',
+    },
+    {
+      key: 'app_shell.business_settings.tax_percent',
+      locale: 'en',
+      template: 'Tax rate (%)',
+    },
+    {
+      key: 'app_shell.business_settings.title',
+      locale: 'en',
+      template: 'Business settings',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_blocker',
+      locale: 'en',
+      template:
+        'Confirm business details in the workbook review before applying.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_description',
+      locale: 'en',
+      template:
+        'These details will be available on future documents. Applying the workbook saves them with the app.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_required',
+      locale: 'en',
+      template: 'Enter the business details required by this workbook.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_title',
+      locale: 'en',
+      template: 'Confirm business details',
+    },
+    {
       key: 'app_shell.change_card.a_change_to_your_app',
       locale: 'en',
       template: 'A change to your app',
@@ -2727,6 +2880,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Billing address',
     },
     {
+      key: 'app_shell.invoice_preparation.destination',
+      locale: 'en',
+      template: 'Invoice list',
+    },
+    {
       key: 'app_shell.invoice_preparation.discount',
       locale: 'en',
       template: 'Discount',
@@ -2785,6 +2943,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Not recorded',
     },
     {
+      key: 'app_shell.invoice_preparation.no_customer_link',
+      locale: 'en',
+      template: 'Keep the buyer name from the sale',
+    },
+    {
       key: 'app_shell.invoice_preparation.organization',
       locale: 'en',
       template: 'Your business',
@@ -2811,6 +2974,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Confirm the bill-to customer and address, your business details, invoice number and date, and any payment terms, taxes or discounts that apply.',
     },
     {
+      key: 'app_shell.invoice_preparation.review_saved',
+      locale: 'en',
+      template:
+        'Review the buyer, billing address, business details, dates and payment terms before saving. The draft uses the sale’s recorded items and prices.',
+    },
+    {
       key: 'app_shell.invoice_preparation.review_title',
       locale: 'en',
       template: 'Invoice details to review',
@@ -2826,6 +2995,27 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Sale date',
     },
     {
+      key: 'app_shell.invoice_preparation.save',
+      locale: 'en',
+      template: 'Save draft invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.save_failed',
+      locale: 'en',
+      template: 'The draft could not be saved. Try again.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.save_stale',
+      locale: 'en',
+      template:
+        'The draft details changed. Reload the page and review them again.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.saving',
+      locale: 'en',
+      template: 'Saving draft…',
+    },
+    {
       key: 'app_shell.invoice_preparation.source_items',
       locale: 'en',
       template:
@@ -2835,6 +3025,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.invoice_preparation.tax',
       locale: 'en',
       template: 'Tax',
+    },
+    {
+      key: 'app_shell.invoice_preparation.tax_basis',
+      locale: 'en',
+      template: 'Business tax default, {rate} of the item subtotal',
     },
     {
       key: 'app_shell.invoice_preparation.templates',

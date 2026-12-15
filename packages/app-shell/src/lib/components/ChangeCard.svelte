@@ -1,5 +1,9 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  isBusinessSettingKey,
+  isBusinessSettingsPatch,
+} from '../../engine/business-settings.js';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -111,6 +115,23 @@ const problems = $derived([
   ]),
 ]);
 const dependency = $derived(dependencyActions(card));
+const businessPatch = $derived(
+  card.commands.find(({ type }) => type === 'setBusinessSettings')?.patch,
+);
+const businessChanges = $derived(
+  isBusinessSettingsPatch(businessPatch)
+    ? Object.entries(businessPatch).flatMap(([key, value]) =>
+        isBusinessSettingKey(key) ? [{ key, value }] : [],
+      )
+    : [],
+);
+const number = $derived(new Intl.NumberFormat(shellI18n.locale));
+const percent = $derived(
+  new Intl.NumberFormat(shellI18n.locale, {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  }),
+);
 </script>
 
 <article
@@ -162,6 +183,24 @@ const dependency = $derived(dependencyActions(card));
     </div>
   {/if}
 
+  {#if businessChanges.length}
+    <dl data-smrt-part="business-settings">
+      {#each businessChanges as { key, value } (key)}
+        <dt>{shellT(ShellM[`app_shell.business_settings.${key}`])}</dt>
+        <dd>
+          {#if value == null}{shellT(ShellM['app_shell.business_settings.deferred'])}
+          {:else if typeof value === 'string'}{value}
+          {:else if typeof value === 'number'}{number.format(value)}
+          {:else if 'mode' in value}
+            {value.mode === 'none' ? shellT(ShellM['app_shell.business_settings.explicit_no_tax']) : percent.format(value.basisPoints / 10_000)}
+          {:else}
+            {value.prefix.toUpperCase()}{value.prefix.endsWith('-') ? '' : '-'}{value.includeYear ? `${new Date().getUTCFullYear()}-` : ''}{String(value.startAt).padStart(value.padding, '0')}
+            {#if value.allowManual}<small>{shellT(ShellM['app_shell.business_settings.manual'])}</small>{/if}
+          {/if}
+        </dd>
+      {/each}
+    </dl>
+  {/if}
   {#if editing && edit}
     <form class="smrt-change-card__panel" id="{uid}-edit" onsubmit={save}>
       {#if edit.label !== null}

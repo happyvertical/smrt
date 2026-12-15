@@ -165,6 +165,8 @@ export function createLocalizedCommandSummary(
           'app_shell.command_summary.make_linked_records_from_in_e6c210',
           { fieldName: fieldName, modelName: modelName },
         );
+      case 'setBusinessSettings':
+        return shellTranslate('app_shell.business_settings.summary');
       case 'setAppExperience':
         return shellTranslate('app_shell.command_summary.set_app_experience');
       case 'defineTransaction':

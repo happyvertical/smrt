@@ -55,6 +55,7 @@ export interface BatchCommand {
 }
 
 export type BlockerCode =
+  | 'business_setup_required'
   | 'depends_on_removed'
   | 'replay_failed'
   | 'report_uses_removed_field'

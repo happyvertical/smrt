@@ -15,6 +15,13 @@
 // owner's Undo click. Neither is reachable from a tool, `/mcp` or the assistant
 // (`invariants.test.ts`).
 import { createHash, randomUUID } from 'node:crypto';
+import {
+  getBusinessSettings,
+  isBusinessSettingsPatch,
+  mergeBusinessSettingValues,
+  missingApplySettings,
+  workbookSettingRequirements,
+} from '../../engine/business-settings.ts';
 import type { BatchCommand } from '../../engine/change-engine.ts';
 import type { WorkbookSaleSeed } from '../../engine/definition.ts';
 import {
@@ -756,11 +763,18 @@ async function checksJob(
     batch.checkState = 'checking';
     await batch.save();
     let check: BatchCheck;
+    let setup: BatchBlocker[];
     try {
       const live = await getHost();
       check = await engine.checkBatch(
         principalFor(owner, live.def),
         live,
+        slot.host,
+      );
+      setup = await workbookSetupBlockers(
+        owner,
+        batch.draftId,
+        active,
         slot.host,
       );
     } catch {
@@ -770,7 +784,10 @@ async function checksJob(
     }
     const now = await coll.get(batchId);
     if (!now || Number(now.generation) !== generation) return;
-    const { byCard, general } = ownBlockers(check.blockers, active);
+    const { byCard, general } = ownBlockers(
+      [...check.blockers, ...setup],
+      active,
+    );
     let cardBlocked = false;
     for (const card of active) {
       const next = [
@@ -793,7 +810,8 @@ async function checksJob(
           })),
         )
       : '';
-    batch.checkState = check.ok && !cardBlocked ? 'ok' : 'blocked';
+    batch.checkState =
+      check.ok && !setup.length && !cardBlocked ? 'ok' : 'blocked';
     batch.checkResult = JSON.stringify({
       blockers: general,
       overwrites: {
@@ -809,7 +827,7 @@ async function checksJob(
       batchId,
       generation,
       owner,
-      ok: check.ok,
+      ok: check.ok && !setup.length,
       isCurrent: async () => {
         const row = await (await batches()).get(batchId);
         return (
@@ -1440,17 +1458,18 @@ export async function addChangeCard(
 /** Append under the tenant changes lock. */
 async function appendCard(
   owner: Principal,
-  input: CardInput,
+  input: Omit<CardInput, 'source'> & { source: ChangeCardSource },
   author?: string,
+  importBatch?: ChangeBatch,
 ): Promise<WaitingResult> {
   if (!input.commands.length)
     throw new EngineError('a change needs a command', 'invalid');
-  if ((input.source as ChangeCardSource) === 'import')
+  if (input.source === 'import' && !importBatch)
     throw new EngineError(
       'Only the held workbook importer can create import cards.',
       'refused',
     );
-  const batch = await ensureOpenBatch(owner);
+  const batch = importBatch ?? (await ensureOpenBatch(owner));
   const cards = await cardsOf(batch.id as string);
   const hadActive = cards.some(isActive);
   const host = hadActive
@@ -2045,6 +2064,7 @@ export function cleanCardCommand(value: unknown): Command {
     !Object.hasOwn(STRUCTURAL_COMMANDS, type) ||
     STRUCTURAL_COMMANDS[type as keyof typeof STRUCTURAL_COMMANDS] !== true ||
     type === 'setAppExperience' ||
+    type === 'setBusinessSettings' ||
     MAINTENANCE.has(type)
   )
     throw new EngineError('that kind of change cannot be made here', 'refused');
@@ -2510,7 +2530,11 @@ async function freshCheck(
     live,
     host,
   );
-  const { byCard, general } = ownBlockers(check.blockers, active);
+  const setup = await workbookSetupBlockers(owner, batch.draftId, active, host);
+  const { byCard, general } = ownBlockers(
+    [...check.blockers, ...setup],
+    active,
+  );
   const blockers: OwnedBlocker[] = [
     ...general,
     ...active.flatMap((c) =>
@@ -2549,18 +2573,115 @@ const REVIEW_AGAIN = (): EngineError =>
     { reason: 'changed' },
   );
 
-async function currentImportRevisions(
-  owner: Principal,
-  draftId: string,
-  active: ChangeCard[],
-): Promise<Record<string, string> | undefined> {
-  const ids = new Set(
+function activeWorkbookIds(active: ChangeCard[]) {
+  return new Set(
     active.flatMap((card) =>
       card.source === 'import' && card.cardGroup.startsWith('import:')
         ? [card.cardGroup.slice('import:'.length)]
         : [],
     ),
   );
+}
+
+async function workbookSetupBlockers(
+  owner: Principal,
+  draftId: string,
+  active: ChangeCard[],
+  host: AppHost,
+): Promise<BatchBlocker[]> {
+  const ids = activeWorkbookIds(active);
+  if (!ids.size) return [];
+  const imports = await AppImportCollection.create({ db: await getShellDb() });
+  const values = getBusinessSettings(host.def)?.values;
+  for (const id of ids) {
+    const row = await imports.get(id);
+    // currentImportRevisions checks ownership and draft identity again before approval.
+    if (
+      !row ||
+      row.ownerId !== owner.id ||
+      row.tenantId !== owner.tenantId ||
+      row.draftId !== draftId
+    )
+      continue;
+    const requirements = workbookSettingRequirements(readObject(row.detail));
+    if (missingApplySettings(requirements, values).length)
+      return [
+        {
+          code: 'business_setup_required',
+          message:
+            'Confirm business details in the workbook review before applying.',
+        },
+      ];
+  }
+  return [];
+}
+
+/** Called with the workbook's current revision and Changes lock already held. */
+export async function confirmWorkbookBusinessSetup(
+  owner: Principal,
+  row: { id: string; draftId: string; detail: string },
+  input: { expectedRevision: unknown; patch: unknown },
+): Promise<void> {
+  await requireOwner(owner);
+  const batch = await workbookReviewBatch(owner, row.id, row.draftId);
+  const slot = await getDraftSlot();
+  if (
+    !batch ||
+    batch.status !== 'open' ||
+    !slot?.host ||
+    slot.id !== row.draftId
+  )
+    throw REVIEW_AGAIN();
+  const requirements = workbookSettingRequirements(readObject(row.detail));
+  const { expectedRevision, patch } = input;
+  const previous = getBusinessSettings(slot.host.def);
+  if (expectedRevision !== (previous?.revision ?? 0)) throw REVIEW_AGAIN();
+  if (
+    !requirements.length ||
+    !isBusinessSettingsPatch(patch) ||
+    Object.keys(patch).some(
+      (key) =>
+        !requirements.some(
+          (req) => req.key === key && req.requiredAt === 'apply',
+        ),
+    ) ||
+    missingApplySettings(
+      requirements,
+      mergeBusinessSettingValues(previous?.values, patch),
+    ).length
+  )
+    throw new EngineError(
+      'Enter the business details required by this workbook.',
+      'invalid',
+    );
+  const pendingSettings = (await cardsOf(batch.id as string)).some(
+    (card) =>
+      isActive(card) &&
+      readArray<Command>(card.commands).some(
+        (command) => command.type === 'setBusinessSettings',
+      ),
+  );
+  // One settings card per reviewed plan. A retry reloads the already confirmed settings.
+  if (pendingSettings) throw REVIEW_AGAIN();
+  if (!Object.keys(patch).length) return;
+  await appendCard(
+    owner,
+    {
+      source: 'import',
+      group: `import:${row.id}`,
+      commands: [{ type: 'setBusinessSettings', expectedRevision, patch }],
+    },
+    owner.id,
+    batch,
+  );
+}
+
+async function currentImportRevisions(
+  owner: Principal,
+  draftId: string,
+  active: ChangeCard[],
+): Promise<Record<string, string> | undefined> {
+  const ids = activeWorkbookIds(active);
   if (!ids.size) return;
   await requireLocalProfile('Workbook import');
   const imports = await AppImportCollection.create({ db: await getShellDb() });

@@ -44,6 +44,7 @@ import {
   businessWorkbook,
   realisticBusinessWorkbook,
 } from '../../../test-support/import-workbook.ts';
+import { getBusinessSettings } from '../../engine/business-settings.ts';
 import { AppHost } from '../../engine/host.ts';
 import {
   importFieldName,
@@ -54,6 +55,7 @@ import { hostOwner } from '../../test/engine-principal.ts';
 import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { AppImport, AppImportCollection } from '../objects/AppImport.ts';
+import type { ImportState } from '../ui/import.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
 import { applyOwnBatch, decideApproval } from './approvals.ts';
 import { verifyApprovedWorkbookEtl } from './approved-import.ts';
@@ -1709,7 +1711,34 @@ async function designedReview() {
   };
 }
 
+const farmIdentity = {
+  organizationName: 'Test Farm',
+  organizationAddress: '1 Farm Road',
+};
+
+function setupRequest(
+  review: Pick<ImportState, 'id' | 'revision' | 'businessSetup'>,
+) {
+  return {
+    id: review.id,
+    revision: review.revision,
+    expectedRevision: review.businessSetup?.settingsRevision,
+    patch: farmIdentity,
+  };
+}
+
+async function confirmPendingSetup() {
+  const review = await service.current(h.owner);
+  if (review?.businessSetup?.missing.length)
+    await service.action(
+      h.owner,
+      'confirm-business-setup',
+      setupRequest(review),
+    );
+}
+
 async function digestToApply() {
+  await confirmPendingSetup();
   await runAs(h.owner, () => changesState());
   await flushChecks();
   const state = await runAs(h.owner, () => changesState());
@@ -3414,7 +3443,41 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
     code: 'refused',
     details: { reason: 'changed' },
   });
+  expect(grouped.businessSetup).toMatchObject({
+    settingsRevision: 0,
+    required: ['organizationName', 'organizationAddress'],
+    confirmed: {},
+  });
+  expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
+  await runAs(h.owner, () => changesState());
+  await flushChecks();
+  const unconfirmed = await runAs(h.owner, () => changesState());
+  expect(unconfirmed.blockers).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ code: 'business_setup_required' }),
+    ]),
+  );
+  await expect(
+    runAs(h.owner, () => requestApply(unconfirmed.digest, h.owner.id)),
+  ).rejects.toMatchObject({ details: { reason: 'blocked' } });
+  await expect(
+    service.action(h.owner, 'confirm-business-setup', setupRequest(review)),
+  ).rejects.toMatchObject({ details: { reason: 'changed' } });
+  await expect(
+    service.action(h.member, 'confirm-business-setup', setupRequest(grouped)),
+  ).rejects.toMatchObject({ status: 403 });
+  await expect(
+    service.action(h.owner, 'confirm-business-setup', {
+      ...setupRequest(grouped),
+      patch: { ...farmIdentity, invoiceTax: { mode: 'none' } },
+    }),
+  ).rejects.toMatchObject({ code: 'invalid' });
+  expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
   const groupedDigest = await digestToApply();
+  expect((await service.current(h.owner))?.businessSetup).toMatchObject({
+    confirmed: farmIdentity,
+    missing: [],
+  });
   expect(
     await runAs(h.owner, () => applyOwnBatch(groupedDigest)),
   ).toMatchObject({
@@ -3424,6 +3487,10 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
   const receipts = await AppApprovedImportCollection.create({ db: h.db });
   const stored = await receipts.get(row.id as string);
   const mapping = JSON.parse(stored?.mapping ?? '{}');
+  expect(getBusinessSettings((await getHost()).def)).toMatchObject({
+    values: farmIdentity,
+  });
+  expect(JSON.stringify(mapping)).not.toContain(farmIdentity.organizationName);
   expect(mapping).toMatchObject({
     format: 2,
     salesProjection: {
@@ -3698,6 +3765,7 @@ it('tracks both stages and seals Contacts for owner Apply with only a design cal
     'review',
   ]);
   expect(review).not.toHaveProperty('acceptedIntent');
+  expect(review).not.toHaveProperty('businessSetup');
   expect(review).not.toHaveProperty('canKeepHistoryRows');
   expect(review).not.toHaveProperty('catalogDigest');
   expect(review).not.toHaveProperty('origin');

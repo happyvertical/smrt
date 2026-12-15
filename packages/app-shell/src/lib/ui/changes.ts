@@ -367,6 +367,8 @@ export function createLocalizedChanges(
           items: plural(Number(refresh[2]), 'workbook sale item'),
         });
     }
+    if (card.commands.some(({ type }) => type === 'setBusinessSettings'))
+      return shellTranslate('app_shell.business_settings.summary');
     if (!card.workbookTable) return card.summary;
     const { label, fields, rows } = card.workbookTable;
     const pluralRules = new Intl.PluralRules(locale);

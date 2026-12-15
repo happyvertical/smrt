@@ -326,7 +326,11 @@ async function apply() {
         {:else if changes.blockers.length}
           <div class="smrt-changes__check smrt-changes__check-bad" role="alert">
             <strong>{shellT(ShellM["app_shell.page.cant_apply_yet"])}</strong>
-            {#each general as b (b.message)}<span>{b.message}</span>{/each}
+            {#each general as b (b.message)}
+              {#if b.code === 'business_setup_required'}
+                <a href="/import">{shellT(ShellM['app_shell.business_settings.workbook_blocker'])}</a>
+              {:else}<span>{b.message}</span>{/if}
+            {/each}
             {#if general.length === 0}<span>{shellT(ShellM["app_shell.page.fix_the_changes_marked_above_first"])}</span>{/if}
           </div>
         {:else if changes.canApply}

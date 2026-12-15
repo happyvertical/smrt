@@ -1,6 +1,11 @@
 // The shared app engine: runs a person's own smrt app from a definition.
 export { authorizeOp } from './authorize.ts';
 export {
+  type BusinessSettings,
+  type BusinessSettingValues,
+  getBusinessSettings,
+} from './business-settings.ts';
+export {
   type BatchBlocker,
   type BatchCheck,
   type BatchCommand,

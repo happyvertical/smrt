@@ -362,6 +362,22 @@ selected header schema signatures for publication. The review projection
 contains the workbook and engine role keys, counts and independently checked
 historical total. The owner still applies all chosen cards through Changes.
 
+## Business setup for document recipes
+
+New workbook reviews use the proven recipe fragments to decide which business
+details to ask for. The sales recipe asks for the business name and address if
+these have not been confirmed in the app. A workbook that only imports contacts
+has no document setup step. Previously started workbook reviews keep their
+existing contract.
+
+Confirmed details are app settings. They are staged as a Changes card for the
+current workbook revision, saved in the same approved publish as the import,
+and omitted from reusable templates and workbook refresh mappings. Start a new
+review after changing the mapping. The owner can propose later updates from
+**Settings → Business settings** or via the assistant, then review and apply the
+Changes card. Optional values can remain blank. An explicit no-tax policy differs
+from an unset policy.
+
 ## Refresh approved workbook sales
 
 On desktop, the owner can open **Settings → Import → Refresh workbook sales**,

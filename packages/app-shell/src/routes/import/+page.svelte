@@ -14,6 +14,7 @@ const { importStages, importNote } = $derived(
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
 import { onMount, untrack } from 'svelte';
+import BusinessSettingsForm from '#lib/components/BusinessSettingsForm.svelte';
 import ImportDecisions from '#lib/components/ImportDecisions.svelte';
 import ImportProgress from '#lib/components/ImportProgress.svelte';
 import ImportReview from '#lib/components/ImportReview.svelte';
@@ -23,6 +24,7 @@ import { createLocalizedChanges } from '#lib/ui/changes.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { createLocalizedImport, type ImportState } from '#lib/ui/import.js';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
+import type { BusinessSettingsPatch } from '../../engine/business-settings.js';
 import type { WorkbookSaleHistoryDecision } from '../../engine/workbook-import-decisions.js';
 import type { PageProps } from './$types';
 
@@ -137,11 +139,48 @@ const operationChoices = $derived(
 // route as the Changes waiting page, using the one `changes` the layout loads.
 const changes = $derived(data.changes ?? null);
 const block = $derived(changes ? applyBlock(changes) : 'none');
+const setupPending = $derived(Boolean(current?.businessSetup?.missing.length));
+
+async function confirmBusinessSetup(patch: BusinessSettingsPatch) {
+  if (!current?.revision || !current.businessSetup || busy) return;
+  busy = true;
+  error = '';
+  try {
+    const response = await fetch('/api/shell/import/confirm-business-setup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: current.id,
+        revision: current.revision,
+        expectedRevision: current.businessSetup.settingsRevision,
+        patch,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    await Promise.all([refresh(), invalidate(DEPENDS.changes)]);
+  } catch (cause) {
+    error =
+      cause instanceof Error
+        ? cause.message
+        : ShellM['app_shell.business_settings.workbook_required'];
+    await Promise.allSettled([refresh(), invalidate(DEPENDS.changes)]);
+  } finally {
+    busy = false;
+  }
+}
 const waiting = $derived(
   !active && !review && changes && changes.count > 0 ? changes.count : 0,
 );
 async function apply() {
-  if (!changes || block || busy || (saleHistory && editingHistory)) return;
+  if (
+    !changes ||
+    block ||
+    busy ||
+    setupPending ||
+    (saleHistory && editingHistory)
+  )
+    return;
   busy = true;
   error = '';
   try {
@@ -416,7 +455,7 @@ async function action(name: string) {
       {#snippet actions()}
         {#if review}
           {#if !revising}<a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>{/if}
-          <Button disabled={busy || block !== null || Boolean(saleHistory && editingHistory)} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
+          <Button disabled={busy || setupPending || block !== null || Boolean(saleHistory && editingHistory)} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
           {@render keepHistoryRows()}
           <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
         {:else}
@@ -495,6 +534,25 @@ async function action(name: string) {
                 </li>
               {/each}
             </ul>
+          </section>
+        {/if}
+        {#if review && current.businessSetup}
+          <section class="smrt-app-shell__card" aria-labelledby="{pageId}-business-setup">
+            <h2 id="{pageId}-business-setup">{shellT(ShellM['app_shell.business_settings.workbook_title'])}</h2>
+            {#if setupPending}
+              <p>{shellT(ShellM['app_shell.business_settings.workbook_description'])}</p>
+              <BusinessSettingsForm values={current.businessSetup.confirmed}
+                required={current.businessSetup.required}
+                busy={busy || editingHistory}
+                onsubmit={confirmBusinessSetup} />
+            {:else}
+              <dl>
+                {#each current.businessSetup.required as key (key)}
+                  <dt>{shellT(ShellM[`app_shell.business_settings.${key}`])}</dt>
+                  <dd>{current.businessSetup.confirmed[key]}</dd>
+                {/each}
+              </dl>
+            {/if}
           </section>
         {/if}
         {#if review && canRevise}{@render revisionForm(false)}{/if}

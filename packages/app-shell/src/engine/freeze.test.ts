@@ -62,6 +62,11 @@ const SAMPLES: Record<CommandType, Command> = {
       },
     },
   },
+  setBusinessSettings: {
+    type: 'setBusinessSettings',
+    expectedRevision: 0,
+    patch: { organizationName: 'Example' },
+  },
   removeTransaction: { type: 'removeTransaction', model: 'Sale' },
   defineSalePosting: {
     type: 'defineSalePosting',

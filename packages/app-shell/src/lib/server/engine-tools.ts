@@ -19,6 +19,7 @@ import { commandSummary } from '../ui/command-summary.ts';
 import { fieldLabel, recordLabel } from '../ui/fields.ts';
 import type { RecordRow } from '../ui/types.ts';
 import { runCommand } from './builder.ts';
+import { readBusinessSettings } from './business-settings.ts';
 import { structureHost } from './changes.ts';
 import { hostFor } from './host.ts';
 import { assertOwner, principalFor } from './owner.ts';
@@ -129,6 +130,7 @@ export async function runEngineTool(
 ) {
   const owner = await assertOwner();
   validateArgs(name, args);
+  if (name === 'app_getbusinesssettings') return readBusinessSettings(owner);
   if (name === 'app_postsale') return postSale(owner, String(args.id));
   if (name === 'app_createpostedsale') return createPostedSale(owner, args);
   if (name === 'app_runreport') {

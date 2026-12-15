@@ -1,4 +1,5 @@
 /** Host-owned import workflow. Driver, tracked calls, checkpoints and fencing are shared. */
+
 import { createHash, randomUUID } from 'node:crypto';
 import {
   chmod,
@@ -57,6 +58,11 @@ import {
 } from '@happyvertical/spreadsheets';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import Ajv from 'ajv';
+import {
+  getBusinessSettings,
+  missingApplySettings,
+  workbookSettingRequirements,
+} from '../../engine/business-settings.ts';
 import {
   createEngineImportTarget,
   EngineError,
@@ -129,6 +135,7 @@ import {
 } from './approved-import.ts';
 import { assistantEngine, engineLabel } from './assistant/engine.ts';
 import {
+  confirmWorkbookBusinessSetup,
   discardWorkbookReview,
   recordImportCommand,
   serializeWorkbookReview,
@@ -461,6 +468,7 @@ interface Detail {
   proposal?: ProvenWorkbookProposal;
   /** New uploads publish an executable receipt for their proven Sales projection. */
   decisionVersion?: 1;
+  businessSetupVersion?: 1;
   etl?: ApprovedWorkbookEtl;
   importDecisions?: WorkbookImportDecisionOptions;
   /** New imports must commit the exact proven Sales projection and guard. */
@@ -3421,6 +3429,7 @@ export function createShellImportService(options: ShellImportOptions) {
             workflow: newWorkflow ? 2 : undefined,
             salesProjection: newWorkflow ? 'unified-sale-v1' : undefined,
             decisionVersion: newWorkflow ? 1 : undefined,
+            businessSetupVersion: newWorkflow ? 1 : undefined,
             uploadedDigest: newWorkflow ? digest(bytes) : undefined,
             revision: newWorkflow ? randomUUID() : undefined,
             designRequired: options.useLegacyDesignWorkflow ? true : undefined,
@@ -3501,6 +3510,7 @@ export function createShellImportService(options: ShellImportOptions) {
         sourceDigest: _sourceDigest,
         sourceSchemas: _sourceSchemas,
         decisionVersion: _decisionVersion,
+        businessSetupVersion: _businessSetupVersion,
         etl: _etl,
         importDecisions: _importDecisions,
         ...review
@@ -3508,6 +3518,40 @@ export function createShellImportService(options: ShellImportOptions) {
       const operationChoices = await reviewOperationChoices(row, owner);
       const saleSetups = await reviewSaleSetups(row, owner);
       const reviewedDecisions = await reviewImportDecisions(row, owner);
+      const businessSetup =
+        row.status === 'review' && detail.revision
+          ? await serializeWorkbookReview(owner, async () => {
+              const fresh = await latest(owner);
+              if (
+                !fresh ||
+                fresh.id !== row.id ||
+                fresh.status !== 'review' ||
+                details(fresh).revision !== detail.revision
+              )
+                return;
+              const requirements = workbookSettingRequirements(details(fresh));
+              if (!requirements.length) return;
+              const slot = await getDraftSlot();
+              if (!slot?.host || slot.id !== fresh.draftId || slot.hold) return;
+              const settings = getBusinessSettings(slot.host.def);
+              const confirmed = settings?.values ?? {};
+              const required = requirements.filter(
+                ({ requiredAt }) => requiredAt === 'apply',
+              );
+              return {
+                settingsRevision: settings?.revision ?? 0,
+                required: required.map(({ key }) => key),
+                confirmed: Object.fromEntries(
+                  required.flatMap(({ key }) =>
+                    typeof confirmed[key] === 'string'
+                      ? [[key, confirmed[key]]]
+                      : [],
+                  ),
+                ),
+                missing: missingApplySettings(required, confirmed),
+              };
+            })
+          : undefined;
       const planningFailure =
         workflow === 2 &&
         run?.status === 'failed' &&
@@ -3536,6 +3580,7 @@ export function createShellImportService(options: ShellImportOptions) {
         ...(planningFailure ? { planningFailure } : {}),
         ...(specifyCurrency ? { canSpecifyCurrency: true as const } : {}),
         ...reviewedDecisions,
+        ...(businessSetup ? { businessSetup } : {}),
         ...(canKeepHistoryRows(row, detail) &&
         run?.status === (row.status === 'review' ? 'done' : 'failed')
           ? { canKeepHistoryRows: true as const }
@@ -3574,6 +3619,31 @@ export function createShellImportService(options: ShellImportOptions) {
           throw new HttpError(404, 'There is no import to change.');
         if (action === 'revise') {
           await reviseReviewed(owner, input);
+        } else if (action === 'confirm-business-setup') {
+          await serializeWorkbookReview(owner, async () => {
+            const fresh = await latest(owner);
+            const detail = fresh && details(fresh);
+            if (
+              !fresh ||
+              !detail ||
+              !detail.revision ||
+              fresh.status !== 'review' ||
+              fresh.runId !== input.id ||
+              detail.revision !== input.revision ||
+              !isProvenReview(fresh, detail) ||
+              !(await bindingReviewCheckpoint(fresh, detail))
+            )
+              throw reviewAgain();
+            await confirmWorkbookBusinessSetup(
+              owner,
+              {
+                id: fresh.id as string,
+                draftId: fresh.draftId,
+                detail: fresh.detail,
+              },
+              { expectedRevision: input.expectedRevision, patch: input.patch },
+            );
+          });
         } else if (action === 'retry') {
           const detail = details(row);
           const { revision, revisionInput } = detail;

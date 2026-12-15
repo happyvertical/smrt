@@ -1,5 +1,50 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.business_settings.title': 'Configuración de la empresa',
+  'app_shell.business_settings.description':
+    'Elige los datos y las políticas para los documentos nuevos.',
+  'app_shell.business_settings.organizationName': 'Nombre de la empresa',
+  'app_shell.business_settings.organizationAddress': 'Dirección de la empresa',
+  'app_shell.business_settings.contactEmail':
+    'Correo electrónico de la empresa',
+  'app_shell.business_settings.invoiceTerms':
+    'Condiciones de pago de las facturas',
+  'app_shell.business_settings.invoiceDueDays':
+    'Días hasta el vencimiento de la factura',
+  'app_shell.business_settings.invoiceTax': 'Política fiscal de las facturas',
+  'app_shell.business_settings.invoiceNumbering': 'Numeración de facturas',
+  'app_shell.business_settings.purchaseOrderNumbering':
+    'Numeración de órdenes de compra',
+  'app_shell.business_settings.explicit_no_tax': 'No se aplica ningún impuesto',
+  'app_shell.business_settings.explicit_tax_rate':
+    'Aplicar una tasa de impuesto fija',
+  'app_shell.business_settings.tax_percent': 'Tasa de impuesto (%)',
+  'app_shell.business_settings.prefix': 'Prefijo',
+  'app_shell.business_settings.include_year': 'Incluir el año de emisión',
+  'app_shell.business_settings.padding': 'Cantidad de dígitos',
+  'app_shell.business_settings.start': 'Primer número',
+  'app_shell.business_settings.manual':
+    'Permitir al propietario introducir un número',
+  'app_shell.business_settings.deferred': 'Decidir más tarde',
+  'app_shell.business_settings.confirmed': 'Confirmado anteriormente',
+  'app_shell.business_settings.workbook_title':
+    'Confirma los datos de la empresa',
+  'app_shell.business_settings.workbook_description':
+    'Estos datos estarán disponibles en futuros documentos. Al aplicar el libro se guardan con la aplicación.',
+  'app_shell.business_settings.workbook_blocker':
+    'Confirma los datos de la empresa en la revisión del libro antes de aplicarlo.',
+  'app_shell.business_settings.workbook_required':
+    'Introduce los datos de la empresa que requiere este libro.',
+  'app_shell.business_settings.settings_changed':
+    'La configuración de la empresa cambió. Revisa los datos actuales e inténtalo de nuevo.',
+  'app_shell.business_settings.settings_invalid':
+    'Introduce datos válidos de la empresa para revisar.',
+  'app_shell.business_settings.submit_confirmation': 'Confirmar datos',
+  'app_shell.business_settings.submit_review':
+    'Revisar la configuración de la empresa',
+  'app_shell.business_settings.summary':
+    'Cambiar la configuración de la empresa',
+  'app_shell.business_settings.set_policy': 'Definir la política de numeración',
   'app_shell.invoice_preparation.save': 'Guardar borrador de factura',
   'app_shell.invoice_preparation.saving': 'Guardando borrador…',
   'app_shell.invoice_preparation.destination': 'Lista de facturas',

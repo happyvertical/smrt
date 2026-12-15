@@ -17,6 +17,11 @@ import {
 } from '@happyvertical/smrt-reports';
 import type { AppLimits } from './app-limits.ts';
 import {
+  getBusinessSettings,
+  isBusinessSettingsPatch,
+  mergeBusinessSettingValues,
+} from './business-settings.ts';
+import {
   type Command,
   type ExecuteOptions,
   isRiskyCommand,
@@ -93,6 +98,7 @@ import {
   checkDraftPath,
   type DraftMarker,
   readDraftMarker,
+  realDir,
   removeDraftDirectory,
   sameDir,
   writeDraftMarker,
@@ -1788,6 +1794,43 @@ export class AppHost extends EventEmitter {
         a.plan.risky = true;
         return a;
       }
+      case 'setBusinessSettings': {
+        const previous = getBusinessSettings(this.def);
+        if (cmd.expectedRevision !== (previous?.revision ?? 0))
+          throw new EngineError(
+            'Business settings changed. Review the current settings and try again.',
+            'refused',
+          );
+        if (
+          !isBusinessSettingsPatch(cmd.patch) ||
+          !Object.keys(cmd.patch).length
+        )
+          throw new EngineError(
+            'Enter valid business settings to review.',
+            'invalid',
+          );
+        const values = mergeBusinessSettingValues(previous?.values, cmd.patch);
+        const appScope = this.onServer
+          ? (this.draft?.liveSchema ?? schemaOf(this.database))
+          : (this.draft?.liveDir ?? realDir(this.dataDir));
+        const scope = JSON.stringify([this.tenantId, appScope]);
+        const businessId =
+          previous?.businessId ??
+          `business-${createHash('sha256').update(scope).digest('hex').slice(0, 32)}`;
+        // Content and prior revision keep a rebranched change distinguishable after Undo.
+        // The same approved patch rebuilds identically on a new draft or rehearsal.
+        const revision =
+          Number.parseInt(
+            createHash('sha256')
+              .update(canonical([businessId, cmd.expectedRevision, values]))
+              .digest('hex')
+              .slice(0, 13),
+            16,
+          ) || 1;
+        const d = this.clone();
+        d.businessSettings = { version: 1, businessId, revision, values };
+        return change('change business settings', d);
+      }
       case 'setAppExperience': {
         if (!cmd.experience)
           throw new EngineError('A Home experience is required.');
@@ -2704,10 +2747,11 @@ export class AppHost extends EventEmitter {
   // ---------- templates ----------
 
   private async exportTemplate(includeRecords: boolean): Promise<Template> {
+    const { businessSettings: _businessSettings, ...definition } = this.def;
     const out: Template = {
       format: FORMAT,
       exportedAt: now(),
-      definition: this.def,
+      definition,
     };
     if (includeRecords) {
       const sale = this.def.salePosting?.sale;
@@ -2745,6 +2789,11 @@ export class AppHost extends EventEmitter {
     if (this.version !== 0 || Object.keys(this.def.models).length)
       throw new EngineError('import needs an empty app', 'refused');
     const def = structuredClone(data.definition);
+    if (def.businessSettings !== undefined)
+      throw new EngineError(
+        'Confirm business settings in this app before using them.',
+        'refused',
+      );
     if (def.salePosting && this.database.kind !== 'sqlite')
       throw new EngineError('Sale posting is available only in a local app.');
     if (Object.keys(def.reports ?? {}).length) {

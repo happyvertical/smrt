@@ -1,5 +1,43 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.business_settings.title': 'Business settings',
+  'app_shell.business_settings.description':
+    'Choose the details and policies to use on new documents.',
+  'app_shell.business_settings.organizationName': 'Business name',
+  'app_shell.business_settings.organizationAddress': 'Business address',
+  'app_shell.business_settings.contactEmail': 'Business email',
+  'app_shell.business_settings.invoiceTerms': 'Invoice payment terms',
+  'app_shell.business_settings.invoiceDueDays':
+    'Days until invoice payment is due',
+  'app_shell.business_settings.invoiceTax': 'Invoice tax policy',
+  'app_shell.business_settings.invoiceNumbering': 'Invoice numbering',
+  'app_shell.business_settings.purchaseOrderNumbering':
+    'Purchase order numbering',
+  'app_shell.business_settings.explicit_no_tax': 'No tax applies',
+  'app_shell.business_settings.explicit_tax_rate': 'Apply a set tax rate',
+  'app_shell.business_settings.tax_percent': 'Tax rate (%)',
+  'app_shell.business_settings.prefix': 'Prefix',
+  'app_shell.business_settings.include_year': 'Include the issue year',
+  'app_shell.business_settings.padding': 'Number of digits',
+  'app_shell.business_settings.start': 'First number',
+  'app_shell.business_settings.manual': 'Allow the owner to enter a number',
+  'app_shell.business_settings.deferred': 'Decide later',
+  'app_shell.business_settings.confirmed': 'Previously confirmed',
+  'app_shell.business_settings.workbook_title': 'Confirm business details',
+  'app_shell.business_settings.workbook_description':
+    'These details will be available on future documents. Applying the workbook saves them with the app.',
+  'app_shell.business_settings.workbook_blocker':
+    'Confirm business details in the workbook review before applying.',
+  'app_shell.business_settings.workbook_required':
+    'Enter the business details required by this workbook.',
+  'app_shell.business_settings.settings_changed':
+    'Business settings changed. Review the current settings and try again.',
+  'app_shell.business_settings.settings_invalid':
+    'Enter valid business settings to review.',
+  'app_shell.business_settings.submit_confirmation': 'Confirm details',
+  'app_shell.business_settings.submit_review': 'Review business settings',
+  'app_shell.business_settings.summary': 'Change business settings',
+  'app_shell.business_settings.set_policy': 'Set numbering policy',
   'app_shell.invoice_preparation.save': 'Save draft invoice',
   'app_shell.invoice_preparation.saving': 'Saving draft…',
   'app_shell.invoice_preparation.destination': 'Invoice list',

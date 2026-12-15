@@ -10,6 +10,11 @@ import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
 // Host sections, each its own route under /settings.
 const extraSections = $derived([
   {
+    id: 'business',
+    label: shellT(ShellM['app_shell.business_settings.title']),
+    description: shellT(ShellM['app_shell.business_settings.description']),
+  },
+  {
     id: 'import',
     label: shellT(ShellM['app_shell.page.import']),
     description: shellT(

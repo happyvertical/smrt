@@ -1,3 +1,4 @@
+import type { BusinessSettingsPatch } from './business-settings.ts';
 import type { LoadRecordsCommand } from './data-migrations.ts';
 // Builder operations are commands. `plan` says what one would do without
 // changing anything; `execute` applies it. Risky commands are refused unless
@@ -24,6 +25,11 @@ export type Command =
   | { type: 'defineTransaction'; definition: TransactionBinding }
   | { type: 'removeTransaction'; model: string }
   | { type: 'setAppExperience'; experience: AppExperience }
+  | {
+      type: 'setBusinessSettings';
+      expectedRevision: number;
+      patch: BusinessSettingsPatch;
+    }
   | { type: 'defineReport'; name: string; definition: ReportDef }
   | { type: 'renameReport'; from: string; to: string }
   | { type: 'removeReport'; name: string }
@@ -104,6 +110,7 @@ export const RISKY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
   'addMethod',
   'defineTransaction',
   'removeTransaction',
+  'setBusinessSettings',
   'removeField',
   'removeModel',
   'extractModel',
@@ -154,6 +161,7 @@ export const STRUCTURAL_COMMANDS: Readonly<Record<CommandType, boolean>> = {
   defineTransaction: true,
   removeTransaction: true,
   setAppExperience: true,
+  setBusinessSettings: true,
   defineReport: true,
   renameReport: true,
   removeReport: true,
