@@ -1036,6 +1036,897 @@
       },
       "importPath": "@happyvertical/smrt-projects"
     },
+    "@happyvertical/smrt-projects:WorkItemAssignment": {
+      "name": "workitemassignment",
+      "className": "WorkItemAssignment",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemAssignment",
+      "collection": "workitemassignments",
+      "description": "The current assignment. The canonical work item event stream preserves revisions.",
+      "filePath": "src/claims/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workItemId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true,
+          "related": "WorkItem"
+        },
+        "profileId": {
+          "type": "crossPackageRef",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "related",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false,
+          "related": "@happyvertical/smrt-profiles:Profile"
+        },
+        "groupId": {
+          "type": "crossPackageRef",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "related",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false,
+          "related": "@happyvertical/smrt-users:Group"
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<never>",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_assignments",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id",
+          "work_item_id"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemAssignment",
+      "collectionExportName": "WorkItemAssignmentCollection",
+      "validationRules": [
+        {
+          "field": "workItemId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_assignments",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_assignments\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"profile_id\" UUID,\n  \"group_id\" UUID\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "profile_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": false,
+            "unique": false
+          },
+          "group_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_assignments_tenant_id_work_item_id_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_assignments_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_assignments_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_assignments_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_assignments_profile_id_idx",
+            "columns": [
+              "profile_id"
+            ]
+          },
+          {
+            "name": "work_item_assignments_group_id_idx",
+            "columns": [
+              "group_id"
+            ]
+          }
+        ],
+        "version": "5f4207ee"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemAssignmentCollection": {
+      "name": "workitemassignmentcollection",
+      "className": "WorkItemAssignmentCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemAssignmentCollection",
+      "collection": "workitemassignments",
+      "filePath": "src/claims/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepare": {
+          "name": "prepare",
+          "async": false,
+          "parameters": [
+            {
+              "name": "input",
+              "type": "Pick<WorkItemAssignment, 'tenantId' | 'workItemId'>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_assignments",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemAssignment",
+      "exportName": "WorkItemAssignmentCollection",
+      "collectionExportName": "WorkItemAssignmentCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemAssignment",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_assignments",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_assignments\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"profile_id\" UUID,\n  \"group_id\" UUID\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "profile_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": false,
+            "unique": false
+          },
+          "group_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_assignments_tenant_id_work_item_id_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_assignments_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_assignments_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_assignments_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_assignments_profile_id_idx",
+            "columns": [
+              "profile_id"
+            ]
+          },
+          {
+            "name": "work_item_assignments_group_id_idx",
+            "columns": [
+              "group_id"
+            ]
+          }
+        ],
+        "version": "5f4207ee"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemClaim": {
+      "name": "workitemclaim",
+      "className": "WorkItemClaim",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemClaim",
+      "collection": "workitemclaims",
+      "description": "One current claim slot per item. Claim generations and their history outlive release.",
+      "filePath": "src/claims/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workItemId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "idempotency"
+          },
+          "required": true,
+          "related": "WorkItem"
+        },
+        "holderUserId": {
+          "type": "crossPackageRef",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "authentication"
+          },
+          "required": true,
+          "related": "@happyvertical/smrt-users:User"
+        },
+        "holderProfileId": {
+          "type": "crossPackageRef",
+          "_meta": {
+            "__statedOptions": [
+              "required",
+              "requiredFor",
+              "related"
+            ],
+            "required": true,
+            "requiredFor": "integrity"
+          },
+          "required": true,
+          "related": "@happyvertical/smrt-profiles:Profile"
+        },
+        "kind": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default",
+              "enum"
+            ]
+          },
+          "required": false,
+          "default": "human",
+          "enum": [
+            "human",
+            "agent"
+          ]
+        },
+        "state": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default",
+              "enum"
+            ]
+          },
+          "required": false,
+          "default": "active",
+          "enum": [
+            "active",
+            "released",
+            "expired"
+          ]
+        },
+        "generation": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 1
+        },
+        "version": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 1
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        }
+      },
+      "methods": {
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "delete": {
+          "name": "delete",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<never>",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_claims",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id",
+          "work_item_id"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemClaim",
+      "collectionExportName": "WorkItemClaimCollection",
+      "validationRules": [
+        {
+          "field": "workItemId",
+          "rule": "required",
+          "fieldType": "foreignKey"
+        },
+        {
+          "field": "holderUserId",
+          "rule": "required",
+          "fieldType": "crossPackageRef"
+        },
+        {
+          "field": "holderProfileId",
+          "rule": "required",
+          "fieldType": "crossPackageRef"
+        },
+        {
+          "field": "generation",
+          "rule": "required",
+          "fieldType": "integer"
+        },
+        {
+          "field": "version",
+          "rule": "required",
+          "fieldType": "integer"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_claims",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "holder_user_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": true,
+            "unique": false
+          },
+          "holder_profile_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": true,
+            "unique": false
+          },
+          "kind": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "human"
+          },
+          "state": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "active"
+          },
+          "generation": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 1
+          },
+          "version": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 1
+          },
+          "expires_at_ms": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_claims_tenant_id_work_item_id_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_claims_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_claims_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_claims_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_claims_holder_user_id_idx",
+            "columns": [
+              "holder_user_id"
+            ]
+          },
+          {
+            "name": "work_item_claims_holder_profile_id_idx",
+            "columns": [
+              "holder_profile_id"
+            ]
+          }
+        ],
+        "version": "4d67bb2d"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemClaimCollection": {
+      "name": "workitemclaimcollection",
+      "className": "WorkItemClaimCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemClaimCollection",
+      "collection": "workitemclaims",
+      "filePath": "src/claims/models.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {
+        "prepare": {
+          "name": "prepare",
+          "async": false,
+          "parameters": [
+            {
+              "name": "input",
+              "type": "Pick<WorkItemClaim, 'tenantId' | 'workItemId'>",
+              "optional": false
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_claims",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemClaim",
+      "exportName": "WorkItemClaimCollection",
+      "collectionExportName": "WorkItemClaimCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemClaim",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_claims",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": true,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "CASCADE",
+              "onUpdate": "CASCADE"
+            }
+          },
+          "holder_user_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": true,
+            "unique": false
+          },
+          "holder_profile_id": {
+            "type": "UUID",
+            "referenceKind": "crossPackageRef",
+            "notNull": true,
+            "unique": false
+          },
+          "kind": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "human"
+          },
+          "state": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "active"
+          },
+          "generation": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 1
+          },
+          "version": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 1
+          },
+          "expires_at_ms": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_claims_tenant_id_work_item_id_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_claims_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_claims_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_claims_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_claims_holder_user_id_idx",
+            "columns": [
+              "holder_user_id"
+            ]
+          },
+          {
+            "name": "work_item_claims_holder_profile_id_idx",
+            "columns": [
+              "holder_profile_id"
+            ]
+          }
+        ],
+        "version": "4d67bb2d"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
     "@happyvertical/smrt-projects:ProjectDecisionCollection": {
       "name": "projectdecisioncollection",
       "className": "ProjectDecisionCollection",
@@ -16645,10 +17536,12 @@
   ],
   "smrtDependencies": [
     "@happyvertical/smrt-core",
+    "@happyvertical/smrt-profiles",
     "@happyvertical/smrt-prompts",
     "@happyvertical/smrt-subscriptions",
     "@happyvertical/smrt-tenancy",
-    "@happyvertical/smrt-timesheets"
+    "@happyvertical/smrt-timesheets",
+    "@happyvertical/smrt-users"
   ],
   "browser": {
     "status": "server-only",

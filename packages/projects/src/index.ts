@@ -48,6 +48,22 @@
 // module loads below. See __smrt-register__.ts for issue #1132 context.
 import './__smrt-register__.js';
 
+export {
+  WorkItemAssignment,
+  WorkItemAssignmentCollection,
+  WorkItemClaim,
+  WorkItemClaimCollection,
+} from './claims/models.js';
+export {
+  assertWorkItemClaimAllowsMove,
+  type WorkItemAssignmentTarget,
+  type WorkItemClaimActor,
+  WorkItemClaimError,
+  type WorkItemClaimFence,
+  type WorkItemClaimOperation,
+  type WorkItemClaimsOptions,
+  WorkItemClaimsService,
+} from './claims/service.js';
 // Export collections
 export { CommentCollection } from './collections/Comments';
 export { DevelopmentRequestHistoryCollection } from './collections/DevelopmentRequestHistories';
