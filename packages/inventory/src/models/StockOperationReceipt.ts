@@ -76,7 +76,7 @@ export class StockOperationReceipt extends SmrtObject {
     this.requireInsertOnSave();
     this.#canAppend = true;
     try {
-      return await super.save();
+      return await super.save({ trackSync: false });
     } finally {
       this.#canAppend = false;
     }

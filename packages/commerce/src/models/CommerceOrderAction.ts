@@ -73,7 +73,7 @@ export class CommerceOrderAction extends SmrtObject {
     if (capability !== COMMERCE_ORDER_ACTION_WRITE || (await this.isSaved()))
       throw new Error('Commerce order action history can only be appended');
     this.requireInsertOnSave();
-    return super.save();
+    return super.save({ trackSync: false });
   }
 
   override async delete(): Promise<void> {
