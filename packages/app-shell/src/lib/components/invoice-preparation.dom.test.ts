@@ -233,6 +233,7 @@ it('opens the origin recovered on reload and requires a separate decision to cre
         { status: 200 },
       ),
     )
+    .mockRejectedValueOnce(new TypeError('save response lost'))
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ model: 'Invoice', id: 'explicit-draft' }), {
         status: 201,
@@ -272,10 +273,20 @@ it('opens the origin recovered on reload and requires a separate decision to cre
   await tick();
   button('Save draft invoice').click();
   await vi.waitFor(() =>
+    expect(target.querySelector('[role="alert"]')).toBeTruthy(),
+  );
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
     expect(goto).toHaveBeenCalledWith('/m/Invoice/explicit-draft?lang=en'),
   );
   const requests = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
-  expect(requests).toMatchObject([
+  expect(requests[0].attemptId).toMatch(
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+  );
+  expect(requests[0].attemptId).not.toBe(attemptId);
+  expect(requests[1].attemptId).not.toBe(requests[0].attemptId);
+  expect(requests[2]).toEqual(requests[1]);
+  expect(requests.slice(0, 2)).toMatchObject([
     {
       afterRecordId: 'saved-draft',
       afterGeneration: 1,
@@ -331,6 +342,90 @@ it('keeps entered details when the previous invoice was deleted before saving an
     expect(goto).toHaveBeenCalledWith('/m/Invoice/replacement?lang=en'),
   );
   const request = JSON.parse(fetch.mock.calls[1][1].body);
+  const failedRequest = JSON.parse(fetch.mock.calls[0][1].body);
+  expect(request.attemptId).not.toBe(failedRequest.attemptId);
   expect(request).not.toHaveProperty('afterRecordId');
   expect(request.facts.organizationAddress).toBe('Retain this edit');
+});
+
+it('starts a fresh attempt when the owner edits a submitted payload', async () => {
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('save response lost'))
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ model: 'Invoice', id: 'edited-draft' }), {
+        status: 201,
+      }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('crypto', {
+    getRandomValues: crypto.getRandomValues.bind(crypto),
+  });
+  await render();
+
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(target.querySelector('[role="alert"]')).toBeTruthy(),
+  );
+  change('#invoice-draft-from-address', 'Updated address');
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/m/Invoice/edited-draft?lang=en'),
+  );
+
+  const [first, updated] = fetch.mock.calls.map(([, init]) =>
+    JSON.parse(init.body),
+  );
+  expect(first.attemptId).toBe(attemptId);
+  expect(updated.attemptId).not.toBe(first.attemptId);
+  expect(updated.attemptId).toMatch(
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+  );
+  expect(updated.facts.organizationAddress).toBe('Updated address');
+});
+
+it('recovers a removed invoice after a lost first save response without a predecessor', async () => {
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('save response lost'))
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ reason: 'invoice-origin-removed' }), {
+        status: 409,
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ model: 'Invoice', id: 'replacement' }), {
+        status: 201,
+      }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  await render();
+
+  change('#invoice-draft-from-address', 'Preserve this address');
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(target.querySelector('[role="alert"]')).toBeTruthy(),
+  );
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(target.querySelector('[role="alert"]')?.textContent).toContain(
+      'previous invoice was removed',
+    ),
+  );
+  expect(
+    target.querySelector<HTMLTextAreaElement>('#invoice-draft-from-address')
+      ?.value,
+  ).toBe('Preserve this address');
+  button('Save draft invoice').click();
+  await vi.waitFor(() =>
+    expect(goto).toHaveBeenCalledWith('/m/Invoice/replacement?lang=en'),
+  );
+
+  const [first, retry, replacement] = fetch.mock.calls.map(([, init]) =>
+    JSON.parse(init.body),
+  );
+  expect(retry).toEqual(first);
+  expect(replacement.attemptId).not.toBe(first.attemptId);
+  expect(replacement).not.toHaveProperty('afterRecordId');
+  expect(replacement.facts).toEqual(first.facts);
 });

@@ -80,6 +80,25 @@ const taxRate = $derived(
       }).format(destination.taxRate / 10000),
 );
 let saving = $state(false);
+let clientAttemptId: string | undefined;
+let lastPayload: string | undefined;
+
+function startNewAttempt() {
+  // randomUUID requires a secure context. getRandomValues also covers HTTP
+  // deployments where the browser exposes only that part of Web Crypto.
+  if (typeof crypto.randomUUID === 'function') {
+    clientAttemptId = crypto.randomUUID();
+  } else {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
+    clientAttemptId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  lastPayload = undefined;
+}
 let saveProblem = $state<'failed' | 'stale' | 'removed'>();
 let recovered = $state<ExistingInvoiceDraft | null>();
 let predecessor = $state<ExistingInvoiceDraft>();
@@ -236,26 +255,35 @@ async function saveDraft() {
     if (value !== undefined) submittedFacts[field] = value;
   }
   try {
+    const payload = {
+      targetModel: model,
+      expectedRevision: revision,
+      afterRecordId: predecessor?.id,
+      afterGeneration: predecessor?.generation,
+      facts: submittedFacts,
+    };
+    const payloadKey = JSON.stringify(payload);
+    if (lastPayload !== undefined && lastPayload !== payloadKey)
+      startNewAttempt();
+    lastPayload = payloadKey;
+
     const response = await fetch(
       `/api/shell/invoice-drafts/${encodeURIComponent(sale.model)}/${encodeURIComponent(sale.id)}`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          targetModel: model,
-          expectedRevision: revision,
-          attemptId,
-          afterRecordId: predecessor?.id,
-          afterGeneration: predecessor?.generation,
-          facts: submittedFacts,
+          ...payload,
+          attemptId: clientAttemptId ?? attemptId,
         }),
       },
     );
     if (!response.ok) {
       saveProblem = response.status === 409 ? 'stale' : 'failed';
-      if (response.status === 409 && predecessor) {
+      if (response.status === 409) {
         const conflict = await response.json().catch(() => null);
         if (conflict?.reason === 'invoice-origin-removed') {
+          startNewAttempt();
           recovered = null;
           predecessor = undefined;
           saveProblem = 'removed';
@@ -354,6 +382,7 @@ async function editDraft() {
           <p><a href={invoiceHref(existing)}>{t(M['app_shell.invoice_preparation.open_existing'])}</a></p>
           {#if !predecessor}
             <button type="button" class="smrt-app-shell__invoice-preparation__submit" onclick={() => {
+              startNewAttempt();
               predecessor = existing;
               saveProblem = undefined;
             }}>{t(M['app_shell.invoice_preparation.create_another'])}</button>
