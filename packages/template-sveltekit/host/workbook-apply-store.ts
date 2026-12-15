@@ -109,6 +109,16 @@ export function workbookApplyStore(
       );
       return rows[0] ? read(rows[0]) : null;
     },
+    async appliedByContent(sourceDigest: string) {
+      const { rows } = await db.query(
+        `SELECT ${columns} FROM ${table} WHERE tenant_id = ? AND owner_id = ?
+         AND source_digest = ? AND receipt IS NOT NULL`,
+        tenantId,
+        actorId,
+        sourceDigest,
+      );
+      return rows[0] ? read(rows[0]) : null;
+    },
     async appliedFor(plan: WorkbookPlan) {
       const { rows } = await db.query(
         `SELECT ${columns}, owner_id FROM ${table} WHERE tenant_id = ? AND receipt IS NOT NULL AND (source_key = ? OR source_digest = ?) LIMIT 2`,

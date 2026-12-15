@@ -840,6 +840,15 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     ).toEqual(applied.receipt);
     expect((await ok('apply', decision)).receipt).toEqual(applied.receipt);
     const again = await ok('inspect', { bytes, filename: 'renamed.xlsx' });
+    expect(again.priorAppliedProposalId).toBe(saved.proposalId);
+    expect(
+      (await ok('loadUpload', { uploadId: again.uploadId }))
+        ?.priorAppliedProposalId,
+    ).toBe(saved.proposalId);
+    expect(
+      (await active.workbook('loadUpload', { uploadId: again.uploadId }, false))
+        .status,
+    ).toBe(403);
     const repeated = { ...input, uploadId: again.uploadId };
     const reReviewed = await ok('preview', repeated);
     expect(

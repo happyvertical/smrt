@@ -31,6 +31,14 @@ function requiredId(value: string | null) {
   return value;
 }
 
+function onboardingLink(upload: string | undefined, proposal: string | undefined, completed: boolean) {
+  const params = new URLSearchParams();
+  if (upload) params.set('workbook', upload);
+  if (proposal) params.set('workbookProposal', proposal);
+  if (completed) params.set('restart', '1');
+  return '/onboarding' + (params.size ? '?' + params : '');
+}
+
 function failure(cause: unknown, values?: Record<string, string>) {
   if (cause instanceof OperationError) {
     return fail(cause.status, { message: cause.message, values });
@@ -181,6 +189,7 @@ function previewView(preview: NativeWorkbookPreview) {
   return {
     cookbookId: preview.cookbookId,
     summary: preview.summary,
+    zeroOpeningRows: preview.opening.filter(({ quantity }) => quantity === 0).length,
     opening: [...opening.values()],
     sales: [...sales.values()].map(({ transactions, ...sale }) => ({ ...sale, saleCount: transactions.size })),
     dates: [orderedDates[0], orderedDates.at(-1)] as const,
@@ -208,6 +217,9 @@ export const load: PageServerLoad = async (event) => {
       upload: upload ? {
         uploadId: upload.uploadId,
         filename: upload.filename,
+        priorHref: upload.priorAppliedProposalId && upload.priorAppliedProposalId !== proposalId
+          ? query({ proposal: upload.priorAppliedProposalId })
+          : null,
         regions: regionsFor(upload.inspection),
       } : null,
       expired: !!uploadId && !upload,
@@ -224,12 +236,11 @@ export const load: PageServerLoad = async (event) => {
         ? { ...valuesFor(upload.draft.mapping), ...(upload.draft.openingOn && { openingOn: upload.draft.openingOn }) }
         : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : {},
       refreshing,
+      setupComplete: navigation.onboarding?.completed === true,
       detailHref: proposalId ? query({ proposal: proposalId }) : null,
       refreshHref: proposalId ? query({ proposal: proposalId, refresh: true }) : null,
       backHref: navigation.onboarding?.completed ? '/operations' : '/onboarding',
-      onboardingHref: upload
-        ? '/onboarding?workbook=' + encodeURIComponent(upload.uploadId) + (navigation.onboarding?.completed ? '&restart=1' : '')
-        : '/onboarding',
+      onboardingHref: onboardingLink(upload?.uploadId, saved?.proposalId, navigation.onboarding?.completed === true),
       catalog: Object.fromEntries((navigation.onboarding?.templates ?? []).map(({ id, name }) => [id, name])),
     };
   } catch (cause) {
@@ -278,6 +289,9 @@ export const actions: Actions = {
     const proposalId = requiredId(event.url.searchParams.get('proposal'));
     const value = (await event.request.formData()).get('digest');
     if (typeof value !== 'string' || !value) return fail(400, { applyFailed: true });
+    const onboarding = await event.fetch('/api/onboarding');
+    if (!onboarding.ok) return fail(onboarding.status, { applyFailed: true });
+    if ((await onboarding.json()).completed !== true) return fail(409, { mustFinishSetup: true });
     try {
       await workbook.apply({ event, proposalId, digest: value });
     } catch (cause) {

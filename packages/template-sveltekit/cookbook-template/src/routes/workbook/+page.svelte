@@ -44,9 +44,9 @@ const salesFields = $derived([
 const regions = $derived((data.upload?.regions ?? []).map((region) => ({
   key: region.key,
   label: t(M['cookbook.workbook.region'], { sheet: region.sheet, row: region.headerRow }),
-  columns: region.columns.map(({ column, header, samples }) => ({
+  columns: region.columns.map(({ column, header }) => ({
     value: String(column),
-    label: [header ?? t(M['cookbook.workbook.column'], { column }), ...samples.slice(0, 2)].join(' · '),
+    label: [t(M['cookbook.workbook.column'], { column }), header].filter(Boolean).join(' · '),
   })),
 })));
 
@@ -78,11 +78,19 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     <p role="alert">{t(M['cookbook.workbook.review_failed'])}</p>
   {:else if form?.applyFailed}
     <p role="alert">{t(M['cookbook.workbook.apply_failed'])}</p>
+  {:else if form?.mustFinishSetup}
+    <p role="alert">{t(M['cookbook.workbook.finish_saved_setup'])}</p>
   {:else if data.expired || form?.expired}
     <p role="alert">{t(M['cookbook.workbook.expired'])}</p>
   {/if}
 
   {#if fileName}<p>{t(M['cookbook.workbook.sample_file'], { name: fileName })}</p>{/if}
+  {#if data.upload?.priorHref}
+    <section class="review">
+      <p>{t(M['cookbook.workbook.prior_import'])}</p>
+      <Button href={data.upload.priorHref} variant="secondary">{t(M['cookbook.workbook.open_saved_import'])}</Button>
+    </section>
+  {/if}
   {#if !data.upload && !reviewingSaved}
     <p>{t(M['cookbook.workbook.upload_description'])}</p>
     <form method="POST" enctype="multipart/form-data" action={post('inspect')} class="upload">
@@ -99,6 +107,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       {#if data.catalog[review.cookbookId]}<p>{t(M['cookbook.workbook.catalog_name'], { name: data.catalog[review.cookbookId] })}</p>{/if}
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
+        {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}
         {#if openingOn}<p>{t(M['cookbook.workbook.opening_date'])} · {openingOn}</p>{/if}
         <ul>
           {#each review.opening as row (JSON.stringify([row.location, row.unit]))}
@@ -139,11 +148,19 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       {/if}
       {#if reviewingSaved && data.saved?.applied}
         <p role="status">{t(M['cookbook.workbook.applied'])}</p>
-        <div class="actions">
-          {#if review.summary.openingRows}<Button href="/m/inventory/StockMovement">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
-          {#if review.summary.saleLines}<Button href="/historical-sales">{t(M['cookbook.workbook.view_sales'])}</Button>{/if}
-          {#if data.refreshHref}<Button href={data.refreshHref} variant="secondary">{t(M['cookbook.workbook.refresh'])}</Button>{/if}
-        </div>
+        {#if data.setupComplete}
+          <div class="actions">
+            {#if review.summary.openingRows}<Button href="/m/inventory/StockMovement">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
+            {#if review.summary.saleLines}<Button href="/historical-sales">{t(M['cookbook.workbook.view_sales'])}</Button>{/if}
+            {#if data.refreshHref}<Button href={data.refreshHref} variant="secondary">{t(M['cookbook.workbook.refresh'])}</Button>{/if}
+          </div>
+        {:else}
+          <p>{t(M['cookbook.workbook.finish_applied_setup'])}</p>
+          <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
+        {/if}
+      {:else if reviewingSaved && !data.setupComplete}
+        <p>{t(M['cookbook.workbook.finish_saved_setup'])}</p>
+        <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
       {:else if reviewingSaved && data.saved?.canApply}
         <p>{t(M['cookbook.workbook.confirm_help'])}</p>
         <form method="POST" action={post('apply')}>
@@ -160,7 +177,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
         </form>
       {:else}
         <p>{t(M['cookbook.workbook.apply_prerequisite'])}</p>
-        <Button href={data.onboardingHref}>{t(M['cookbook.workbook.open_cookbook'])}</Button>
+        <Button href={data.onboardingHref}>{t(M[data.setupComplete ? 'cookbook.workbook.open_cookbook' : 'cookbook.workbook.continue_setup'])}</Button>
       {/if}
     </section>
   {/if}

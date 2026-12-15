@@ -245,14 +245,26 @@ async function applyPlan(
 
 export function createWorkbookApply(access: WorkbookOwnerAccess) {
   const uploads = new Map<string, Upload>();
-  const publicUpload = ({ uploadId, filename, inspection, draft }: Upload) => ({
-    uploadId,
-    filename,
-    inspection,
-    draft,
-  });
   const store = (owner: WorkbookOwner, db = owner.database) =>
     workbookApplyStore(db, owner.tenantId, owner.actorId);
+
+  async function publicUpload(owner: WorkbookOwner, upload: Upload) {
+    const { uploadId, filename, inspection, draft } = upload;
+    const applied = await store(owner).appliedByContent(
+      inspection.sourceDigest,
+    );
+    let priorAppliedProposalId: string | undefined;
+    if (applied) {
+      try {
+        unchangedPlan(applied.plan, applied.digest);
+        await owner.authority(owner.database, required(applied.plan));
+        priorAppliedProposalId = applied.proposalId;
+      } catch (error) {
+        if (!isAuthorityUnavailable(error)) throw error;
+      }
+    }
+    return { uploadId, filename, inspection, draft, priorAppliedProposalId };
+  }
 
   function readUpload(owner: WorkbookOwner, id: string) {
     const upload = uploads.get(id);
@@ -417,7 +429,7 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
         expires: Date.now() + uploadLifetimeMs,
       };
       uploads.set(upload.uploadId, upload);
-      return publicUpload(upload);
+      return publicUpload(owner, upload);
     },
     async loadUpload({
       event,
@@ -425,7 +437,7 @@ export function createWorkbookApply(access: WorkbookOwnerAccess) {
     }: ScopedRequest & { uploadId: string }) {
       const owner = await access(event);
       const upload = readUpload(owner, uploadId);
-      return upload ? publicUpload(upload) : null;
+      return upload ? publicUpload(owner, upload) : null;
     },
     async buyers({
       event,
