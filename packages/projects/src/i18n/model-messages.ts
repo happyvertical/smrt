@@ -13,4 +13,5 @@ export const modelEnglishMessages = {
   'projects.models.PullRequest.label': 'Pull Request',
   'projects.models.Repository.label': 'Repository',
   'projects.models.ProjectRepository.label': 'Project repository',
+  'projects.models.WorkItem.label': 'Work item',
 } as const;

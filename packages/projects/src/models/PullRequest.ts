@@ -1,17 +1,21 @@
 /**
  * PullRequest model - SMRT wrapper for pull request operations
  *
- * Extends Issue with PR-specific fields and methods.
+ * Stores forge pull requests separately from actionable work items.
  * Uses @happyvertical/repos SDK for actual API calls.
  */
 
 import { smrt } from '@happyvertical/smrt-core';
-import { TenantScoped } from '@happyvertical/smrt-tenancy';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import type { MergeMethod, SyncOptions } from '../types';
-import { Issue, type IssueOptions } from './Issue';
+import type { Issue } from './Issue';
+import {
+  RepositoryDiscussion,
+  type RepositoryDiscussionOptions,
+} from './RepositoryDiscussion';
 
-export interface PullRequestOptions extends IssueOptions {
+export interface PullRequestOptions extends RepositoryDiscussionOptions {
   headRef?: string;
   baseRef?: string;
   merged?: boolean;
@@ -23,8 +27,9 @@ export interface PullRequestOptions extends IssueOptions {
   changedFiles?: number;
 }
 
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'required' })
 @smrt({
+  tableName: 'pull_requests',
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'summarize', 'merge'] },
   // sync/summarize/merge/markReady are operator commands invoked in-process
@@ -33,8 +38,20 @@ export interface PullRequestOptions extends IssueOptions {
     include: ['list', 'get', 'sync', 'summarize', 'merge', 'markReady'],
     skipApiCheck: true,
   },
+  widenParentExposure: {
+    api: ['list', 'get', 'create', 'update'],
+    mcp: ['list', 'get', 'sync'],
+    cli: ['list', 'get', 'sync'],
+  },
 })
-export class PullRequest extends Issue {
+export class PullRequest extends RepositoryDiscussion {
+  @tenantId()
+  tenantId = '';
+
+  protected override commentOwner() {
+    return { pullRequestId: this.id ?? undefined };
+  }
+
   /**
    * Source branch ref
    */
@@ -82,6 +99,7 @@ export class PullRequest extends Issue {
 
   constructor(options: PullRequestOptions = {}) {
     super(options);
+    if (options.tenantId != null) this.tenantId = options.tenantId;
     if (options.headRef !== undefined) this.headRef = options.headRef;
     if (options.baseRef !== undefined) this.baseRef = options.baseRef;
     if (options.merged !== undefined) this.merged = options.merged;
@@ -94,6 +112,16 @@ export class PullRequest extends Issue {
       this.changedFiles = options.changedFiles;
   }
 
+  protected override async validateBeforeSave(): Promise<void> {
+    this.tenantId = await this.requireDiscussionTenant();
+    await super.validateBeforeSave();
+  }
+
+  override async getClient() {
+    await this.requireDiscussionTenant();
+    return super.getClient();
+  }
+
   /**
    * Sync PR data from the provider
    *
@@ -101,6 +129,8 @@ export class PullRequest extends Issue {
    * @returns This PR with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
+    if (await this.isStandaloneSync()) return this;
+
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&
@@ -110,30 +140,31 @@ export class PullRequest extends Issue {
       return this;
     }
 
-    const client = await this.getClient();
-    const prData = await client.getPullRequest(this.number);
+    return this.withProviderMutation(async (client, number) => {
+      const prData = await client.getPullRequest(number);
 
-    // Update base issue fields
-    this.nodeId = prData.id;
-    this.title = prData.title;
-    this.body = prData.body;
-    this.state = prData.state;
-    this.author = prData.author.login;
-    this.labels = prData.labels.map((l) => l.name);
-    this.assignees = prData.assignees.map((a) => a.login);
-    this.commentsCount = prData.commentsCount;
+      // Update base issue fields
+      this.nodeId = prData.id;
+      this.title = prData.title;
+      this.body = prData.body;
+      this.state = prData.state;
+      this.author = prData.author.login;
+      this.labels = prData.labels.map((l) => l.name);
+      this.assignees = prData.assignees.map((a) => a.login);
+      this.commentsCount = prData.commentsCount;
 
-    // Update PR-specific fields
-    this.headRef = prData.headRef;
-    this.baseRef = prData.baseRef;
-    this.merged = prData.merged;
-    this.mergedAt = prData.mergedAt || null;
-    this.mergeable = prData.mergeable;
-    this.draft = prData.draft;
+      // Update PR-specific fields
+      this.headRef = prData.headRef;
+      this.baseRef = prData.baseRef;
+      this.merged = prData.merged;
+      this.mergedAt = prData.mergedAt || null;
+      this.mergeable = prData.mergeable;
+      this.draft = prData.draft;
 
-    this.lastSyncedAt = new Date();
-    await this.save();
-    return this;
+      this.lastSyncedAt = new Date();
+      await this.save();
+      return this;
+    });
   }
 
   /**
@@ -178,14 +209,15 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is not mergeable');
     }
 
-    const client = await this.getClient();
-    await client.mergePullRequest(this.number, method);
+    await this.withProviderMutation(async (client, number) => {
+      await client.mergePullRequest(number, method);
 
-    this.merged = true;
-    this.mergedAt = new Date();
-    this.state = 'closed';
-    this.lastSyncedAt = new Date();
-    await this.save();
+      this.merged = true;
+      this.mergedAt = new Date();
+      this.state = 'closed';
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -196,12 +228,13 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is not a draft');
     }
 
-    const client = await this.getClient();
-    await client.markPRReady(this.number);
+    await this.withProviderMutation(async (client, number) => {
+      await client.markPRReady(number);
 
-    this.draft = false;
-    this.lastSyncedAt = new Date();
-    await this.save();
+      this.draft = false;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -212,12 +245,13 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is already a draft');
     }
 
-    const client = await this.getClient();
-    await client.convertPRToDraft(this.number);
+    await this.withProviderMutation(async (client, number) => {
+      await client.convertPRToDraft(number);
 
-    this.draft = true;
-    this.lastSyncedAt = new Date();
-    await this.save();
+      this.draft = true;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -226,8 +260,9 @@ export class PullRequest extends Issue {
    * @param reviewers - User logins to request review from
    */
   async requestReviewers(reviewers: string[]): Promise<void> {
-    const client = await this.getClient();
-    await client.requestReview(this.number, reviewers);
+    await this.withProviderMutation(async (client, number) => {
+      await client.requestReview(number, reviewers);
+    });
   }
 
   /**

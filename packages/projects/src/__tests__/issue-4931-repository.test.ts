@@ -1,13 +1,18 @@
+import { getTestDatabase } from '@happyvertical/smrt-core';
+import { withTenant } from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
   vi,
 } from 'vitest';
 import { snapshotObjectRegistryState } from '../../../core/src/test-utils.js';
+import { RepositoryCollection } from '../collections/Repositories.js';
 import { Issue } from '../models/Issue.js';
 import { PullRequest } from '../models/PullRequest.js';
 import { Repository } from '../models/Repository.js';
@@ -15,6 +20,7 @@ import { Repository } from '../models/Repository.js';
 for (const replaced of [false, true]) {
   describe(`repository children, app replacement=${replaced}`, () => {
     let restore: () => void;
+    let db: DatabaseInterface;
     let expectedIssue: typeof Issue;
     let expectedPR: typeof PullRequest;
     beforeAll(async () => {
@@ -24,18 +30,28 @@ for (const replaced of [false, true]) {
       expectedPR = app?.PullRequest ?? PullRequest;
     });
     afterAll(() => restore());
-    afterEach(() => vi.restoreAllMocks());
+    beforeEach(async () => {
+      db = await getTestDatabase({
+        type: 'sqlite',
+        url: ':memory:',
+        classes: ['@happyvertical/smrt-projects:Repository'],
+      });
+    });
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await db?.close?.();
+    });
 
     for (const kind of ['Issue', 'PullRequest'] as const) {
       it(`create${kind} creates the exact effective class, initialized before save`, async () => {
         const lifecycle: string[] = [];
-        vi.spyOn(Issue.prototype, 'initialize').mockImplementation(
-          async function () {
-            lifecycle.push('initialize');
-            return this;
-          },
-        );
-        vi.spyOn(Issue.prototype, 'save').mockImplementation(async function () {
+        const prototype =
+          kind === 'Issue' ? Issue.prototype : PullRequest.prototype;
+        vi.spyOn(prototype, 'initialize').mockImplementation(async function () {
+          lifecycle.push('initialize');
+          return this;
+        });
+        vi.spyOn(prototype, 'save').mockImplementation(async function () {
           lifecycle.push('save');
           return this;
         });
@@ -54,22 +70,23 @@ for (const replaced of [false, true]) {
           merged: false,
           draft: true,
         };
-        const repository = new Repository({
-          id: 'repo-1',
-          tenantId: 'tenant-1',
-        });
-        vi.spyOn(repository, 'getClient').mockResolvedValue({
+        const repositories = await RepositoryCollection.create({ db });
+        const repository = await withTenant({ tenantId: 'tenant-1' }, () =>
+          repositories.create({ id: 'repo-1', tenantId: 'tenant-1' }),
+        );
+        vi.spyOn(Repository.prototype, 'getClient').mockResolvedValue({
           createIssue: vi.fn().mockResolvedValue(created),
           createPullRequest: vi.fn().mockResolvedValue(created),
         } as Awaited<ReturnType<Repository['getClient']>>);
-        const child =
+        const child = await withTenant({ tenantId: 'tenant-1' }, () =>
           kind === 'Issue'
-            ? await repository.createIssue({ title: 'input' })
-            : await repository.createPullRequest({
+            ? repository.createIssue({ title: 'input' })
+            : repository.createPullRequest({
                 title: 'input',
                 headRef: 'feature',
                 baseRef: 'main',
-              });
+              }),
+        );
         expect(child.constructor).toBe(
           kind === 'Issue' ? expectedIssue : expectedPR,
         );

@@ -94,71 +94,27 @@ describe('projects tenant isolation (#1600)', () => {
     ).toEqual(['g-repo', 't2-repo']);
   });
 
-  it('IssueCollection.findGlobal/findWithGlobals do not throw and stay tenant-scoped', async () => {
-    const repos = await RepositoryCollection.create({ db });
+  it('returns only tenant-owned work through the legacy global helper names', async () => {
+    const issues = await IssueCollection.create({ db });
     await withTenant({ tenantId: 'tenant-1' }, () =>
-      repos.create({ id: 'repo-t1', owner: 'acme', name: 't1-parent' }),
+      issues.create({ title: 't1-issue' }),
     );
     await withTenant({ tenantId: 'tenant-2' }, () =>
-      repos.create({ id: 'repo-t2', owner: 'acme', name: 't2-parent' }),
+      issues.create({ title: 't2-issue' }),
     );
-    await withSystemContext(() =>
-      repos.create({ id: 'repo-global', owner: 'acme', name: 'global-parent' }),
-    );
-    const issues = await IssueCollection.create({ db });
-    await withTenant({ tenantId: 'tenant-1' }, async () => {
-      await (
-        await issues.create({
-          repositoryId: 'repo-t1',
-          number: 1,
-          title: 't1-issue',
-        })
-      ).save();
-    });
-    await withTenant({ tenantId: 'tenant-2' }, async () => {
-      await (
-        await issues.create({
-          repositoryId: 'repo-t2',
-          number: 2,
-          title: 't2-issue',
-        })
-      ).save();
-    });
-    await withSystemContext(async () => {
-      await (
-        await issues.create({
-          repositoryId: 'repo-global',
-          number: 3,
-          title: 'g-issue',
-        })
-      ).save();
-    });
-
-    expect(
-      sorted(
-        await withTenant({ tenantId: 'tenant-1' }, () => issues.findGlobal()),
-        'title',
-      ),
-    ).toEqual(['g-issue']);
-    expect(
-      sorted(
-        await withTenant({ tenantId: 'tenant-1' }, () =>
-          issues.findWithGlobals('tenant-1'),
-        ),
-        'title',
-      ),
-    ).toEqual(['g-issue', 't1-issue']);
     await expect(
-      withTenant({ tenantId: 'tenant-1' }, () =>
-        issues.findWithGlobals('tenant-2'),
-      ),
-    ).rejects.toThrow(/isolation/i);
-    expect(
-      sorted(
-        await withSystemContext(() => issues.findWithGlobals('tenant-2')),
-        'title',
-      ),
-    ).toEqual(['g-issue', 't2-issue']);
+      withSystemContext(() => issues.create({ title: 'g-issue' })),
+    ).rejects.toThrow(/tenant/i);
+
+    await withTenant({ tenantId: 'tenant-1' }, async () => {
+      expect(await issues.findGlobal()).toEqual([]);
+      expect(sorted(await issues.findWithGlobals('tenant-1'), 'title')).toEqual(
+        ['t1-issue'],
+      );
+      await expect(issues.findWithGlobals('tenant-2')).rejects.toThrow(
+        /tenant/i,
+      );
+    });
   });
 
   it('PullRequestCollection.findGlobal/findWithGlobals do not throw and stay tenant-scoped', async () => {
@@ -183,22 +139,18 @@ describe('projects tenant isolation (#1600)', () => {
         await prs.create({ repositoryId: 'repo-t2', number: 2, title: 't2-pr' })
       ).save();
     });
-    await withSystemContext(async () => {
-      await (
-        await prs.create({
-          repositoryId: 'repo-global',
-          number: 3,
-          title: 'g-pr',
-        })
-      ).save();
-    });
+    await expect(
+      withSystemContext(() =>
+        prs.create({ repositoryId: 'repo-global', number: 3, title: 'g-pr' }),
+      ),
+    ).rejects.toThrow(/tenant/i);
 
     expect(
       sorted(
         await withTenant({ tenantId: 'tenant-1' }, () => prs.findGlobal()),
         'title',
       ),
-    ).toEqual(['g-pr']);
+    ).toEqual([]);
     expect(
       sorted(
         await withTenant({ tenantId: 'tenant-1' }, () =>
@@ -206,7 +158,7 @@ describe('projects tenant isolation (#1600)', () => {
         ),
         'title',
       ),
-    ).toEqual(['g-pr', 't1-pr']);
+    ).toEqual(['t1-pr']);
     await expect(
       withTenant({ tenantId: 'tenant-1' }, () =>
         prs.findWithGlobals('tenant-2'),
@@ -217,7 +169,7 @@ describe('projects tenant isolation (#1600)', () => {
         await withSystemContext(() => prs.findWithGlobals('tenant-2')),
         'title',
       ),
-    ).toEqual(['g-pr', 't2-pr']);
+    ).toEqual(['t2-pr']);
   });
 
   it('ProjectCollection.findGlobal/findWithGlobals do not throw and stay tenant-scoped', async () => {
@@ -265,93 +217,21 @@ describe('projects tenant isolation (#1600)', () => {
     ).toEqual(['g-project', 't2-project']);
   });
 
-  // PullRequest is an STI child sharing the `issues` table with base Issue rows.
-  // The STI-child collection must auto-scope by `_meta_type` (getStiChildMetaType)
-  // so its tenant-global helpers never surface sibling base Issue rows, while the
-  // base IssueCollection legitimately spans both subtypes. (#1600)
-  it('PullRequestCollection scopes to its _meta_type — no sibling Issue rows; IssueCollection spans both', async () => {
-    const repos = await RepositoryCollection.create({ db });
-    await withTenant({ tenantId: 'tenant-1' }, () =>
-      repos.create({ id: 'repo-t1', owner: 'acme', name: 't1-parent' }),
-    );
-    await withSystemContext(() =>
-      repos.create({ id: 'repo-global', owner: 'acme', name: 'global-parent' }),
-    );
+  it('keeps work items and pull requests in distinct tenant-scoped collections', async () => {
     const issues = await IssueCollection.create({ db });
     const prs = await PullRequestCollection.create({ db });
-
-    // Seed a base Issue and a PullRequest in the SAME table, both tenant-1 and
-    // global, so a missing `_meta_type` scope would surface the sibling Issue.
     await withTenant({ tenantId: 'tenant-1' }, async () => {
-      await (
-        await issues.create({
-          repositoryId: 'repo-t1',
-          number: 10,
-          title: 't1-issue',
-        })
-      ).save();
-      await (
-        await prs.create({
-          repositoryId: 'repo-t1',
-          number: 11,
-          title: 't1-pr',
-        })
-      ).save();
+      const issue = await issues.create({ number: 10, title: 't1-issue' });
+      const pr = await prs.create({ number: 11, title: 't1-pr' });
+      expect(pr).toBeInstanceOf(PullRequest);
+      expect(await prs.get({ id: issue.id as string })).toBeNull();
+      expect(await issues.get({ id: pr.id as string })).toBeNull();
+      expect(sorted(await prs.findWithGlobals('tenant-1'), 'title')).toEqual([
+        't1-pr',
+      ]);
+      expect(sorted(await issues.findWithGlobals('tenant-1'), 'title')).toEqual(
+        ['t1-issue'],
+      );
     });
-    await withSystemContext(async () => {
-      await (
-        await issues.create({
-          repositoryId: 'repo-global',
-          number: 20,
-          title: 'g-issue',
-        })
-      ).save();
-      await (
-        await prs.create({
-          repositoryId: 'repo-global',
-          number: 21,
-          title: 'g-pr',
-        })
-      ).save();
-    });
-
-    // Child collection: globals scoped to PullRequest only (no sibling Issue).
-    expect(
-      sorted(
-        await withTenant({ tenantId: 'tenant-1' }, () => prs.findGlobal()),
-        'title',
-      ),
-    ).toEqual(['g-pr']);
-    expect(
-      (
-        await withTenant({ tenantId: 'tenant-1' }, () => prs.findGlobal())
-      ).every((p) => p instanceof PullRequest),
-    ).toBe(true);
-    // Child collection: tenant + globals, still scoped to PullRequest only.
-    expect(
-      sorted(
-        await withTenant({ tenantId: 'tenant-1' }, () =>
-          prs.findWithGlobals('tenant-1'),
-        ),
-        'title',
-      ),
-    ).toEqual(['g-pr', 't1-pr']);
-
-    // Base collection spans BOTH subtypes (Issue + PullRequest) for the tenant
-    // plus globals — but never crosses tenants.
-    expect(
-      sorted(
-        await withTenant({ tenantId: 'tenant-1' }, () => issues.findGlobal()),
-        'title',
-      ),
-    ).toEqual(['g-issue', 'g-pr']);
-    expect(
-      sorted(
-        await withTenant({ tenantId: 'tenant-1' }, () =>
-          issues.findWithGlobals('tenant-1'),
-        ),
-        'title',
-      ),
-    ).toEqual(['g-issue', 'g-pr', 't1-issue', 't1-pr']);
   });
 });

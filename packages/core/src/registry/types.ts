@@ -294,7 +294,11 @@ export interface ReportConfig {
  * @interface SmartObjectConfig
  */
 export interface SmartObjectConfig {
-  /** Prevent instances of this STI type while allowing concrete descendants. */
+  /**
+   * Prevent direct persistence while allowing concrete descendants. An internal
+   * abstract class outside an STI hierarchy contributes inherited members
+   * without owning a table or generated CRUD, CLI commands, or MCP tools.
+   */
   abstract?: boolean;
   /** Opt in to transactional collection CRUD audit recording. */
   audit?: boolean;

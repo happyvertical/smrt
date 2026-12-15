@@ -16,7 +16,11 @@
 import { getProject } from '@happyvertical/projects';
 import { getRepository } from '@happyvertical/repos';
 import { getTestDatabase } from '@happyvertical/smrt-core';
-import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  getTenantId,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueCollection } from '../collections/Issues';
@@ -129,6 +133,7 @@ async function seedRepo(
   const repos = await RepositoryCollection.create({ db: database });
   const repo = await repos.create({
     id,
+    tenantId: getTenantId(),
     owner: 'acme',
     name: id ?? 'widgets',
     tokenConfigKey: TOKEN_KEY,
@@ -136,6 +141,10 @@ async function seedRepo(
   await repo.save();
   return repo;
 }
+
+const FIXTURE_TENANT = '74014ca3-18ec-4e3f-b063-e1279748c25f';
+const tenantIt = (title: string, run: () => Promise<void>) =>
+  it(title, () => withTenant({ tenantId: FIXTURE_TENANT }, run));
 
 describe('smrt-projects models', () => {
   let db: DatabaseInterface;
@@ -480,113 +489,125 @@ describe('smrt-projects models', () => {
       ).rejects.toThrow(/must be saved/i);
     });
 
-    it('createIssue()/createPullRequest() persist the created model (regression: initialize before save)', async () => {
-      // Regression for a latent defect: these methods construct a model from
-      // `this.options` and call save() directly. Without an explicit
-      // initialize() the new model's DB connection is unset and save() throws
-      // "Database accessed before initialization". See Repository.createIssue.
-      const repos = await RepositoryCollection.create({ db });
-      const repo = await repos.create({
-        owner: 'acme',
-        name: 'widgets',
-        tokenConfigKey: TOKEN_KEY,
-      });
-      await repo.save();
-      vi.mocked(getRepository).mockResolvedValue(repoClient());
+    tenantIt(
+      'createIssue()/createPullRequest() persist the created model (regression: initialize before save)',
+      async () => {
+        // Regression for a latent defect: these methods construct a model from
+        // `this.options` and call save() directly. Without an explicit
+        // initialize() the new model's DB connection is unset and save() throws
+        // "Database accessed before initialization". See Repository.createIssue.
+        const repos = await RepositoryCollection.create({ db });
+        const repo = await repos.create({
+          tenantId: FIXTURE_TENANT,
+          owner: 'acme',
+          name: 'widgets',
+          tokenConfigKey: TOKEN_KEY,
+        });
+        await repo.save();
+        vi.mocked(getRepository).mockResolvedValue(repoClient());
 
-      const issue = await repo.createIssue({ title: 'New' } as any);
-      expect(issue).toBeInstanceOf(Issue);
-      expect(issue.number).toBe(7);
-      expect(issue.id).toBeTruthy();
-      // Persisted and retrievable through its collection.
-      const issues = await IssueCollection.create({ db });
-      expect((await issues.findByNumber(repo.id as string, 7))?.title).toBe(
-        'Synced title',
-      );
-
-      const pr = await repo.createPullRequest({ title: 'New PR' } as any);
-      expect(pr).toBeInstanceOf(PullRequest);
-      expect(pr.number).toBe(8);
-      // STI child row is correctly discriminated on retrieval.
-      const prs = await PullRequestCollection.create({ db });
-      expect((await prs.findByNumber(repo.id as string, 8))?.headRef).toBe(
-        'feature',
-      );
-    });
-
-    it('a repository loaded from the database gives each new issue its own row', async () => {
-      const repos = await RepositoryCollection.create({ db });
-      const created = await repos.create({
-        owner: 'acme',
-        name: 'widgets',
-        tokenConfigKey: TOKEN_KEY,
-      });
-      const repo = (await repos.get({
-        id: created.id as string,
-      })) as Repository;
-      let next = 20;
-      vi.mocked(getRepository).mockResolvedValue(
-        repoClient({
-          createIssue: vi.fn(async () => {
-            next += 1;
-            return sdkIssue({ number: next, id: `node-${next}` });
-          }),
-          createPullRequest: vi.fn(async () => {
-            next += 1;
-            return sdkPr({ number: next, id: `node-${next}` });
-          }),
-        }),
-      );
-
-      // Distinct timestamps, so an inherited created_at is detectable.
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      const first = await repo.createIssue({ title: 'One' } as any);
-      const second = await repo.createIssue({ title: 'Two' } as any);
-      const pr = await repo.createPullRequest({ title: 'Three' } as any);
-
-      expect(new Set([first.id, second.id, pr.id, repo.id]).size).toBe(4);
-      // None of the repository's own columns leak into the new rows.
-      const repoCreatedAt = new Date(repo.created_at as Date).getTime();
-      for (const child of [first, second, pr]) {
-        expect(new Date(child.created_at as Date).getTime()).not.toBe(
-          repoCreatedAt,
+        const issue = await repo.createIssue({ title: 'New' } as any);
+        expect(issue).toBeInstanceOf(Issue);
+        expect(issue.number).toBe(7);
+        expect(issue.id).toBeTruthy();
+        // Persisted and retrievable through its collection.
+        const issues = await IssueCollection.create({ db });
+        expect((await issues.findByNumber(repo.id as string, 7))?.title).toBe(
+          'Synced title',
         );
-        expect(
-          (child as unknown as { tokenConfigKey?: string }).tokenConfigKey,
-        ).toBeUndefined();
-      }
-      const issues = await IssueCollection.create({ db });
-      expect((await issues.findByNumber(repo.id as string, 21))?.id).toBe(
-        first.id,
-      );
-      expect((await issues.findByNumber(repo.id as string, 22))?.id).toBe(
-        second.id,
-      );
-    });
 
-    it('getIssues()/getPullRequests() delegate discovery to the provider client', async () => {
-      const repos = await RepositoryCollection.create({ db });
-      const repo = await repos.create({
-        owner: 'acme',
-        name: 'widgets',
-        tokenConfigKey: TOKEN_KEY,
-      });
-      await repo.save();
-      vi.mocked(getRepository).mockResolvedValue(
-        repoClient({
-          searchIssues: vi.fn(async (q: string) =>
-            q === 'is:pr' ? [{ number: 5 }] : [sdkIssue({ number: 3 })],
-          ),
-          getPullRequest: vi.fn(async () => sdkPr({ number: 5 })),
-        }),
-      );
+        const pr = await repo.createPullRequest({ title: 'New PR' } as any);
+        expect(pr).toBeInstanceOf(PullRequest);
+        expect(pr.number).toBe(8);
+        // The PR is available on its dedicated collection.
+        const prs = await PullRequestCollection.create({ db });
+        expect((await prs.findByNumber(repo.id as string, 8))?.headRef).toBe(
+          'feature',
+        );
+      },
+    );
 
-      const issues = await repo.getIssues({ state: 'open' });
-      expect(issues.map((i) => i.number)).toEqual([3]);
+    tenantIt(
+      'a repository loaded from the database gives each new issue its own row',
+      async () => {
+        const repos = await RepositoryCollection.create({ db });
+        const created = await repos.create({
+          tenantId: FIXTURE_TENANT,
+          owner: 'acme',
+          name: 'widgets',
+          tokenConfigKey: TOKEN_KEY,
+        });
+        const repo = (await repos.get({
+          id: created.id as string,
+        })) as Repository;
+        let next = 20;
+        vi.mocked(getRepository).mockResolvedValue(
+          repoClient({
+            createIssue: vi.fn(async () => {
+              next += 1;
+              return sdkIssue({ number: next, id: `node-${next}` });
+            }),
+            createPullRequest: vi.fn(async () => {
+              next += 1;
+              return sdkPr({ number: next, id: `node-${next}` });
+            }),
+          }),
+        );
 
-      const prs = await repo.getPullRequests();
-      expect(prs.map((p) => p.number)).toEqual([5]);
-    });
+        // Distinct timestamps, so an inherited created_at is detectable.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const first = await repo.createIssue({ title: 'One' } as any);
+        const second = await repo.createIssue({ title: 'Two' } as any);
+        const pr = await repo.createPullRequest({ title: 'Three' } as any);
+
+        expect(new Set([first.id, second.id, pr.id, repo.id]).size).toBe(4);
+        // None of the repository's own columns leak into the new rows.
+        const repoCreatedAt = new Date(repo.created_at as Date).getTime();
+        for (const child of [first, second, pr]) {
+          expect(new Date(child.created_at as Date).getTime()).not.toBe(
+            repoCreatedAt,
+          );
+          expect(
+            (child as unknown as { tokenConfigKey?: string }).tokenConfigKey,
+          ).toBeUndefined();
+        }
+        const issues = await IssueCollection.create({ db });
+        expect((await issues.findByNumber(repo.id as string, 21))?.id).toBe(
+          first.id,
+        );
+        expect((await issues.findByNumber(repo.id as string, 22))?.id).toBe(
+          second.id,
+        );
+      },
+    );
+
+    tenantIt(
+      'getIssues()/getPullRequests() delegate discovery to the provider client',
+      async () => {
+        const repos = await RepositoryCollection.create({ db });
+        const repo = await repos.create({
+          tenantId: FIXTURE_TENANT,
+          owner: 'acme',
+          name: 'widgets',
+          tokenConfigKey: TOKEN_KEY,
+        });
+        await repo.save();
+        vi.mocked(getRepository).mockResolvedValue(
+          repoClient({
+            searchIssues: vi.fn(async (q: string) =>
+              q === 'is:pr' ? [{ number: 5 }] : [sdkIssue({ number: 3 })],
+            ),
+            getPullRequest: vi.fn(async () => sdkPr({ number: 5 })),
+          }),
+        );
+
+        const issues = await repo.getIssues({ state: 'open' });
+        expect(issues.map((i) => i.number)).toEqual([3]);
+
+        const prs = await repo.getPullRequests();
+        expect(prs.map((p) => p.number)).toEqual([5]);
+      },
+    );
 
     it('getByFullName() static finder resolves a persisted repository', async () => {
       const repos = await RepositoryCollection.create({ db });
@@ -604,6 +625,7 @@ describe('smrt-projects models', () => {
   });
 
   describe('Issue', () => {
+    const it = tenantIt;
     it('getUrl() reflects the cached repository and clearCache() resets it', async () => {
       const repo = await seedRepo(db);
       vi.mocked(getRepository).mockResolvedValue(repoClient());
@@ -627,6 +649,7 @@ describe('smrt-projects models', () => {
 
       const repos = await RepositoryCollection.create({ db });
       const repo = await repos.create({
+        tenantId: FIXTURE_TENANT,
         owner: 'acme',
         name: 'widgets',
         tokenConfigKey: TOKEN_KEY,
@@ -675,7 +698,12 @@ describe('smrt-projects models', () => {
       expect(await issue.getClient()).toBe(ambient);
       expect(await pullRequest.getClient()).toBe(ambient);
       await withRepositoryClient(
-        { provider: 'github', owner: 'acme', repo: 'widgets' },
+        {
+          provider: 'github',
+          owner: 'acme',
+          repo: 'widgets',
+          tenantId: FIXTURE_TENANT,
+        },
         scoped,
         async () => {
           expect(await issue.getClient()).toBe(scoped);
@@ -799,6 +827,7 @@ describe('smrt-projects models', () => {
   });
 
   describe('PullRequest', () => {
+    const it = tenantIt;
     it('getChangeSize() classifies by total line delta', () => {
       const size = (additions: number, deletions: number) =>
         new PullRequest({ additions, deletions }).getChangeSize();
@@ -901,36 +930,43 @@ describe('smrt-projects models', () => {
       );
     });
 
-    it('requestReviewers() and findLinkedIssue() use the client', async () => {
-      const repo = await seedRepo(db);
-      const rid = repo.id as string;
-      const fake = repoClient({
-        findIssueForPR: vi.fn(async () => ({ number: 100 })),
-      });
-      vi.mocked(getRepository).mockResolvedValue(fake);
+    tenantIt(
+      'requestReviewers() and findLinkedIssue() use the client',
+      async () => {
+        const repo = await seedRepo(db);
+        const rid = repo.id as string;
+        const fake = repoClient({
+          findIssueForPR: vi.fn(async () => ({ number: 100 })),
+        });
+        vi.mocked(getRepository).mockResolvedValue(fake);
 
-      const prs = await PullRequestCollection.create({ db });
-      const issues = await IssueCollection.create({ db });
-      await (
-        await issues.create({ repositoryId: rid, number: 100, title: 'linked' })
-      ).save();
+        const prs = await PullRequestCollection.create({ db });
+        const issues = await IssueCollection.create({ db });
+        await (
+          await issues.create({
+            repositoryId: rid,
+            number: 100,
+            title: 'linked',
+          })
+        ).save();
 
-      const pr = await prs.create({ repositoryId: rid, number: 1 });
+        const pr = await prs.create({ repositoryId: rid, number: 1 });
 
-      await pr.requestReviewers(['alice']);
-      expect(fake.requestReview).toHaveBeenCalledWith(1, ['alice']);
+        await pr.requestReviewers(['alice']);
+        expect(fake.requestReview).toHaveBeenCalledWith(1, ['alice']);
 
-      const linked = await pr.findLinkedIssue();
-      expect(linked?.title).toBe('linked');
+        const linked = await pr.findLinkedIssue();
+        expect(linked?.title).toBe('linked');
 
-      // Null when the client reports no linked issue. Bust the cached client via
-      // the public clearCache() so the re-mocked factory takes effect.
-      pr.clearCache();
-      vi.mocked(getRepository).mockResolvedValue(
-        repoClient({ findIssueForPR: vi.fn(async () => null) }),
-      );
-      expect(await pr.findLinkedIssue()).toBeNull();
-    });
+        // Null when the client reports no linked issue. Bust the cached client via
+        // the public clearCache() so the re-mocked factory takes effect.
+        pr.clearCache();
+        vi.mocked(getRepository).mockResolvedValue(
+          repoClient({ findIssueForPR: vi.fn(async () => null) }),
+        );
+        expect(await pr.findLinkedIssue()).toBeNull();
+      },
+    );
 
     it('isReadyToMerge() short-circuits on draft/mergeability/state before AI', async () => {
       await seedRepo(db, 'r');
