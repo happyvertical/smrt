@@ -736,10 +736,87 @@ describe('bounded replies and trusted operation results', () => {
   beforeAll(async () => {
     await callTool(h.owner, 'app_definemodel', {
       name: 'ReceiptCheck',
-      fields: { title: { type: 'text' } },
+      fields: { title: { type: 'text' }, recordedOn: { type: 'date' } },
     });
     await applyWaiting(h.owner);
   });
+  it.each([
+    ['When was the record created?', 'The record was created on March 3.'],
+    ['¿Cuándo se creó el registro?', 'El registro se creó el 3 de marzo.'],
+  ])('shows passive history from a verified get for %s', async (request, reply) => {
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Historical fixture',
+      recordedOn: '2025-03-03',
+    });
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([
+        () => say('', call('receiptcheck_get', { id: record.id })),
+        (context) => {
+          expect(context.messages.at(-1)?.content).toContain('2025-03-03');
+          return say(reply);
+        },
+      ]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: reply });
+    expect(await historyFor(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: reply }),
+    );
+  });
+
+  it.each([
+    [
+      'Update the record.',
+      'I updated the record.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Update the record.',
+      'The record was updated.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Update the record.',
+      'Updated the record.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Actualiza el registro.',
+      'El registro se actualizó.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Actualiza el registro.',
+      'Se actualizó el registro.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'When was the record updated?',
+      'I updated the record.',
+      'No record change was confirmed.',
+    ],
+  ])('does not turn a successful lookup into a write receipt for %s (%s)', async (request, claim, notice) => {
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Lookup is read only',
+    });
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([
+        () => say('', call('receiptcheck_get', { id: record.id })),
+        () => say(claim),
+      ]).model,
+    });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: true });
+    expect(out.events).toContainEqual({ type: 'text', delta: notice });
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+  });
+
   it.each([
     ['Stone Bridge', 'Update the Stone Bridge record.', true],
     ['Missing', 'Actualiza el registro Missing.', true],

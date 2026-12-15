@@ -3,7 +3,7 @@
 type RequestLanguage = 'en' | 'es';
 
 const EN_ACTION =
-  '(?:add|create|insert|edit|update|change|delete|remove|save|post|rename|replace)';
+  '(?:add(?!\\s+up\\b)|create|insert|edit|update|change(?!\\s+in\\b)|delete|remove|save|post(?![-‐‑])|rename|replace)';
 const ES_ACTION =
   '(?:agrega(?:r)?|anade|anadir|crea(?:r)?|inserta(?:r)?|edita(?:r)?|actualiza(?:r)?|cambia(?:r)?|elimina(?:r)?|borra(?:r)?|guarda(?:r)?|registra(?:r)?|modifica(?:r)?|renombra(?:r)?|quita(?:r)?|reemplaza(?:r)?)';
 const DIRECT_EN = new RegExp(
@@ -17,11 +17,23 @@ const EN_COMPLETED =
   '(?:added|created|inserted|edited|updated|changed|deleted|removed|saved|posted|renamed|replaced)';
 const ES_COMPLETED =
   '(?:agreg|anad|cre|insert|edit|actualiz|cambi|elimin|borr|guard|registr|modific|renombr|quit|reemplaz)';
-const CLAIM_EN = new RegExp(
-  `(?:^|[.!?]\\s+|\\n)\\s*(?:(?:i(?: have|'ve)?|we(?: have|'ve)?) (?:successfully )?${EN_COMPLETED} (?:a|an|the|your|this|that)\\b|(?:a|an|the|your|this|that) [^.!?\\n]{1,80}? (?:was|has been) (?:successfully )?${EN_COMPLETED}\\b)`,
+function atSentenceStart(pattern: string) {
+  return new RegExp(`(?:^|[.!?]\\s+|\\n)\\s*(?:${pattern})`);
+}
+
+const EN_OBJECT = '(?:a|an|the|your|this|that)';
+const ES_OBJECT = '(?:un|una|el|la|tu|su)';
+const CLAIM_EN = atSentenceStart(
+  `(?:(?:i(?: have|'ve)?|we(?: have|'ve)?) )?(?:successfully )?${EN_COMPLETED} ${EN_OBJECT}\\b`,
 );
-const CLAIM_ES = new RegExp(
-  `(?:^|[.!?]\\s+|\\n)\\s*(?:(?:yo )?(?:he ${ES_COMPLETED}(?:ado|ido)|${ES_COMPLETED}(?:e|i)) (?:un|una|el|la|tu|su)\\b|(?:un|una|el|la|tu|su) [^.!?\\n]{1,80}? se ${ES_COMPLETED}(?:o|io)\\b)`,
+const CLAIM_ES = atSentenceStart(
+  `(?:yo )?(?:he ${ES_COMPLETED}(?:ado|ido)|${ES_COMPLETED}(?:e|i)) ${ES_OBJECT}\\b`,
+);
+const PASSIVE_EN = atSentenceStart(
+  `${EN_OBJECT} [^.!?\\n]{1,80}? (?:was|has been) (?:successfully )?${EN_COMPLETED}\\b`,
+);
+const PASSIVE_ES = atSentenceStart(
+  `(?:${ES_OBJECT} [^.!?\\n]{1,80}? se ${ES_COMPLETED}(?:o|io)\\b|se ${ES_COMPLETED}(?:o|io) ${ES_OBJECT}\\b)`,
 );
 
 function fold(value: string) {
@@ -35,10 +47,17 @@ function unquoted(value: string) {
   );
 }
 
-export function completedWriteClaim(answer: string): RequestLanguage | null {
+/** Passive tense can describe an event the assistant just looked up. */
+export function completedWriteClaim(
+  answer: string,
+  includePassive: boolean,
+): RequestLanguage | null {
   const prose = unquoted(answer);
-  if (CLAIM_ES.test(prose)) return 'es';
-  return CLAIM_EN.test(prose) ? 'en' : null;
+  if (CLAIM_ES.test(prose) || (includePassive && PASSIVE_ES.test(prose)))
+    return 'es';
+  if (CLAIM_EN.test(prose) || (includePassive && PASSIVE_EN.test(prose)))
+    return 'en';
+  return null;
 }
 
 export function directMutationLanguage(text: string): RequestLanguage | null {

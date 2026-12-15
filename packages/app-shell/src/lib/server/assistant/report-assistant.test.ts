@@ -135,42 +135,82 @@ it('advertises typed single-day bounds and returns only the matching total', asy
     });
     expect(created.isError).not.toBe(true);
   }
-  const { model, requests } = scripted([
-    () =>
-      say(
-        '',
-        call('app_runreport', {
-          report: {
-            version: 1,
-            title: 'One day',
-            source: 'Sale',
-            measures: [
-              { fn: 'count', as: 'sale_count' },
-              { fn: 'sum', field: 'amount', as: 'total' },
-            ],
-            filters: [
-              { field: 'eventDate', op: 'gte', value: '2025-01-15T00:00:00Z' },
-              { field: 'eventDate', op: 'lt', value: '2025-01-16T00:00:00Z' },
-            ],
-          },
-        }),
-      ),
-    () => say('Here is the result.'),
+  for (const [request, answer] of [
+    [
+      'Please add up the sales for January 15, 2025 UTC.',
+      'Four sales totaled $10.00.',
+    ],
+    [
+      '¿Puedes registrar cuánto vendimos el 15 de enero de 2025 UTC?',
+      'Cuatro ventas sumaron $10.00.',
+    ],
+  ]) {
+    const { model, requests } = scripted([
+      () =>
+        say(
+          '',
+          call('app_runreport', {
+            report: {
+              version: 1,
+              title: 'One day',
+              source: 'Sale',
+              measures: [
+                { fn: 'count', as: 'sale_count' },
+                { fn: 'sum', field: 'amount', as: 'total' },
+              ],
+              filters: [
+                {
+                  field: 'eventDate',
+                  op: 'gte',
+                  value: '2025-01-15T00:00:00Z',
+                },
+                { field: 'eventDate', op: 'lt', value: '2025-01-16T00:00:00Z' },
+              ],
+            },
+          }),
+        ),
+      () => say(answer),
+    ]);
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model,
+    });
+    expect(
+      requests[0].tools?.find(
+        ({ function: tool }) => tool.name === 'app_runreport',
+      )?.function.description,
+    ).toContain('use gte for the start and lt for the next day');
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({
+      ok: true,
+      report: { result: { rows: [{ sale_count: 4, total: 1000 }] } },
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: answer });
+    expect(await historyFor(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: answer }),
+    );
+  }
+});
+
+it('preserves an honest dated Qwen reply without inventing a report', async () => {
+  const answer = 'I could not verify the sales total for that day.';
+  const { model } = scripted([
+    () => ({
+      ...say(`private unit fixture</think>${answer}`),
+      model: 'qwen3:4b',
+    }),
   ]);
   const out = await drive({
     principal: h.owner,
-    text: 'What is the total for January 15, 2025 UTC?',
+    text: 'Please add up the sales for January 15, 2025 UTC.',
     model,
   });
-  expect(
-    requests[0].tools?.find(
-      ({ function: tool }) => tool.name === 'app_runreport',
-    )?.function.description,
-  ).toContain('use gte for the start and lt for the next day');
-  expect(
-    out.events.find((event) => event.type === 'tool_result'),
-  ).toMatchObject({
-    ok: true,
-    report: { result: { rows: [{ sale_count: 4, total: 1000 }] } },
-  });
+  expect(out.events).toContainEqual({ type: 'no_app_tools' });
+  expect(out.events).toContainEqual({ type: 'text', delta: answer });
+  expect(out.events.some((event) => event.type === 'tool_result')).toBe(false);
+  expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
+    'private unit fixture',
+  );
 });
