@@ -49,7 +49,10 @@ describe('project source runtime contract', () => {
       ),
     );
     const project = manifest.objects['@happyvertical/smrt-projects:Project'];
+    const collection =
+      manifest.objects['@happyvertical/smrt-projects:ProjectCollection'];
     const board = manifest.objects['@happyvertical/smrt-projects:ProjectBoard'];
+    expect(collection.schema).toEqual(project.schema);
     expect(project.fields).not.toHaveProperty('projectId');
     expect(project.fields).not.toHaveProperty('statuses');
     expect(project.schema.columns.project_type_key).toMatchObject({
