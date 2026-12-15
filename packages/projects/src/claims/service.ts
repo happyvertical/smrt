@@ -17,6 +17,7 @@ import type { WorkItem } from '../models/WorkItem.js';
 import { WorkItemEventCollection } from '../models/WorkItemEvent.js';
 import {
   assertWorkItemWorkflowCurrent,
+  type LockedWorkItemWorkflow,
   lockWorkItemWorkflow,
   readWorkItemWorkflow,
 } from '../workflows/locking.js';
@@ -90,7 +91,7 @@ interface ClaimMutation {
   item: WorkItem;
   actor: WorkItemClaimActor;
   principal: ClaimPrincipal;
-  claimable: boolean;
+  lane: LockedWorkItemWorkflow['lane'];
   claims: WorkItemClaimCollection;
   claim: WorkItemClaim | null;
 }
@@ -394,7 +395,7 @@ export class WorkItemClaimsService {
   ): Promise<WorkItemClaim> {
     return this.mutate(actor, input, 'acquire', async (ctx) => {
       const { db, item, principal, claim } = ctx;
-      if (!ctx.claimable)
+      if (!ctx.lane?.claimable)
         throw new WorkItemClaimError(
           'unavailable',
           'Work item is not in a claimable lane.',
@@ -456,7 +457,8 @@ export class WorkItemClaimsService {
       'heartbeat',
       async (ctx, claim, now) => {
         if (
-          !ctx.claimable ||
+          !ctx.lane ||
+          ctx.lane.terminal ||
           claim.kind !== 'agent' ||
           claim.expiresAtMs === null
         )
@@ -638,7 +640,7 @@ export class WorkItemClaimsService {
           item,
           actor: scope,
           principal,
-          claimable: placement?.lane?.claimable === true,
+          lane: placement?.lane ?? null,
           claims,
           claim,
         });

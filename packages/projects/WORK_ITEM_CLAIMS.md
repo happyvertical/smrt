@@ -12,8 +12,11 @@ An assignment can target one active person profile, one same-tenant group, or
 nobody. The latter permits any eligible tenant principal whose host authorizer
 allows acquisition. A person can hold a durable claim without a deadline. A
 tenant-bound service principal holds a lease from one millisecond to 24 hours.
-Only claimable workflow lanes admit claims or heartbeat. Workflow moves use the
-transaction-aware claim guard after taking the workflow and canonical item
+Only claimable workflow lanes admit new claims. An eligible holder can renew a
+live agent lease after moving into any nonterminal lane. Terminal or missing
+lanes stop renewal. Moving into a terminal lane leaves the claim in effect
+until release, administrative revocation, or lease expiry. Workflow moves use
+the transaction-aware claim guard after taking the workflow and canonical item
 locks. A live claim requires the eligible holder plus its current generation
 and claim version. Agents must always present that fence on workflow moves.
 

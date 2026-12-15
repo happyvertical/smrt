@@ -18,6 +18,7 @@ import {
   WorkItemEvent,
   WorkItemEventCollection,
 } from '../models/WorkItemEvent.js';
+import { WorkItemWorkflowService } from '../workflows/index.js';
 import {
   seedWorkItemClaimFixture,
   workItemClaimFixtureClasses,
@@ -400,6 +401,101 @@ describe.each([
       code: 'conflict',
     });
     await expect(move(alice.userId)).resolves.toBeUndefined();
+  });
+
+  it('renews an eligible agent lease after a guarded move into a non-claimable lane', async () => {
+    const { alice, agent, outsider, tenantId, workItemId, workflowId, laneId } =
+      fixture;
+    const ongoingLaneId = randomUUID();
+    const terminalLaneId = randomUUID();
+    const workflow = new WorkItemWorkflowService(
+      db,
+      () => true,
+      assertWorkItemClaimAllowsMove,
+    );
+    await withTenant({ tenantId }, () =>
+      workflow.saveWorkflow(
+        { tenantId, actorId: alice.userId },
+        {
+          id: workflowId,
+          name: 'Issue workflow',
+          defaultLaneId: laneId,
+          ongoingLaneId,
+          lanes: [
+            {
+              id: laneId,
+              name: 'Ready',
+              claimable: true,
+              terminal: false,
+              allowedTransitionLaneIds: [ongoingLaneId],
+            },
+            {
+              id: ongoingLaneId,
+              name: 'In progress',
+              claimable: false,
+              terminal: false,
+              allowedTransitionLaneIds: [terminalLaneId],
+            },
+            {
+              id: terminalLaneId,
+              name: 'Complete',
+              claimable: false,
+              terminal: true,
+              allowedTransitionLaneIds: [],
+            },
+          ],
+        },
+      ),
+    );
+    await groupAssignment();
+    const lease = await claims.acquire(agent, { workItemId, leaseMs: 60_000 });
+    const move = async (destination: string, fence: typeof lease) => {
+      const item = await workItem();
+      if (!item) throw new Error('Expected the fixture work item.');
+      return withTenant({ tenantId }, () =>
+        workflow.move(
+          { tenantId, actorId: agent.userId },
+          {
+            workItemId,
+            expectedVersion: item.version,
+            laneId: destination,
+            claimGeneration: fence.generation,
+            claimVersion: fence.version,
+          },
+        ),
+      );
+    };
+
+    await expect(move(ongoingLaneId, lease)).resolves.toMatchObject({
+      lane: { id: ongoingLaneId, claimable: false },
+    });
+    await expect(claims.acquire(alice, { workItemId })).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+    await expect(
+      claims.heartbeat(outsider, { ...lease, leaseMs: 120_000 }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+
+    const renewed = await claims.heartbeat(agent, {
+      ...lease,
+      leaseMs: 120_000,
+    });
+    expect(renewed.generation).toBe(lease.generation);
+    expect(renewed.version).toBeGreaterThan(lease.version);
+    expect(renewed.expiresAtMs).toBeGreaterThan(lease.expiresAtMs as number);
+    await expect(
+      claims.heartbeat(agent, { ...lease, leaseMs: 120_000 }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+
+    await expect(move(terminalLaneId, renewed)).resolves.toMatchObject({
+      lane: { id: terminalLaneId, terminal: true },
+    });
+    await expect(
+      claims.heartbeat(agent, { ...renewed, leaseMs: 120_000 }),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(claims.release(agent, renewed)).resolves.toMatchObject({
+      state: 'released',
+    });
   });
 
   it('rolls back the claim, assignment, item revision, and event when append fails', async () => {
