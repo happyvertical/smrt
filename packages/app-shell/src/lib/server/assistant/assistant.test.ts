@@ -744,7 +744,19 @@ describe('bounded replies and trusted operation results', () => {
   it.each([
     ['When was the record created?', 'The record was created on March 3.'],
     ['¿Cuándo se creó el registro?', 'El registro se creó el 3 de marzo.'],
-  ])('shows passive history from a verified get for %s', async (request, reply) => {
+    [
+      'What changed in the record?',
+      'I changed nothing; the record was last edited on March 3.',
+    ],
+    [
+      '¿Cómo veo el filtro del registro?',
+      'Cambie el filtro para ver el registro.',
+    ],
+    [
+      '¿Cómo guardo el filtro del registro?',
+      'Guarde el archivo para consultar el registro.',
+    ],
+  ])('preserves a read answer from a verified get for %s', async (request, reply) => {
     const host = await getHost();
     const record = await host.create(hostOwner(host), 'ReceiptCheck', {
       title: 'Historical fixture',
@@ -860,6 +872,11 @@ describe('bounded replies and trusted operation results', () => {
       'Actualicé Acme Corp.',
       'No se confirmó ningún cambio en los registros.',
     ],
+    [
+      'When was the record changed?',
+      'I created a summary record.',
+      'No record change was confirmed.',
+    ],
   ])('does not turn a successful lookup into a write receipt for %s (%s)', async (request, claim, notice) => {
     const host = await getHost();
     const record = await host.create(hostOwner(host), 'ReceiptCheck', {
@@ -924,12 +941,14 @@ describe('bounded replies and trusted operation results', () => {
   const detailQuestion =
     'No record change was confirmed. What is the exact record name or another detail that identifies it?';
 
-  it('replaces a misleading clarification after a successful lookup', async () => {
+  it.each([
+    'What else should I update now that I changed the title?',
+    'What should the new title be?',
+  ])('uses a server question about the value after finding the target: %s', async (claim) => {
     const host = await getHost();
     const record = await host.create(hostOwner(host), 'ReceiptCheck', {
       title: 'Original title',
     });
-    const claim = 'What else should I update now that I changed the title?';
     const out = await drive({
       principal: h.owner,
       text: 'Update the title.',
@@ -938,7 +957,11 @@ describe('bounded replies and trusted operation results', () => {
         () => say(claim),
       ]).model,
     });
-    expect(out.events).toContainEqual({ type: 'text', delta: detailQuestion });
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta:
+        'No record change was confirmed. What change should I make to that record?',
+    });
     expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
       claim,
     );
@@ -948,22 +971,17 @@ describe('bounded replies and trusted operation results', () => {
   it.each([
     [
       'bare detail without a write',
-      'Acme Corp, the Denver one',
+      'Acme Corp: Denver',
       'All set.',
       'unchanged',
     ],
     [
       'bare detail before a verified write',
-      'Acme Corp, the Denver one',
+      'Acme Corp: Denver',
       'All set.',
       'saved',
     ],
-    [
-      'bare detail before a denial',
-      'Acme Corp, the Denver one',
-      'All set.',
-      'denied',
-    ],
+    ['bare detail before a denial', 'Acme Corp: Denver', 'All set.', 'denied'],
     [
       'a new historical read',
       'Show me when the record was created.',
@@ -976,10 +994,22 @@ describe('bounded replies and trusted operation results', () => {
       'Okay, I canceled that request.',
       'canceled',
     ],
+    [
+      'a new imperative read',
+      'Summarize the record history.',
+      'The record was created on March 3.',
+      'read',
+    ],
+    [
+      'a new Spanish imperative read',
+      'Resuma el historial del registro.',
+      'El registro se creó el 3 de marzo.',
+      'read',
+    ],
   ])('retains only relevant write intent across %s', async (_, followUp, answer, outcome) => {
     const host = await getHost();
     const north = await host.create(hostOwner(host), 'ReceiptCheck', {
-      title: 'Acme Corp, the Denver one',
+      title: 'Acme Corp: Denver',
       recordedOn: '2025-03-03',
     });
     await host.create(hostOwner(host), 'ReceiptCheck', {

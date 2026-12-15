@@ -138,7 +138,11 @@ it('advertises typed single-day bounds and returns only the matching total', asy
   for (const [request, answer, expected = answer] of [
     [
       'Please add up the sales for January 15, 2025 UTC.',
-      'Four sales totaled $10.00.',
+      'I added up the four sales: $10.00.',
+    ],
+    [
+      'Summarize the total for January 15, 2025 UTC.',
+      'I created a summary of the totals below.',
     ],
     [
       '¿Cuánto vendimos el 15 de enero de 2025 UTC?',

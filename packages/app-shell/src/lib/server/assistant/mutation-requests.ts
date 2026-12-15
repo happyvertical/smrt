@@ -13,23 +13,31 @@ const DIRECT_ES = new RegExp(
   `(?:^|\\bpor favor[\\s,]+|^\\s*(?:puedes|podrias|puede|podria|quiero que)\\s+)${ES_ACTION}\\b`,
 );
 
-const EN_COMPLETED =
-  '(?:added|created|inserted|edited|updated|changed|deleted|removed|saved|posted|renamed|replaced)';
+const EN_OTHER_COMPLETED =
+  'inserted|edited|updated|deleted|removed|saved|posted|renamed|replaced';
+const EN_COMPLETED = `(?:added|created|changed|${EN_OTHER_COMPLETED})`;
+const EN_READ_COMPLETED = `(?:added(?!\\s+up\\b)|created(?!\\s+(?:a|the) summary(?:\\s+(?:of|below|here)\\b|\\s*[.!?;]|$))|changed(?!\\s+nothing\\b)|${EN_OTHER_COMPLETED})`;
 const ES_COMPLETED =
   '(?:agreg|anad|cre|insert|edit|actualiz|cambi|elimin|borr|guard|registr|modific|renombr|quit|reemplaz)';
 function atSentenceStart(pattern: string) {
-  return new RegExp(`(?:^|[.!?]\\s+|\\n)\\s*(?:${pattern})`);
+  return new RegExp(`(?:^|[.!?]\\s+|\\n)\\s*(?:${pattern})`, 'u');
 }
 
 const EN_OBJECT = '(?:a|an|the|your|this|that)';
 const ES_OBJECT = '(?:un|una|el|la|tu|su)';
 const COMPLETION_PREFACE = '(?:(?:done|listo|hecho)\\s*[,–—:-]\\s*)?';
-const ES_PAST = `(?:he ${ES_COMPLETED}(?:ado|ido)|${ES_COMPLETED}(?:e|i)|actualice|agregue|modifique|reemplace)`;
-const CLAIM_EN = atSentenceStart(
-  `${COMPLETION_PREFACE}(?:(?:i|we)(?: have|['’]ve)? (?:successfully )?${EN_COMPLETED}\\b|(?:successfully )?${EN_COMPLETED} (?:${EN_OBJECT}|it|its|them|their)\\b)`,
-);
+function englishClaim(actions: string) {
+  return atSentenceStart(
+    `${COMPLETION_PREFACE}(?:(?:i|we)(?: have|['’]ve)? (?:successfully )?${actions}\\b|(?:successfully )?${actions} (?:${EN_OBJECT}|it|its|them|their)\\b)`,
+  );
+}
+
+const CLAIM_EN = englishClaim(EN_COMPLETED);
+const READ_CLAIM_EN = englishClaim(EN_READ_COMPLETED);
+const ES_ACCENTED_STEMS = ES_COMPLETED.replace('anad', 'añad');
+const ES_PAST = `(?:he ${ES_ACCENTED_STEMS}(?:ado|ido)|${ES_ACCENTED_STEMS}[éí]|actualicé|agregué|modifiqué|reemplacé)`;
 const CLAIM_ES = atSentenceStart(
-  `${COMPLETION_PREFACE}(?:yo )?(?:(?:lo|la|los|las) )?${ES_PAST}\\b`,
+  `${COMPLETION_PREFACE}(?:yo )?(?:(?:lo|la|los|las) )?${ES_PAST}(?![\\p{L}\\p{M}])`,
 );
 const PASSIVE_EN = atSentenceStart(
   `${EN_OBJECT} [^.!?\\n]{1,80}? (?:was|has been) (?:successfully )?${EN_COMPLETED}\\b`,
@@ -43,10 +51,14 @@ function fold(value: string) {
 }
 
 function unquoted(value: string) {
-  return fold(value.trim()).replace(
-    /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`]*`|"[^"]*"|“[^”]*”|«[^»]*»|^\s*>[^\n]*/gm,
-    ' ',
-  );
+  return value
+    .trim()
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(
+      /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`]*`|"[^"]*"|“[^”]*”|«[^»]*»|^\s*>[^\n]*/gm,
+      ' ',
+    );
 }
 
 /** Passive tense can describe an event the assistant just looked up. */
@@ -55,16 +67,18 @@ export function completedWriteClaim(
   includePassive: boolean,
 ): RequestLanguage | null {
   const prose = unquoted(answer);
-  if (CLAIM_ES.test(prose) || (includePassive && PASSIVE_ES.test(prose)))
+  const folded = fold(prose);
+  if (CLAIM_ES.test(prose) || (includePassive && PASSIVE_ES.test(folded)))
     return 'es';
-  if (CLAIM_EN.test(prose) || (includePassive && PASSIVE_EN.test(prose)))
+  const english = includePassive ? CLAIM_EN : READ_CLAIM_EN;
+  if (english.test(folded) || (includePassive && PASSIVE_EN.test(folded)))
     return 'en';
   return null;
 }
 
 export function directMutationLanguage(text: string): RequestLanguage | null {
   // A quoted or code-scoped command is an example, not a request to run it.
-  const prompt = unquoted(text);
+  const prompt = fold(unquoted(text));
   if (
     /^(?:how\b|what\b|which\b|why\b|show me how\b|explain\b|[¿]?como\b|[¿]?que\b|explica\b)/.test(
       prompt,
@@ -75,30 +89,46 @@ export function directMutationLanguage(text: string): RequestLanguage | null {
   return DIRECT_EN.test(prompt) ? 'en' : null;
 }
 
-const NEW_REQUEST =
-  /^(?:(?:please|por favor)[, ]+)?(?:show|tell|list|find|search|look|read|check|get|give|open|describe|run|report|calculate|add up|change in|post-sale|explain|help|how|what|which|when|where|why|can|could|would|never ?mind|do not|don['’]t|forget|ignore|cancel|stop|skip|abort|no|muestra|dime|lista|busca|encuentra|abre|consulta|calcula|explica|ayuda|como|que|cual|cuando|donde|por que|puedes|podrias|olvida|cancela|detente)\b/;
+const READ_REQUEST =
+  /^(?:show|tell|list|find|search|look|read|check|get|give|open|describe|run|report|calculate|add up|change in|post-sale|summari[sz]e|explain|help|muestra|dime|lista|busca|encuentra|abre|consulta|calcula|resume|resuma|resumir|explica|ayuda)\b/;
+const CANCEL_REQUEST =
+  /^(?:never ?mind\b|(?:do not|don['’]t|no)\s+(?:change|edit|update|delete|save|post|cambies|edites|actualices|borres|guardes)\b|(?:forget|ignore|cancel|stop|skip|abort|olvida|cancela|detente)(?:\s+(?:it|that|this|the request|esto|eso|la solicitud)\b|[.!]?$)|no(?:[, ]+(?:thanks|gracias|changes))?[.!]?$)/;
+const QUESTION =
+  /^(?:how|what|which|when|where|why|who|is|are|was|were|did|does|do|can|could|would|should|como|que|cual|cuando|donde|por que|quien|es|son|hay|puedes|podrias)\b/;
 
-/** Inherit intent only for a short identifying reply to our own question. */
-export function looksLikeRecordDetail(text: string): boolean {
-  const detail = text.trim();
+/** A trusted clarification retains intent until the next explicit topic change. */
+export function continuesRecordClarification(text: string): boolean {
+  const reply = fold(text.trim().normalize('NFKC')).replace(/^[¿¡]\s*/, '');
+  const request = reply.replace(/^(?:please|por favor)[, ]+/, '');
+  const action = request.replace(
+    /^(?:(?:can|could|would) you(?: please)?|puedes|podrias|puede|podria)\s+/,
+    '',
+  );
   return (
-    detail.length > 0 &&
-    detail.length <= 160 &&
-    /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’&#@()/+_-]*$/u.test(detail) &&
-    !NEW_REQUEST.test(fold(detail))
+    reply.length > 0 &&
+    !READ_REQUEST.test(action) &&
+    !CANCEL_REQUEST.test(request) &&
+    !(request.endsWith('?') && QUESTION.test(request))
   );
 }
 
 /** The owner sees only server-authored copy while a write is unconfirmed. */
 export function noWriteAnswer(
   language: RequestLanguage,
-  needsRecordDetail = false,
+  clarification?: 'record' | 'change',
 ) {
-  if (language === 'es')
-    return needsRecordDetail
-      ? 'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?'
-      : 'No se confirmó ningún cambio en los registros.';
-  return needsRecordDetail
-    ? 'No record change was confirmed. What is the exact record name or another detail that identifies it?'
-    : 'No record change was confirmed.';
+  if (language === 'es') {
+    const notice = 'No se confirmó ningún cambio en los registros.';
+    if (clarification === 'record')
+      return `${notice} ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?`;
+    if (clarification === 'change')
+      return `${notice} ¿Qué cambio quieres hacer en ese registro?`;
+    return notice;
+  }
+  const notice = 'No record change was confirmed.';
+  if (clarification === 'record')
+    return `${notice} What is the exact record name or another detail that identifies it?`;
+  if (clarification === 'change')
+    return `${notice} What change should I make to that record?`;
+  return notice;
 }

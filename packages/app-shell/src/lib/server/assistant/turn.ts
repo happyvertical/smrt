@@ -55,8 +55,8 @@ import {
 } from './model.ts';
 import {
   completedWriteClaim,
+  continuesRecordClarification,
   directMutationLanguage,
-  looksLikeRecordDetail,
   noWriteAnswer,
 } from './mutation-requests.ts';
 import { assistantMode, type ModeContext, STRUCTURAL_TOOLS } from './scope.ts';
@@ -258,7 +258,7 @@ interface CallOutcome {
   report?: ReturnType<typeof reportPresentation>;
   reportFailure?: CatalogResponse['reportFailure'];
   transientHelp?: true;
-  needsRecordDetail?: boolean;
+  recordTarget?: 'known' | 'unresolved';
   /** Which copy the call acted on, when a draft is open. */
   copy?: Target;
   /** The generated record result or owner approval verified the write. */
@@ -361,7 +361,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   });
   const mutationRequest =
     directMutationLanguage(options.text) ??
-    (looksLikeRecordDetail(options.text)
+    (continuesRecordClarification(options.text)
       ? await priorRecordDetailLanguage(userMessage)
       : null);
   const history: AIMessage[] = await historyFor(thread.id as string);
@@ -422,7 +422,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   let anyToolRan = false;
   let appLookupFailed = false;
   let appLookupSucceeded = false;
-  let needsRecordDetail = false;
+  let recordTarget: CallOutcome['recordTarget'];
   const receipts: string[] = [];
   const finish = async (stop: TurnStop): Promise<TurnStop> => {
     if (stop !== 'complete' && stop !== 'waiting' && receipts.length) {
@@ -452,6 +452,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     call: ModelToolCall,
     offered: Map<string, CatalogTool>,
     write: RecordWrite | undefined,
+    gettingRecord: boolean,
   ): Promise<CallOutcome> => {
     emit({
       type: 'tool_call',
@@ -558,14 +559,31 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         ...(alreadyPosted ? { alreadyPosted: true as const } : {}),
         ...(offered.get(call.name)?.recordSearchModel
           ? {
-              needsRecordDetail:
-                !ok ||
-                !data ||
-                typeof data !== 'object' ||
-                !('total' in data) ||
-                data.total !== 1,
+              recordTarget:
+                ok &&
+                data &&
+                typeof data === 'object' &&
+                'total' in data &&
+                data.total === 1 &&
+                'rows' in data &&
+                Array.isArray(data.rows) &&
+                data.rows.length === 1
+                  ? 'known'
+                  : 'unresolved',
             }
-          : {}),
+          : gettingRecord
+            ? {
+                recordTarget:
+                  ok &&
+                  data &&
+                  typeof data === 'object' &&
+                  'id' in data &&
+                  typeof args.id === 'string' &&
+                  data.id === args.id
+                    ? 'known'
+                    : 'unresolved',
+              }
+            : {}),
         ...(transientHelp ? { transientHelp: true as const } : {}),
         summary: transientHelp
           ? 'Looked up page Help.'
@@ -846,9 +864,14 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       !kept.length &&
       !receipts.length &&
       !changedIn &&
-      (needsRecordDetail || safeAnswer.trimEnd().endsWith('?'))
+      (recordTarget === 'unresolved' || safeAnswer.trimEnd().endsWith('?'))
         ? mutationRequest
         : null;
+    const clarification = awaitingRecordDetail
+      ? recordTarget === 'known'
+        ? 'change'
+        : 'record'
+      : undefined;
     const content = kept.length
       ? !unconfirmedWrite &&
         kept.every(({ name }) => STRUCTURAL_TOOLS.has(name))
@@ -859,7 +882,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         : unconfirmedWrite
           ? changedIn
             ? ''
-            : noWriteAnswer(unconfirmedWrite, awaitingRecordDetail !== null)
+            : noWriteAnswer(unconfirmedWrite, clarification)
           : appLookupFailed && !appLookupSucceeded
             ? 'The app lookup did not return a verified result.'
             : safeAnswer;
@@ -896,6 +919,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       const dispatch = { ...call, id: `${userMessage.id}:${step}:${index}` };
       const tool = offered.get(call.name);
       let write: RecordWrite | undefined;
+      let gettingRecord = false;
       if (
         tool?.side === 'shell' &&
         (tool.name === 'app_postsale' || tool.name === 'app_createpostedsale')
@@ -905,10 +929,12 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       if (
         tool?.side === 'app' &&
         !tool.recordSearchModel &&
-        /_(create|update|delete)$/.test(call.name)
+        (/_(create|update|delete)$/.test(call.name) ||
+          (mutationRequest && call.name.endsWith('_get')))
       ) {
         const host = await hostFor(mode.scope.records);
         const target = toolTarget(host.def, call.name);
+        gettingRecord = target?.action === 'get';
         if (
           target &&
           (target.action === 'create' ||
@@ -931,12 +957,12 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         stop = 'aborted';
         outcome = refuse('Not run: the turn was stopped.');
       } else {
-        outcome = await execute(dispatch, offered, write);
+        outcome = await execute(dispatch, offered, write, gettingRecord);
         stop = outcome.stop;
       }
       if (write) receipts.push(writeReceipt(write, outcome));
-      if (tool?.recordSearchModel)
-        needsRecordDetail = outcome.needsRecordDetail ?? !outcome.ok;
+      if (tool?.recordSearchModel || gettingRecord)
+        recordTarget = outcome.recordTarget ?? 'unresolved';
       if (
         tool?.name === 'app_runreport' ||
         tool?.recordSearchModel ||

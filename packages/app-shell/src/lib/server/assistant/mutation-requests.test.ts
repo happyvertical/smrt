@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest';
-import { directMutationLanguage, noWriteAnswer } from './mutation-requests.ts';
+import {
+  continuesRecordClarification,
+  directMutationLanguage,
+  noWriteAnswer,
+} from './mutation-requests.ts';
 
 it.each([
   ['Add a record named River.', 'en'],
@@ -27,13 +31,30 @@ it.each([
 
 it('uses server-authored copy for unconfirmed writes', () => {
   expect(noWriteAnswer('en')).toBe('No record change was confirmed.');
-  expect(noWriteAnswer('en', true)).toBe(
+  expect(noWriteAnswer('en', 'record')).toBe(
     'No record change was confirmed. What is the exact record name or another detail that identifies it?',
   );
   expect(noWriteAnswer('es')).toBe(
     'No se confirmó ningún cambio en los registros.',
   );
-  expect(noWriteAnswer('es', true)).toBe(
+  expect(noWriteAnswer('es', 'record')).toBe(
     'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?',
   );
+});
+
+it.each([
+  ['Acme Corp: Denver', true],
+  ['No. 8: “North” / Denver', true],
+  ['Acme Corp？', true],
+  ['Denver ／ branch № 2： José', true],
+  ['Acme '.repeat(50), true],
+  ['Summarise the record history.', false],
+  ['Could you summarize the record history?', false],
+  ['¿Puedes resumir el historial?', false],
+  ['¿Cuándo se creó el registro?', false],
+  ['Never mind.', false],
+  ['No, thanks.', false],
+  ['Cancel this.', false],
+])('carries pending intent only through a continuation: %s', (reply, applies) => {
+  expect(continuesRecordClarification(reply)).toBe(applies);
 });
