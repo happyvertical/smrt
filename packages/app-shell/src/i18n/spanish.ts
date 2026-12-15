@@ -27,6 +27,10 @@ export const spanishMessages = {
     'Permitir al propietario introducir un número',
   'app_shell.business_settings.deferred': 'Decidir más tarde',
   'app_shell.business_settings.confirmed': 'Confirmado anteriormente',
+  'app_shell.business_settings.workbook_suggestion':
+    'Sugerencia del libro: {value} ({sheet}, {cell})',
+  'app_shell.business_settings.use_workbook_suggestion':
+    'Usar la sugerencia del libro para {field}',
   'app_shell.business_settings.workbook_title':
     'Confirma los datos de la empresa',
   'app_shell.business_settings.workbook_description':

@@ -74,6 +74,10 @@ import {
   WorkbookBindingError,
 } from '../../engine/workbook-binding.ts';
 import {
+  projectWorkbookBusinessEvidence,
+  type WorkbookBusinessSuggestion,
+} from '../../engine/workbook-business-evidence.ts';
+import {
   buildWorkbookCatalog,
   WorkbookCatalogError,
 } from '../../engine/workbook-catalog.ts';
@@ -469,6 +473,12 @@ interface Detail {
   /** New uploads publish an executable receipt for their proven Sales projection. */
   decisionVersion?: 1;
   businessSetupVersion?: 1;
+  businessEvidenceVersion?: 1;
+  businessEvidence?: {
+    revision: string;
+    sourceDigest: string;
+    suggestions: WorkbookBusinessSuggestion[];
+  };
   etl?: ApprovedWorkbookEtl;
   importDecisions?: WorkbookImportDecisionOptions;
   /** New imports must commit the exact proven Sales projection and guard. */
@@ -751,6 +761,11 @@ export function createShellImportService(options: ShellImportOptions) {
         fresh.detail = JSON.stringify({
           ...previous,
           ...(detail ?? {}),
+          ...(['published', 'discarded', 'cancelled', 'failed'].includes(
+            fresh.status,
+          )
+            ? { businessEvidence: undefined }
+            : {}),
           progress: (detail?.progress ?? progress).slice(-30),
         });
       await fresh.save();
@@ -1087,8 +1102,10 @@ export function createShellImportService(options: ShellImportOptions) {
       proposal?: WorkbookProposal;
       design?: WorkbookDesign;
       sourceCaptions?: WorkbookDesignReview['sourceCaptions'];
+      businessSuggestions?: WorkbookBusinessSuggestion[];
       etl?: Pick<ApprovedWorkbookEtl, 'intent' | 'bindings' | 'decisions'> & {
         catalogDigest: string;
+        businessSetup?: ApprovedWorkbookEtl['source']['businessSetup'];
       };
       importDecisions?: WorkbookImportDecisionOptions;
       saleHistory?: WorkbookSaleHistoryProjection;
@@ -1114,6 +1131,7 @@ export function createShellImportService(options: ShellImportOptions) {
         design: undefined,
         sourceDigest: undefined,
         sourceSchemas: undefined,
+        businessEvidence: undefined,
         etl: undefined,
         importDecisions: undefined,
         reason: null,
@@ -1336,6 +1354,9 @@ export function createShellImportService(options: ShellImportOptions) {
                 source: {
                   digest: sourceDigest,
                   catalogDigest: mapping.etl.catalogDigest,
+                  ...(mapping.etl.businessSetup
+                    ? { businessSetup: mapping.etl.businessSetup }
+                    : {}),
                   schemas: sourceSchemas,
                   prefixFingerprints: workbookRefreshPrefix(plan, book),
                 },
@@ -1359,6 +1380,19 @@ export function createShellImportService(options: ShellImportOptions) {
               : undefined,
             sourceDigest,
             sourceSchemas,
+            businessEvidence:
+              detail.revision &&
+              mapping.businessSuggestions?.length &&
+              workbookSettingRequirements({
+                ...detail,
+                proposal: provenProposal,
+              }).length
+                ? {
+                    revision: detail.revision,
+                    sourceDigest,
+                    suggestions: mapping.businessSuggestions,
+                  }
+                : undefined,
             etl,
             importDecisions: mapping.importDecisions,
           },
@@ -1473,11 +1507,20 @@ export function createShellImportService(options: ShellImportOptions) {
     if (sourceDigest !== uploadedDigest)
       throw new Error('The saved workbook has changed.');
     const book = await readWorkbook(bytes, row.maxCells);
-    const catalog = buildWorkbookCatalog(book, row.maxCells);
+    const businessEvidence =
+      details(row).businessEvidenceVersion === 1
+        ? projectWorkbookBusinessEvidence(book)
+        : undefined;
+    const catalog = buildWorkbookCatalog(
+      businessEvidence?.catalogBook ?? book,
+      row.maxCells,
+    );
     return {
       book,
       catalog,
       catalogDigest: digest(JSON.stringify(catalog)),
+      businessSetupSheets: businessEvidence?.excludedSheets,
+      businessSuggestions: businessEvidence?.suggestions,
       sourceDigest,
     };
   }
@@ -2149,6 +2192,14 @@ export function createShellImportService(options: ShellImportOptions) {
                 intent,
                 bindings,
                 catalogDigest: evidence.catalogDigest,
+                ...(evidence.businessSetupSheets?.length
+                  ? {
+                      businessSetup: {
+                        version: 1,
+                        sheets: evidence.businessSetupSheets,
+                      } as const,
+                    }
+                  : {}),
                 decisions: {
                   saleHistory,
                   groupBuyerKeys:
@@ -2209,7 +2260,11 @@ export function createShellImportService(options: ShellImportOptions) {
             ensureActive,
             evidence.book,
             evidence.sourceDigest,
-            { ...mapping, sourceCaptions: evidence.catalog.captions },
+            {
+              ...mapping,
+              sourceCaptions: evidence.catalog.captions,
+              businessSuggestions: evidence.businessSuggestions,
+            },
           );
           if ((operation || verified) && result.repeat)
             return { ...result, failure: result.note };
@@ -3218,6 +3273,7 @@ export function createShellImportService(options: ShellImportOptions) {
           revision,
           revisionInput,
           revisionAdmission: true,
+          businessEvidence: undefined,
           acceptedIntent: undefined,
           operationChoices: undefined,
           planningPhase: undefined,
@@ -3408,6 +3464,11 @@ export function createShellImportService(options: ShellImportOptions) {
         const bytes = await readUpload(request);
         const book = await readWorkbook(bytes, maxCells);
         if (!newWorkflow) workbookFacts(book, maxCells);
+        const businessEvidenceVersion =
+          newWorkflow &&
+          projectWorkbookBusinessEvidence(book).suggestions.length
+            ? (1 as const)
+            : undefined;
         if (current?.status === 'failed') await removeBytes(current);
         const id = randomUUID();
         const dir = join(root, 'imports');
@@ -3430,6 +3491,7 @@ export function createShellImportService(options: ShellImportOptions) {
             salesProjection: newWorkflow ? 'unified-sale-v1' : undefined,
             decisionVersion: newWorkflow ? 1 : undefined,
             businessSetupVersion: newWorkflow ? 1 : undefined,
+            businessEvidenceVersion,
             uploadedDigest: newWorkflow ? digest(bytes) : undefined,
             revision: newWorkflow ? randomUUID() : undefined,
             designRequired: options.useLegacyDesignWorkflow ? true : undefined,
@@ -3511,6 +3573,8 @@ export function createShellImportService(options: ShellImportOptions) {
         sourceSchemas: _sourceSchemas,
         decisionVersion: _decisionVersion,
         businessSetupVersion: _businessSetupVersion,
+        businessEvidenceVersion: _businessEvidenceVersion,
+        businessEvidence: _businessEvidence,
         etl: _etl,
         importDecisions: _importDecisions,
         ...review
@@ -3529,7 +3593,8 @@ export function createShellImportService(options: ShellImportOptions) {
                 details(fresh).revision !== detail.revision
               )
                 return;
-              const requirements = workbookSettingRequirements(details(fresh));
+              const freshDetail = details(fresh);
+              const requirements = workbookSettingRequirements(freshDetail);
               if (!requirements.length) return;
               const slot = await getDraftSlot();
               if (!slot?.host || slot.id !== fresh.draftId || slot.hold) return;
@@ -3538,6 +3603,20 @@ export function createShellImportService(options: ShellImportOptions) {
               const required = requirements.filter(
                 ({ requiredAt }) => requiredAt === 'apply',
               );
+              const missing = missingApplySettings(required, confirmed);
+              const accepted = currentAcceptedIntent(fresh, freshDetail);
+              const evidence = freshDetail.businessEvidence;
+              const suggestions =
+                evidence &&
+                accepted &&
+                freshDetail.proof?.ok &&
+                evidence.revision === accepted.revision &&
+                evidence.sourceDigest === accepted.sourceDigest &&
+                evidence.sourceDigest === freshDetail.sourceDigest
+                  ? evidence.suggestions.filter(({ key }) =>
+                      missing.includes(key),
+                    )
+                  : [];
               return {
                 settingsRevision: settings?.revision ?? 0,
                 required: required.map(({ key }) => key),
@@ -3548,7 +3627,8 @@ export function createShellImportService(options: ShellImportOptions) {
                       : [],
                   ),
                 ),
-                missing: missingApplySettings(required, confirmed),
+                missing,
+                ...(suggestions.length ? { suggestions } : {}),
               };
             })
           : undefined;

@@ -9,16 +9,25 @@ import {
   type BusinessSettingValues,
   type DocumentNumberingPolicy,
 } from '../../engine/business-settings.js';
+import type { WorkbookBusinessSuggestion } from '../../engine/workbook-business-evidence.js';
 import { M } from '../../i18n/messages.js';
 
 interface Props {
   values: BusinessSettingValues;
   required?: BusinessSettingKey[];
+  suggestions?: WorkbookBusinessSuggestion[];
   busy?: boolean;
   onsubmit: (patch: BusinessSettingsPatch) => void;
 }
 
-let { values, required, busy = false, onsubmit }: Props = $props();
+let {
+  values,
+  required,
+  suggestions = [],
+  busy = false,
+  onsubmit,
+}: Props = $props();
+let form: HTMLFormElement;
 const { t } = useI18n();
 const uid = $props.id();
 const workbook = $derived(required !== undefined);
@@ -40,6 +49,17 @@ let series = $state(
 
 const label = (key: BusinessSettingKey) =>
   t(M[`app_shell.business_settings.${key}`]);
+
+function useSuggestion(suggestion: WorkbookBusinessSuggestion) {
+  const input = form.elements.namedItem(suggestion.key);
+  if (
+    input instanceof HTMLInputElement ||
+    input instanceof HTMLTextAreaElement
+  ) {
+    input.value = suggestion.value;
+    input.focus();
+  }
+}
 
 function submit(event: SubmitEvent) {
   event.preventDefault();
@@ -84,10 +104,11 @@ function submit(event: SubmitEvent) {
 }
 </script>
 
-<form class="smrt-app-shell__business-settings-form" onsubmit={submit}>
+<form class="smrt-app-shell__business-settings-form" bind:this={form} onsubmit={submit}>
   <fieldset disabled={busy} class="smrt-app-shell__business-settings-fields">
     {#each textFields as key (key)}
       {#if !workbook || required?.includes(key)}
+        {@const suggestion = suggestions.find((item) => item.key === key)}
         <div class="smrt-app-shell__business-settings-field">
           <label for="{uid}-{key}">{label(key)}</label>
           {#if key === 'organizationAddress'}
@@ -97,7 +118,19 @@ function submit(event: SubmitEvent) {
               maxlength={key === 'invoiceTerms' ? 500 : key === 'contactEmail' ? 254 : 160}
               required={required?.includes(key)} autocomplete={key === 'organizationName' ? 'organization' : key === 'contactEmail' ? 'email' : 'off'} />
           {/if}
-          {#if values[key]}<small>{t(M['app_shell.business_settings.confirmed'])}</small>{/if}
+          {#if values[key]}
+            <small>{t(M['app_shell.business_settings.confirmed'])}</small>
+          {:else if workbook && suggestion}
+            <small id="{uid}-{key}-suggestion" class="smrt-app-shell__business-setting-suggestion">
+              {t(M['app_shell.business_settings.workbook_suggestion'], {
+                value: suggestion.value, sheet: suggestion.sheet, cell: suggestion.cell,
+              })}
+            </small>
+            <Button type="button" variant="ghost" aria-describedby="{uid}-{key}-suggestion"
+              disabled={busy} onclick={() => useSuggestion(suggestion)}>
+              {t(M['app_shell.business_settings.use_workbook_suggestion'], { field: label(key) })}
+            </Button>
+          {/if}
         </div>
       {/if}
     {/each}
@@ -188,7 +221,11 @@ function submit(event: SubmitEvent) {
     padding-block: var(--smrt-spacing-2, 0.5rem);
   }
   .smrt-app-shell__business-settings-field {
+    min-inline-size: 0;
     padding-block: var(--smrt-spacing-1, 0.25rem);
+  }
+  .smrt-app-shell__business-setting-suggestion {
+    overflow-wrap: anywhere;
   }
   .smrt-app-shell__business-checkbox {
     display: flex;

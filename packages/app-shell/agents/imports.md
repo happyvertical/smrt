@@ -370,6 +370,15 @@ these have not been confirmed in the app. A workbook that only imports contacts
 has no document setup step. Previously started workbook reviews keep their
 existing contract.
 
+A visible worksheet named **Business setup** or **Company details** can
+supply suggestions. Put **Seller business name** or **Seller business
+address** in column A and the saved text value in the adjacent column B cell.
+The review identifies the sheet and value cell. Owners can copy a suggestion
+into the editable field before confirming it. A dedicated sheet with only
+these settings stays outside the imported data; mixed sheets and conflicting
+labels follow ordinary workbook review. Refresh retains the original source
+mapping when an approved setup sheet changes its literal values or is removed.
+
 Confirmed details are app settings. They are staged as a Changes card for the
 current workbook revision, saved in the same approved publish as the import,
 and omitted from reusable templates and workbook refresh mappings. Start a new

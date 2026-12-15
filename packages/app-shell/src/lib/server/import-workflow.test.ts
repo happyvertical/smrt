@@ -2424,8 +2424,14 @@ async function contactsRequest(
     );
   if (mode === 'bad-cell')
     contacts.cells.set(2, 2, { type: 'error', value: null, error: '#DIV/0!' });
-  if (mode === 'caption')
+  if (mode === 'caption') {
     contacts.cells.set(1, 1, { type: 'text', value: contactsCaption });
+    book.sheets.unshift(
+      sourceSheet('Company details', [
+        ['Business name', 'Contacts example business'],
+      ]),
+    );
+  }
   if (receiptHistory)
     book.sheets.push(
       sourceSheet('Past Orders', [
@@ -3346,8 +3352,12 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
       type: 'date',
       value: new Date('2025-12-14T00:00:00.000Z'),
     });
+  const seller = sourceSheet('Business setup', [
+    ['Seller business name', '山川農園'],
+    ['Seller business address', '京都府京都市'],
+  ]);
   const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
-    createWorkbook([stock, lines]),
+    createWorkbook([seller, stock, lines]),
   );
   answer = () => ({
     ...stagedIntent,
@@ -3373,6 +3383,24 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
     saleHistoryDecision: { strategy: 'rows' },
     proposal: { unifiedSales: { sales: 6, items: 6, grouping: 'rows' } },
   });
+  expect(review.businessSetup).toMatchObject({
+    confirmed: {},
+    suggestions: [
+      {
+        key: 'organizationName',
+        value: '山川農園',
+        sheet: 'Business setup',
+        cell: 'B1',
+      },
+      {
+        key: 'organizationAddress',
+        value: '京都府京都市',
+        sheet: 'Business setup',
+        cell: 'B2',
+      },
+    ],
+  });
+  expect(texts.join(' ')).not.toContain('山川農園');
   const choices = review.importDecisions?.saleHistory;
   const buyer = choices?.buyerColumns.find(({ label }) => label === 'Customer');
   const day = choices?.dateColumns.find(({ label }) => label === 'Sale Date');
@@ -3450,6 +3478,23 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
     required: ['organizationName', 'organizationAddress'],
     confirmed: {},
   });
+  expect(grouped.businessSetup?.suggestions).toEqual(
+    review.businessSetup?.suggestions,
+  );
+  const pendingImport = await importRow();
+  const sealedDetail = pendingImport.detail;
+  try {
+    const stale = JSON.parse(sealedDetail);
+    stale.businessEvidence.revision = 'other-revision';
+    pendingImport.detail = JSON.stringify(stale);
+    await pendingImport.save();
+    expect(
+      (await service.current(h.owner))?.businessSetup?.suggestions,
+    ).toBeUndefined();
+  } finally {
+    pendingImport.detail = sealedDetail;
+    await pendingImport.save();
+  }
   expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
   await runAs(h.owner, () => changesState());
   await flushChecks();
@@ -3512,6 +3557,9 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
     values: farmIdentity,
   });
   expect(JSON.stringify(mapping)).not.toContain(farmIdentity.organizationName);
+  expect(JSON.stringify(mapping)).not.toContain('山川農園');
+  expect((await service.current(h.owner))?.businessSetup).toBeUndefined();
+  expect((await importRow()).detail).not.toContain('山川農園');
   expect(mapping).toMatchObject({
     format: 2,
     salesProjection: {
@@ -3524,6 +3572,7 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
   const etl = verifyApprovedWorkbookEtl(mapping.etl);
   expect(etl).toMatchObject({
     revision: grouped.revision,
+    source: { businessSetup: { version: 1, sheets: ['Business setup'] } },
     decisions: {
       saleHistory: input.saleHistory,
       groupBuyerKeys: [alex.key],
@@ -3595,9 +3644,9 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
     type: 'date',
     value: new Date('2025-12-15T00:00:00Z'),
   });
-  const appended = await (await getSpreadsheets({ type: 'xlsx' })).write(
-    createWorkbook([stock, lines]),
-  );
+  seller.cells.set('B1', { type: 'text', value: 'Changed in workbook' });
+  const xlsx = await getSpreadsheets({ type: 'xlsx' });
+  const appended = await xlsx.write(createWorkbook([seller, stock, lines]));
   await expect(
     stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(appended)),
   ).resolves.toMatchObject({ status: 'review', sales: 1, items: 1 });
@@ -3605,6 +3654,14 @@ it('rechecks a source-backed grouping revision and publishes its exact executabl
   expect(getBusinessSettings(live.def)).toEqual(updatedSettings);
   expect(await live.countRows(hostOwner(live), saleModel)).toBe(6);
   expect((await receipts.get(row.id as string))?.mapping).toBe(stored?.mapping);
+  const withoutSetupSheet = await xlsx.write(createWorkbook([stock, lines]));
+  await expect(
+    stageWorkbookRefresh(
+      h.owner,
+      row.id as string,
+      refreshUpload(withoutSetupSheet),
+    ),
+  ).resolves.toEqual({ status: 'unchanged' });
 }, 180_000);
 
 it('offers safe operations during clarification of an accepted design', async () => {
@@ -3913,6 +3970,8 @@ it('discloses excluded caption locations after proof without exposing caption te
   expect(texts).toHaveLength(1);
   expect(texts[0]).not.toContain(contactsCaption);
   expect(JSON.stringify(review)).not.toContain(contactsCaption);
+  expect(review.businessSetup).toBeUndefined();
+  expect(JSON.stringify(review)).not.toContain('Contacts example business');
   await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
   expect((await getHost()).describe().models).toHaveProperty('Contacts');
 }, 90_000);

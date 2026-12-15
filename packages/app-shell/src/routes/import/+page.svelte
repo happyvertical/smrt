@@ -543,6 +543,7 @@ async function action(name: string) {
               <p>{shellT(ShellM['app_shell.business_settings.workbook_description'])}</p>
               <BusinessSettingsForm values={current.businessSetup.confirmed}
                 required={current.businessSetup.required}
+                suggestions={current.businessSetup.suggestions}
                 busy={busy || editingHistory}
                 onsubmit={confirmBusinessSetup} />
             {:else}

@@ -15,6 +15,7 @@ import {
 } from '../../engine/import-bookkeeping.ts';
 import { canonical } from '../../engine/publish.ts';
 import { lowerWorkbookBindings } from '../../engine/workbook-binding.ts';
+import { projectWorkbookBusinessEvidence } from '../../engine/workbook-business-evidence.ts';
 import { buildWorkbookCatalog } from '../../engine/workbook-catalog.ts';
 import { prepareWorkbookDesign } from '../../engine/workbook-design.ts';
 import { replayWorkbookSaleHistoryDecision } from '../../engine/workbook-import-decisions.ts';
@@ -207,7 +208,21 @@ export function prepareWorkbookRefresh(
   )
     throw compatibleError();
 
-  const catalog = buildWorkbookCatalog(book, maxCells);
+  let catalogBook = book;
+  const businessSetup = etl.source.businessSetup;
+  if (businessSetup) {
+    const present = book.sheets.filter(({ name }) =>
+      businessSetup.sheets.includes(name),
+    );
+    const projected = projectWorkbookBusinessEvidence(
+      book,
+      businessSetup.sheets,
+    );
+    if (projected.excludedSheets.length !== present.length)
+      throw compatibleError();
+    catalogBook = projected.catalogBook;
+  }
+  const catalog = buildWorkbookCatalog(catalogBook, maxCells);
   const intent = validateWorkbookIntent(etl.intent, catalog);
   const bindings = validateWorkbookBindings(etl.bindings, catalog, intent);
   const lowered = lowerWorkbookBindings(catalog, intent, bindings, {

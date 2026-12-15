@@ -23,6 +23,10 @@ export const M = defineMessages({
   'app_shell.business_settings.manual': 'Allow the owner to enter a number',
   'app_shell.business_settings.deferred': 'Decide later',
   'app_shell.business_settings.confirmed': 'Previously confirmed',
+  'app_shell.business_settings.workbook_suggestion':
+    'Workbook suggestion: {value} ({sheet}, {cell})',
+  'app_shell.business_settings.use_workbook_suggestion':
+    'Use workbook suggestion for {field}',
   'app_shell.business_settings.workbook_title': 'Confirm business details',
   'app_shell.business_settings.workbook_description':
     'These details will be available on future documents. Applying the workbook saves them with the app.',

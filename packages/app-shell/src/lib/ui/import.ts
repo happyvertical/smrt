@@ -9,6 +9,7 @@ import type {
   BusinessSettingValues,
 } from '../../engine/business-settings.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
+import type { WorkbookBusinessSuggestion } from '../../engine/workbook-business-evidence.ts';
 import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
 import type {
   WorkbookImportDecisionOptions,
@@ -99,6 +100,7 @@ export interface ImportState {
     required: BusinessSettingKey[];
     confirmed: BusinessSettingValues;
     missing: BusinessSettingKey[];
+    suggestions?: WorkbookBusinessSuggestion[];
   };
   canRequestRevision?: true;
   canKeepHistoryRows?: true;

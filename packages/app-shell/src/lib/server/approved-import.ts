@@ -11,6 +11,10 @@ import { snake, tableFor } from '../../engine/definition.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
 import type { PublishPreview, VersionRecord } from '../../engine/index.ts';
 import { canonical } from '../../engine/publish.ts';
+import {
+  validWorkbookBusinessCatalogPolicy,
+  type WorkbookBusinessCatalogPolicy,
+} from '../../engine/workbook-business-evidence.ts';
 import type {
   WorkbookDesign,
   WorkbookDesignReview,
@@ -37,6 +41,7 @@ export interface ApprovedWorkbookEtl {
     catalogDigest: string;
     schemas: Record<string, string>;
     prefixFingerprints: Record<string, { endRow: number; digest: string }>;
+    businessSetup?: WorkbookBusinessCatalogPolicy;
   };
   revision: string;
   intent: WorkbookIntent;
@@ -84,6 +89,8 @@ export function verifyApprovedWorkbookEtl(
       etlFingerprint(etl) !== fingerprint ||
       !SHA256.test(source.digest) ||
       !SHA256.test(source.catalogDigest) ||
+      (source.businessSetup !== undefined &&
+        !validWorkbookBusinessCatalogPolicy(source.businessSetup)) ||
       !intent.sales ||
       !bindings.sales ||
       !design ||
@@ -184,6 +191,7 @@ interface ImportProofDetail {
   revision?: string;
   design?: WorkbookDesignReview;
   decisionVersion?: 1;
+  businessEvidenceVersion?: 1;
   etl?: ApprovedWorkbookEtl;
   acceptedIntent?: {
     runId: string;
@@ -396,6 +404,7 @@ export async function saveApprovedImports(
       revision,
       design,
       decisionVersion,
+      businessEvidenceVersion,
       etl: stagedEtl,
       acceptedIntent,
     } = JSON.parse(row.detail) as ImportProofDetail;
@@ -418,6 +427,7 @@ export async function saveApprovedImports(
       (stagedEtl &&
         (!etl ||
           etl.source.digest !== sourceDigest ||
+          etl.source.businessSetup?.version !== businessEvidenceVersion ||
           canonical(etl.source.schemas) !== canonical(sourceSchemas) ||
           canonical(etl.plan) !== canonical(plan) ||
           etl.revision !== revision ||
