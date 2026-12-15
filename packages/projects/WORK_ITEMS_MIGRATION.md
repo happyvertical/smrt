@@ -14,6 +14,10 @@ their UUIDs and provider identifiers. Use the comment's `workItemId` or
 `pullRequestId` for the owner. The `issueId` accessor and
 `loadRelated('issueId')` resolve the legacy owner.
 
+The package manifest registers `RepositoryDiscussion` so both concrete
+classes inherit its fields and methods. The internal abstract class owns no
+table and offers no generated REST, CLI, or MCP operations.
+
 ## Upgrade an existing database
 
 1. Back up the database and stop the legacy issue, pull-request, and comment
@@ -87,7 +91,13 @@ To correct the owner of a committed legacy comment, set the explicit
 `workItemId` or `pullRequestId` on its current revision. Clear the prior owner
 field when switching types. The replacement must belong to the same tenant.
 
-An omitted repository field leaves the stored association in place. To sync a
-mirrored discussion after making an unsaved relationship edit, reload the
-record first. A newly assigned legacy comment ID must agree with any explicit
-owner on the instance.
+An omitted repository field leaves the stored association in place. A detach
+takes effect for sync after its transaction commits. Reload a mirror after an
+unsaved or rolled-back relationship edit before syncing it again. If you
+supply a UUID when creating a discussion, a collision is an error. To update
+an existing mirror, load it by ID or use the supported natural-key upsert
+without supplying an ID.
+
+A newly assigned legacy comment ID must agree with any explicit owner on the
+instance. If the alias or owner changes during a pending save, retry with
+the intended alias and owner.

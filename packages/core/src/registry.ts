@@ -156,6 +156,10 @@ import {
   getRegistryGeneration,
 } from './registry/generation';
 import {
+  closeInheritanceOnlySurfaces,
+  isInheritanceOnlyRegistration,
+} from './registry/inheritance-only-model.js';
+import {
   getAllFields as _getAllFields,
   getAllMethods as _getAllMethods,
   getInheritanceChain as _getInheritanceChain,
@@ -808,6 +812,9 @@ function resolveEffectiveConfig(
     }
   }
   visiting.delete(registered);
+  if (isInheritanceOnlyRegistration(registered)) {
+    config = closeInheritanceOnlySurfaces(config);
+  }
   effectiveConfigCache.set(registered, {
     generation,
     source: registered.config,

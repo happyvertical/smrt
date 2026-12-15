@@ -971,6 +971,101 @@ describe.each([
     });
   });
 
+  it('requires a strict insert for an explicit mirror UUID even when the natural key matches', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const client = vi.spyOn(Repository.prototype, 'getClient');
+    await inTenant(async () => {
+      for (const collection of [items, prs]) {
+        const input = {
+          ...parents,
+          number: 38,
+          slug: 'explicit-mirror',
+          title: 'Original mirror title',
+          body: 'Original body',
+        };
+        const original = await collection.create(input);
+        const id = original.id as string;
+        const revision = original.updated_at;
+        await expect(
+          collection.create({
+            ...input,
+            id,
+            title: 'Replacement title',
+            body: 'Overwrite',
+          }),
+        ).rejects.toMatchObject({ code: 'VALIDATION_UNIQUE_CONSTRAINT' });
+        expect(await collection.list()).toHaveLength(1);
+        const loaded = await collection.get({ id }, { cache: false });
+        expect(loaded).toMatchObject({ ...input, id, updated_at: revision });
+        if (!loaded) throw new Error('Missing stored mirror.');
+        loaded.body = 'Legitimate loaded update';
+        await loaded.save();
+        expect(await collection.get({ id }, { cache: false })).toMatchObject({
+          ...input,
+          id,
+          body: 'Legitimate loaded update',
+        });
+      }
+      expect(client).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not retain a standalone memo after rolling back a repository detach', async () => {
+    const parents = await seedParents(tenant);
+    const items = await WorkItemCollection.create({ db });
+    const prs = await PullRequestCollection.create({ db });
+    const providerCalls = { getIssue: vi.fn(), getPullRequest: vi.fn() };
+    const client = vi
+      .spyOn(Repository.prototype, 'getClient')
+      .mockResolvedValue(
+        providerCalls as unknown as Awaited<
+          ReturnType<Repository['getClient']>
+        >,
+      );
+    await inTenant(async () => {
+      for (const collection of [items, prs]) {
+        const mirror = await collection.create({ ...parents, number: 39 });
+        const id = mirror.id as string;
+        const updated_at = mirror.updated_at;
+        await expect(
+          mirror.withTransaction(async () => {
+            Object.assign(mirror, { repositoryId: null });
+            await mirror.save();
+            expect(await mirror.db.get(mirror.tableName, { id })).toMatchObject(
+              {
+                repository_id: null,
+              },
+            );
+            throw new Error('abort detach');
+          }),
+        ).rejects.toThrow('abort detach');
+        await expect(mirror.sync({ force: true })).rejects.toThrow(
+          /target differs/i,
+        );
+        expect(await collection.get({ id }, { cache: false })).toMatchObject({
+          ...parents,
+          id,
+          number: 39,
+          updated_at,
+        });
+
+        await mirror.withTransaction(async () => {
+          await mirror.save();
+        });
+        expect(await mirror.sync({ force: true })).toBe(mirror);
+        expect(await db.get(mirror.tableName, { id })).toMatchObject({
+          repository_id: null,
+        });
+      }
+      expect(client).not.toHaveBeenCalled();
+      for (const call of Object.values(providerCalls)) {
+        expect(call).not.toHaveBeenCalled();
+      }
+    });
+  });
+
   it('checks delayed provider responses against the original target before persisting', async () => {
     const parents = await seedParents(tenant);
     const items = await WorkItemCollection.create({ db });
@@ -1200,6 +1295,74 @@ describe.each([
       expect(
         await comments.create({ issueId: legacyId, workItemId: legacyId }),
       ).toMatchObject({ workItemId: legacyId });
+    });
+  });
+
+  it.each([
+    'owner',
+    'alias',
+  ] as const)('rejects a pending comment %s change during owner validation and can retry', async (change) => {
+    const items = await WorkItemCollection.create({ db });
+    const comments = await CommentCollection.create({ db });
+    await inTenant(async () => {
+      const first = await items.create({ title: 'Comment owner A' });
+      const second = await items.create({ title: 'Comment owner B' });
+      const firstId = first.id as string;
+      const secondId = second.id as string;
+      const comment = await comments.create({
+        workItemId: firstId,
+        body: 'Original text',
+      });
+      const id = comment.id as string;
+      const updated_at = comment.updated_at;
+      const started = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const query = db.query.bind(db);
+      let paused = false;
+      const interceptor = vi
+        .spyOn(db, 'query')
+        .mockImplementation(async (sql, ...params) => {
+          if (
+            !paused &&
+            sql.includes('SELECT id FROM work_items') &&
+            params[0] === firstId
+          ) {
+            paused = true;
+            started.resolve();
+            await resume.promise;
+          }
+          return query(sql, ...params);
+        });
+
+      comment.issueId = firstId;
+      comment.body = 'New text';
+      const write = comment.save();
+      const denied = expect(write).rejects.toThrow(
+        /owner changed during save/i,
+      );
+      try {
+        await Promise.race([started.promise, write]);
+        if (change === 'owner') comment.workItemId = secondId;
+        else comment.issueId = secondId;
+        resume.resolve();
+        await denied;
+        expect(await comments.get({ id }, { cache: false })).toMatchObject({
+          workItemId: firstId,
+          body: 'Original text',
+          updated_at,
+        });
+        comment.issueId = firstId;
+        await comment.save();
+        const updated = await comments.get({ id }, { cache: false });
+        expect(updated).toMatchObject({
+          workItemId: firstId,
+          body: 'New text',
+        });
+        expect(updated?.updated_at).not.toEqual(updated_at);
+      } finally {
+        resume.resolve();
+        interceptor.mockRestore();
+      }
     });
   });
 

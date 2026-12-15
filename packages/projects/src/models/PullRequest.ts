@@ -38,6 +38,11 @@ export interface PullRequestOptions extends RepositoryDiscussionOptions {
     include: ['list', 'get', 'sync', 'summarize', 'merge', 'markReady'],
     skipApiCheck: true,
   },
+  widenParentExposure: {
+    api: ['list', 'get', 'create', 'update'],
+    mcp: ['list', 'get', 'sync'],
+    cli: ['list', 'get', 'sync'],
+  },
 })
 export class PullRequest extends RepositoryDiscussion {
   @tenantId()
@@ -124,7 +129,7 @@ export class PullRequest extends RepositoryDiscussion {
    * @returns This PR with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
-    if (this.isStandaloneSync()) return this;
+    if (await this.isStandaloneSync()) return this;
 
     // Check if we recently synced (within 5 minutes)
     if (

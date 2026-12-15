@@ -50,6 +50,12 @@ export interface CommentOptions extends SmrtObjectOptions {
   tenantId?: string | null;
 }
 
+interface CommentSaveOwner {
+  alias?: string;
+  workItemId?: string;
+  pullRequestId?: string;
+}
+
 @TenantScoped({ mode: 'required' })
 @smrt({
   tableName: 'work_item_comments',
@@ -73,6 +79,7 @@ export class Comment extends SmrtObject {
   #assignedIssueId?: string;
   #inferredOwner?: 'workItemId' | 'pullRequestId';
   #inferredCommentId?: string;
+  #saveOwner?: CommentSaveOwner;
 
   /** Compatibility accessor for comments addressed to a legacy issue or PR. */
   get issueId(): string | undefined {
@@ -150,10 +157,17 @@ export class Comment extends SmrtObject {
   }
 
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    if (this.#saveOwner) {
+      throw new RuntimeError(
+        'Comment save is already in progress.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
     const { workItemId, pullRequestId } = this;
     const inferredOwner = this.#inferredOwner;
     const priorLegacyId = this.#legacyIssueId;
     const assignedId = this.#assignedIssueId;
+    this.#saveOwner = { alias: assignedId, workItemId, pullRequestId };
     try {
       const saved = await super.save(options);
       if (this.#inferredOwner) this.#inferredCommentId = this.id ?? undefined;
@@ -167,12 +181,30 @@ export class Comment extends SmrtObject {
       this.#inferredOwner = inferredOwner;
       this.#legacyIssueId = priorLegacyId;
       throw error;
+    } finally {
+      this.#saveOwner = undefined;
+    }
+  }
+
+  private assertSaveOwner(): void {
+    const owner = this.#saveOwner;
+    if (
+      owner &&
+      (owner.alias !== this.#assignedIssueId ||
+        owner.workItemId !== this.workItemId ||
+        owner.pullRequestId !== this.pullRequestId)
+    ) {
+      throw new RuntimeError(
+        'Comment owner changed during save.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
     }
   }
 
   protected override transformJSON(
     data: Record<string, unknown>,
   ): Record<string, unknown> {
+    this.assertSaveOwner();
     // Explicitly clear the prior FK when moving between owner types.
     return {
       ...super.transformJSON(data),
@@ -209,7 +241,8 @@ export class Comment extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
-    const assignedId = this.#assignedIssueId;
+    const owner = this.#saveOwner;
+    const assignedId = owner ? owner.alias : this.#assignedIssueId;
     const legacyId = assignedId ?? this.#legacyIssueId;
     if (legacyId !== undefined) {
       const tenant = requireTenantId();
@@ -222,12 +255,14 @@ export class Comment extends SmrtObject {
       const inferredOwner = this.#inferredOwner;
       const hasStoredOwner =
         inferredOwner && (await this.hasCurrentStoredOwner(tenant));
+      this.assertSaveOwner();
       if (
         !hasStoredOwner &&
         inferredOwner &&
         this[inferredOwner] === this.#legacyIssueId
       ) {
         this[inferredOwner] = undefined;
+        if (owner) owner[inferredOwner] = undefined;
         this.#inferredOwner = undefined;
       }
       const explicitId = this.workItemId ?? this.pullRequestId;
@@ -254,6 +289,7 @@ export class Comment extends SmrtObject {
             legacyId,
             tenant,
           );
+          this.assertSaveOwner();
           if (workItem && pullRequest) {
             throw new TypeError(
               'Legacy issueId is ambiguous. Specify the comment owner explicitly.',
@@ -267,6 +303,7 @@ export class Comment extends SmrtObject {
           this.#inferredOwner = workItem ? 'workItemId' : 'pullRequestId';
           this.#legacyIssueId = legacyId;
           this[this.#inferredOwner] = legacyId;
+          if (owner) owner[this.#inferredOwner] = legacyId;
         }
       }
     }
@@ -286,6 +323,7 @@ export class Comment extends SmrtObject {
       );
     }
     await super.validateBeforeSave();
+    this.assertSaveOwner();
   }
 
   /**

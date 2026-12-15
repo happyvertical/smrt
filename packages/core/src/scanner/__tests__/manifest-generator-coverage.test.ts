@@ -24,7 +24,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MCPGenerator } from '../../generators/mcp.js';
+import { APIGenerator, getRuntimeManifest } from '../../generators/rest.js';
+import { generateOpenAPISpec } from '../../generators/swagger.js';
 import { clearManifestCache } from '../../manifest/manifest-loader.js';
+import { ObjectRegistry } from '../../registry.js';
+import { snapshotObjectRegistryState } from '../../test-utils.js';
+import { getTestDatabase } from '../../testing/database.js';
+import { selectWebMcpToolEntries } from '../../vite-plugin/web-collections.js';
 import {
   generateManifest as generateManifestFn,
   ManifestGenerator,
@@ -103,6 +110,142 @@ describe('ManifestGenerator coverage', () => {
       packageName: '@test/widgets',
     });
     expect(object.abstractDeclaredApi).toBeNull();
+  });
+
+  it('keeps internal abstract CTI registration for inheritance while omitting its table and mounted surfaces', async () => {
+    const restore = snapshotObjectRegistryState();
+    ObjectRegistry.clear();
+    const packageName = '@test/widgets';
+    const key = (name: string) => `${packageName}:${name}` as const;
+    const base = def('InternalWidgetBase', {
+      decoratorConfig: { abstract: true, visibility: 'internal' },
+      fields: { label: { type: 'text', required: false } },
+    });
+    const concrete = def('ConcreteWidget', {
+      extends: 'InternalWidgetBase',
+      decoratorConfig: {
+        api: { include: ['list'], public: true },
+        mcp: { include: ['list'] },
+        cli: { include: ['list'] },
+        widenParentExposure: { api: ['list'], mcp: ['list'], cli: ['list'] },
+      },
+    });
+    const publicAbstract = def('PublicAbstractWidget', {
+      decoratorConfig: { abstract: true },
+    });
+    const stiRoot = def('WidgetFamily', {
+      decoratorConfig: { tableStrategy: 'sti' },
+    });
+    const stiIntermediate = def('InternalFamilyWidget', {
+      decoratorConfig: { abstract: true, visibility: 'internal' },
+      extends: 'WidgetFamily',
+    });
+    const manifest: SmartObjectManifest = {
+      version: '1',
+      timestamp: 0,
+      packageName,
+      objects: Object.fromEntries(
+        [base, concrete, publicAbstract, stiRoot, stiIntermediate].map(
+          (obj) => [
+            key(obj.className),
+            { ...obj, qualifiedName: key(obj.className), packageName },
+          ],
+        ),
+      ),
+    };
+    try {
+      new ManifestGenerator().applyGenerationPasses(manifest, { packageName });
+      expect(manifest.objects[key(base.className)].schema).toBeUndefined();
+      expect(
+        manifest.objects[key(concrete.className)].schema?.columns.label,
+      ).toMatchObject({
+        type: 'TEXT',
+      });
+      expect(
+        manifest.objects[key(publicAbstract.className)].schema?.tableName,
+      ).toBe('public_abstract_widgets');
+      expect(
+        manifest.objects[key(stiIntermediate.className)].schema?.tableName,
+      ).toBe('widget_families');
+      expect(
+        selectWebMcpToolEntries(manifest)
+          .filter(
+            (tool) =>
+              tool.obj.className === base.className ||
+              tool.obj.className === concrete.className,
+          )
+          .map((tool) => [tool.obj.className, tool.action]),
+      ).toEqual([['ConcreteWidget', 'list']]);
+
+      for (const [name, model] of Object.entries(manifest.objects)) {
+        // Source-style registration may still carry only its authored
+        // configuration. The runtime must enforce the same resource boundary.
+        ObjectRegistry.registerFromManifest(
+          name,
+          name === key(base.className)
+            ? { ...model, decoratorConfig: base.decoratorConfig }
+            : model,
+          packageName,
+        );
+      }
+      const baseKey = key(base.className);
+      expect(ObjectRegistry.getClass(baseKey)?.fields.has('label')).toBe(true);
+      expect(ObjectRegistry.getSchema(baseKey)).toBeUndefined();
+      expect(ObjectRegistry.getTableName(baseKey)).toBeUndefined();
+      expect(ObjectRegistry.getConfig(baseKey)).toMatchObject({
+        api: false,
+        mcp: false,
+        cli: false,
+      });
+      expect(
+        getRuntimeManifest().objects[baseKey]?.decoratorConfig,
+      ).not.toHaveProperty('tableName');
+      expect(ObjectRegistry.getAllSchemasAsDefinitions()).not.toHaveProperty(
+        'internal_widget_bases',
+      );
+      expect(ObjectRegistry.getAllSchemasAsDefinitions()).toHaveProperty(
+        'concrete_widgets.columns.label',
+      );
+      const db = await getTestDatabase({
+        type: 'sqlite',
+        url: ':memory:',
+        classes: [baseKey, key(concrete.className)],
+      });
+      try {
+        const { rows } = await db.query(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('internal_widget_bases', 'concrete_widgets')",
+        );
+        expect(rows).toEqual([{ name: 'concrete_widgets' }]);
+        const handle = new APIGenerator({}, { db }).generateHandler();
+        expect(
+          (
+            await handle(
+              new Request('http://localhost/api/v1/internalwidgetbases'),
+            )
+          ).status,
+        ).toBe(404);
+      } finally {
+        await db.close?.();
+      }
+      const openapi = generateOpenAPISpec();
+      expect(openapi).not.toHaveProperty([
+        'components',
+        'schemas',
+        base.className,
+      ]);
+      expect(openapi).toHaveProperty([
+        'components',
+        'schemas',
+        concrete.className,
+      ]);
+      const tools = (await new MCPGenerator().generateTools()).map(
+        (tool) => tool.name,
+      );
+      expect(tools).not.toContain('internalwidgetbase_list');
+      expect(tools).toContain('concretewidget_list');
+    } finally {
+      restore();
+    }
   });
 
   it('limits generated surfaces of abstract models to reads', () => {

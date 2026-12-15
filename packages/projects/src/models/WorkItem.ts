@@ -25,6 +25,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     include: ['list', 'get', 'sync', 'incorporateFeedback', 'rollback'],
     skipApiCheck: true,
   },
+  widenParentExposure: {
+    api: ['list', 'get'],
+    mcp: ['list', 'get', 'sync', 'incorporateFeedback'],
+    cli: ['list', 'get', 'sync', 'incorporateFeedback', 'rollback'],
+  },
   indexes: [
     {
       name: 'work_items_repository_number_idx',

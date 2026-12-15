@@ -5001,6 +5001,25 @@
           ],
           "skipApiCheck": true
         },
+        "widenParentExposure": {
+          "api": [
+            "list",
+            "get"
+          ],
+          "mcp": [
+            "list",
+            "get",
+            "sync",
+            "incorporateFeedback"
+          ],
+          "cli": [
+            "list",
+            "get",
+            "sync",
+            "incorporateFeedback",
+            "rollback"
+          ]
+        },
         "indexes": [
           {
             "name": "work_items_repository_number_idx",
@@ -9557,6 +9576,24 @@
             "markReady"
           ],
           "skipApiCheck": true
+        },
+        "widenParentExposure": {
+          "api": [
+            "list",
+            "get",
+            "create",
+            "update"
+          ],
+          "mcp": [
+            "list",
+            "get",
+            "sync"
+          ],
+          "cli": [
+            "list",
+            "get",
+            "sync"
+          ]
         },
         "tenantScoped": {
           "mode": "required"
@@ -14526,278 +14563,16 @@
       },
       "decoratorConfig": {
         "abstract": true,
-        "api": {
-          "include": [
-            "list",
-            "get",
-            "create",
-            "update"
-          ],
-          "exclude": [
-            "create",
-            "update",
-            "delete",
-            "hasRepository",
-            "initialize",
-            "loadDataFromDb",
-            "save",
-            "getRepository",
-            "getClient",
-            "clearCache",
-            "sync",
-            "getComments",
-            "addComment",
-            "incorporateFeedback",
-            "rollback",
-            "needsReview",
-            "isBugReport",
-            "isFeatureRequest",
-            "suggestLabels",
-            "close",
-            "addLabels",
-            "removeLabel",
-            "assign",
-            "getUrl"
-          ]
-        },
-        "mcp": {
-          "include": [
-            "list",
-            "get",
-            "sync",
-            "incorporateFeedback"
-          ],
-          "exclude": [
-            "create",
-            "update",
-            "delete",
-            "hasRepository",
-            "initialize",
-            "loadDataFromDb",
-            "save",
-            "getRepository",
-            "getClient",
-            "clearCache",
-            "sync",
-            "getComments",
-            "addComment",
-            "incorporateFeedback",
-            "rollback",
-            "needsReview",
-            "isBugReport",
-            "isFeatureRequest",
-            "suggestLabels",
-            "close",
-            "addLabels",
-            "removeLabel",
-            "assign",
-            "getUrl"
-          ]
-        },
-        "cli": {
-          "include": [
-            "list",
-            "get",
-            "sync",
-            "incorporateFeedback",
-            "rollback"
-          ],
-          "skipApiCheck": true,
-          "exclude": [
-            "create",
-            "update",
-            "delete",
-            "hasRepository",
-            "initialize",
-            "loadDataFromDb",
-            "save",
-            "getRepository",
-            "getClient",
-            "clearCache",
-            "sync",
-            "getComments",
-            "addComment",
-            "incorporateFeedback",
-            "rollback",
-            "needsReview",
-            "isBugReport",
-            "isFeatureRequest",
-            "suggestLabels",
-            "close",
-            "addLabels",
-            "removeLabel",
-            "assign",
-            "getUrl"
-          ]
-        }
+        "visibility": "internal",
+        "api": false,
+        "mcp": false,
+        "cli": false
       },
       "extends": "SmrtObject",
       "exportName": "RepositoryDiscussion",
       "collectionExportName": "RepositoryDiscussionCollection",
-      "abstractDeclaredApi": {
-        "include": [
-          "list",
-          "get",
-          "create",
-          "update"
-        ]
-      },
+      "abstractDeclaredApi": false,
       "displayLabelField": "title",
-      "schema": {
-        "tableName": "repository_discussions",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"repository_discussions\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0\n);",
-        "columns": {
-          "id": {
-            "type": "UUID",
-            "primaryKey": true,
-            "referenceKind": "id",
-            "notNull": true
-          },
-          "slug": {
-            "type": "TEXT",
-            "notNull": true
-          },
-          "context": {
-            "type": "TEXT",
-            "notNull": true,
-            "default": ""
-          },
-          "created_at": {
-            "type": "TIMESTAMP",
-            "notNull": true,
-            "default": "current_timestamp"
-          },
-          "updated_at": {
-            "type": "TIMESTAMP",
-            "notNull": true,
-            "default": "current_timestamp"
-          },
-          "repository_id": {
-            "type": "UUID",
-            "referenceKind": "foreignKey",
-            "notNull": false,
-            "unique": false,
-            "foreignKey": {
-              "table": "repositories",
-              "column": "id",
-              "onDelete": "NO ACTION",
-              "onUpdate": "NO ACTION"
-            }
-          },
-          "project_id": {
-            "type": "UUID",
-            "referenceKind": "foreignKey",
-            "notNull": false,
-            "unique": false,
-            "foreignKey": {
-              "table": "projects",
-              "column": "id",
-              "onDelete": "NO ACTION",
-              "onUpdate": "NO ACTION"
-            }
-          },
-          "number": {
-            "type": "INTEGER",
-            "notNull": false,
-            "unique": false,
-            "default": 0
-          },
-          "node_id": {
-            "type": "TEXT",
-            "notNull": false,
-            "unique": false,
-            "default": ""
-          },
-          "title": {
-            "type": "TEXT",
-            "notNull": false,
-            "unique": false,
-            "default": ""
-          },
-          "body": {
-            "type": "TEXT",
-            "notNull": false,
-            "unique": false,
-            "default": ""
-          },
-          "state": {
-            "type": "TEXT",
-            "notNull": false,
-            "unique": false,
-            "default": "open"
-          },
-          "author": {
-            "type": "TEXT",
-            "notNull": false,
-            "unique": false,
-            "default": ""
-          },
-          "labels": {
-            "type": "JSON",
-            "notNull": false,
-            "unique": false,
-            "default": []
-          },
-          "assignees": {
-            "type": "JSON",
-            "notNull": false,
-            "unique": false,
-            "default": []
-          },
-          "comments_count": {
-            "type": "INTEGER",
-            "notNull": false,
-            "unique": false,
-            "default": 0
-          },
-          "last_synced_at": {
-            "type": "TIMESTAMP",
-            "notNull": false,
-            "unique": false
-          },
-          "original_body": {
-            "type": "TEXT",
-            "notNull": false,
-            "unique": false,
-            "default": ""
-          },
-          "synthesis_count": {
-            "type": "INTEGER",
-            "notNull": false,
-            "unique": false,
-            "default": 0
-          }
-        },
-        "indexes": [
-          {
-            "name": "repository_discussions_slug_context_idx",
-            "columns": [
-              "slug",
-              "context"
-            ],
-            "unique": true
-          },
-          {
-            "name": "repository_discussions_created_at_idx",
-            "columns": [
-              "created_at"
-            ]
-          },
-          {
-            "name": "repository_discussions_repository_id_idx",
-            "columns": [
-              "repository_id"
-            ]
-          },
-          {
-            "name": "repository_discussions_project_id_idx",
-            "columns": [
-              "project_id"
-            ]
-          }
-        ],
-        "version": "87d489b5"
-      },
       "importPath": "@happyvertical/smrt-projects"
     }
   },

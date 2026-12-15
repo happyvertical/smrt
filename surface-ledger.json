@@ -8382,7 +8382,7 @@
     "nearest": [
       "@happyvertical/smrt-projects:PullRequest"
     ],
-    "reason": "An abstract model shares provider and discussion behavior with PullRequest while keeping canonical work and forge pull requests in separate tables."
+    "reason": "An internal abstract registration shares discussion fields and provider behavior between WorkItem and PullRequest. It owns no table or generated transport."
   },
   {
     "kind": "model",

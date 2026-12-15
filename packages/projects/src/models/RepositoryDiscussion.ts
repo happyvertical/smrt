@@ -9,6 +9,7 @@ import { type AIClientOptions, getAI } from '@happyvertical/ai';
 import {
   field,
   foreignKey,
+  isDatabaseTransactionActive,
   RuntimeError,
   resolveInferenceTarget,
   type SmrtCreateInput,
@@ -161,12 +162,10 @@ interface DiscussionMutationTarget {
 
 @smrt({
   abstract: true,
-  api: { include: ['list', 'get', 'create', 'update'] },
-  mcp: { include: ['list', 'get', 'sync', 'incorporateFeedback'] },
-  cli: {
-    include: ['list', 'get', 'sync', 'incorporateFeedback', 'rollback'],
-    skipApiCheck: true,
-  },
+  visibility: 'internal',
+  api: false,
+  mcp: false,
+  cli: false,
 })
 export abstract class RepositoryDiscussion extends SmrtObject {
   abstract tenantId: string | null;
@@ -303,34 +302,37 @@ export abstract class RepositoryDiscussion extends SmrtObject {
 
   override async initialize(): Promise<this> {
     await super.initialize();
-    if (this.isPersisted) this.#storedRepository = Boolean(this.repositoryId);
+    if (this.isPersisted) this.rememberRepositoryFromRead();
     return this;
   }
 
   override async loadDataFromDb(data: Record<string, unknown>): Promise<void> {
     await super.loadDataFromDb(data);
-    this.#storedRepository = Boolean(this.repositoryId);
+    this.rememberRepositoryFromRead();
+  }
+
+  private rememberRepositoryFromRead(): void {
+    this.#storedRepository = isDatabaseTransactionActive(this.db)
+      ? undefined
+      : Boolean(this.repositoryId);
   }
 
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
-    if (!this.isPersisted && this.hasExplicitId && !this.repositoryId) {
+    if (!this.isPersisted && this.hasExplicitId) {
       this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
     this.assertMutationTarget();
     const target = this.#mutationTarget;
     const saved = await super.save(options);
     if (target) {
-      this.#storedRepository = target.repositoryId !== undefined;
+      if (target.repositoryId !== undefined) this.#storedRepository = true;
     } else {
       // Undefined FK values can be omitted by an update or natural-key upsert.
       // Only the saved row can tell us what association remained.
       this.#storedRepository = undefined;
+      if (isDatabaseTransactionActive(this.db)) return saved;
       try {
-        const stored = await this.db.get(this.tableName, {
-          id: this.id,
-          tenant_id: this.tenantId,
-        });
-        if (stored) this.#storedRepository = stored.repository_id != null;
+        await this.readStoredRepository();
       } catch {
         // The save completed. The next sync needs a verified stored target
         // because there is no usable association snapshot.
@@ -346,10 +348,31 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return super.transformJSON(data);
   }
 
-  protected isStandaloneSync(): boolean {
+  private async readStoredRepository(
+    tenantId = this.tenantId,
+  ): Promise<boolean | undefined> {
+    const id = this.id;
+    const stored = await this.db.get(this.tableName, {
+      id,
+      tenant_id: tenantId,
+    });
+    if (!stored || this.id !== id || this.tenantId !== tenantId) return;
+    const hasRepository = stored.repository_id != null;
+    if (!isDatabaseTransactionActive(this.db)) {
+      this.#storedRepository = hasRepository;
+    }
+    return hasRepository;
+  }
+
+  protected async isStandaloneSync(): Promise<boolean> {
+    if (this.repositoryId) return false;
+    if (!this.isPersisted) return true;
+    if (this.#storedRepository !== undefined) return !this.#storedRepository;
+    // A transaction may have rolled back a detach. Verify storage before
+    // treating an unconfirmed repository-less instance as standalone.
     return (
-      !this.repositoryId &&
-      (!this.isPersisted || this.#storedRepository === false)
+      (await this.readStoredRepository(requireTenantId())) === false &&
+      !this.repositoryId
     );
   }
 
@@ -582,7 +605,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @returns This issue with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
-    if (this.isStandaloneSync()) return this;
+    if (await this.isStandaloneSync()) return this;
 
     // Check if we recently synced (within 5 minutes)
     if (
