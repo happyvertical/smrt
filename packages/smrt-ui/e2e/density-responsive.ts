@@ -1,8 +1,30 @@
 import { mount } from 'svelte';
+import { isValidPreset } from '../src/themes/presets.js';
 
 const target = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
 switch (params.get('surface')) {
+  case 'preset': {
+    const { default: Preset } = await import('./preset-density.svelte');
+    const preset = params.get('preset') ?? '';
+    const density = params.get('density');
+    mount(Preset, {
+      target,
+      props: {
+        preset: isValidPreset(preset) ? preset : 'native',
+        density: density === 'compact' || density === 'touch' ? density : 'comfortable',
+        inlineVariables: params.has('inline'),
+      },
+    });
+    break;
+  }
+  case 'nested': {
+    const inlineVariables = params.has('inline');
+    if (!inlineVariables) await import('../src/themes/styles/native.css');
+    const { default: NestedDensity } = await import('./nested-density.svelte');
+    mount(NestedDensity, { target, props: { inlineVariables } });
+    break;
+  }
   case 'layout': {
     const { default: Layout } = await import('./page-layout.svelte');
     mount(Layout, { target });

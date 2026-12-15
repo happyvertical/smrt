@@ -331,8 +331,11 @@ Every theme (presets and `createTheme()` output) must define these names. Genera
 `--smrt-<component>-*` knobs are excluded.
 
 - **backdrop** (1): `--smrt-backdrop-filter-disabled`
+- **card** (1): `--smrt-card-padding-scale`
 - **chrome** (6): `--smrt-chrome-backdrop-filter`, `--smrt-chrome-fill`, `--smrt-chrome-radius`, `--smrt-chrome-rim`, `--smrt-chrome-sidebar-backdrop-filter`, `--smrt-chrome-sidebar-fill`
+- **coarse** (1): `--smrt-coarse-control-target-min`
 - **color** (42): `--smrt-color-background`, `--smrt-color-error`, `--smrt-color-error-container`, `--smrt-color-info`, `--smrt-color-info-container`, `--smrt-color-inverse-on-surface`, `--smrt-color-inverse-surface`, `--smrt-color-on-background`, `--smrt-color-on-error`, `--smrt-color-on-error-container`, `--smrt-color-on-primary`, `--smrt-color-on-primary-container`, `--smrt-color-on-secondary`, `--smrt-color-on-secondary-container`, `--smrt-color-on-success-container`, `--smrt-color-on-surface`, `--smrt-color-on-surface-variant`, `--smrt-color-on-tertiary`, `--smrt-color-on-tertiary-container`, `--smrt-color-on-warning-container`, `--smrt-color-outline`, `--smrt-color-outline-variant`, `--smrt-color-primary`, `--smrt-color-primary-container`, `--smrt-color-scrim`, `--smrt-color-secondary`, `--smrt-color-secondary-container`, `--smrt-color-shadow`, `--smrt-color-success`, `--smrt-color-success-container`, `--smrt-color-surface`, `--smrt-color-surface-container`, `--smrt-color-surface-container-high`, `--smrt-color-surface-container-highest`, `--smrt-color-surface-container-low`, `--smrt-color-surface-container-lowest`, `--smrt-color-surface-dim`, `--smrt-color-surface-variant`, `--smrt-color-tertiary`, `--smrt-color-tertiary-container`, `--smrt-color-warning`, `--smrt-color-warning-container`
+- **compact** (1): `--smrt-compact-control-target-min`
 - **control** (8): `--smrt-control-border`, `--smrt-control-height`, `--smrt-control-height-small`, `--smrt-control-padding-scale`, `--smrt-control-radius`, `--smrt-control-radius-small`, `--smrt-control-target-min`, `--smrt-control-weight`
 - **dialog** (1): `--smrt-dialog-scrim-backdrop-filter`
 - **duration** (7): `--smrt-duration-fast`, `--smrt-duration-medium1`, `--smrt-duration-medium2`, `--smrt-duration-normal`, `--smrt-duration-short2`, `--smrt-duration-short3`, `--smrt-duration-short4`
@@ -347,7 +350,7 @@ Every theme (presets and `createTheme()` output) must define these names. Genera
 - **hairline** (4): `--smrt-hairline`, `--smrt-hairline-color`, `--smrt-hairline-strong`, `--smrt-hairline-strong-color`
 - **inset** (1): `--smrt-inset-highlight`
 - **loading** (1): `--smrt-loading-scrim-backdrop-filter`
-- **nav** (2): `--smrt-nav-item-radius`, `--smrt-nav-item-radius-small`
+- **nav** (3): `--smrt-nav-item-radius`, `--smrt-nav-item-radius-small`, `--smrt-nav-item-size`
 - **panel** (4): `--smrt-panel-backdrop-filter`, `--smrt-panel-fill`, `--smrt-panel-radius`, `--smrt-panel-rim`
 - **radius** (13): `--smrt-radius-2xl`, `--smrt-radius-3xl`, `--smrt-radius-extra-large`, `--smrt-radius-extra-small`, `--smrt-radius-full`, `--smrt-radius-large`, `--smrt-radius-lg`, `--smrt-radius-md`, `--smrt-radius-medium`, `--smrt-radius-none`, `--smrt-radius-sm`, `--smrt-radius-small`, `--smrt-radius-xl`
 - **scrollbar** (2): `--smrt-scrollbar-thumb`, `--smrt-scrollbar-track`

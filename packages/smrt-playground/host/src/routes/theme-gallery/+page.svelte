@@ -44,9 +44,7 @@ const PRESETS = [
 ] as const;
 type Preset = (typeof PRESETS)[number];
 
-// ?theme=<preset>&scheme=light|dark&palette=<id> — read from the URL so SSR and
-// the first client render agree. `palette` is optional: absent (or unknown) is
-// the default palette, so the default renders exactly as it always has.
+// Read the gallery appearance from the URL so SSR and hydration agree.
 const paletteParam = $derived(page.url.searchParams.get('palette'));
 const palette = $derived<ShippedPaletteId | undefined>(
   (availablePalettes as readonly string[]).includes(paletteParam ?? '')
@@ -63,9 +61,11 @@ const preset = $derived<Preset>(
 const scheme = $derived<'light' | 'dark'>(
   schemeParam === 'dark' ? 'dark' : 'light',
 );
+const density = $derived(
+  page.url.searchParams.get('density') === 'compact' ? 'compact' : 'comfortable',
+);
 
-// ?controls=1 shows the review toolbar. Off by default so the visual baselines
-// render exactly as before; the toolbar's links keep the param.
+// ?controls=1 shows the review toolbar, which stays out of the visual baselines.
 const controls = $derived(page.url.searchParams.get('controls') === '1');
 const virtualCards = $derived(page.url.searchParams.get('virtual-cards'));
 const cardWindow = { rowHeight: 48, viewportHeight: 48, overscan: 0 };
@@ -76,7 +76,11 @@ const schemes = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
 ] as const;
-// A link that changes only `key`; every other param (incl. controls) is kept.
+const densities = [
+  { id: 'comfortable', label: 'Comfortable' },
+  { id: 'compact', label: 'Compact' },
+] as const;
+// Update the selected control without dropping the other gallery parameters.
 function hrefWith(key: string, value: string): string {
   const next = new URLSearchParams(page.url.searchParams);
   next.set(key, value);
@@ -92,13 +96,9 @@ function go(key: string) {
   };
 }
 
-// ThemeProvider (inside AppShell) always persists the viewer's preset, scheme
-// and palette under `smrt-theme` and lets that stored value override the props,
-// and AppShell exposes no way to turn that off (its `storageKey` prop is the
-// shell-layout key, not the theme's). In the gallery the URL is the single
-// source of truth, so drop the stale value before the provider mounts. The
-// toolbar links use full navigations (data-sveltekit-reload) so every change
-// goes through this again.
+// ThemeProvider can override AppShell's appearance props from `smrt-theme`.
+// Drop that value before the provider mounts so the gallery follows the URL.
+// Each toolbar change loads the page again and repeats this reset.
 if (typeof localStorage !== 'undefined') {
   try {
     localStorage.removeItem('smrt-theme');
@@ -178,6 +178,7 @@ onMount(() => {
   {preset}
   colorScheme={scheme}
   {palette}
+  {density}
   storageKey="smrt-theme-gallery"
   dockToggles={[{ tool: 'notes', label: 'Notes', icon: 'layers' }]}
   hotkeys={false}
@@ -191,7 +192,7 @@ onMount(() => {
       <nav class="gallery-controls" aria-label="Theme gallery controls" data-testid="gallery-controls">
         <label class="gc-field">
           <span class="gc-label">Theme</span>
-          <select class="gc-select" name="theme" onchange={go('theme')}>
+          <select class="gc-select" name="theme" autocomplete="off" onchange={go('theme')}>
             {#each PRESETS as id (id)}
               <option value={id} selected={preset === id}>{id}</option>
             {/each}
@@ -202,6 +203,7 @@ onMount(() => {
           <select
             class="gc-select"
             name="palette"
+            autocomplete="off"
             disabled={preset === 'happyvertical'}
             title={preset === 'happyvertical'
               ? 'happyvertical has fixed colours and ignores palettes'
@@ -219,9 +221,17 @@ onMount(() => {
         </label>
         <label class="gc-field">
           <span class="gc-label">Scheme</span>
-          <select class="gc-select" name="scheme" onchange={go('scheme')}>
+          <select class="gc-select" name="scheme" autocomplete="off" onchange={go('scheme')}>
             {#each schemes as s (s.id)}
               <option value={s.id} selected={scheme === s.id}>{s.label}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="gc-field">
+          <span class="gc-label">Density</span>
+          <select class="gc-select" name="density" autocomplete="off" onchange={go('density')}>
+            {#each densities as option (option.id)}
+              <option value={option.id} selected={density === option.id}>{option.label}</option>
             {/each}
           </select>
         </label>
@@ -306,8 +316,7 @@ onMount(() => {
 {/snippet}
 
 <style>
-  /* Unlayered, fixed neutral styling on purpose: the toolbar must not pick up
-     the theme under review, and keeps one shape across themes. */
+  /* Keep toolbar geometry stable so theme comparisons use the same viewport. */
   .gallery-controls {
     position: sticky;
     top: 0;
@@ -321,10 +330,11 @@ onMount(() => {
     gap: 0.75rem;
     align-items: center;
     padding: 0 0.75rem;
-    border: 1px solid #6b7280;
+    border: 1px solid var(--smrt-color-outline);
     border-radius: 6px;
-    background: #f3f4f6;
-    color: #111827;
+    background: var(--smrt-color-surface-container);
+    color: var(--smrt-color-on-surface);
+    color-scheme: var(--smrt-color-scheme);
     font: 500 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
     letter-spacing: normal;
     text-transform: none;
@@ -341,7 +351,7 @@ onMount(() => {
     font: 700 10px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: #374151;
+    color: var(--smrt-color-on-surface-variant);
   }
   .gc-select {
     box-sizing: border-box;
@@ -351,23 +361,31 @@ onMount(() => {
     margin: 0;
     padding: 0 6px;
     appearance: auto;
-    border: 1px solid #9ca3af;
+    border: 1px solid var(--smrt-color-outline);
     border-radius: 4px;
-    background: #ffffff;
-    color: #111827;
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
     font: 500 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
     letter-spacing: normal;
     text-transform: capitalize;
     box-shadow: none;
   }
   .gc-select:disabled {
-    background: #e5e7eb;
-    color: #6b7280;
+    background: var(--smrt-color-surface-container);
+    color: var(--smrt-color-on-surface-variant);
     cursor: not-allowed;
   }
   .gc-select:focus-visible {
-    outline: 3px solid #1d4ed8;
+    outline: 3px solid var(--smrt-color-primary);
     outline-offset: 2px;
+  }
+  @media (max-width: 40rem) {
+    .gallery-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      height: auto;
+      padding-block: 0.5rem;
+    }
   }
   @layer smrt.reset, smrt.structure, smrt.theme;
   @layer smrt.theme {

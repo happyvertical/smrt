@@ -28,6 +28,10 @@ body {
   font-family: var(--smrt-font-family, Inter, system-ui, sans-serif);
 }
 
+:root[data-density='compact'] body {
+  font-size: var(--smrt-typography-body-large-size);
+}
+
 button,
 input,
 select,
