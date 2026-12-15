@@ -302,6 +302,8 @@ export const M = defineMessages({
   'app_shell.transaction_detail.total': 'Total',
   'app_shell.transaction_detail.totals_mismatch':
     'The recorded total differs from the listed amounts.',
+  'app_shell.transaction_detail.meta_posted': 'Posted',
+  'app_shell.transaction_detail.meta_imported': 'Imported',
   'app_shell.transaction_detail.archived_sale': 'Imported historical sale.',
   'app_shell.transaction_detail.open_editable_parent':
     'Open an editable transaction to add an item.',

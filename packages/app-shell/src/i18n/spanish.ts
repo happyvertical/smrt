@@ -322,6 +322,8 @@ export const spanishMessages = {
   'app_shell.transaction_detail.total': 'Total',
   'app_shell.transaction_detail.totals_mismatch':
     'El total registrado difiere de los importes mostrados.',
+  'app_shell.transaction_detail.meta_posted': 'Registrada',
+  'app_shell.transaction_detail.meta_imported': 'Importada',
   'app_shell.transaction_detail.archived_sale': 'Venta histórica importada.',
   'app_shell.transaction_detail.open_editable_parent':
     'Abre una transacción editable para añadir un artículo.',

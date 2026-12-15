@@ -74,6 +74,13 @@ function quantity(value: number | undefined) {
 }
 </script>
 
+{#snippet quietMeta(short: string, full: string)}
+  <span title={full}>
+    <span aria-hidden="true">{short}</span>
+    <span class="smrt-app-shell__sr-only">{full}</span>
+  </span>
+{/snippet}
+
 <header class="smrt-app-shell__head smrt-app-shell__transaction-header">
   <div class="smrt-app-shell__transaction-identity">
     <div class="smrt-app-shell__heading-label"><h1>{heading}</h1><ContextHelpButton /></div>
@@ -81,8 +88,14 @@ function quantity(value: number | undefined) {
       <div class="smrt-app-shell__transaction-meta">
         {#if reference !== heading}<span>{referenceCaption}</span>{/if}
         {#if header.date}<time datetime={header.date}>{dateFormat.format(new Date(header.date))}</time>{/if}
-        {#if status}<span>{status}</span>{/if}
-        {#if transaction.archived}<span>{t(M['app_shell.transaction_detail.archived_sale'])}</span>{/if}
+        {#if status}
+          {#if transaction.postingState === 'posted' || transaction.postingState === 'historical'}
+            {@render quietMeta(t(M['app_shell.transaction_detail.meta_posted']), status)}
+          {:else}<span>{status}</span>{/if}
+        {/if}
+        {#if transaction.archived}
+          {@render quietMeta(t(M['app_shell.transaction_detail.meta_imported']), t(M['app_shell.transaction_detail.archived_sale']))}
+        {/if}
       </div>
     {/if}
   </div>
@@ -129,8 +142,8 @@ function quantity(value: number | undefined) {
 {/snippet}
 
 <section class="smrt-app-shell__card smrt-app-shell__transaction-card" aria-labelledby={itemsHeading}>
-  <header class="smrt-app-shell__transaction-items">
-    <h2 id={itemsHeading}>{t(M['app_shell.transaction_detail.items'])}{#if transaction.lines.length} <span class="smrt-app-shell__muted">· {numberFormat.format(transaction.lines.length)}</span>{/if}</h2>
+  <header class="smrt-app-shell__transaction-items" class:smrt-app-shell__sr-only={!addLineHref && transaction.lines.length > 0}>
+    <h2 id={itemsHeading}>{t(M['app_shell.transaction_detail.items'])}</h2>
     {#if addLineHref}
       <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={addLineHref}>{t(M['app_shell.sale.add_item'])}</a>
     {/if}
@@ -267,12 +280,17 @@ function quantity(value: number | undefined) {
     align-items: center;
     gap: var(--smrt-spacing-xs, 0.25rem);
   }
+  .smrt-app-shell__transaction-product {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: max(1.75rem, var(--smrt-control-target-min, 0rem));
+  }
   .smrt-app-shell__transaction-line {
     display: inline-grid;
     place-items: center;
     flex: none;
-    min-inline-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
-    min-block-size: max(1.5rem, var(--smrt-control-target-min, 0rem));
+    min-inline-size: max(2rem, var(--smrt-control-target-min, 0rem));
+    min-block-size: max(2rem, var(--smrt-control-target-min, 0rem));
   }
   .smrt-app-shell__transaction-totals {
     width: min(100%, 22rem);
