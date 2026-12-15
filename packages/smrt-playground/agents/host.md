@@ -18,7 +18,7 @@ Paths are relative to `host/`.
 - `vite.config.ts` — wires the parent package's playground Vite plugin and
   passes `adapter-static` with `strict: false` to `sveltekit({...})`, because
   playground routes are discovered at build time rather than prerendered
-- `src/routes/theme-gallery/+page.svelte` — theme identity page (`?theme=&scheme=`); `e2e/theme-gallery.spec.ts` holds its visual baselines
+- `src/routes/theme-gallery/+page.svelte` — theme identity page with URL-controlled appearance. `e2e/theme-gallery.spec.ts` holds its visual baselines.
 - `e2e/shared-playground.spec.ts` — asserts the host boots and that no page or
   console errors surface from any discovered playground entry
 
@@ -31,11 +31,17 @@ pnpm --dir packages/smrt-playground/host test:e2e
 
 ## Theme gallery and visual baselines
 
-`/theme-gallery?theme=<preset>&scheme=light|dark` composes one screen (app shell with nav, account
-menu and a dock tool, a form card, data table with a selected row, tabs, chips, badges, four alerts,
-an open menu, a toast, heading stack and tabular figures) so every preset is reviewed on the same
-content. `e2e/theme-gallery.spec.ts` screenshots five presets x light/dark at 1280 px plus five
-phone (375 px, dark) variants and compares them (`maxDiffPixelRatio` 0.01).
+`/theme-gallery?theme=<preset>&scheme=light|dark` shows the same shell, form, table, and
+feedback components for each preset. Add `controls=1` to change the theme, palette,
+scheme, and density from the toolbar. Each selection updates its own URL parameter
+and preserves the others. Use `palette=<id>` to choose a palette and
+`density=comfortable|compact` to choose a density. Missing or unknown densities
+resolve to comfortable. The gallery clears saved theme preferences on load so the
+URL determines the rendered appearance.
+
+`e2e/theme-gallery.spec.ts` measures desktop geometry in both densities across all
+six presets and compares comfortable screenshots at 1280 px in light and dark
+schemes and at 375 px in dark (`maxDiffPixelRatio` 0.01).
 
 Update baselines after an intentional visual change:
 

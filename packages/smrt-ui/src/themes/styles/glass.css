@@ -272,8 +272,8 @@
   --smrt-tab-radius-small: var(--smrt-control-radius-small);
   --smrt-surface-ground: #f2f2f7;
   --smrt-surface-panel: color-mix(in srgb, #ffffff 72%, transparent);
-  --smrt-surface-control: color-mix(in srgb, #767680 12%, transparent);
-  --smrt-surface-control-opaque: rgb(227 227 233);
+  --smrt-surface-control: color-mix(in srgb, #ffffff 52%, transparent);
+  --smrt-surface-control-opaque: rgb(249 249 251);
   --smrt-surface-raised: color-mix(in srgb, #ffffff 88%, transparent);
   --smrt-surface-sunken: color-mix(in srgb, #767680 8%, transparent);
   --smrt-surface-overlay: rgba(0, 0, 0, 0.4);
@@ -296,6 +296,10 @@
   --smrt-control-weight: 500;
   --smrt-control-border: var(--smrt-hairline-strong);
   --smrt-control-padding-scale: 1;
+  --smrt-coarse-control-target-min: 2.75rem;
+  --smrt-compact-control-target-min: 0px;
+  --smrt-card-padding-scale: 1;
+  --smrt-nav-item-size: 2.25rem;
   --smrt-table-cell-padding-block: var(--smrt-spacing-3);
   --smrt-table-row-min-height: 0px;
   --smrt-shell-header-size: 3.5rem;
@@ -553,7 +557,7 @@
   --smrt-z-index-toast: 1500;
   --smrt-z-index-tooltip: 1600;
   --smrt-z-index-loading: 1700;
-  --smrt-ground-image: radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--smrt-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--smrt-color-tertiary) 10%, transparent), transparent 65%);
+  --smrt-ground-image: radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--smrt-color-primary) 34%, transparent), transparent 88%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--smrt-color-tertiary) 24%, transparent), transparent 88%);
   --smrt-ground-content-fill: var(--smrt-fallback-ground-fill, transparent);
   --smrt-window-ground-fill: transparent;
   --smrt-fallback-ground-fill: var(--smrt-surface-ground);
@@ -592,7 +596,7 @@
   --smrt-surface-sunken: color-mix(in srgb, #000000 38%, transparent);
   --smrt-surface-overlay: rgba(0, 0, 0, 0.6);
   --smrt-hairline-color: color-mix(in srgb, var(--smrt-color-on-surface) 12%, transparent);
-  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 56%, transparent);
+  --smrt-hairline-strong-color: color-mix(in srgb, var(--smrt-color-on-surface) 49%, transparent);
   --smrt-hairline: 1px solid var(--smrt-hairline-color);
   --smrt-hairline-strong: 1px solid var(--smrt-hairline-strong-color);
   --smrt-inset-highlight: inset 0 1px 0 rgb(255 255 255 / 0.1);
@@ -610,6 +614,10 @@
   --smrt-control-weight: 500;
   --smrt-control-border: var(--smrt-hairline-strong);
   --smrt-control-padding-scale: 1;
+  --smrt-coarse-control-target-min: 2.75rem;
+  --smrt-compact-control-target-min: 0px;
+  --smrt-card-padding-scale: 1;
+  --smrt-nav-item-size: 2.25rem;
   --smrt-table-cell-padding-block: var(--smrt-spacing-3);
   --smrt-table-row-min-height: 0px;
   --smrt-shell-header-size: 3.5rem;
@@ -855,11 +863,18 @@
 [data-theme="glass"][data-density="compact"] {
   --smrt-control-height: 2rem;
   --smrt-control-height-small: 1.75rem;
-  --smrt-control-padding-scale: 0.5;
+  --smrt-control-padding-scale: 0.45;
+  --smrt-compact-control-target-min: 2.75rem;
+  --smrt-typography-body-large-size: 0.875rem;
+  --smrt-typography-body-medium-size: 0.875rem;
+  --smrt-card-padding-scale: 0.75;
+  --smrt-nav-item-size: 1.75rem;
   --smrt-table-cell-padding-block: 0.375rem;
-  --smrt-table-row-min-height: 2rem;
+  --smrt-table-row-min-height: 2.25rem;
   --smrt-shell-header-size: 2.75rem;
   --smrt-shell-rail-size: 3.25rem;
   --smrt-shell-sidebar-size: 14rem;
+  --smrt-typography-body-large-font: var(--smrt-typography-body-large-weight) var(--smrt-typography-body-large-size)/var(--smrt-typography-body-large-line-height) var(--smrt-typography-body-large-font-family);
+  --smrt-typography-body-medium-font: var(--smrt-typography-body-medium-weight) var(--smrt-typography-body-medium-size)/var(--smrt-typography-body-medium-line-height) var(--smrt-typography-body-medium-font-family);
 }
 /* generated-compact-density:end */

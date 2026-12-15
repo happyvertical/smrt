@@ -278,7 +278,7 @@ describe('ThemeProvider premium features (#3869)', () => {
       props: { inlineVariables: true, children: child() },
     });
     await waitFor(() =>
-      expect(style(container)).toContain('--smrt-control-padding-scale: 0.5'),
+      expect(style(container)).toContain('--smrt-control-padding-scale: 0.45'),
     );
     expect(document.documentElement.getAttribute('data-density')).toBe(
       'compact',

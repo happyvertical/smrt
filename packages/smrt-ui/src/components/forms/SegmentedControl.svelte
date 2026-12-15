@@ -325,7 +325,6 @@ useControlRegistration(() => {
     justify-content: center;
     flex: 1 1 0%;
     min-width: max-content;
-    min-height: 2.5rem;
     padding: 0 var(--smrt-spacing-4);
     cursor: pointer;
   }
@@ -333,7 +332,19 @@ useControlRegistration(() => {
     cursor: not-allowed;
   }
   label {
-    min-height: max(2.5rem, var(--smrt-control-target-min));
+    min-height: max(
+      var(--smrt-control-height),
+      var(--smrt-segmented-responsive-min, 0rem),
+      var(--smrt-control-target-min)
+    );
+  }
+  @media (pointer: coarse) {
+    .smrt-segmented-control__root {
+      --smrt-segmented-responsive-min: max(
+        var(--smrt-coarse-control-target-min),
+        var(--smrt-compact-control-target-min)
+      );
+    }
   }
   /* The touch target width rides on the text so the label keeps its content minimum (a negative calc clamps to 0). */
   label > span {

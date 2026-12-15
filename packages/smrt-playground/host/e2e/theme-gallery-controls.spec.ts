@@ -1,17 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 /** Opt-in toolbar on /theme-gallery (?controls=1). No screenshots. */
 const toolbar = '[data-testid="gallery-controls"]';
 const ready = '[data-testid="theme-gallery"][data-ready="true"]';
+const themeProvider = '[data-smrt-component="ThemeProvider"]';
 
-const primary = (page: import('@playwright/test').Page) =>
+const primary = (page: Page) =>
   page.evaluate(() =>
     getComputedStyle(document.querySelector('[data-theme]') as Element)
       .getPropertyValue('--smrt-color-primary')
       .trim(),
   );
 
-const select = (page: import('@playwright/test').Page, name: string) =>
+const select = (page: Page, name: string) =>
   page.locator(`${toolbar} select[name="${name}"]`);
 
 test('toolbar is absent by default and present with controls=1', async ({
@@ -25,6 +26,7 @@ test('toolbar is absent by default and present with controls=1', async ({
   await expect(select(page, 'theme')).toHaveValue('smrt');
   await expect(select(page, 'scheme')).toHaveValue('light');
   await expect(page.getByLabel('Palette')).toHaveCount(1);
+  await expect(page.getByLabel('Density')).toHaveValue('comfortable');
 });
 
 test('selects change their own param and drive the page', async ({ page }) => {
@@ -60,9 +62,31 @@ test('selects change their own param and drive the page', async ({ page }) => {
   expect(violet).not.toBe('');
   expect(violet).not.toBe(before);
 
+  await select(page, 'density').selectOption('compact');
+  await expect(page).toHaveURL(/density=compact/);
+  await expect(page.locator(ready)).toBeVisible();
+  await expect(page.locator(themeProvider)).toHaveAttribute('data-density', 'compact');
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    theme: 'glass',
+    scheme: 'dark',
+    controls: '1',
+    palette: 'violet',
+    density: 'compact',
+  });
+
+  await select(page, 'scheme').selectOption('light');
+  await expect(page).toHaveURL(/scheme=light/);
+  await expect(page.locator(ready)).toBeVisible();
+  await expect(select(page, 'density')).toHaveValue('compact');
+
   await page.goBack();
   await expect(page).toHaveURL(/scheme=dark/);
-  await expect(page).not.toHaveURL(/palette=/);
+  await expect(select(page, 'density')).toHaveValue('compact');
+  await page.goBack();
+  await expect(page).toHaveURL(/scheme=dark/);
+  await expect(page).not.toHaveURL(/density=/);
+  await expect(page.locator(themeProvider)).toHaveAttribute('data-density', 'comfortable');
+  await expect(select(page, 'density')).toHaveValue('comfortable');
 });
 
 test('palette select is disabled in place for happyvertical', async ({
@@ -79,7 +103,7 @@ test('toolbar height is identical across themes and schemes', async ({
   const heights = new Set<number>();
   for (const [theme, scheme, extra] of [
     ['material', 'light', ''],
-    ['glass', 'dark', '&palette=rose'],
+    ['glass', 'dark', '&palette=rose&density=compact'],
     ['studio', 'dark', ''],
     ['happyvertical', 'light', ''],
   ]) {
@@ -93,11 +117,38 @@ test('toolbar height is identical across themes and schemes', async ({
   expect(heights.size).toBe(1);
 });
 
+test('toolbar selects follow the gallery color scheme', async ({ page }) => {
+  const styles = (control: ReturnType<typeof select>) =>
+    control.evaluate((element) => {
+      const { backgroundColor, color, colorScheme } = getComputedStyle(element);
+      return { backgroundColor, color, colorScheme };
+    });
+  const themeSelect = select(page, 'theme');
+  await page.goto('/theme-gallery?theme=smrt&scheme=light&controls=1');
+  await expect(page.locator(ready)).toBeVisible();
+  await expect(themeSelect).toHaveCSS('color-scheme', 'light');
+  const light = await styles(themeSelect);
+
+  await page.goto('/theme-gallery?theme=smrt&scheme=dark&controls=1');
+  await expect(page.locator(ready)).toBeVisible();
+  for (const control of ['theme', 'palette', 'scheme', 'density']) {
+    const dark = await styles(select(page, control));
+    expect(dark.colorScheme).toBe('dark');
+    expect(dark.backgroundColor).not.toBe(light.backgroundColor);
+    expect(dark.color).not.toBe(light.color);
+  }
+});
+
 test('a stale stored smrt-theme does not override the URL', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       'smrt-theme',
-      JSON.stringify({ preset: 'glass', colorScheme: 'dark', palette: 'rose' }),
+      JSON.stringify({
+        preset: 'glass',
+        colorScheme: 'dark',
+        palette: 'rose',
+        density: 'touch',
+      }),
     );
   });
   await page.goto('/theme-gallery?theme=smrt&scheme=light&controls=1');
@@ -108,6 +159,21 @@ test('a stale stored smrt-theme does not override the URL', async ({ page }) => 
   );
   await expect(page.locator('[data-color-scheme="light"]').first()).toBeAttached();
   await expect(page.locator('[data-palette="rose"]')).toHaveCount(0);
+  await expect(page.locator(themeProvider)).toHaveAttribute('data-density', 'comfortable');
+
+  await select(page, 'density').selectOption('compact');
+  await expect(page).toHaveURL(/density=compact/);
+  await expect(page.locator(ready)).toBeVisible();
+  await expect(page.locator(themeProvider)).toHaveAttribute('data-density', 'compact');
+});
+
+test('the density URL defaults to comfortable for unknown values', async ({ page }) => {
+  for (const query of ['', '&density=touch', '&density=bogus']) {
+    await page.goto(`/theme-gallery?theme=native&controls=1${query}`);
+    await expect(page.locator(ready)).toBeVisible();
+    await expect(select(page, 'density')).toHaveValue('comfortable');
+    await expect(page.locator(themeProvider)).toHaveAttribute('data-density', 'comfortable');
+  }
 });
 
 for (const size of [
