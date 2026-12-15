@@ -261,6 +261,17 @@ supplier’s linked purchase orders. Confirmed organization details fill the
 matching editable fields. Enter the dates and the purchase items for this
 order.
 
+Use **Issue invoice** or **Issue purchase order** to review a saved draft.
+The issue step requires complete printable details and an explicit tax amount
+or an applicable confirmed tax rule. Issuing saves a fixed copy of the document
+and assigns its official number in the same operation. Invoice and purchase
+order numbering run separately. The default numbers start at `INV-0001` and
+`PO-0001`. Business settings can change the prefix, digit padding, starting
+number, optional year and whether the owner may enter an official number.
+An older document with a manually recorded reference offers a review before
+that reference can be reserved. Printing uses the issued copy when available
+and leaves payment, stock and delivery state alone.
+
 ## Settings
 
 `/settings` is the section menu (`ShellSettingsPage`): Appearance, Account,
@@ -277,6 +288,14 @@ assistant resolves through. The inference, preferences and secrets tables are
 created by `prepareShellSchema` on first start (`consumer.packages` in
 `smrt.config.ts` lists their packages). The load and writes are smrt-inference's
 `createInferenceSettingsController`, shared with the template.
+
+Recipes declare which business facts they use. Before applying a workbook
+proposal, the owner can confirm the relevant facts or defer optional details.
+The workbook mapping and business settings are saved separately, so importing
+new rows uses the approved mapping and preserves confirmed business defaults.
+Use **Settings → Business settings** to review and change these defaults or
+ask the assistant to propose a change through the app’s normal review.
+Templates copied to a different app exclude the original business profile.
 
 ## The assistant
 
