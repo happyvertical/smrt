@@ -166,6 +166,7 @@ function recipeRelationshipsIssue(
     effects.add(key);
     implementations.add(trigger.implementation);
   }
+  return undefined;
 }
 
 /** Return validated literal data, without interpreting any operation references. */

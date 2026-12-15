@@ -134,4 +134,5 @@ export function recipeRelationshipsIssue(
       return 'relationships.triggers repeats an event and effect';
     claimed.add(key);
   }
+  return undefined;
 }
