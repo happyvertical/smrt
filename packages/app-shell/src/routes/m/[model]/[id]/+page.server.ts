@@ -113,6 +113,20 @@ export const load: PageServerLoad = async (event) => {
       params.model,
       record,
     ));
+  const relevantDocument = host.def.transactions?.some(
+    ({ kind, model, lines }) =>
+      (kind === 'invoice' || kind === 'purchase-order') &&
+      (model === params.model || lines.model === params.model),
+  );
+  const documentLocked = relevantDocument
+    ? (
+        await host.documentRecordState(
+          await principalOfCaller(who, host.def),
+          params.model,
+          params.id,
+        )
+      ).locked
+    : false;
   // Other relationships retain their ordinary bounded browse previews. The
   // transaction's line items have their own exact, authorized document read.
   const relations = reverseRelations(description.models, params.model).filter(
@@ -187,6 +201,7 @@ export const load: PageServerLoad = async (event) => {
   );
   return {
     saleLocked,
+    documentLocked,
     model: params.model,
     record,
     references,

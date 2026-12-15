@@ -24,6 +24,53 @@ import {
 } from '../../../engine/record-search-contract.ts';
 import type { PageServerLoad } from './$types';
 
+function hasGeneratedDocumentRecords(
+  transactions:
+    | readonly { kind: string; model: string; lines: { model: string } }[]
+    | undefined,
+  model: string,
+) {
+  return transactions?.some(
+    (binding) =>
+      (binding.kind === 'invoice' || binding.kind === 'purchase-order') &&
+      (binding.model === model || binding.lines.model === model),
+  );
+}
+
+async function recordLockIds(
+  host: Awaited<ReturnType<typeof hostFor>>,
+  caller: Awaited<ReturnType<typeof callerOf>>,
+  model: string,
+  rows: RecordSearchResult['rows'],
+) {
+  const principal = await principalOfCaller(caller, host.def);
+  if (hasGeneratedDocumentRecords(host.def.transactions, model))
+    return host.lockedDocumentRecords(
+      principal,
+      model,
+      rows.map(({ id }) => id),
+    );
+  return protectedSaleLockedIds(host, principal, model, rows);
+}
+
+function displayIssuedRows<T extends RecordSearchResult['rows'][number]>(
+  rows: T[],
+  lockedIds: string[],
+  transaction: { kind: string; header: { status?: string } } | undefined,
+) {
+  const field = transaction?.header.status;
+  if (
+    !field ||
+    !lockedIds.length ||
+    (transaction.kind !== 'invoice' && transaction.kind !== 'purchase-order')
+  )
+    return rows;
+  const issued = new Set(lockedIds);
+  return rows.map((row) =>
+    issued.has(row.id) ? { ...row, [field]: 'Issued' } : row,
+  );
+}
+
 export const load: PageServerLoad = async (event) => {
   // The owner, or staff: the record route re-checks every read per model.
   const caller = await callerOf(event).catch((cause) =>
@@ -112,16 +159,17 @@ export const load: PageServerLoad = async (event) => {
           total,
           page: foundPage,
         } = await host.searchRecords(principal, params.model, input);
+        const lockedIds = picker
+          ? []
+          : await recordLockIds(host, caller, params.model, rows);
         return {
           ...pageParams,
-          rows,
+          rows: displayIssuedRows(rows, lockedIds, transaction),
           references,
           searchForm,
           search: { total, page: foundPage, sort },
           searchError: null,
-          lockedIds: picker
-            ? []
-            : await protectedSaleLockedIds(host, principal, params.model, rows),
+          lockedIds,
         };
       } catch {
         // Search failures carry no partial rows, totals, or driver diagnostics.
@@ -142,25 +190,27 @@ export const load: PageServerLoad = async (event) => {
     loadRecords(fetch, params.model, 500, description.mode, link ?? undefined),
     loadReferences(fetch, info.fields, description.models, description.mode),
   ]);
+  const includesDocuments = hasGeneratedDocumentRecords(
+    description.transactions,
+    params.model,
+  );
   const host =
-    !picker && rows.length && (description.staff || description.salePosting)
+    !picker &&
+    rows.length &&
+    (description.staff || description.salePosting || includesDocuments)
       ? await hostFor(description.mode)
       : null;
   const posting = host?.def.salePosting;
   const lockedIds =
     host &&
-    (posting?.sale.model === params.model ||
+    (includesDocuments ||
+      posting?.sale.model === params.model ||
       posting?.line.model === params.model)
-      ? await protectedSaleLockedIds(
-          host,
-          await principalOfCaller(caller, host.def),
-          params.model,
-          rows,
-        )
+      ? await recordLockIds(host, caller, params.model, rows)
       : [];
   return {
     ...pageParams,
-    rows,
+    rows: displayIssuedRows(rows, lockedIds, transaction),
     references,
     lockedIds,
     browseSort: transaction && sort ? sort : undefined,

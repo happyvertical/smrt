@@ -3111,6 +3111,84 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Voice mode is not available yet',
     },
     {
+      key: 'app_shell.legacy_number.changed',
+      locale: 'en',
+      template:
+        'The record or numbering settings changed. Review the current details before trying again.',
+    },
+    {
+      key: 'app_shell.legacy_number.invalid',
+      locale: 'en',
+      template:
+        'The confirmation could not be read. Reload the page and try again.',
+    },
+    {
+      key: 'app_shell.legacy_number.invoice',
+      locale: 'en',
+      template: 'Invoice',
+    },
+    {
+      key: 'app_shell.legacy_number.keep',
+      locale: 'en',
+      template: 'Keep as legacy reference',
+    },
+    {
+      key: 'app_shell.legacy_number.number_conflict',
+      locale: 'en',
+      template: 'This number is already reserved in the official series.',
+    },
+    {
+      key: 'app_shell.legacy_number.official_number',
+      locale: 'en',
+      template: 'Official number',
+    },
+    {
+      key: 'app_shell.legacy_number.pattern_conflict',
+      locale: 'en',
+      template: 'This reference does not match the current numbering pattern.',
+    },
+    {
+      key: 'app_shell.legacy_number.purchase_order',
+      locale: 'en',
+      template: 'Purchase order',
+    },
+    {
+      key: 'app_shell.legacy_number.reference',
+      locale: 'en',
+      template: 'Legacy reference',
+    },
+    {
+      key: 'app_shell.legacy_number.reserve',
+      locale: 'en',
+      template: 'Reserve official number',
+    },
+    {
+      key: 'app_shell.legacy_number.reserve_note',
+      locale: 'en',
+      template:
+        'Reserving this number adds it to the official series. The imported document stays unchanged.',
+    },
+    {
+      key: 'app_shell.legacy_number.series',
+      locale: 'en',
+      template: 'Official series',
+    },
+    {
+      key: 'app_shell.legacy_number.source_conflict',
+      locale: 'en',
+      template: 'This record already has a reservation in the official series.',
+    },
+    {
+      key: 'app_shell.legacy_number.source_date',
+      locale: 'en',
+      template: 'Source date',
+    },
+    {
+      key: 'app_shell.legacy_number.title',
+      locale: 'en',
+      template: 'Review legacy document number',
+    },
+    {
       key: 'app_shell.limit.guest_rate_detail',
       locale: 'en',
       template:
@@ -5848,6 +5926,60 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.transaction_detail.unit_price',
       locale: 'en',
       template: 'Unit price',
+    },
+    {
+      key: 'app_shell.transaction_issue.back',
+      locale: 'en',
+      template: 'Back to the draft',
+    },
+    {
+      key: 'app_shell.transaction_issue.explanation',
+      locale: 'en',
+      template:
+        'Issuing assigns the official number and preserves a copy of the document. It does not send the document or record a payment.',
+    },
+    {
+      key: 'app_shell.transaction_issue.invalid',
+      locale: 'en',
+      template:
+        'The issuance request was incomplete. Reload the draft and try again.',
+    },
+    {
+      key: 'app_shell.transaction_issue.invoice',
+      locale: 'en',
+      template: 'Issue invoice',
+    },
+    {
+      key: 'app_shell.transaction_issue.manual_number',
+      locale: 'en',
+      template: 'Official number override (optional)',
+    },
+    {
+      key: 'app_shell.transaction_issue.missing_details',
+      locale: 'en',
+      template:
+        'Confirm the business and counterparty details, line amounts and tax before issuing.',
+    },
+    {
+      key: 'app_shell.transaction_issue.purchase_order',
+      locale: 'en',
+      template: 'Issue purchase order',
+    },
+    {
+      key: 'app_shell.transaction_issue.retry',
+      locale: 'en',
+      template:
+        'The document could not be issued. Review the current draft, settings and any official number, then try again.',
+    },
+    {
+      key: 'app_shell.transaction_issue.settings',
+      locale: 'en',
+      template: 'Business settings',
+    },
+    {
+      key: 'app_shell.transaction_issue.unavailable',
+      locale: 'en',
+      template: 'This draft cannot be issued.',
     },
     {
       key: 'app_shell.transaction_print.a4',

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { AppHost } from '../../engine/host.ts';
+import { describeApp } from '../../engine/definition.ts';
 import type { InvoiceDraftDescription } from '../../engine/transaction-drafts.ts';
 import { SHIPPED_TEMPLATES } from '../templates/shipped.ts';
 import type { TransactionDocument } from '../ui/transaction-document.ts';
@@ -56,10 +56,7 @@ const current = {
 function hostWith(description: InvoiceDraftDescription) {
   return {
     def,
-    describe: () =>
-      ({ models: def.models, transactions: def.transactions }) as ReturnType<
-        AppHost['describe']
-      >,
+    describe: () => describeApp(def, 1),
     describeInvoiceDraft: vi.fn().mockResolvedValue(description),
   };
 }

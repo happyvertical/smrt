@@ -61,6 +61,7 @@ export interface TransactionDocument {
   issues: TransactionDocumentIssue[];
   printable: boolean;
   archived: boolean;
+  issued?: boolean;
   postingState?: 'historical' | 'posted' | 'draft';
   lineRelationKey?: string;
 }
@@ -467,4 +468,35 @@ export function projectTransactionDocument(input: {
         }
       : {}),
   };
+}
+
+/** Resolve only exact record IDs from a caller-provided authorized data reader. */
+export async function loadTransactionReferences(
+  candidates: ReturnType<typeof transactionReferenceCandidates>,
+  load: (model: string, ids: string[]) => Promise<Row[]>,
+): Promise<TransactionReferenceRows> {
+  const targets = new Map<string, Set<string>>();
+  for (const { field, values } of candidates) {
+    if (field?.type !== 'reference' || !field.ref) continue;
+    const ids = targets.get(field.ref) ?? new Set<string>();
+    for (const value of values) if (transactionSegment(value)) ids.add(value);
+    if (ids.size) targets.set(field.ref, ids);
+  }
+  return new Map(
+    await Promise.all(
+      [...targets].map(async ([model, ids]) => {
+        const rows = await load(model, [...ids]);
+        return [
+          model,
+          new Map(
+            rows.flatMap((row) =>
+              typeof row.id === 'string' && ids.has(row.id)
+                ? [[row.id, row] as const]
+                : [],
+            ),
+          ),
+        ] as const;
+      }),
+    ),
+  );
 }

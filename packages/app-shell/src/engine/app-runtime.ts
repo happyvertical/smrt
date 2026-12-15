@@ -24,13 +24,47 @@ import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
+import {
+  assertDocumentModelsMutable,
+  assertDocumentRecordsMutable,
+  documentIssuanceState,
+  documentLedgerPresent,
+  hasDocumentIssuanceHistory,
+  isDocumentRecordLocked,
+  listLockedDocumentRecords,
+  lockDocumentIssuance,
+  prepareDocumentIssuance,
+  readDocumentDraftOrigin,
+  readIssuedDocument,
+} from './db/document-issuance.ts';
+import type { DocumentIdentity, DocumentScope } from './document-issuance.ts';
 import type {
   RecordSearchInput,
   RecordSearchResult,
   SearchRecord,
 } from './record-search-contract.ts';
-
+import {
+  adoptRuntimeOfficialDocumentNumber,
+  createInvoiceDraft,
+  type DocumentIssueInput,
+  type DocumentRuntimeAccess,
+  describeInvoiceDraft,
+  issueRuntimeDocument,
+  type OfficialNumberAdoption,
+  prepareDocumentIssue,
+  previewRuntimeOfficialDocumentNumber,
+  type RuntimeDocumentRecordState,
+  snapshotDocument,
+} from './runtime-document-operations.ts';
 import { relatedParentModel } from './transaction-document.ts';
+import type {
+  CreateInvoiceDraftRequest,
+  InvoiceDraftSelection,
+} from './transaction-drafts.ts';
+import {
+  transactionBindingFor,
+  transactionSegment,
+} from './transaction-projection.ts';
 
 const DEFAULT_GUEST_MAX_STRING_LENGTH = 4_000;
 
@@ -323,6 +357,20 @@ export class AppRuntime {
       await this.warmCollections();
       return { statements: [], snapshot: null };
     }
+    const ledgerDialect =
+      this.database.kind === 'sqlite' ? 'sqlite' : 'postgres';
+    const existingDocumentLedger = await documentLedgerPresent(
+      this.db,
+      ledgerDialect,
+    );
+    if (
+      !existingDocumentLedger &&
+      (this.def.transactions ?? []).some(
+        ({ kind }) => kind === 'invoice' || kind === 'purchase-order',
+      )
+    )
+      await this.tx((tx) => prepareDocumentIssuance(tx));
+    if (existingDocumentLedger) await this.verifyDocumentDefinition();
     const sale = this.def.salePosting;
     if (sale && this.database.kind !== 'sqlite')
       throw new AppError('Sale posting is available only in a local app.');
@@ -498,6 +546,39 @@ export class AppRuntime {
    * created or altered, so regenerate; otherwise only when the schema's stored
    * digest differs (a table that predates this, or a copy under a new schema).
    */
+  private async verifyDocumentDefinition() {
+    const scope = this.documentScope();
+    if (!(await hasDocumentIssuanceHistory(this.db, scope))) return;
+    if (!(await this.tableExists(this.db, '_app_meta'))) return;
+    const { rows } = await this.db.query(
+      "SELECT value FROM _app_meta WHERE key = 'definition'",
+    );
+    const previous =
+      typeof rows[0]?.value === 'string'
+        ? (JSON.parse(rows[0].value) as AppDefinition)
+        : undefined;
+    if (!previous) return;
+    const changed = (previous.transactions ?? []).flatMap((binding) => {
+      if (binding.kind !== 'invoice' && binding.kind !== 'purchase-order')
+        return [];
+      const next = this.def.transactions?.find(
+        ({ model }) => model === binding.model,
+      );
+      if (
+        JSON.stringify(binding) === JSON.stringify(next) &&
+        Object.hasOwn(this.def.models, binding.model) &&
+        Object.hasOwn(this.def.models, binding.lines.model)
+      )
+        return [];
+      return [binding.model, binding.lines.model];
+    });
+    if (changed.length)
+      await this.tx(async (tx) => {
+        await lockDocumentIssuance(tx, scope);
+        await assertDocumentModelsMutable(tx, scope, changed);
+      });
+  }
+
   /** PostgreSQL: give tables that predate their tenant column the app's tenant. */
   private async backfillTenant(h: Handle): Promise<void> {
     if (this.database.kind === 'sqlite') return;
@@ -800,6 +881,26 @@ export class AppRuntime {
     };
     const now = new Date().toISOString();
     const up = m.direction === 'up';
+    const models = new Set<string>();
+    if (
+      step.op === 'loadRecords' ||
+      step.op === 'mergeRecords' ||
+      step.op === 'extractModel'
+    )
+      models.add(step.command.model);
+    if (step.op === 'extractModel') models.add(step.command.into);
+    if (step.op === 'mergeRecords')
+      for (const [name, def] of Object.entries(this.def.models))
+        if (
+          Object.values(def.fields).some(
+            (field) => field.ref === step.command.model,
+          )
+        )
+          models.add(name);
+    if ('table' in step)
+      for (const [name, def] of Object.entries(this.def.models))
+        if (tableFor(name, def) === step.table) models.add(name);
+    await this.guardOpaqueDocumentMutations(tx, models);
     switch (step.op) {
       case 'appendWorkbookSales':
         if (this.database.kind !== 'sqlite')
@@ -1388,6 +1489,11 @@ export class AppRuntime {
   async callTool(name: string, args: Row) {
     if (!this.toolNames().has(name)) throw new AppError(`unknown tool ${name}`);
     const writes = !/_(list|get)$/.test(name);
+    const target = writes ? toolTarget(this.def, name) : null;
+    if (target && this.documentBindings(target.model).length)
+      await this.tx((tx) =>
+        this.guardOpaqueDocumentMutations(tx, [target.model]),
+      );
     const created = Object.entries(this.def.models).find(
       ([m, md]) => `${classNameFor(m, md).toLowerCase()}_create` === name,
     );
@@ -1478,6 +1584,14 @@ export class AppRuntime {
     const hasBody =
       req.body !== undefined && req.method !== 'GET' && req.method !== 'HEAD';
     const mutates = !['GET', 'HEAD'].includes(req.method.toUpperCase());
+    const route = new URL(url).pathname.split('/')[2];
+    const target =
+      mutates &&
+      Object.entries(this.def.models).find(
+        ([name, def]) => routeFor(name, def) === route,
+      );
+    if (target && this.documentBindings(target[0]).length)
+      await this.tx((tx) => this.guardOpaqueDocumentMutations(tx, [target[0]]));
     const dispatch = async () => {
       try {
         return await api.generateHandler()(
@@ -1674,12 +1788,16 @@ export class AppRuntime {
   }
 
   /** Hydrated, visible records for just these ids; core bounds the IN batches. */
-  async listByIds(model: string, ids: string[]): Promise<Row[]> {
+  async listByIds(
+    model: string,
+    ids: string[],
+    db: Handle = this.db,
+  ): Promise<Row[]> {
     if (ids.length > 1000 || ids.some((id) => typeof id !== 'string'))
       throw new AppError('Invalid record ids.');
-    const rows = await (await this.collection(model))
+    const rows = await (await this.collection(model, db))
       .listByIds(ids)
-      .catch((e: unknown) => this.unsafeRead(model, e, this.db));
+      .catch((e: unknown) => this.unsafeRead(model, e, db));
     return rows.map((row) => this.plain(model, row));
   }
 
@@ -1716,6 +1834,7 @@ export class AppRuntime {
     parentField: string,
     parentId: string,
     max: number,
+    db: Handle = this.db,
   ): Promise<{ rows: Row[]; overflow: boolean }> {
     const parent = relatedParentModel(this.def, model, parentField);
     if (!parent)
@@ -1731,15 +1850,15 @@ export class AppRuntime {
       throw new AppError('Invalid parent ID or related-record limit.');
 
     // Distinguish an empty transaction from a missing or invisible parent.
-    await this.get(parent, parentId);
-    const rows = await (await this.collection(model))
+    await this.get(parent, parentId, db);
+    const rows = await (await this.collection(model, db))
       .list({
         where: { [parentField]: parentId },
         orderBy: ['created_at ASC', 'id ASC'],
         limit: max + 1,
         cache: false,
       })
-      .catch((e: unknown) => this.unsafeRead(model, e, this.db));
+      .catch((e: unknown) => this.unsafeRead(model, e, db));
     return {
       rows: rows.slice(0, max).map((row) => this.plain(model, row)),
       overflow: rows.length > max,
@@ -1862,12 +1981,62 @@ export class AppRuntime {
     return out;
   }
 
+  private async guardOpaqueDocumentMutations(
+    tx: Handle,
+    models: Iterable<string>,
+  ) {
+    const protectedModels = [...models].filter(
+      (model) => this.documentBindings(model).length,
+    );
+    if (!protectedModels.length) return;
+    const scope = this.documentScope();
+    await lockDocumentIssuance(tx, scope);
+    await assertDocumentModelsMutable(tx, scope, protectedModels);
+  }
+
+  /** The explicit document bindings are the only source of line ownership. */
+  private documentBindings(model: string) {
+    return (this.def.transactions ?? []).filter(
+      (binding) =>
+        (binding.kind === 'invoice' || binding.kind === 'purchase-order') &&
+        (binding.model === model || binding.lines.model === model),
+    );
+  }
+
+  private async guardBoundDocument(
+    db: Handle,
+    model: string,
+    id: string | undefined,
+    data?: Row,
+  ) {
+    const bindings = this.documentBindings(model);
+    if (!bindings.length) return;
+    const scope = this.documentScope();
+    await lockDocumentIssuance(db, scope);
+    const records = id ? [{ model, recordId: id }] : [];
+    const lineBindings = bindings.filter(
+      (binding) => binding.lines.model === model,
+    );
+    const before =
+      id && lineBindings.length ? await this.get(model, id, db) : undefined;
+    for (const binding of lineBindings) {
+      const field = binding.lines.parentField;
+      for (const value of new Set([before?.[field], data?.[field]]))
+        if (typeof value === 'string' && value)
+          records.push({ model: binding.model, recordId: value });
+    }
+    await assertDocumentRecordsMutable(db, scope, records);
+  }
+
   async create(
     model: string,
     data: Row,
     opts: { id?: string; refs?: boolean; capChecked?: boolean } = {},
     db: Handle = this.db,
   ): Promise<Row> {
+    if (this.documentBindings(model).length && db === this.db)
+      return this.documentWrite((tx) => this.create(model, data, opts, tx));
+    await this.guardBoundDocument(db, model, opts.id, data);
     const base = await this.coerce(model, data, true, opts.refs !== false, db);
     if (recipeModelFor(model, this.def.models[model]))
       base.typeId = await this.personType(db);
@@ -2038,6 +2207,9 @@ export class AppRuntime {
     data: Row,
     db: Handle = this.db,
   ): Promise<Row> {
+    if (this.documentBindings(model).length && db === this.db)
+      return this.documentWrite((tx) => this.update(model, id, data, tx));
+    await this.guardBoundDocument(db, model, id, data);
     const base = await this.coerce(model, data, false, true, db, id);
     const obj: any = await (await this.collection(model, db)).get(id);
     if (!obj) throw new AppError(`no ${model} ${id}`);
@@ -2048,7 +2220,14 @@ export class AppRuntime {
     return this.get(model, id, db);
   }
 
-  async remove(model: string, id: string, db: Handle = this.db) {
+  async remove(
+    model: string,
+    id: string,
+    db: Handle = this.db,
+  ): Promise<{ deleted: string }> {
+    if (this.documentBindings(model).length && db === this.db)
+      return this.documentWrite((tx) => this.remove(model, id, tx));
+    await this.guardBoundDocument(db, model, id);
     const del = async () => {
       const obj: any = await (await this.collection(model, db)).get(id);
       if (!obj) throw new AppError(`no ${model} ${id}`);
@@ -2109,16 +2288,209 @@ export class AppRuntime {
   }
 
   /** Report only committed sale state and workbook origin, with no private values. */
+  /** The database or each hosted app schema is already app-exclusive, including
+   * its rehearsals and backups. Keep the ledger's namespace stable across swaps. */
+  private documentScope(): DocumentScope {
+    return { tenantId: this.tenantId, appId: 'generated-app' };
+  }
+
+  private async ownerDocumentAccess(
+    db: Handle,
+  ): Promise<DocumentRuntimeAccess> {
+    const principal = currentOpPrincipal();
+    if (
+      principal.kind !== 'user' ||
+      !principal.userId ||
+      !holds(principal, OWNER_SLUG)
+    )
+      throw new PermissionDeniedError(
+        'Only the app owner can prepare or issue a document.',
+      );
+    return {
+      def: this.def,
+      scope: this.documentScope(),
+      actorId: principal.userId,
+      read: {
+        get: (model, id) => this.get(model, id, db),
+        related: (model, field, id, max) =>
+          this.listRelatedExact(model, field, id, max, db),
+        references: (model, ids) => this.listByIds(model, ids, db),
+        postingState: (model, id) => this.getSalePostingState(model, id, db),
+      },
+      list: (model, max) => this.list(model, max, db),
+      create: (model, row) => this.create(model, row, {}, db),
+    };
+  }
+
+  private documentWrite<T>(run: (tx: Handle) => Promise<T>) {
+    return this.locked(() =>
+      this.database.kind === 'sqlite'
+        ? withEmbeddedWriteTransaction(this.db, true, run)
+        : this.tx(run),
+    );
+  }
+
+  async describeInvoiceDraft(input: InvoiceDraftSelection) {
+    return describeInvoiceDraft(await this.ownerDocumentAccess(this.db), input);
+  }
+
+  async createInvoiceDraft(input: CreateInvoiceDraftRequest) {
+    return this.documentWrite(async (tx) =>
+      createInvoiceDraft(tx, await this.ownerDocumentAccess(tx), input),
+    );
+  }
+
+  async prepareDocumentIssue(model: string, id: string) {
+    const result = await prepareDocumentIssue(
+      this.db,
+      await this.ownerDocumentAccess(this.db),
+      model,
+      id,
+    );
+    return result?.review ?? null;
+  }
+
+  async issueDocument(model: string, id: string, input: DocumentIssueInput) {
+    return this.documentWrite(async (tx) => {
+      const snapshot = await issueRuntimeDocument(
+        tx,
+        await this.ownerDocumentAccess(tx),
+        model,
+        id,
+        input,
+      );
+      const field = transactionBindingFor(this.def, model)?.header.reference;
+      const definition = field
+        ? this.def.models[model]?.fields[field]
+        : undefined;
+      if (
+        field &&
+        definition?.type === 'text' &&
+        !definition.hidden &&
+        !definition.calculated
+      ) {
+        const table = tableFor(model, this.def.models[model]);
+        const column = q(snake(field));
+        // The route reads this value for ordinary list and search. The issued
+        // snapshot also retains the original source reference, if there was one.
+        await tx.query(
+          `UPDATE ${q(table)} SET ${column} = ? WHERE id = ? AND (${column} IS NULL OR ${column} <> ?)`,
+          [snapshot.officialNumber, id, snapshot.officialNumber],
+        );
+      }
+      return snapshot;
+    });
+  }
+
+  /** The record's ACL applies to the official document. Rendering its lines
+   * also needs access to the issued line model, even after a display change. */
+  async previewOfficialDocumentNumber(model: string, id: string) {
+    return previewRuntimeOfficialDocumentNumber(
+      this.db,
+      await this.ownerDocumentAccess(this.db),
+      model,
+      id,
+    );
+  }
+
+  async adoptOfficialDocumentNumber(
+    model: string,
+    id: string,
+    input: OfficialNumberAdoption,
+  ) {
+    return this.documentWrite(async (tx) =>
+      adoptRuntimeOfficialDocumentNumber(
+        tx,
+        await this.ownerDocumentAccess(tx),
+        model,
+        id,
+        input,
+      ),
+    );
+  }
+
+  async hasOfficialHistory() {
+    const dialect = this.database.kind === 'sqlite' ? 'sqlite' : 'postgres';
+    return (
+      (await documentLedgerPresent(this.db, dialect)) &&
+      (await hasDocumentIssuanceHistory(this.db, this.documentScope()))
+    );
+  }
+
+  async lockedDocumentRecords(model: string, ids: string[]) {
+    if (!this.documentBindings(model).length) return [];
+    return listLockedDocumentRecords(this.db, this.documentScope(), model, ids);
+  }
+
+  async officialHistoryState() {
+    return (await this.hasOfficialHistory())
+      ? documentIssuanceState(this.db)
+      : null;
+  }
+
+  async documentRecordState(
+    model: string,
+    id: string,
+  ): Promise<RuntimeDocumentRecordState> {
+    if (!transactionSegment(model) || !transactionSegment(id))
+      throw new AppError('This document is unavailable.');
+    const md = this.modelDef(model);
+    await this.get(model, id);
+    const principal = currentOpPrincipal();
+    const scope = this.documentScope();
+    if (
+      !(await documentLedgerPresent(
+        this.db,
+        this.database.kind === 'sqlite' ? 'sqlite' : 'postgres',
+      ))
+    )
+      return { locked: false, issued: false, document: null };
+    const identity: DocumentIdentity = {
+      model,
+      modelStamp: tableFor(model, md),
+      recordId: id,
+    };
+    const issued = await readIssuedDocument(this.db, scope, identity);
+    const binding = transactionBindingFor(this.def, model);
+    if (issued) {
+      const lineModel = issued.lineModel;
+      const readable =
+        Object.hasOwn(this.def.models, lineModel) &&
+        holds(principal, slugFor(this.def, lineModel, 'list'));
+      const relation =
+        binding?.lines.model === lineModel
+          ? `${lineModel}.${binding.lines.parentField}`
+          : undefined;
+      return {
+        locked: true,
+        issued: true,
+        document: readable ? snapshotDocument(issued, relation) : null,
+      };
+    }
+    const origin = await readDocumentDraftOrigin(this.db, scope, identity);
+    const locked = await isDocumentRecordLocked(this.db, scope, {
+      model,
+      recordId: id,
+    });
+    return {
+      locked,
+      issued: false,
+      document: null,
+      buyer: origin?.counterpartyLabel,
+    };
+  }
+
   async getSalePostingState(
     model: string,
     id: string,
+    db: Handle = this.db,
   ): Promise<SalePostingState> {
     const sale = this.def.salePosting?.sale;
     if (this.database.kind !== 'sqlite' || sale?.model !== model)
       throw new AppError('Sale posting is unavailable for this model.');
     if (typeof id !== 'string' || !id || id.length > 200)
       throw new AppError('A sale id is required.');
-    const head = await readSaleHead(this.db, sale, id);
+    const head = await readSaleHead(db, sale, id);
     if (!head) throw new AppError('Sale not found.');
     if (head.gross === null) return 'draft';
     if (head.fingerprint !== null) return 'posted';
@@ -2136,7 +2508,7 @@ export class AppRuntime {
     )
       return 'posted';
     const [origin] = (
-      await this.db.query(
+      await db.query(
         `SELECT ${q(snake(WORKBOOK_LOOKUP))} AS lookup,
         ${q(snake(WORKBOOK_SOURCE_DIGEST))} AS digest,
         ${q(snake(WORKBOOK_SOURCE_SHEET))} AS sheet,

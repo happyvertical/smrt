@@ -288,6 +288,42 @@ export const M = defineMessages({
   'app_shell.transaction_detail.open_purchase_order':
     'Open printable purchase order',
   'app_shell.transaction_detail.open_order': 'Open printable order',
+  'app_shell.legacy_number.title': 'Review legacy document number',
+  'app_shell.legacy_number.reference': 'Legacy reference',
+  'app_shell.legacy_number.source_date': 'Source date',
+  'app_shell.legacy_number.series': 'Official series',
+  'app_shell.legacy_number.invoice': 'Invoice',
+  'app_shell.legacy_number.purchase_order': 'Purchase order',
+  'app_shell.legacy_number.official_number': 'Official number',
+  'app_shell.legacy_number.reserve_note':
+    'Reserving this number adds it to the official series. The imported document stays unchanged.',
+  'app_shell.legacy_number.reserve': 'Reserve official number',
+  'app_shell.legacy_number.keep': 'Keep as legacy reference',
+  'app_shell.legacy_number.pattern_conflict':
+    'This reference does not match the current numbering pattern.',
+  'app_shell.legacy_number.number_conflict':
+    'This number is already reserved in the official series.',
+  'app_shell.legacy_number.source_conflict':
+    'This record already has a reservation in the official series.',
+  'app_shell.legacy_number.changed':
+    'The record or numbering settings changed. Review the current details before trying again.',
+  'app_shell.legacy_number.invalid':
+    'The confirmation could not be read. Reload the page and try again.',
+  'app_shell.transaction_issue.invoice': 'Issue invoice',
+  'app_shell.transaction_issue.purchase_order': 'Issue purchase order',
+  'app_shell.transaction_issue.back': 'Back to the draft',
+  'app_shell.transaction_issue.explanation':
+    'Issuing assigns the official number and preserves a copy of the document. It does not send the document or record a payment.',
+  'app_shell.transaction_issue.manual_number':
+    'Official number override (optional)',
+  'app_shell.transaction_issue.missing_details':
+    'Confirm the business and counterparty details, line amounts and tax before issuing.',
+  'app_shell.transaction_issue.settings': 'Business settings',
+  'app_shell.transaction_issue.unavailable': 'This draft cannot be issued.',
+  'app_shell.transaction_issue.invalid':
+    'The issuance request was incomplete. Reload the draft and try again.',
+  'app_shell.transaction_issue.retry':
+    'The document could not be issued. Review the current draft, settings and any official number, then try again.',
   'app_shell.transaction_detail.prepare_invoice': 'Prepare invoice',
   'app_shell.workbook_sales.title': 'Sales and inventory',
   'app_shell.workbook_sales.summary':

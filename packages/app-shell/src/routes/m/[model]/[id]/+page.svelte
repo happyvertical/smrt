@@ -31,6 +31,7 @@ const posting = $derived(description?.salePosting);
 const showSaleStatus = $derived(posting?.sale.model === data.model);
 const locked = $derived(
   data.saleLocked ||
+    data.documentLocked ||
     transaction?.postingState === 'posted' ||
     transaction?.postingState === 'historical',
 );
@@ -39,6 +40,27 @@ const canPost = $derived(
     !locked &&
     description?.mode === 'live' &&
     !description.staff,
+);
+const canIssue = $derived(
+  description?.mode === 'live' &&
+    !description.staff &&
+    !locked &&
+    (transaction?.kind === 'invoice' ||
+      transaction?.kind === 'purchase-order') &&
+    transaction.header.status?.toLowerCase() === 'draft',
+);
+const canReviewLegacyNumber = $derived(
+  description?.mode === 'live' &&
+    !description.staff &&
+    !transaction?.issued &&
+    (transaction?.kind === 'invoice' ||
+      transaction?.kind === 'purchase-order') &&
+    Boolean(
+      transaction.header.reference &&
+        transaction.header.date &&
+        transaction.header.status,
+    ) &&
+    transaction.header.status?.toLowerCase() !== 'draft',
 );
 const lineRelation = $derived(
   transaction?.lineRelationKey && description
@@ -126,6 +148,18 @@ async function postSavedSale() {
           <a class="smrt-app-shell__btn" href="{recordHref}/print?draft=invoice" data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
         {/if}
       {/if}
+      {#if canIssue}
+        <a class="smrt-app-shell__btn" href="{recordHref}/issue" data-sveltekit-reload>
+          {t(transaction?.kind === 'invoice'
+            ? M['app_shell.transaction_issue.invoice']
+            : M['app_shell.transaction_issue.purchase_order'])}
+        </a>
+      {/if}
+      {#if canReviewLegacyNumber}
+        <a class="smrt-app-shell__btn" href="{recordHref}/legacy-number" data-sveltekit-reload>
+          {t(M['app_shell.legacy_number.title'])}
+        </a>
+      {/if}
       {#if canPost}{@render postSale()}{/if}
     {/snippet}
     {#snippet transactionDetails()}
@@ -134,7 +168,7 @@ async function postSavedSale() {
           {transaction}
           {modelLabel}
           {addLineHref}
-          actions={canPrint || canPost ? transactionActions : undefined}
+          actions={canPrint || canPost || canIssue || canReviewLegacyNumber ? transactionActions : undefined}
         />
         {#if problem}
           <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>

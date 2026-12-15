@@ -92,17 +92,18 @@ describe.each(backends)('document ledger on %s', (backend) => {
   const schema = `document_issue_${randomUUID().replaceAll('-', '')}`;
 
   const transaction = <T>(
-    setup: (
-      tx: Parameters<Parameters<DatabaseInterface['transaction']>[0]>[0],
-    ) => Promise<T>,
+    setup: (tx: DatabaseInterface) => Promise<T>,
     connection = db,
     targetSchema = schema,
-  ) =>
-    connection.transaction(async (tx) => {
+  ) => {
+    if (!connection.transaction)
+      throw new Error('Expected database transaction support.');
+    return connection.transaction(async (tx) => {
       if (backend === 'postgres')
         await tx.query(`SET LOCAL search_path TO "${targetSchema}"`);
       return setup(tx);
     });
+  };
 
   beforeAll(async () => {
     if (backend === 'sqlite') {

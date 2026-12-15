@@ -331,6 +331,39 @@ export interface DocumentRecord {
 }
 
 /** Read-only indicator for an already authorized record. */
+export async function listLockedDocumentRecords(
+  db: DocumentDatabase,
+  scope: DocumentScope,
+  model: string,
+  ids: readonly string[],
+): Promise<string[]> {
+  assertDocumentScope(scope);
+  assertDocumentKey(model);
+  if (ids.length > 500)
+    throw new EngineError('Select at most 500 document records.');
+  if (!ids.length) return [];
+  ids.forEach(assertDocumentKey);
+  const placeholders = ids.map(() => '?').join(', ');
+  const { rows } = await db.query(
+    `SELECT record_id AS id FROM _app_document_reservations
+     WHERE tenant_id = ? AND app_id = ? AND model_name = ? AND record_id IN (${placeholders})
+     UNION
+     SELECT line_id AS id FROM _app_document_issued_lines
+     WHERE tenant_id = ? AND app_id = ? AND line_model = ? AND line_id IN (${placeholders})`,
+    [
+      scope.tenantId,
+      scope.appId,
+      model,
+      ...ids,
+      scope.tenantId,
+      scope.appId,
+      model,
+      ...ids,
+    ],
+  );
+  return rows.map(({ id }) => String(id));
+}
+
 export async function isDocumentRecordLocked(
   db: DocumentDatabase,
   scope: DocumentScope,

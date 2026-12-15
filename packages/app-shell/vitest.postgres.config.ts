@@ -25,6 +25,7 @@ export const POSTGRES_SUITES = [
   'src/lib/server/migrate-schema.postgres.test.ts',
   'src/engine/postgres-feed-stream.test.ts',
   'src/engine/document-issuance.test.ts',
+  'src/engine/runtime-document-workflow.test.ts',
 ];
 
 const baseTest = (base as { test?: Record<string, unknown> }).test ?? {};

@@ -1,13 +1,12 @@
-import type { AppDefinition, FieldDef } from '../../engine/definition.ts';
 import { EngineError } from '../../engine/errors.ts';
 import type { AppHost } from '../../engine/host.ts';
 import { slugFor } from '../../engine/permissions.ts';
 import { type EnginePrincipal, holds } from '../../engine/principal.ts';
 import { MAX_SALE_LINES } from '../../engine/sale-posting.ts';
 import {
+  loadTransactionReferences,
   projectTransactionDocument,
   type TransactionDocument,
-  type TransactionReferenceRows,
   transactionBindingFor,
   transactionReferenceCandidates,
   transactionSegment,
@@ -16,54 +15,15 @@ import { modelHref } from '../ui/menu.ts';
 import { type AuthenticatedCaller, principalOfCaller } from './http.ts';
 
 const MAX_DOCUMENT_LINES = 500;
-type TransactionReader = Pick<
-  AppHost,
-  'def' | 'get' | 'listByIds' | 'listRelatedExact' | 'getSalePostingState'
->;
+type TransactionReader = Partial<Pick<AppHost, 'documentRecordState'>> &
+  Pick<
+    AppHost,
+    'def' | 'get' | 'listByIds' | 'listRelatedExact' | 'getSalePostingState'
+  >;
 
 function recordHref(model: string, id: string) {
   if (transactionSegment(model) && transactionSegment(id))
     return `${modelHref(model)}/${encodeURIComponent(id)}`;
-}
-
-async function readReferences(
-  host: TransactionReader,
-  principal: EnginePrincipal,
-  def: AppDefinition,
-  candidates: { field?: FieldDef; values: unknown[] }[],
-): Promise<TransactionReferenceRows> {
-  const targets = new Map<string, Set<string>>();
-  for (const { field, values } of candidates) {
-    if (field?.type !== 'reference' || !field.ref) continue;
-    const model = field.ref;
-    if (
-      !Object.hasOwn(def.models, model) ||
-      !holds(principal, slugFor(def, model, 'get'))
-    )
-      continue;
-    const ids = targets.get(model) ?? new Set<string>();
-    for (const value of values) if (transactionSegment(value)) ids.add(value);
-    if (ids.size) targets.set(model, ids);
-  }
-  return new Map(
-    await Promise.all(
-      [...targets].map(async ([model, ids]) => {
-        const rows = await host
-          .listByIds(principal, model, [...ids])
-          .catch(() => []);
-        return [
-          model,
-          new Map(
-            rows.flatMap((row) =>
-              typeof row.id === 'string' && ids.has(row.id)
-                ? [[row.id, row] as const]
-                : [],
-            ),
-          ),
-        ] as const;
-      }),
-    ),
-  );
 }
 
 async function readHeader(
@@ -97,6 +57,12 @@ export async function readTransactionDocument(
   const principal = await principalOfCaller(caller, def);
   const row = await readHeader(host, principal, model, id);
   if (row?.id !== id) return null;
+  const state =
+    (binding.kind === 'invoice' || binding.kind === 'purchase-order') &&
+    host.documentRecordState
+      ? await host.documentRecordState(principal, model, id)
+      : undefined;
+  if (state?.issued) return state.document;
 
   const protectedSale = def.salePosting?.sale.model === model;
   const [related, postingState] = await Promise.all([
@@ -114,11 +80,13 @@ export async function readTransactionDocument(
       : undefined,
   ]);
 
-  const references = await readReferences(
-    host,
-    principal,
-    def,
+  const references = await loadTransactionReferences(
     transactionReferenceCandidates(def, binding, row, related),
+    async (target, ids) =>
+      Object.hasOwn(def.models, target) &&
+      holds(principal, slugFor(def, target, 'get'))
+        ? await host.listByIds(principal, target, ids).catch(() => [])
+        : [],
   );
   if (host.def !== def) return null;
   return projectTransactionDocument({
@@ -130,5 +98,6 @@ export async function readTransactionDocument(
     references,
     postingState,
     recordHref,
+    counterpartyFallback: state?.buyer,
   });
 }

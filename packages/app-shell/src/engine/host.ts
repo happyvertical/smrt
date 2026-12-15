@@ -33,6 +33,12 @@ import {
 } from './commands.ts';
 import { assertLoadBounds, type LoadPreview } from './data-migrations.ts';
 import {
+  assertDocumentIssuancePreserved,
+  type DocumentDatabase,
+  documentIssuanceState,
+  documentLedgerPresent,
+} from './db/document-issuance.ts';
+import {
   type AppClaim,
   acquireAppOwnership,
   assertDatabaseConfig,
@@ -47,6 +53,7 @@ import {
   sideSchemaName,
   withSchemaAdmin,
 } from './db/index.ts';
+import { scopeDatabase } from './db/postgres.ts';
 import {
   acquireOwnership,
   awaitFenceHolders,
@@ -94,6 +101,7 @@ import {
   rewriteExpression,
   rewriteReports,
 } from './dependents.ts';
+import type { IssuedDocumentSnapshot } from './document-issuance.ts';
 import {
   checkDraftPath,
   type DraftMarker,
@@ -167,6 +175,13 @@ import {
   type ReportOptions,
   titleField,
 } from './reports.ts';
+import type {
+  DocumentIssueInput,
+  DocumentIssueReview,
+  OfficialNumberAdoption,
+  OfficialNumberReview,
+  RuntimeDocumentRecordState,
+} from './runtime-document-operations.ts';
 import type { SalePostingResult, SalePostingState } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
@@ -174,6 +189,11 @@ import {
   clearTransactionViewDisabled,
   renameTransactionField,
 } from './transaction-document.ts';
+import type {
+  CreateInvoiceDraftRequest,
+  InvoiceDraftDescription,
+  InvoiceDraftSelection,
+} from './transaction-drafts.ts';
 import {
   assertWorkbookSalesAppend,
   type WorkbookSalesAppend,
@@ -2754,6 +2774,11 @@ export class AppHost extends EventEmitter {
       definition,
     };
     if (includeRecords) {
+      if (await this.callApp<boolean>('hasOfficialHistory'))
+        throw new EngineError(
+          'Use an app backup to keep issued documents and their numbering together.',
+          'refused',
+        );
       const sale = this.def.salePosting?.sale;
       if (
         sale &&
@@ -3332,6 +3357,9 @@ export class AppHost extends EventEmitter {
           },
         });
       await this.drainInflight();
+      const officialHistory = await this.callApp<string | null>(
+        'officialHistoryState',
+      );
       const side = schemaOf(this.sideDatabase('n'));
       const aside = schemaOf(this.sideDatabase('o'));
       const kept = await this.callApp<string>(
@@ -3339,9 +3367,21 @@ export class AppHost extends EventEmitter {
         'migrate-before-restore',
       );
       try {
-        await withSchemaAdmin(this.database, (db) =>
-          restoreDump(db, file, side, this.ownerBase()),
-        );
+        await withSchemaAdmin(this.database, async (db) => {
+          await restoreDump(db, file, side, this.ownerBase());
+          if (!officialHistory) return;
+          const restored = scopeDatabase(
+            db,
+            side,
+          ) as unknown as DocumentDatabase;
+          const replacement = (await documentLedgerPresent(
+            restored,
+            'postgres',
+          ))
+            ? await documentIssuanceState(restored)
+            : '';
+          assertDocumentIssuancePreserved(officialHistory, replacement);
+        });
         let swapped = false;
         // #5470: the swap and a compare of the store's pointer are one
         // transaction (the version is unchanged by a restore): a host that
@@ -3542,6 +3582,16 @@ export class AppHost extends EventEmitter {
       )
         throw new PermissionDeniedError(
           'permission denied: app version changed before operation ran',
+        );
+      if (
+        (op === 'createInvoiceDraft' ||
+          op === 'issueDocument' ||
+          op === 'adoptOfficialDocumentNumber') &&
+        (this.frozenNow || this.draft)
+      )
+        throw new EngineError(
+          'Apply or discard waiting changes before saving or issuing a document.',
+          'refused',
         );
       if (op === 'postSale' && (this.frozenNow || this.draft))
         throw new EngineError(
@@ -4550,6 +4600,112 @@ export class AppHost extends EventEmitter {
     );
     this.emit('records', { model });
     return r;
+  }
+
+  describeInvoiceDraft(
+    principal: EnginePrincipal,
+    input: InvoiceDraftSelection,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<InvoiceDraftDescription>(
+      principal,
+      'describeInvoiceDraft',
+      input,
+    );
+  }
+
+  async createInvoiceDraft(
+    principal: EnginePrincipal,
+    input: CreateInvoiceDraftRequest,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const saved = await this.onApp<{ model: string; id: string }>(
+      principal,
+      'createInvoiceDraft',
+      input,
+    );
+    this.emit('records', { model: saved.model });
+    const binding = this.def.transactions?.find(
+      ({ model }) => model === saved.model,
+    );
+    if (binding) this.emit('records', { model: binding.lines.model });
+    return saved;
+  }
+
+  prepareDocumentIssue(principal: EnginePrincipal, model: string, id: string) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<DocumentIssueReview | null>(
+      principal,
+      'prepareDocumentIssue',
+      model,
+      id,
+    );
+  }
+
+  async issueDocument(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    input: DocumentIssueInput,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const result = await this.onApp<IssuedDocumentSnapshot>(
+      principal,
+      'issueDocument',
+      model,
+      id,
+      input,
+    );
+    this.emit('records', { model });
+    this.emit('records', { model: result.lineModel });
+    return result;
+  }
+
+  previewOfficialDocumentNumber(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<OfficialNumberReview | null>(
+      principal,
+      'previewOfficialDocumentNumber',
+      model,
+      id,
+    );
+  }
+
+  adoptOfficialDocumentNumber(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    input: OfficialNumberAdoption,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<string>(
+      principal,
+      'adoptOfficialDocumentNumber',
+      model,
+      id,
+      input,
+    );
+  }
+
+  lockedDocumentRecords(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<string[]>(principal, 'lockedDocumentRecords', model, ids);
+  }
+
+  documentRecordState(principal: EnginePrincipal, model: string, id: string) {
+    return this.onApp<RuntimeDocumentRecordState>(
+      principal,
+      'documentRecordState',
+      model,
+      id,
+    );
   }
 
   getSalePostingState(principal: EnginePrincipal, model: string, id: string) {

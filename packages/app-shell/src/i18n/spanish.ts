@@ -308,6 +308,43 @@ export const spanishMessages = {
   'app_shell.transaction_detail.open_purchase_order':
     'Abrir orden de compra imprimible',
   'app_shell.transaction_detail.open_order': 'Abrir pedido imprimible',
+  'app_shell.legacy_number.title': 'Revisar la referencia histórica',
+  'app_shell.legacy_number.reference': 'Referencia histórica',
+  'app_shell.legacy_number.source_date': 'Fecha de origen',
+  'app_shell.legacy_number.series': 'Serie oficial',
+  'app_shell.legacy_number.invoice': 'Factura',
+  'app_shell.legacy_number.purchase_order': 'Orden de compra',
+  'app_shell.legacy_number.official_number': 'Número oficial',
+  'app_shell.legacy_number.reserve_note':
+    'Al reservar este número, se añade a la serie oficial. El documento importado no cambia.',
+  'app_shell.legacy_number.reserve': 'Reservar número oficial',
+  'app_shell.legacy_number.keep': 'Conservar como referencia histórica',
+  'app_shell.legacy_number.pattern_conflict':
+    'Esta referencia no coincide con el formato de numeración actual.',
+  'app_shell.legacy_number.number_conflict':
+    'Este número ya está reservado en la serie oficial.',
+  'app_shell.legacy_number.source_conflict':
+    'Este registro ya tiene una reserva en la serie oficial.',
+  'app_shell.legacy_number.changed':
+    'El registro o la configuración de numeración cambió. Revisa los datos actuales antes de volver a intentarlo.',
+  'app_shell.legacy_number.invalid':
+    'No se pudo leer la confirmación. Recarga la página y vuelve a intentarlo.',
+  'app_shell.transaction_issue.invoice': 'Emitir factura',
+  'app_shell.transaction_issue.purchase_order': 'Emitir orden de compra',
+  'app_shell.transaction_issue.back': 'Volver al borrador',
+  'app_shell.transaction_issue.explanation':
+    'Al emitir el documento, se asigna el número oficial y se conserva una copia. No se envía el documento ni se registra ningún pago.',
+  'app_shell.transaction_issue.manual_number':
+    'Número oficial alternativo (opcional)',
+  'app_shell.transaction_issue.missing_details':
+    'Confirma los datos de la empresa y de la contraparte, los importes de las líneas y el impuesto antes de emitir el documento.',
+  'app_shell.transaction_issue.settings': 'Configuración de la empresa',
+  'app_shell.transaction_issue.unavailable':
+    'No se puede emitir este borrador.',
+  'app_shell.transaction_issue.invalid':
+    'La solicitud de emisión está incompleta. Vuelve a cargar el borrador e inténtalo de nuevo.',
+  'app_shell.transaction_issue.retry':
+    'No se pudo emitir el documento. Revisa el borrador, la configuración y el número oficial, y vuelve a intentarlo.',
   'app_shell.transaction_detail.prepare_invoice': 'Preparar factura',
   'app_shell.workbook_sales.title': 'Ventas e inventario',
   'app_shell.workbook_sales.summary':
