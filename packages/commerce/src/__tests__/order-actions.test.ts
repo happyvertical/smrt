@@ -32,6 +32,7 @@ import {
   FulfillmentStatus,
   FulfillmentType,
 } from '../types/index.js';
+import { findOldMoneySchema } from '../upgrade/detect.js';
 import {
   seedV2Tenant,
   tenantIt,
@@ -40,6 +41,7 @@ import {
 } from './helpers/v2-tenant.js';
 
 const it = tenantIt();
+const databaseType = process.env.SMRT_TEST_PGLITE === '1' ? 'pglite' : 'sqlite';
 const principal = { tenantId: V2_TENANT, actorId: 'test-clerk' };
 const effectiveAt = '2026-12-14T15:00:00.000Z';
 
@@ -47,7 +49,7 @@ describe('Commerce order actions', () => {
   let db: DatabaseInterface;
   useTenancy();
   beforeEach(async () => {
-    db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    db = await getTestDatabase({ type: databaseType, url: ':memory:' });
     await seedV2Tenant(db, V2_TENANT, { percent: null });
   });
   afterEach(async () => {
@@ -108,6 +110,16 @@ describe('Commerce order actions', () => {
       ).get({ id: contractId }, { cache: false })
     )?.status;
   }
+
+  it('finds legacy money storage on the active SQL dialect', async () => {
+    expect(await findOldMoneySchema(db)).toEqual([]);
+    await db.query(
+      'ALTER TABLE contract_line_items ADD COLUMN legacy_amount INTEGER',
+    );
+    expect(await findOldMoneySchema(db)).toEqual([
+      'contract_line_items.legacy_amount',
+    ]);
+  });
 
   it('posts a real Order once and freezes its priced lines and evidence', async () => {
     const { contractId, order, line } = await orderWithLine('sale', 3);

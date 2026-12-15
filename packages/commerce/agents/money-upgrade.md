@@ -23,10 +23,11 @@ and names the upgrade command. The operator steps are in the CLI guide,
   current model never writes either, so these stay detectable after `db:migrate --drop-columns`
   removed the old columns. This refuses that tenant only.
 
-`assertCommerceMoneySchemaCurrent(db)` checks the schema.
+`assertCommerceMoneySchemaCurrent(db)` checks the schema. PostgreSQL and
+embedded PGlite use the PostgreSQL catalog for old columns and tables.
 `assertTenantMoneyCurrent(db, tenantId)` checks the schema, then the tenant.
-On PostgreSQL every cross-tenant scan runs on a connection of its own (opened
-from the database URL), in a transaction that raises `smrt.system_context`,
+On a PostgreSQL server each cross-tenant scan runs on a separate connection
+opened from the database URL, in a transaction that raises `smrt.system_context`,
 so the caller's connection and row policies are never touched; concurrent
 checks for one database and tenant share a single scan. Both cache a passing
 result per database (keyed by its connection URL, so
