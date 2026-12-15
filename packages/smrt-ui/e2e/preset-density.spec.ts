@@ -5,6 +5,9 @@ const controls = '[data-default-controls] > [data-smrt-component]';
 
 for (const preset of availablePresets) {
   test(`${preset} sizes default actions and fields together`, async ({ page }) => {
+    expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(
+      true,
+    );
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const density of ['comfortable', 'compact', 'touch']) {
@@ -57,10 +60,31 @@ for (const preset of availablePresets) {
 
 for (const { width, hasTouch } of [
   { width: 390, hasTouch: false },
+  { width: 390, hasTouch: true },
   { width: 1440, hasTouch: true },
 ]) {
-  test.describe(`compact targets at ${width}px with ${hasTouch ? 'coarse' : 'fine'} pointer`, () => {
+  test.describe(`targets at ${width}px with ${hasTouch ? 'coarse' : 'fine'} pointer`, () => {
     test.use({ viewport: { width, height: 900 }, hasTouch });
+
+    if (hasTouch) {
+      for (const preset of availablePresets) {
+        test(`${preset} comfortable controls are at least 44px tall`, async ({ page }) => {
+          for (const delivery of ['', '&inline']) {
+            await page.goto(
+              `/e2e/density-responsive.html?surface=preset&preset=${preset}&density=comfortable${delivery}`,
+            );
+            expect(
+              await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+            ).toBe(true);
+            const targets = page.locator(controls);
+            await expect(targets).toHaveCount(4);
+            for (const target of await targets.all()) {
+              expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+            }
+          }
+        });
+      }
+    }
 
     test('sizes compact controls for the pointer type', async ({ page }) => {
       await page.goto(

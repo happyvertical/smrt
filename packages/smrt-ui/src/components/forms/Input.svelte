@@ -235,7 +235,10 @@ export function getElement(): HTMLInputElement | null {
   }
   @media (pointer: coarse) {
     .smrt-input__root {
-      --smrt-input-responsive-min: var(--smrt-compact-control-target-min);
+      --smrt-input-responsive-min: max(
+        var(--smrt-coarse-control-target-min),
+        var(--smrt-compact-control-target-min)
+      );
     }
   }
   .smrt-input__root[data-density='touch'] {

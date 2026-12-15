@@ -1212,10 +1212,11 @@ to 75% of the selected size. Shell header, rail and sidebar defaults are
 2.75rem, 3.25rem and 14rem respectively.
 
 Default Button, Input and Select share the same size and line-height tokens in
-every density. Coarse pointers retain a 44px minimum for compact Button, Input,
-Select and shell navigation items. The touch density keeps the 48px target, and
-Input and Select keep their mobile font-size floor. Virtualized tables size
-rows and scroll spacers from the caller's `virtualization.rowHeight`.
+every density. Coarse pointers get a 44px minimum for Button, Input and Select
+in comfortable and compact density, and for shell navigation items in compact
+density. The touch density keeps the 48px target, and Input and Select keep their
+mobile font-size floor. Virtualized tables size rows and scroll spacers from the
+caller's `virtualization.rowHeight`.
 
 Static delivery selects the generated rule when `data-theme` and
 `data-density="compact"` are on the same element. Set `density` on the

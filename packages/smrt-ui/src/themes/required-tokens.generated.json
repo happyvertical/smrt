@@ -9,6 +9,7 @@
     "--smrt-chrome-rim",
     "--smrt-chrome-sidebar-backdrop-filter",
     "--smrt-chrome-sidebar-fill",
+    "--smrt-coarse-control-target-min",
     "--smrt-color-background",
     "--smrt-color-error",
     "--smrt-color-error-container",

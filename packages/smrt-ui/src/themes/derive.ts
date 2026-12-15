@@ -292,6 +292,7 @@ export function generateBaselineVariables(
     [`${prefix}-control-weight`]: controls.weight,
     [`${prefix}-control-border`]: controls.border,
     [`${prefix}-control-padding-scale`]: '1',
+    [`${prefix}-coarse-control-target-min`]: '2.75rem',
     [`${prefix}-compact-control-target-min`]: '0px',
     // Neutral table and shell geometry; components may consume these defaults
     // without knowing which density/preset selected them.

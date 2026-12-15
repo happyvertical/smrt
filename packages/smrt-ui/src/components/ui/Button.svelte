@@ -218,7 +218,10 @@ function handleClick(event: MouseEvent) {
   }
   @media (pointer: coarse) {
     .smrt-button__root {
-      --smrt-button-responsive-min: var(--smrt-compact-control-target-min);
+      --smrt-button-responsive-min: max(
+        var(--smrt-coarse-control-target-min),
+        var(--smrt-compact-control-target-min)
+      );
     }
   }
   .smrt-button__root[data-density='touch'] {

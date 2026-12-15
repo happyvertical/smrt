@@ -168,7 +168,10 @@ export function getElement(): HTMLSelectElement | null {
   }
   @media (pointer: coarse) {
     .smrt-select__root {
-      --smrt-select-responsive-min: var(--smrt-compact-control-target-min);
+      --smrt-select-responsive-min: max(
+        var(--smrt-coarse-control-target-min),
+        var(--smrt-compact-control-target-min)
+      );
     }
   }
   .smrt-select__root[data-density='touch'] {

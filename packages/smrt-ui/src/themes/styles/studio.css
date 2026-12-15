@@ -294,6 +294,7 @@
   --smrt-control-weight: 500;
   --smrt-control-border: var(--smrt-hairline-strong);
   --smrt-control-padding-scale: 1;
+  --smrt-coarse-control-target-min: 2.75rem;
   --smrt-compact-control-target-min: 0px;
   --smrt-card-padding-scale: 1;
   --smrt-nav-item-size: 2.25rem;
@@ -610,6 +611,7 @@
   --smrt-control-weight: 500;
   --smrt-control-border: var(--smrt-hairline-strong);
   --smrt-control-padding-scale: 1;
+  --smrt-coarse-control-target-min: 2.75rem;
   --smrt-compact-control-target-min: 0px;
   --smrt-card-padding-scale: 1;
   --smrt-nav-item-size: 2.25rem;
