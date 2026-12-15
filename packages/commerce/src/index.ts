@@ -441,6 +441,11 @@ export {
 } from './money.js';
 export * from './observed-purchase-price.js';
 export * from './order-actions.js';
+export {
+  type CommerceStockLocationValidator,
+  normalizeCommerceStockBindingSettings,
+  validateCommerceStockBindingSettings,
+} from './order-stock-binding.js';
 export { commerceStockForms } from './order-stock-forms.js';
 export * from './order-stock-recipes.js';
 export * from './order-stock-surface.js';
@@ -513,6 +518,7 @@ export {
 export {
   AgreementsRecipe,
   CustomersRecipe,
+  commerceStockProtectedModelIds,
   commerceStockRelationshipRegistrations,
   EstimatesRecipe,
   FulfillmentRecipe,

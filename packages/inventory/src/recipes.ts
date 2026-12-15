@@ -103,3 +103,23 @@ export class StockRecipe extends SmrtRecipe {
     },
   } as const;
 }
+
+/** Inventory evidence exposed for reads while the native stock policies are active. */
+export const inventoryStockProtectedModelIds = [
+  '@happyvertical/smrt-inventory:StockLevel',
+  '@happyvertical/smrt-inventory:StockMovement',
+  '@happyvertical/smrt-inventory:StockOperationReceipt',
+] as const;
+
+/** Additional internal storage required by StockService. */
+export const inventoryStockActivationModelIds = [
+  '@happyvertical/smrt-inventory:StockOperationReceipt',
+  '@happyvertical/smrt-inventory:Lot',
+  '@happyvertical/smrt-inventory:LotStockLevel',
+] as const;
+
+/** First-use write that an owner can approve separately from stock posting. */
+export const inventoryStockSetupOperation = {
+  recipeId: StockRecipe.id,
+  operation: StockRecipe.relationships.offers[0].operations.setupLocation,
+} as const;

@@ -87,7 +87,12 @@ export {
   type StockMovementOptions,
   StockOperationReceipt,
 } from './models/index.js';
-export { StockRecipe } from './recipes.js';
+export {
+  inventoryStockActivationModelIds,
+  inventoryStockProtectedModelIds,
+  inventoryStockSetupOperation,
+  StockRecipe,
+} from './recipes.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Services and dispatch-bus hook helpers (opt-in)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -130,6 +135,7 @@ export {
   type TraceNode,
   type TraceOptions,
 } from './services/index.js';
+export { isActiveInventoryStockLocation } from './stock/binding-target.js';
 export { inventoryStockForms } from './stock/forms.js';
 export {
   INVENTORY_STOCK_OPERATIONS,

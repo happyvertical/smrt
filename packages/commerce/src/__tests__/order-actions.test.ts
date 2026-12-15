@@ -5,7 +5,9 @@ import {
   SkuCollection,
 } from '@happyvertical/smrt-products/collections';
 import { withTenant } from '@happyvertical/smrt-tenancy';
+import { isTransactionHandle } from '@happyvertical/sql/query';
 import { afterEach, beforeEach, describe, expect } from 'vitest';
+import { deterministicId } from '../billing/units.js';
 import { ContractCollection } from '../collections/ContractCollection.js';
 import { ContractLineItemCollection } from '../collections/ContractLineItemCollection.js';
 import { CustomerCollection } from '../collections/CustomerCollection.js';
@@ -19,6 +21,11 @@ import {
   postSale,
   receivePurchaseOrderLine,
 } from '../order-actions.js';
+import {
+  type CommerceStockLocationValidator,
+  normalizeCommerceStockBindingSettings,
+  validateCommerceStockBindingSettings,
+} from '../order-stock-binding.js';
 import {
   acceptWarehouseSale,
   type CommerceRecipeStockMovement,
@@ -874,6 +881,163 @@ describe('Commerce order actions', () => {
       before.map((count) => count + 1),
     );
     expect(effects).toEqual([]);
+  });
+
+  it('validates installed stock binding targets without changing approved identity or unit order', async () => {
+    const item = await orderWithLine('sale');
+    const settings = {
+      id: 'ignored-legacy-settings-id',
+      locationId: 'approved-dock',
+      skuUnits: { [item.line.skuId]: 'kg' },
+    };
+    const binding = normalizeCommerceStockBindingSettings(settings);
+    expect(binding).toEqual({
+      id: 'stock-market-v1',
+      locationId: 'approved-dock',
+      skuUnits: { [item.line.skuId]: 'kg' },
+    });
+    expect(
+      normalizeCommerceStockBindingSettings({
+        ...settings,
+        locationId: ' padded ',
+      }),
+    ).toBeNull();
+
+    const products = await ProductCollection.create({ db });
+    const product = await products.get({ id: item.line.productId });
+    if (!product) throw new Error('Product fixture was not persisted');
+    product.inStock = false;
+    await product.save();
+
+    const validateLocation: CommerceStockLocationValidator = (target) =>
+      target.tenantId === principal.tenantId &&
+      target.locationId === 'approved-dock';
+    const target = {
+      database: db,
+      tenantId: principal.tenantId,
+      settings,
+      validateLocation,
+    };
+    expect(await validateCommerceStockBindingSettings(target)).toBe(true);
+    expect(
+      await validateCommerceStockBindingSettings({
+        ...target,
+        settings: { ...settings, locationId: 'unavailable-dock' },
+      }),
+    ).toBe(false);
+
+    const skus = await SkuCollection.create({ db });
+    const wrongTenant = crypto.randomUUID();
+    const foreignProduct = await withTenant(
+      { tenantId: wrongTenant },
+      async () =>
+        (await ProductCollection.create({ db })).create({
+          name: 'Other tenant product',
+        }),
+    );
+    if (!foreignProduct.id)
+      throw new Error('Foreign product fixture was not persisted');
+    const detached = await skus.create({
+      code: crypto.randomUUID(),
+      productId: foreignProduct.id,
+    });
+    expect(
+      await validateCommerceStockBindingSettings({
+        ...target,
+        settings: { ...settings, skuUnits: { [detached.id ?? '']: 'kg' } },
+      }),
+    ).toBe(false);
+  });
+
+  it('rechecks provider and catalog targets in its transaction while retaining matching draft intent', async () => {
+    const { order, line } = await orderWithLine('sale');
+    if (!(order instanceof Order))
+      throw new Error('Sale fixture was not persisted');
+    const binding = normalizeCommerceStockBindingSettings({
+      locationId: 'approved-dock',
+      skuUnits: { [line.skuId]: 'kg' },
+    });
+    if (!binding) throw new Error('Valid stock setting failed to load');
+
+    let loaded: DatabaseInterface | undefined;
+    let available = true;
+    const definition = commerceStockRecipeSurface(
+      'commerce.market-stock',
+      async (_context, transaction) => {
+        loaded = transaction;
+        return binding;
+      },
+      ({ database, tenantId, locationId }) => {
+        expect(database).toBe(loaded);
+        expect(isTransactionHandle(database)).toBe(true);
+        expect({ tenantId, locationId }).toEqual({
+          tenantId: principal.tenantId,
+          locationId: binding.locationId,
+        });
+        return available;
+      },
+    );
+    const surface = await definition.create(
+      {
+        database: async () => db,
+        secretMasterKey: async () => null,
+        transaction: <T>(
+          run: (scope: CommerceRecipeStockScope) => Promise<T>,
+        ) =>
+          stockTransaction(run, async () => {
+            throw new Error('Draft cannot invoke stock');
+          }),
+      },
+      {
+        permit: ({ operation }) =>
+          operation.permission === 'commerce.stock.create-draft-order',
+      },
+    );
+    const context = {
+      tenantId: principal.tenantId,
+      actor: { type: 'user' as const, id: principal.actorId },
+    };
+    const input = {
+      customerId: order.customerId,
+      currency: 'CAD',
+      effectiveAt,
+      operationId: 'validated-binding-draft',
+      lines: [{ skuId: line.skuId, quantity: 1, unitPrice: 50 }],
+    };
+    const receipt = await surface.invoke('createDraftOrder', context, input);
+    expect(receipt).toMatchObject({
+      replayed: false,
+      receipt: {
+        compositionKey: await deterministicId([
+          'commerce-order-composition-v1',
+          'market-draft',
+          'stock-market-v1',
+          'approved-dock',
+          JSON.stringify([[line.skuId, 'kg']]),
+        ]),
+      },
+    });
+    expect(await surface.invoke('createDraftOrder', context, input)).toEqual({
+      ...receipt,
+      replayed: true,
+    });
+
+    available = false;
+    await expect(
+      surface.invoke('createDraftOrder', context, input),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    available = true;
+    const skus = await SkuCollection.create({ db });
+    const sku = await skus.get({ id: line.skuId }, { cache: false });
+    if (!sku) throw new Error('SKU fixture was not persisted');
+    sku.active = false;
+    await sku.save();
+    await expect(
+      surface.invoke('createDraftOrder', context, {
+        ...input,
+        operationId: 'inactive-stock-target',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
   });
 
   it('exposes a market recipe operation using the host-approved binding and caller custody', async () => {

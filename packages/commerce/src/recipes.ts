@@ -913,6 +913,19 @@ export class PurchaseStockRecipe extends SmrtRecipe {
   } as const;
 }
 
+/** Lifecycle storage exposed for reads while the native stock policies are active. */
+export const commerceStockProtectedModelIds = [
+  '@happyvertical/smrt-commerce:Order',
+  '@happyvertical/smrt-commerce:PurchaseOrder',
+  '@happyvertical/smrt-commerce:ContractLineItem',
+  '@happyvertical/smrt-commerce:Contract',
+  '@happyvertical/smrt-commerce:SalesContract',
+  '@happyvertical/smrt-commerce:PurchaseContract',
+  '@happyvertical/smrt-commerce:Fulfillment',
+  '@happyvertical/smrt-commerce:FulfillmentLineItem',
+  '@happyvertical/smrt-commerce:CommerceOrderAction',
+] as const;
+
 /** Authored relationship registrations for the package's mounted recipe operations. */
 export const commerceStockRelationshipRegistrations = {
   offers: [

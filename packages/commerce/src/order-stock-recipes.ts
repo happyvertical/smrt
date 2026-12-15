@@ -17,12 +17,12 @@ import {
   shipPostedOrderFulfillment,
 } from './order-actions.js';
 
-/** Saved provider choice and approved location and units for this stock binding. */
-export interface CommerceRecipeStockBinding {
-  id: string;
-  locationId: string;
-  skuUnits: Readonly<Record<string, string>>;
-}
+import {
+  type CommerceRecipeStockBinding,
+  normalizeCommerceRecipeStockBinding,
+} from './order-stock-binding.js';
+
+export type { CommerceRecipeStockBinding } from './order-stock-binding.js';
 
 export type CommerceRecipeStockOperation =
   | 'issue'
@@ -78,30 +78,25 @@ async function recipeContext(
       'invalid',
       'Commerce stock recipes require a trusted database transaction',
     );
-  validateId(binding.id);
-  validateId(binding.locationId);
-  const skuUnits = Object.entries(binding.skuUnits).sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  );
-  if (!skuUnits.length)
+  const normalized = normalizeCommerceRecipeStockBinding(binding);
+  if (!normalized)
     throw new OperationError(
       'invalid',
-      'Commerce stock binding requires approved SKU units',
+      'Commerce stock binding requires valid identities and approved SKU units',
     );
-  for (const [skuId, unit] of skuUnits) {
-    validateId(skuId);
-    validateId(unit);
-  }
+  const skuUnits = Object.entries(normalized.skuUnits).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
   const compositionKey = await deterministicId([
     'commerce-order-composition-v1',
     policy,
-    binding.id,
-    binding.locationId,
+    normalized.id,
+    normalized.locationId,
     JSON.stringify(skuUnits),
   ]);
   return {
     compositionKey,
-    locationId: binding.locationId,
+    locationId: normalized.locationId,
     skuUnits: new Map(skuUnits),
   };
 }

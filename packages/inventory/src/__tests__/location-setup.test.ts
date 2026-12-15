@@ -11,6 +11,7 @@ import { InventoryLocationCollection } from '../collections/InventoryLocationCol
 import { StockLevelCollection } from '../collections/StockLevelCollection.js';
 import { StockMovementCollection } from '../collections/StockMovementCollection.js';
 import { StockRecipe } from '../recipes.js';
+import { isActiveInventoryStockLocation } from '../stock/binding-target.js';
 import { inventoryStockRecipeSurface } from '../stock/surface.js';
 
 const tenantId = '00000000-0000-4000-8000-000000000627';
@@ -72,6 +73,39 @@ describe(`Inventory native location setup on ${databaseType}`, () => {
     });
     expect(resolveActorProfileId).not.toHaveBeenCalled();
   }
+
+  it('validates a binding location only while it is active and owned by the admitted tenant', async () => {
+    const location = await withTenant({ tenantId }, async () => {
+      const locations = await InventoryLocationCollection.create({ db });
+      return locations.create({ code: 'CHECK', name: 'Approved dock' });
+    });
+    const locationId = location.id;
+    if (!locationId) throw new Error('Missing location fixture identity');
+    const target = { database: db, tenantId, locationId };
+    expect(await isActiveInventoryStockLocation(target)).toBe(true);
+    expect(
+      await isActiveInventoryStockLocation({
+        ...target,
+        tenantId: otherTenant,
+      }),
+    ).toBe(false);
+    expect(
+      await withTenant({ tenantId: otherTenant }, () =>
+        isActiveInventoryStockLocation(target),
+      ),
+    ).toBe(false);
+    expect(
+      await isActiveInventoryStockLocation({
+        ...target,
+        locationId: crypto.randomUUID(),
+      }),
+    ).toBe(false);
+    await withTenant({ tenantId }, async () => {
+      location.active = false;
+      await location.save();
+    });
+    expect(await isActiveInventoryStockLocation(target)).toBe(false);
+  });
 
   it('requires a confirmed human owner grant and offers no stock-write authority', async () => {
     const offered = StockRecipe.relationships.offers[0].operations;

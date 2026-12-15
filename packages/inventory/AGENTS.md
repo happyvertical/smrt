@@ -59,6 +59,10 @@ code, or reuses a single active exact-name location. If the current tenant
 has several locations or its sole location has a different name or is
 inactive, choose an authorized existing location in the host instead. The
 host still verifies the selected location when approving a stock binding.
+`isActiveInventoryStockLocation` checks the exact location ID and tenant on
+the supplied executor. Use it when reviewing a binding and again when the
+composed operation executes. The exported stock model lists identify
+protected evidence and the internal storage that StockService needs.
 
 ## LotService — lots and serials (additive, #3459)
 

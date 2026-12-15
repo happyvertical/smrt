@@ -84,3 +84,13 @@ and the creation receipt together. Draft creation has no sibling stock
 operation. Retrying the same intent in the same approved binding and with the
 same actor returns the retained snapshot, even if a product name later changes.
 Changing an accepted request under the same operation ID returns a conflict.
+
+Commerce owns the native stock binding settings reader. Use
+`normalizeCommerceStockBindingSettings` to read the saved location and SKU
+units with their existing binding identity. Review the choices with
+`validateCommerceStockBindingSettings` using the installed stock provider's
+location validator. Pass that validator to `commerceStockRecipeSurface` to
+recheck the selected location and catalog on the command's transaction.
+A valid choice names an active tenant SKU and its current tenant Product.
+SKU units come from the approved settings. Product availability can change
+independently, including when a receipt replenishes an empty product.

@@ -27,6 +27,10 @@ import {
 import { Order, PurchaseOrder } from './models/Contract.js';
 import type { ContractLineItem } from './models/ContractLineItem.js';
 import { MoneyValidationError, numberDecimal } from './money.js';
+import {
+  isCurrentCommerceStockProduct,
+  isCurrentCommerceStockSku,
+} from './order-stock-binding.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import {
   ContractStatus,
@@ -515,13 +519,13 @@ export async function createStockRecipeDraft(
             { id: inputLine.skuId, tenantId },
             { cache: false },
           );
-          if (sku?.tenantId !== tenantId || !sku.active)
+          if (!isCurrentCommerceStockSku(sku, tenantId, inputLine.skuId))
             invalid('The selected SKU is not available in this tenant');
           const product = await products.get(
             { id: sku.productId, tenantId },
             { cache: false },
           );
-          if (product?.tenantId !== tenantId || !product.id)
+          if (!isCurrentCommerceStockProduct(product, tenantId, sku.productId))
             invalid('The selected SKU has no available product in this tenant');
           const line = {
             ...inputLine,

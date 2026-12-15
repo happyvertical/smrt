@@ -20,6 +20,11 @@ import {
   type ShipPostedOrderInput,
 } from './order-actions.js';
 import {
+  type CommerceStockLocationValidator,
+  normalizeCommerceRecipeStockBinding,
+  validateCommerceStockBindingTargets,
+} from './order-stock-binding.js';
+import {
   acceptWarehouseSale,
   type CommerceRecipeStockBinding,
   type CommerceRecipeStockScope,
@@ -188,6 +193,7 @@ export function commerceStockRecipeSurface(
     context: OperationContext,
     database: DatabaseInterface,
   ) => Promise<CommerceRecipeStockBinding>,
+  validateLocation?: CommerceStockLocationValidator,
 ): RecipeSurfaceDefinition {
   const operations = operationsByRecipe[recipeId];
   return {
@@ -222,7 +228,28 @@ export function commerceStockRecipeSurface(
                     'Commerce stock requires a trusted database transaction',
                   );
                 const database = transaction.database as DatabaseInterface;
-                const binding = await loadApprovedBinding(context, database);
+                const binding = normalizeCommerceRecipeStockBinding(
+                  await loadApprovedBinding(context, database),
+                );
+                if (!binding)
+                  throw new OperationError(
+                    'invalid',
+                    'Commerce stock binding requires valid identities and approved SKU units',
+                  );
+                if (
+                  validateLocation &&
+                  !(await validateCommerceStockBindingTargets({
+                    database,
+                    tenantId: context.tenantId,
+                    binding,
+                    validateLocation,
+                  }))
+                ) {
+                  throw new OperationError(
+                    'conflict',
+                    'The approved stock location or catalog targets are no longer available.',
+                  );
+                }
                 const scope = {
                   database,
                   invoke: transaction.invoke.bind(transaction),
