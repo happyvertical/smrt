@@ -40,6 +40,27 @@ describe('project source runtime contract', () => {
     expect(output).toContain('source runtime fields registered');
   });
 
+  it('registers board storage alongside the tracker recipe and keeps Project fields canonical', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        new URL('../manifest/manifest.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const project = manifest.objects['@happyvertical/smrt-projects:Project'];
+    const board = manifest.objects['@happyvertical/smrt-projects:ProjectBoard'];
+    expect(project.fields).not.toHaveProperty('projectId');
+    expect(project.fields).not.toHaveProperty('statuses');
+    expect(board.schema.columns.project_id.type).toBe('UUID');
+    expect(board.schema.columns.provider_project_id.type).toBe('TEXT');
+    const recipe = manifest.recipes.find(
+      ({ id }: { id: string }) => id === 'projects.tracker',
+    );
+    expect(recipe.models).toContain(
+      '@happyvertical/smrt-projects:ProjectBoard',
+    );
+  });
+
   it('ships portable source schema with nullable participant integration and title', () => {
     const text = readFileSync(
       new URL('../manifest/manifest.json', import.meta.url),

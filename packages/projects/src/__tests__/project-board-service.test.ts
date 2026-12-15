@@ -1,6 +1,10 @@
 import { getProject } from '@happyvertical/projects';
 import { getTestDatabase } from '@happyvertical/smrt-core';
-import { withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectIntegrationCollection } from '../collections/ProjectIntegrations.js';
@@ -23,6 +27,7 @@ describe('ProjectBoardService (#2317)', () => {
 
   beforeEach(async () => {
     db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    enableTenancy();
     savedToken = process.env[TOKEN_KEY];
     savedGlobalToken = process.env[GLOBAL_TOKEN_KEY];
     process.env[TOKEN_KEY] = 'test-provider-token';
@@ -31,6 +36,7 @@ describe('ProjectBoardService (#2317)', () => {
   });
 
   afterEach(async () => {
+    disableTenancy();
     if (savedToken === undefined) delete process.env[TOKEN_KEY];
     else process.env[TOKEN_KEY] = savedToken;
     if (savedGlobalToken === undefined) delete process.env[GLOBAL_TOKEN_KEY];
@@ -225,6 +231,47 @@ describe('ProjectBoardService (#2317)', () => {
     });
     expect(tenantClient.updateItemStatus).toHaveBeenCalledOnce();
     expect(globalClient.updateItemStatus).not.toHaveBeenCalled();
+  });
+
+  it('uses an authorized global fallback and ignores a different tenant', async () => {
+    const { integration } = await authorize(['projects:write']);
+    await seedProject({ tenantId: null, tokenConfigKey: GLOBAL_TOKEN_KEY });
+    await seedProject({ tenantId: 'tenant-unrelated' });
+    const globalClient = provider([{ id: 'item-1', status: 'Backlog' }]);
+    vi.mocked(getProject).mockResolvedValue(globalClient as never);
+    const service = await ProjectBoardService.create({ db });
+
+    await withTenant({ tenantId: TENANT_ID }, () =>
+      service.moveItem(integration, {
+        projectId: PROJECT_ID,
+        itemId: 'item-1',
+        status: 'In progress',
+      }),
+    );
+    expect(getProject).toHaveBeenCalledWith(
+      expect.objectContaining({ token: 'global-provider-token' }),
+    );
+    expect(globalClient.updateItemStatus).toHaveBeenCalledOnce();
+  });
+
+  it('fails closed on a tenant-side provider ID collision instead of using the global fallback', async () => {
+    const { integration } = await authorize(['projects:write']);
+    await seedProject({ title: 'First tenant project' });
+    await seedProject({
+      title: 'Second tenant project',
+      providerType: 'linear',
+    });
+    await seedProject({ tenantId: null, tokenConfigKey: GLOBAL_TOKEN_KEY });
+    const service = await ProjectBoardService.create({ db });
+
+    await expect(
+      service.moveItem(integration, {
+        projectId: PROJECT_ID,
+        itemId: 'item-1',
+        status: 'In progress',
+      }),
+    ).rejects.toThrow(/multiple boards/);
+    expect(getProject).not.toHaveBeenCalled();
   });
 
   it('rechecks active capability after reads and before provider mutation', async () => {

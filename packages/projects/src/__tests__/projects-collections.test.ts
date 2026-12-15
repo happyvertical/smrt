@@ -26,6 +26,7 @@ import { PullRequestCollection } from '../collections/PullRequests';
 import { RepositoryCollection } from '../collections/Repositories';
 import { Issue } from '../models/Issue';
 import { Project } from '../models/Project';
+import { ProjectBoard } from '../models/ProjectBoard';
 import { PullRequest } from '../models/PullRequest';
 import { Repository } from '../models/Repository';
 
@@ -557,12 +558,12 @@ describe('smrt-projects collections', () => {
       const projects = await ProjectCollection.create({ db });
       await (await projects.create({ projectId: 'p1', title: 'Stats' })).save();
 
-      vi.spyOn(Project.prototype, 'listItems').mockResolvedValue([
+      vi.spyOn(ProjectBoard.prototype, 'listItems').mockResolvedValue([
         { id: 'a', status: 'Todo', type: 'Issue' },
         { id: 'b', status: 'Done', type: 'PullRequest' },
         { id: 'c', status: 'Todo', type: 'Issue' },
       ] as any);
-      vi.spyOn(Project.prototype, 'getStatuses').mockResolvedValue([
+      vi.spyOn(ProjectBoard.prototype, 'getStatuses').mockResolvedValue([
         { name: 'Todo' },
         { name: 'Done' },
       ] as any);

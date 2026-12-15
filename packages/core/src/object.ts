@@ -1773,7 +1773,7 @@ export class SmrtObject extends SmrtClass {
     }
 
     // Get field definitions to pass to formatDataJs
-    const fields = await this.getFields();
+    const fields = await this.getPersistenceFields();
 
     if (globalThis.process?.env?.DEBUG_STI) {
       logger.debug('[loadDataFromDb] Field definitions', {
@@ -2139,6 +2139,11 @@ export class SmrtObject extends SmrtClass {
   // return type would reject. The body below stays internally typed.
   // biome-ignore lint/suspicious/noExplicitAny: subclasses OVERRIDE getFields() with domain shapes (e.g. `Project.getFields(): Promise<ProjectField[]>`); a precise base return type would reject those overrides. S4 #1579.
   async getFields(): Promise<any> {
+    return this.getPersistenceFields();
+  }
+
+  private async getPersistenceFields() {
+    // Hydration uses schema fields even when a domain model overrides getFields.
     // Qualified identity: a simple name can match another package's
     // same-named class (#3098).
     const cachedFields = await ObjectRegistry.getAllFields(

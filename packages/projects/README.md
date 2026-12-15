@@ -63,7 +63,8 @@ await issue.rollback();
 | `ProjectRepository` | Link between a `Project` and a `Repository` with a `role` (`primary`, `shared-library`, `infrastructure`); many-to-many |
 | `Issue` | Issue/ticket (STI base). Methods: `sync()`, `incorporateFeedback()`, `rollback()`, `suggestLabels()`, `close()`, `addLabels()`, `addComment()` |
 | `PullRequest` | Pull request (STI subclass of Issue). Methods: `sync()`, `summarize()`, `merge()`, `markReady()`, `convertToDraft()`, `requestReviewers()`, `findLinkedIssue()` |
-| `Project` | Project board (GitHub Projects V2). Methods: `sync()`, `addItem()`, `moveItem()`, `listItems()`, `updateItemStatus()`, `analyzeHealth()` |
+| `Project` | Canonical project identity, tenant, title, kind, parent and lifecycle. |
+| `ProjectBoard` | Tracker configuration, provider metadata and item operations for a project. |
 | `ProjectQuestion` | A requested fact whose lifecycle is `open`, `answered`, `deferred`, or `superseded`. |
 | `ProjectDecision` | An owner choice with options, outcome, and rationale whose lifecycle is `open`, `decided`, `deferred`, or `superseded`. |
 | `ProjectGovernanceEvent` | Immutable question/decision history with actor, action, status transition, and revision. |
@@ -79,10 +80,57 @@ await issue.rollback();
 | `CommentCollection` | Standard CRUD (project-native issue comments) |
 | `IssueCollection` | `discover()`, `findByProject()`, `findByRepository()`, `findOpen()`, `findByLabel()`, `findByAssignee()`, `findNeedingReview()`, `findWithUnincorporatedFeedback()`, `batchSync()` |
 | `PullRequestCollection` | `discover()`, `findByRepository()`, `findOpen()`, `batchSync()` |
-| `ProjectCollection` | Standard CRUD, `findByTitle()` |
+| `ProjectCollection` | Standard CRUD, `findByTitle()`, provider compatibility helpers. |
+| `ProjectBoardCollection` | `resolve(projectId, tenantId)`, `findByProviderProjectId(providerProjectId, tenantId, providerType?)`. |
 | `ProjectQuestionCollection` | Tenant-safe project listing and lookup. |
 | `ProjectDecisionCollection` | Tenant-safe project listing and lookup. |
 | `ProjectGovernanceEventCollection` | Ordered history for a question or decision. |
+
+### Canonical projects and tracker boards
+
+`Project.id` is the existing UUID used by project questions, issues, repository
+links and domains. The project owns its title and lifecycle. It starts in
+`draft` and can be `operating`, `paused` or `archived`. Its optional
+`parentId` must identify an existing project in the same tenant. Global projects
+can have global parents. Cyclic parent assignments are rejected.
+
+A project may have any number of `ProjectBoard` rows. A board's `projectId`
+references its canonical project, while `providerProjectId` is the provider's
+opaque board identifier. Use `project.getBoard()` for the only board or the unique
+board with `isDefault: true`. A boardless project returns null. Multiple boards
+without a unique default require an explicit choice. Use the board UUID or a
+provider-qualified lookup scoped to the owning tenant. A provider ID collision
+within the requested scope raises an error.
+
+Existing Project SDK item methods and generated Project CLI/MCP commands resolve
+their board using the same rule and keep their existing permission names. A
+server-side `ProjectCollection.create({ projectId: providerId, ... })` creates a
+project and its legacy default board together. For new code, create the header
+and pass its ID when creating a board via the board collection. Use board fields
+for provider metadata, including in queries. Sync records the provider's title
+on the board. The Project compatibility command fills empty canonical header
+values and preserves established values. Managed integrations keep their
+provider-ID binding and select a same-tenant match first, then a global match
+when the tenant has no match. Ambiguity fails before any provider call.
+
+#### Existing databases
+
+Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call
+`await migrateProjectBoards(db)` from `@happyvertical/smrt-projects` in the
+deployment's migration step before switching over application processes.
+The generated schema adds the board table and the canonical parent and lifecycle
+columns. The data migration copies rows with explicit tracker evidence, including
+incomplete configurations, and preserves separate rows when provider IDs
+collide. A migrated board with a missing provider ID needs configuration before
+calling the provider. Projects with only legacy defaults remain boardless.
+
+The copy and its migration marker commit together. If the copy fails, correct
+the reported problem and rerun it. Legacy columns remain in place for inspection
+and recovery and retain their values from before cutover. Changes after cutover
+write to the board table. Roll back before resuming writes using the host's
+pre-upgrade database backup and previous app build. After new writes, preserve
+the board data and reconcile it explicitly before restoring an older version,
+whose schema represents only one board per project.
 
 ### Project questions and decisions
 
