@@ -6,11 +6,15 @@ import type {
 import WorkItemClaimButton from './WorkItemClaimButton.svelte';
 
 export interface Props {
+  /** The mounted client that loads eligible work and submits claims. */
   client: Pick<WorkItemSurfaceClient, 'list' | 'claim'>;
+  /** Restricts the queue to a single project when supplied. */
   projectId?: string;
   /** Change to reload after a successful action on another surface. */
   revision?: number;
+  /** Runs with the work item ID after a successful queue claim. */
   onchange?: (workItemId: string) => void;
+  /** Localized copy for queue status and its claim buttons. */
   labels?: {
     loading: string;
     empty: string;

@@ -1,12 +1,18 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy } from 'svelte';
 import type { WorkItemSurfaceClient } from '../../work-item-surface/operations.js';
 
 export interface Props {
+  /** The mounted client that sends the claim through the host session. */
   client: Pick<WorkItemSurfaceClient, 'claim'>;
+  /** The canonical ID of the work item this button claims. */
   workItemId: string;
+  /** The displayed work item version used to reject a stale claim. */
   expectedVersion: number;
+  /** Runs with the work item ID after the claim succeeds. */
   onclaimed?: (workItemId: string) => void;
+  /** Localized copy for the button states and claim denial. */
   labels?: { claim: string; claiming: string; claimed: string; denied: string };
 }
 
@@ -61,11 +67,12 @@ async function claim() {
 </script>
 
 <div data-smrt-component="WorkItemClaimButton">
-<button type="button" disabled={state === 'pending' || state === 'claimed'}
+<Button type="button" density="touch" labelWhitespace="trim" class="smrt-work-item-claim-button"
+  disabled={state === 'pending' || state === 'claimed'}
   aria-busy={state === 'pending'} onclick={claim}
 >
   {state === 'pending' ? labels.claiming : state === 'claimed' ? labels.claimed : labels.claim}
-</button>
+</Button>
 {#if state === 'denied'}
   <p role="alert">{labels.denied}</p>
 {/if}
@@ -74,7 +81,7 @@ async function claim() {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
-  button {
+  :global(.smrt-work-item-claim-button) {
     min-block-size: max(2.75rem, var(--smrt-touch-target-min, 2.75rem));
     min-inline-size: max(2.75rem, var(--smrt-touch-target-min, 2.75rem));
     padding-inline: var(--smrt-spacing-3);

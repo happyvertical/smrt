@@ -11,9 +11,11 @@ import {
 } from './tools.js';
 
 export interface Props {
+  /** The mounted client the page tools use under the current session. */
   client: WorkItemSurfaceClient;
   /** Present a person with the operation and input and return true only on approval. */
   confirmWrite?: ConfirmWorkItemToolWrite;
+  /** Runs after a tool completes a successful write so the host can refresh. */
   onchange?: () => void;
 }
 
