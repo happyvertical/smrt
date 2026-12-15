@@ -481,12 +481,10 @@ async function confirmDelete() {
         height: auto;
         gap: var(--smrt-spacing-xs) var(--smrt-spacing-sm);
         padding: var(--smrt-spacing-md);
-        border-block-end: var(--smrt-hairline);
       }
 
       .smrt-record-list__transactions :global(td) {
         padding: 0;
-        border: 0;
       }
 
       .smrt-record-list__transactions :global(td:empty) {
@@ -502,9 +500,6 @@ async function confirmDelete() {
         display: block;
         content: attr(data-label);
         content: attr(data-label) / '';
-        color: var(--smrt-color-on-surface-variant);
-        font-size: var(--smrt-typography-label-small-size);
-        font-weight: var(--smrt-typography-weight-medium);
       }
     }
   }
@@ -530,6 +525,24 @@ async function confirmDelete() {
 }
 
 @layer smrt.theme {
+  @media (width > 48rem) {
+    @container smrt-transaction-list (max-width: 36rem) {
+      .smrt-record-list__transactions :global(tbody .smrt-data-table__row) {
+        border-block-end: var(--smrt-hairline);
+      }
+
+      .smrt-record-list__transactions :global(td) {
+        border: 0;
+      }
+
+      .smrt-record-list__transactions :global(td[data-label]:not(:has([data-smrt-part='actions']))::before) {
+        color: var(--smrt-color-on-surface-variant);
+        font-size: var(--smrt-typography-label-small-size);
+        font-weight: var(--smrt-typography-weight-medium);
+      }
+    }
+  }
+
   .smrt-record-list__amount {
     font-variant-numeric: tabular-nums;
   }
