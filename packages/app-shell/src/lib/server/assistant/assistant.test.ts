@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hostOwner } from '../../../test/engine-principal.ts';
 import type { TurnEvent } from '../../assistant/events.ts';
 import { ApprovalCollection } from '../../objects/Approval.ts';
+import { AssistantMessageCollection } from '../../objects/AssistantMessage.ts';
 import { listApprovalViews } from '../approvals.ts';
 import { discardChanges, waitingCount } from '../changes.ts';
 import { getHost, getShellDb } from '../host.ts';
@@ -729,4 +730,242 @@ describe('the changes block marker', () => {
       'user',
     ]);
   });
+});
+
+describe('bounded replies and trusted operation results', () => {
+  beforeAll(async () => {
+    await callTool(h.owner, 'app_definemodel', {
+      name: 'ReceiptCheck',
+      fields: { title: { type: 'text' } },
+    });
+    await applyWaiting(h.owner);
+  });
+  it('filters split Qwen output from progress, persistence and model replay', async () => {
+    const { model, requests } = scripted([
+      (request) => {
+        request.onText('private sentinel</th');
+        request.onText('ink>');
+        return {
+          ...say('private sentinel</think>', call('receiptcheck_list')),
+          model: 'qwen3:4b',
+        };
+      },
+      (request) => {
+        request.onText('<th');
+        request.onText('ink>another private sentinel</think>Checked the list.');
+        return { ...say(''), model: 'qwen3:4b' };
+      },
+    ]);
+    const out = await drive({ principal: h.owner, model });
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta: 'Checked the list.',
+    });
+    expect(
+      JSON.stringify([
+        out.events,
+        requests,
+        await viewMessages(out.threadId),
+        await historyFor(out.threadId),
+      ]),
+    ).not.toContain('private sentinel');
+  });
+
+  it('keeps actual saves and a unique wire occurrence when repeated provider ids precede model failure', async () => {
+    const repeated = 'qwen-fixed-tool-index-0';
+    const firstTitle = 'synthetic receipt record one';
+    const secondTitle = 'synthetic receipt record two';
+    const { model, requests } = scripted([
+      () =>
+        say('', {
+          ...call('receiptcheck_create', { title: firstTitle }),
+          id: repeated,
+        }),
+      () =>
+        say('', {
+          ...call('receiptcheck_create', { title: secondTitle }),
+          id: repeated,
+        }),
+      () => {
+        throw new Error('private sentinel');
+      },
+    ]);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const out = await drive({
+        principal: h.owner,
+        model,
+        text: 'Add two records',
+      });
+      expect(out.stop).toBe('error');
+      const calls = out.events.filter((event) => event.type === 'tool_call');
+      const results = out.events.filter(
+        (event) => event.type === 'tool_result',
+      );
+      expect(calls).toHaveLength(2);
+      expect(calls.map(({ id }) => id)).toEqual(results.map(({ id }) => id));
+      expect(new Set(calls.map(({ id }) => id)).size).toBe(2);
+      expect(results.every(({ ok }) => ok)).toBe(true);
+      expect(
+        requests[2].messages
+          .filter(({ role }) => role === 'tool')
+          .map(({ tool_call_id }) => tool_call_id),
+      ).toEqual([repeated, repeated]);
+      const host = await getHost();
+      expect(await host.list(hostOwner(host), 'ReceiptCheck')).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ title: firstTitle }),
+          expect.objectContaining({ title: secondTitle }),
+        ]),
+      );
+      expect(out.events.at(-2)).toMatchObject({
+        type: 'text',
+        delta: expect.stringContaining('Added a record'),
+      });
+      expect(JSON.stringify(log.mock.calls)).not.toContain('private sentinel');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('keeps failed tool results and exposes no-execution separately from ordinary prose', async () => {
+    const failed = scripted([
+      () =>
+        say('', call('receiptcheck_update', { id: 'missing', title: 'new' })),
+      () => say('I updated the record.'),
+    ]);
+    const out = await drive({ principal: h.owner, model: failed.model });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: false });
+    expect(JSON.stringify(out.events)).not.toContain('I updated the record.');
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Unchanged no-op record',
+    });
+    const noOp = await drive({
+      principal: h.owner,
+      model: scripted([
+        () => say('', call('receiptcheck_update', { id: record.id })),
+        () => say('I saved the new values.'),
+      ]).model,
+    });
+    expect(noOp.events).toContainEqual(
+      expect.objectContaining({
+        type: 'tool_result',
+        ok: false,
+        summary: 'No editable fields were supplied. Nothing was saved.',
+      }),
+    );
+    expect(noOp.events).toContainEqual({ type: 'no_app_tools' });
+    expect(
+      (await host.get(hostOwner(host), 'ReceiptCheck', String(record.id)))
+        .title,
+    ).toBe('Unchanged no-op record');
+    const advice = await drive({
+      principal: h.owner,
+      model: scripted([() => say('It helps to use a title.')]).model,
+    });
+    expect(advice.events).toContainEqual({ type: 'no_app_tools' });
+    expect(await viewMessages(advice.threadId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          content: 'It helps to use a title.',
+          noAppTools: true,
+        }),
+      ]),
+    );
+  });
+});
+
+it('projects legacy saved reasoning safely without rewriting it or borrowing a later tool result', async () => {
+  const thread = await createThread(h.owner.id, 'old synthetic conversation');
+  await appendMessage(thread, {
+    role: 'user',
+    content: 'Show literal `</think>`.',
+  });
+  const oldMessages = await AssistantMessageCollection.create({
+    db: await getShellDb(),
+  });
+  const old = await oldMessages.create({
+    threadId: thread.id,
+    seq: 2,
+    role: 'assistant',
+    content: 'private old sentinel</think>Verified old answer.',
+    toolCalls: JSON.stringify([
+      {
+        id: 'reused',
+        type: 'function',
+        function: { name: 'chore_list', arguments: '{}' },
+        thinkingBlocks: [
+          {
+            type: 'thinking',
+            thinking: 'private block sentinel',
+            signature: 'old',
+          },
+        ],
+      },
+    ]),
+  });
+  await old.save();
+  await appendMessage(thread, {
+    role: 'user',
+    content: 'Try the lookup again.',
+  });
+  await appendMessage(thread, {
+    role: 'assistant',
+    content: '',
+    toolCalls: [
+      {
+        id: 'reused',
+        type: 'function',
+        function: { name: 'chore_list', arguments: '{}' },
+      },
+    ],
+  });
+  await appendMessage(thread, {
+    role: 'tool',
+    content: 'real tool result',
+    toolCallId: 'reused',
+  });
+  const shown = await viewMessages(thread.id as string);
+  expect(shown[0].content).toContain('`</think>`');
+  expect(shown[1].content).toBe('Verified old answer.');
+  expect((await oldMessages.get(old.id as string))?.content).toContain(
+    'private old sentinel',
+  );
+  const history = await historyFor(thread.id as string);
+  expect(history[1]).toEqual({
+    role: 'assistant',
+    content: 'Verified old answer.',
+  });
+  expect(history.filter((message) => message.role === 'tool')).toHaveLength(1);
+  expect(JSON.stringify(history)).not.toContain('private');
+});
+
+it('does not emit or save canceled provider text', async () => {
+  const controller = new AbortController();
+  const { model } = scripted([
+    (request) => {
+      request.onText('private sentinel</th');
+      controller.abort();
+      request.onText('ink>public remainder');
+      return {
+        ...say('private sentinel</think>public remainder'),
+        model: 'qwen3:4b',
+      };
+    },
+  ]);
+  const out = await drive({
+    principal: h.owner,
+    model,
+    signal: controller.signal,
+  });
+  expect(out.stop).toBe('aborted');
+  expect(out.events.some((event) => event.type === 'text')).toBe(false);
+  expect(
+    (await viewMessages(out.threadId)).every(
+      (message) => message.role !== 'assistant',
+    ),
+  ).toBe(true);
 });

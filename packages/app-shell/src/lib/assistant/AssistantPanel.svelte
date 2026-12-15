@@ -284,16 +284,20 @@ async function submit(again?: string) {
   send({ type: 'send', text });
   controller = new AbortController();
   const mine = controller;
+  const epoch = chatEpoch;
+  const isCurrent = () => epoch === chatEpoch && controller === mine;
   try {
     await streamTurn(
       { message: text, threadId: dock.threadId, signal: mine.signal },
       (event) => {
+        if (!isCurrent()) return;
         send({ type: 'event', event });
         if (event.type === 'approval_required') void loadViews();
         scrollDown();
       },
     );
   } catch (error) {
+    if (!isCurrent()) return;
     if (error instanceof UnavailableError)
       send({
         type: 'unavailable',
@@ -313,20 +317,22 @@ async function submit(again?: string) {
               ),
       });
   } finally {
-    if (mine.signal.aborted)
-      send({
-        type: 'note',
-        tone: 'info',
-        text: shellT(ShellM['app_shell.assistant_panel.stopped']),
-      });
-    else {
-      const note = stopNote(dock.stop);
-      if (note && dock.stop !== 'aborted')
-        send({ type: 'note', tone: 'info', text: note });
+    if (isCurrent()) {
+      if (mine.signal.aborted)
+        send({
+          type: 'note',
+          tone: 'info',
+          text: shellT(ShellM['app_shell.assistant_panel.stopped']),
+        });
+      else {
+        const note = stopNote(dock.stop);
+        if (note && dock.stop !== 'aborted')
+          send({ type: 'note', tone: 'info', text: note });
+      }
+      send({ type: 'ended' });
+      controller = null;
+      scrollDown();
     }
-    send({ type: 'ended' });
-    if (controller === mine) controller = null;
-    scrollDown();
   }
 }
 

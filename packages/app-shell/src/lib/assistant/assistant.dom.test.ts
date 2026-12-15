@@ -912,3 +912,31 @@ describe('the opening message (Start blank and chat)', () => {
     expect(turnBodies()).toEqual([]);
   });
 });
+
+it('completes two turns using the same legacy provider tool id without duplicate render keys', async () => {
+  stubTurn([
+    { type: 'tool_call', id: 'same', name: 'dog_list', args: '{}' },
+    {
+      type: 'tool_result',
+      id: 'same',
+      name: 'dog_list',
+      ok: true,
+      summary: 'One dog',
+    },
+    { type: 'text', delta: 'Lookup complete.' },
+    { type: 'done', stop: 'complete' },
+  ]);
+  await open();
+  await say('First lookup');
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('Lookup complete.'),
+  );
+  await say('Second lookup');
+  await vi.waitFor(() => {
+    expect(
+      container.querySelectorAll('.smrt-assistant-panel__reply'),
+    ).toHaveLength(2);
+    expect(container.textContent).not.toContain('Thinking');
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+});

@@ -1,15 +1,9 @@
 import type { Feedback } from '../../i18n/feedback.js';
 import {
   createLocalizedCommandSummary,
-  plainStep,
   type SummaryDefinition,
-  versionSummary,
 } from '../ui/command-summary.ts';
-import {
-  createLocalizedFields,
-  humanize,
-  singularLabel,
-} from '../ui/fields.ts';
+import { createLocalizedFields } from '../ui/fields.ts';
 import {
   type ReportFailureReason,
   reportFailureKey,
@@ -21,11 +15,10 @@ import type {
   TurnEvent,
   TurnStop,
 } from './events.ts';
+import { NO_APP_TOOLS_NOTE } from './events.ts';
 import {
   createLocalizedToolSummary,
-  reportLink,
   type reportPresentation,
-  shownSummary,
 } from './tool-summary.ts';
 export type ApprovalState =
   | 'pending'
@@ -42,6 +35,8 @@ export type Item =
       kind: 'tool';
       copy?: 'live' | 'draft';
       id: string;
+      correlation?: string;
+      turn?: number;
       name: string;
       state: 'running' | 'ok' | 'error';
       summary: string;
@@ -86,6 +81,7 @@ export interface DockState {
   /** Plain-text name of the engine in effect, for the dock's caption. */
   engineLabel: string;
   seq: number;
+  turn: number;
 }
 export type Action =
   | { type: 'status'; status: AssistantStatus }
@@ -181,6 +177,7 @@ export function createLocalizedReducer(
     unavailableAction: null,
     engineLabel: '',
     seq: 0,
+    turn: 0,
   };
   const next = (s: DockState, prefix: string) => `${prefix}${s.seq + 1}`;
   function closeStreaming(items: Item[]): Item[] {
@@ -235,6 +232,7 @@ export function createLocalizedReducer(
           running: true,
           stop: null,
           seq: state.seq + 1,
+          turn: state.seq + 1,
           items: [
             ...closeStreaming(state.items),
             { kind: 'user', id: `u${state.seq + 1}`, text: action.text },
@@ -281,14 +279,22 @@ export function createLocalizedReducer(
             items.push({ kind: 'setup', id: `m${seq}` });
           else if (m.block === 'changes')
             items.push({ kind: 'changes', id: `m${seq}` });
-          else if (m.role === 'assistant')
-            items.push({
-              kind: 'assistant',
-              id: `m${seq}`,
-              text: m.content,
-              streaming: false,
-            });
-          else if (m.tool)
+          else if (m.role === 'assistant') {
+            if (m.content)
+              items.push({
+                kind: 'assistant',
+                id: `m${seq}`,
+                text: m.content,
+                streaming: false,
+              });
+            if (m.noAppTools)
+              items.push({
+                kind: 'note',
+                id: `m${seq}-outcome`,
+                tone: 'info',
+                text: NO_APP_TOOLS_NOTE,
+              });
+          } else if (m.tool)
             items.push({
               kind: 'tool',
               id: `m${seq}`,
@@ -385,6 +391,12 @@ export function createLocalizedReducer(
     switch (e.type) {
       case 'thread':
         return { ...state, threadId: e.threadId };
+      case 'no_app_tools':
+        return reduce(state, {
+          type: 'note',
+          tone: 'info',
+          text: NO_APP_TOOLS_NOTE,
+        });
       case 'changes_block':
         return {
           ...state,
@@ -419,6 +431,15 @@ export function createLocalizedReducer(
         };
       }
       case 'tool_call':
+        if (
+          state.items.some(
+            (item) =>
+              item.kind === 'tool' &&
+              item.turn === state.turn &&
+              item.correlation === e.id,
+          )
+        )
+          return state;
         return {
           ...state,
           seq: state.seq + 1,
@@ -426,7 +447,9 @@ export function createLocalizedReducer(
             ...closeStreaming(state.items),
             {
               kind: 'tool',
-              id: `t:${e.id}`,
+              id: next(state, 't'),
+              correlation: e.id,
+              turn: state.turn,
               name: e.name,
               state: 'running',
               summary: '',
@@ -438,7 +461,12 @@ export function createLocalizedReducer(
           ...state,
           items: patch(
             state.items,
-            (i) => i.kind === 'tool' && i.id === `t:${e.id}`,
+            (i) =>
+              i.kind === 'tool' &&
+              i.turn === state.turn &&
+              i.correlation === e.id &&
+              i.name === e.name &&
+              i.state === 'running',
             (i) => ({
               ...(i as Extract<Item, { kind: 'tool' }>),
               state: e.ok ? 'ok' : 'error',
@@ -475,7 +503,7 @@ export function createLocalizedReducer(
             ),
             {
               kind: 'approval',
-              id: `a:${e.id}`,
+              id: next(state, 'a'),
               approvalId: e.approvalId,
               summary: e.summary,
               preview: e.preview,

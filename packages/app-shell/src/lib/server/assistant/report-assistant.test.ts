@@ -33,7 +33,7 @@ afterAll(async () => {
   await h.close();
 });
 it('streams a shared report projection, saves only human text and a link', async () => {
-  const { model } = scripted([
+  const { model, requests } = scripted([
     () => say('', call('app_runreport', { report: 'sales' })),
     () => say('Here is your report.'),
   ]);
@@ -42,6 +42,9 @@ it('streams a shared report projection, saves only human text and a link', async
     model,
     limits: { toolResultChars: 32 },
   });
+  expect(requests[0].messages[0].content).toContain(
+    '"name":"sales","label":"Sales by month"',
+  );
   const result = out.events.find((e) => e.type === 'tool_result');
   expect(result).toMatchObject({
     summary: 'Ran Sales by month: 1 row',

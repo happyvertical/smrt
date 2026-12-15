@@ -712,3 +712,28 @@ describe('structural steps and plural labels (#5395)', () => {
     );
   });
 });
+
+it('settles matching calls out of order and ignores duplicated call and result frames', () => {
+  const invoke = (id: string) =>
+    ev({ type: 'tool_call', id, name: 'dog_list', args: '{}' });
+  const result = (id: string, ok: boolean, summary: string) =>
+    ev({ type: 'tool_result', id, name: 'dog_list', ok, summary });
+  const state = run([
+    { type: 'send', text: 'first' },
+    invoke('one'),
+    invoke('two'),
+    invoke('one'),
+    result('two', true, 'second'),
+    result('one', false, 'first'),
+    result('two', false, 'duplicate'),
+    ev({ type: 'done', stop: 'complete' }),
+    { type: 'send', text: 'second' },
+    invoke('one'),
+    result('one', true, 'retried'),
+    ev({ type: 'done', stop: 'complete' }),
+  ]);
+  const tools = state.items.filter((item) => item.kind === 'tool');
+  expect(tools.map(({ state }) => state)).toEqual(['error', 'ok', 'ok']);
+  expect(new Set(tools.map(({ id }) => id)).size).toBe(3);
+  expect(state.running).toBe(false);
+});

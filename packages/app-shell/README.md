@@ -338,7 +338,7 @@ owner's first typed message carries setup context to the engine. Earlier
 stored messages retain their existing attribution.
 
 `TurnEvent` (`src/lib/assistant/events.ts`): `thread {threadId}`, `text {delta}`,
-`tool_call {id,name,args}`, `tool_result {id,name,ok,summary}`,
+`tool_call {id,name,args}`, `tool_result {id,name,ok,summary}`, `no_app_tools`,
 `approval_required {id,name,approvalId,summary,preview}`,
 `approval_decided {id,approvalId,status}`, `error {code,message,action?}`,
 `done {stop}` (`complete | max_steps | max_tokens | timeout | aborted | waiting | error`).
@@ -349,6 +349,13 @@ call, the running tool and any wait.
   app's generated tools); each call is checked against
   a fresh list and then goes through `callTool` (the same policy as `/mcp`).
   Non-owners get no tools and no assistant. Calls run one at a time, in order.
+  The dock uses a unique ID for each dispatch. Model history keeps provider
+  tool IDs with the results from the same call.
+- **Replies.** In-app model answers are checked before display or storage.
+  Reasoning fields stay out of the conversation. The display and replay
+  paths also check older assistant messages. Record confirmations come
+  from tool results and remain available if the model cannot finish the
+  turn. Turns without app tools are marked in the conversation.
 - **Risky calls.** A risky call returns a `PendingApproval`; the turn emits
   `approval_required` and is held (`holdForUser`) until the owner decides it
   (the dock's card POSTs `/api/shell/approvals/<id>`, so it goes through
