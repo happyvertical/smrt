@@ -1319,4 +1319,12 @@ export const minimalRowExpectedFailures: readonly MinimalRowExpectedFailure[] =
       reason:
         'contentId requires a Content from @happyvertical/smrt-content, a package that depends on @happyvertical/smrt-facts, so facts cannot declare it (a dependency cycle). The harness resolves parents only inside the declared packages, so this fails the same whether or not content is built; a minimal row needs a parent the declared packages can supply.',
     },
+    {
+      model: '@happyvertical/smrt-users:ConsentRecord',
+      kind: 'service-only',
+      field: '(service-only write)',
+      error: 'Invalid consent record.',
+      reason:
+        'Consent rows are immutable evidence written only by ConsentRecordService, which derives subjectKey and sequence and requires a document or feature id, version, user and source; an empty row would be a meaningless legal record.',
+    },
   ];
