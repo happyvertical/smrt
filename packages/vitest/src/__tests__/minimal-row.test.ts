@@ -175,6 +175,13 @@ describe('minimal rows', () => {
       expect((savedParent as unknown as { tenantId: string }).tenantId).toBe(
         row.tenantId,
       );
+      expect(
+        await buildMinimalRow(child, {
+          tenantId: row.tenantId as string,
+          inputs: { parentId: savedParent?.id },
+        }),
+      ).toEqual(row);
+      expect(await parents.count()).toBe(1);
     } finally {
       await db.close?.();
     }

@@ -26,6 +26,8 @@ export interface MinimalRowOptions {
   db?: DatabaseInterface;
   /** Shared by required tenant fields on the row and its required parents. */
   tenantId?: string;
+  /** Inputs already supplied for the row, including persisted parent IDs. */
+  inputs?: MinimalRow;
 }
 
 /**
@@ -35,7 +37,7 @@ export interface MinimalRowOptions {
 export type MinimalRowFixture = (context: {
   db: DatabaseInterface;
   probe(
-    options?: Pick<MinimalRowOptions, 'tenantId'> & { inputs?: MinimalRow },
+    options?: Pick<MinimalRowOptions, 'tenantId' | 'inputs'>,
   ): Promise<void>;
 }) => Promise<void>;
 
@@ -307,7 +309,7 @@ export async function buildMinimalRow(
   const tenant = [...fields].find(([name, field]) =>
     isTenantField(model, name, field),
   );
-  return buildRow(model, {
+  const row = await buildRow(model, {
     ...options,
     tenantId:
       options.tenantId ??
@@ -317,6 +319,7 @@ export async function buildMinimalRow(
     ancestors: [],
     parents: new Map(),
   });
+  return { ...row, ...options.inputs };
 }
 
 async function buildRow(
@@ -348,6 +351,9 @@ async function buildRow(
     const parentTenant =
       tenant && context.ancestors.length > 0 && context.tenantId !== undefined;
     if (
+      (context.ancestors.length === 0 &&
+        context.inputs &&
+        Object.hasOwn(context.inputs, name)) ||
       systemFields.has(name) ||
       isGenerated(field) ||
       (!required(identity, name, field) && !parentTenant)
@@ -492,6 +498,7 @@ async function exercise(
   model: string,
   populatedField?: string,
   fixture?: MinimalRowFixture,
+  command?: CommandWriteContract,
 ): Promise<void> {
   const classes = new Set<string>();
   const visited = new Set<string>();
@@ -575,9 +582,7 @@ async function exercise(
     let calls = 0;
     let persistence: Promise<void> | undefined;
     async function probe(
-      options: Pick<MinimalRowOptions, 'tenantId'> & {
-        inputs?: MinimalRow;
-      } = {},
+      options: Pick<MinimalRowOptions, 'tenantId' | 'inputs'> = {},
     ) {
       calls++;
       if (calls !== 1)
@@ -602,13 +607,10 @@ async function exercise(
     await db.close?.();
   }
   async function probeRow(
-    options: Pick<MinimalRowOptions, 'tenantId'> & { inputs?: MinimalRow },
+    options: Pick<MinimalRowOptions, 'tenantId' | 'inputs'>,
   ) {
     const fields = await ObjectRegistry.getAllFields(model);
-    const row = {
-      ...(await buildMinimalRow(model, { db, tenantId: options.tenantId })),
-      ...options.inputs,
-    };
+    const row = await buildMinimalRow(model, { db, ...options });
     if (populatedField) {
       const field = fields.get(populatedField);
       if (!field)
@@ -638,6 +640,17 @@ async function exercise(
     const collection = await ObjectRegistry.getCollection(model, { db });
     // Collection.create() invokes the model's save(). A second save would test
     // updates and incorrectly reject append-only models.
+    if (command) {
+      try {
+        await collection.create(row);
+      } catch (error) {
+        if (error instanceof Error && error.message === command.refusal) return;
+        throw error;
+      }
+      throw new Error(
+        `Model ${model}: direct write succeeded, bypassing ${command.owner}`,
+      );
+    }
     const created = await collection.create(row);
     const read = await collection.get({ id: created.id });
     if (!read)
@@ -827,21 +840,6 @@ function commandWriteContract(model: string): CommandWriteContract | undefined {
   return contract;
 }
 
-async function assertCommandWriteRefusal(
-  model: string,
-  contract: CommandWriteContract,
-): Promise<void> {
-  try {
-    await exercise(model);
-  } catch (error) {
-    if (error instanceof Error && error.message === contract.refusal) return;
-    throw error;
-  }
-  throw new Error(
-    `Model ${model}: direct write succeeded, bypassing ${contract.owner}`,
-  );
-}
-
 /** Enforce a known finding without hiding changed failures or newly passing models. */
 export async function checkMinimalRowExpectedFailure(
   model: string,
@@ -1003,14 +1001,17 @@ export async function registerMinimalRowTests(
         continue;
       }
       const expected = localFailures.find((entry) => entry.model === model);
+      const fixture = Object.hasOwn(fixtures, model)
+        ? fixtures[model]
+        : undefined;
       const managed = commandWriteContract(model);
       if (managed) {
-        if (expected || Object.hasOwn(fixtures, model))
+        if (expected)
           throw new Error(
-            `Model ${model}: conflicting command contract and failure or fixture entry`,
+            `Model ${model}: conflicting command contract and expected failure entry`,
           );
         it(`${model}: refuses direct writes; owned by ${managed.owner}`, async () => {
-          await assertCommandWriteRefusal(model, managed);
+          await exercise(model, undefined, fixture, managed);
         });
         continue;
       }
@@ -1024,10 +1025,7 @@ export async function registerMinimalRowTests(
               : 'create, save, get, list with optional fields empty/default';
       it(`${model}: ${contract}`, async () => {
         await checkMinimalRowExpectedFailure(model, expected, () =>
-          assertMinimalRow(
-            model,
-            Object.hasOwn(fixtures, model) ? fixtures[model] : undefined,
-          ),
+          assertMinimalRow(model, fixture),
         );
       });
     }

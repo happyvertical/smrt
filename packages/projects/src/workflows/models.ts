@@ -11,10 +11,14 @@ import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 
 const internal = { api: false, cli: false, mcp: false } as const;
 const writer = new AsyncLocalStorage<SmrtObject>();
+const commandWriteContract = {
+  owner: 'WorkItemWorkflowService',
+  refusal: 'Use WorkItemWorkflowService to change workflow records.',
+} as const;
 
 function assertWorkflowWrite(record: SmrtObject): void {
   if (writer.getStore() !== record)
-    throw new Error('Use WorkItemWorkflowService to change workflow records.');
+    throw new Error(commandWriteContract.refusal);
 }
 
 /** Internal persistence, imported only by the authorized service. */
@@ -29,6 +33,8 @@ export function deleteWorkflowRecord(record: SmrtObject) {
 @TenantScoped({ mode: 'required' })
 @smrt({ tableName: 'work_item_workflows', ...internal })
 export class Workflow extends SmrtObject {
+  static readonly commandWriteContract = commandWriteContract;
+
   @tenantId() tenantId = '';
   @field({ required: true, requiredFor: 'identity' }) name = '';
   override async save(
@@ -47,6 +53,8 @@ export class Workflow extends SmrtObject {
 @TenantScoped({ mode: 'required' })
 @smrt({ tableName: 'work_item_workflow_lanes', ...internal })
 export class Lane extends SmrtObject {
+  static readonly commandWriteContract = commandWriteContract;
+
   @tenantId() tenantId = '';
   @foreignKey(Workflow, {
     required: true,
@@ -79,6 +87,8 @@ export class Lane extends SmrtObject {
 @TenantScoped({ mode: 'required' })
 @smrt({ tableName: 'work_item_types', ...internal })
 export class WorkItemType extends SmrtObject {
+  static readonly commandWriteContract = commandWriteContract;
+
   @tenantId() tenantId = '';
   @field({ required: true, requiredFor: 'identity' }) name = '';
   override async save(
@@ -101,6 +111,8 @@ export class WorkItemType extends SmrtObject {
   ...internal,
 })
 export class WorkItemWorkflowDefault extends SmrtObject {
+  static readonly commandWriteContract = commandWriteContract;
+
   @tenantId() tenantId = '';
   @field({ required: true, requiredFor: 'identity' }) scopeKey = '';
   @foreignKey(Workflow, {
@@ -143,6 +155,8 @@ export class WorkItemWorkflowDefault extends SmrtObject {
   ...internal,
 })
 export class WorkItemWorkflowPlacement extends SmrtObject {
+  static readonly commandWriteContract = commandWriteContract;
+
   @tenantId() tenantId = '';
   @foreignKey('WorkItem', {
     required: true,
