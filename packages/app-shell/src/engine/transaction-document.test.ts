@@ -146,7 +146,7 @@ it('requires approval, carries exact roles through rename and round-trips the de
         { type: 'hideField', model: 'Detail', field: 'rate' },
         author,
       ),
-    ).rejects.toThrow(/visible money/);
+    ).rejects.toThrow(/transaction view for Dispatch/);
     await host.execute(
       actor,
       {
@@ -333,5 +333,85 @@ it('reads only related rows under both read grants, including overflow and empty
     await expect(
       host.listRelatedExact(reader, 'Detail', 'ledger', parent, 2),
     ).rejects.toThrow(/visible reference/);
+  });
+});
+
+it('removes a binding with fresh approval, keeps records and unlocks its fields', async () => {
+  await withApp(async (host) => {
+    const actor = hostOwner(host);
+    const command = { type: 'removeTransaction', model: 'Dispatch' } as const;
+    const removeField = {
+      type: 'removeField',
+      model: 'Detail',
+      field: 'rate',
+    } as const;
+    const parent = String(
+      (await host.create(actor, 'Dispatch', { vendor: 'North' })).id,
+    );
+    await host.create(actor, 'Detail', {
+      ledger: parent,
+      description: 'Valve',
+      rate: 200,
+    });
+    await host.execute(actor, define, author);
+    const reviewed = await host.plan(command);
+    expect(reviewed).toMatchObject({
+      risky: true,
+      preview: { definition: binding },
+    });
+    await expect(
+      host.execute(actor, command, { author: 'tester' }),
+    ).rejects.toMatchObject({ code: 'approval_required' });
+    const staff = enginePrincipal({
+      kind: 'user',
+      tenantId: actor.tenantId,
+      userId: 'staff',
+    });
+    await expect(host.execute(staff, command, author)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(host.execute(actor, removeField, author)).rejects.toThrow(
+      /transaction view for Dispatch/,
+    );
+    await expect(
+      host.execute(actor, { type: 'removeModel', model: 'Detail' }, author),
+    ).rejects.toThrow(/transaction views for Dispatch/);
+    expect(host.describe().transactions).toEqual([binding]);
+
+    const rebound = { ...binding, kind: 'invoice' } as const;
+    await host.execute(
+      actor,
+      { type: 'defineTransaction', definition: rebound },
+      author,
+    );
+    await expect(
+      host.execute(actor, command, {
+        ...author,
+        reviewedPreview: reviewed.preview,
+      }),
+    ).rejects.toThrow(/changed since review/);
+    expect(host.describe().transactions).toEqual([rebound]);
+    await host.execute(actor, command, author);
+    expect(host.describe().transactions).toBeUndefined();
+    expect((await host.list(actor, 'Detail'))[0]).toMatchObject({
+      ledger: parent,
+      rate: 200,
+    });
+    await expect(host.execute(actor, command, author)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await host.execute(actor, { type: 'undo' }, author);
+    expect(host.describe().transactions).toEqual([rebound]);
+
+    await host.execute(actor, command, author);
+    await expect(
+      host.execute(actor, { type: 'removeModel', model: 'Dispatch' }, author),
+    ).rejects.toThrow(/reference needs ref/);
+    await host.execute(actor, removeField, author);
+    expect(host.describe().models.Detail.fields.rate).toBeUndefined();
+    expect((await host.list(actor, 'Detail'))[0]).toMatchObject({
+      ledger: parent,
+      description: 'Valve',
+    });
   });
 });

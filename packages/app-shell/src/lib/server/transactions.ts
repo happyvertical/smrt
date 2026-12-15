@@ -409,8 +409,9 @@ export async function readTransactionDocument(
     if (!unitPrice || !amount) issues.add('missing-amounts');
     if (
       amount &&
-      calculatedAmount &&
-      amount.amountMinor !== calculatedAmount.amountMinor
+      quantity !== undefined &&
+      unitPrice &&
+      amount.amountMinor !== calculatedAmount?.amountMinor
     )
       issues.add('totals-mismatch');
     lines.push({

@@ -151,7 +151,9 @@ const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
       className:
         transaction.header.counterparty === column.name
           ? 'smrt-record-list__counterparty'
-          : undefined,
+          : column.def.type === 'date'
+            ? 'smrt-record-list__date'
+            : undefined,
     }),
   }));
   if (!fields.length)
@@ -363,6 +365,10 @@ async function confirmDelete() {
     overflow-wrap: normal;
   }
 
+  .smrt-record-list__transactions {
+    container: smrt-transaction-list / inline-size;
+  }
+
   .smrt-record-list__transactions :global([data-smrt-part='cell']),
   .smrt-record-list__transactions :global([data-smrt-part='sort']) {
     white-space: normal;
@@ -416,6 +422,90 @@ async function confirmDelete() {
 
     .smrt-record-list__transactions :global(td:has([data-smrt-part='actions'])::before) {
       display: none;
+    }
+  }
+
+  @container smrt-transaction-list (width > 36rem) {
+    .smrt-record-list__transactions :global(.smrt-record-list__date),
+    .smrt-record-list__transactions :global(th[data-column-id='$actions']),
+    .smrt-record-list__transactions .smrt-record-list__row-actions :global([data-smrt-part='trigger']) {
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
+  }
+
+  /* A desktop shell sidebar can leave a phone-sized list. Reuse the existing
+     table rows, sort controls, and card labels for that content width. */
+  @media (width > 48rem) {
+    @container smrt-transaction-list (max-width: 36rem) {
+      .smrt-record-list__transactions :global(.smrt-data-table__container--phone-cards) {
+        overflow: visible;
+      }
+
+      .smrt-record-list__transactions :global(.smrt-data-table__overflow-cue) {
+        display: none;
+      }
+
+      .smrt-record-list__transactions :global(:is(table, thead, tbody, td)) {
+        display: block;
+      }
+
+      .smrt-record-list__transactions :global(.smrt-data-table__row--header) {
+        display: flex;
+        flex-wrap: wrap;
+        height: auto;
+        gap: var(--smrt-spacing-sm);
+        padding-inline: var(--smrt-spacing-md);
+      }
+
+      .smrt-record-list__transactions :global(th) {
+        padding: 0;
+      }
+
+      .smrt-record-list__transactions :global(th:not(.smrt-data-table__cell--sortable)) {
+        position: absolute;
+        inline-size: 0;
+        block-size: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .smrt-record-list__transactions :global([data-smrt-part='sort']) {
+        min-block-size: max(2.75rem, var(--smrt-touch-target-min, 0rem));
+        min-inline-size: max(2.75rem, var(--smrt-touch-target-min, 0rem));
+      }
+
+      .smrt-record-list__transactions :global(tbody .smrt-data-table__row) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        height: auto;
+        gap: var(--smrt-spacing-xs) var(--smrt-spacing-sm);
+        padding: var(--smrt-spacing-md);
+        border-block-end: var(--smrt-hairline);
+      }
+
+      .smrt-record-list__transactions :global(td) {
+        padding: 0;
+        border: 0;
+      }
+
+      .smrt-record-list__transactions :global(td:empty) {
+        display: none;
+      }
+
+      .smrt-record-list__transactions :global(td.smrt-record-list__counterparty),
+      .smrt-record-list__transactions :global(td:has([data-smrt-part='actions'])) {
+        grid-column: 1 / -1;
+      }
+
+      .smrt-record-list__transactions :global(td[data-label]:not(:has([data-smrt-part='actions']))::before) {
+        display: block;
+        content: attr(data-label);
+        content: attr(data-label) / '';
+        color: var(--smrt-color-on-surface-variant);
+        font-size: var(--smrt-typography-label-small-size);
+        font-weight: var(--smrt-typography-weight-medium);
+      }
     }
   }
 

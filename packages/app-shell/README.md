@@ -226,6 +226,11 @@ Home settings survive restart and portable backup and restore. An edit that
 would invalidate a saved task or navigation entry is refused with the affected
 task or model named.
 
+To remove a transaction view, ask the assistant to remove it from the header
+table. The tool `app_removetransaction` uses the exact model name. Review and
+apply the change to return to the standard record views. The app keeps its
+records, fields and existing sale posting. History can restore the binding.
+
 ## Draft invoices and purchase orders
 
 Open Templates and add **Customers and invoices (CAD)**, **Customers and

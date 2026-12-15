@@ -404,6 +404,39 @@ describe('authorized transaction document', () => {
     expect(doc?.totals.subtotal).toBeUndefined();
   });
 
+  it.each([
+    { count: 0.1, cost: 1, extended: 0, issues: ['totals-mismatch'] },
+    { count: 0.1, cost: 1, extended: 1, issues: ['totals-mismatch'] },
+    { count: 1.5, cost: 200, extended: 300, issues: [] },
+    { count: 0, cost: 200, extended: 0, issues: [] },
+    { count: 0.1, cost: 0, extended: 0, issues: [] },
+    { count: null, cost: 200, extended: 0, issues: ['missing-line-details'] },
+  ])('checks mapped minor units for quantity $count, unit price $cost, and stored amount $extended', async ({
+    count,
+    cost,
+    extended,
+    issues,
+  }) => {
+    const { host, read, grant } = fixture();
+    grant('Consignment', 'ConsignmentEntry', 'Contact', 'Catalog');
+    host.get.mockResolvedValue({
+      ...header,
+      base: extended,
+      bill: extended,
+      tax: 0,
+    });
+    host.listRelatedExact.mockResolvedValue({
+      rows: [{ ...line, count, cost, extended }],
+      overflow: false,
+    });
+    expect(await read()).toMatchObject({
+      issues,
+      printable: issues.length === 0,
+      lines: [{ amount: { amountMinor: String(extended) } }],
+      totals: { total: { amountMinor: String(extended) } },
+    });
+  });
+
   it('calculates only exact minor units for an unmapped amount', async () => {
     const { host, read, grant } = fixture();
     grant('Consignment', 'ConsignmentEntry', 'Contact', 'Catalog');

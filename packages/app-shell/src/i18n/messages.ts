@@ -130,6 +130,9 @@ export const M = defineMessages({
     'Could not confirm the revision request. Check the import status before trying again.',
   'app_shell.command_summary.set_app_experience':
     'Set up Home tasks and navigation',
+  'app_shell.command_summary.remove_transaction':
+    'Remove the transaction view for {modelName}',
+  'app_shell.reducer.removing_transaction': 'Removing a transaction view',
   'app_shell.document_draft.invoice': 'Draft invoice',
   'app_shell.document_draft.purchase_order': 'Draft purchase order',
   'app_shell.invoice_preparation.title': 'Prepare an invoice',

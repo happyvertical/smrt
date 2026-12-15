@@ -20,6 +20,68 @@ beforeAll(async () => {
 afterAll(async () => {
   await h.close();
 });
+it('stages transaction view removal for the owner to review and apply', async () => {
+  const name = 'app_removetransaction';
+  expect((await toolsFor(h.owner)).map((tool) => tool.name)).toContain(name);
+  await expect(
+    callTool(h.member, name, { model: 'LifecycleInvoice' }),
+  ).rejects.toMatchObject({ status: 403 });
+  const host = await getHost();
+  const owner = hostOwner(host);
+  const opts = { author: h.owner.id, approved: true };
+  const money = {
+    type: 'money',
+    money: { currency: 'CAD', scale: 2 },
+  } as const;
+  await host.execute(
+    owner,
+    { type: 'defineModel', name: 'LifecycleInvoice' },
+    opts,
+  );
+  await host.execute(
+    owner,
+    {
+      type: 'defineModel',
+      name: 'LifecycleItem',
+      fields: {
+        invoice: { type: 'reference', ref: 'LifecycleInvoice' },
+        title: { type: 'text' },
+        quantity: { type: 'integer' },
+        rate: money,
+      },
+    },
+    opts,
+  );
+  await host.execute(
+    owner,
+    {
+      type: 'defineTransaction',
+      definition: {
+        kind: 'invoice',
+        model: 'LifecycleInvoice',
+        header: {},
+        lines: {
+          model: 'LifecycleItem',
+          parentField: 'invoice',
+          subject: 'title',
+          quantity: 'quantity',
+          unitPrice: 'rate',
+        },
+      },
+    },
+    opts,
+  );
+  const result = await callTool(h.owner, name, { model: 'LifecycleInvoice' });
+  expect(result.structuredContent).toMatchObject({ status: 'change_waiting' });
+  expect((await getHost()).describe().transactions?.[0]?.model).toBe(
+    'LifecycleInvoice',
+  );
+  await applyWaiting(h.owner);
+  const description = (await getHost()).describe();
+  expect(description.transactions).toBeUndefined();
+  expect(description.models.LifecycleItem.fields.rate).toMatchObject(money);
+});
+
 it('offers engine additions only to the owner and dispatches reports through the named target', async () => {
   expect(await toolsFor(h.member)).toEqual([]);
   await expect(

@@ -92,6 +92,10 @@ data and the app's existing operations.
 
 `defineTransaction` is an approval-gated structural command. A transaction
 binding is included in templates and survives a field rename with the column.
+The owner can approve `removeTransaction { model }` to return that model to its
+standard record views and release the binding's schema dependencies. Undo
+restores the binding through version history. Saved records and the separate
+sale-posting setup are preserved.
 Field changes that invalidate the binding fail validation. The host's
 `listRelatedExact` read requires both model grants and a visible reference.
 It queries that exact relationship through the normal data lane, orders by

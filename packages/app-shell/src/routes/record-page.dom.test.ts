@@ -217,9 +217,15 @@ const historicalSale: TransactionDocument = {
   issues: [],
 };
 
-function transactionPage(transaction: TransactionDocument, staff = false) {
+function transactionPage(
+  transaction: TransactionDocument,
+  {
+    staff = false,
+    mode = 'live',
+  }: { staff?: boolean; mode?: Description['mode'] } = {},
+) {
   page({
-    description: sales(staff),
+    description: { ...sales(staff), mode },
     model: 'Sale',
     record: { id: transaction.id, name: transaction.title, gross: 7200 },
     references: {},
@@ -294,6 +300,14 @@ describe('transaction document', () => {
     expect(byText('Post sale')).toBeUndefined();
   });
 
+  it('keeps published document links out of the draft app view', async () => {
+    transactionPage(historicalSale, { mode: 'draft' });
+    await tick();
+    expect(container.querySelector('h1')?.textContent).toBe('Juniper Kitchen');
+    expect(container.querySelectorAll('table')).toHaveLength(1);
+    expect(container.querySelector('a[href*="/print"]')).toBeNull();
+  });
+
   it('keeps normal edit, add item and post actions for an incomplete owner draft', async () => {
     transactionPage({
       ...historicalSale,
@@ -336,7 +350,7 @@ describe('transaction document', () => {
         printable: false,
         issues: ['lines-unavailable'],
       },
-      true,
+      { staff: true },
     );
     await tick();
     expect(container.textContent).toContain('Items are unavailable.');

@@ -28,6 +28,17 @@ export function fieldDependents(
     .map(([name]) => `calculated field ${model}.${name}`);
   return [
     ...calculated,
+    ...(def.transactions ?? [])
+      .filter(
+        (transaction) =>
+          (transaction.model === model &&
+            Object.values(transaction.header).includes(field)) ||
+          (transaction.lines.model === model &&
+            Object.entries(transaction.lines).some(
+              ([role, name]) => role !== 'model' && name === field,
+            )),
+      )
+      .map(({ model }) => `transaction view for ${model}`),
     ...Object.entries(def.reports ?? {})
       .filter(
         ([, r]) =>

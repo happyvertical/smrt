@@ -178,6 +178,10 @@ export function createLocalizedCommandSummary(
           ? `Set up transaction details for ${label}`
           : 'Set up transaction details';
       }
+      case 'removeTransaction':
+        return shellTranslate('app_shell.command_summary.remove_transaction', {
+          modelName,
+        });
       case 'defineSalePosting':
         return 'Set up sales and stock posting';
       case 'defineReport':

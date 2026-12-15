@@ -87,6 +87,13 @@ export const ENGINE_TOOLS = [
     required: ['name'],
   },
   {
+    name: 'app_removetransaction',
+    description:
+      'Remove the transaction view for an exact header model from app_describe. Queues a change for owner review. Records, fields and existing sale posting are preserved.',
+    properties: { model: string },
+    required: ['model'],
+  },
+  {
     name: 'app_runreport',
     description: 'Run a saved report name or an ad-hoc declarative spec.',
     properties: {
@@ -148,4 +155,5 @@ export const ENGINE_COMMAND_TYPES: Record<string, Command['type']> = {
   app_definereport: 'defineReport',
   app_renamereport: 'renameReport',
   app_removereport: 'removeReport',
+  app_removetransaction: 'removeTransaction',
 };

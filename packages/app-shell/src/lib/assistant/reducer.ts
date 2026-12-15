@@ -534,6 +534,9 @@ export function createLocalizedReducer(
     app_removereport: shellTranslate(
       'app_shell.reducer.removing_a_report_7ab462',
     ),
+    app_removetransaction: shellTranslate(
+      'app_shell.reducer.removing_transaction',
+    ),
     app_runreport: shellTranslate('app_shell.reducer.running_a_report_ae9884'),
     app_describe: shellTranslate(
       'app_shell.reducer.looking_at_your_app_eaabc7',

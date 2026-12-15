@@ -1279,6 +1279,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Remove report: {reportName}',
     },
     {
+      key: 'app_shell.command_summary.remove_transaction',
+      locale: 'en',
+      template: 'Remove the transaction view for {modelName}',
+    },
+    {
       key: 'app_shell.command_summary.removed_4118fb',
       locale: 'en',
       template: 'Removed',
@@ -4920,6 +4925,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.reducer.removing_a_report_7ab462',
       locale: 'en',
       template: 'Removing a report',
+    },
+    {
+      key: 'app_shell.reducer.removing_transaction',
+      locale: 'en',
+      template: 'Removing a transaction view',
     },
     {
       key: 'app_shell.reducer.renaming_a_report_5cd35a',

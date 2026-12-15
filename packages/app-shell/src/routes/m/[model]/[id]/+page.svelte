@@ -24,6 +24,9 @@ const description = $derived(data.description);
 const info = $derived(description?.models[data.model]);
 const modelLabel = $derived(info?.label ?? data.model);
 const transaction = $derived(data.transaction);
+const canPrint = $derived(
+  description?.mode === 'live' && transaction?.printable === true,
+);
 const posting = $derived(description?.salePosting);
 const showSaleStatus = $derived(posting?.sale.model === data.model);
 const locked = $derived(
@@ -117,7 +120,7 @@ async function postSavedSale() {
       <header class="smrt-app-shell__head"><h1>{title}</h1></header>
     {/snippet}
     {#snippet transactionActions()}
-      {#if transaction?.printable}
+      {#if transaction && canPrint}
         <a class="smrt-app-shell__btn" class:smrt-app-shell__btn-primary={!canPost} href="{recordHref}/print" data-sveltekit-reload>{t(printLabels[transaction.kind])}</a>
         {#if transaction.kind === 'sale' && !description?.staff && transaction.postingState !== 'draft'}
           <a class="smrt-app-shell__btn" href="{recordHref}/print?draft=invoice" data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
@@ -131,7 +134,7 @@ async function postSavedSale() {
           {transaction}
           {modelLabel}
           {addLineHref}
-          actions={transaction.printable || canPost ? transactionActions : undefined}
+          actions={canPrint || canPost ? transactionActions : undefined}
         />
         {#if problem}
           <p role="alert" class="smrt-app-shell__alert smrt-app-shell__alert-error">{problem}</p>

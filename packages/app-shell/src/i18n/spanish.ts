@@ -134,6 +134,10 @@ export const spanishMessages = {
     'No se pudo confirmar la solicitud de revisión. Comprueba el estado de la importación antes de reintentar.',
   'app_shell.command_summary.set_app_experience':
     'Configurar las tareas y la navegación de inicio',
+  'app_shell.command_summary.remove_transaction':
+    'Quitar la vista de transacciones de {modelName}',
+  'app_shell.reducer.removing_transaction':
+    'Quitando una vista de transacciones',
   'app_shell.document_draft.invoice': 'Preparar factura',
   'app_shell.document_draft.purchase_order': 'Preparar orden de compra',
   'app_shell.invoice_preparation.title': 'Preparar una factura',

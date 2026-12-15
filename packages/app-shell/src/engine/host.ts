@@ -1490,6 +1490,16 @@ export class AppHost extends EventEmitter {
       if (a.plan.risky && opts.approved !== true && !this.#autoApprove)
         throw new ApprovalRequiredError(a.plan);
       if (
+        cmd.type === 'removeTransaction' &&
+        opts.reviewedPreview &&
+        canonical(opts.reviewedPreview.definition) !==
+          canonical(a.plan.preview?.definition)
+      )
+        throw new EngineError(
+          'The transaction binding changed since review. Review it again.',
+          'refused',
+        );
+      if (
         opts.reviewedPreview &&
         [
           'loadRecords',
@@ -1808,6 +1818,19 @@ export class AppHost extends EventEmitter {
           },
         );
       }
+      case 'removeTransaction': {
+        const d = this.clone();
+        const bindings = d.transactions ?? [];
+        const binding = bindings.find(({ model }) => model === cmd.model);
+        if (!binding)
+          throw new EngineError('Transaction binding not found.', 'not_found');
+        const remaining = bindings.filter(({ model }) => model !== cmd.model);
+        if (remaining.length) d.transactions = remaining;
+        else delete d.transactions;
+        return change(`remove transaction view for ${cmd.model}`, d, {
+          preview: { definition: binding },
+        });
+      }
       case 'defineReport': {
         if (!isValidFieldName(cmd.name))
           throw new EngineError('invalid report name');
@@ -2107,6 +2130,15 @@ export class AppHost extends EventEmitter {
         if (md.extends)
           throw new EngineError(
             `${cmd.model} belongs to a recipe; its table is shared with the shipped model`,
+            'refused',
+          );
+        const bindings = this.def.transactions?.filter(
+          ({ model, lines }) =>
+            model === cmd.model || lines.model === cmd.model,
+        );
+        if (bindings?.length)
+          throw new EngineError(
+            `${cmd.model} is used by transaction views for ${bindings.map(({ model }) => model).join(', ')}. Remove those transaction views first.`,
             'refused',
           );
         const table = tableFor(cmd.model, md);

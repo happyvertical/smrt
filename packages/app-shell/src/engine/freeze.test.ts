@@ -62,6 +62,7 @@ const SAMPLES: Record<CommandType, Command> = {
       },
     },
   },
+  removeTransaction: { type: 'removeTransaction', model: 'Sale' },
   defineSalePosting: {
     type: 'defineSalePosting',
     definition: {
