@@ -14,8 +14,17 @@ record as `null`. The connector supplies its own direct HTTPS link and, for
 locally owned records, a positive, monotonically increasing source revision.
 The same revision must always describe the same content. Missing body text is
 equivalent to an empty body. Hosts should configure trusted destination origins
-on the connection. A remote owner yields a link to the source and leaves the
-receiving deployment without a local Work Item to publish in Attention.
+on the connection. A remote owner yields a direct link when the origin has no
+local Work Item binding. If a native item is already bound, both reads and
+syncs fail with `WorkItemSourceConflict` after checking the native item's
+permissions. A source tombstone with a retained Work Item UUID still blocks
+handoff. A remote link provides no revision or authority to change native
+workflow, release claims, or remove the original record from Attention.
+Restore the connector's local-owner declaration if the deployment still owns
+the work. For a planned transfer, use the host's native workflow and claim
+commands to retire local work and handle its history through the host's
+ownership migration before the target advertises a remote owner. Keep the
+existing binding and conflict visible until the host has reconciled it.
 
 `WorkItemExternalSourceService.sync` persists the first authorized local
 snapshot and uses that same Work Item UUID for later revisions. A deletion

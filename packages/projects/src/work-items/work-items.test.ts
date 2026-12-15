@@ -196,6 +196,112 @@ describe.each(
     expect(rows).toEqual([]);
   });
 
+  it('refuses fresh and replayed remote handoffs while a native Work Item remains bound', async () => {
+    const remote = {
+      owner: 'remote',
+      href: 'https://owner.example/work/12',
+    } as const;
+    const remoteInput = { ref, requestKey: 'remote-before-binding' };
+    source = remote;
+    expect(await external.sync(caller, remoteInput)).toEqual(remote);
+    source = active;
+    const local = await external.sync(caller, syncInput);
+    expect(local).toMatchObject({ owner: 'local', status: 'active' });
+    if (local.owner !== 'local' || local.status !== 'active')
+      throw new Error('Expected local binding');
+
+    source = remote;
+    const fresh = { ref, requestKey: 'handoff-attempt' };
+    for (const input of [fresh, remoteInput, syncInput]) {
+      await expect(external.sync(caller, input)).rejects.toBeInstanceOf(
+        WorkItemSourceConflict,
+      );
+    }
+    await expect(external.resolve(caller, ref)).rejects.toBeInstanceOf(
+      WorkItemSourceConflict,
+    );
+    canUseItem = false;
+    expect(await external.resolve(caller, ref)).toBeNull();
+    await expect(external.sync(caller, fresh)).rejects.toBeInstanceOf(
+      WorkItemAccessDenied,
+    );
+    canUseItem = true;
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(2);
+    expect(
+      (await db.query('SELECT id FROM work_item_events')).rows,
+    ).toHaveLength(1);
+    expect(
+      (await db.query('SELECT deleted_at FROM work_item_origins')).rows,
+    ).toEqual([{ deleted_at: null }]);
+
+    const queue = new WorkItemClaimableService({
+      db,
+      claims: { isClaimable: async () => true },
+      authorizeRead: () => true,
+    });
+    const attention = createWorkItemAttentionSource({
+      queue,
+      authorize: () => true,
+      resolveProject: () => null,
+    });
+    expect(await queue.list({ tenantId, userId: callerId })).toMatchObject({
+      items: [{ id: local.workItemId, version: 0 }],
+    });
+    expect(
+      await attention.list({ tenantId, subject: callerId, permissions: [] }),
+    ).toMatchObject([{ id: `work-item-${local.workItemId}` }]);
+
+    source = { owner: 'local', status: 'deleted', revision: 2 };
+    await expect(external.sync(caller, fresh)).resolves.toMatchObject({
+      owner: 'local',
+      status: 'deleted',
+      workItemId: local.workItemId,
+    });
+    source = remote;
+    await expect(
+      external.sync(caller, { ref, requestKey: 'handoff-after-tombstone' }),
+    ).rejects.toBeInstanceOf(WorkItemSourceConflict);
+    await expect(external.resolve(caller, ref)).rejects.toBeInstanceOf(
+      WorkItemSourceConflict,
+    );
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(3);
+  });
+
+  it('checks remote handoffs against an uncommitted native binding on the caller executor', async () => {
+    const remote = {
+      owner: 'remote',
+      href: 'https://owner.example/work/12',
+    } as const;
+    const handoff = { ref, requestKey: 'transaction-handoff' };
+    await expect(
+      db.transaction?.(async (tx) => {
+        const service = new WorkItemExternalSourceService({
+          db: tx,
+          resolveSource: async () => source,
+          authorizeItem: () => true,
+        });
+        await service.sync(caller, syncInput);
+        source = remote;
+        await service.sync(caller, handoff);
+      }),
+    ).rejects.toBeInstanceOf(WorkItemSourceConflict);
+    expect((await db.query('SELECT id FROM work_items')).rows).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_origins')).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_events')).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(0);
+    expect(await external.sync(caller, handoff)).toEqual(remote);
+  });
+
   it('rolls back source receipts, origin and item together on the caller executor', async () => {
     const makeBound = (tx: DatabaseInterface) =>
       new WorkItemExternalSourceService({

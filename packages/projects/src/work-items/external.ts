@@ -162,7 +162,6 @@ export class WorkItemExternalSourceService {
       });
       if (!source) return null;
       const verified = sourceSnapshot(source);
-      if (verified.owner === 'remote') return verified;
       const origins = await WorkItemOriginCollection.create({
         db: this.options.db,
       });
@@ -170,6 +169,16 @@ export class WorkItemExternalSourceService {
         { tenantId: caller.tenantId, ...key },
         { cache: false },
       );
+      if (verified.owner === 'remote') {
+        return (await this.canResolveRemoteOwner(
+          this.options.db,
+          caller,
+          'read',
+          origin?.workItemId,
+        ))
+          ? verified
+          : null;
+      }
       if (
         !origin ||
         (await this.options.authorizeItem({
@@ -212,6 +221,23 @@ export class WorkItemExternalSourceService {
       if (!source) throw new WorkItemAccessDenied();
       const snapshot = sourceSnapshot(source);
       const key = { tenantId: caller.tenantId, ...ref };
+      const lockSource = (tx: DatabaseInterface) =>
+        lockWorkItemIdentity(tx, 'source', digestRunOnceContent(key));
+      const checkRemoteOwner = async (tx: DatabaseInterface) => {
+        await lockSource(tx);
+        const origins = await WorkItemOriginCollection.create({ db: tx });
+        const origin = await origins.get(key, { cache: false });
+        if (
+          !(await this.canResolveRemoteOwner(
+            tx,
+            caller,
+            'write',
+            origin?.workItemId,
+          ))
+        ) {
+          throw new WorkItemAccessDenied();
+        }
+      };
       const load = async (tx: DatabaseInterface, authorize: boolean) => {
         const origins = await WorkItemOriginCollection.create({ db: tx });
         const origin = await origins.get({ ...key }, { cache: false });
@@ -236,12 +262,16 @@ export class WorkItemExternalSourceService {
         input.requestKey,
         ref,
         async (tx) => {
-          if (snapshot.owner === 'remote') return snapshot;
-          await lockWorkItemIdentity(tx, 'source', digestRunOnceContent(key));
+          if (snapshot.owner === 'remote') {
+            await checkRemoteOwner(tx);
+            return snapshot;
+          }
+          await lockSource(tx);
           await this.applySnapshot(tx, caller, key, snapshot);
           return load(tx, false);
         },
         async (tx, previous) => {
+          if (snapshot.owner === 'remote') await checkRemoteOwner(tx);
           if (previous.owner !== snapshot.owner) {
             throw new WorkItemSourceConflict(
               'The source owner changed. Use a new request key.',
@@ -251,6 +281,29 @@ export class WorkItemExternalSourceService {
         },
       );
     });
+  }
+
+  private async canResolveRemoteOwner(
+    db: DatabaseInterface,
+    caller: WorkItemCaller,
+    operation: 'read' | 'write',
+    workItemId: string | null | undefined,
+  ): Promise<boolean> {
+    if (!workItemId) return true;
+    if (
+      (await this.options.authorizeItem({
+        caller,
+        operation,
+        workItemId,
+        db,
+      })) !== true
+    ) {
+      return false;
+    }
+    // A source tombstone retains the native item and its independent lifecycle.
+    throw new WorkItemSourceConflict(
+      'The source is still bound to a local work item. Reconcile local ownership before handoff.',
+    );
   }
 
   private projectOrigin(origin: {
