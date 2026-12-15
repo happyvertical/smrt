@@ -349,13 +349,13 @@ export const glassTheme: Theme = {
   ...baselineTokens(lightColors, darkColors),
   shadowColor: { light: 'rgb(0 0 0)', dark: 'rgb(0 0 0)' },
   // The ladder is expressed through translucency over the ground. Panels are
-  // frosted glass (72%), inputs are recessed glass (a tinted well that reads as
-  // pressed into the panel), and popovers are thicker glass (88%).
+  // frosted glass (72%) and popovers are thicker glass (88%). Inputs use
+  // translucent white in light mode and a recessed well in dark mode.
   surfaces: {
     light: {
       ground: lightColors.background,
       panel: 'color-mix(in srgb, #ffffff 72%, transparent)',
-      control: 'color-mix(in srgb, #767680 12%, transparent)',
+      control: 'color-mix(in srgb, #ffffff 52%, transparent)',
       raised: 'color-mix(in srgb, #ffffff 88%, transparent)',
       sunken: 'color-mix(in srgb, #767680 8%, transparent)',
       overlay: lightColors.scrim,
@@ -372,7 +372,7 @@ export const glassTheme: Theme = {
   hairlines: {
     // Glass draws this boundary on translucent wells and opaque fallbacks.
     light: hairlineMix(10, 56, noInsetHighlight),
-    dark: hairlineMix(12, 56, darkInsetHighlight(0.1)),
+    dark: hairlineMix(12, 49, darkInsetHighlight(0.1)),
   },
   // Slightly stronger than Material: translucent fills need a firmer response.
   states: {

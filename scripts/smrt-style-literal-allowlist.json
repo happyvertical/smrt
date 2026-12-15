@@ -274,7 +274,7 @@
     "packages/smrt-ui/src/components/roles/RoleBadge.svelte": 3,
     "packages/smrt-ui/src/components/roles/RoleSelector.svelte": 4,
     "packages/smrt-ui/src/components/ui/Avatar.svelte": 14,
-    "packages/smrt-ui/src/components/ui/Button.svelte": 3,
+    "packages/smrt-ui/src/components/ui/Button.svelte": 4,
     "packages/smrt-ui/src/components/ui/Card.svelte": 1,
     "packages/smrt-ui/src/components/ui/Disclosure.svelte": 1,
     "packages/smrt-ui/src/components/ui/IconToggle.svelte": 2,

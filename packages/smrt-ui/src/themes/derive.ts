@@ -203,7 +203,7 @@ export function generateBaselineVariables(
   return {
     // Surface ladder
     [`${prefix}-ground-image`]: frosted
-      ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) 14%, transparent), transparent 65%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) 10%, transparent), transparent 65%)`
+      ? `radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(${prefix}-color-primary) ${isDark ? 34 : 14}%, transparent), transparent ${isDark ? 88 : 65}%), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(${prefix}-color-tertiary) ${isDark ? 24 : 10}%, transparent), transparent ${isDark ? 88 : 65}%)`
       : 'none',
     [`${prefix}-ground-content-fill`]: frosted
       ? `var(${prefix}-fallback-ground-fill, transparent)`
@@ -292,8 +292,12 @@ export function generateBaselineVariables(
     [`${prefix}-control-weight`]: controls.weight,
     [`${prefix}-control-border`]: controls.border,
     [`${prefix}-control-padding-scale`]: '1',
+    [`${prefix}-coarse-control-target-min`]: '2.75rem',
+    [`${prefix}-compact-control-target-min`]: '0px',
     // Neutral table and shell geometry; components may consume these defaults
     // without knowing which density/preset selected them.
+    [`${prefix}-card-padding-scale`]: '1',
+    [`${prefix}-nav-item-size`]: '2.25rem',
     [`${prefix}-table-cell-padding-block`]: `var(${prefix}-spacing-3)`,
     [`${prefix}-table-row-min-height`]: '0px',
     [`${prefix}-shell-header-size`]: '3.5rem',
@@ -339,10 +343,16 @@ export function generateDensityVariables(
   prefix = '--smrt',
 ): Record<string, string> {
   if (density !== 'compact') return {};
-  return Object.fromEntries(
+  const variables = Object.fromEntries(
     Object.entries(compactDensityScale).map(([key, value]) => [
       `${prefix}-${key}`,
       value,
     ]),
   );
+  for (const role of ['body-large', 'body-medium']) {
+    const type = `${prefix}-typography-${role}`;
+    variables[`${type}-font`] =
+      `var(${type}-weight) var(${type}-size)/var(${type}-line-height) var(${type}-font-family)`;
+  }
+  return variables;
 }

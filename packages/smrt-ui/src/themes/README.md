@@ -618,6 +618,10 @@ is pinned to at least 4.5:1 as text on every surface by
 
 - **Colors**: Translucent surfaces, shared role colours, layered depth
 - **Effects**: Backdrop blur, saturation boost, frosted glass
+- **Ground**: Primary and tertiary palette colours tint the ground. Dark Glass
+  uses stronger, wider gradients so the backdrop shows through frosted panels.
+- **Inputs**: Light Glass uses a translucent white fill. Dark Glass uses a
+  recessed black fill with a softened control edge.
 - **Typography**: SF Pro style metrics, tighter tracking
 - **Use for**: Premium feel, iOS/macOS alignment, visual depth
 
@@ -1200,23 +1204,26 @@ user palette pick retain their existing precedence above the native preset.
 
 ## Compact desktop density
 
-`density="compact"` is opt-in for every preset. It sets control heights to
-2rem / 1.75rem, a 0.5 control padding scale, table cell block padding to 0.375rem, a 2rem row minimum,
-and shell header / rail / sidebar defaults to 2.75rem / 3.25rem / 14rem.
-Comfortable and touch retain their existing geometry and target sizing.
-The generator defines table/shell geometry tokens for every preset; components
-consume those neutral hooks without preset-specific branches. Virtual tables
-must also keep their numerical row-height estimate aligned with the row minimum.
+`density="compact"` is opt-in for every preset. At the default root font size,
+body text and default Button, Input and Select text are 14px. On desktop with
+a fine pointer, those controls are at least 32px, standard table rows are at
+least 36px, and shell navigation items are at least 28px. Card padding scales
+to 75% of the selected size. Shell header, rail and sidebar defaults are
+2.75rem, 3.25rem and 14rem respectively.
 
-Static delivery selects the generated rule using `data-density="compact"`.
+Default Button, Input and Select share the same size and line-height tokens in
+every density. Coarse pointers get a 44px minimum for Button, Input and Select
+in comfortable and compact density, and for shell navigation items in compact
+density. The touch density keeps the 48px target, and Input and Select keep their
+mobile font-size floor. Virtualized tables size rows and scroll spacers from the
+caller's `virtualization.rowHeight`.
+
+Static delivery selects the generated rule when `data-theme` and
+`data-density="compact"` are on the same element. Set `density` on the
+ThemeProvider to update the wrapper and, for document scope, `<html>` as well.
 Inline consumers pass `density` to `generateThemeVariables`, or apply
 `generateDensityVariables` after the preset variables. Cookbook documents and
 `set_theme` accept compact independently of preset, scheme and palette.
-
-Control consumers multiply their existing vertical padding by
-`--smrt-control-padding-scale` (1 by default, 0.5 for compact), preserving each
-control's size variants and comfortable/touch padding. This lets the smaller
-minimum heights take effect without clipping text.
 
 Custom presets can declare the same option through
 `createTheme({ ..., fontStylesheet: null })`; leaving it absent preserves the
