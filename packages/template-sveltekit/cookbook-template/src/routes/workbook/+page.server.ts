@@ -230,7 +230,7 @@ export const load: PageServerLoad = async (event) => {
       onboardingHref: upload
         ? '/onboarding?workbook=' + encodeURIComponent(upload.uploadId) + (navigation.onboarding?.completed ? '&restart=1' : '')
         : '/onboarding',
-      catalog: Object.fromEntries((navigation.cookbookApp?.catalog.cookbooks ?? []).map(({ id, name }) => [id, name])),
+      catalog: Object.fromEntries((navigation.onboarding?.templates ?? []).map(({ id, name }) => [id, name])),
     };
   } catch (cause) {
     if (cause instanceof OperationError) error(cause.status, cause.message);
