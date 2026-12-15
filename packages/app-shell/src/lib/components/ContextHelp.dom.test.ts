@@ -101,3 +101,56 @@ it('restores the in-progress field after a shortcut and cancels stale fetches', 
   await tick();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it('raises Help in the non-modal top layer, then closes it and restores pointer focus', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(async () => reply()),
+  );
+  const button = container.querySelector<HTMLButtonElement>('[aria-controls]');
+  const panel = container.querySelector('aside');
+  if (!button || !panel) throw new Error('Page Help did not mount');
+  const showPopover = vi.fn();
+  const hidePopover = vi.fn();
+  Object.assign(panel, { showPopover, hidePopover });
+  button.click();
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(panel.querySelector('h2')),
+  );
+  expect(panel.getAttribute('popover')).toBe('manual');
+  expect(showPopover).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(panel.querySelector('h2'));
+  panel.querySelector('button')?.click();
+  await tick();
+  expect(hidePopover).toHaveBeenCalledOnce();
+  expect(panel.hidden).toBe(true);
+  expect(document.activeElement).toBe(button);
+});
+
+it('keeps inline Help usable if the browser denies opening a popover', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(async () => reply()),
+  );
+  const button = container.querySelector<HTMLButtonElement>('[aria-controls]');
+  const panel = container.querySelector('aside');
+  if (!button || !panel) throw new Error('Page Help did not mount');
+  const hidePopover = vi.fn();
+  Object.assign(panel, {
+    showPopover: () => {
+      throw new Error('Popover unavailable');
+    },
+    hidePopover,
+  });
+  button.click();
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(panel.querySelector('h2')),
+  );
+  expect(panel.hasAttribute('popover')).toBe(false);
+  expect(panel.hidden).toBe(false);
+  expect(document.activeElement).toBe(panel.querySelector('h2'));
+  shortcut('Escape');
+  await tick();
+  expect(hidePopover).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(button);
+});

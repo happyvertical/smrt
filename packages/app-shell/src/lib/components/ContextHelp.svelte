@@ -40,6 +40,8 @@ const measureMessage = {
 
 let open = $state(false);
 let heading: HTMLHeadingElement | undefined = $state();
+let panel: HTMLElement | undefined;
+let inTopLayer = false;
 let restore: HTMLElement | undefined;
 let data = $state<ContextHelpReply>();
 let failed = $state(false);
@@ -79,12 +81,32 @@ async function show(from: HTMLElement | undefined) {
   restore = from;
   open = true;
   await tick();
+  if (!open || !panel?.isConnected) return;
+  // The dock and phone chrome are outside the content's stacking context.
+  // Use the non-modal top layer when supported; keep the embedded fallback.
+  if (
+    typeof panel.showPopover === 'function' &&
+    typeof panel.hidePopover === 'function'
+  ) {
+    panel.setAttribute('popover', 'manual');
+    try {
+      panel.showPopover();
+      inTopLayer = true;
+    } catch {
+      panel.removeAttribute('popover');
+    }
+  }
   heading?.focus();
 }
 
 function close() {
   if (!open) return;
   open = false;
+  if (inTopLayer && panel) {
+    panel.hidePopover();
+    panel.removeAttribute('popover');
+    inTopLayer = false;
+  }
   // Remove old context from memory immediately, before a subsequent open.
   clearHelp();
   if (restore?.isConnected) restore.focus();
@@ -128,7 +150,7 @@ function shortcuts(event: KeyboardEvent) {
 
 {#if !externalTrigger}<ContextHelpButton control={getControl()} />{/if}
 
-<aside id={panelId} class="smrt-context-help__panel" aria-labelledby={`${panelId}-heading`} hidden={!open}>
+<aside bind:this={panel} id={panelId} class="smrt-context-help__panel" aria-labelledby={`${panelId}-heading`} hidden={!open}>
   <header>
     <h2 id={`${panelId}-heading`} bind:this={heading} tabindex="-1">
       {t(M['app_shell.help.context.open'])}
@@ -224,6 +246,9 @@ function shortcuts(event: KeyboardEvent) {
     z-index: var(--smrt-z-index-popover, 1000);
     inset-block-start: calc(var(--smrt-context-help-top, 0rem) + var(--smrt-spacing-md));
     inset-inline-end: var(--smrt-spacing-md);
+    inset-block-end: auto;
+    inset-inline-start: auto;
+    margin: 0;
     box-sizing: border-box;
     inline-size: min(25rem, calc(100vw - 2 * var(--smrt-spacing-md)));
     max-block-size: calc(
