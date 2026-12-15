@@ -8,11 +8,11 @@ import {
   executeAsPrincipal,
   type PrincipalTool,
 } from '@happyvertical/smrt-agents';
-import {
-  type McpAppPrincipal,
-  type McpWorkflowToolDefinition,
-  toMcpWorkflowTool,
+import type {
+  McpAppPrincipal,
+  McpWorkflowToolDefinition,
 } from '@happyvertical/smrt-app-mcp';
+import { toMcpWorkflowTool } from '@happyvertical/smrt-app-mcp/host-operations';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
 import {
   createSqliteOwnerApprovalStore,
