@@ -1678,12 +1678,37 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     handler: (event: RequestEvent) => unknown,
   ) {
     const e = event(path, method, body);
-    e.locals = { ...e.locals, principalKind: 'human' };
-    e.cookies = {
-      get: () => 'verified-owner-session',
-    } as RequestEvent['cookies'];
-    e.params.path = e.url.pathname.replace('/api/recipes/', '');
-    return request(e, handler);
+    const values = new Map([
+      [host.runtime.sessionCookie.name, 'verified-owner-session'],
+    ]);
+    return request(
+      {
+        ...e,
+        locals: { ...e.locals, principalKind: 'human' },
+        params: {
+          ...e.params,
+          path: e.url.pathname.replace('/api/recipes/', ''),
+        },
+        cookies: {
+          get: (name) => values.get(name),
+          getAll: () =>
+            Array.from(values, ([name, value]) => ({ name, value })),
+          set: (name, value) => {
+            values.set(name, value);
+          },
+          delete: (name) => {
+            values.delete(name);
+          },
+          parse: () => {
+            throw new Error('This fixture does not parse Set-Cookie headers');
+          },
+          serialize: () => {
+            throw new Error('This fixture does not serialize cookies');
+          },
+        },
+      },
+      handler,
+    );
   }
 
   const approve = (body: unknown) =>
