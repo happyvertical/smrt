@@ -5488,6 +5488,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-commerce:CommerceOrderAction",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-commerce:Contract",
+      "@happyvertical/smrt-inventory:StockOperationReceipt"
+    ],
+    "reason": "Store one immutable Commerce outcome per tenant and operation ID in the same transaction as the order."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-commerce:Contract",
     "grandfathered": true
   },
