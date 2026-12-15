@@ -1,6 +1,7 @@
 import type { AIInterface, ChatOptions } from '@happyvertical/ai';
 import type { InferenceTarget } from '@happyvertical/smrt-core';
 import { AssistantTurnUserError } from './assistant-turn.js';
+import { isModelTimeoutError } from './tool-loop.js';
 
 const MAX_CONTEXT = 32_768;
 const LOCAL_ENDPOINTS = new Set([
@@ -14,6 +15,15 @@ function validContext(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 4;
 }
 
+function explicitContext(value: unknown): number {
+  if (value === undefined) return Infinity;
+  if (validContext(value)) return value;
+  throw new AssistantTurnUserError(
+    'The configured local Ollama context limit is unusable. Check the model’s context settings.',
+    'local_ollama_context_invalid',
+  );
+}
+
 function outputLimit(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
     ? value
@@ -23,10 +33,10 @@ function outputLimit(value: unknown): number {
 function modelfileContext(parameters: unknown): number | undefined {
   if (typeof parameters !== 'string') return undefined;
   const last = Array.from(
-    parameters.matchAll(/^num_ctx[\t ]+(\d+)[\t \r]*$/gm),
+    parameters.matchAll(/^num_ctx[\t ]+(\S+)[\t \r]*$/gm),
   ).at(-1);
-  const value = Number(last?.[1]);
-  return validContext(value) ? value : undefined;
+  if (!last || last[1] === '0') return undefined;
+  return /^\d+$/.test(last[1]) ? Number(last[1]) : NaN;
 }
 
 /** Only a host-verified native cookbook choice can request this policy. */
@@ -69,6 +79,7 @@ export async function boundLocalOllamaChat(
   configuredContext: unknown,
   configuredOutput: unknown,
 ): Promise<AIInterface> {
+  const configuredLimit = explicitContext(configuredContext);
   if (!('supportsStrictContext' in ai) || ai.supportsStrictContext !== true) {
     throw new AssistantTurnUserError(
       'The installed Ollama client cannot run the assistant within its context budget.',
@@ -132,8 +143,8 @@ export async function boundLocalOllamaChat(
   const clientContext = Math.min(
     policy.contextLength,
     modelContext,
-    modelDefault ?? Infinity,
-    validContext(configuredContext) ? configuredContext : Infinity,
+    explicitContext(modelDefault),
+    configuredLimit,
   );
   const chat = async (
     messages: Parameters<AIInterface['chat']>[0],
@@ -158,9 +169,10 @@ export async function boundLocalOllamaChat(
     // Ollama checks the fully formatted prompt, including model-specific
     // tool syntax and every previous result, without truncation or shifting.
     // Keep at least three quarters of the window available to that prompt.
-    const contextLength = validContext(options?.contextLength)
-      ? Math.min(clientContext, options.contextLength)
-      : clientContext;
+    const contextLength = Math.min(
+      clientContext,
+      explicitContext(options?.contextLength),
+    );
     const maxOutput = Math.floor(contextLength / 4);
     const boundedOptions: LocalChatOptions & { strictContext: true } = {
       ...options,
@@ -176,10 +188,20 @@ export async function boundLocalOllamaChat(
     };
     try {
       const reply = await ai.chat(messages, boundedOptions);
+      // With shifting disabled, Ollama may reduce generation to the space
+      // after the prompt and mark the result as length-limited. A partial
+      // tool call or business answer must not be accepted as complete.
+      if (reply.finishReason === 'length') {
+        throw new AssistantTurnUserError(
+          'Ollama reached its local output budget before it finished. Ask a smaller question or start a new chat.',
+          'local_ollama_output_limit',
+        );
+      }
       return reply.model === policy.wireModel
         ? { ...reply, model: policy.model }
         : reply;
     } catch (error) {
+      if (error instanceof AssistantTurnUserError) throw error;
       if (
         error instanceof Error &&
         'code' in error &&
@@ -190,7 +212,13 @@ export async function boundLocalOllamaChat(
           'local_ollama_context_exceeded',
         );
       }
-      throw error;
+      if (options?.signal?.aborted || isModelTimeoutError(error)) {
+        throw new DOMException('The local Ollama request ended.', 'AbortError');
+      }
+      throw new AssistantTurnUserError(
+        'The local Ollama request failed. Check the model in Inference settings and try again.',
+        'local_ollama_request_failed',
+      );
     }
   };
   return new Proxy(ai, {

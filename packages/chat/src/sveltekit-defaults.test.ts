@@ -45,6 +45,10 @@ import {
 } from './assistant-turn-events.js';
 import { createInferenceAssistantAdapters } from './engines.js';
 import {
+  boundLocalOllamaChat,
+  localOllamaContext,
+} from './local-ollama-context.js';
+import {
   type AssistantMessageWire,
   type AssistantRoutes,
   configuredAssistantAI,
@@ -578,6 +582,70 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
           maxTokens: 1234,
         }),
       );
+    });
+
+    it('does not report a length-limited Ollama reply as complete', async () => {
+      useCookbookOllama(32_768);
+      stubOllamaMetadata();
+      const chat = vi.fn().mockResolvedValue({
+        content: 'A partial synthetic answer.',
+        finishReason: 'length',
+      });
+      getAI.mockResolvedValue({ supportsStrictContext: true, chat });
+      const routes = mount({ ai: undefined, maxTokens: 20 });
+      const thread = await createThread(routes, ownerA);
+      const seen = await events(await send(routes, thread, ownerA, 'length'));
+      expect(seen).toContainEqual(
+        expect.objectContaining({
+          type: 'error',
+          code: 'local_ollama_output_limit',
+        }),
+      );
+      expect(seen.some((event) => event.type === 'done')).toBe(false);
+      expect(chat).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      1,
+      3,
+      null,
+      '256',
+    ])('rejects explicit unusable context %s before generation', async (contextLength) => {
+      const metadata = stubOllamaMetadata();
+      const chat = vi.fn();
+      const sdk = {
+        supportsStrictContext: true,
+        chat,
+      } as unknown as AIInterface;
+      const policy = localOllamaContext({
+        provider: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        apiKey: 'smrt-local',
+        model: 'qwen3:4b',
+        source: 'local',
+        params: { cookbookLocalOllamaContext: 32_768 },
+      });
+      expect(policy).toBeDefined();
+      if (!policy) throw new Error('Fixture policy was not created');
+      const code = 'local_ollama_context_invalid';
+      await expect(
+        boundLocalOllamaChat(sdk, policy, contextLength, undefined),
+      ).rejects.toMatchObject({ code });
+      expect(metadata).not.toHaveBeenCalled();
+      const bounded = await boundLocalOllamaChat(
+        sdk,
+        policy,
+        undefined,
+        undefined,
+      );
+      const callOptions = { contextLength } as ChatOptions;
+      await expect(
+        bounded.chat(
+          [{ role: 'user', content: 'Synthetic question' }],
+          callOptions,
+        ),
+      ).rejects.toMatchObject({ code });
+      expect(chat).not.toHaveBeenCalled();
     });
 
     it.each([
