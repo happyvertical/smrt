@@ -1565,7 +1565,21 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   };
   const nativeCatalog = {
     ...catalog,
-    recipes: [...catalog.recipes, recipe],
+    recipes: [
+      ...catalog.recipes.map((item) =>
+        item.id === 'host.customers'
+          ? {
+              ...item,
+              options: {
+                [CUSTOMER]: {
+                  fields: { notes: { visibility: 'hidden' as const } },
+                },
+              },
+            }
+          : item,
+      ),
+      recipe,
+    ],
     models: [
       ...catalog.models,
       ...recipe.models.map((id) => ({
@@ -1619,7 +1633,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
           [CUSTOMER]: {
             labelField: 'paymentTerms',
             permission: 'customers.read',
-            readFields: ['status'],
+            readFields: ['status', 'notes'],
           },
         },
       },
@@ -1753,12 +1767,13 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     }),
   );
   runtime.getCollection = (name) => ObjectRegistry.getCollection(name, { db });
-  const refs = await native.modelRows(CUSTOMER, {
+  const referenceLocals = {
     user: owner,
     principalKind: 'human',
     tenantId,
     permissions: ['customers.read'],
-  });
+  };
+  const refs = await native.modelRows(CUSTOMER, referenceLocals);
   expect(refs).toEqual([
     { id: registered.id, paymentTerms: 'Net 30', status: 'active' },
   ]);
@@ -1771,14 +1786,54 @@ it('persists owner-confirmed native recipes and excludes protected generic model
   await state.refresh(tenantId);
   await state.publishModels(
     tenantId,
-    { ...nativeCookbook, features: [CUSTOMER] },
+    {
+      ...nativeCookbook,
+      features: [CUSTOMER],
+      policies: [
+        {
+          scopeType: 'app',
+          objectRef: CUSTOMER,
+          fieldName: 'paymentTerms',
+          visibility: 'hidden',
+        },
+      ],
+    },
     preview.revision + 1,
   );
   expect((await rest()).status).toBe(200);
+  expect(await native.modelRows(CUSTOMER, referenceLocals)).toEqual([
+    { id: registered.id, status: 'active' },
+  ]);
   await host.shutdown();
   host = configure('1.0.1');
   await host.init();
   expect((await rest()).status).toBe(200);
   expect((await approve({ action: 'revoke', id: active.id })).status).toBe(200);
   expect((await rest()).status).toBe(404);
+
+  const reviewedAgain = await (await approve({ action: 'preview' })).json();
+  expect(
+    (
+      await approve({
+        action: 'approve',
+        revision: reviewedAgain.revision,
+        digest: reviewedAgain.digest,
+      })
+    ).status,
+  ).toBe(200);
+  await state.refresh(tenantId);
+  await state.publishModels(
+    tenantId,
+    { ...nativeCookbook, recipes: cookbook.recipes },
+    reviewedAgain.revision + 1,
+  );
+  expect((await rest()).status).toBe(404);
+  await state.refresh(tenantId);
+  await state.publishModels(
+    tenantId,
+    nativeCookbook,
+    reviewedAgain.revision + 2,
+  );
+  expect((await rest()).status).toBe(404);
+  expect((await state.nativeState(tenantId))?.approval).toBeUndefined();
 });

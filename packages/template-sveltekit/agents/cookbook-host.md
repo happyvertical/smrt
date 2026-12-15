@@ -790,6 +790,8 @@ Supply qualified `readOnlyModels` to keep protected models and their
 replacement aliases out of generated transports. Native operation forms may
 use the tenant-scoped `references(model, locals)` and `modelRows(model, locals)`
 reads. The compiled host must declare the reference's model, read permission
-and projected fields in `references`; the browser supplies no fields or query.
-Hosts in this profile refuse terminal-based assistant execution. A separate CLI
+and projected fields in `references`. The browser supplies no fields or
+query. Projections respect package field read permissions and hidden fields
+in active recipes and the current cookbook. Hosts in this profile refuse
+terminal-based assistant execution. A separate CLI
 process must initialize the same exposure guard to use generated commands.

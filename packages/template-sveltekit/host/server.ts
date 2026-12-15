@@ -91,6 +91,7 @@ import {
   filterRuntimeCookbookSnapshot,
   filterRuntimeExposure,
   isRuntimeModelEnabled,
+  type RuntimeExposureModel,
   setRuntimeExposureGate,
 } from '@happyvertical/smrt-core/runtime-exposure';
 import {
@@ -366,6 +367,19 @@ export function createCookbookApplication(
     runtime,
     activation: () => activation,
   });
+}
+
+function isNativeReadOnly(
+  model: RuntimeExposureModel | undefined,
+  protectedModels: ReadonlySet<string>,
+): boolean {
+  return (
+    !!model &&
+    (protectedModels.has(model.qualifiedName ?? '') ||
+      model.replacedQualifiedNames?.some((name) =>
+        protectedModels.has(name),
+      ) === true)
+  );
 }
 
 /** One local owner host per process. Construct before runtime.init seeds permissions. */
@@ -800,13 +814,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       catalog: app.catalog,
       engineFor: state.engineFor,
       predicate: (model, c) => {
-        if (
-          (protectedModels.has(model.qualifiedName ?? '') ||
-            model.replacedQualifiedNames?.some((name) =>
-              protectedModels.has(name),
-            )) &&
-          c.surface !== 'screen'
-        )
+        if (isNativeReadOnly(model, protectedModels) && c.surface !== 'screen')
           return false;
         if (preferences.isEnabled(c.tenantId)) return true;
         const document = state.engineFor(c)?.cookbook();
@@ -3467,8 +3475,11 @@ export async function loadCookbookModelPage({
         'This page is not enabled.',
     );
   return {
-    readOnly: (readOnlyModels ?? []).includes(
-      ObjectRegistry.getClass(entry.model.id)?.qualifiedName ?? entry.model.id,
+    readOnly: isNativeReadOnly(
+      ObjectRegistry.getExposureModel(entry.model.id) ?? {
+        qualifiedName: entry.model.id,
+      },
+      new Set(readOnlyModels),
     ),
     recordId: url?.searchParams.get('record') ?? null,
     referenceHrefs: Object.fromEntries(

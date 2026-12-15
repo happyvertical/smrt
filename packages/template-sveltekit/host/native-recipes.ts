@@ -10,7 +10,7 @@ import {
   type SmrtRuntimeLocals,
   type SmrtSvelteKitRuntime,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
-import { ObjectRegistry } from '@happyvertical/smrt-core';
+import { ObjectRegistry, publicSerializerOf } from '@happyvertical/smrt-core';
 import {
   coveredModels,
   type EngineCatalog,
@@ -384,15 +384,50 @@ export function createNativeCookbookRecipes(options: {
           )
         )
           return [];
+        const { state, catalog } = await options.ready();
+        const saved = await state.nativeState(
+          tenantId,
+          await runtime.database(),
+        );
+        const model = ObjectRegistry.getExposureModel(qualifiedName);
+        if (!saved || !model?.qualifiedName) return [];
+        const modelIds = new Set([
+          qualifiedName,
+          model.qualifiedName,
+          ...(model.replacedQualifiedNames ?? []),
+        ]);
+        const active = new Set(saved.cookbook.recipes);
+        const visible = fields.filter(
+          (field) =>
+            !saved.cookbook.policies.some(
+              (policy) =>
+                modelIds.has(policy.objectRef) &&
+                policy.fieldName === field &&
+                policy.visibility === 'hidden',
+            ) &&
+            !catalog.recipes.some(
+              (recipe) =>
+                active.has(recipe.id) &&
+                [...modelIds].some(
+                  (id) =>
+                    own(own(recipe.options, id)?.fields, field)?.visibility ===
+                    'hidden',
+                ),
+            ),
+        );
         const collection = await runtime.getCollection(qualifiedName);
         const rows = await collection.list({ limit: 50 });
         return rows.flatMap((row) => {
-          const values = row as unknown as Record<string, unknown>;
-          if (values.tenantId !== tenantId || typeof row.id !== 'string')
+          const entity = row as unknown as Record<string, unknown>;
+          if (entity.tenantId !== tenantId || typeof row.id !== 'string')
             return [];
+          const values = publicSerializerOf(row)?.({
+            permissions: bound.scopes,
+          });
+          if (!record(values)) return [];
           const projection: Record<string, string | number | boolean | null> =
             {};
-          for (const field of fields) {
+          for (const field of visible) {
             if (field === 'id' || Object.hasOwn(Object.prototype, field))
               continue;
             const value = own(values, field);
