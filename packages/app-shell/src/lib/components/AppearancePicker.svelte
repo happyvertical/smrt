@@ -15,11 +15,11 @@ import {
   resolvePalette,
 } from '@happyvertical/smrt-ui/themes';
 import type { AccentSwatch } from '#lib/ui/accent.js';
-import type { ColorScheme } from '#lib/ui/theme.js';
+import { type ColorScheme, isAppearanceDensity } from '#lib/ui/theme.js';
 import { M as ShellM } from '../../i18n/messages.js';
 
 interface Props {
-  /** Called when the owner picks a preset or a colour scheme. */
+  /** Called when the owner changes their appearance. */
   onpick?: () => void;
   /**
    * The product's accent, when set. It supplies the Default swatch colour.
@@ -45,6 +45,16 @@ const schemeOptions = $derived([
     value: 'system',
     label: t(ShellM['app_shell.appearance.system']),
     icon: 'monitor',
+  },
+]);
+const densityOptions = $derived([
+  {
+    value: 'comfortable',
+    label: t(ShellM['app_shell.appearance.density_comfortable']),
+  },
+  {
+    value: 'compact',
+    label: t(ShellM['app_shell.appearance.density_compact']),
   },
 ]);
 const palettes = getPaletteOptions();
@@ -160,6 +170,16 @@ const resolved = $derived(theme.state.resolvedScheme);
       <p class="smrt-app-shell__muted">{t(ShellM['app_shell.appearance.colour_fixed'])}</p>
     {/if}
   </fieldset>
+  <SegmentedControl
+    label={t(ShellM['app_shell.appearance.density'])}
+    value={theme.state.config.density ?? 'comfortable'}
+    options={densityOptions}
+    onvaluechange={(next) => {
+      if (!isAppearanceDensity(next)) return;
+      theme.updateConfig({ density: next });
+      onpick?.();
+    }}
+  />
 </div>
 
 <style>

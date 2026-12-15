@@ -1,10 +1,10 @@
 import { themeScript } from '@happyvertical/smrt-ui/themes';
 import { type ComponentProps, mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import AppearancePickerHarness from './AppearancePickerHarness.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
-const save = vi.fn().mockResolvedValue(undefined);
+const save = vi.fn().mockResolvedValue(new Response('{}'));
 beforeEach(() => {
   save.mockClear();
   vi.stubGlobal('fetch', save);
@@ -38,6 +38,60 @@ const radios = () => [
 ];
 const checked = () => radios().find((r) => r.checked)?.value;
 const ACCENT = { light: '#1a1a1a', dark: '#e6e6e6' };
+
+it('applies density immediately, caches it, and restores the owner’s saved choice', async () => {
+  localStorage.removeItem('smrt-theme');
+  await mountPicker({ persist: true });
+  const option = (value: string) => {
+    const input = document.querySelector<HTMLInputElement>(
+      `[aria-label="Density"] input[value="${value}"]`,
+    );
+    assert(input);
+    return input;
+  };
+  expect(option('comfortable').checked).toBe(true);
+  option('compact').click();
+  await tick();
+  expect(document.documentElement.getAttribute('data-density')).toBe('compact');
+  expect(JSON.parse(localStorage.getItem('smrt-theme') ?? '{}').density).toBe(
+    'compact',
+  );
+  expect(save).toHaveBeenLastCalledWith(
+    '/api/shell/appearance',
+    expect.objectContaining({
+      body: JSON.stringify({ density: 'compact' }),
+    }),
+  );
+
+  if (component) await unmount(component);
+  localStorage.setItem(
+    'smrt-theme',
+    JSON.stringify({ density: 'comfortable' }),
+  );
+  await mountPicker({
+    persist: true,
+    initialAppearance: {
+      preset: 'smrt',
+      colorScheme: 'system',
+      palettePick: null,
+      density: 'compact',
+    },
+  });
+  expect(option('compact').checked).toBe(true);
+  expect(document.documentElement.getAttribute('data-density')).toBe('compact');
+  option('comfortable').click();
+  await tick();
+  expect(document.documentElement.getAttribute('data-density')).toBe(
+    'comfortable',
+  );
+  expect(save).toHaveBeenLastCalledWith(
+    '/api/shell/appearance',
+    expect.objectContaining({
+      body: JSON.stringify({ density: 'comfortable' }),
+    }),
+  );
+  localStorage.removeItem('smrt-theme');
+});
 
 it('a product accent leads the colour row as Default and is selected until another colour is picked', async () => {
   await mountPicker({ accent: ACCENT });
@@ -126,11 +180,7 @@ it.each([
     '/api/shell/appearance',
     expect.objectContaining({
       method: 'PUT',
-      body: JSON.stringify({
-        theme: 'native',
-        colorScheme: 'light',
-        palette: null,
-      }),
+      body: JSON.stringify({ palette: null }),
     }),
   );
 

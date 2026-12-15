@@ -60,6 +60,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Dark',
     },
     {
+      key: 'app_shell.appearance.density',
+      locale: 'en',
+      template: 'Density',
+    },
+    {
+      key: 'app_shell.appearance.density_comfortable',
+      locale: 'en',
+      template: 'Comfortable',
+    },
+    {
+      key: 'app_shell.appearance.density_compact',
+      locale: 'en',
+      template: 'Compact',
+    },
+    {
       key: 'app_shell.appearance.intro',
       locale: 'en',
       template: 'Pick a look. You can change it any time in Settings.',

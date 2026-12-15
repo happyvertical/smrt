@@ -1,33 +1,51 @@
 <!--
-  Keeps the owner's look: when the theme preset or colour scheme changes (the
-  welcome step, Settings > Appearance, the account menu) it is saved on the
-  server, so the next load renders it first (see ../ui/theme.ts). Renders nothing.
+  Saves changes from the shared appearance controls so the next load renders
+  them before paint. The controls apply them immediately and cache them locally.
 -->
 <script lang="ts">
 import { getThemeContext } from '@happyvertical/smrt-ui/themes';
-import { untrack } from 'svelte';
+import { onMount, tick } from 'svelte';
+import { isAppearanceDensity } from '#lib/ui/theme.js';
 
 const theme = getThemeContext();
-const keyOf = () =>
-  `${theme.state.preset}/${theme.state.colorScheme}/${theme.state.palettePicked ? theme.state.palette : ''}`;
-let known = untrack(keyOf);
+function snapshot() {
+  const { preset, colorScheme, config } = theme.state;
+  return {
+    theme: preset,
+    colorScheme,
+    palette: config.palettePick ?? null,
+    density: isAppearanceDensity(config.density) ? config.density : undefined,
+  };
+}
+type AppearancePatch = Partial<ReturnType<typeof snapshot>>;
+let known: ReturnType<typeof snapshot> | undefined;
+let ready = $state(false);
+onMount(() => {
+  // Let the provider load its browser cache before tracking user changes.
+  void tick().then(() => {
+    known = snapshot();
+    ready = true;
+  });
+});
 
-// Saves go one at a time and the latest choice wins: a slow save can never
-// land after a newer one (teal then Default must not leave teal saved).
+// Serialize writes and merge only the fields changed since the last request.
 let inFlight = false;
-let latest: string | null = null;
+let pending: AppearancePatch | null = null;
+let failed: AppearancePatch | null = null;
 async function flush() {
   if (inFlight) return;
   inFlight = true;
   try {
-    while (latest !== null) {
-      const body = latest;
-      latest = null;
-      await fetch('/api/shell/appearance', {
+    while (pending !== null) {
+      const patch = { ...failed, ...pending };
+      pending = null;
+      const response = await fetch('/api/shell/appearance', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body,
-      }).catch(() => {});
+        body: JSON.stringify(patch),
+      }).catch(() => null);
+      // Retry a failed patch with the next change. Newer values win.
+      failed = response?.ok ? null : patch;
     }
   } finally {
     inFlight = false;
@@ -35,18 +53,20 @@ async function flush() {
 }
 
 $effect(() => {
-  const preset = theme.state.preset;
-  const colorScheme = theme.state.colorScheme;
-  const palette = theme.state.palettePicked ? theme.state.palette : undefined;
-  const key = keyOf();
-  if (key === known) return;
-  known = key;
-  latest = JSON.stringify({
-    theme: preset,
-    colorScheme,
-    // null clears a pick the owner has put back to the default colour.
-    palette: palette ?? null,
-  });
+  if (!ready) return;
+  const next = snapshot();
+  const previous = known;
+  known = next;
+  if (previous === undefined) return;
+  const patch: AppearancePatch = {};
+  if (next.theme !== previous.theme) patch.theme = next.theme;
+  if (next.colorScheme !== previous.colorScheme)
+    patch.colorScheme = next.colorScheme;
+  if (next.palette !== previous.palette) patch.palette = next.palette;
+  if (next.density !== undefined && next.density !== previous.density)
+    patch.density = next.density;
+  if (Object.keys(patch).length === 0) return;
+  pending = { ...pending, ...patch };
   void flush();
 });
 </script>

@@ -9,9 +9,7 @@
 //   chatgptModel the model the owner picked for `chatgpt` (an id from the
 //               signed-in account's catalog); absent = the catalog's first.
 //   onboarding  set once the first-run flow is finished (`fresh`) or skipped.
-//   theme, colorScheme  the owner's look (a built-in theme preset, and
-//               light / dark / system); absent = the product's default theme
-//               and the computer's scheme (see ../../ui/theme.ts).
+//   theme, colorScheme, palette, density  the owner's look; see ../../ui/theme.ts.
 //   view        the owner's saved choice of which copy of the app the content
 //               shows while a draft is open (`live` or `draft`), at user scope
 //               (see ../view.ts).
@@ -40,7 +38,9 @@ import {
   type AssistantEngineId as AssistantEngine,
 } from '../../assistant/events.ts';
 import {
+  type AppearanceDensity,
   type ColorScheme,
+  isAppearanceDensity,
   isColorScheme,
   isPaletteId,
   isThemePreset,
@@ -71,6 +71,7 @@ export interface AssistantPreferences {
   /** The look the owner chose (see ../../ui/theme.ts). */
   theme?: ThemePreset;
   colorScheme?: ColorScheme;
+  density?: AppearanceDensity;
   /** The owner's palette pick (an id from smrt-ui's palettes). */
   palette?: string;
 }
@@ -148,6 +149,9 @@ export function validateAssistantPreferences(payload: unknown) {
     } else if (member === 'palette') {
       if (isPaletteId(value)) canonical.palette = value;
       else issues.push(issue(member, 'palette is a palette id'));
+    } else if (member === 'density') {
+      if (isAppearanceDensity(value)) canonical.density = value;
+      else issues.push(issue(member, "density is 'comfortable' or 'compact'"));
     } else if (member === 'view') {
       if (value === 'live' || value === 'draft') canonical.view = value;
       else issues.push(issue(member, "view is 'live' or 'draft'"));
@@ -242,6 +246,7 @@ export interface AssistantSettings {
   /** The owner's saved look; `null` = the product default / the computer's scheme. */
   theme: ThemePreset | null;
   colorScheme: ColorScheme | null;
+  density: AppearanceDensity | null;
   palette: string | null;
 }
 
@@ -271,6 +276,7 @@ export function createAssistantSettings(
         chatgptModel: prefs.chatgptModel ?? null,
         theme: prefs.theme ?? null,
         colorScheme: prefs.colorScheme ?? null,
+        density: prefs.density ?? null,
         palette: prefs.palette ?? null,
       };
     },

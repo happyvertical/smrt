@@ -413,6 +413,8 @@ export interface Theme {
 export interface ThemeAppearance {
   preset: ThemePreset;
   colorScheme: ColorScheme;
+  /** A host-saved density wins over the browser's density preference. */
+  density?: ThemeDensity;
   /** Null means the user has returned to the product or system default. */
   palettePick: PaletteId | null;
 }

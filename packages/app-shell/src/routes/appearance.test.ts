@@ -1,7 +1,11 @@
 // The owner's look: owner only, validated, saved, and the saved choice wins
 // over the product's default theme on the next read.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ASSISTANT_CUSTOMIZE_PERMISSION } from '../lib/server/agent-cli/settings.ts';
 import { mountAppearanceRoutes } from '../lib/server/appearance.ts';
+import { assistantTools } from '../lib/server/assistant/index.ts';
+import { ASSISTANT_SCOPE } from '../lib/server/assistant/scope.ts';
+import { createShellMcpServer } from '../lib/server/mcp-server.ts';
 import { openShell, type ShellHarness } from '../lib/server/test-support.ts';
 
 const routes = mountAppearanceRoutes({ SMRT_APP_SHELL_THEME: 'material' });
@@ -15,13 +19,18 @@ afterAll(async () => {
 
 const ORIGIN = 'http://localhost:5173';
 type Who = { id: string; tenantId: string } | null;
-async function call(who: Who, method: 'GET' | 'PUT', body?: unknown) {
+async function call(
+  who: Who,
+  method: 'GET' | 'PUT',
+  body?: unknown,
+  origin = ORIGIN,
+) {
   const url = new URL('/api/shell/appearance', ORIGIN);
   const event = {
     request: new Request(url, {
       method,
       headers: {
-        origin: ORIGIN,
+        origin,
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -51,6 +60,7 @@ describe('appearance', () => {
     expect((await call(h.owner, 'GET')).body).toEqual({
       preset: 'material',
       colorScheme: 'system',
+      density: 'comfortable',
       palette: null,
       saved: false,
     });
@@ -70,12 +80,14 @@ describe('appearance', () => {
     expect((await call(h.owner, 'PUT', { theme: 'glass' })).body).toEqual({
       preset: 'glass',
       colorScheme: 'system',
+      density: 'comfortable',
       palette: null,
       saved: true,
     });
     expect((await call(h.owner, 'PUT', { colorScheme: 'dark' })).body).toEqual({
       preset: 'glass',
       colorScheme: 'dark',
+      density: 'comfortable',
       palette: null,
       saved: true,
     });
@@ -87,6 +99,7 @@ describe('appearance', () => {
     expect(res.body).toMatchObject({
       preset: 'glass',
       colorScheme: 'dark',
+      density: 'comfortable',
       palette: 'teal',
       saved: true,
     });
@@ -99,5 +112,107 @@ describe('appearance', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ palette: null, saved: true });
     expect((await call(h.owner, 'GET')).body.palette).toBeNull();
+  });
+
+  it('shares a partial, validated density update with MCP', async () => {
+    const owner = { ...h.owner, kind: 'human' };
+    const server = createShellMcpServer();
+    const read = () =>
+      server.callTool({
+        principal: owner,
+        name: 'app_getappearance',
+        arguments: {},
+      });
+    const write = (args: Record<string, unknown>) =>
+      server.callTool({
+        principal: owner,
+        name: 'app_setappearance',
+        arguments: args,
+      });
+
+    const saved = await call(h.owner, 'PUT', {
+      theme: 'native',
+      colorScheme: 'dark',
+      palette: 'rose',
+      density: 'compact',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({
+      density: 'compact',
+      densitySaved: true,
+    });
+    expect((await read()).structuredContent).toEqual(saved.body);
+
+    for (const density of [null, true, '', 'touch', 'enormous']) {
+      expect(
+        (await call(h.owner, 'PUT', { theme: 'glass', density })).status,
+      ).toBe(400);
+      expect((await write({ palette: null, density })).isError).toBe(true);
+    }
+    expect((await call(h.owner, 'GET')).body).toEqual(saved.body);
+    const updated = await write({ density: 'comfortable' });
+    expect(updated.structuredContent).toEqual({
+      ...saved.body,
+      density: 'comfortable',
+    });
+    expect((await call(h.owner, 'GET')).body).toEqual(
+      updated.structuredContent,
+    );
+    expect((await write({ density: 'comfortable' })).structuredContent).toEqual(
+      updated.structuredContent,
+    );
+  });
+
+  it('denies appearance tools outside an authorized owner MCP call', async () => {
+    const owner = { ...h.owner, kind: 'human' };
+    const approvedBearer = {
+      ...owner,
+      identity: { issuer: 'local-token', subject: owner.id },
+      scopes: [ASSISTANT_CUSTOMIZE_PERMISSION],
+    };
+    const server = createShellMcpServer();
+    const denied = [
+      [server, null, 401],
+      [server, { ...h.member, kind: 'human' }, 403],
+      [
+        server,
+        { ...owner, tenantId: '00000000-0000-4000-8000-000000000125' },
+        403,
+      ],
+      [server, { ...owner, kind: 'agent' }, 403],
+      [server, { ...approvedBearer, scopes: ['assistant.use'] }, 403],
+      [createShellMcpServer(() => ASSISTANT_SCOPE), owner, 403],
+      [createShellMcpServer(undefined, { tools: 'none' }), owner, 403],
+    ] as const;
+    const toolNames = ['app_getappearance', 'app_setappearance'];
+    for (const [mcp, principal, status] of denied) {
+      const exposed = (await mcp.listTools({ principal })).map(
+        (tool) => tool.name,
+      );
+      for (const name of toolNames) {
+        expect(exposed).not.toContain(name);
+        await expect(
+          mcp.callTool({ principal, name, arguments: { density: 'compact' } }),
+        ).rejects.toMatchObject({ status });
+      }
+    }
+    const assistantNames = (await assistantTools(h.owner)).map(
+      (tool) => tool.name,
+    );
+    for (const name of toolNames) expect(assistantNames).not.toContain(name);
+    expect(
+      (await server.listTools({ principal: approvedBearer })).map(
+        (tool) => tool.name,
+      ),
+    ).toEqual(expect.arrayContaining(toolNames));
+    const before = (await call(h.owner, 'GET')).body;
+    expect((await call(h.member, 'PUT', { density: 'compact' })).status).toBe(
+      403,
+    );
+    expect(
+      (await call(h.owner, 'PUT', { density: 'compact' }, 'https://other.test'))
+        .status,
+    ).toBe(403);
+    expect((await call(h.owner, 'GET')).body).toEqual(before);
   });
 });

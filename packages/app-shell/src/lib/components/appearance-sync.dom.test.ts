@@ -45,6 +45,7 @@ it('saves one at a time, so a slow teal save cannot land after Default', async (
   );
   component = mount(AppearanceSyncHarness, { target: document.body });
   await tick();
+  await tick();
   radio('teal')?.click();
   await tick();
   radio('')?.click();
@@ -56,4 +57,37 @@ it('saves one at a time, so a slow teal save cannot land after Default', async (
   expect(JSON.parse(bodies[1]).palette).toBeNull();
   releases[1]();
   expect(overlap).toBe(false);
+});
+
+it('retries a failed density patch alongside a newer colour choice', async () => {
+  const first = Promise.withResolvers<Response>();
+  const save = vi.fn().mockResolvedValue(new Response('{}'));
+  save.mockReturnValueOnce(first.promise);
+  vi.stubGlobal('fetch', save);
+  component = mount(AppearanceSyncHarness, { target: document.body });
+  await tick();
+  await tick();
+  document
+    .querySelector<HTMLInputElement>(
+      '[aria-label="Density"] input[value="compact"]',
+    )
+    ?.click();
+  await tick();
+  expect(save).toHaveBeenCalledWith(
+    '/api/shell/appearance',
+    expect.objectContaining({
+      body: JSON.stringify({ density: 'compact' }),
+    }),
+  );
+  radio('teal')?.click();
+  await tick();
+  first.resolve(new Response('{}', { status: 503 }));
+  await vi.waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      '/api/shell/appearance',
+      expect.objectContaining({
+        body: JSON.stringify({ density: 'compact', palette: 'teal' }),
+      }),
+    ),
+  );
 });

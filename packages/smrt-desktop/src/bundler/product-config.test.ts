@@ -105,6 +105,7 @@ describe('parseProductConfig', () => {
         preset: 'native',
         palette: 'teal',
         scheme: 'dark',
+        density: 'compact',
         windowMaterial,
       };
       expect(parse({ theme }).theme).toEqual(theme);
@@ -118,6 +119,7 @@ describe('parseProductConfig', () => {
       { preset: 'nope' },
       { palette: 'nope' },
       { scheme: 'auto' },
+      { density: 'touch' },
       { windowMaterial: 'blur' },
       { preset: 3 },
     ]) {

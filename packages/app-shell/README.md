@@ -598,21 +598,27 @@ no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
 
 A product sets its default preset with `SMRT_APP_SHELL_THEME` (`smrt`,
 `material`, `studio`, `glass`, `native` or `happyvertical`). It can also set
-`SMRT_APP_SHELL_THEME_PALETTE` and `SMRT_APP_SHELL_THEME_SCHEME`. Desktop
+`SMRT_APP_SHELL_THEME_PALETTE`, `SMRT_APP_SHELL_THEME_SCHEME` and
+`SMRT_APP_SHELL_THEME_DENSITY` (`comfortable` or `compact`). Desktop
 bundles derive these variables from `theme` in `smrt-desktop.json`. Unset
 values default to the smrt preset, the preset's colours and the computer's
-colour scheme. The layout resolves the owner's saved choice on the server
+colour scheme, with Comfortable density. The layout resolves the owner's saved choice on the server
 and applies it in an inline script before first paint.
 
 The first welcome step ("Choose a look") and Settings > Appearance let the
-owner choose a preset, a palette and Light / Dark / Match my computer. Default
+owner choose a preset, a palette, Light / Dark / Match my computer, and
+Comfortable / Compact. Default
 clears the palette pick and restores the product or preset colours, including
 Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
-`GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
+`GET`/`PUT /api/shell/appearance` or the matching MCP tools
+`app_getappearance` and `app_setappearance`. Both update surfaces accept a
+partial object with `theme`, `colorScheme`, `palette` and `density` fields.
+A bearer token needs `assistant.customize` and current ownership to use either
+tool. On the next open, including a desktop
 relaunch on a different port, the owner preference takes priority over the
 product default and the browser cache, even if browser storage is unavailable.
-Appearance saves are sent one at a time so a rapid return to Default survives
-reopening the app.
+The browser cache can supply density for older preferences with no saved density.
+Appearance saves are sent one at a time so the latest change survives reopening.
 
 ### Ask Help on desktop
 

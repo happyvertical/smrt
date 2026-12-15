@@ -105,6 +105,9 @@ export const M = defineMessages({
   'app_shell.appearance.intro':
     'Pick a look. You can change it any time in Settings.',
   'app_shell.appearance.title': 'Appearance',
+  'app_shell.appearance.density': 'Density',
+  'app_shell.appearance.density_comfortable': 'Comfortable',
+  'app_shell.appearance.density_compact': 'Compact',
   'app_shell.page.choose_a_look': 'Choose a look',
   'app_shell.welcome.continue': 'Continue',
   'app_shell.welcome.steps': 'Welcome steps',
