@@ -135,7 +135,7 @@ describe('qualified Planner caption projection', () => {
       Object.keys(captionEnglishMessages).filter(
         (key) => key.endsWith('.plural_label') && !key.includes('.contexts.'),
       ),
-    ).toHaveLength(294);
+    ).toHaveLength(295);
     const screens = all.filter(hasScreen),
       ids = new Set(screens.map((m) => m.id));
     let shortened = 0;
@@ -168,8 +168,24 @@ describe('qualified Planner caption projection', () => {
       }
     }
     expect(screens).toHaveLength(282);
-    expect(ids.size).toBe(287);
-    expect(shortened).toBe(49);
+    expect(ids.has('@happyvertical/smrt-projects:ProjectBoard')).toBe(true);
+    expect(ids.size).toBe(288);
+    expect(shortened).toBe(50);
+    const projectBoard = getModelByQualifiedName(
+      '@happyvertical/smrt-projects:ProjectBoard',
+    )?.model;
+    if (!projectBoard) throw new Error('Missing catalog model ProjectBoard');
+    expect(
+      presentChildCaptions(
+        catalog,
+        projectBoard,
+        '@happyvertical/smrt-projects:Project',
+        es,
+      ),
+    ).toEqual({
+      title: 'Tableros',
+      noun: 'tablero',
+    });
     expect(presentChildCaptions(catalog, line, invoice.id, es)).toEqual({
       title: 'Líneas',
       noun: 'línea',

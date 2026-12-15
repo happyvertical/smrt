@@ -89,7 +89,7 @@ function normalizeExternalProjectRef(
   }
 }
 
-/** The canonical project header. Use ProjectBoard for tracker configuration. */
+/** A project groups work and can connect to tracker boards. */
 @TenantScoped({ mode: 'optional' })
 @smrt({
   api: { include: ['list', 'get', 'create', 'update'] },
@@ -114,6 +114,7 @@ export class Project extends SmrtHierarchical {
   @foreignKey('Project', {
     nullable: true,
     constraint: { engines: ['postgres', 'sqlite'] },
+    description: 'The larger project this project belongs to, if any.',
   })
   override parentId: string | null = null;
 
@@ -137,24 +138,27 @@ export class Project extends SmrtHierarchical {
 
   @field({
     type: 'text',
-    description: 'The project type key declared by this host.',
+    description: 'The project type that sets its default features.',
   })
   projectTypeKey: string | null = null;
 
   @field({
     type: 'text',
-    description: 'JSON capability overrides for this project.',
+    description: 'Features turned on or off for this project.',
   })
   capabilityOverrides: string | null = null;
 
   @field({
     type: 'json',
     nullable: true,
-    description: 'Correlation coordinates in another product deployment.',
+    description: 'The matching project in another product, if linked.',
   })
   externalProjectRef: ExternalProjectRef | null = null;
 
-  @field({ description: 'The lifecycle state of the project.' })
+  @field({
+    description:
+      'Whether the project is a draft, operating, paused, or archived.',
+  })
   lifecycleState: ProjectLifecycleState = 'draft';
 
   #board: ProjectBoard | null = null;

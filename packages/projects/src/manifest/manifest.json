@@ -5166,7 +5166,7 @@
       "className": "Project",
       "qualifiedName": "@happyvertical/smrt-projects:Project",
       "collection": "projects",
-      "description": "The canonical project header. Use ProjectBoard for tracker configuration.",
+      "description": "A project groups work and can connect to tracker boards.",
       "filePath": "src/models/Project.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
@@ -5176,10 +5176,12 @@
             "__statedOptions": [
               "nullable",
               "constraint",
+              "description",
               "related",
               "required"
             ],
             "nullable": true,
+            "description": "The larger project this project belongs to, if any.",
             "constraint": {
               "engines": [
                 "postgres",
@@ -5189,7 +5191,8 @@
             "required": false
           },
           "required": false,
-          "related": "Project"
+          "related": "Project",
+          "description": "The larger project this project belongs to, if any."
         },
         "tenantId": {
           "type": "text",
@@ -5285,10 +5288,10 @@
             "__statedOptions": [
               "description"
             ],
-            "description": "The project type key declared by this host."
+            "description": "The project type that sets its default features."
           },
           "required": false,
-          "description": "The project type key declared by this host."
+          "description": "The project type that sets its default features."
         },
         "capabilityOverrides": {
           "type": "text",
@@ -5296,10 +5299,10 @@
             "__statedOptions": [
               "description"
             ],
-            "description": "JSON capability overrides for this project."
+            "description": "Features turned on or off for this project."
           },
           "required": false,
-          "description": "JSON capability overrides for this project."
+          "description": "Features turned on or off for this project."
         },
         "externalProjectRef": {
           "type": "json",
@@ -5309,12 +5312,12 @@
               "description",
               "required"
             ],
-            "description": "Correlation coordinates in another product deployment.",
+            "description": "The matching project in another product, if linked.",
             "nullable": true,
             "required": false
           },
           "required": false,
-          "description": "Correlation coordinates in another product deployment."
+          "description": "The matching project in another product, if linked."
         },
         "lifecycleState": {
           "type": "text",
@@ -5323,11 +5326,11 @@
               "description",
               "default"
             ],
-            "description": "The lifecycle state of the project."
+            "description": "Whether the project is a draft, operating, paused, or archived."
           },
           "required": false,
           "default": "draft",
-          "description": "The lifecycle state of the project."
+          "description": "Whether the project is a draft, operating, paused, or archived."
         }
       },
       "methods": {
@@ -5876,7 +5879,7 @@
       "className": "ProjectBoard",
       "qualifiedName": "@happyvertical/smrt-projects:ProjectBoard",
       "collection": "projectboards",
-      "description": "A provider board attached to a canonical project in the same tenant.",
+      "description": "A tracker board linked to a project.",
       "filePath": "src/models/ProjectBoard.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
@@ -5913,9 +5916,11 @@
               "requiredFor",
               "onDelete",
               "constraint",
+              "description",
               "related"
             ],
             "required": true,
+            "description": "The project this board belongs to.",
             "requiredFor": "identity",
             "onDelete": "CASCADE",
             "constraint": {
@@ -5926,88 +5931,113 @@
             }
           },
           "required": true,
-          "related": "Project"
+          "related": "Project",
+          "description": "The project this board belongs to."
         },
         "providerProjectId": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The identifier assigned to the board by the tracker."
           },
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "The identifier assigned to the board by the tracker."
         },
         "isDefault": {
           "type": "boolean",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "Use this board when no specific board is chosen."
           },
           "required": false,
-          "default": false
+          "default": false,
+          "description": "Use this board when no specific board is chosen."
         },
         "projectNumber": {
           "type": "integer",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The number the tracker displays for this board."
           },
           "required": false,
-          "default": 0
+          "default": 0,
+          "description": "The number the tracker displays for this board."
         },
         "title": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The name the tracker shows for this board."
           },
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "The name the tracker shows for this board."
         },
         "description": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "What the board is used for."
           },
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "What the board is used for."
         },
         "owner": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The person or organization that owns the board in the tracker."
           },
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "The person or organization that owns the board in the tracker."
         },
         "url": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "A link to open the board in the tracker."
           },
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "A link to open the board in the tracker."
         },
         "providerType": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default",
               "enum"
-            ]
+            ],
+            "description": "The service that hosts the board."
           },
           "required": false,
           "default": "github",
+          "description": "The service that hosts the board.",
           "enum": [
             "github",
             "jira",
@@ -6019,58 +6049,77 @@
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The name of the setting that supplies the board connection credential."
           },
           "required": false,
-          "default": "GITHUB_TOKEN"
+          "default": "GITHUB_TOKEN",
+          "description": "The name of the setting that supplies the board connection credential."
         },
         "statuses": {
           "type": "json",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The stages available for work on this board."
           },
           "required": false,
-          "default": []
+          "default": [],
+          "description": "The stages available for work on this board."
         },
         "fields": {
           "type": "json",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "Extra information the tracker records for items on this board."
           },
           "required": false,
-          "default": []
+          "default": [],
+          "description": "Extra information the tracker records for items on this board."
         },
         "statusFieldId": {
           "type": "text",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "The tracker field that determines which stage an item is in."
           },
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "The tracker field that determines which stage an item is in."
         },
         "statusOptions": {
           "type": "json",
           "_meta": {
             "__statedOptions": [
+              "description",
               "default"
-            ]
+            ],
+            "description": "Pairs each displayed stage with its corresponding tracker option."
           },
           "required": false,
-          "default": {}
+          "default": {},
+          "description": "Pairs each displayed stage with its corresponding tracker option."
         },
         "lastSyncedAt": {
           "type": "datetime",
           "_meta": {
-            "__statedOptions": []
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "When the board information was last refreshed from the tracker."
           },
-          "required": false
+          "required": false,
+          "description": "When the board information was last refreshed from the tracker."
         }
       },
       "methods": {
