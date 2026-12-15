@@ -8,7 +8,11 @@ export type {
   WorkItemLane,
   WorkItemPlacement,
 } from './locking.js';
-export { WorkItemWorkflowError } from './locking.js';
+export {
+  assertWorkItemWorkflowCurrent,
+  lockWorkItemWorkflow,
+  WorkItemWorkflowError,
+} from './locking.js';
 export {
   Lane,
   Workflow,

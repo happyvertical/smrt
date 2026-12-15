@@ -12,6 +12,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectCollection } from '../collections/Projects.js';
 import { WorkItemCollection } from '../collections/WorkItems.js';
+import {
+  assertWorkItemWorkflowCurrent,
+  lockWorkItemWorkflow,
+} from '../index.js';
 import { WorkItemEventCollection } from '../models/WorkItemEvent.js';
 import { withProjectTypeRegistry } from '../project-type-scope.js';
 import { createProjectTypeRegistry } from '../project-types.js';
@@ -20,7 +24,7 @@ import {
   type WorkItemWorkflowMoveGuard,
   WorkItemWorkflowService,
 } from './index.js';
-import { lockWorkItemWorkflow } from './locking.js';
+
 import { LaneCollection } from './models.js';
 
 let tenantId = randomUUID();
@@ -502,9 +506,9 @@ describe.each(databases)('work item workflows (%s)', (type) => {
         db.transaction(async (tx) => {
           const scoped = new WorkItemWorkflowService(tx, authorize, guard);
           await scoped.place(operator, { workItemId, expectedVersion: 0 });
-          expect(
-            await lockWorkItemWorkflow(tx, tenantId, workItemId),
-          ).not.toBeNull();
+          const locked = await lockWorkItemWorkflow(tx, tenantId, workItemId);
+          expect(locked).not.toBeNull();
+          await assertWorkItemWorkflowCurrent(tx, tenantId, workItemId, locked);
           throw new Error('abort enclosing write');
         }),
       ).rejects.toThrow('abort enclosing write');

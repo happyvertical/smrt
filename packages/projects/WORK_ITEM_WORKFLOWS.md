@@ -43,11 +43,16 @@ the workflow lock, the canonical item lock/CAS, and then claims, children and
 events. The workflow row serializes configuration, lane occupancy, and claim
 eligibility decisions. On PostgreSQL the service takes a row lock. On SQLite
 and DuckDB it reserves a write on the workflow row. A DuckDB transaction
-conflict can be retried from the start. For claims, use
-`lockWorkItemWorkflow` before acquiring the canonical item lock and
-`assertWorkItemWorkflowCurrent` after it. An absent placement is possible
-during initial placement, so both checks are needed. An advisory placement read
-cannot authorize a write.
+conflict can be retried from the start.
+
+Trusted host code can import `lockWorkItemWorkflow` and
+`assertWorkItemWorkflowCurrent` from `@happyvertical/smrt-projects`. Use the same
+transaction and active tenant for both calls. Pass the result of
+`lockWorkItemWorkflow` to `assertWorkItemWorkflowCurrent` after acquiring the
+canonical item lock, including when the first call returned null. The second
+call detects a concurrent first placement. The host must authenticate the
+actor and authorize the action before acquiring locks, then enforce claim
+policy before writing.
 
 Workflow model registration disables generated API, MCP, and CLI CRUD. Hosts
 mount service operations through their authenticated surfaces.
