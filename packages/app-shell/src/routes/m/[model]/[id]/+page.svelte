@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import RecordForm from '#lib/components/RecordForm.svelte';
@@ -157,9 +158,9 @@ async function postSavedSale() {
 {/snippet}
 
 {#snippet postSale()}
-  <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={postSavedSale}>
+  <Button type="button" disabled={busy} onclick={postSavedSale}>
     {busy ? t(M['app_shell.sale.posting']) : t(M['app_shell.sale.post'])}
-  </button>
+  </Button>
 {/snippet}
 
 {#if description && info}
@@ -177,7 +178,7 @@ async function postSavedSale() {
     {/snippet}
     {#snippet transactionActions()}
       {#if transaction && canPrint && transaction.kind === 'sale' && !description?.staff && transaction.postingState !== 'draft'}
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={printHref(true)} data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
+        <Button href={printHref(true)} data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</Button>
       {/if}
       {#if transaction && canPrint}
         {@const label = t(printLabels[transaction.kind])}
@@ -188,11 +189,11 @@ async function postSavedSale() {
         </a>
       {/if}
       {#if canIssue}
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{recordHref}/issue" data-sveltekit-reload>
+        <Button href="{recordHref}/issue" data-sveltekit-reload>
           {t(transaction?.kind === 'invoice'
             ? M['app_shell.transaction_issue.invoice']
             : M['app_shell.transaction_issue.purchase_order'])}
-        </a>
+        </Button>
       {/if}
       {#if canReviewLegacyNumber}
         <a class="smrt-app-shell__btn" href="{recordHref}/legacy-number" data-sveltekit-reload>

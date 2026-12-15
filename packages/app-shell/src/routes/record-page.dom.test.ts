@@ -552,15 +552,15 @@ it('uses the Sale action label for its saved-draft entry heading', async () => {
 });
 
 describe('singular buttons and select labels', () => {
-  it('uses a singular list action and the full create-page heading', async () => {
+  it('keeps the empty-list copy and the full standalone create-page heading', async () => {
     const d = shop();
     component = mount(RecordList, {
       target: container,
       props: { model: 'Order', description: d, rows: [] },
     });
     await tick();
-    expect(container.textContent).toContain('New order');
-    expect(container.textContent).not.toContain('New orders');
+    expect(container.textContent).toContain('No Orders yet.');
+    expect(container.querySelector('a[href$="/new"]')).toBeNull();
     unmount(component);
     component = mount(NewPage, {
       target: container,

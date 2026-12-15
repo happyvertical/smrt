@@ -14,7 +14,9 @@ function harness({ ready = 'available', local = true } = {}) {
     }
     lang = '';
     onresult:
-      | ((event: { results: { transcript: string }[][] }) => void)
+      | ((event: {
+          results: ArrayLike<ArrayLike<{ transcript: string }>>;
+        }) => void)
       | null = null;
     onerror: ((event: { error: string }) => void) | null = null;
     onend: (() => void) | null = null;

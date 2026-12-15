@@ -142,16 +142,21 @@ const canDelete = $derived(!picker && can(description, model, 'delete'));
 const recordColumnId = '$record';
 const actionsColumnId = '$actions';
 const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
-  const fields: DataTableColumn<RecordRow>[] = columns.map((column) => ({
+  const fields: DataTableColumn<RecordRow>[] = columns.map((column, index) => ({
     id: column.name,
     label: column.label,
+    minWidth: index === 0 ? '10rem' : undefined,
     align: ['integer', 'number', 'money'].includes(column.def.type)
       ? 'right'
       : undefined,
     sortable: !search || sortableSearchFields.has(column.name),
   }));
   if (!fields.length)
-    fields.push({ id: recordColumnId, label: singularLabel(info.label) });
+    fields.push({
+      id: recordColumnId,
+      label: singularLabel(info.label),
+      minWidth: '10rem',
+    });
   if (
     picker ||
     ((canUpdate || canDelete) && rows.some(({ id }) => !locked.has(id)))
@@ -168,6 +173,9 @@ const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
 const initialTableState = createDataTableController().getState();
 const tableState = $derived({
   ...initialTableState,
+  columnPinning: tableColumns.some(({ id }) => id === actionsColumnId)
+    ? [{ columnId: actionsColumnId, position: 'end' as const }]
+    : [],
   sorting: activeSort ? [activeSort] : [],
   page: search?.page ?? 1,
   pageSize: search ? RECORD_SEARCH_PAGE_SIZE : null,
@@ -508,8 +516,8 @@ async function confirmDelete() {
     padding-inline: var(--smrt-spacing-xs);
   }
 
-  .smrt-record-list__number {
-    font-variant-numeric: tabular-nums;
+  .smrt-record-list__identity {
+    overflow-wrap: anywhere;
   }
 
   .smrt-record-list__methods {
@@ -526,11 +534,14 @@ async function confirmDelete() {
 }
 
 @layer smrt.theme {
+  .smrt-record-list__number {
+    font-variant-numeric: tabular-nums;
+  }
+
   .smrt-record-list__identity {
     color: var(--smrt-color-on-surface);
     font-weight: var(--smrt-typography-weight-semibold);
     text-decoration: none;
-    overflow-wrap: anywhere;
   }
 
   .smrt-record-list__identity:is(:hover, :focus-visible) {
@@ -539,6 +550,10 @@ async function confirmDelete() {
   }
 
   .smrt-record-list__row-actions :global(.smrt-record-list__row-action) {
+    color: var(--smrt-color-on-surface);
+  }
+
+  .smrt-record-list__row-actions :global(.smrt-record-list__row-action--delete) {
     color: var(--smrt-color-on-surface-variant);
   }
 
