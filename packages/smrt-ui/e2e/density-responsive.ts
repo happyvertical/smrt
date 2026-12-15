@@ -18,6 +18,13 @@ switch (params.get('surface')) {
     });
     break;
   }
+  case 'nested': {
+    const inlineVariables = params.has('inline');
+    if (!inlineVariables) await import('../src/themes/styles/native.css');
+    const { default: NestedDensity } = await import('./nested-density.svelte');
+    mount(NestedDensity, { target, props: { inlineVariables } });
+    break;
+  }
   case 'layout': {
     const { default: Layout } = await import('./page-layout.svelte');
     mount(Layout, { target });

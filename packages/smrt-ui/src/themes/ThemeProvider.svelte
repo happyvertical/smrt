@@ -33,7 +33,11 @@ import type {
 import { defaultThemeConfig } from './types.js';
 
 interface Props {
-  /** Default control target density for descendants; individual controls may override. */
+  /**
+   * Default control target density for descendants; individual controls may
+   * override it. Painted providers set body text size in compact and
+   * comfortable density.
+   */
   density?: ThemeConfig['density'];
   /**
    * Contrast preference. `auto` (default) follows `prefers-contrast: more`;
@@ -817,7 +821,7 @@ $effect(() => {
     background-color: var(--smrt-color-background);
     font-family: var(--smrt-font-family);
   }
-  .smrt-theme-provider__root[data-density='compact']:not(.smrt-theme-provider__no-paint) {
+  .smrt-theme-provider__root:is([data-density='compact'], [data-density='comfortable']):not(.smrt-theme-provider__no-paint) {
     font-size: var(--smrt-typography-body-large-size);
   }
   .smrt-theme-provider__root.smrt-theme-provider__no-paint {
