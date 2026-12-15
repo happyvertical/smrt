@@ -261,6 +261,96 @@ describe.each([
     });
   });
 
+  it('rejects duplicate explicit creates before they can reparent the existing project to itself', async () => {
+    const key = { slug: 'owned-root', context: 'planning' };
+    const rootId = await withTenant({ tenantId: tenantA }, async () => {
+      const saved = await withProjectTypeRegistry(tenantA, registryA, () =>
+        projects.create({
+          ...key,
+          title: 'Canonical root',
+          projectTypeKey: typeKey,
+          capabilityOverrides: '{"enable":["reports"]}',
+        }),
+      );
+      if (!saved.id) throw new Error('Expected a saved root');
+      const id = saved.id;
+      const collision = {
+        ...key,
+        title: 'Attempted replacement',
+        parentId: id,
+      };
+      const rejection = await withProjectTypeRegistry(tenantA, registryA, () =>
+        projects.create({ ...collision, projectTypeKey: typeKey }),
+      ).then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+      // Check persisted state first so the regression shows the corruption.
+      expect(await projects.get(id, { cache: false })).toMatchObject({
+        title: 'Canonical root',
+        parentId: null,
+        projectTypeKey: typeKey,
+        capabilityOverrides: '{"enable":["reports"]}',
+      });
+      expect(rejection).toMatchObject({ code: 'VALIDATION_UNIQUE_CONSTRAINT' });
+      await expect(projects.create(collision)).rejects.toMatchObject({
+        code: 'VALIDATION_UNIQUE_CONSTRAINT',
+      });
+      expect(await projects.list()).toHaveLength(1);
+
+      await withProjectTypeRegistry(tenantA, registryA, async () => {
+        const child = await projects.create({
+          slug: 'owned-child',
+          context: key.context,
+          parentId: id,
+          title: 'Canonical child',
+          projectTypeKey: typeKey,
+        });
+        expect(child).toMatchObject({ tenantId: tenantA, parentId: id });
+        const first = await projects.create({
+          title: 'Duplicate title',
+          parentId: id,
+        });
+        const second = await projects.create({
+          title: 'Duplicate title',
+          parentId: id,
+        });
+        expect(second.id).not.toBe(first.id);
+        expect(second.slug).toMatch(/^duplicate-title-/);
+        expect(second.parentId).toBe(id);
+        expect(
+          await projects.getOrUpsert({
+            ...key,
+            title: 'Updated root',
+          }),
+        ).toMatchObject({ id, title: 'Updated root', parentId: null });
+      });
+      return id;
+    });
+
+    await withTenant({ tenantId: tenantB }, () =>
+      withProjectTypeRegistry(tenantB, registryB, async () => {
+        await expect(
+          projects.create({
+            ...key,
+            title: 'Foreign parent',
+            parentId: rootId,
+            projectTypeKey: typeKey,
+          }),
+        ).rejects.toThrow(/same tenant/);
+        expect(await projects.get(rootId, { cache: false })).toBeNull();
+        expect(
+          await projects.create({
+            ...key,
+            title: 'Independent root',
+            projectTypeKey: typeKey,
+          }),
+        ).toMatchObject({ ...key, tenantId: tenantB, parentId: null });
+      }),
+    );
+  });
+
   it('isolates active tenant catalogs and restores scope after nested and parallel calls', async () => {
     const project = await withTenant({ tenantId: tenantA }, () =>
       withProjectTypeRegistry(tenantA, registryA, async () => {

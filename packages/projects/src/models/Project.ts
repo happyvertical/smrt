@@ -344,6 +344,11 @@ export class Project extends SmrtHierarchical {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    if (!this.isPersisted) {
+      // Parent validation uses the new project ID. Strict insertion keeps
+      // that ID through persistence and allows a fresh derived slug.
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
+    }
     this.externalProjectRef = normalizeExternalProjectRef(
       this.externalProjectRef,
     );
@@ -365,10 +370,6 @@ export class Project extends SmrtHierarchical {
       this.capabilityOverrides !== null
     ) {
       rejection = new ProjectTypeWriteAuthorityError();
-    } else {
-      // A header-only create may disambiguate a derived slug, but it may
-      // not adopt a row by natural key and clear existing configuration.
-      this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
 
     if (rejection) {

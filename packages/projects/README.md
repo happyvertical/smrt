@@ -92,7 +92,11 @@ await issue.rollback();
 links and domains. The project owns its title and lifecycle. It starts in
 `draft` and can be `operating`, `paused` or `archived`. Its optional
 `parentId` must identify an existing project in the same tenant. Global projects
-can have global parents. Cyclic parent assignments are rejected.
+can have global parents. Cyclic parent assignments are rejected. A new project
+with a duplicate explicit slug and context in the same tenant raises a
+uniqueness error. When two titles produce the same slug, the second project
+gets a distinct derived slug. To edit an existing project, load it by ID or
+use `getOrUpsert` with its ID or exact slug and context.
 
 A project may have any number of `ProjectBoard` rows. A board's `projectId`
 references its canonical project, while `providerProjectId` is the provider's
