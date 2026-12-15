@@ -148,6 +148,7 @@ export type {
 } from './module.js';
 export type {
   PackageBrowserCapability,
+  RecipeBindingSlot,
   RecipeDefinition,
   RecipeDemo,
   RecipeDemoMode,
@@ -159,10 +160,13 @@ export type {
   RecipeFieldVisibility,
   RecipeGroup,
   RecipeHelp,
+  RecipeInterfaceOffer,
   RecipeModelOptions,
   RecipeNavBadge,
   RecipeNavEntry,
   RecipeProvider,
+  RecipeRelationships,
+  RecipeRelationshipTrigger,
   RecipeRuntime,
   RecipeSection,
   RecipeShellSlot,

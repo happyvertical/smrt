@@ -62,6 +62,101 @@ describe('SmrtRecipe scanning (#3590)', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('round-trips literal relationship intent and source package provenance', async () => {
+    write('package.json', JSON.stringify({ name: '@test/orders' }));
+    write(
+      'src/recipes.ts',
+      `
+import { SmrtRecipe as Recipe } from '${CORE}';
+import { Order } from './models/Order.js';
+export class Links extends Recipe {
+  static id = 'orders.links';
+  static label = 'Links';
+  static summary = 'Order links.';
+  static models = [Order];
+  static relationships = {
+    offers: [{ id: 'documents', interface: '@test/contracts:documents', version: 1, operations: { read: 'readOrder' } }],
+    bindings: [{ id: 'ledger', interface: '@test/contracts:ledger', versions: [1, 2], required: false, operations: ['entry'] }],
+    triggers: [{ event: '@test/orders:posted', effect: '@test/contracts:recorded', phase: 'transaction', binding: 'ledger', operation: 'entry', implementation: 'recordEntry' }],
+  } as const;
+}`,
+    );
+    const { results, resolved } = await scan();
+    expect(messages(results)).toEqual([]);
+    const manifest = new ManifestAdapter().toManifest(resolved, {
+      packageName: '@test/orders',
+      recipes: results.recipes,
+    });
+    const [recipe] = JSON.parse(JSON.stringify(manifest)).recipes;
+    expect(recipe.models).toEqual(['@test/orders:Order']);
+    expect(recipe.relationshipPackage).toBe('@test/orders');
+    expect(recipe.relationships).toEqual({
+      offers: [
+        {
+          id: 'documents',
+          interface: '@test/contracts:documents',
+          version: 1,
+          operations: { read: 'readOrder' },
+        },
+      ],
+      bindings: [
+        {
+          id: 'ledger',
+          interface: '@test/contracts:ledger',
+          versions: [1, 2],
+          required: false,
+          operations: ['entry'],
+        },
+      ],
+      triggers: [
+        {
+          event: '@test/orders:posted',
+          effect: '@test/contracts:recorded',
+          phase: 'transaction',
+          binding: 'ledger',
+          operation: 'entry',
+          implementation: 'recordEntry',
+        },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      'static relationships = relationshipConfig;',
+      /static relationships.*literal/,
+    ],
+    [
+      'static get relationships() { return {}; }',
+      /static relationships.*literal/,
+    ],
+    [
+      'static relationships = { offers: [{ id: "docs", interface: "docs", version: 0, operations: { read: "get" } }] };',
+      /qualified interface, positive version/,
+    ],
+    [
+      'static relationships = { triggers: [{ event: "@test/orders:save", effect: "@test/orders:saved", phase: "before", binding: "missing", operation: "entry", implementation: "hook" }] };',
+      /supported phase, declared binding operation/,
+    ],
+  ])('reports invalid relationship declarations (%s)', async (member, error) => {
+    write('package.json', JSON.stringify({ name: '@test/orders' }));
+    write(
+      'src/recipes.ts',
+      `
+import { SmrtRecipe } from '${CORE}';
+import { Order } from './models/Order.js';
+export class Links extends SmrtRecipe {
+  static id = 'orders.links';
+  static label = 'Links';
+  static summary = 'Order links.';
+  static models = [Order];
+  ${member}
+}`,
+    );
+    const { results } = await scan();
+    expect(messages(results).join('\n')).toMatch(error);
+  });
+
   it('preserves optional presentation keys through static scan and resolution', async () => {
     write(
       'src/recipes.ts',

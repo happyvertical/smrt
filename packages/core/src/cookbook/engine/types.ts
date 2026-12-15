@@ -23,6 +23,8 @@ export type EngineRecipe = Pick<
     Pick<
       RecipeDefinition,
       | 'requiresAny'
+      | 'relationships'
+      | 'relationshipPackage'
       | 'group'
       | 'section'
       | 'options'

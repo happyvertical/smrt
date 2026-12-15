@@ -261,6 +261,43 @@ export interface PackageBrowserCapability {
   via?: string[];
 }
 
+/** A stable package-qualified interface, for example `@scope/pkg:service`. */
+export interface RecipeInterfaceOffer {
+  /** Stable offer id within this recipe. */
+  id: string;
+  interface: string;
+  /** Semantic contract revision, independent of the npm artifact version. */
+  version: number;
+  /** Interface operation name to package-owned OperationSurface name. */
+  operations: Readonly<Record<string, string>>;
+}
+
+export interface RecipeBindingSlot {
+  id: string;
+  interface: string;
+  /** Exact accepted semantic revisions, in any order. */
+  versions: readonly number[];
+  required: boolean;
+  operations: readonly string[];
+}
+
+export interface RecipeRelationshipTrigger {
+  /** Registered package-qualified event and effect identities. */
+  event: string;
+  effect: string;
+  phase: 'transaction' | 'after-commit';
+  binding: string;
+  operation: string;
+  /** Stable package-local implementation registration id. */
+  implementation: string;
+}
+
+export interface RecipeRelationships {
+  offers?: readonly RecipeInterfaceOffer[];
+  bindings?: readonly RecipeBindingSlot[];
+  triggers?: readonly RecipeRelationshipTrigger[];
+}
+
 /** A recipe as emitted into the manifest and the knowledge artifact. */
 export interface RecipeDefinition {
   /** Stable, dotted, lowercase id, e.g. `commerce.sales`. */
@@ -282,6 +319,9 @@ export interface RecipeDefinition {
    * recipe with none on adds the first. Omitted when none.
    */
   requiresAny?: string[][];
+  /** Optional executable intent and scanner-derived declaring package identity. */
+  relationships?: RecipeRelationships;
+  relationshipPackage?: string;
   /** Shared card in a host; omitted when the recipe stands alone. */
   group?: RecipeGroup;
   /** Suggested navigation section; omitted when the host chooses. */

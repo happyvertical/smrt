@@ -28,7 +28,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, resolve as resolvePath } from 'node:path';
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type {
   RecipeDefinition,
   RecipeDemoSeed,
@@ -46,6 +46,7 @@ import type {
   RecipeShellSlot,
   RecipeSurface,
 } from '@happyvertical/smrt-types';
+import { readRecipeRelationships } from './recipe-relationships.js';
 import { RECIPE_WIDGET_KEYS, readWidgetSurface } from './recipe-widgets.js';
 import { getLineColumn } from './source-location.js';
 import type { ResolvedClassDefinition, ScanError } from './types.js';
@@ -183,6 +184,7 @@ export interface RawRecipe {
   requires: string[];
   /** `static requiresAny`, as authored (shape checked at resolve). */
   requiresAny: { value: unknown; line?: number } | null;
+  relationships: { value: unknown; line?: number } | null;
   /** `static group`, as authored (shape checked at resolve). */
   group: { value: unknown; line?: number } | null;
   /** `static section`, as authored (shape checked at resolve). */
@@ -583,6 +585,7 @@ export function extractRecipes(input: {
       nav: [],
       requires: [],
       requiresAny: null,
+      relationships: null,
       group: null,
       section: null,
       options: [],
@@ -596,11 +599,25 @@ export function extractRecipes(input: {
     const seen = new Set<string>();
 
     for (const member of (node.body as { body: AstNode[] }).body) {
-      if (member.type !== 'PropertyDefinition' || member.static !== true) {
+      if (member.static !== true) continue;
+      const key = member.key as AstNode | undefined;
+      const name =
+        keyName(member) ??
+        (key?.type === 'Literal' && key.value === 'relationships'
+          ? 'relationships'
+          : null);
+      if (
+        name === 'relationships' &&
+        (member.type !== 'PropertyDefinition' || !member.value)
+      ) {
+        report(
+          'static relationships must be initialized with a literal declaration',
+          member,
+        );
         continue;
       }
-      const name = keyName(member);
-      if (!name || !member.value) continue;
+      if (member.type !== 'PropertyDefinition' || !name || !member.value)
+        continue;
       const value = member.value as AstNode;
       try {
         switch (name) {
@@ -699,6 +716,7 @@ export function extractRecipes(input: {
               };
             });
             break;
+          case 'relationships':
           case 'requiresAny':
           case 'group':
           case 'section':
@@ -1606,6 +1624,27 @@ function readExposure(
   return 'ui-only';
 }
 
+function relationshipPackageOf(filePath: string): string {
+  let directory = dirname(resolvePath(filePath));
+  for (;;) {
+    try {
+      const manifest = JSON.parse(
+        readFileSync(join(directory, 'package.json'), 'utf8'),
+      );
+      if (typeof manifest.name === 'string' && manifest.name.length > 0) {
+        return manifest.name;
+      }
+      throw new Error('relationships require a named declaring package');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const parent = dirname(directory);
+    if (parent === directory)
+      throw new Error('relationships require a declaring package.json');
+    directory = parent;
+  }
+}
+
 /** Validate `static demoSeed` (#3708): a fixture export or small inline JSON. */
 function readDemoSeed(
   raw: RawRecipe['demoSeed'],
@@ -1850,6 +1889,22 @@ export function resolveRecipes(
       }
     }
 
+    let relationship:
+      | Pick<RecipeDefinition, 'relationships' | 'relationshipPackage'>
+      | undefined;
+    if (raw.relationships) {
+      try {
+        relationship = {
+          relationships: readRecipeRelationships(raw.relationships.value),
+          relationshipPackage: relationshipPackageOf(raw.filePath),
+        };
+      } catch (error) {
+        report(
+          error instanceof Error ? error.message : String(error),
+          raw.relationships.line,
+        );
+      }
+    }
     const surfaces = readSurfaces(raw.surfaces, report);
     const providers = readProviders(raw.providers, report);
     const runtime = readRuntime(raw.runtime, report);
@@ -1875,6 +1930,7 @@ export function resolveRecipes(
       nav,
       requires,
       ...(requiresAny ? { requiresAny } : {}),
+      ...relationship,
       ...(group ? { group: group as unknown as RecipeGroup } : {}),
       ...(section ? { section: section as unknown as RecipeSection } : {}),
       ...(options && Object.keys(options).length > 0 ? { options } : {}),
